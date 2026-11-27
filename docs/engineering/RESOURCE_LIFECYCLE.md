@@ -247,17 +247,19 @@ After independent acceptance, final delivery verification and durable outcomes, 
   --published-oid FULL_OID --pr https://github.com/OWNER/REPO/pull/NUMBER
 ```
 
-For an ordinary delivered task, `--retire-dependencies` can remove only positively empty dependency roots:
-`client/node_modules`, `harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`.
-After task down, publication and hook qualification, finish checks consumers and all source filesystem protections
-before any dependency removal. It checks all four roots for ownership, aliases, tracked files and emptiness
-before using non-recursive removal, then repeats the normal source guards before Worktrunk.
+For an ordinary delivered task, `--retire-dependencies` selects only `client/node_modules`,
+`harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`. Without a reference,
+only empty roots qualify. For nonempty installs, add `--dependency-reference /absolute/reference`: the owner
+must independently recreate the exact target revision's clean installs under matching platform, tool versions and
+install options. Retain reference evidence until retirement is reconciled. Do not copy the existing installs
+into the reference. Lockfiles and package inputs must match; a marker or digest of unknown contents is not provenance.
 
-Any contents, including install markers, hold source removal. An npm or Composer marker does not prove that the
-other files were installed by the package manager. Keep nonempty installs intact until their owner can show which
-entries match a separately produced clean install of the exact locked dependencies. Any entry that cannot be
-attributed needs explicit, entry-specific disposal approval from its data owner and a supported guarded path.
-A digest of the existing unknown contents is not provenance. Do not use this option for main, QA or private data.
+After task down and publication and hook qualification, finish checks all four roots, rejects tracked and other
+ignored files, and compares names, types, file hashes and literal link targets. It checks Docker and host consumers
+and filesystem protections before deletion, then rechecks checkout identity and the whole selection. Removal is
+limited to the verified entries; directory removal is non-recursive, and links are unlinked, not followed. Any
+unmatched or changed entry holds; preserve it and obtain entry-specific approval and a supported path before
+retiring it. The normal final source guards still run before Worktrunk. Do not use this option for main or QA.
 
 Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
 non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed

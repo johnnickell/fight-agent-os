@@ -18,19 +18,19 @@ The arrows show ordered effects and continuations, not necessarily direct calls.
 host tooling source; it is not a runtime observation. It omits the application request path, shared ingress
 supply, main runtime, runtime-free fixtures, and detailed filesystem, publication and consumer guards.
 
-## Guarded removal of empty dependency roots
+## Guarded removal of verified dependencies
 
 ![Checks before the first dependency directory removal](empty-dependency-retirement.png)
 
-**Existing implementation at `2fea8cca90b355f550963752be09de508c686a1f`.**
+**Existing implementation at `e9ad688a049e077a50a76fb30a14dbbaefb43d93`.**
 [Editable Python](empty-dependency-retirement.py).
 
 | Step | Source trace at that revision |
 |---|---|
 | 1 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) enters the opt-in branch after task down and exact publication, source and effective-hook checks. |
-| 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) qualifies all exact roots and rejects unexpected ignored output. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) then checks consumers and filesystem protections without making changes. |
-| 3 | `DependencyRetirement::retire` rechecks each root before non-recursive `rmdir`. This is the first dependency deletion. A nonempty or protected root holds before deletion. |
+| 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) compares all selected roots against the clean reference and rejects unexpected ignored output. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) then checks consumers and filesystem protections without making changes. |
+| 3 | `DependencyRetirement::retire` rechecks the full selection before removing only matching entries. Files and links are unlinked; directories use non-recursive `rmdir`. A mismatch or protected entry holds before deletion. |
 | 4 | `WorktreeRemoval::remove` rechecks source and hooks, performs the existing guarded release of eligible reserved mount ACLs, and invokes non-force Worktrunk. |
 
 This view shows the opt-in branch only. It omits Docker teardown details, the normal no-opt-in path,
-Worktrunk postconditions and removal errors after the first `rmdir`. Source tracing does not prove live retirement.
+Worktrunk postconditions and removal errors after the first deletion. Source tracing does not prove live retirement.
