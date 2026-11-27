@@ -251,12 +251,8 @@ final class WorktreeRemoval
                 'Dependency retirement requires an ordinary task feature branch'
             );
             self::hooks($main, $checkout, false);
-            SourceProtection::checkConsumers($installation);
             $sourceState(true);
-            foreach (DependencyRetirement::qualify($checkout) as $path) {
-                Native::removeDirectory($path);
-                printf("Retired dependency installation: %s\n", $path);
-            }
+            DependencyRetirement::retire($installation);
             $sourceState();
         }
         $targets = $present ? SourceProtection::check($installation, !$runtimeFreeFixture) : [];
