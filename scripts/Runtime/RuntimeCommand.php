@@ -51,7 +51,7 @@ final class RuntimeCommand
         $values = match ($action) {
             'setup', 'down', 'inspect' => ['--worktree'],
             'up' => ['--worktree', '--task'],
-            'finish' => ['--worktree', '--outcome', '--published-oid', '--pr'],
+            'finish' => ['--worktree', '--outcome', '--published-oid', '--pr', '--dependency-reference'],
             'roots' => ['--apply', '--access'],
             'storage-admit' => ['--protect-image'],
             default => [],
@@ -125,13 +125,19 @@ final class RuntimeCommand
                     Native::require(isset($options[$required]), 'Missing required finish option: '.$required);
                 }
 
+                Native::require(
+                    !isset($options['--dependency-reference']) || isset($options['--retire-dependencies']),
+                    'Dependency reference requires --retire-dependencies'
+                );
+
                 return WorktreeRemoval::finish(
                     $root,
                     $installation,
                     (string) $options['--outcome'],
                     (string) $options['--published-oid'],
                     (string) $options['--pr'],
-                    isset($options['--retire-dependencies'])
+                    isset($options['--retire-dependencies']),
+                    isset($options['--dependency-reference']) ? (string) $options['--dependency-reference'] : null
                 );
             case 'docker':
                 return self::docker($installation, $positionals);

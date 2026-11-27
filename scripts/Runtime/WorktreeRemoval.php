@@ -20,7 +20,8 @@ final class WorktreeRemoval
         string $outcome,
         string $oid,
         string $pr,
-        bool $retireDependencies = false
+        bool $retireDependencies = false,
+        ?string $dependencyReference = null
     ): int {
         return self::remove($root, $installation, $oid, static function (
             string $main,
@@ -38,7 +39,7 @@ final class WorktreeRemoval
             );
             Native::require($ref !== null, 'Delivered branch removal requires an exact published ref');
             self::publication($main, $oid, $ref, $pr);
-        }, retireDependencies: $retireDependencies);
+        }, retireDependencies: $retireDependencies, dependencyReference: $dependencyReference);
     }
 
     /**
@@ -53,7 +54,8 @@ final class WorktreeRemoval
         ?callable $delivery = null,
         bool $qaRevision = false,
         bool $runtimeFreeFixture = false,
-        bool $retireDependencies = false
+        bool $retireDependencies = false,
+        ?string $dependencyReference = null
     ): int {
         $main = $installation->main;
         $checkout = $installation->checkout;
@@ -252,7 +254,10 @@ final class WorktreeRemoval
             );
             self::hooks($main, $checkout, false);
             $sourceState(true);
-            DependencyRetirement::retire($installation);
+            $recheck = static function () use ($sourceState): void {
+                $sourceState(true);
+            };
+            DependencyRetirement::retire($installation, $dependencyReference, $recheck);
             $sourceState();
         }
         $targets = $present ? SourceProtection::check($installation, !$runtimeFreeFixture) : [];
