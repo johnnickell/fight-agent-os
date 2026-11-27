@@ -247,6 +247,15 @@ After independent acceptance, final delivery verification and durable outcomes, 
   --published-oid FULL_OID --pr https://github.com/OWNER/REPO/pull/NUMBER
 ```
 
+For an ordinary registered task checkout, add `--retire-dependencies` only after its owner has confirmed the
+checkout-local dependency installs are disposable and contain no unique data. This opt-in is limited to
+`client/node_modules`, `harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`.
+After task down and publication qualification, finish checks registration, source status, hooks, Docker and
+host consumers, then verifies local installer metadata, exact untracked paths and filesystem ownership before
+removing those installs. Unexpected ignored output, aliases at install roots, nested Git metadata, hard-linked
+files and inconclusive visibility hold. Symlinks inside installs are unlinked, never followed. The tracked
+`pi-subagents` tree is not a dependency install. Do not use this option for main, QA or private data.
+
 Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
 non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed
 stdin, after the effective-hook checks above. Known-hook cleanup does not prompt or persist trust; unqualified

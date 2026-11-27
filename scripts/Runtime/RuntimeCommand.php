@@ -44,6 +44,7 @@ final class RuntimeCommand
         $positionals = [];
         $flags = match ($action) {
             'setup' => ['--unregistered-worktree'],
+            'finish' => ['--retire-dependencies'],
             'up' => ['--unregistered-worktree', '--build-only', '--shared-ingress'],
             default => [],
         };
@@ -129,7 +130,8 @@ final class RuntimeCommand
                     $installation,
                     (string) $options['--outcome'],
                     (string) $options['--published-oid'],
-                    (string) $options['--pr']
+                    (string) $options['--pr'],
+                    isset($options['--retire-dependencies'])
                 );
             case 'docker':
                 return self::docker($installation, $positionals);
