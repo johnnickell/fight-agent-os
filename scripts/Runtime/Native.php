@@ -131,6 +131,25 @@ final class Native
     }
 
     /**
+     * Lists ignored Git paths without trimming or decoding pathname bytes
+     *
+     * @return list<string>
+     */
+    public static function ignoredFiles(string $checkout): array
+    {
+        [$exit, $stdout] = self::process([
+            'git', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard'
+        ], $checkout, capture: true);
+        self::require($exit === 0, 'Cannot read ignored Git paths (exit '.$exit.')');
+        if ($stdout === '') {
+            return [];
+        }
+        self::require(str_ends_with($stdout, "\0"), 'Incomplete ignored Git path inventory');
+
+        return explode("\0", substr($stdout, 0, -1));
+    }
+
+    /**
      * Decodes JSON from a required command
      *
      * @phpstan-param list<string> $args

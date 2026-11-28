@@ -19,7 +19,9 @@ final class WorktreeRemoval
         Installation $installation,
         string $outcome,
         string $oid,
-        string $pr
+        string $pr,
+        bool $retireDependencies = false,
+        ?string $dependencyReference = null
     ): int {
         return self::remove($root, $installation, $oid, static function (
             string $main,
@@ -37,7 +39,7 @@ final class WorktreeRemoval
             );
             Native::require($ref !== null, 'Delivered branch removal requires an exact published ref');
             self::publication($main, $oid, $ref, $pr);
-        });
+        }, retireDependencies: $retireDependencies, dependencyReference: $dependencyReference);
     }
 
     /**
@@ -51,7 +53,9 @@ final class WorktreeRemoval
         string $oid,
         ?callable $delivery = null,
         bool $qaRevision = false,
-        bool $runtimeFreeFixture = false
+        bool $runtimeFreeFixture = false,
+        bool $retireDependencies = false,
+        ?string $dependencyReference = null
     ): int {
         $main = $installation->main;
         $checkout = $installation->checkout;
@@ -61,6 +65,10 @@ final class WorktreeRemoval
         Native::require(
             !$runtimeFreeFixture || ($delivery === null && !$qaRevision),
             'Runtime-free fixture mode cannot replace delivery or QA runtime teardown'
+        );
+        Native::require(
+            !$retireDependencies || ($delivery !== null && !$qaRevision && !$runtimeFreeFixture && $checkout !== $main),
+            'Dependency retirement requires a delivered ordinary task'
         );
         $teardown = static function () use ($installation, $runtimeFreeFixture): void {
             if ($runtimeFreeFixture) {
@@ -166,7 +174,7 @@ final class WorktreeRemoval
         if (!$present && $refOid() === '') {
             return $complete('already_absent');
         }
-        $sourceState = static function () use (
+        $sourceState = static function (bool $allowIgnored = false) use (
             $main,
             $checkout,
             $entry,
@@ -201,7 +209,7 @@ final class WorktreeRemoval
                     '--untracked-files=all'
                 ], $checkout) === '', 'Dirty/unique source retained');
                 Native::require(
-                    Native::text(['git', 'ls-files', '--others', '--ignored', '--exclude-standard'], $checkout) === '',
+                    $allowIgnored || Native::ignoredFiles($checkout) === [],
                     'Ignored/private output remains; dispose only known temporary output after consumers end'
                 );
             } else {
@@ -226,7 +234,7 @@ final class WorktreeRemoval
                 Native::run(['git', 'merge-base', '--is-ancestor', $oid, 'HEAD'], $main);
             }
         };
-        $sourceState();
+        $sourceState($retireDependencies);
         if ($delivery !== null) {
             $delivery($main, $checkout, $ref);
         }
@@ -236,6 +244,19 @@ final class WorktreeRemoval
                 $help,
                 $option
             ), 'Installed Worktrunk lacks qualified noninteractive removal support');
+        }
+        if ($retireDependencies && $present) {
+            Native::require(
+                preg_match('~^feature/task-\d{5}-[^/]+$~D', $branch) === 1,
+                'Dependency retirement requires an ordinary task feature branch'
+            );
+            self::hooks($main, $checkout, false);
+            $sourceState(true);
+            $recheck = static function () use ($sourceState): void {
+                $sourceState(true);
+            };
+            DependencyRetirement::retire($installation, $dependencyReference, $recheck);
+            $sourceState();
         }
         $targets = $present ? SourceProtection::check($installation, !$runtimeFreeFixture) : [];
         $sourceState();

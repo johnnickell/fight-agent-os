@@ -247,6 +247,25 @@ After independent acceptance, final delivery verification and durable outcomes, 
   --published-oid FULL_OID --pr https://github.com/OWNER/REPO/pull/NUMBER
 ```
 
+For an ordinary delivered task, `--retire-dependencies` selects only `client/node_modules`,
+`harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`. Without a reference,
+only empty roots qualify. For nonempty installs, add `--dependency-reference /absolute/reference`: the owner
+must independently recreate the exact target revision's clean installs under matching platform, tool versions and
+install options. Retain reference evidence until retirement is reconciled. Do not copy the existing installs
+into the reference. Lockfiles and package inputs must match; a marker or digest of unknown contents is not provenance.
+
+After task down and publication and hook qualification, finish checks all four roots, rejects tracked and other
+ignored files, and compares names, types, file hashes and literal link targets. It checks Docker and host consumers
+and filesystem protections before deletion, then rechecks checkout identity and the whole selection, including
+native protections on the selected entries. After that preparation it scans Docker and host consumers again
+before the first deletion. During removal it repeats the scan before the next entry whenever five seconds
+have elapsed since the last scan completed. It still checks each entry and its protections immediately before
+unlinking it or removing its directory without recursion. A consumer hold, mismatch or protection stops
+removal. The scans are snapshots: a consumer can appear between checks, and a scan or entry check can itself
+take time. These checks and removals are not atomic; entries already removed are not restored. Preserve any
+unmatched entries and obtain entry-specific approval and a supported path before retiring them. The normal final source guards
+still run before Worktrunk. Do not use this option for main or QA.
+
 Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
 non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed
 stdin, after the effective-hook checks above. Known-hook cleanup does not prompt or persist trust; unqualified
