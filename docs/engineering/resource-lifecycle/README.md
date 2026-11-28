@@ -22,13 +22,13 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
 
-**Existing implementation for [TASK-00632](../../../planning/tasks/00632-TASK.md).**
+**Existing implementation at `7b4b451e61ae8978402a785644d5e8f2e3af3671` for [TASK-00632](../../../planning/tasks/00632-TASK.md).**
 [Editable Python](empty-dependency-retirement.py).
 
-| Step | Source trace |
+| Step | Source trace at `7b4b451e61ae8978402a785644d5e8f2e3af3671` |
 |---|---|
 | 1 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) selects automatic install retirement for an ordinary delivered task after task down and exact publication, source and effective-hook checks. |
-| 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) selects only the four Git-ignored install roots. It rejects tracked entries, aliases and foreign filesystems. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) checks consumers and filesystem protections without making changes. |
+| 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) selects only the four Git-ignored install roots. It rejects tracked entries, aliases and foreign filesystems, including Linux mounts that cross or fall inside a selected root. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) checks consumers and filesystem protections without making changes. |
 | 3 | `DependencyRetirement::retire` repeats Git and whole-inventory checks without reading file contents. It checks native protections before deletion, then rechecks consumers before the first deletion and at the next entry after five seconds. It rechecks each entry and its parents before unlinking or non-recursive directory removal. A failed check stops removal without restoring earlier deletions. |
 | 4 | `WorktreeRemoval::remove` reports other ignored paths as a separate hold. If the final source and hook guards pass, it can release eligible reserved mount ACLs and invoke non-force Worktrunk. |
 
