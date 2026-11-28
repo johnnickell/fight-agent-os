@@ -56,10 +56,14 @@ final class DependencyRetirement
             $recheckSource();
         }
         Native::require($selected === self::selection($checkout, $reference), 'Dependency selection changed');
+        foreach (array_keys($selected) as $relative) {
+            SourceProtection::checkDependencyEntry($installation->main, $checkout.'/'.$relative);
+        }
         $device = self::device($checkout);
         foreach (array_reverse($selected, true) as $relative => $expected) {
             $path = $checkout.'/'.$relative;
             Native::require(self::entry($path, $device) === $expected, 'Dependency entry changed: '.$relative);
+            SourceProtection::checkDependencyEntry($installation->main, $path);
             $removed = $expected['kind'] === 0040000 ? rmdir($path) : unlink($path);
             Native::require($removed, 'Could not remove verified dependency entry: '.$relative);
         }

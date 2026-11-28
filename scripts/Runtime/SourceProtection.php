@@ -38,6 +38,17 @@ final class SourceProtection
     }
 
     /**
+     * Requires a dependency entry to have no native source protection
+     */
+    public static function checkDependencyEntry(string $main, string $path): void
+    {
+        self::fileInfo($path, $main);
+        if (PHP_OS_FAMILY === 'Darwin') {
+            Native::require(self::acl($main, $path) === [], 'Source ACL protection; no automatic stripping: '.$path);
+        }
+    }
+
+    /**
      * Qualifies Docker and host consumers of the exact checkout
      */
     public static function checkConsumers(Installation $installation): void
