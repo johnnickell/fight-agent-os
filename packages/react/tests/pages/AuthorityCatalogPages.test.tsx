@@ -5,10 +5,13 @@ import {
   PermissionsPage,
   RolesPage
 } from '@fight/react/account';
+import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { ApiClient } from '@fixtures/transport';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import type { PrincipalLoadResult } from '@fight/react/account';
 
 const custom = {
   role_id: crypto.randomUUID(),
@@ -70,9 +73,10 @@ async function setup(
   permissions: string[],
   network?: (url: string, init: RequestInit) => Promise<Response> | Response
 ) {
-  const getPrincipal = vi.fn(() =>
-    Promise.resolve({ status: 'principal' as const, principal: { ...principal, permissions } })
-  );
+  const getPrincipal = vi.fn(async (): Promise<PrincipalLoadResult> => ({
+    status: 'principal',
+    principal: { ...principal, permissions }
+  }));
   const cache = new AuthorityCache(getPrincipal);
   caches.push(cache);
   await cache.load();
@@ -162,6 +166,67 @@ describe('authority catalog pages', () => {
     expect(within(dialog).queryByRole('button', { name: /grant|revoke/i })).not.toBeInTheDocument();
     expect(services.fetch.mock.calls.map(([url]) => url)).toContain(membershipPath);
   });
+
+  it.each(['permission loss', 'identity change', 'session loss'] as const)(
+    'keeps verified managed-role inspection and focus until %s is confirmed',
+    async (loss) => {
+      const membershipPath = `/api/v1/roles/${managed.role_id}/permissions`;
+      const { cache, catalog, mutations, fetch, getPrincipal } = await setup(all, (url) =>
+        url === membershipPath
+          ? response({ role_id: managed.role_id, revision: managed.revision, permissions: [safe] })
+          : page([managed, custom])
+      );
+      render(<RolesPage cache={cache} catalog={catalog} mutations={mutations} />);
+      const inspect = await screen.findByRole('button', {
+        name: `View permissions for ${managed.name}`
+      });
+      const other = screen.getByRole('button', { name: `View permissions for ${custom.name}` });
+      fireEvent.click(inspect);
+      const dialog = await screen.findByRole('dialog');
+      const assignment = await within(dialog).findByText(safe.name);
+      const close = within(dialog).getByRole('button', { name: 'Close' });
+      close.focus();
+      const pending = deferred<PrincipalLoadResult>();
+      getPrincipal.mockImplementationOnce(() => pending.promise);
+      act(() => cache.resume());
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(assignment).toBeVisible();
+      expect(close).toHaveFocus();
+      fireEvent.click(other);
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      await act(async () => {
+        pending.resolve({ status: 'principal', principal: { ...principal, permissions: all } });
+        await pending.promise;
+      });
+      expect(screen.getByRole('dialog')).toBe(dialog);
+      expect(assignment).toBeVisible();
+      expect(close).toHaveFocus();
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      const denied = deferred<PrincipalLoadResult>();
+      getPrincipal.mockImplementationOnce(() => denied.promise);
+      act(() => cache.resume());
+      expect(close).toHaveFocus();
+      await act(async () => {
+        denied.resolve(
+          loss === 'session loss'
+            ? { status: 'anonymous' }
+            : {
+                status: 'principal',
+                principal:
+                  loss === 'permission loss'
+                    ? { ...principal, permissions: ['READ_ROLES'] }
+                    : { ...principal, userId: crypto.randomUUID(), permissions: all }
+              }
+        );
+        await denied.promise;
+      });
+      expect(dialog).not.toBeInTheDocument();
+      expect(assignment).not.toBeInTheDocument();
+      expect(fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(1);
+    }
+  );
 
   it('reads the ordered page from the server and ignores a retired response after the URL changes', async () => {
     window.history.replaceState(

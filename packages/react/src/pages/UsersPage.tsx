@@ -272,7 +272,10 @@ export default function UsersPage({
         <div className="users-row-actions">
           {detailHref ? (
             <a
-              href={detailHref(user.userId)}
+              href={allowed ? detailHref(user.userId) : undefined}
+              role={allowed ? undefined : 'link'}
+              tabIndex={0}
+              aria-disabled={!allowed}
               className="account-action-icon"
               aria-label={`View details for ${user.email}`}
               title="View details"
@@ -287,6 +290,7 @@ export default function UsersPage({
               className="account-action-icon"
               aria-label={`View details for ${user.email}`}
               title="View details"
+              aria-disabled={!allowed}
               onClick={() => {
                 if (!admitted()) return;
                 if (onOpenDetail) {
@@ -406,11 +410,17 @@ function Destination({
   title?: string;
 }) {
   const authority = useAuthority(cache);
+  const presentation = useAuthorityPresentation(cache);
   const route = useAccountLinks()(destination, userId);
-  if (!route || evaluateAccess(authority, route.requirements) !== 'allowed') return null;
+  const display = ['loading', 'stale'].includes(authority.status) ? presentation : authority;
+  if (!route || evaluateAccess(display, route.requirements) !== 'allowed') return null;
+  const allowed = evaluateAccess(authority, route.requirements) === 'allowed';
   return (
     <a
-      href={route.href}
+      href={allowed ? route.href : undefined}
+      role={allowed ? undefined : 'link'}
+      tabIndex={0}
+      aria-disabled={!allowed}
       {...(label ? { 'aria-label': label } : {})}
       {...(title ? { title, className: 'account-action-icon' } : {})}
       onClick={(event) => {

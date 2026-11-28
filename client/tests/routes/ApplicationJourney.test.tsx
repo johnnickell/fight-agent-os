@@ -520,6 +520,65 @@ describe('authoritative frame transitions', () => {
     expect(forbiddenLink).toBeUndefined();
   });
 
+  it('keeps the focused invitation link during a foreground check without allowing navigation', async () => {
+    const permissions = ['READ_USERS'];
+    const owner = session(permissions);
+    const user = directoryUser();
+    const loadUsers = vi.spyOn(owner.users, 'load').mockResolvedValue({
+      ok: true,
+      correlationId: null,
+      value: {
+        page: 1,
+        perPage: 25,
+        totalPages: 1,
+        totalRecords: 1,
+        records: [
+          {
+            userId: user.user_id,
+            email: user.email,
+            state: 'pending_activation',
+            roles: [],
+            createdAt: user.created_at,
+            updatedAt: user.updated_at
+          }
+        ]
+      }
+    });
+    window.history.replaceState(null, '', '/admin/users');
+    render(<Navigable owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    const name = `Invitation status for ${user.email}`;
+    const link = await screen.findByRole('link', { name });
+    const href = link.getAttribute('href');
+    link.focus();
+    const pending = deferred<PrincipalLoadResult>();
+    owner.load.mockImplementationOnce(() => pending.promise);
+    act(() => owner.authority.resume());
+    expect(screen.getByRole('link', { name })).toBe(link);
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute('aria-disabled', 'true');
+    expect(link).not.toHaveAttribute('href');
+    fireEvent.click(link);
+    expect(window.location.pathname).toBe('/admin/users');
+    await act(async () => {
+      pending.resolve({ status: 'principal', principal: { ...principal, permissions } });
+      await pending.promise;
+    });
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute('href', href);
+    expect(loadUsers).toHaveBeenCalledOnce();
+    const denied = deferred<PrincipalLoadResult>();
+    owner.load.mockImplementationOnce(() => denied.promise);
+    act(() => owner.authority.resume());
+    expect(link).toHaveFocus();
+    await act(async () => {
+      denied.resolve({ status: 'principal', principal: { ...principal, permissions: [] } });
+      await denied.promise;
+    });
+    expect(link).not.toBeInTheDocument();
+    expect(await screen.findByText('Access forbidden')).toBeVisible();
+  });
+
   it('keeps a permission page mounted through an unchanged foreground check and clears it on denial', async () => {
     const permissions = ['READ_PERMISSIONS'];
     const owner = session(permissions);

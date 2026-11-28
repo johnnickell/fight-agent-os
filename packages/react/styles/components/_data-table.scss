@@ -17,6 +17,15 @@
   }
 }
 
+.authority-catalog-table {
+  min-width: 34rem;
+  overflow-wrap: normal;
+
+  button {
+    overflow-wrap: normal;
+  }
+}
+
 .data-table-sort {
   display: flex;
   width: 100%;

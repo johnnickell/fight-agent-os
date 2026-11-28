@@ -163,6 +163,7 @@ function CatalogTable<Row>({
         data={data}
         columns={columns}
         rowKey={id}
+        className="authority-catalog-table"
         caption={caption}
         footer={
           <>
@@ -301,6 +302,7 @@ export function RolesPage({
   const [intent, setIntent] = useState<{
     target: Intent;
     scope: AuthorityScope;
+    presentation: AuthorityState;
     query: typeof location.query;
   }>();
   const [notice, setNotice] = useState<{ value: AdministrationNotice; current: () => boolean }>();
@@ -322,7 +324,10 @@ export function RolesPage({
   const presented = (kind: Intent['kind']) =>
     view.canDisplay && allowed(view.presentation, ...requirements[kind]);
   const visible =
-    intent?.scope === scope && intent.query === location.query && can(intent.target.kind);
+    intent?.query === location.query &&
+    (intent.target.kind === 'inspect'
+      ? intent.presentation === view.presentation && presented('inspect')
+      : intent.scope === scope && can(intent.target.kind));
   if (intent && !visible) setIntent(undefined);
   const admit = (target: Intent) =>
     scope.isCurrent() &&
@@ -330,7 +335,8 @@ export function RolesPage({
     allowed(cache.getSnapshot(), 'READ_ROLES', ...requirements[target.kind]) &&
     (target.kind === 'inspect' || !('role' in target) || !target.role.managed);
   const open = (target: Intent) => {
-    if (!pending.current && admit(target)) setIntent({ target, scope, query: location.query });
+    if (!pending.current && admit(target))
+      setIntent({ target, scope, presentation: view.presentation, query: location.query });
   };
   const inspectAgain =
     reinspectRole ?? (localReinspection?.current() ? localReinspection.role : undefined);
@@ -340,11 +346,13 @@ export function RolesPage({
     let active = true;
     queueMicrotask(() => {
       if (!active || !scope.isCurrent() || currentQuery.current !== query) return;
-      if (allowed(cache.getSnapshot(), 'READ_ROLES', 'READ_PERMISSIONS')) {
+      const verified = cache.getSnapshot();
+      if (allowed(verified, 'READ_ROLES', 'READ_PERMISSIONS')) {
         // This is a new server read, never a replay of the confirmed business operation.
         setIntent({
           target: { kind: 'inspect', role: inspectAgain },
           scope,
+          presentation: verified,
           query
         });
       }
@@ -449,6 +457,7 @@ export function RolesPage({
         <RoleConfirmation
           target={intent.target}
           scope={scope}
+          canRead={can(intent.target.kind)}
           catalog={catalog}
           busy={busy}
           close={() => setIntent(undefined)}
@@ -462,6 +471,7 @@ export function RolesPage({
 function RoleConfirmation({
   target,
   scope,
+  canRead,
   catalog,
   busy,
   close,
@@ -469,6 +479,7 @@ function RoleConfirmation({
 }: {
   target: Intent;
   scope: AuthorityScope;
+  canRead: boolean;
   catalog: CommonProps['catalog'] & Pick<CatalogService, 'membership'>;
   busy: boolean;
   close: () => void;
@@ -483,8 +494,9 @@ function RoleConfirmation({
   const inspect = target.kind === 'inspect';
   const membership = useMembership(
     catalog,
-    scope,
-    needsPermission || inspect ? role?.roleId : undefined
+    canRead ? scope : undefined,
+    needsPermission || inspect ? role?.roleId : undefined,
+    inspect
   );
   const assigned = membership?.ok ? membership.value.permissions : undefined;
   const [name, setName] = useState(needsName ? (role?.name ?? '') : '');
@@ -603,16 +615,23 @@ function RoleConfirmation({
 
 function useMembership(
   catalog: Pick<CatalogService, 'membership'>,
-  scope: AuthorityScope,
-  roleId?: string
+  scope: AuthorityScope | undefined,
+  roleId: string | undefined,
+  retainInspection: boolean
 ) {
   const [read, setRead] = useState<{
     roleId: string;
     scope: AuthorityScope;
     result: ApiResult<RoleMembership>;
   }>();
+  // Only the already-verified inspection may outlive a request scope. RolesPage
+  // unmounts it when its verified presentation or table query changes.
+  const result =
+    read && read.roleId === roleId && (retainInspection || read.scope === scope)
+      ? read.result
+      : undefined;
   useEffect(() => {
-    if (!roleId || !scope.isCurrent()) return;
+    if (result || !roleId || !scope?.isCurrent()) return;
     const request = new AbortController();
     const cancel = () => request.abort();
     scope.signal.addEventListener('abort', cancel, { once: true });
@@ -626,8 +645,8 @@ function useMembership(
       scope.signal.removeEventListener('abort', cancel);
       request.abort();
     };
-  }, [catalog, scope, roleId]);
-  return read?.scope === scope && read.roleId === roleId ? read.result : undefined;
+  }, [catalog, scope, roleId, result]);
+  return result;
 }
 
 function PermissionOptions({
