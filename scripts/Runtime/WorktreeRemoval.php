@@ -209,9 +209,7 @@ final class WorktreeRemoval
                     '--untracked-files=all'
                 ], $checkout) === '', 'Dirty/unique source retained');
                 Native::require(
-                    $allowIgnored || Native::text([
-                        'git', 'ls-files', '--others', '--ignored', '--exclude-standard'
-                    ], $checkout) === '',
+                    $allowIgnored || Native::ignoredFiles($checkout) === [],
                     'Ignored/private output remains; dispose only known temporary output after consumers end'
                 );
             } else {

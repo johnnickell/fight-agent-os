@@ -112,9 +112,8 @@ final class DependencyRetirement
             }
             $selected += $actual;
         }
-        $ignored = Native::text(['git', 'ls-files', '-z', '--others', '--ignored', '--exclude-standard'], $checkout);
-        foreach (explode("\0", $ignored) as $path) {
-            Native::require($path === '' || isset($selected[$path]), 'Unqualified ignored output remains: '.$path);
+        foreach (Native::ignoredFiles($checkout) as $path) {
+            Native::require(isset($selected[$path]), 'Unqualified ignored output remains: '.$path);
         }
 
         return $selected;
