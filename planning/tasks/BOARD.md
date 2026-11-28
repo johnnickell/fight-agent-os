@@ -696,5 +696,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00618](00618-TASK.md) | Report which verification passes a change affects | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | done | — | [PR #326](https://github.com/johnnickell/fight-agent-os/pull/326) |
 | — | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #324](https://github.com/johnnickell/fight-agent-os/pull/324) |
 | — | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | — (standalone bug) | done | — | [PR #314](https://github.com/johnnickell/fight-agent-os/pull/314) |
-| — | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | — (standalone bug) | done | — | [PR #325](https://github.com/johnnickell/fight-agent-os/pull/325) |
+| — | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | — (standalone bug) | done | — | [PR #327](https://github.com/johnnickell/fight-agent-os/pull/327) |
 <!-- /planning:board -->
