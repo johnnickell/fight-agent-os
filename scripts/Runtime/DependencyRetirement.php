@@ -246,9 +246,10 @@ final class DependencyRetirement
             Native::require(realpath($path) === $path, 'Dependency directory is aliased: '.$path);
             $names = scandir($path);
             Native::require($names !== false, 'Cannot inspect dependency directory: '.$path);
+            // Let the filesystem resolve .git spelling without following the metadata entry.
+            Native::require(@lstat($path.'/.git') === false, 'Nested Git metadata retained: '.$path);
             foreach ($names as $name) {
                 if ($name !== '.' && $name !== '..') {
-                    Native::require($name !== '.git', 'Nested Git metadata retained: '.$path);
                     self::inventory($path.'/'.$name, $device, $entries);
                 }
             }
