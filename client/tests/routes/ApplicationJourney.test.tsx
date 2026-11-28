@@ -14,6 +14,7 @@ import { useApplicationNavigation } from '@/routes/useApplicationNavigation';
 import { deferred } from '../apiFixtures';
 import { applicationSession } from '../applicationFixtures';
 import { principal } from '../authorityFixtures';
+import { directoryPage, directoryResponse, directoryUser } from '../userDirectoryFixtures';
 
 import type { PrincipalLoadResult } from '@fight/react/account';
 
@@ -171,6 +172,60 @@ describe('authoritative frame transitions', () => {
     expect(changed).toHaveBeenCalledExactlyOnceWith('/login', true);
     expect(screen.queryByRole('heading', { name: 'Dashboard' })).not.toBeInTheDocument();
   });
+  it('links to Users details from Actions and back to the exact list state', async () => {
+    const user = directoryUser();
+    const owner = session(['READ_USERS']);
+    const path = `/admin/users/${user.user_id}`;
+    const list = `/admin/users?${usersOptions}`;
+    window.history.replaceState(null, '', list);
+    owner.users = new UserDirectoryService(
+      new ApiClient(
+        { schemaVersion: 2, apiBasePath: '/api/v1' },
+        {
+          accessTokens: { getAccessToken: () => 'synthetic.memory.only' },
+          fetch: (url) =>
+            Promise.resolve(
+              directoryResponse(
+                url === `/api/v1/users/${user.user_id}`
+                  ? user
+                  : directoryPage([user], {
+                      page: 2,
+                      per_page: 1,
+                      total_records: 2,
+                      total_pages: 2
+                    })
+              )
+            )
+        }
+      )
+    );
+    render(<Navigable owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    const row = await screen.findByRole('rowheader', { name: user.email });
+    expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+    const details = screen.getByRole('link', { name: `View details for ${user.email}` });
+    expect(details.closest('td')).toBe(row.parentElement?.lastElementChild);
+    expect(details).toHaveAttribute('title', 'View details');
+    fireEvent.click(details);
+    const back = await screen.findByRole('link', { name: 'Back to Users' });
+    expect(window.location.pathname).toBe(path);
+    expect(back).toHaveAttribute('href', list);
+    fireEvent.click(back);
+    await screen.findByRole('rowheader', { name: user.email });
+    expect(window.location.pathname + window.location.search).toBe(list);
+  });
+
+  it('leaves focus alone on initial login and still lets the keyboard reach the form', async () => {
+    window.history.replaceState(null, '', '/login');
+    const owner = session(undefined, undefined, true);
+    owner.refresh.mockResolvedValueOnce(apiFailure('authentication'));
+    render(<Navigable owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    const email = await screen.findByLabelText('Email (required)');
+    expect(document.body).toHaveFocus();
+    email.focus();
+    expect(email).toHaveFocus();
+  });
   it('does not replay a forbidden session read when sole-cache revalidation remounts its guard', async () => {
     const owner = session(['READ_OWN_SESSIONS']);
     const fetch = vi.fn(() =>
@@ -268,7 +323,7 @@ describe('authoritative frame transitions', () => {
     render(<Navigable owner={owner} destination={`/admin/users?host=saved&${saved}&host=kept`} />);
     expect(window.location.search).toContain('page=2');
     await act(() => owner.coordinator.restore());
-    expect(await screen.findByText('Page 2 of 2. 2 results.')).toBeVisible();
+    expect(await screen.findByText('Page 2 of 2.')).toBeVisible();
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
       '/api/v1/users?page=2&per_page=1&sort=ID&order=desc',
       expect.anything()
@@ -280,11 +335,11 @@ describe('authoritative frame transitions', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Users' }));
     expect(window.location.href).toBe(address);
     expect(window.history.length).toBe(entries);
-    expect(screen.getByText('Page 2 of 2. 2 results.')).toBeVisible();
+    expect(screen.getByText('Page 2 of 2.')).toBeVisible();
     expect(fetch).toHaveBeenCalledTimes(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Open saved view' }));
-    expect(await screen.findByText('Page 2 of 2. 2 results.')).toBeVisible();
+    expect(await screen.findByText('Page 2 of 2.')).toBeVisible();
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(fetch).toHaveBeenLastCalledWith(`/api/v1/users?${saved}`, expect.anything());
     const savedAddress = `?host=saved&host=kept&${saved}`;
@@ -463,6 +518,58 @@ describe('authoritative frame transitions', () => {
       .queryAllByRole('link')
       .find((link) => link.getAttribute('href') === path);
     expect(forbiddenLink).toBeUndefined();
+  });
+
+  it('keeps a permission page mounted through an unchanged foreground check and clears it on denial', async () => {
+    const permissions = ['READ_PERMISSIONS'];
+    const owner = session(permissions);
+    const fetch = vi.spyOn(owner.authorityCatalog, 'permissions').mockResolvedValue({
+      ok: true,
+      correlationId: null,
+      value: {
+        page: 2,
+        perPage: 10,
+        totalPages: 2,
+        totalRecords: 11,
+        records: [
+          {
+            permissionId: crypto.randomUUID(),
+            name: 'READ_USERS',
+            tier: 'ADMIN_SAFE',
+            managed: true
+          }
+        ]
+      }
+    });
+    const destination = '/admin/permissions?page=2&per_page=10&sort=ID&order=desc';
+    window.history.replaceState(null, '', destination);
+    render(<Navigable owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    const row = await screen.findByRole('rowheader', { name: 'READ_USERS' });
+    const sort = screen.getByRole('button', { name: 'ID' });
+    sort.focus();
+    const pending = deferred<PrincipalLoadResult>();
+    owner.load.mockImplementationOnce(() => pending.promise);
+    act(() => owner.authority.resume());
+    expect(screen.getByRole('rowheader', { name: 'READ_USERS' })).toBe(row);
+    expect(sort).toHaveFocus();
+    fireEvent.click(sort);
+    expect(sort.closest('th')).toHaveAttribute('aria-sort', 'descending');
+    expect(window.location.pathname + window.location.search).toBe(destination);
+    await act(async () => {
+      pending.resolve({ status: 'principal', principal: { ...principal, permissions } });
+      await pending.promise;
+    });
+    expect(screen.getByRole('rowheader', { name: 'READ_USERS' })).toBe(row);
+    expect(sort).toHaveFocus();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    owner.load.mockResolvedValueOnce({
+      status: 'principal',
+      principal: { ...principal, permissions: [] }
+    });
+    act(() => owner.authority.resume());
+    expect(await screen.findByText('Access forbidden')).toBeVisible();
+    expect(row).not.toBeInTheDocument();
   });
 
   it('retires page, user and controls on invalidation and adopts permission change only after fresh /me', async () => {

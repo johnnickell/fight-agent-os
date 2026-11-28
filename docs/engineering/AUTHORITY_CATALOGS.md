@@ -1,11 +1,12 @@
 # Guarded authority catalogs
 
-TASK-00124 adds four read-only, JWT-by-default API Actions:
+The authority catalogs use read-only, JWT-by-default API Actions:
 
 | GET path | Exact current protected permission | Safe record fields |
 |---|---|---|
 | `/api/v1/roles` | `READ_ROLES` | `role_id`, `name`, `managed`, `revision` |
 | `/api/v1/roles/{roleId}` | `READ_ROLES` | Same role fields |
+| `/api/v1/roles/{roleId}/permissions` | `READ_ROLES` and `READ_PERMISSIONS` | `role_id`, `revision`, and assigned `permissions` with the catalog fields below |
 | `/api/v1/permissions` | `READ_PERMISSIONS` | `permission_id`, `name`, `tier`, `managed` |
 | `/api/v1/permissions/{permissionId}` | `READ_PERMISSIONS` | Same permission fields |
 
@@ -14,8 +15,10 @@ The Action checks that permission’s protected installation assignment for the 
 its package query directly. Role names or JWT role claims alone confer no authority. The raw package bus
 remains trusted in-process infrastructure, not an authenticated forwarding API.
 
-Lists accept only `page` (1–1000, default 1) and `per_page` (1–100, default 25), as validated query strings.
-Ordering is fixed to `created_at ASC, id ASC`; caller-selected ordering/filtering is unavailable.
+Lists accept `page` (1–1000, default 1), `per_page` (1–100, default 25), `sort` and `order`.
+The API defaults to ascending creation time and supports `ID` and `Created` in either direction.
+The Permissions list also supports `Name`, applied to the entire catalog before selecting the page.
+Non-ID ordering breaks ties by ascending ID. Search and filters remain unavailable.
 Package `ListRoles`/`ListPermissions` return strict pages of safe Views through the configured query bus;
 `GetRoleById`/`GetPermissionById` return required safe Views or report absence.
 IDs must parse as package UUID identifiers. Invalid inputs fail safely without catalog dispatch.
@@ -26,8 +29,11 @@ Pages are deterministic for a committed state, not snapshots across requests or 
 Authorization is freshly checked before dispatch, not held as a lock throughout response serialization.
 Revocations after the final authorization check are not retroactive cancellation of an in-flight read.
 
-No role permission IDs, user/agent memberships, grants, timestamps, sessions, credentials or raw
-entities are serialized. TASK-00125 adds the opaque authoritative Role `revision` to detail/list Views so callers
+Role list and single-role catalog reads still omit membership. Only the separate membership read
+returns the role's current permission assignments, including those of managed roles. It uses the package's
+role View and looks up the assigned definitions through the configured query bus. It does not infer membership
+from the full catalog or a failed read. User/agent memberships, timestamps, sessions, credentials and raw
+entities are not serialized. TASK-00125 adds the opaque authoritative Role `revision` to detail/list Views so callers
 can retain exact displayed intent for [custom-role mutations](CUSTOM_ROLES.md). `managed` truthfully describes version-controlled policy ownership: managed roles
 are not custom-role mutation targets. Permission tiers and managed markers never confer CRUD authority.
 TASK-00124 added no mutations; TASK-00125 supplies separately authorized definition mutations, not a Role UI.

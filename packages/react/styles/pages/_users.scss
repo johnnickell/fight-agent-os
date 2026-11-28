@@ -16,8 +16,7 @@
   align-items: flex-start;
 }
 
-.users-actions a,
-.users-table a {
+.users-actions a {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -60,6 +59,10 @@
     th:nth-child(3) {
       width: 12%;
     }
+
+    th:last-child {
+      width: 7rem;
+    }
   }
 }
 
@@ -83,4 +86,84 @@
 
 .users-table time {
   font-size: 0.875rem;
+}
+
+.users-row-actions,
+.user-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.account-action-icon {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  color: var(--ui-text);
+  background-color: var(--ui-surface);
+}
+
+.account-action-icon:hover {
+  background-color: var(--ui-raised);
+  color: var(--ui-action-hover);
+}
+
+.user-detail-header,
+.user-detail-grid,
+.user-detail-panel {
+  margin-block-end: 1rem;
+}
+
+.user-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2rem;
+  margin-block-end: 0.5rem;
+}
+
+.user-detail-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+
+  .user-detail-panel {
+    margin: 0;
+  }
+}
+
+.user-detail-panel {
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface);
+
+  h2 {
+    font-size: 1.2rem;
+  }
+}
+
+.user-identity {
+  margin-block-end: 0.75rem;
+
+  h2 {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+
+  .user-state {
+    text-transform: capitalize;
+    background: var(--ui-raised);
+  }
+}
+
+.user-risk-actions {
+  margin-block-start: 1.25rem;
+  padding-block-start: 1rem;
+  border-block-start: 1px solid var(--ui-border);
 }

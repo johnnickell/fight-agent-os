@@ -15,6 +15,7 @@
 @use 'pages/login';
 @use 'pages/owned-sessions';
 @use 'pages/users';
+@use 'components/data-table';
 @use 'pages/invitation';
 @use 'pages/invite-user';
 @use 'base/accessibility';

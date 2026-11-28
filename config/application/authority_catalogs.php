@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Action\Api\V1\Authority\GetPermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleAction;
+use App\Adapter\Http\Action\Api\V1\Authority\GetRoleMembershipAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListPermissionsAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListRolesAction;
 use App\Adapter\Http\Responder\Api\V1\Authority\CatalogResponder;
@@ -32,7 +33,13 @@ return static function (Container $container): void {
     ]);
     $container->set(CatalogResponder::class, static fn(Container $container) =>
         new CatalogResponder($container->get(JSendResponseFactory::class)));
-    $actions = [ListRolesAction::class, GetRoleAction::class, ListPermissionsAction::class, GetPermissionAction::class];
+    $actions = [
+        ListRolesAction::class,
+        GetRoleAction::class,
+        GetRoleMembershipAction::class,
+        ListPermissionsAction::class,
+        GetPermissionAction::class
+    ];
     foreach ($actions as $action) {
         $container->set($action, static fn(Container $container) => new $action(
             $container->get(QueryBus::class),

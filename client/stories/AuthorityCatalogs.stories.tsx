@@ -40,6 +40,16 @@ function Catalog({ scenario = 'roles' }: { scenario?: Scenario }) {
             }
           );
         const table = new URL(url, 'https://storybook.test');
+        const role = roles.find(
+          ({ role_id }) => table.pathname === `/api/v1/roles/${role_id}/permissions`
+        );
+        if (role) {
+          return directoryResponse({
+            role_id: role.role_id,
+            revision: role.revision,
+            permissions: role.managed ? permissions.slice(0, 1) : []
+          });
+        }
         const page = Number(table.searchParams.get('page') ?? 1);
         const size = Number(table.searchParams.get('per_page') ?? 25);
         const rows =
@@ -89,6 +99,18 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Roles: Story = {};
+export const ManagedRoleAssignments: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByRole('button', { name: 'View permissions for ROLE_USER' })
+    );
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(await dialog.findByText('VIEW_DASHBOARD')).toBeVisible();
+    await expect(dialog.getByText(/Managed roles are read-only/)).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeEnabled();
+  }
+};
 export const PermissionTiers: Story = {
   args: { scenario: 'permissions' },
   parameters: { mode: 'dark' }

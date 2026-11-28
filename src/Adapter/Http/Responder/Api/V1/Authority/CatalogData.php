@@ -26,6 +26,21 @@ final readonly class CatalogData implements Arrayable
     }
 
     /**
+     * Maps a safe permission definition consistently in catalogs and role memberships
+     *
+     * @return array{permission_id: string, name: string, tier: string, managed: bool}
+     */
+    public static function permission(PermissionView $view): array
+    {
+        return [
+            'permission_id' => $view->getPermissionId()->toString(),
+            'name'          => $view->getName()->toString(),
+            'tier'          => $view->getTier()->value,
+            'managed'       => $view->isManaged()
+        ];
+    }
+
+    /**
      * @inheritDoc
      */
     public function toArray(): array
@@ -63,11 +78,6 @@ final readonly class CatalogData implements Arrayable
             ];
         }
 
-        return [
-            'permission_id' => $view->getPermissionId()->toString(),
-            'name'          => $view->getName()->toString(),
-            'tier'          => $view->getTier()->value,
-            'managed'       => $view->isManaged()
-        ];
+        return self::permission($view);
     }
 }

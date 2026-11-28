@@ -633,4 +633,5 @@
 | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | done | — |
 | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | needs-info | — |
+| [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | ready-for-agent | — |
 <!-- /planning:records -->

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '../components/Button.js';
 import { ContentState } from '../components/ContentState.js';
+import { PresentationIcon } from '../components/PresentationIcon.js';
 import { readUsers } from '../features/auth/AccountLinks.js';
 import { evaluateAccess } from '../features/authority/evaluateAccess.js';
 import { useAuthority } from '../features/authority/useAuthority.js';
@@ -25,6 +26,7 @@ export default function UserDetail({
   service,
   cache,
   onBack,
+  backHref,
   administration,
   notice,
   onOutcome
@@ -34,6 +36,7 @@ export default function UserDetail({
     Partial<Pick<UserDirectoryService, 'subscribe'>>;
   cache: AuthorityCache;
   onBack: () => void;
+  backHref?: string | undefined;
   administration?: UserAdministrationService | undefined;
   notice?: AdministrationNotice | undefined;
   onOutcome?: ((notice: AdministrationNotice) => void) | undefined;
@@ -96,14 +99,21 @@ export default function UserDetail({
   };
   return (
     <section className="users-page" aria-labelledby="user-detail-heading">
-      <h1 id="user-detail-heading" ref={heading} tabIndex={-1}>
-        User detail
-      </h1>
-      <p>Current installation user state and permitted administrative actions.</p>
+      <header className="user-detail-header">
+        {backHref ? (
+          <a className="user-back-link" href={backHref}>
+            <PresentationIcon name="back" /> Back to Users
+          </a>
+        ) : (
+          <Button disabled={!allowed} onClick={onBack}>
+            Back to user list
+          </Button>
+        )}
+        <h1 id="user-detail-heading" ref={heading} tabIndex={-1}>
+          User detail
+        </h1>
+      </header>
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
-      <Button disabled={!allowed} onClick={onBack}>
-        Back to user list
-      </Button>
       {state.kind === 'loading' ? (
         <ContentState
           kind="loading"
@@ -125,24 +135,26 @@ export default function UserDetail({
           message="No detail is retained. Return to the directory or explicitly retry after verifying current access."
         />
       ) : (
-        <dl className="user-dates">
-          <div>
-            <dt>User ID</dt>
-            <dd>{state.user.userId}</dd>
-          </div>
-          <div>
-            <dt>Email</dt>
-            <dd className="users-email">{state.user.email}</dd>
-          </div>
-          <div>
-            <dt>Lifecycle</dt>
-            <dd>{state.user.state.replaceAll('_', ' ')}</dd>
-          </div>
-          <div>
-            <dt>Roles</dt>
-            <dd>
+        <>
+          <section className="user-detail-panel" aria-labelledby="user-identity">
+            <div className="user-identity">
+              <h2 id="user-identity" className="users-email">
+                {state.user.email}
+              </h2>
+              <span className={`user-state user-state--${state.user.state}`}>
+                {state.user.state.replaceAll('_', ' ')}
+              </span>
+            </div>
+            <dl className="mb-0">
+              <dt>User ID</dt>
+              <dd className="mb-0">{state.user.userId}</dd>
+            </dl>
+          </section>
+          <div className="user-detail-grid">
+            <section className="user-detail-panel" aria-labelledby="user-role-heading">
+              <h2 id="user-role-heading">Roles</h2>
               {state.user.roles.length === 0 ? (
-                'No roles assigned'
+                <p>No roles assigned</p>
               ) : (
                 <ul className="user-roles">
                   {state.user.roles.map((role) => (
@@ -152,30 +164,40 @@ export default function UserDetail({
                   ))}
                 </ul>
               )}
-            </dd>
+            </section>
+            <section className="user-detail-panel" aria-labelledby="user-history-heading">
+              <h2 id="user-history-heading">Account history</h2>
+              <dl className="mb-0">
+                {(
+                  [
+                    ['Created', state.user.createdAt],
+                    ['Updated', state.user.updatedAt]
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label} (UTC)</dt>
+                    <dd>
+                      <time dateTime={value}>
+                        {value.replace('T', ' ').replace('+00:00', ' UTC')}
+                      </time>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
           </div>
-          {(
-            [
-              ['Created', state.user.createdAt],
-              ['Updated', state.user.updatedAt]
-            ] as const
-          ).map(([label, value]) => (
-            <div key={label}>
-              <dt>{label} (UTC)</dt>
-              <dd>
-                <time dateTime={value}>{value.replace('T', ' ').replace('+00:00', ' UTC')}</time>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        </>
       )}
       {state.kind === 'ready' && administration && onOutcome && (
-        <UserAdministration
-          user={state.user}
-          service={administration}
-          cache={cache}
-          onOutcome={onOutcome}
-        />
+        <section className="user-detail-panel" aria-labelledby="user-action-heading">
+          <h2 id="user-action-heading">Account actions</h2>
+          <UserAdministration
+            user={state.user}
+            service={administration}
+            cache={cache}
+            onOutcome={onOutcome}
+          />
+        </section>
       )}
       <Button disabled={!allowed || state.kind === 'loading'} onClick={retry}>
         {state.kind === 'ready' ? 'Reload user detail' : 'Retry user detail'}

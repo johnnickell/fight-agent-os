@@ -8,17 +8,19 @@ import {
   TablePageSummary,
   TablePagination
 } from '../components/DataTable.js';
+import { PresentationIcon } from '../components/PresentationIcon.js';
 import { tableQueryKey } from '../components/tableQuery.js';
 import { useTableLocation } from '../components/useTableLocation.js';
 import { readUsers, useAccountLinks } from '../features/auth/AccountLinks.js';
 import { evaluateAccess } from '../features/authority/evaluateAccess.js';
-import { useAuthority } from '../features/authority/useAuthority.js';
+import { useAuthority, useAuthorityPresentation } from '../features/authority/useAuthority.js';
 import { usersTablePolicy as policy } from '../features/users/usersTablePolicy.js';
 import UserDetail from './UserDetail.js';
 
 import type { CatalogOrdering } from '../api/ApiClient.js';
 import type { TableColumn, TableData } from '../components/DataTable.js';
 import type { AuthorityCache, AuthorityScope } from '../features/authority/AuthorityCache.js';
+import type { CurrentPrincipal } from '../features/authority/CurrentPrincipal.js';
 import type { AdministrationNotice } from '../features/users/UserAdministration.js';
 import type { UserAdministrationService } from '../features/users/UserAdministrationService.js';
 import type {
@@ -38,6 +40,8 @@ export default function UsersPage({
   detailId,
   onOpenDetail,
   onCloseDetail,
+  detailHref,
+  backHref,
   notice,
   onOutcome
 }: {
@@ -49,46 +53,58 @@ export default function UsersPage({
   detailId?: string | undefined;
   onOpenDetail?: ((userId: string) => void) | undefined;
   onCloseDetail?: (() => void) | undefined;
+  detailHref?: ((userId: string) => string) | undefined;
+  backHref?: string | undefined;
   notice?: AdministrationNotice | undefined;
   onOutcome?: ((notice: AdministrationNotice) => void) | undefined;
 }) {
   const authority = useAuthority(cache);
+  const presentation = useAuthorityPresentation(cache);
   const allowed = evaluateAccess(authority, readUsers) === 'allowed';
+  const display =
+    presentation.status === 'authenticated' &&
+    ['authenticated', 'loading', 'stale'].includes(authority.status) &&
+    evaluateAccess(presentation, readUsers) === 'allowed'
+      ? presentation.principal
+      : undefined;
   const scope = cache.captureScope();
-  const location = useTableLocation(policy, locationRestoration);
+  const location = useTableLocation(policy, locationRestoration, !detailId);
   const { query, current, restoreQuery } = location;
   const [selected, select] = useState<{
     id: string;
     scope: AuthorityScope;
     query: typeof query;
   } | null>(null);
-  const activeDetail = !allowed
+  const activeDetail = !display
     ? null
     : (detailId ?? (selected?.scope === scope && selected.query === query ? selected.id : null));
   const [attempt, setAttempt] = useState(0);
   const [retained, setRetained] = useState<{
     query: typeof query;
-    scope: AuthorityScope;
+    owner: CurrentPrincipal;
     attempt: number;
     data: TableData<DirectoryUser>;
   }>();
-  const data =
-    allowed && retained?.scope === scope && retained.query === query && retained.attempt === attempt
-      ? retained.data
-      : loading;
+  const visible =
+    retained !== undefined &&
+    retained.owner === display &&
+    retained.query === query &&
+    retained.attempt === attempt;
+  const data = visible ? retained.data : loading;
+  if (retained && retained.owner !== display) setRetained(undefined);
   const correction = useRef<{ key: string; scope: AuthorityScope; attempt: number } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const focusAfterRead = useRef(false);
   const inFlight = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (!allowed || !scope.isCurrent() || activeDetail !== null) return;
+    if (visible || !display || !allowed || !scope.isCurrent() || activeDetail !== null) return;
     const key = tableQueryKey(query);
     const controller = new AbortController();
     inFlight.current = controller;
     const retire = () => controller.abort();
     scope.signal.addEventListener('abort', retire, { once: true });
     const publish = (next: TableData<DirectoryUser>) => {
-      setRetained({ query, scope, attempt, data: next });
+      setRetained({ query, owner: display, attempt, data: next });
       if (focusAfterRead.current) {
         focusAfterRead.current = false;
         heading.current?.focus({ preventScroll: true });
@@ -145,17 +161,18 @@ export default function UsersPage({
       scope.signal.removeEventListener('abort', retire);
       controller.abort();
     };
-  }, [service, scope, allowed, query, current, restoreQuery, attempt, activeDetail]);
-  useEffect(() => {
-    if (!allowed || !scope.isCurrent()) return;
-    const retire = () =>
-      queueMicrotask(() => {
-        setRetained((saved) => (saved?.scope === scope ? undefined : saved));
-        select((saved) => (saved?.scope === scope ? null : saved));
-      });
-    scope.signal.addEventListener('abort', retire, { once: true });
-    return () => scope.signal.removeEventListener('abort', retire);
-  }, [allowed, scope]);
+  }, [
+    service,
+    scope,
+    display,
+    visible,
+    allowed,
+    query,
+    current,
+    restoreQuery,
+    attempt,
+    activeDetail
+  ]);
   useEffect(
     () =>
       service.subscribe?.(() => {
@@ -185,6 +202,7 @@ export default function UsersPage({
         administration={administration}
         notice={notice}
         onOutcome={onOutcome}
+        backHref={backHref}
         onBack={() => {
           if (!admitted()) return;
           if (detailId && onCloseDetail) {
@@ -201,22 +219,7 @@ export default function UsersPage({
       key: 'email',
       label: 'Email',
       rowHeader: (user) => user.email,
-      cell: (user) => (
-        <>
-          <span className="users-email">{user.email}</span>{' '}
-          <Button
-            aria-label={`View details for ${user.email}`}
-            onClick={() => {
-              if (!admitted()) return;
-              setRetained(undefined);
-              if (onOpenDetail) onOpenDetail(user.userId);
-              else select({ id: user.userId, scope, query });
-            }}
-          >
-            View details
-          </Button>
-        </>
-      )
+      cell: (user) => <span className="users-email">{user.email}</span>
     },
     { key: 'identity', label: 'ID', sort: 'ID', cell: (user) => user.userId },
     {
@@ -263,21 +266,53 @@ export default function UsersPage({
       cell: (user) => <DateValue value={user.updatedAt} />
     },
     {
-      key: 'invitation',
-      label: 'Invitation',
-      cell: (user) =>
-        user.state === 'pending_activation' ? (
-          <Destination
-            cache={cache}
-            destination="invitation"
-            userId={user.userId}
-            label={`Invitation status for ${user.email}`}
-          >
-            Invitation status
-          </Destination>
-        ) : (
-          'Not pending'
-        )
+      key: 'actions',
+      label: 'Actions',
+      cell: (user) => (
+        <div className="users-row-actions">
+          {detailHref ? (
+            <a
+              href={detailHref(user.userId)}
+              className="account-action-icon"
+              aria-label={`View details for ${user.email}`}
+              title="View details"
+              onClick={(event) => {
+                if (!admitted()) event.preventDefault();
+              }}
+            >
+              <PresentationIcon name="details" />
+            </a>
+          ) : (
+            <Button
+              className="account-action-icon"
+              aria-label={`View details for ${user.email}`}
+              title="View details"
+              onClick={() => {
+                if (!admitted()) return;
+                if (onOpenDetail) {
+                  onOpenDetail(user.userId);
+                } else {
+                  setRetained(undefined);
+                  select({ id: user.userId, scope, query });
+                }
+              }}
+            >
+              <PresentationIcon name="details" />
+            </Button>
+          )}
+          {user.state === 'pending_activation' && (
+            <Destination
+              cache={cache}
+              destination="invitation"
+              userId={user.userId}
+              label={`Invitation status for ${user.email}`}
+              title="Invitation status"
+            >
+              <PresentationIcon name="invitations" />
+            </Destination>
+          )}
+        </div>
+      )
     }
   ];
   return (
@@ -311,7 +346,7 @@ export default function UsersPage({
           Some directory options in the URL were invalid or unsupported and were reset.
         </p>
       )}
-      {allowed ? (
+      {display ? (
         <DataTable
           policy={policy}
           initial={query}
@@ -321,6 +356,7 @@ export default function UsersPage({
           className="users-table"
           caption="Installation users — current page"
           data={data}
+          canChange={admitted}
           onChange={(next, reason) => {
             if (!admitted()) return;
             inFlight.current?.abort();
@@ -328,11 +364,14 @@ export default function UsersPage({
             focusAfterRead.current = reason === 'page';
             location.change(next, reason);
           }}
-        >
-          <TablePageSize />
-          <TablePagination label="User pages" />
-          <TablePageSummary />
-        </DataTable>
+          footer={
+            <>
+              <TablePageSummary />
+              <TablePageSize />
+              <TablePagination label="User pages" />
+            </>
+          }
+        />
       ) : (
         <ContentState
           kind="error"
@@ -356,13 +395,15 @@ function Destination({
   destination,
   userId,
   children,
-  label
+  label,
+  title
 }: {
   cache: AuthorityCache;
   destination: 'invite' | 'inviteElevated' | 'invitation';
   userId?: string;
   children: React.ReactNode;
   label?: string;
+  title?: string;
 }) {
   const authority = useAuthority(cache);
   const route = useAccountLinks()(destination, userId);
@@ -371,6 +412,7 @@ function Destination({
     <a
       href={route.href}
       {...(label ? { 'aria-label': label } : {})}
+      {...(title ? { title, className: 'account-action-icon' } : {})}
       onClick={(event) => {
         if (evaluateAccess(cache.getSnapshot(), route.requirements) !== 'allowed')
           event.preventDefault();

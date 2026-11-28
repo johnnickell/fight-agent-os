@@ -31,7 +31,7 @@ import { GuardedRoute } from '@/routes/GuardedRoute';
 import type { ApplicationSession } from '@/features/auth/useApplicationSession';
 import type { ApplicationNavigation } from '@/routes/useApplicationNavigation';
 import type { RuntimeConfiguration } from '@/runtimeConfiguration';
-import type { AdministrationNotice } from '@fight/react/account';
+import type { AdministrationNotice, CatalogRole } from '@fight/react/account';
 import type { ThemePreferenceStore } from '@fight/react/controls';
 
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
@@ -132,6 +132,7 @@ export function ApplicationView({
     actorId: string;
     notice: AdministrationNotice;
     roleVisit?: NonNullable<typeof roleVisit>;
+    role?: CatalogRole | undefined;
   }>();
   useEffect(() => {
     if (
@@ -255,7 +256,8 @@ export function ApplicationView({
   useEffect(() => {
     document.title = `${title} — ${productName}`;
     // Announce the destination without scrolling a tall main past the utility header.
-    document.getElementById('main-content')?.focus({ preventScroll: true });
+    if (pathname !== '/login' && title !== 'Sign in')
+      document.getElementById('main-content')?.focus({ preventScroll: true });
   }, [pathname, productName, title]);
   let content;
   if (busy)
@@ -347,13 +349,14 @@ export function ApplicationView({
               <PasswordChangePage service={session.passwordChange} schemas={session.schemas} />
             ) : route.destination === 'users' ? (
               <UsersPage
+                key={route.targetUserId ?? 'directory'}
                 service={session.users}
                 cache={session.authority}
                 locationRestoration={tableRestoration}
                 administration={session.userAdministration}
                 detailId={route.targetUserId}
-                onOpenDetail={(id) => navigate(`/admin/users/${id}${window.location.search}`)}
-                onCloseDetail={() => navigate(`/admin/users${window.location.search}`)}
+                detailHref={(id) => `/admin/users/${id}${window.location.search}`}
+                backHref={`/admin/users${window.location.search}`}
                 notice={
                   adminOutcome?.pathname === pathname &&
                   adminOutcome.actorId === authority.principal.userId
@@ -376,13 +379,25 @@ export function ApplicationView({
                     ? adminOutcome.notice
                     : undefined
                 }
-                onOutcome={(notice) => {
+                reinspectRole={
+                  adminOutcome?.roleVisit === roleVisit &&
+                  adminOutcome.actorId === authority.principal.userId
+                    ? adminOutcome.role
+                    : undefined
+                }
+                onReinspect={() => {
+                  setAdminOutcome((saved) =>
+                    saved && saved === adminOutcome ? { ...saved, role: undefined } : saved
+                  );
+                }}
+                onOutcome={(notice, role) => {
                   if (roleVisit && currentRoleVisit.current === roleVisit)
                     setAdminOutcome({
                       pathname,
                       actorId: authority.principal.userId,
                       notice,
-                      roleVisit
+                      roleVisit,
+                      role
                     });
                 }}
               />

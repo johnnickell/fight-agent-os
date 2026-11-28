@@ -119,6 +119,50 @@ describe('authority catalog pages', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('uses Name ordering and preserves it when paging or returning through history', async () => {
+    window.history.replaceState(null, '', '/admin/permissions?page=1&per_page=1&sort=Created');
+    const services = await setup(['READ_PERMISSIONS'], (url) => {
+      const params = new URL(url, window.location.origin).searchParams;
+      const number = Number(params.get('page'));
+      return page([number === 1 ? safe : protectedPermission], {
+        page: number,
+        perPage: 1,
+        total: 2
+      });
+    });
+    render(<PermissionsPage {...services} />);
+    await screen.findByRole('rowheader', { name: safe.name });
+    fireEvent.click(screen.getByRole('button', { name: 'Name' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Name' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next page' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    await screen.findByRole('rowheader', { name: protectedPermission.name });
+    expect(window.location.search).toBe('?page=2&per_page=1&sort=Name&order=desc');
+    expect(services.fetch.mock.lastCall?.[0]).toBe(
+      '/api/v1/permissions?page=2&per_page=1&sort=Name&order=desc'
+    );
+    window.history.back();
+    await screen.findByRole('rowheader', { name: safe.name });
+    expect(window.location.search).toBe('?page=1&per_page=1&sort=Name&order=desc');
+  });
+
+  it('shows the authorized assignments of a managed role without offering edits', async () => {
+    const membershipPath = `/api/v1/roles/${managed.role_id}/permissions`;
+    const services = await setup(all, (url) =>
+      url === membershipPath
+        ? response({ role_id: managed.role_id, revision: managed.revision, permissions: [safe] })
+        : page([managed])
+    );
+    render(<RolesPage {...services} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: `View permissions for ${managed.name}` })
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText(safe.name)).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: /grant|revoke/i })).not.toBeInTheDocument();
+    expect(services.fetch.mock.calls.map(([url]) => url)).toContain(membershipPath);
+  });
+
   it('reads the ordered page from the server and ignores a retired response after the URL changes', async () => {
     window.history.replaceState(
       null,
@@ -292,9 +336,20 @@ describe('authority catalog pages', () => {
     }
   );
 
-  it('only lets the picker select an eligible permission and never assumes membership', async () => {
+  it('only lets the grant picker select an eligible unassigned permission and refetches after confirmation', async () => {
+    const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
+    let confirmed = false;
     const services = await setup(all, (url, init) => {
-      if (init.method === 'PUT') return response(null);
+      if (init.method === 'PUT') {
+        confirmed = true;
+        return response(null);
+      }
+      if (url === membershipPath)
+        return response({
+          role_id: custom.role_id,
+          revision: custom.revision,
+          permissions: confirmed ? [safe] : []
+        });
       if (!url.startsWith('/api/v1/permissions?')) return page([custom]);
       return url.includes('page=2&')
         ? page([], { page: 2, total: 26 })
@@ -308,7 +363,7 @@ describe('authority catalog pages', () => {
     expect(await dialog.findByRole('option', { name: /READ_ROLES/ })).toBeDisabled();
     expect(dialog.getByRole('option', { name: /Unknown tier/ })).toBeDisabled();
     expect(dialog.getByRole('button', { name: 'Grant permission' })).toBeDisabled();
-    expect(dialog.getByText(/does not list current associations/)).toBeVisible();
+    expect(dialog.getByText('No permissions are assigned.')).toBeVisible();
     fireEvent.change(dialog.getByRole('combobox'), { target: { value: safe.permission_id } });
     expect(dialog.getByRole('button', { name: 'Grant permission' })).toBeEnabled();
     fireEvent.click(dialog.getByRole('button', { name: 'Next permissions' }));
@@ -323,5 +378,11 @@ describe('authority catalog pages', () => {
     const write = services.fetch.mock.calls.find(([, init]) => init.method === 'PUT');
     expect(write?.[0]).toBe(`/api/v1/roles/${custom.role_id}/permissions/${safe.permission_id}`);
     expect(write?.[1].body).toBe(JSON.stringify({ confirm: true }));
+    const inspection = await screen.findByRole('dialog', {
+      name: `View permissions: ${custom.name}`
+    });
+    expect(await within(inspection).findByText(safe.name)).toBeVisible();
+    expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(2);
+    expect(services.fetch.mock.calls.filter(([, init]) => init.method === 'PUT')).toHaveLength(1);
   });
 });

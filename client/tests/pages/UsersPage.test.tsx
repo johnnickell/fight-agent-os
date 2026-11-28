@@ -299,7 +299,7 @@ describe('UsersPage', () => {
       )
     );
     expect(await screen.findByRole('rowheader', { name: '<script>@example.test' })).toBeVisible();
-    expect(document.querySelector('script, svg, iframe')).toBeNull();
+    expect(document.querySelector('script, svg:not(.presentation-icon), iframe')).toBeNull();
     expect(
       screen.getByRole('link', {
         name: 'Invitation status for <script>@example.test'
