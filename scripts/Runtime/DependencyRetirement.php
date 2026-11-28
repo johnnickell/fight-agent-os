@@ -135,13 +135,21 @@ final class DependencyRetirement
         if (PHP_OS_FAMILY !== 'Linux') {
             return;
         }
-        foreach (Native::lines(Native::read('/proc/self/mountinfo')) as $line) {
-            $fields = explode(' ', $line, 6);
-            Native::require(count($fields) === 6, 'Cannot inspect dependency mount points');
+        $mountInfo = Native::read('/proc/self/mountinfo');
+        Native::require(
+            strlen($mountInfo) > 1 && str_ends_with($mountInfo, "\n"),
+            'Cannot inspect dependency mount points'
+        );
+        // Drop exactly the kernel's final record terminator; an empty record still fails closed.
+        foreach (Native::lines(substr($mountInfo, 0, -1)) as $line) {
+            Native::require(
+                preg_match('~^\d+ \d+ \d+:\d+ /\S* (/\S*) \S+ (?:\S+ )*- \S+ \S+ \S+$~D', $line, $fields) === 1,
+                'Cannot inspect dependency mount points'
+            );
             $point = (string) preg_replace_callback(
                 '/\\\\([0-7]{3})/',
                 static fn (array $match): string => chr((int) octdec($match[1]) & 255),
-                $fields[4]
+                $fields[1]
             );
             if (!Native::beneath($point, $checkout)) {
                 continue;

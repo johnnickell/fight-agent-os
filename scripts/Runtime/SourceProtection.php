@@ -441,17 +441,17 @@ final class SourceProtection
     {
         clearstatcache(true, $path);
         $info = @lstat($path);
-        Native::require(
-            is_array($info) && $info['uid'] === posix_getuid(),
-            'Source filesystem protection/foreign owner'
-        );
+        $displayPath = '"'.addcslashes($path, "\0..\37\177..\377\"\\").'"';
+        Native::require(is_array($info), 'Cannot inspect source filesystem entry: '.$displayPath);
+        Native::require($info['uid'] === posix_getuid(), 'Source filesystem entry has a foreign owner: '.$displayPath);
         if (PHP_OS_FAMILY === 'Darwin') {
-            Native::require(Native::text([
-                '/usr/bin/stat',
-                '-f',
-                '%f',
-                $path
-            ], $main) === '0', 'Source filesystem protection/foreign owner');
+            [$exit, $output] = Native::process(['/usr/bin/stat', '-f', '%f', $path], $main, capture: true);
+            $flags = trim($output);
+            Native::require(
+                $exit === 0 && preg_match('/^\d+$/D', $flags) === 1,
+                'Cannot inspect source filesystem flags: '.$displayPath
+            );
+            Native::require($flags === '0', 'Source filesystem flags are set: '.$displayPath);
         }
 
         return $info;
