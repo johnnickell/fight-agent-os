@@ -37,6 +37,8 @@ entities are not serialized. TASK-00125 adds the opaque authoritative Role `revi
 can retain exact displayed intent for [custom-role mutations](CUSTOM_ROLES.md). `managed` truthfully describes version-controlled policy ownership: managed roles
 are not custom-role mutation targets. Permission tiers and managed markers never confer CRUD authority.
 TASK-00124 added no mutations; TASK-00125 supplies separately authorized definition mutations, not a Role UI.
+See the [role membership flow](authority-catalogs/README.md) for the shared UI's read-only inspection and its
+fresh read after a confirmed permission change.
 
 Responses use `application/json`, JSend and `Cache-Control: no-store`, with safe correlation headers.
 Anonymous/stale authentication is refused, forbidden callers cannot probe target existence, and only an

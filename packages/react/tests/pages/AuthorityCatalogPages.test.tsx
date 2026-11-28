@@ -73,10 +73,9 @@ async function setup(
   permissions: string[],
   network?: (url: string, init: RequestInit) => Promise<Response> | Response
 ) {
-  const getPrincipal = vi.fn(async (): Promise<PrincipalLoadResult> => ({
-    status: 'principal',
-    principal: { ...principal, permissions }
-  }));
+  const getPrincipal = vi.fn((): Promise<PrincipalLoadResult> =>
+    Promise.resolve({ status: 'principal', principal: { ...principal, permissions } })
+  );
   const cache = new AuthorityCache(getPrincipal);
   caches.push(cache);
   await cache.load();
