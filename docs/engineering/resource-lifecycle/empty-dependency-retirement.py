@@ -23,7 +23,7 @@ with Diagram(
     final = Node('WorktreeRemoval::remove\nRepeat source and hook guards before non-force Worktrunk', nodeid='final')
     private = Node('Keep other ignored files\nReport the remaining source hold', nodeid='private')
 
-    finish >> Edge(label='1. Verified delivered task') >> qualify
+    finish >> Edge(label='1. Verified published feature worktree') >> qualify
     qualify >> Edge(label='2. Present roots qualify') >> protect
     qualify >> Edge(label='Alias, tracked entry or unsafe root') >> hold
     qualify >> Edge(label='No installs present') >> final

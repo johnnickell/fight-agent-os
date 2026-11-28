@@ -93,7 +93,7 @@ final class WorktreeRemoval
         );
         $branch = $entry['branch'];
         $retireDependencies = $delivery !== null && !$qaRevision && !$runtimeFreeFixture
-            && preg_match('~^feature/task-\d{5}-[^/]+$~D', $branch) === 1;
+            && str_starts_with($branch, 'feature/');
         Native::require(!$runtimeFreeFixture || !str_starts_with(
             $branch,
             'qa/'
