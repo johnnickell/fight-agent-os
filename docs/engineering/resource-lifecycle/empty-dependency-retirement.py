@@ -17,12 +17,17 @@ with Diagram(
     qualify = Node('DependencyRetirement::retire\nCompare all four roots to clean reference', nodeid='qualify')
     protect = Node('SourceProtection::check\nCheck consumers and filesystem protections', nodeid='protect')
     hold = Node('Hold source\nNo dependency root removed', nodeid='hold')
-    retire = Node('unlink / rmdir\nRemove verified entries only', nodeid='retire')
+    recheck = Node('Repeat Git and selection checks\nCheck native protections across all entries', nodeid='recheck')
+    retire = Node('For each entry: recheck identity, contents and protections\nThen unlink or use non-recursive rmdir', nodeid='retire')
+    partial = Node('Stop on failure\nPrior removals are not rolled back', nodeid='partial')
     final = Node('WorktreeRemoval::remove\nRepeat guards before non-force Worktrunk', nodeid='final')
 
     finish >> Edge(label='1. Delivered task with explicit opt-in') >> qualify
     qualify >> Edge(label='2. All roots qualify') >> protect
     qualify >> Edge(label='Missing proof or mismatch') >> hold
     protect >> Edge(label='Consumer or filesystem hold') >> hold
-    protect >> Edge(label='3. Recheck whole selection') >> retire
+    protect >> Edge(label='3. Initial guards pass') >> recheck
+    recheck >> Edge(label='Mismatch or protected entry') >> hold
+    recheck >> Edge(label='Whole selection passes') >> retire
+    retire >> Edge(label='A per-entry check or removal fails') >> partial
     retire >> Edge(label='4. On success') >> final

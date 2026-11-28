@@ -20,17 +20,17 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 
 ## Guarded removal of verified dependencies
 
-![Checks before the first dependency directory removal](empty-dependency-retirement.png)
+![Checks before and during verified dependency removal](empty-dependency-retirement.png)
 
-**Existing implementation at `e9ad688a049e077a50a76fb30a14dbbaefb43d93`.**
+**Existing implementation at `236754406161148bd20056e2953e83aae138bc82`.**
 [Editable Python](empty-dependency-retirement.py).
 
 | Step | Source trace at that revision |
 |---|---|
 | 1 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) enters the opt-in branch after task down and exact publication, source and effective-hook checks. |
 | 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) compares all selected roots against the clean reference and rejects unexpected ignored output. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) then checks consumers and filesystem protections without making changes. |
-| 3 | `DependencyRetirement::retire` rechecks the full selection before removing only matching entries. Files and links are unlinked; directories use non-recursive `rmdir`. A mismatch or protected entry holds before deletion. |
+| 3 | `DependencyRetirement::retire` repeats the Git and whole-selection checks, including native owner, macOS flags and ACLs via `SourceProtection::checkDependencyEntry`. It then rechecks each entry and its protections before unlinking files and links or using non-recursive `rmdir` for directories. A later failure stops removal without restoring earlier deletions. |
 | 4 | `WorktreeRemoval::remove` rechecks source and hooks, performs the existing guarded release of eligible reserved mount ACLs, and invokes non-force Worktrunk. |
 
-This view shows the opt-in branch only. It omits Docker teardown details, the normal no-opt-in path,
-Worktrunk postconditions and removal errors after the first deletion. Source tracing does not prove live retirement.
+This view shows the opt-in branch only. It omits Docker teardown details, the normal no-opt-in path and
+Worktrunk postconditions. Checks and removals are not atomic. Source tracing does not prove live retirement.

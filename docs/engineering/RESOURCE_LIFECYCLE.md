@@ -256,10 +256,12 @@ into the reference. Lockfiles and package inputs must match; a marker or digest 
 
 After task down and publication and hook qualification, finish checks all four roots, rejects tracked and other
 ignored files, and compares names, types, file hashes and literal link targets. It checks Docker and host consumers
-and filesystem protections before deletion, then rechecks checkout identity and the whole selection. Removal is
-limited to the verified entries; directory removal is non-recursive, and links are unlinked, not followed. Any
-unmatched or changed entry holds; preserve it and obtain entry-specific approval and a supported path before
-retiring it. The normal final source guards still run before Worktrunk. Do not use this option for main or QA.
+and filesystem protections before deletion, then rechecks checkout identity and the whole selection, including
+native protections on the selected entries. It checks each entry and its protections again immediately before
+unlinking it or removing its directory without recursion. A mismatch or protection stops removal; entries
+already removed are not restored, and the checks and removal are not atomic. Preserve any unmatched entries
+and obtain entry-specific approval and a supported path before retiring them. The normal final source guards
+still run before Worktrunk. Do not use this option for main or QA.
 
 Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
 non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed
