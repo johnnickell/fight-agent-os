@@ -19,9 +19,7 @@ final class WorktreeRemoval
         Installation $installation,
         string $outcome,
         string $oid,
-        string $pr,
-        bool $retireDependencies = false,
-        ?string $dependencyReference = null
+        string $pr
     ): int {
         return self::remove($root, $installation, $oid, static function (
             string $main,
@@ -39,7 +37,7 @@ final class WorktreeRemoval
             );
             Native::require($ref !== null, 'Delivered branch removal requires an exact published ref');
             self::publication($main, $oid, $ref, $pr);
-        }, retireDependencies: $retireDependencies, dependencyReference: $dependencyReference);
+        });
     }
 
     /**
@@ -53,9 +51,7 @@ final class WorktreeRemoval
         string $oid,
         ?callable $delivery = null,
         bool $qaRevision = false,
-        bool $runtimeFreeFixture = false,
-        bool $retireDependencies = false,
-        ?string $dependencyReference = null
+        bool $runtimeFreeFixture = false
     ): int {
         $main = $installation->main;
         $checkout = $installation->checkout;
@@ -65,10 +61,6 @@ final class WorktreeRemoval
         Native::require(
             !$runtimeFreeFixture || ($delivery === null && !$qaRevision),
             'Runtime-free fixture mode cannot replace delivery or QA runtime teardown'
-        );
-        Native::require(
-            !$retireDependencies || ($delivery !== null && !$qaRevision && !$runtimeFreeFixture && $checkout !== $main),
-            'Dependency retirement requires a delivered ordinary task'
         );
         $teardown = static function () use ($installation, $runtimeFreeFixture): void {
             if ($runtimeFreeFixture) {
@@ -100,6 +92,8 @@ final class WorktreeRemoval
             'Main/current checkout is never disposable; runtime qualification completed'
         );
         $branch = $entry['branch'];
+        $retireDependencies = $delivery !== null && !$qaRevision && !$runtimeFreeFixture
+            && preg_match('~^feature/task-\d{5}-[^/]+$~D', $branch) === 1;
         Native::require(!$runtimeFreeFixture || !str_starts_with(
             $branch,
             'qa/'
@@ -208,10 +202,16 @@ final class WorktreeRemoval
                     '--porcelain',
                     '--untracked-files=all'
                 ], $checkout) === '', 'Dirty/unique source retained');
-                Native::require(
-                    $allowIgnored || Native::ignoredFiles($checkout) === [],
-                    'Ignored/private output remains; dispose only known temporary output after consumers end'
-                );
+                if (!$allowIgnored) {
+                    $ignored = Native::ignoredFiles($checkout);
+                    Native::require(
+                        $ignored === [],
+                        'Ignored/private output remains; first path: '.Native::json(
+                            $ignored[0] ?? '',
+                            JSON_INVALID_UTF8_SUBSTITUTE
+                        )
+                    );
+                }
             } else {
                 Native::require(
                     $current === null && !Native::exists($checkout),
@@ -246,16 +246,9 @@ final class WorktreeRemoval
             ), 'Installed Worktrunk lacks qualified noninteractive removal support');
         }
         if ($retireDependencies && $present) {
-            Native::require(
-                preg_match('~^feature/task-\d{5}-[^/]+$~D', $branch) === 1,
-                'Dependency retirement requires an ordinary task feature branch'
-            );
             self::hooks($main, $checkout, false);
             $sourceState(true);
-            $recheck = static function () use ($sourceState): void {
-                $sourceState(true);
-            };
-            DependencyRetirement::retire($installation, $dependencyReference, $recheck);
+            DependencyRetirement::retire($installation, static fn () => $sourceState(true));
             $sourceState();
         }
         $targets = $present ? SourceProtection::check($installation, !$runtimeFreeFixture) : [];
