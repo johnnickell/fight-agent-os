@@ -257,10 +257,13 @@ into the reference. Lockfiles and package inputs must match; a marker or digest 
 After task down and publication and hook qualification, finish checks all four roots, rejects tracked and other
 ignored files, and compares names, types, file hashes and literal link targets. It checks Docker and host consumers
 and filesystem protections before deletion, then rechecks checkout identity and the whole selection, including
-native protections on the selected entries. It checks each entry and its protections again immediately before
-unlinking it or removing its directory without recursion. A mismatch or protection stops removal; entries
-already removed are not restored, and the checks and removal are not atomic. Preserve any unmatched entries
-and obtain entry-specific approval and a supported path before retiring them. The normal final source guards
+native protections on the selected entries. After that preparation it scans Docker and host consumers again
+before the first deletion. During removal it repeats the scan before the next entry whenever five seconds
+have elapsed since the last scan completed. It still checks each entry and its protections immediately before
+unlinking it or removing its directory without recursion. A consumer hold, mismatch or protection stops
+removal. The scans are snapshots: a consumer can appear between checks, and a scan or entry check can itself
+take time. These checks and removals are not atomic; entries already removed are not restored. Preserve any
+unmatched entries and obtain entry-specific approval and a supported path before retiring them. The normal final source guards
 still run before Worktrunk. Do not use this option for main or QA.
 
 Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates

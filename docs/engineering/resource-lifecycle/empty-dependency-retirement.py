@@ -18,7 +18,7 @@ with Diagram(
     protect = Node('SourceProtection::check\nCheck consumers and filesystem protections', nodeid='protect')
     hold = Node('Hold source\nNo dependency root removed', nodeid='hold')
     recheck = Node('Repeat Git and selection checks\nCheck native protections across all entries', nodeid='recheck')
-    retire = Node('For each entry: recheck identity, contents and protections\nThen unlink or use non-recursive rmdir', nodeid='retire')
+    retire = Node('Recheck Docker and host consumers before first deletion\nRepeat at entry boundaries after five seconds\nRecheck each entry before unlink or non-recursive rmdir', nodeid='retire')
     partial = Node('Stop on failure\nPrior removals are not rolled back', nodeid='partial')
     final = Node('WorktreeRemoval::remove\nRepeat guards before non-force Worktrunk', nodeid='final')
 
@@ -29,5 +29,5 @@ with Diagram(
     protect >> Edge(label='3. Initial guards pass') >> recheck
     recheck >> Edge(label='Mismatch or protected entry') >> hold
     recheck >> Edge(label='Whole selection passes') >> retire
-    retire >> Edge(label='A per-entry check or removal fails') >> partial
+    retire >> Edge(label='A consumer scan, entry check or removal fails') >> partial
     retire >> Edge(label='4. On success') >> final

@@ -11,6 +11,7 @@ namespace Fight\Runtime;
  */
 final class DependencyRetirement
 {
+    private const int CONSUMER_RECHECK_INTERVAL_NS = 5_000_000_000;
     private const array ROOTS = [
         'client/node_modules',
         'harness/pi/node_modules',
@@ -60,7 +61,12 @@ final class DependencyRetirement
             SourceProtection::checkDependencyEntry($installation->main, $checkout.'/'.$relative);
         }
         $device = self::device($checkout);
+        $nextConsumerCheck = 0;
         foreach (array_reverse($selected, true) as $relative => $expected) {
+            if (hrtime(true) >= $nextConsumerCheck) {
+                SourceProtection::checkConsumers($installation);
+                $nextConsumerCheck = hrtime(true) + self::CONSUMER_RECHECK_INTERVAL_NS;
+            }
             $path = $checkout.'/'.$relative;
             Native::require(self::entry($path, $device) === $expected, 'Dependency entry changed: '.$relative);
             SourceProtection::checkDependencyEntry($installation->main, $path);
