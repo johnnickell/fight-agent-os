@@ -59,8 +59,9 @@ final class DependencyRetirement
                 SourceProtection::checkDependencyEntry($installation->main, $path);
                 $parent = dirname($path);
                 while (true) {
+                    $boundary = $selection['ancestors'][$parent] ?? null;
                     Native::require(
-                        self::directory($parent, $device) === ($selection['ancestors'][$parent] ?? $entries[$parent]),
+                        self::directory($parent, $device, $boundary !== null) === ($boundary ?? $entries[$parent]),
                         'Dependency ancestor changed: '.$parent
                     );
                     if ($parent === $checkout) {
@@ -69,6 +70,9 @@ final class DependencyRetirement
                     $parent = dirname($parent);
                 }
                 Native::require(self::entry($path, $device) === $expected, 'Dependency entry changed: '.$path);
+                if (isset($selection['ancestors'][$path])) {
+                    self::checkSpelling($path);
+                }
                 Native::require(
                     str_starts_with($expected, self::DIRECTORY.':') ? @rmdir($path) : @unlink($path),
                     'Could not remove verified dependency entry: '.$path
@@ -96,6 +100,7 @@ final class DependencyRetirement
         self::checkMounts($checkout);
         $ancestors = [$checkout => self::directory($checkout, $device)];
         $entries = [];
+        $tracked = null;
         foreach (self::ROOTS as $relative) {
             $path = $checkout;
             $parts = explode('/', $relative);
@@ -115,16 +120,80 @@ final class DependencyRetirement
                 !is_link($path) && is_dir($path),
                 'Dependency root is aliased or not a directory: '.$relative
             );
-            Native::require(
-                Native::text(['git', 'ls-files', '-z', '--', $relative], $checkout) === '',
-                'Dependency root contains tracked files: '.$relative
-            );
+            $ancestors[$path] = self::directory($path, $device);
+            $tracked ??= self::trackedPaths($checkout);
+            self::checkTracked($checkout, $relative, $tracked);
             [$ignored] = Native::process(['git', 'check-ignore', '--quiet', '--', $relative], $checkout);
             Native::require($ignored === 0, 'Dependency root is not confirmed ignored: '.$relative);
             self::inventory($path, $device, $entries);
         }
 
         return ['ancestors' => $ancestors, 'entries' => $entries];
+    }
+
+    /**
+     * Reads index pathnames without case filtering or trimming pathname bytes
+     *
+     * @return list<string>
+     */
+    private static function trackedPaths(string $checkout): array
+    {
+        [$exit, $paths] = Native::process(['git', 'ls-files', '-z'], $checkout, capture: true);
+        Native::require($exit === 0, 'Cannot read tracked Git paths (exit '.$exit.')');
+        if ($paths === '') {
+            return [];
+        }
+        Native::require(str_ends_with($paths, "\0"), 'Incomplete tracked Git path inventory');
+
+        return explode("\0", substr($paths, 0, -1));
+    }
+
+    /**
+     * Rejects index paths at or below the root even when their spellings differ on disk
+     *
+     * @phpstan-param list<string> $tracked
+     */
+    private static function checkTracked(string $checkout, string $relative, array $tracked): void
+    {
+        $parts = explode('/', $relative);
+        $depth = count($parts);
+        $matches = [];
+        foreach ($tracked as $name) {
+            $indexed = explode('/', $name, $depth + 1);
+            if (count($indexed) < $depth) {
+                continue;
+            }
+            $parent = $checkout;
+            foreach ($parts as $index => $part) {
+                $path = $parent.'/'.$part;
+                if ($part !== $indexed[$index]) {
+                    // Look up one component under the verified parent; never traverse a link from the index.
+                    $alias = $parent.'/'.$indexed[$index];
+                    $matches[$alias] ??= self::sameEntry($path, $alias);
+                    if (!$matches[$alias]) {
+                        continue 2;
+                    }
+                }
+                $parent = $path;
+            }
+            throw new RuntimeException('Dependency root contains tracked files: '.$relative);
+        }
+    }
+
+    /**
+     * Checks whether two physical directory entries are the same without following links
+     */
+    private static function sameEntry(string $path, string $alias): bool
+    {
+        clearstatcache(true);
+        $named = @lstat($alias);
+        if ($named === false) {
+            return false;
+        }
+        $selected = @lstat($path);
+        Native::require(is_array($selected), 'Cannot identify verified dependency path: '.$path);
+
+        return $named['dev'] === $selected['dev'] && $named['ino'] === $selected['ino'];
     }
 
     /**
@@ -189,15 +258,31 @@ final class DependencyRetirement
     /**
      * Identifies a real directory and refuses aliases even above a missing install
      */
-    private static function directory(string $path, int $device): string
+    private static function directory(string $path, int $device, bool $exactSpelling = true): string
     {
         $entry = self::entry($path, $device);
         Native::require(
             str_starts_with($entry, self::DIRECTORY.':') && realpath($path) === $path,
             'Dependency root ancestor is aliased or not a directory: '.$path
         );
+        if ($exactSpelling) {
+            self::checkSpelling($path);
+        }
 
         return $entry;
+    }
+
+    /**
+     * Requires the exact name stored in the parent directory, not a realpath spelling
+     */
+    private static function checkSpelling(string $path): void
+    {
+        $names = @scandir(dirname($path), SCANDIR_SORT_NONE);
+        Native::require($names !== false, 'Cannot inspect dependency path spelling: '.$path);
+        Native::require(
+            in_array(basename($path), $names, true),
+            'Dependency path has different stored spelling: '.$path
+        );
     }
 
     /**
