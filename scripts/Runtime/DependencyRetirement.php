@@ -67,14 +67,19 @@ final class DependencyRetirement
                     if ($parent === $checkout) {
                         break;
                     }
+                    self::checkGitBoundary($parent);
                     $parent = dirname($parent);
                 }
                 Native::require(self::entry($path, $device) === $expected, 'Dependency entry changed: '.$path);
                 if (isset($selection['ancestors'][$path])) {
                     self::checkSpelling($path);
                 }
+                $directory = str_starts_with($expected, self::DIRECTORY.':');
+                if ($directory) {
+                    self::checkGitBoundary($path);
+                }
                 Native::require(
-                    str_starts_with($expected, self::DIRECTORY.':') ? @rmdir($path) : @unlink($path),
+                    $directory ? @rmdir($path) : @unlink($path),
                     'Could not remove verified dependency entry: '.$path
                 );
                 ++$removed;
@@ -121,6 +126,10 @@ final class DependencyRetirement
                 'Dependency root is aliased or not a directory: '.$relative
             );
             $ancestors[$path] = self::directory($path, $device);
+            // Only a present install needs an ownership check below the registered checkout.
+            for ($parent = dirname($path); $parent !== $checkout; $parent = dirname($parent)) {
+                self::checkGitBoundary($parent);
+            }
             $tracked ??= self::trackedPaths($checkout);
             self::checkTracked($checkout, $relative, $tracked);
             [$ignored] = Native::process(['git', 'check-ignore', '--quiet', '--', $relative], $checkout);
@@ -246,14 +255,22 @@ final class DependencyRetirement
             Native::require(realpath($path) === $path, 'Dependency directory is aliased: '.$path);
             $names = scandir($path);
             Native::require($names !== false, 'Cannot inspect dependency directory: '.$path);
-            // Let the filesystem resolve .git spelling without following the metadata entry.
-            Native::require(@lstat($path.'/.git') === false, 'Nested Git metadata retained: '.$path);
+            self::checkGitBoundary($path);
             foreach ($names as $name) {
                 if ($name !== '.' && $name !== '..') {
                     self::inventory($path.'/'.$name, $device, $entries);
                 }
             }
         }
+    }
+
+    /**
+     * Rejects independent Git metadata in a verified directory without following the metadata entry
+     */
+    private static function checkGitBoundary(string $path): void
+    {
+        // Let the filesystem resolve .git spelling, including aliases on case-insensitive filesystems.
+        Native::require(@lstat($path.'/.git') === false, 'Nested Git metadata retained: '.$path);
     }
 
     /**
