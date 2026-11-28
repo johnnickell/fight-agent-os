@@ -18,6 +18,41 @@ final class SourceProtection
      */
     public static function check(Installation $installation, bool $retireMounts): array
     {
+        self::checkConsumers($installation);
+        $main = $installation->main;
+        $targets = [];
+        foreach (self::tree($installation->checkout) as $path) {
+            $info = self::fileInfo($path, $main);
+            Native::require(($info['mode'] & 0170000) !== 0140000, 'Source socket remains');
+            if (PHP_OS_FAMILY === 'Darwin') {
+                $acl = self::acl($main, $path);
+                if ($acl !== []) {
+                    Native::require($retireMounts, 'Source ACL protection; no automatic stripping: '.$path);
+                    $targets[$path] = [self::qualifyMount($installation, $path, $acl), $acl];
+                }
+            }
+        }
+        ksort($targets);
+
+        return $targets;
+    }
+
+    /**
+     * Requires a dependency entry to have no native source protection
+     */
+    public static function checkDependencyEntry(string $main, string $path): void
+    {
+        self::fileInfo($path, $main);
+        if (PHP_OS_FAMILY === 'Darwin') {
+            Native::require(self::acl($main, $path) === [], 'Source ACL protection; no automatic stripping: '.$path);
+        }
+    }
+
+    /**
+     * Qualifies Docker and host consumers of the exact checkout
+     */
+    public static function checkConsumers(Installation $installation): void
+    {
         $main = $installation->main;
         $checkout = $installation->checkout;
         $ids = Native::lines(Native::text(['docker', 'ps', '-aq'], $main));
@@ -54,21 +89,6 @@ final class SourceProtection
         if (trim($output) !== '') {
             self::checkReaders($main, $output);
         }
-        $targets = [];
-        foreach (self::tree($checkout) as $path) {
-            $info = self::fileInfo($path, $main);
-            Native::require(($info['mode'] & 0170000) !== 0140000, 'Source socket remains');
-            if (PHP_OS_FAMILY === 'Darwin') {
-                $acl = self::acl($main, $path);
-                if ($acl !== []) {
-                    Native::require($retireMounts, 'Source ACL protection; no automatic stripping: '.$path);
-                    $targets[$path] = [self::qualifyMount($installation, $path, $acl), $acl];
-                }
-            }
-        }
-        ksort($targets);
-
-        return $targets;
     }
 
     /**
