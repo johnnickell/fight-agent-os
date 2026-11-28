@@ -262,6 +262,86 @@ final class AuthorityCatalogApiTest extends TestCase
     }
 
     /**
+     * Shows only the assignments of authorized managed and custom roles
+     */
+    public function testRoleMembershipRequiresBothCatalogPermissions(): void
+    {
+        $now = new DateTimeImmutable('2026-01-01T00:00:00Z');
+        $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('CUSTOM_READ'), $now);
+        $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_CUSTOM'), [$permission->getId()], $now);
+        $this->container->get(Connection::class)->transactional(function () use ($role, $permission): void {
+            $this->container->get(PermissionRepository::class)->add($permission);
+            $this->container->get(RoleRepository::class)->add($role);
+        });
+        $path = '/api/v1/roles/'.$role->getId()->toString().'/permissions';
+        $this->assertResponse($this->request($path, false), 401);
+        $this->assertQueries(0);
+        $operation = '/api/v1/roles/{roleId}/permissions';
+        $data = $this->assertResponse($this->request($path), 200, $operation)['data'];
+        self::assertSame($role->getId()->toString(), $data['role_id']);
+        self::assertSame($role->getRevision()->toString(), $data['revision']);
+        self::assertSame([[
+            'permission_id' => $permission->getId()->toString(),
+            'name'          => 'CUSTOM_READ',
+            'tier'          => 'ADMIN_SAFE',
+            'managed'       => false
+        ]], $data['permissions']);
+
+        $managedId = InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID;
+        $managed = $this->assertResponse(
+            $this->request('/api/v1/roles/'.$managedId.'/permissions'),
+            200,
+            $operation
+        )['data'];
+        $expected = $this->connection->fetchFirstColumn(
+            'SELECT permission_id FROM role_permissions WHERE role_id = ? ORDER BY permission_id',
+            [$managedId]
+        );
+        $actual = array_column($managed['permissions'], 'permission_id');
+        sort($actual, SORT_STRING);
+        self::assertNotEmpty($expected);
+        self::assertSame($expected, $actual);
+    }
+
+    /**
+     * Denies membership before query dispatch without either exact read permission
+     */
+    #[TestWith(['READ_ROLES'])]
+    #[TestWith(['READ_PERMISSIONS'])]
+    public function testDeniesRoleMembershipBeforeDispatch(string $permission): void
+    {
+        $this->connection->executeStatement(
+            'DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE name = ?)',
+            [$permission]
+        );
+        $path = '/api/v1/roles/'.InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID.'/permissions';
+        $this->assertResponse($this->request($path), 403);
+        $this->assertQueries(0);
+    }
+
+    /**
+     * Sorts the whole permission catalog by name before taking each page
+     */
+    public function testPermissionNameOrderingAcrossPages(): void
+    {
+        $names = $this->connection->fetchFirstColumn('SELECT name FROM permissions');
+        sort($names, SORT_STRING);
+        self::assertGreaterThan(10, count($names));
+        foreach (['asc' => $names, 'desc' => array_reverse($names)] as $order => $expected) {
+            $actual = [];
+            foreach (array_chunk($expected, 10) as $index => $chunk) {
+                $path = '/api/v1/permissions?per_page=10&sort=Name&order='.$order.'&page='.($index + 1);
+                $page = $this->assertResponse($this->request($path), 200)['data'];
+                self::assertSame(count($expected), $page['total_records']);
+                self::assertCount(count($chunk), $page['records']);
+                array_push($actual, ...array_column($page['records'], 'name'));
+            }
+            self::assertSame($expected, $actual);
+        }
+        $this->assertResponse($this->request('/api/v1/roles?sort=Name'), 400);
+    }
+
+    /**
      * Rejects invalid sources, IDs, bounds and ordering before package queries
      */
     #[DataProvider('invalidInput')]
@@ -907,7 +987,7 @@ SQL);
      *
      * @return array<string, mixed>
      */
-    private function assertResponse(ResponseInterface $response, int $status): array
+    private function assertResponse(ResponseInterface $response, int $status, ?string $operation = null): array
     {
         self::assertSame($status, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
@@ -935,7 +1015,7 @@ SQL);
             $path = '/api/v1/'.$catalog.($single ? ($catalog === 'roles' ? '/{roleId}' : '/{permissionId}') : '');
         }
         (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
-            new OperationAddress($path, 'get'),
+            new OperationAddress($operation ?? $path, 'get'),
             $response
         );
 

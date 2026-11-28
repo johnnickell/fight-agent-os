@@ -59,11 +59,15 @@ describe('Users detail interactions with a stub directory', () => {
     if (host) {
       expect(onOpenDetail).toHaveBeenCalledExactlyOnceWith(user.userId);
       expect(service.detail).not.toHaveBeenCalled();
+      // The host has not changed the route yet. Waiting for it should not re-read the list.
+      expect(service.load).toHaveBeenCalledTimes(1);
       rerender(view(user.userId));
     }
     fireEvent.click(await screen.findByRole('button', { name: 'Back to user list' }));
     if (host) {
       expect(onCloseDetail).toHaveBeenCalledTimes(1);
+      rerender(view());
+      expect(screen.getByRole('rowheader', { name: user.email })).toBeVisible();
       expect(service.load).toHaveBeenCalledTimes(1);
     } else {
       expect(await screen.findByRole('table')).toBeVisible();

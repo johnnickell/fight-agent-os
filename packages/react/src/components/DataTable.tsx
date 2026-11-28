@@ -48,11 +48,13 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
   initial,
   restore,
   onChange,
+  canChange,
   data,
   columns,
   rowKey,
   caption,
   children,
+  footer,
   filterControls: FilterControls,
   className
 }: {
@@ -60,11 +62,13 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
   initial: TableQuery<Sort, Filters>;
   restore: { revision: number; query: TableQuery<Sort, Filters> };
   onChange: (query: TableQuery<Sort, Filters>, reason: TableChange) => void;
+  canChange?: () => boolean;
   data: TableData<Row>;
   columns: readonly TableColumn<Row, Sort>[];
   rowKey: (row: Row) => string;
   caption: string;
   children?: ReactNode;
+  footer?: ReactNode;
   filterControls?: ComponentType<{ filters: Filters; onChange: (filters: Filters) => void }>;
   className?: string;
 }) {
@@ -80,6 +84,7 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
   }, [query]);
 
   function commit(patch: Partial<TableQuery<Sort, Filters>>, reason: TableChange) {
+    if (canChange && !canChange()) return;
     const previous = current.current;
     const normalized = normalizeTableQuery({ ...previous, ...patch }, policy);
     if (tableQueryKey(previous) === tableQueryKey(normalized)) return;
@@ -129,7 +134,7 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
           tabIndex={0}
           aria-busy={data.kind === 'loading'}
         >
-          <Table className={className ?? ''} role="table">
+          <Table className={`data-table ${className ?? ''}`} role="table">
             <caption>{caption}</caption>
             <thead>
               <tr role="row">
@@ -137,6 +142,7 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
                   <th
                     key={key}
                     scope="col"
+                    className={sort === undefined ? undefined : 'data-table-sortable'}
                     aria-sort={
                       sort === query.sort
                         ? query.order === 'asc'
@@ -150,7 +156,7 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
                     ) : (
                       <button
                         type="button"
-                        className="btn btn-link p-0"
+                        className="data-table-sort"
                         onClick={() =>
                           commit(
                             {
@@ -204,6 +210,7 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
           }
         />
       )}
+      {footer && <div className="data-table-footer">{footer}</div>}
     </TableContext.Provider>
   );
 }
@@ -250,14 +257,26 @@ export function TablePageSize() {
 }
 
 export function TablePageSummary() {
-  const { total, page, pages } = useControls();
+  const { total, page, pages, perPage } = useControls();
+  const first = (page - 1) * perPage + 1;
   return (
-    <p role="status" aria-atomic="true">
-      {total === null
-        ? ''
-        : total === 0
-          ? '0 results.'
-          : `Page ${page} of ${pages}. ${total} ${total === 1 ? 'result' : 'results'}.`}
+    <p className="data-table-summary" role="status" aria-atomic="true">
+      {total !== null &&
+        (total === 0 ? (
+          '0 results.'
+        ) : first > total ? (
+          `${total} results. No rows on this page.`
+        ) : (
+          <>
+            <span>
+              Showing {first}–{Math.min(total, page * perPage)} of {total}{' '}
+              {total === 1 ? 'result' : 'results'}.
+            </span>{' '}
+            <span>
+              Page {page} of {pages}.
+            </span>
+          </>
+        ))}
       {pages > maximumTablePage && (
         <> Only the first {maximumTablePage.toLocaleString()} pages are available.</>
       )}

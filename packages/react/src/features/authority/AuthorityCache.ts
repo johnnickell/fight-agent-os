@@ -302,8 +302,10 @@ export class AuthorityCache {
           this.#presentation = null;
         this.#identity = principal.userId;
         this.#scheduleExpiry();
-        this.#presentation = Object.freeze({ status: 'authenticated', principal });
-        this.#publish(this.#presentation);
+        const published = this.#presentation;
+        if (published?.status !== 'authenticated' || !samePrincipal(published.principal, principal))
+          this.#presentation = Object.freeze({ status: 'authenticated', principal });
+        this.#publish(this.#presentation ?? { status: 'authenticated', principal });
         return;
       }
       case 'anonymous':
@@ -430,6 +432,19 @@ export class AuthorityCache {
   #emit(): void {
     for (const listener of this.#listeners) listener();
   }
+}
+
+function samePrincipal(left: CurrentPrincipal, right: CurrentPrincipal): boolean {
+  const sameNames = (a: readonly string[], b: readonly string[]) => {
+    const names = new Set(b);
+    return a.length === b.length && a.every((name) => names.has(name));
+  };
+  return (
+    left.userId === right.userId &&
+    left.email === right.email &&
+    sameNames(left.roles, right.roles) &&
+    sameNames(left.permissions, right.permissions)
+  );
 }
 
 /**

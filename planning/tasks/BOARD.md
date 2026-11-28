@@ -697,4 +697,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #324](https://github.com/johnnickell/fight-agent-os/pull/324) |
 | — | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | — (standalone bug) | done | — | [PR #314](https://github.com/johnnickell/fight-agent-os/pull/314) |
 | — | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | — (standalone bug) | done | — | [PR #327](https://github.com/johnnickell/fight-agent-os/pull/327) |
+| — | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | — (standalone bug) | done | — | [PR #328](https://github.com/johnnickell/fight-agent-os/pull/328) |
 <!-- /planning:board -->

@@ -14,7 +14,8 @@ export type TableChange = 'page' | 'perPage' | 'sort' | 'search' | 'filters';
 /** Optional browser adapter; the table itself has no browser or router dependency. */
 export function useTableLocation<S extends string, F extends TableFilters>(
   policy: TablePolicy<S, F>,
-  navigation?: Readonly<{ invalid: boolean }>
+  navigation?: Readonly<{ invalid: boolean }>,
+  enabled = true
 ) {
   const [initial] = useState(() => readTableQuery(window.location.search, policy));
   const [query, setQuery] = useState(initial.query);
@@ -53,17 +54,18 @@ export function useTableLocation<S extends string, F extends TableFilters>(
   );
 
   useEffect(() => {
+    if (!enabled) return;
     write(readTableQuery(window.location.search, policy).query, 'replaceState');
     const pop = () => sync();
     window.addEventListener('popstate', pop);
     return () => window.removeEventListener('popstate', pop);
-  }, [policy, sync, write]);
+  }, [enabled, policy, sync, write]);
 
   useEffect(() => {
     const changed = previousNavigation.current !== navigation;
     previousNavigation.current = navigation;
-    if (changed && navigation) sync(navigation.invalid);
-  }, [navigation, sync]);
+    if (enabled && changed && navigation) sync(navigation.invalid);
+  }, [enabled, navigation, sync]);
 
   const restoreQuery = useCallback(
     (input: TableQuery<S, F>) => {

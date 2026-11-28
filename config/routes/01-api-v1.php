@@ -13,6 +13,7 @@ use App\Adapter\Http\Action\Api\V1\Auth\RequestPasswordResetAction;
 use App\Adapter\Http\Action\Api\V1\Authority\CreateRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetPermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleAction;
+use App\Adapter\Http\Action\Api\V1\Authority\GetRoleMembershipAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListPermissionsAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListRolesAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RemoveRoleAction;
@@ -116,6 +117,8 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
     $api->delete('/roles/{roleId}', RemoveRoleAction::class.':handle')->setName('api.v1.roles.remove');
     $api->get('/roles', ListRolesAction::class.':handle')->setName('api.v1.roles.list');
     $api->get('/roles/{roleId}', GetRoleAction::class.':handle')->setName('api.v1.roles.get');
+    $api->get('/roles/{roleId}/permissions', GetRoleMembershipAction::class.':handle')
+        ->setName('api.v1.roles.permissions');
     $api->get('/permissions', ListPermissionsAction::class.':handle')->setName('api.v1.permissions.list');
     $api->get('/permissions/{permissionId}', GetPermissionAction::class.':handle')->setName('api.v1.permissions.get');
     $api->delete(

@@ -10,7 +10,7 @@ export type AccessTokenProvider = Readonly<{
   getAccessToken: () => string | null;
 }>;
 
-export type CatalogOrdering = Readonly<{ sort: 'ID' | 'Created'; order: 'asc' | 'desc' }>;
+export type CatalogOrdering = Readonly<{ sort: 'ID' | 'Created' | 'Name'; order: 'asc' | 'desc' }>;
 export type PageOptions = Readonly<{ page: number; perPage: number; ordering?: CatalogOrdering }>;
 
 export type GetOptions = Readonly<{
@@ -152,7 +152,9 @@ export class ApiClient {
       const ordering = options.pagination.ordering;
       if (ordering !== undefined) {
         if (
-          (ordering.sort !== 'ID' && ordering.sort !== 'Created') ||
+          (ordering.sort !== 'ID' &&
+            ordering.sort !== 'Created' &&
+            !(ordering.sort === 'Name' && path === '/permissions')) ||
           (ordering.order !== 'asc' && ordering.order !== 'desc')
         )
           return apiFailure('protocol');

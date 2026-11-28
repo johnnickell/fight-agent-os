@@ -53,7 +53,11 @@ final readonly class ListPermissionsAction
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/CatalogPage'),
             new OA\Parameter(ref: '#/components/parameters/CatalogPerPage'),
-            new OA\Parameter(ref: '#/components/parameters/CatalogSort'),
+            new OA\Parameter(
+                name: 'sort',
+                in: 'query',
+                schema: new OA\Schema(type: 'string', enum: ['ID', 'Created', 'Name'], default: 'Created')
+            ),
             new OA\Parameter(ref: '#/components/parameters/CatalogOrder')
         ],
         responses: [
@@ -72,7 +76,7 @@ final readonly class ListPermissionsAction
     #[Validation(rules: [
         ['field' => 'page', 'label' => 'Page', 'rules' => 'digits|min_number[1]|max_number[1000]'],
         ['field' => 'per_page', 'label' => 'Per page', 'rules' => 'digits|min_number[1]|max_number[100]'],
-        ['field' => 'sort', 'label' => 'Sort', 'rules' => 'in_list[ID,Created]'],
+        ['field' => 'sort', 'label' => 'Sort', 'rules' => 'in_list[ID,Created,Name]'],
         ['field' => 'order', 'label' => 'Order', 'rules' => 'in_list[asc,desc]']
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -84,11 +88,15 @@ final readonly class ListPermissionsAction
             CatalogInput::authentication($request)->getUserId(),
             PermissionName::fromString('READ_PERMISSIONS')
         );
+        $ordering = match ($input['sort'] ?? null) {
+            'Name' => ['name' => $input['order'] ?? 'asc'],
+            default => CatalogInput::orderings($input['sort'] ?? null, $input['order'] ?? null),
+        };
         /** @var ResultSet<PermissionView> $page */
         $page = $this->queryBus->fetch(new ListPermissions(Pagination::strict(
             (int) ($input['page'] ?? '1'),
             (int) ($input['per_page'] ?? '25'),
-            CatalogInput::orderings($input['sort'] ?? null, $input['order'] ?? null)
+            $ordering
         )));
 
         return $this->responder->respond($page);

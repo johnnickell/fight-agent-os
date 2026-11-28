@@ -146,8 +146,26 @@ final readonly class CatalogResponder
      */
     public function respond(RoleView|PermissionView|ResultSet $view): ResponseInterface
     {
+        return $this->respondData(new CatalogData($view));
+    }
+
+    /**
+     * Returns the explicitly allowed role membership fields with no-store
+     *
+     * @phpstan-param list<PermissionView> $assigned
+     */
+    public function respondMembership(RoleView $role, array $assigned): ResponseInterface
+    {
+        return $this->respondData(new RoleMembershipData($role, $assigned));
+    }
+
+    /**
+     * Applies the shared headers and envelope to a safe response
+     */
+    private function respondData(CatalogData|RoleMembershipData $data): ResponseInterface
+    {
         return $this->responses->fromEnvelope(
-            JSendEnvelope::success(new CatalogData($view)),
+            JSendEnvelope::success($data),
             200,
             ['Cache-Control' => 'no-store']
         );

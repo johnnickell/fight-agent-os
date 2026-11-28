@@ -14,19 +14,10 @@ vi.mock('@/layouts/ApplicationFrame', () => ({
 }));
 vi.mock(import('@fight/react/account'), async (original) => ({
   ...(await original()),
-  UsersPage: ({
-    onOpenDetail,
-    onCloseDetail,
-    onOutcome,
-    notice
-  }: ComponentProps<typeof UsersPage>) => (
+  UsersPage: ({ detailHref, backHref, onOutcome, notice }: ComponentProps<typeof UsersPage>) => (
     <>
-      <button type="button" onClick={() => onOpenDetail?.(targetId)}>
-        Open detail
-      </button>
-      <button type="button" onClick={onCloseDetail}>
-        Close detail
-      </button>
+      <a href={detailHref?.(targetId)}>Open detail</a>
+      <a href={backHref}>Close detail</a>
       <button
         type="button"
         onClick={() => onOutcome?.({ message: 'Change confirmed', error: false })}
@@ -64,14 +55,18 @@ describe('ApplicationView Users host callbacks', () => {
     window.history.replaceState(null, '', listPath + query);
     const { rerender, unmount } = render(view(listPath));
     try {
-      fireEvent.click(await screen.findByRole('button', { name: 'Open detail' }));
-      expect(navigate).toHaveBeenLastCalledWith(detailPath + query);
+      expect(await screen.findByRole('link', { name: 'Open detail' })).toHaveAttribute(
+        'href',
+        detailPath + query
+      );
       window.history.replaceState(null, '', detailPath + query);
       rerender(view(detailPath));
       fireEvent.click(screen.getByRole('button', { name: 'Report outcome' }));
       expect(screen.getByText('Change confirmed')).toBeVisible();
-      fireEvent.click(screen.getByRole('button', { name: 'Close detail' }));
-      expect(navigate).toHaveBeenLastCalledWith(listPath + query);
+      expect(screen.getByRole('link', { name: 'Close detail' })).toHaveAttribute(
+        'href',
+        listPath + query
+      );
       window.history.replaceState(null, '', listPath + query);
       await act(() => {
         rerender(view(listPath));

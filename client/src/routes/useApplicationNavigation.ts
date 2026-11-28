@@ -10,7 +10,7 @@ export function useApplicationNavigation(initialPathname: string) {
   const [tableRestoration, restoreTable] = useState<Readonly<{ invalid: boolean }>>();
   const previousPath = useRef(initialPathname);
   useLayoutEffect(() => {
-    if (previousPath.current !== pathname)
+    if (previousPath.current !== pathname && pathname !== '/login')
       document.getElementById('main-content')?.focus({ preventScroll: true });
     previousPath.current = pathname;
   }, [pathname]);
@@ -67,15 +67,16 @@ export function useApplicationNavigation(initialPathname: string) {
       )
         return;
       const target = new URL(anchor.href, window.location.origin);
+      const route = matchApplicationRoute(target.pathname);
       if (
         target.origin !== window.location.origin ||
-        target.search ||
         target.hash ||
-        !matchApplicationRoute(target.pathname)
+        !route ||
+        (target.search && !route.normalizeSearch)
       )
         return;
       event.preventDefault();
-      navigate(target.pathname);
+      navigate(target.pathname + target.search);
     };
     window.addEventListener('popstate', pop);
     document.addEventListener('click', click);
