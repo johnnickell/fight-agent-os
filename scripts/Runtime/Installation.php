@@ -146,6 +146,23 @@ final readonly class Installation
     }
 
     /**
+     * Checks that the live linked checkout points back to its registered path
+     */
+    public function verifyLinkedCheckout(): void
+    {
+        $marker = $this->checkout.'/.git';
+        Native::require(is_file($marker) && !is_link($marker), 'Linked checkout marker missing or aliased');
+        $admin = Native::text(['git', 'rev-parse', '--absolute-git-dir'], $this->checkout);
+        $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->main);
+        Native::require(dirname($admin) === $common.'/worktrees', 'Checkout belongs to a different repository');
+        $backlink = rtrim(Native::read($admin.'/gitdir'), "\n");
+        Native::require(
+            realpath(str_starts_with($backlink, '/') ? $backlink : $admin.'/'.$backlink) === $marker,
+            'Git registration points to a different checkout'
+        );
+    }
+
+    /**
      * Resolves the installation state path without accepting aliases
      */
     public function state(): string

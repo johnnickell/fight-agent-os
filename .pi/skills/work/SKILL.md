@@ -23,7 +23,7 @@ Ordinary new implementation and repairs retain the complete sequence below.
    finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset
    consumed repair allowance. An unchanged accepted implementation routes to QA/Land, not another Work attempt.
 3. Follow the target's resolved runtime/resource procedure; a library need not run Agent OS services.
-   For Agent OS, follow the **explicit [Compose resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md)**.
+   For Agent OS, follow the **explicit [isolated setup and browser procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)**.
    `bin/up`/`bin/down` select main; `--worktree SELECTOR` selects a registered disposable project. Reuse that
    project across roles/repairs. No resource receipt, branch/PID or worker-registration gate. Keep active-role
    evidence, not permanent source copies; source/Git holds cannot suppress explicit Docker teardown. Use the
