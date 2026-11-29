@@ -22,10 +22,10 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
 
-**Existing implementation at `c5c415b07cd6f43c8f252b42303d17c21af327e5` for [TASK-00632](../../../planning/tasks/00632-TASK.md).**
+**Existing implementation at `22d0efd0c848cdfb353d59bdf5ce500e5fb834e9`.** See [TASK-00632](../../../planning/tasks/00632-TASK.md) for the original dependency retirement rules.
 [Editable Python](empty-dependency-retirement.py).
 
-| Step | Source trace at `c5c415b07cd6f43c8f252b42303d17c21af327e5` |
+| Step | Source trace at `22d0efd0c848cdfb353d59bdf5ce500e5fb834e9` |
 |---|---|
 | 1 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) selects automatic install retirement for an explicitly selected, published feature worktree after task down and exact publication, source and effective-hook checks. |
 | 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) selects only the four Git-ignored install roots. It checks stored spelling through each root and rejects index paths that match the root on disk, even if spelled differently. For each present install it holds on nested Git metadata above or inside that install, excluding the registered checkout itself. It lets the filesystem resolve `.git` spelling without following the metadata entry. It also rejects symlinked roots or ancestors and foreign filesystems, including Linux mounts that cross or fall inside a selected root. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) checks consumers and filesystem protections without making changes. |
