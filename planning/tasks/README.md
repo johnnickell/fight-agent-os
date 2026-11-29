@@ -634,4 +634,5 @@
 | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | done | — |
 | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | done | — |
 | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | done | — |
+| [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | done | — |
 <!-- /planning:records -->

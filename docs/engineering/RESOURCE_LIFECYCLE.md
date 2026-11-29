@@ -286,24 +286,21 @@ After independent acceptance, final delivery verification and durable outcomes, 
   --published-oid FULL_OID --pr https://github.com/OWNER/REPO/pull/NUMBER
 ```
 
-For an ordinary delivered task, `--retire-dependencies` selects only `client/node_modules`,
-`harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`. Without a reference,
-only empty roots qualify. For nonempty installs, add `--dependency-reference /absolute/reference`: the owner
-must independently recreate the exact target revision's clean installs under matching platform, tool versions and
-install options. Retain reference evidence until retirement is reconciled. Do not copy the existing installs
-into the reference. Lockfiles and package inputs must match; a marker or digest of unknown contents is not provenance.
+For a verified delivered `feature/task-NNNNN-*` worktree, finish automatically retires its Git-ignored
+`client/node_modules`, `harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`
+installs, including local edits inside them. Missing roots are harmless. Finish does not install dependencies
+or read their file contents for comparison. Tracked pi-subagents source is outside the selected install root.
+This retirement does not apply to main, QA or runtime-free fixtures.
 
-After task down and publication and hook qualification, finish checks all four roots, rejects tracked and other
-ignored files, and compares names, types, file hashes and literal link targets. It checks Docker and host consumers
-and filesystem protections before deletion, then rechecks checkout identity and the whole selection, including
-native protections on the selected entries. After that preparation it scans Docker and host consumers again
-before the first deletion. During removal it repeats the scan before the next entry whenever five seconds
-have elapsed since the last scan completed. It still checks each entry and its protections immediately before
-unlinking it or removing its directory without recursion. A consumer hold, mismatch or protection stops
-removal. The scans are snapshots: a consumer can appear between checks, and a scan or entry check can itself
-take time. These checks and removals are not atomic; entries already removed are not restored. Preserve any
-unmatched entries and obtain entry-specific approval and a supported path before retiring them. The normal final source guards
-still run before Worktrunk. Do not use this option for main or QA.
+After task down and publication and hook checks, finish rejects tracked install entries, aliased roots or
+ancestors, foreign filesystems, and unsupported entries. It checks consumers and filesystem protections,
+then rechecks source and the selected inventory. It scans Docker and host consumers again before the first
+deletion and repeats the scan before the next entry if five seconds have elapsed since the last scan finished.
+It rechecks each entry's identity, parent directories and protections before unlinking it or removing its
+directory without recursion. It never follows an install symlink to delete its target. These checks are
+snapshots, not locks: a change or consumer can appear between checks. A hold stops retirement and reports
+any partial deletion; removed entries are not restored. Other ignored files are untouched and can separately
+hold final worktree removal. Inspect the reported hold and actual effects before deciding whether to resume.
 
 Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
 non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed

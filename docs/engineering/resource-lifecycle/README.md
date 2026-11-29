@@ -18,19 +18,19 @@ The arrows show ordered effects and continuations, not necessarily direct calls.
 host tooling source; it is not a runtime observation. It omits the application request path, shared ingress
 supply, main runtime, runtime-free fixtures, and detailed filesystem, publication and consumer guards.
 
-## Guarded removal of verified dependencies
+## Automatic retirement of delivered task dependencies
 
-![Checks before and during verified dependency removal](empty-dependency-retirement.png)
+![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
 
-**Existing implementation at `c11c59d88a2b3ef51251c8d26143f0149df2beb9`.**
+**Existing implementation at `c5c415b07cd6f43c8f252b42303d17c21af327e5` for [TASK-00632](../../../planning/tasks/00632-TASK.md).**
 [Editable Python](empty-dependency-retirement.py).
 
-| Step | Source trace at that revision |
+| Step | Source trace at `c5c415b07cd6f43c8f252b42303d17c21af327e5` |
 |---|---|
-| 1 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) enters the opt-in branch after task down and exact publication, source and effective-hook checks. |
-| 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) compares all selected roots against the clean reference and rejects unexpected ignored output. [`Native::ignoredFiles`](../../../scripts/Runtime/Native.php) reads Git's NUL-delimited paths without trimming, so even a whitespace-only name counts. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) then checks consumers and filesystem protections without making changes. |
-| 3 | `DependencyRetirement::retire` repeats the Git and whole-selection checks, including native owner, macOS flags and ACLs via `SourceProtection::checkDependencyEntry`. After that preparation, `SourceProtection::checkConsumers` scans Docker and host consumers before the first deletion. During removal, it repeats the scan at the next entry once five seconds have passed since the last scan completed. Each entry and its protections are checked before unlinking or non-recursive `rmdir`. A failed check stops removal without restoring earlier deletions. |
-| 4 | `WorktreeRemoval::remove` rechecks source and hooks, requires an empty inventory from the same ignored-path query, performs the existing guarded release of eligible reserved mount ACLs, and invokes non-force Worktrunk. |
+| 1 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) selects automatic install retirement for an ordinary delivered task after task down and exact publication, source and effective-hook checks. |
+| 2 | [`DependencyRetirement::retire`](../../../scripts/Runtime/DependencyRetirement.php) selects only the four Git-ignored install roots. It checks stored spelling through each root and rejects index paths that match the root on disk, even if spelled differently. For each present install it holds on nested Git metadata above or inside that install, excluding the registered checkout itself. It lets the filesystem resolve `.git` spelling without following the metadata entry. It also rejects symlinked roots or ancestors and foreign filesystems, including Linux mounts that cross or fall inside a selected root. [`SourceProtection::check`](../../../scripts/Runtime/SourceProtection.php) checks consumers and filesystem protections without making changes. |
+| 3 | `DependencyRetirement::retire` repeats Git and whole-inventory checks without reading file contents. It checks native protections before deletion, then rechecks consumers before the first deletion and at the next entry after five seconds. Before unlinking or removing a directory, it rechecks each entry and its parents, including stored spelling along the path to the root and nested Git metadata below the registered checkout. A failed check stops removal without restoring earlier deletions. |
+| 4 | `WorktreeRemoval::remove` reports other ignored paths as a separate hold. If the final source and hook guards pass, it can release eligible reserved mount ACLs and invoke non-force Worktrunk. |
 
-This view shows the opt-in branch only. It omits Docker teardown details, the normal no-opt-in path and
-Worktrunk postconditions. Checks and removals are not atomic. Source tracing does not prove live retirement.
+This view omits Docker teardown details, other worktree types and Worktrunk postconditions. Checks and
+removals are not atomic. Source tracing does not prove live retirement.

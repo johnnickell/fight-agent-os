@@ -4,186 +4,328 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use RuntimeException;
+
 /**
  * Class DependencyRetirement
  *
- * @phpstan-type Entry array{kind: int, contents: string, inode: int, mode: int}
+ * @phpstan-type Inventory array{ancestors: array<string,string>, entries: array<string,string>}
  */
 final class DependencyRetirement
 {
     private const int CONSUMER_RECHECK_INTERVAL_NS = 5_000_000_000;
+    private const int DIRECTORY = 0040000;
     private const array ROOTS = [
         'client/node_modules',
         'harness/pi/node_modules',
         'harness/pi/vendor/pi-subagents/node_modules',
         'vendor'
     ];
-    private const array INPUTS = [
-        'client/package.json', 'client/package-lock.json', 'client/.npmrc', 'packages/react/package.json',
-        'harness/pi/package.json', 'harness/pi/package-lock.json',
-        'harness/pi/vendor/pi-subagents/package.json', 'harness/pi/vendor/pi-subagents/package-lock.json',
-        'composer.json', 'composer.lock'
-    ];
 
     /**
-     * Removes only entries matching the independently prepared reference install
+     * Removes only the four checkout-local dependency installs
      *
-     * @phpstan-param (callable(): void)|null $recheckSource
+     * @phpstan-param (callable(): void) $recheckSource
      */
-    public static function retire(
-        Installation $installation,
-        ?string $reference = null,
-        ?callable $recheckSource = null
-    ): void {
+    public static function retire(Installation $installation, callable $recheckSource): void
+    {
         $checkout = $installation->checkout;
-        if ($reference !== null) {
-            Native::require(
-                realpath($reference) === $reference && is_dir($reference)
-                && !Native::beneath($reference, $checkout) && !Native::beneath($checkout, $reference),
-                'Dependency reference must be a separate canonical directory'
-            );
-            foreach (self::INPUTS as $input) {
-                $path = $reference.'/'.$input;
-                Native::require(
-                    realpath($path) === $path && is_file($path) && hash_file('sha256', $path) !== false
-                    && hash_file('sha256', $path) === hash_file('sha256', $checkout.'/'.$input),
-                    'Reference install input differs: '.$input
-                );
-            }
+        clearstatcache(true);
+        $info = @lstat($checkout);
+        Native::require(is_array($info), 'Cannot identify dependency filesystem');
+        $device = $info['dev'];
+        $selection = self::selection($checkout, $device);
+        if ($selection['entries'] === []) {
+            return;
         }
-        $selected = self::selection($checkout, $reference);
+
         SourceProtection::check($installation, true);
-        if ($recheckSource !== null) {
-            $recheckSource();
-        }
-        Native::require($selected === self::selection($checkout, $reference), 'Dependency selection changed');
-        foreach (array_keys($selected) as $relative) {
-            SourceProtection::checkDependencyEntry($installation->main, $checkout.'/'.$relative);
-        }
-        $device = self::device($checkout);
-        $nextConsumerCheck = 0;
-        foreach (array_reverse($selected, true) as $relative => $expected) {
-            if (hrtime(true) >= $nextConsumerCheck) {
-                SourceProtection::checkConsumers($installation);
-                $nextConsumerCheck = hrtime(true) + self::CONSUMER_RECHECK_INTERVAL_NS;
-            }
-            $path = $checkout.'/'.$relative;
-            Native::require(self::entry($path, $device) === $expected, 'Dependency entry changed: '.$relative);
+        $recheckSource();
+        Native::require($selection === self::selection($checkout, $device), 'Dependency selection changed');
+        $entries = $selection['entries'];
+        foreach (array_keys($entries) as $path) {
             SourceProtection::checkDependencyEntry($installation->main, $path);
-            $removed = $expected['kind'] === 0040000 ? rmdir($path) : unlink($path);
-            Native::require($removed, 'Could not remove verified dependency entry: '.$relative);
         }
-        printf("Retired %d verified dependency entries\n", count($selected));
+        $recheckSource();
+        $nextConsumerCheck = 0;
+        $removed = 0;
+        try {
+            foreach (array_reverse($entries, true) as $path => $expected) {
+                if (hrtime(true) >= $nextConsumerCheck) {
+                    SourceProtection::checkConsumers($installation);
+                    self::checkMounts($checkout);
+                    $nextConsumerCheck = hrtime(true) + self::CONSUMER_RECHECK_INTERVAL_NS;
+                }
+                SourceProtection::checkDependencyEntry($installation->main, $path);
+                $parent = dirname($path);
+                while (true) {
+                    $boundary = $selection['ancestors'][$parent] ?? null;
+                    Native::require(
+                        self::directory($parent, $device, $boundary !== null) === ($boundary ?? $entries[$parent]),
+                        'Dependency ancestor changed: '.$parent
+                    );
+                    if ($parent === $checkout) {
+                        break;
+                    }
+                    self::checkGitBoundary($parent);
+                    $parent = dirname($parent);
+                }
+                Native::require(self::entry($path, $device) === $expected, 'Dependency entry changed: '.$path);
+                if (isset($selection['ancestors'][$path])) {
+                    self::checkSpelling($path);
+                }
+                $directory = str_starts_with($expected, self::DIRECTORY.':');
+                if ($directory) {
+                    self::checkGitBoundary($path);
+                }
+                Native::require(
+                    $directory ? @rmdir($path) : @unlink($path),
+                    'Could not remove verified dependency entry: '.$path
+                );
+                ++$removed;
+            }
+        } catch (RuntimeException $error) {
+            $progress = sprintf(
+                'Dependency retirement stopped after removing %d of %d entries',
+                $removed,
+                count($entries)
+            );
+            throw new RuntimeException($progress.': '.$error->getMessage(), previous: $error);
+        }
+        printf("Retired %d dependency entries\n", $removed);
     }
 
     /**
-     * Checks all target entries against the reference without following links
+     * Lists only the designated Git-ignored directories and their physical ancestors
      *
-     * @return array<string,Entry>
+     * @return Inventory
      */
-    private static function selection(string $checkout, ?string $reference): array
+    private static function selection(string $checkout, int $device): array
     {
-        $selected = [];
-        $device = self::device($checkout);
+        self::checkMounts($checkout);
+        $ancestors = [$checkout => self::directory($checkout, $device)];
+        $entries = [];
+        $tracked = null;
         foreach (self::ROOTS as $relative) {
-            $path = $checkout.'/'.$relative;
+            $path = $checkout;
+            $parts = explode('/', $relative);
+            $leaf = array_pop($parts);
+            foreach ($parts as $part) {
+                $path .= '/'.$part;
+                if (!Native::exists($path)) {
+                    continue 2;
+                }
+                $ancestors[$path] = self::directory($path, $device);
+            }
+            $path .= '/'.$leaf;
             if (!Native::exists($path)) {
                 continue;
             }
             Native::require(
-                realpath($path) === $path && is_dir($path)
-                && Native::text(['git', 'ls-files', '-z', '--', $relative], $checkout) === '',
-                'Dependency root is aliased or contains tracked files: '.$relative
+                !is_link($path) && is_dir($path),
+                'Dependency root is aliased or not a directory: '.$relative
             );
-            $actual = self::tree($checkout, $relative, $device);
-            if (count($actual) > 1) {
-                Native::require($reference !== null, 'Dependency contents lack provenance: '.$relative);
-                $expectedPath = $reference.'/'.$relative;
-                Native::require(
-                    realpath($expectedPath) === $expectedPath && is_dir($expectedPath),
-                    'Missing canonical reference install: '.$relative
-                );
-                $expected = self::tree($reference, $relative, self::device($reference));
-                foreach ($actual as $name => $entry) {
-                    $match = $expected[$name] ?? null;
-                    Native::require(
-                        $match !== null && $match['kind'] === $entry['kind']
-                        && $match['contents'] === $entry['contents'],
-                        'Dependency differs from reference: '.$name
-                    );
-                }
-                foreach (array_diff_key($expected, $actual) as $name => $_entry) {
-                    throw new \RuntimeException('Dependency is missing relative to reference: '.$name);
-                }
+            $ancestors[$path] = self::directory($path, $device);
+            // Only a present install needs an ownership check below the registered checkout.
+            for ($parent = dirname($path); $parent !== $checkout; $parent = dirname($parent)) {
+                self::checkGitBoundary($parent);
             }
-            $selected += $actual;
-        }
-        foreach (Native::ignoredFiles($checkout) as $path) {
-            Native::require(isset($selected[$path]), 'Unqualified ignored output remains: '.$path);
+            $tracked ??= self::trackedPaths($checkout);
+            self::checkTracked($checkout, $relative, $tracked);
+            [$ignored] = Native::process(['git', 'check-ignore', '--quiet', '--', $relative], $checkout);
+            Native::require($ignored === 0, 'Dependency root is not confirmed ignored: '.$relative);
+            self::inventory($path, $device, $entries);
         }
 
-        return $selected;
+        return ['ancestors' => $ancestors, 'entries' => $entries];
     }
 
     /**
-     * Checks the filesystem identity of a checkout or reference root
+     * Reads index pathnames without case filtering or trimming pathname bytes
+     *
+     * @return list<string>
      */
-    private static function device(string $root): int
+    private static function trackedPaths(string $checkout): array
+    {
+        [$exit, $paths] = Native::process(['git', 'ls-files', '-z'], $checkout, capture: true);
+        Native::require($exit === 0, 'Cannot read tracked Git paths (exit '.$exit.')');
+        if ($paths === '') {
+            return [];
+        }
+        Native::require(str_ends_with($paths, "\0"), 'Incomplete tracked Git path inventory');
+
+        return explode("\0", substr($paths, 0, -1));
+    }
+
+    /**
+     * Rejects index paths at or below the root even when their spellings differ on disk
+     *
+     * @phpstan-param list<string> $tracked
+     */
+    private static function checkTracked(string $checkout, string $relative, array $tracked): void
+    {
+        $parts = explode('/', $relative);
+        $depth = count($parts);
+        $matches = [];
+        foreach ($tracked as $name) {
+            $indexed = explode('/', $name, $depth + 1);
+            if (count($indexed) < $depth) {
+                continue;
+            }
+            $parent = $checkout;
+            foreach ($parts as $index => $part) {
+                $path = $parent.'/'.$part;
+                if ($part !== $indexed[$index]) {
+                    // Look up one component under the verified parent; never traverse a link from the index.
+                    $alias = $parent.'/'.$indexed[$index];
+                    $matches[$alias] ??= self::sameEntry($path, $alias);
+                    if (!$matches[$alias]) {
+                        continue 2;
+                    }
+                }
+                $parent = $path;
+            }
+            throw new RuntimeException('Dependency root contains tracked files: '.$relative);
+        }
+    }
+
+    /**
+     * Checks whether two physical directory entries are the same without following links
+     */
+    private static function sameEntry(string $path, string $alias): bool
     {
         clearstatcache(true);
-        $device = lstat($root)['dev'] ?? null;
-        Native::require(is_int($device), 'Cannot identify dependency filesystem');
+        $named = @lstat($alias);
+        if ($named === false) {
+            return false;
+        }
+        $selected = @lstat($path);
+        Native::require(is_array($selected), 'Cannot identify verified dependency path: '.$path);
 
-        return $device;
+        return $named['dev'] === $selected['dev'] && $named['ino'] === $selected['ino'];
     }
 
     /**
-     * Reads a stable parent-first directory inventory
-     *
-     * @return array<string,Entry>
+     * Rejects Linux mount points even when a bind mount has the same device number
      */
-    private static function tree(string $root, string $relative, int $device): array
+    private static function checkMounts(string $checkout): void
     {
-        $path = $root.'/'.$relative;
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return;
+        }
+        $mountInfo = Native::read('/proc/self/mountinfo');
+        Native::require(
+            strlen($mountInfo) > 1 && str_ends_with($mountInfo, "\n"),
+            'Cannot inspect dependency mount points'
+        );
+        // Drop exactly the kernel's final record terminator; an empty record still fails closed.
+        foreach (Native::lines(substr($mountInfo, 0, -1)) as $line) {
+            Native::require(
+                preg_match('~^\d+ \d+ \d+:\d+ /\S* (/\S*) \S+ (?:\S+ )*- \S+ \S+ \S+$~D', $line, $fields) === 1,
+                'Cannot inspect dependency mount points'
+            );
+            $point = (string) preg_replace_callback(
+                '/\\\\([0-7]{3})/',
+                static fn (array $match): string => chr((int) octdec($match[1]) & 255),
+                $fields[1]
+            );
+            if (!Native::beneath($point, $checkout)) {
+                continue;
+            }
+            foreach (self::ROOTS as $relative) {
+                $root = $checkout.'/'.$relative;
+                Native::require(
+                    !Native::beneath($point, $root) && !Native::beneath($root, $point),
+                    'Dependency path contains or crosses a mount point: '.$point
+                );
+            }
+        }
+    }
+
+    /**
+     * Records parents before descendants without following links
+     *
+     * @phpstan-param array<string,string> $entries
+     */
+    private static function inventory(string $path, int $device, array &$entries): void
+    {
         $entry = self::entry($path, $device);
-        $entries = [$relative => $entry];
-        if ($entry['kind'] === 0040000) {
+        $entries[$path] = $entry;
+        if (str_starts_with($entry, self::DIRECTORY.':')) {
+            Native::require(realpath($path) === $path, 'Dependency directory is aliased: '.$path);
             $names = scandir($path);
-            Native::require($names !== false, 'Cannot inspect dependency directory: '.$relative);
+            Native::require($names !== false, 'Cannot inspect dependency directory: '.$path);
+            self::checkGitBoundary($path);
             foreach ($names as $name) {
                 if ($name !== '.' && $name !== '..') {
-                    Native::require($name !== '.git', 'Nested Git metadata retained: '.$relative);
-                    $entries += self::tree($root, $relative.'/'.$name, $device);
+                    self::inventory($path.'/'.$name, $device, $entries);
                 }
             }
         }
-
-        return $entries;
     }
 
     /**
-     * Reads an owned entry without traversing symbolic links
-     *
-     * @return Entry
+     * Rejects independent Git metadata in a verified directory without following the metadata entry
      */
-    private static function entry(string $path, int $device): array
+    private static function checkGitBoundary(string $path): void
+    {
+        // Let the filesystem resolve .git spelling, including aliases on case-insensitive filesystems.
+        Native::require(@lstat($path.'/.git') === false, 'Nested Git metadata retained: '.$path);
+    }
+
+    /**
+     * Identifies a real directory and refuses aliases even above a missing install
+     */
+    private static function directory(string $path, int $device, bool $exactSpelling = true): string
+    {
+        $entry = self::entry($path, $device);
+        Native::require(
+            str_starts_with($entry, self::DIRECTORY.':') && realpath($path) === $path,
+            'Dependency root ancestor is aliased or not a directory: '.$path
+        );
+        if ($exactSpelling) {
+            self::checkSpelling($path);
+        }
+
+        return $entry;
+    }
+
+    /**
+     * Requires the exact name stored in the parent directory, not a realpath spelling
+     */
+    private static function checkSpelling(string $path): void
+    {
+        $names = @scandir(dirname($path), SCANDIR_SORT_NONE);
+        Native::require($names !== false, 'Cannot inspect dependency path spelling: '.$path);
+        Native::require(
+            in_array(basename($path), $names, true),
+            'Dependency path has different stored spelling: '.$path
+        );
+    }
+
+    /**
+     * Reads entry identity and change metadata without opening files or following links
+     */
+    private static function entry(string $path, int $device): string
     {
         clearstatcache(true);
         $info = @lstat($path);
         Native::require(
             is_array($info) && $info['uid'] === posix_getuid() && $info['dev'] === $device
             && realpath(dirname($path)) === dirname($path),
-            'Dependency entry has an alias, foreign owner or filesystem: '.$path
+            'Dependency entry changed or has an alias, foreign owner or filesystem: '.$path
         );
         $kind = $info['mode'] & 0170000;
-        $contents = match ($kind) {
-            0040000 => '',
-            0120000 => readlink($path),
-            0100000 => $info['nlink'] === 1 ? hash_file('sha256', $path) : false,
-            default => false,
-        };
-        Native::require($contents !== false, 'Special, unreadable or hard-linked dependency entry retained: '.$path);
+        $identity = $kind.':'.$info['ino'].':'.$info['mode'];
+        if ($kind === self::DIRECTORY) {
+            // Our own unlinks change directory timestamps and link counts.
+            return $identity;
+        }
+        Native::require(
+            in_array($kind, [0100000, 0120000], true) && $info['nlink'] === 1,
+            'Special or hard-linked dependency entry retained: '.$path
+        );
 
-        return ['kind' => $kind, 'contents' => $contents, 'inode' => $info['ino'], 'mode' => $info['mode']];
+        return $identity.':'.$info['mtime'].':'.$info['ctime'].':'.$info['size'];
     }
 }
