@@ -286,7 +286,8 @@ After independent acceptance, final delivery verification and durable outcomes, 
   --published-oid FULL_OID --pr https://github.com/OWNER/REPO/pull/NUMBER
 ```
 
-For a verified delivered `feature/task-NNNNN-*` worktree, finish automatically retires its Git-ignored
+For an explicitly selected, published `feature/*` worktree, including a branch without a TASK number,
+finish verifies delivery and automatically retires its Git-ignored
 `client/node_modules`, `harness/pi/node_modules`, `harness/pi/vendor/pi-subagents/node_modules` and `vendor`
 installs, including local edits inside them. Missing roots are harmless. Finish does not install dependencies
 or read their file contents for comparison. Tracked pi-subagents source is outside the selected install root.
