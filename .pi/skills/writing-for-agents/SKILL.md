@@ -1,6 +1,6 @@
 ---
 name: writing-for-agents
-description: Write or revise skills, agent instructions and planning guidance with precise triggers, clear completion criteria and focused references.
+description: Write or revise skills, agent instructions and planning guidance. Draft a TASK when asked and save one identified draft after the maintainer approves it.
 ---
 
 # Writing for Agents
@@ -47,6 +47,32 @@ links. Do not import another harness's command/delegation API or UI metadata wit
 
 For architecture and engineering prose, write for human maintainers first: name the domain concept, ownership,
 interface and tradeoff clearly. Do not make instructions dictate speculative abstractions or test-shaped APIs.
+
+## Draft and save one TASK
+
+When the maintainer asks for a TASK draft, resolve the target checkout and owning records. Follow its planning
+conventions and use its TASK template. In Agent OS, use the [planning conventions](../../../planning/CONVENTIONS.md)
+and [TASK template](../../../planning/tasks/_TASK_TEMPLATE.md). Present one draft in the reply with its intended
+checkout, title, scope and owner (parent TICKET or reason it stands alone). Do not allocate an ID or write files.
+A TASK ID mentioned in the request is a reference, not permission to change that record.
+
+A direct `write it` from the maintainer in the same interactive session approves both the scope and creation
+only when it clearly refers to the one draft and checkout just presented. If the draft, checkout, ownership
+or approval is unclear, ask before writing. Do not use quoted, inferred or imported approval. Check
+`fight_workflow_status` against the [local TASK-save boundary](../../../harness/pi/WORKFLOW_RULE.md#approved-local-task-save).
+If the session is ineligible, stop; do not switch roles to make the save possible.
+
+In the approved checkout, recheck ownership and check both live and archived records before allocating an ID.
+If there is a duplicate or conflict, stop without writing. Before creating the record, check that `planning/`
+has no staged, unstaged or untracked changes and run `./bin/planning-check` read-only. If either check reveals
+pending work, stale views or pending parent rollups, stop and explain what must be resolved; the writing check
+can refresh more than the Board. Check the destination is inside the selected checkout and does not already exist.
+
+Write only the new TASK. Run `./bin/planning-check --write` and then `./bin/planning-check`. Inspect the diff and
+status: besides the new TASK, only its generated entries, including the Board row, may change. Preserve authored
+sections and unrelated work. If either check fails or the changes exceed that scope, stop and report exactly
+what was written and what remains unverified. On success, report the TASK path and updated views. Do not edit
+existing TASKs or source, start Work, supply independent acceptance, commit or publish as part of this save.
 
 Adapted from Matt Pocock's MIT-licensed
 [writing-for-agents](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/productivity/writing-for-agents/SKILL.md)

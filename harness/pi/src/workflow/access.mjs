@@ -18,7 +18,8 @@ const subject = value => typeof value === 'string' && /^(TASK|TICKET|EPIC|WF)-\d
 const releaseVersion = value => typeof value === 'string' && value.length <= 96 ?
   /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)$/.exec(value)?.[1] ?? null : null;
 const releaseAssessor = skill => skill === 'review' || skill === 'qa';
-const scopedSubject = (skill, value) => skill === 'sync' ? typeof value === 'string' && /^TASK-\d{5}$/.test(value) : skill === 'release' ? releaseVersion(value) !== null :
+const scopedSubject = (skill, value) => skill === 'sync' || skill === 'writing-for-agents' ?
+  typeof value === 'string' && /^TASK-\d{5}$/.test(value) : skill === 'release' ? releaseVersion(value) !== null :
   (releaseAssessor(skill) && typeof value === 'string' && value.startsWith('release ') && releaseVersion(value.slice(8)) !== null) ||
   subject(value) || (!['work', 'review', 'qa', 'land', 'build'].includes(skill) &&
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(value));
@@ -93,8 +94,11 @@ export class WorkflowAccess {
     const sync = skill === 'sync';
     const syncInput = sync ? /^\s*(TASK-\d{5})(?:\s+--checkout\s+("[^"\r\n]+"|'[^'\r\n]+'|\/[^\s"']+))?\s*$/.exec(args) : null;
     if (sync && !syncInput) throw new Unavailable('workflow-subject-required');
+    const checkoutOption = sync ? null : /(?:^|\s)--checkout\s+(.+)$/.exec(args);
     const releaseAssessment = releaseAssessor(skill) && /^\s*release(?:\s|$)/.test(args);
-    const taskId = sync ? syncInput[1] : skill === 'release' || releaseAssessment ? (() => {
+    const taskId = sync ? syncInput[1] : skill === 'writing-for-agents' ?
+      args.slice(0, checkoutOption?.index).match(/\bTASK-\d{5}\b/)?.[0] ?? null :
+      skill === 'release' || releaseAssessment ? (() => {
       const version = args.trim().split(/\s+/)[releaseAssessment ? 1 : 0];
       if (!version && !releaseAssessment) return null;
       const normalized = releaseVersion(version);
@@ -103,7 +107,7 @@ export class WorkflowAccess {
     })() : args.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ??
       (/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}(?:\s|$)/.exec(args)?.[0].trim() ?? null);
     if (taskId !== null && !scopedSubject(skill, taskId)) throw new Unavailable('workflow-subject-required');
-    const checkout = (sync ? syncInput[2] : /(?:^|\s)--checkout\s+(.+)$/.exec(args)?.[1])?.replace(/^(?:"(.*)"|'(.*)')$/, '$1$2');
+    const checkout = (sync ? syncInput[2] : checkoutOption?.[1])?.replace(/^(?:"(.*)"|'(.*)')$/, '$1$2');
     if (checkout !== undefined && (!isAbsolute(checkout) || /[\x00-\x1f\x7f]/.test(checkout))) throw new Unavailable('workflow-checkout-required');
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
     this.requested = { taskId, checkout: checkout ? resolve(checkout) :

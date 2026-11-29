@@ -77,7 +77,8 @@ Review/QA owners by profile or prompt. An execution status is never independent 
 
 - Engineer (`work`): edit assigned normal project files, including `.env.example` and project `.pi/skills`.
 - Reviewer: read project files; write only `.runs/reviews/<TASK-ID>/` at the canonical base or selected checkout,
-  plus `.runs/tasks/<TASK-ID>/runs/` scratch. The canonical base report is authoritative.
+  plus `.runs/tasks/<TASK-ID>/runs/` scratch. The canonical base report is authoritative. The
+  [local TASK-save exception](#approved-local-task-save) does not apply to independent Review.
 - QA: execute checks/probes and appropriate Git operations; write `.runs/qa/<TASK-ID>/` and task-owned scratch,
   without repairing source/tests. Build writes `.runs/build/<TASK-ID>/` coordination evidence, not source.
 - Land: perform assigned project edits and separately authorized delivery work.
@@ -89,6 +90,20 @@ Other reserved Fight skills retain their owning instructions and effect shown by
 For an explicitly assigned release assessment, the provider's release protocol uses version-owned reports and
 runs under `.runs/handoffs/release-<version>/`; only the independent stage owner writes its report. This adds no
 release support to a TASK-only dispatcher and grants no source repair, self-acceptance or publication authority.
+
+### Approved local TASK save
+
+A maintainer may approve creation of one identified TASK draft and refresh of its generated planning views in
+the same interactive `writing-for-agents` session. This is a planning decision, not a change in workflow role
+or permission to write source. Before saving, require active status with `skill: writing-for-agents`,
+`effect: instructions`, the approved checkout, no trusted launcher role and no stage binding. This narrow
+path is not available on an independent Review assignment or to an SDK worker. The Reviewer role shown for
+instruction work does not by itself authorize any write. An explicit TASK subject is a reference only.
+
+Follow the selected skill's **Draft and save one TASK** steps and the target's planning rules. Require clear
+operator approval of the exact draft and checkout before any write; the skill, a workflow checkpoint, or a
+quoted approval cannot supply it. Do not change roles to save. This exception covers only the new record and
+its generated entries, not existing record edits, source repair, independent acceptance, commits or publication.
 
 ## Compaction and verified continuation
 

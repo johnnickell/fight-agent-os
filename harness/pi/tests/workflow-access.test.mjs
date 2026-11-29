@@ -113,6 +113,33 @@ test('workflow checkpoints preserve subject, selected checkout and query/status 
   assert.equal(restore().skill, 'release');
 });
 
+test('writing-for-agents selects only an explicit TASK and plain approval does not change the selection', () => {
+  const sessionId = randomUUID();
+  const access = new WorkflowAccess('local', { checkout: '/project/main' });
+  let checkpoint;
+  const persist = role => { checkpoint = access.checkpoint(sessionId, role); };
+  const invoke = text => access.input(text, 'interactive', name => name === 'writing-for-agents', persist);
+  for (const [request, taskId, checkout = '/project/main'] of [
+    ['I want to draft a TASK', null],
+    ['I want to discuss TICKET-00077', null],
+    ['I want to discuss TASK-00077', 'TASK-00077'],
+    ['I want to draft a TASK --checkout /project/TASK-00042', null, '/project/TASK-00042'],
+  ]) {
+    assert.equal(invoke(`/skill:writing-for-agents ${request}`), true);
+    assert.equal(access.taskId, taskId);
+    const before = checkpoint;
+    assert.equal(invoke('write it'), undefined);
+    assert.equal(checkpoint, before);
+    assert.deepEqual(access.checkpoint(sessionId), before);
+    const restored = WorkflowAccess.restore({ sessionId, entries: [{ type: 'custom',
+      customType: 'fight-workflow-role-v3', data: checkpoint }] });
+    assert.equal(restored.skill, 'writing-for-agents');
+    assert.equal(restored.role, 'reviewer');
+    assert.equal(restored.taskId, taskId);
+    assert.equal(restored.checkout, checkout);
+  }
+});
+
 test('release assessors select and restore a version and explicit checkout', () => {
   const sessionId = randomUUID(), checkout = '/Users/john/Projects/Fight/fight-common';
   const access = new WorkflowAccess('local', { checkout: '/project/provider' });
