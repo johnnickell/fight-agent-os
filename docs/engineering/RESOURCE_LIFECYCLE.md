@@ -294,8 +294,9 @@ or read their file contents for comparison. Tracked pi-subagents source is outsi
 This retirement does not apply to main, QA or runtime-free fixtures.
 
 After task down and publication and hook checks, finish rejects tracked install entries, nested Git metadata,
-aliased roots or ancestors, foreign filesystems, unsupported entries and native protections. It then rechecks
-Docker and host consumers, source, protections and inventory before removing each eligible install directory.
+aliased roots or ancestors, foreign filesystems and unsupported entries. It checks native protections on each
+present install and its ancestors within the checkout, then rechecks consumers, source, inventory and those
+protections before removing each eligible install directory.
 Finish runs one native `rm -rf` per verified root, with filesystem crossing disabled, and checks that the root
 is gone. PHP does not remove the entries one by one; native removal does not follow symlinks to their targets.
 These checks are snapshots, not locks. A hold stops the remaining removals and reports how many install roots
