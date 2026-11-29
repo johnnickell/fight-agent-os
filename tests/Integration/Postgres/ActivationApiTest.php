@@ -646,7 +646,10 @@ SQL
      */
     public function testRateBoundary(): void
     {
-        for ($i = 0; $i < 10; ++$i) {
+        $this->assertResponse($this->request(['credential' => 'invalid']), 409);
+        // Keep the real counters from expiring at a wall-clock boundary during this test.
+        $this->connection->executeStatement('UPDATE activation_rate_limits SET window_end = ?', [PHP_INT_MAX]);
+        for ($i = 1; $i < 10; ++$i) {
             $this->assertResponse($this->request(['credential' => 'invalid']), 409);
         }
         $response = $this->request();
