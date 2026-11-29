@@ -8,6 +8,7 @@ use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Action\Api\V1\Authority\CreateRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetPermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleAction;
+use App\Adapter\Http\Action\Api\V1\Authority\GetRoleMembershipAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListPermissionsAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListRolesAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RemoveRoleAction;
@@ -269,6 +270,60 @@ final class AuthorityActionsTest extends TestCase
     }
 
     /**
+     * Projects only actual assigned permissions and rejects malformed targets before fetching
+     */
+    #[DataProvider('flags')]
+    public function testRoleMembership(bool $valid): void
+    {
+        $assigned = $this->permission('READ_USERS');
+        $role = Role::define($this->roleId, RoleName::fromString('ROLE_SELECTED'), [$assigned->getId()], $this->at);
+        $queries = $this->createMock(QueryBus::class);
+        if ($valid) {
+            $requests = [];
+            $queries->expects(self::exactly(2))->method('fetch')->willReturnCallback(
+                static function (GetRoleById|GetPermissionById $query) use (
+                    $role,
+                    $assigned,
+                    &$requests
+                ): RoleView|PermissionView {
+                    $requests[] = $query;
+
+                    if ($query instanceof GetRoleById) {
+                        return RoleView::fromRole($role);
+                    }
+
+                    return PermissionView::fromPermission($assigned);
+                }
+            );
+        } else {
+            $queries->expects(self::never())->method('fetch');
+            $this->expectException(ValidationException::class);
+        }
+        $action = new GetRoleMembershipAction(
+            $queries,
+            $this->admission('READ_ROLES', 'READ_PERMISSIONS'),
+            new CatalogResponder($this->responses)
+        );
+        $response = $action->handle($this->request($valid ? $this->roleId->toString() : 'not-an-id'));
+        self::assertEquals(
+            [new GetRoleById($this->roleId), new GetPermissionById($assigned->getId())],
+            $requests ?? []
+        );
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        $body = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([
+            'role_id'     => $this->roleId->toString(),
+            'revision'    => $role->getRevision()->toString(),
+            'permissions' => [[
+                'permission_id' => $assigned->getId()->toString(),
+                'name'          => 'READ_USERS',
+                'tier'          => 'SUPER_ADMIN_ONLY',
+                'managed'       => true
+            ]]
+        ], $body['data']);
+    }
+
+    /**
      * Refuses a catalog read without the verified authentication context
      */
     public function testCatalogWithoutAuthenticationDoesNotDispatch(): void
@@ -416,13 +471,20 @@ final class AuthorityActionsTest extends TestCase
     /**
      * Grants just the exact installation permission needed by the Action
      */
-    private function admission(string $name): InstallationPermissionAdmission
+    private function admission(string ...$names): InstallationPermissionAdmission
     {
-        $permission = $this->permission($name);
+        $definitions = [];
+        foreach ($names as $name) {
+            $definitions[$name] = $this->permission($name);
+        }
+        $permissionIds = array_map(
+            static fn(Permission $permission): PermissionId => $permission->getId(),
+            $definitions
+        );
         $role = Role::defineManaged(
             RoleId::generate(),
             RoleName::fromString(Role::SUPER_ADMIN_NAME),
-            [$permission->getId()],
+            array_values($permissionIds),
             $this->at
         );
         $this->actor->assignRole($role->getId(), $this->at);
@@ -432,7 +494,7 @@ final class AuthorityActionsTest extends TestCase
         $users->method('getById')->willReturn($this->actor);
         $permissions = $this->createStub(PermissionRepository::class);
         $permissions->method('getByName')->willReturnCallback(
-            static fn(PermissionName $requested): ?Permission => $requested->toString() === $name ? $permission : null
+            static fn(PermissionName $requested): ?Permission => $definitions[$requested->toString()] ?? null
         );
 
         return new InstallationPermissionAdmission($users, $roles, $permissions);

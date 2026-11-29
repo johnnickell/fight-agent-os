@@ -124,8 +124,8 @@ export function UserAdministration({
     [service, user.userId]
   );
   const other = authority.status === 'authenticated' && authority.principal.userId !== user.userId;
+  const disable: Selection = { action: { kind: 'disable' }, label: 'Disable user' };
   const lifecycle: Selection[] = [
-    { action: { kind: 'disable' }, label: 'Disable user' },
     { action: { kind: 'enable' }, label: 'Enable user' },
     { action: { kind: 'restore', state: 'active' }, label: 'Restore as active' },
     {
@@ -214,6 +214,11 @@ export function UserAdministration({
             )
           }
         </AdminRecords>
+      )}
+      {!pending && actionAllowed(authority, user, disable.action) && (
+        <div className="user-risk-actions" aria-label="Restrict account access" role="group">
+          {offer(disable)}
+        </div>
       )}
       {selected && scope.isCurrent() && actionAllowed(authority, user, selected.action) && (
         <Confirmation

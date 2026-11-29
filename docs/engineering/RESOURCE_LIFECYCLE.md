@@ -56,6 +56,40 @@ nor changes DNS, trust or shared services. The existing supplier/front door must
 `.localhost` name; startup still requires verified HTTPS root/CSRF readiness. Prepare browser smoke normally
 with the existing public CA. Teardown uses the same scoped `bin/down --worktree` command.
 
+### Build and browse an isolated Agent OS checkout
+
+Work prepares the selected checkout and hands the same URL and project to Review and QA. Run the following
+from the linked checkout. For an enrolled project, use the existing binding or a branch named for the actual TASK.
+For other branch names, [bind the checkout to its TASK](LOCAL_DOMAINS.md#repository-startup-and-worktree-environments) before setup. If the work has no TASK, apply
+`--unregistered-worktree` to setup and both up commands as described above. Check the existing supplier with
+`./bin/ingress status` and follow the [scoped ingress procedure](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement)
+for the selected front door. A library uses its own dependency stack. A web project declaring
+`https_preview` uses [project worktree previews](#project-worktree-previews).
+
+```sh
+checkout=$(git rev-parse --show-toplevel)
+./bin/runtime setup
+./bin/up --worktree "$checkout" --build-only
+./bin/composer install --no-interaction --prefer-dist --no-progress
+./bin/client setup
+./bin/client build
+./bin/database start
+./bin/database migrate
+./bin/https setup --ingress --worktree "$checkout"
+./bin/up --worktree "$checkout"
+./bin/openapi export
+./bin/validations export
+```
+
+Open the HTTPS URL printed after startup in a browser. Exercise the requested page or action and report
+what was visible. For automated [browser journeys](BROWSER_SMOKE.md), run `./bin/browser-smoke setup --ca`
+with the absolute path to the existing public `var/local-ingress/certs/rootCA.pem` in the canonical checkout.
+This switches the selected gateway into test mode. After the scenario or build finishes, repeat the same scoped
+up command and reopen the URL before handing a development environment to anyone.
+If a prerequisite fails, give its command, error and owner. At handoff, identify the checkout, Compose project,
+verified URL and any pending checks. After the final consumer exits, run `./bin/down --worktree "$checkout"`
+and retire the exact route and certificate under the scoped ingress procedure.
+
 ## Host PHP bootstrap
 
 `bin/runtime`, `bin/up`, `bin/down` and `bin/env PROJECT_BASE` use the pinned host PHP CLI. They do
@@ -175,6 +209,11 @@ Ordinary builds use Docker's shared builder/cache; downloaded base images and sh
 task-exclusive. Separate operator maintenance can inspect `docker system df -v` and `docker buildx du`, then use
 an explicitly selected builder's `docker buildx prune --builder NAME` after reviewing shared consumers and cache
 policy. This is never invoked by task down/Land. Do not run machine-wide prune/reset or prune foreign projects.
+
+From a separate checkout, `./bin/runtime check-consumers --worktree "$checkout"` checks the selected
+registered source against Docker and host consumers. It is read-only and works with ignored output still
+present. A successful check permits inspection of that output. Guarded finish repeats consumer checks
+at removal and also qualifies publication, source, hooks and file protections.
 
 After the Docker sweep, task down removes reserved disposable output only when no remaining bind consumes it.
 A bind at or below the removal path holds deletion. For a parent bind, the runtime checks the container's

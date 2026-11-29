@@ -517,7 +517,12 @@ handoff. The safe execution checkout is distinct from the worktree being removed
 state and publication proof under [cleanup-only intake](#cleanup-only-intake); never republish for cleanup.
 
 If the Land worker consumes the removal candidate, it records remaining effects and exits. Its coordinator
-observes actual settled exit, rechecks other consumers and continues from the canonical safe checkout. Prefer
+observes actual settled exit and continues from the canonical safe checkout. Where the target supports it,
+run `./bin/runtime check-consumers --worktree "$checkout"` after task down and before disposing of ignored
+output. A writable parent bind calls for this check. Retain the checkout on an observed consumer or
+incomplete inspection and record the diagnostic. For other targets follow [live consumer qualification](#qualify-live-consumers).
+When the check passes, reconcile ignored output against the delivery evidence, dispose only qualified
+temporary files, and continue to guarded finish in this run. Prefer
 the target's existing guarded `bin/runtime finish` operation under the [resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
 when coordinator cleanup is authorized and available. This is resource retirement, not implementation or
 acceptance. Docker teardown still precedes source/config retirement; keep every ownership, hook and data guard.

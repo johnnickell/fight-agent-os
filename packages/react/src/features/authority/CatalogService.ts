@@ -24,19 +24,25 @@ export type CatalogPage<T> = Readonly<{
   records: readonly T[];
 }>;
 export type CatalogPagination = PageOptions;
+export type RoleMembership = Readonly<{
+  permissions: readonly CatalogPermission[];
+  revision: string;
+}>;
 
 const uuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}(?![\s\S])/.test(value);
+const revision = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[1-9][0-9]{0,8}(?![\s\S])/.test(
+    value
+  );
 const integer = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 
 export const decodeCatalogRole: ResponseDecoder<CatalogRole> = (value) => {
   if (
     !hasExactKeys(value, ['role_id', 'name', 'managed', 'revision']) ||
-    typeof value.revision !== 'string' ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:[1-9][0-9]{0,8}(?![\s\S])/.test(
-      value.revision
-    ) ||
+    !revision(value.revision) ||
     !uuid(value.role_id) ||
     typeof value.name !== 'string' ||
     value.name.length > 255 ||
@@ -145,6 +151,32 @@ export class CatalogService {
         return result?.roleId === id ? result : null;
       },
       { access: 'required', ...(signal ? { signal } : {}) }
+    );
+  }
+
+  membership(id: string, signal: AbortSignal): Promise<ApiResult<RoleMembership>> {
+    if (!uuid(id)) return Promise.resolve(apiFailure('protocol'));
+    return this.#api.get(
+      `/roles/${id}/permissions`,
+      (value) => {
+        if (
+          !hasExactKeys(value, ['role_id', 'revision', 'permissions']) ||
+          value.role_id !== id ||
+          !revision(value.revision) ||
+          !Array.isArray(value.permissions)
+        )
+          return null;
+        const records: CatalogPermission[] = [];
+        const seen = new Set<string>();
+        for (const item of value.permissions) {
+          const record = permission(item);
+          if (!record || seen.has(record.permissionId)) return null;
+          seen.add(record.permissionId);
+          records.push(record);
+        }
+        return Object.freeze({ revision: value.revision, permissions: Object.freeze(records) });
+      },
+      { access: 'required', signal }
     );
   }
 

@@ -107,12 +107,16 @@ function Books({
       caption="Books"
       filterControls={CityFilter}
       columns={[{ key: 'title', sort: 'Title', label: 'Title', cell: (book) => book.title }]}
+      footer={
+        <>
+          <TablePagination />
+          <TablePageSize />
+          <TablePageSummary />
+        </>
+      }
     >
       {location.notice && <p role="status">Invalid table options were reset.</p>}
       <TableSearch />
-      <TablePagination />
-      <TablePageSize />
-      <TablePageSummary />
     </DataTable>
   );
 }
@@ -120,6 +124,27 @@ function Books({
 beforeEach(() => window.history.replaceState(null, '', '/books'));
 
 describe('stateful tables', () => {
+  it('shows the current record range with paging controls after the table', async () => {
+    window.history.replaceState(null, '', '/books?page=2&per_page=1');
+    render(<Books read={findBooks} changed={vi.fn()} />);
+    const summary = await screen.findByText('Showing 2–2 of 3 results.');
+    const table = screen.getByRole('table');
+    const controls = [
+      summary,
+      screen.getByLabelText('Rows per page'),
+      screen.getByRole('navigation')
+    ];
+    for (const control of controls) {
+      expect(
+        table.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    }
+    const header = screen.getByRole('columnheader', { name: 'Title' });
+    expect(header).toHaveAttribute('aria-sort', 'ascending');
+    screen.getByRole('button', { name: 'Title' }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(header).toHaveAttribute('aria-sort', 'descending');
+  });
   it('submits one search, resets the page, replaces history and restores without committing a new search', async () => {
     window.history.replaceState(null, '', '/books?page=2&per_page=1&search=s');
     const changed = vi.fn();

@@ -33,8 +33,9 @@ resume; release only your lock after children stop. One concise ledger holds aut
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.
 Keep active coordinator/session protected. No duplicate resource registry or permanent local source archive.
 Use the target's resolved runtime/resource procedure; do not import application services into a library.
-For Agent OS, the **one shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md)** means Work
-prepares one explicit Compose project and all roles reuse it. Main up/down and registered `--worktree` up/down are separate;
+For Agent OS, give Work the selected checkout and verification goal. Have Work [prepare the isolated stack](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)
+and, for browser work, exercise the requested action at the verified ingress URL. Review and QA reuse
+that project. Main up/down and registered `--worktree` up/down are separate;
 Docker lifecycle has no receipt/PID/worker-registration gate. Inspect actual handoffs/native resources, not
 per-stage proof trees. Missing browser prerequisites hold affected advancement, not explicit task teardown.
 For shared HTTPS, carry [scoped ingress preparation/retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement)
@@ -140,7 +141,11 @@ precedes source/config deletion and needs no worker/PID receipt. The same guarde
 canonical/target effective hooks and removes owned fixtures/worktrees unattended for the exact reviewed project
 down hook, without persistent approval. Unknown/user/changed hooks hold source only, not Docker teardown;
 do not return a routine known-hook approval request to the operator. If original Land itself consumes source,
-observe its actual exit, then continue source-qualified Worktrunk cleanup from the canonical safe checkout.
+observe its actual exit. From the canonical safe checkout run the target's
+`./bin/runtime check-consumers --worktree "$checkout"` when supported, even when a shared container mounts
+the parent read-write. On success, qualify each remaining ignored output, retire only owned disposable
+material, then run the target's guarded finish. On failure, report the exact target and the guard's diagnostic.
+For targets without the command, use the [existing consumer qualification](../../../docs/engineering/LANDING.md#qualify-live-consumers).
 Verify task ingress retirement through that same runbook: app down removes its route; only scoped owned
 front-door blocks are unloaded with a full test/graceful reload before referenced leaf removal. Preserve peers
 and the shared supplier; report exact loaded/pending names and privilege holds separately from Docker/source.

@@ -30,7 +30,10 @@ export * from './features/auth/SessionCoordinator.js';
 export * from './features/auth/SessionService.js';
 export * from './features/authority/AuthorityCache.js';
 export * from './features/authority/CatalogService.js';
-export { authorityCatalogTablePolicy } from './features/authority/catalogTable.js';
+export {
+  authorityCatalogTablePolicy,
+  permissionTablePolicy
+} from './features/authority/catalogTable.js';
 export * from './features/authority/CurrentPrincipal.js';
 export * from './features/authority/CurrentPrincipalService.js';
 export * from './features/authority/CustomRoleService.js';

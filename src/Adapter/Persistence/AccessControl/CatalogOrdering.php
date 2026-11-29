@@ -18,16 +18,17 @@ final class CatalogOrdering
     /**
      * Applies the requested ordering with a stable identity tie-break
      */
-    public static function apply(QueryBuilder $query, Pagination $pagination): QueryBuilder
+    public static function apply(QueryBuilder $query, Pagination $pagination, bool $allowName = false): QueryBuilder
     {
         $orderings = $pagination->orderings();
         if ($orderings === []) {
             return $query->orderBy('created_at')->addOrderBy('id');
         }
         foreach ($orderings as $field => $direction) {
-            $column = match ($field) {
-                'id' => 'id',
-                'created_at' => 'created_at',
+            $column = match (true) {
+                $field === 'id' => 'id',
+                $field === 'created_at' => 'created_at',
+                $allowName && $field === 'name' => 'name COLLATE "C"',
                 default => throw new InvalidArgumentException('Unsupported catalog ordering.'),
             };
             $query->addOrderBy($column, $direction === Pagination::DESC ? 'DESC' : 'ASC');

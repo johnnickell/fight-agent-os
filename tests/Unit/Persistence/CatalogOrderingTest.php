@@ -48,6 +48,19 @@ final class CatalogOrderingTest extends TestCase
     }
 
     /**
+     * Applies stable alphabetical order when the permission catalog enables it
+     */
+    public function testPermissionNameOrderingUsesStableTieBreak(): void
+    {
+        $connection = $this->createStub(Connection::class);
+        $connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $query = new QueryBuilder($connection);
+        $query->select('name')->from('permissions');
+        CatalogOrdering::apply($query, Pagination::strict(1, 25, ['name' => 'desc']), allowName: true);
+        self::assertSame('SELECT name FROM permissions ORDER BY name COLLATE "C" DESC, id', $query->getSQL());
+    }
+
+    /**
      * Rejects fields outside the catalog contract even for an internal caller
      */
     public function testUnsupportedField(): void

@@ -1,4 +1,8 @@
-import { authorityCatalogTablePolicy, usersTablePolicy } from '@fight/react/account';
+import {
+  authorityCatalogTablePolicy,
+  permissionTablePolicy,
+  usersTablePolicy
+} from '@fight/react/account';
 import { readTableQuery, writeTableQuery } from '@fight/react/controls';
 
 import type { RegisteredRoute } from '@/routes/GuardedRoute';
@@ -42,8 +46,13 @@ function normalizeUsersSearch(search: string, hostParams: URLSearchParams) {
   return { search: writeTableQuery(hostParams, query).toString(), invalid };
 }
 
-function normalizeCatalogSearch(search: string, hostParams: URLSearchParams) {
-  const { query, invalid } = readTableQuery(search, authorityCatalogTablePolicy);
+function normalizeCatalogSearch(
+  search: string,
+  hostParams: URLSearchParams,
+  destination: 'roles' | 'permissions'
+) {
+  const policy = destination === 'roles' ? authorityCatalogTablePolicy : permissionTablePolicy;
+  const { query, invalid } = readTableQuery(search, policy);
   return { search: writeTableQuery(hostParams, query).toString(), invalid };
 }
 
@@ -146,12 +155,14 @@ export const applicationRoutes: readonly ApplicationRoute[] = [
   ...(['roles', 'permissions'] as const).map((destination): ApplicationRoute => ({
     pathname: `/admin/${destination}`,
     title: destination === 'roles' ? 'Roles' : 'Permissions',
+    icon: destination,
     access: 'protected',
     requirements: permission(destination === 'roles' ? 'READ_ROLES' : 'READ_PERMISSIONS'),
     destination,
     group: 'Administration',
-    normalizeSearch: (search) => normalizeCatalogSearch(search, new URLSearchParams(search)),
-    intendedRoute: (search) => normalizeCatalogSearch(search, new URLSearchParams())
+    normalizeSearch: (search) =>
+      normalizeCatalogSearch(search, new URLSearchParams(search), destination),
+    intendedRoute: (search) => normalizeCatalogSearch(search, new URLSearchParams(), destination)
   })),
   {
     pathname: '/admin/invite',

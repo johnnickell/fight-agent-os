@@ -39,7 +39,12 @@ export default defineConfig({
       provider: 'v8',
       allowExternal: true,
       include: ['src/**/*.{ts,tsx}', '../packages/react/src/**/*.{ts,tsx}'],
-      exclude: ['src/**/*.d.ts', 'src/main.tsx'],
+      exclude: [
+        'src/**/*.d.ts',
+        'src/main.tsx',
+        // This declaration-only module has no emitted JavaScript for V8 to measure.
+        '../packages/react/src/ApiConfiguration.ts'
+      ],
       reportsDirectory: '../.runs/build/reports/client/coverage',
       reporter: ['text', 'json-summary', 'html']
     }
