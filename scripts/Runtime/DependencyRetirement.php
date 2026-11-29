@@ -42,7 +42,10 @@ final class DependencyRetirement
             self::ROOTS,
             static fn (string $relative): bool => isset($selection['entries'][$checkout.'/'.$relative])
         );
-        SourceProtection::checkDependencyEntries($installation->main, array_keys($selection['entries']));
+        SourceProtection::checkDependencyEntries(
+            $installation->main,
+            array_keys($selection['ancestors'] + $selection['entries'])
+        );
         $removed = 0;
         try {
             foreach ($roots as $relative) {
@@ -59,12 +62,12 @@ final class DependencyRetirement
                 );
                 SourceProtection::checkConsumers($installation);
                 $recheckSource();
-                SourceProtection::checkDependencyEntries($installation->main, array_keys($entries));
                 $current = self::selection($checkout, $device, [$relative]);
                 Native::require(
                     $current === ['ancestors' => $ancestors, 'entries' => $entries],
                     'Dependency selection changed: '.$relative
                 );
+                SourceProtection::checkDependencyEntries($installation->main, array_keys($ancestors + $entries));
                 self::removeRoot($installation->main, $root);
                 ++$removed;
             }
@@ -110,6 +113,7 @@ final class DependencyRetirement
         $tracked = null;
         foreach ($roots as $relative) {
             $path = $checkout;
+            $parents = [];
             $parts = explode('/', $relative);
             $leaf = array_pop($parts);
             foreach ($parts as $part) {
@@ -117,7 +121,7 @@ final class DependencyRetirement
                 if (!Native::exists($path)) {
                     continue 2;
                 }
-                $ancestors[$path] = self::directory($path, $device);
+                $parents[$path] = self::directory($path, $device);
             }
             $path .= '/'.$leaf;
             if (!Native::exists($path)) {
@@ -127,7 +131,8 @@ final class DependencyRetirement
                 !is_link($path) && is_dir($path),
                 'Dependency root is aliased or not a directory: '.$relative
             );
-            $ancestors[$path] = self::directory($path, $device);
+            $parents[$path] = self::directory($path, $device);
+            $ancestors += $parents;
             // Only a present install needs an ownership check below the registered checkout.
             for ($parent = dirname($path); $parent !== $checkout; $parent = dirname($parent)) {
                 self::checkGitBoundary($parent);

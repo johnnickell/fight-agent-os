@@ -38,7 +38,7 @@ final class SourceProtection
     }
 
     /**
-     * Qualifies native protections on the inventoried dependency entries in batches
+     * Qualifies native protections on dependency entries and their checkout-local ancestors in batches
      *
      * @phpstan-param list<string> $paths
      */
