@@ -699,5 +699,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | — (standalone bug) | done | — | [PR #327](https://github.com/johnnickell/fight-agent-os/pull/327) |
 | — | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | — (standalone bug) | done | — | [PR #328](https://github.com/johnnickell/fight-agent-os/pull/328) |
 | — | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | — (standalone bug) | done | — | [PR #330](https://github.com/johnnickell/fight-agent-os/pull/330) |
-| — | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | — (standalone bug) | done | — | — |
+| — | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | — (standalone bug) | done | — | [PR #332](https://github.com/johnnickell/fight-agent-os/pull/332) |
 <!-- /planning:board -->
