@@ -15,10 +15,10 @@ with Diagram(
 ):
     finish = Node('WorktreeRemoval::remove\nTask down, publication, source, hooks', nodeid='finish')
     qualify = Node('DependencyRetirement::retire\nList four ignored roots and check physical ancestry', nodeid='qualify')
-    protect = Node('SourceProtection::check\nCheck consumers and filesystem protections', nodeid='protect')
+    protect = Node('SourceProtection::checkDependencyEntries\nCheck native protections on the selected installs', nodeid='protect')
     hold = Node('Hold source\nNo dependency root removed', nodeid='hold')
-    recheck = Node('Repeat Git and selection checks\nCheck native protections across all entries', nodeid='recheck')
-    retire = Node('Recheck Docker and host consumers before first deletion\nRepeat at entry boundaries after five seconds\nRecheck entry and parent identities before unlink or rmdir', nodeid='retire')
+    recheck = Node('Before each root\nRecheck consumers, source, protections and inventory', nodeid='recheck')
+    retire = Node('Run native recursive removal once for the exact root\nDo not cross filesystems or follow links\nCheck that the root is gone', nodeid='retire')
     partial = Node('Stop on failure\nPrior removals are not rolled back', nodeid='partial')
     final = Node('WorktreeRemoval::remove\nRepeat source and hook guards before non-force Worktrunk', nodeid='final')
     private = Node('Keep other ignored files\nReport the remaining source hold', nodeid='private')
@@ -27,10 +27,11 @@ with Diagram(
     qualify >> Edge(label='2. Present roots qualify') >> protect
     qualify >> Edge(label='Alias, tracked entry or unsafe root') >> hold
     qualify >> Edge(label='No installs present') >> final
-    protect >> Edge(label='Consumer or filesystem hold') >> hold
+    protect >> Edge(label='Filesystem hold') >> hold
     protect >> Edge(label='3. Initial guards pass') >> recheck
-    recheck >> Edge(label='Mismatch or protected entry') >> hold
-    recheck >> Edge(label='Whole selection passes') >> retire
-    retire >> Edge(label='A consumer scan, entry check or removal fails') >> partial
-    retire >> Edge(label='4. On success') >> final
+    recheck >> Edge(label='Consumer, protection or inventory hold') >> partial
+    recheck >> Edge(label='Root passes') >> retire
+    retire >> Edge(label='Native removal fails or leaves the root') >> partial
+    retire >> Edge(label='More roots remain') >> recheck
+    retire >> Edge(label='4. All roots gone') >> final
     final >> Edge(label='Other ignored data remains') >> private

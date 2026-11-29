@@ -293,15 +293,15 @@ installs, including local edits inside them. Missing roots are harmless. Finish 
 or read their file contents for comparison. Tracked pi-subagents source is outside the selected install root.
 This retirement does not apply to main, QA or runtime-free fixtures.
 
-After task down and publication and hook checks, finish rejects tracked install entries, aliased roots or
-ancestors, foreign filesystems, and unsupported entries. It checks consumers and filesystem protections,
-then rechecks source and the selected inventory. It scans Docker and host consumers again before the first
-deletion and repeats the scan before the next entry if five seconds have elapsed since the last scan finished.
-It rechecks each entry's identity, parent directories and protections before unlinking it or removing its
-directory without recursion. It never follows an install symlink to delete its target. These checks are
-snapshots, not locks: a change or consumer can appear between checks. A hold stops retirement and reports
-any partial deletion; removed entries are not restored. Other ignored files are untouched and can separately
-hold final worktree removal. Inspect the reported hold and actual effects before deciding whether to resume.
+After task down and publication and hook checks, finish rejects tracked install entries, nested Git metadata,
+aliased roots or ancestors, foreign filesystems, unsupported entries and native protections. It then rechecks
+Docker and host consumers, source, protections and inventory before removing each eligible install directory.
+Finish runs one native `rm -rf` per verified root, with filesystem crossing disabled, and checks that the root
+is gone. PHP does not remove the entries one by one; native removal does not follow symlinks to their targets.
+These checks are snapshots, not locks. A hold stops the remaining removals and reports how many install roots
+were removed and whether the current root may be partially removed. Other ignored files are untouched and
+can hold final worktree removal separately. Inspect the reported hold and actual effects before deciding
+whether to resume. Do not run a separate `rm` or bypass the guard.
 
 Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
 non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed

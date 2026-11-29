@@ -143,8 +143,9 @@ down hook, without persistent approval. Unknown/user/changed hooks hold source o
 do not return a routine known-hook approval request to the operator. If original Land itself consumes source,
 observe its actual exit. From the canonical safe checkout run the target's
 `./bin/runtime check-consumers --worktree "$checkout"` when supported, even when a shared container mounts
-the parent read-write. On success, qualify each remaining ignored output, retire only owned disposable
-material, then run the target's guarded finish. On failure, report the exact target and the guard's diagnostic.
+the parent read-write. On success, run the target's guarded finish. For Agent OS it qualifies and removes
+eligible dependency installs itself; do not delete them separately. Other ignored output is a separate hold
+unless its ownership and disposal are already qualified. On failure, report the exact target and diagnostic.
 For targets without the command, use the [existing consumer qualification](../../../docs/engineering/LANDING.md#qualify-live-consumers).
 Verify task ingress retirement through that same runbook: app down removes its route; only scoped owned
 front-door blocks are unloaded with a full test/graceful reload before referenced leaf removal. Preserve peers

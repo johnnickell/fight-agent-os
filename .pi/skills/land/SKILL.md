@@ -49,8 +49,11 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
    If full-test/reload privilege is genuinely unavailable, report exact names/include/digest and retain their leaves;
    that hold does not block independent Docker/source effects. Any required recovery setup uses the same
    runbook's explicit exact-name preparation, never silent infrastructure enrollment.
-   Then separately qualify source/ref/private data, consumers and genuine
-   filesystem protections before Worktrunk removal. Use the shared guarded native remover: it rechecks effective
+   Then use [`bin/runtime finish`](../../../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
+   for an eligible delivered feature worktree. It qualifies and removes the four disposable dependency installs
+   by directory; do not delete them separately or recreate a reference install. Report any hold and verified
+   partial effects. The shared guarded remover qualifies source, ref, other private data, consumers and filesystem
+   protections before Worktrunk removal. It rechecks effective
    canonical/target hooks and uses per-invocation noninteractive consent only for absent hooks or the exact
    reviewed repository down hook. Do not ask the user for that routine cleanup; unknown/user/changed hooks
    refuse source removal without blocking Docker teardown. Never persist approvals, bypass hooks, force, prune,
