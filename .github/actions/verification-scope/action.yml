@@ -22,7 +22,7 @@ runs:
         BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         PR_HEAD: ${{ github.event.pull_request.head.sha }}
       run: |
-        if [[ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+        if ! candidate=$(git rev-parse --verify HEAD) || [[ "$candidate" != "$GITHUB_SHA" ]]; then
           echo 'The checkout does not match the GitHub event commit.' >&2
           exit 1
         fi
@@ -30,23 +30,33 @@ runs:
           "$GITHUB_EVENT_NAME" "$BASE" "$PR_HEAD" "$GITHUB_SHA"
         unknown_base=0000000000000000000000000000000000000000
         comparison_base=$unknown_base
-        if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != "$unknown_base" ]]; then
-          case "$GITHUB_EVENT_NAME" in
-            pull_request)
-              # GitHub's test merge has the event base and PR head as its ordered parents.
-              if [[ "$PR_HEAD" =~ ^[0-9a-f]{40}$ && "$PR_HEAD" != "$unknown_base" ]] &&
-                parents=$(git --no-replace-objects rev-list --parents -n 1 "$GITHUB_SHA") &&
-                [[ "$parents" == "$GITHUB_SHA $BASE $PR_HEAD" ]]; then
-                comparison_base=$BASE
-              fi
-              ;;
-            push)
-              if git --no-replace-objects merge-base --is-ancestor "$BASE" "$GITHUB_SHA"; then
-                comparison_base=$BASE
-              fi
-              ;;
-          esac
-        fi
+        case "$GITHUB_EVENT_NAME" in
+          pull_request)
+            # A base edit can dispatch checks while GitHub still supplies the old merge.
+            if [[ ! "$BASE" =~ ^[0-9a-f]{40}$ || "$BASE" == "$unknown_base" ||
+                  ! "$PR_HEAD" =~ ^[0-9a-f]{40}$ || "$PR_HEAD" == "$unknown_base" ]]; then
+              echo 'The pull request event has no valid base or source commit.' >&2
+              exit 1
+            fi
+            if ! parents=$(git --no-replace-objects rev-list --parents -n 1 "$GITHUB_SHA") ||
+              [[ "$parents" != "$GITHUB_SHA $BASE $PR_HEAD" ]]; then
+              printf 'The checked-out merge does not have the event base and source as its ordered parents: %s\n' \
+                "${parents:-unavailable}" >&2
+              exit 1
+            fi
+            comparison_base=$BASE
+            ;;
+          push)
+            if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != "$unknown_base" ]] &&
+              git --no-replace-objects merge-base --is-ancestor "$BASE" "$GITHUB_SHA"; then
+              comparison_base=$BASE
+            fi
+            ;;
+          *)
+            printf 'Unsupported verification event: %s\n' "$GITHUB_EVENT_NAME" >&2
+            exit 1
+            ;;
+        esac
         if [[ "$comparison_base" == "$unknown_base" ]]; then
           echo 'Could not verify the event comparison; use the selector’s unknown-base fallback.'
         fi

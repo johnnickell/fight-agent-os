@@ -69,15 +69,18 @@ This directory is separate from the local application's assets in `var/client/bu
 ## Hosted verification pilot
 
 Four jobs report independently: **PHP pass**, **Frontend pass**, **Pi Harness pass**, and **Planning pass**.
-Each checks out GitHub's event commit with full history. A pull request uses the synthetic merge
-commit only when its two parents are the event's base and source commits, in that order. A push to
-`develop` or `main` uses `before` only when it is an ancestor of the pushed commit. The selector must
-report that exact comparison before a job can log `not affected` and skip its pass setup and checks.
-Missing or unverifiable comparison inputs run the checks conservatively; a mismatched checkout,
-failed selector, or invalid report fails the job. Jobs use fresh check results on native runners.
+Each checks out GitHub's event commit with full history. The job fails before selecting or running
+checks if the checkout does not match the event commit, or if a pull request's test merge does not have
+the event's base and source commits as its two parents, in that order. A push to `develop` or `main`
+uses `before` only when it is an ancestor of the pushed commit. The selector must report the exact
+comparison before a job can log `not affected` and skip its pass setup and checks. Unknown path scope
+on a verified candidate, including a push without usable comparison history, runs the checks
+conservatively. A failed selector or invalid report fails the job. Jobs use fresh check results on native runners.
 
 The workflows run for opened, synchronized, reopened, and edited pull requests. `edited` covers
-base changes even when the source commit does not move. Other PR edits also request checks.
+base changes even when the source commit does not move. If GitHub still supplies the old merge
+after a base change, that run fails; a separate run on the new merge is needed to verify it.
+Other PR edits also request checks.
 There is no path filter, including for drafts and PRs into temporary qualification bases.
 
 **Frontend** owns the only smoke invocation among the four pilot workflows, even if both sides changed.
