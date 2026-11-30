@@ -17,7 +17,8 @@ remains trusted in-process infrastructure, not an authenticated forwarding API.
 
 Lists accept `page` (1–1000, default 1), `per_page` (1–100, default 25), `sort` and `order`.
 The API defaults to ascending creation time and supports `ID` and `Created` in either direction.
-The Permissions list also supports `Name`, applied to the entire catalog before selecting the page.
+The Roles and Permissions lists also support `Name`, applied to the entire catalog before selecting the page.
+Their browser tables start in name order. Explicit `Created` links still use creation order.
 Non-ID ordering breaks ties by ascending ID. Search and filters remain unavailable.
 Package `ListRoles`/`ListPermissions` return strict pages of safe Views through the configured query bus;
 `GetRoleById`/`GetPermissionById` return required safe Views or report absence.
@@ -37,8 +38,11 @@ entities are not serialized. TASK-00125 adds the opaque authoritative Role `revi
 can retain exact displayed intent for [custom-role mutations](CUSTOM_ROLES.md). `managed` truthfully describes version-controlled policy ownership: managed roles
 are not custom-role mutation targets. Permission tiers and managed markers never confer CRUD authority.
 TASK-00124 added no mutations; TASK-00125 supplies separately authorized definition mutations, not a Role UI.
-See the [role membership flow](authority-catalogs/README.md) for the shared UI's read-only inspection and its
-fresh read after a confirmed permission change.
+The Roles table's Manage permissions panel shows available definitions alongside server-confirmed assignments.
+It offers individual confirmed changes only for eligible custom-role permissions and actors with the required
+access. After each attempt it reads membership again where authorized, without replaying the write. Managed
+roles can be inspected, not edited. The [original role membership flow](authority-catalogs/README.md)
+traces the underlying read and successful-write continuation at its recorded revision.
 
 Responses use `application/json`, JSend and `Cache-Control: no-store`, with safe correlation headers.
 Anonymous/stale authentication is refused, forbidden callers cannot probe target existence, and only an

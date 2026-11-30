@@ -321,14 +321,14 @@ export default function UsersPage({
   ];
   return (
     <section className="users-page" aria-labelledby="users-heading">
-      <header className="users-header">
+      <header className="account-page-header">
         <div>
           <h1 id="users-heading" ref={heading} tabIndex={-1}>
             Users
           </h1>
           <p>Installation-wide identities and current role assignments.</p>
         </div>
-        <nav aria-label="User invitation destinations" className="users-actions">
+        <nav aria-label="User invitation destinations" className="account-page-actions">
           <Destination cache={cache} destination="invite">
             Invite User
           </Destination>
@@ -422,7 +422,12 @@ function Destination({
       tabIndex={0}
       aria-disabled={!allowed}
       {...(label ? { 'aria-label': label } : {})}
-      {...(title ? { title, className: 'account-action-icon' } : {})}
+      title={title}
+      className={
+        destination === 'invitation'
+          ? 'account-action-icon'
+          : `btn catalog-button${destination === 'inviteElevated' ? ' catalog-button-elevated' : ''}`
+      }
       onClick={(event) => {
         if (evaluateAccess(cache.getSnapshot(), route.requirements) !== 'allowed')
           event.preventDefault();

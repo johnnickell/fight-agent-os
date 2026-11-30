@@ -105,6 +105,17 @@ acceptance and the original invocation's publication scope. Cleanup-only scope r
 
 ## Advance by evidence
 
+If a provider safeguard stops a stage, stop the affected activity and record the diagnostic and any partial
+effects in the ledger. When the maintainer explicitly withdraws that activity, check the revised TASK and
+record the decision alongside the original outcome. Carry the exclusion into Engineer, Review and QA,
+including manual attempts at the same activity. Identify which acceptance criteria the remaining checks can
+verify and report any gap.
+
+Continue independently permissible work through normal stage admission with the existing ledger, model pins
+and repair accounting. If admission refuses or the provider flags the revised work, stop and report the
+actual diagnostic. Name an administrator or provider clearance step only when a governing rule or the
+diagnostic requires one.
+
 When coordinating TASK-00561's replacement qualification, follow its
 [approved staged contract](../../../planning/tasks/00561-TASK.md#approved-staged-qualification--2026-11-07).
 Its bounded bootstrap Review/native QA does not accept the complete TASK or authorize Land. Carry later-stage

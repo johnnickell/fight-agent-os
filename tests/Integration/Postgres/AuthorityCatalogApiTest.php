@@ -202,6 +202,45 @@ final class AuthorityCatalogApiTest extends TestCase
     }
 
     /**
+     * Sorts the authorized role catalog before slicing pages without changing creation order
+     */
+    public function testRoleNameOrderingAcrossPages(): void
+    {
+        $now = new DateTimeImmutable('2026-01-01T00:00:00Z');
+        $repository = $this->container->get(RoleRepository::class);
+        $this->container->get(Connection::class)->transactional(function () use ($repository, $now): void {
+            $repository->add(Role::define(RoleId::generate(), RoleName::fromString('ROLE_ZULU'), [], $now));
+            $repository->add(Role::define(
+                RoleId::generate(),
+                RoleName::fromString('ROLE_ALPHA'),
+                [],
+                $now->modify('+1 day')
+            ));
+        });
+        $created = $this->connection->fetchFirstColumn('SELECT name FROM roles ORDER BY created_at, id');
+        $alphabetical = $created;
+        sort($alphabetical, SORT_STRING);
+        self::assertNotSame($created, $alphabetical);
+
+        $newestFirst = $this->connection->fetchFirstColumn('SELECT name FROM roles ORDER BY created_at DESC, id');
+        $cases = [
+            ['Name', 'asc', $alphabetical],
+            ['Name', 'desc', array_reverse($alphabetical)],
+            ['Created', 'asc', $created],
+            ['Created', 'desc', $newestFirst]
+        ];
+        foreach ($cases as [$sort, $order, $names]) {
+            foreach ($names as $index => $name) {
+                $path = '/api/v1/roles?sort='.$sort.'&order='.$order.'&per_page=1&page='.($index + 1);
+                $data = $this->assertResponse($this->request($path), 200)['data'];
+                self::assertSame(count($names), $data['total_records']);
+                self::assertSame(count($names), $data['total_pages']);
+                self::assertSame([$name], array_column($data['records'], 'name'));
+            }
+        }
+    }
+
+    /**
      * Returns explicit managed/custom Views and deterministic disjoint tied-timestamp pages
      */
     public function testSafeViewsAndPagination(): void
@@ -338,7 +377,6 @@ final class AuthorityCatalogApiTest extends TestCase
             }
             self::assertSame($expected, $actual);
         }
-        $this->assertResponse($this->request('/api/v1/roles?sort=Name'), 400);
     }
 
     /**

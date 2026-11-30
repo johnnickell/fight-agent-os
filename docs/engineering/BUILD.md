@@ -1,24 +1,29 @@
 # Canonical application gate
 
-`./bin/build` is the sole complete local acceptance command. Use focused owning wrappers during iteration,
-then run the command normally on the finished implementation and across later roles. It automatically
-reuses a qualifying success. Use `./bin/build --force` for deliberate fresh execution. See
-[gate evidence reuse](EXECUTION.md#gate-evidence-reuse) for reporting and administrative-only changes.
+For local TASK work, run [selected verification](#run-the-local-verification-passes) after focused iteration.
+Use `./bin/verify --full` when the task requires all passes. `./bin/build` remains available for the existing
+monolithic build and its consumers, including the existing hosted gate. Do not run both merely to repeat checks.
 A pass is not independent technical review, behavioral QA, merge, release or deployment approval.
 
 ## Select affected verification passes
 
 Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It uses the
-prepared Planning tooling image (`./bin/planning-check --setup` if absent), not the application stack.
+prepared Planning tooling image (`./bin/planning-check --setup` if absent), not the application stack. The local runner uses the same selector through the pinned host PHP bootstrap.
 For a committed candidate on a native runner, run `php scripts/verification_scope.php --base BASE --head CANDIDATE`
 from the repository. Use full commit IDs or fully qualified refs. There is no default base and no fetch.
 
 The JSON names the requested `base_ref`, resolved `base_tip` and `candidate` commits, the actual
 `comparison_base` (their unique Git merge base), and the `scope` (`working_tree` or `commit`). Without
 `--head`, the selector takes the union of the committed path changes and the local staged, unstaged,
-and non-ignored untracked paths. With `--head`, it ignores checkout changes. Both paths of a rename count.
+and untracked inputs. It also selects checks for Git-ignored Markdown found by Planning, PHP source found
+by the PHP owner, and ignored source in the mounted client and Harness trees. Those files have no Git
+baseline. The working-tree selection excludes installed dependencies and build outputs from these source
+scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
 A deleted `.md` path (including the old path of a rename) or a `.md` path whose file type changes also
 selects Planning: a planning record may link to that file. Content-only edits keep their usual owners.
+Before marking Planning unaffected in a working tree, the selector uses the Planning owner's link rules.
+A missing local Markdown destination selects Planning even if Git cannot see the deletion. Unchanged valid
+links do not select it.
 
 Each key in `passes` (`php`, `frontend`, `pi_harness`, `planning`) has a `selected` boolean and a `reason`.
 `passes.frontend.browser_smoke` is one separate decision in the same format, even if both sides changed.
@@ -29,8 +34,64 @@ select Frontend without smoke. Shared verification inputs may select all passes.
 Invalid invocation exits 2. A valid selection exits 0; this only means a decision was returned, not that
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
 non-null `fallback` reason and selects all passes, including smoke. A consumer must not treat a command or
-JSON parsing failure as permission to skip. The selector runs no checks and writes no receipts; existing
-local gate still runs the full set of checks. The hosted pilot consumes the selector before preparing pass tools.
+JSON parsing failure as permission to skip. The selector runs no checks and writes no receipts.
+The hosted pilot uses it before preparing pass tools.
+
+## Run the local verification passes
+
+```sh
+./bin/verify --base refs/heads/develop
+./bin/verify --full
+./bin/verify --base refs/heads/develop --force=frontend
+./bin/verify --full --force
+```
+
+Use the task's actual comparison ref. The first command includes the current staged, unstaged and untracked
+changes. `--full` selects all four passes and HTTPS smoke; it still reuses verified evidence. `--force`
+invalidates the selected receipts before running, and `--force=planning|php|frontend|pi_harness` forces only
+that selected pass, including smoke if selected with Frontend. Neither option forces an unaffected check.
+Unknown selector scope selects everything; a runner error fails the command rather than skipping checks.
+
+Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-pass`, `./bin/client check`,
+or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
+checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
+as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
+services or installs dependencies. The runner uses the existing host PHP bootstrap. The Planning owner
+uses compatible host PHP first, then the exact checkout’s compatible running `web` container, then the
+prepared Planning image (`./bin/planning-check --setup`). Only the last choice needs that image.
+The Planning receipt identifies the selected runtime, so a change of runtime forces a fresh check.
+See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) and
+[Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
+
+The runner lists reasons and reports `ran`, `reused`, or `not affected`. `Not affected` means no check was run
+and no receipt was claimed. A selected failure exits nonzero; a Frontend failure blocks its smoke. Receipts and
+owning command logs and the runner lock live in `.runs/build/local-verification/` in that checkout. Inputs
+include relevant files and permissions, locked and installed dependencies, generated inputs, and the prepared
+tool image or live service identity. Planning also checks whether local Markdown link endpoints still exist.
+Frontend test and story inputs belong to client checks, not to smoke, even through the local `@fight/react`
+install link. Reuse verifies the
+successful receipt, its log and required reports and outputs, including the checked bundle and compiled React
+package. A fresh attempt invalidates old success before running and publishes only after success and stable inputs.
+Missing or changed artifacts miss; missing prerequisites fail with no reusable result. Logs retain original
+warnings; do not treat the receipts as independent acceptance or hosted evidence.
+
+Rearm the selected smoke gateway using the existing public CA (`./bin/browser-smoke setup --ca PATH`).
+Verification probes the browser's exact HTTPS name, address and CA from the `web` service. The selected
+smoke gateway must answer a static identity endpoint, and the receipt covers the served TLS certificate.
+For a private direct route, verification also checks the gateway's address on the selected Compose network.
+A private gateway prepared before this probe was added must be explicitly removed and prepared again.
+For a shared route, the receipt also covers the running ingress and front door. Verification neither prepares
+nor modifies shared services. It can reuse smoke evidence for the Compose-managed independent front door
+and an identifiable loopback Docker listener on the ingress network. On a supported, prepared shared route
+whose supplier cannot be identified for reuse, including Herd, verification runs `./bin/browser-smoke all`
+freshly. The owner still verifies TLS and fixture readiness, and the runner requires its successful report.
+It keeps the log, but neither reads nor writes a reusable success receipt for that run.
+
+See the [source-linked verification flow](local-verification/README.md) for how the selector, owners and
+receipts fit together.
+
+Do not run standalone owners or the monolithic build concurrently with selected verification in the same
+checkout; they share report and generated-output paths. Keep the runtime stable while verification runs.
 
 ## Standalone PHP verification
 

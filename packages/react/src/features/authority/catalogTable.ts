@@ -13,16 +13,12 @@ export const authorityCatalogTablePolicy: TablePolicy<
   CatalogOrdering['sort'],
   Record<string, never>
 > = {
-  sorts: ['ID', 'Created'],
-  defaultSort: 'Created',
+  sorts: ['Name', 'ID', 'Created'],
+  defaultSort: 'Name',
   emptyFilters: {}
 };
 
-export const permissionTablePolicy: typeof authorityCatalogTablePolicy = {
-  ...authorityCatalogTablePolicy,
-  sorts: ['Name', 'ID', 'Created'],
-  defaultSort: 'Name'
-};
+export const permissionTablePolicy = authorityCatalogTablePolicy;
 
 export type CatalogReader<Row> = (
   page: CatalogPagination,
