@@ -50,6 +50,7 @@ use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Domain\Collection\ArrayList;
+use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
@@ -204,6 +205,7 @@ final class AuthorityActionsTest extends TestCase
                 self::assertInstanceOf($roles ? ListRoles::class : ListPermissions::class, $query);
                 self::assertSame(3, $query->getPagination()->offset());
                 self::assertSame(3, $query->getPagination()->limit());
+                self::assertSame(['name' => Pagination::DESC], $query->getPagination()->orderings());
 
                 return new ResultSet(2, 3, 4, $records);
             }
@@ -217,7 +219,7 @@ final class AuthorityActionsTest extends TestCase
         );
 
         $response = $action->handle($this->request('')->withAttribute(QueryString::class, [
-            'page' => '2', 'per_page' => '3'
+            'page' => '2', 'per_page' => '3', 'sort' => 'Name', 'order' => 'desc'
         ]));
         $body = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertSame(2, $body['data']['page']);

@@ -121,7 +121,8 @@ SQL,
     {
         $rows = CatalogOrdering::apply(
             $this->connection->createQueryBuilder()->select('*')->from('roles'),
-            $pagination
+            $pagination,
+            allowName: true
         )
             ->setMaxResults($pagination->limit())
             ->setFirstResult($pagination->offset())

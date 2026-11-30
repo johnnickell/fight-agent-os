@@ -24,7 +24,13 @@ final class CatalogInput
             return [];
         }
 
-        return [($sort === 'ID' ? 'id' : 'created_at') => $order ?? 'asc'];
+        $column = match ($sort) {
+            'ID' => 'id',
+            'Name' => 'name',
+            default => 'created_at',
+        };
+
+        return [$column => $order ?? 'asc'];
     }
 
     /**

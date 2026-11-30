@@ -63,6 +63,29 @@
   flex-wrap: wrap;
 }
 
+.table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-block: 0.5rem;
+}
+
+.table-page-button {
+  --bs-btn-color: var(--ui-text);
+  --bs-btn-bg: var(--ui-surface);
+  --bs-btn-border-color: var(--ui-border);
+  display: inline-grid;
+  place-items: center;
+  padding: 0.25rem;
+
+  &[aria-current='page'] {
+    --bs-btn-color: var(--ui-on-action);
+    --bs-btn-bg: var(--ui-action);
+    --bs-btn-border-color: var(--ui-action);
+    font-weight: 700;
+  }
+}
+
 .data-table-summary {
   margin: 0;
 }
