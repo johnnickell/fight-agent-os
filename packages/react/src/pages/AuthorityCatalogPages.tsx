@@ -758,7 +758,13 @@ function RolePermissions({
   const active = draft?.scope === scope ? draft : undefined;
   const changes = active?.changes ?? [];
   const selected = active?.selected ?? [];
-  const editable = canEdit && !busy && !!assigned && result?.ok === true;
+  const canRevoke = canEdit && assigned !== undefined;
+  const canGrant = canRevoke && result?.ok === true;
+  const canApply =
+    canRevoke &&
+    !busy &&
+    changes.length > 0 &&
+    (canGrant || changes.every((change) => change.kind === 'revoke'));
   const has = (rows: readonly CatalogPermission[], item: CatalogPermission) =>
     rows.some((row) => row.permissionId === item.permissionId);
   const staged = (kind: PermissionChange['kind']) =>
@@ -769,7 +775,7 @@ function RolePermissions({
   const available =
     result?.ok && assigned ? result.value.records.filter((item) => !has(assignedRows, item)) : [];
   const toggle = (id: string) => {
-    if (!editable || !scope.isCurrent()) return;
+    if (!canRevoke || busy || !scope.isCurrent()) return;
     setDraft({
       scope,
       changes,
@@ -779,7 +785,7 @@ function RolePermissions({
   const picked = (rows: readonly CatalogPermission[]) =>
     rows.filter((item) => eligibleRolePermission(item) && selected.includes(item.permissionId));
   const move = (rows: readonly CatalogPermission[], kind: PermissionChange['kind']) => {
-    if (!editable || !scope.isCurrent()) return;
+    if (!(kind === 'grant' ? canGrant : canRevoke) || busy || !scope.isCurrent()) return;
     const next = [...changes];
     for (const permission of picked(rows)) {
       const index = next.findIndex(
@@ -833,11 +839,13 @@ function RolePermissions({
                 rows={available}
                 selected={selected}
                 staged={removed}
-                editable={editable}
+                editable={canGrant && !busy}
                 toggle={toggle}
               />
             ) : result ? (
-              <p role="alert">Available permissions are unavailable. Close and try again.</p>
+              <p role="alert">
+                Available permissions are unavailable. Close and reopen to reload them.
+              </p>
             ) : !canRead || canEdit ? (
               <p role="status">Loading permissions.</p>
             ) : (
@@ -845,25 +853,25 @@ function RolePermissions({
             )}
           </section>
           <div className="role-permission-transfer-actions">
-            {canEdit && assigned && result?.ok && (
-              <>
-                <Button
-                  aria-label="Stage selected additions"
-                  title="Stage selected additions"
-                  disabled={!editable || !picked(available).length}
-                  onClick={() => move(available, 'grant')}
-                >
-                  <span aria-hidden="true">&gt;&gt;</span>
-                </Button>
-                <Button
-                  aria-label="Stage selected removals"
-                  title="Stage selected removals"
-                  disabled={!editable || !picked(assignedRows).length}
-                  onClick={() => move(assignedRows, 'revoke')}
-                >
-                  <span aria-hidden="true">&lt;&lt;</span>
-                </Button>
-              </>
+            {canGrant && (
+              <Button
+                aria-label="Stage selected additions"
+                title="Stage selected additions"
+                disabled={busy || !picked(available).length}
+                onClick={() => move(available, 'grant')}
+              >
+                <span aria-hidden="true">&gt;&gt;</span>
+              </Button>
+            )}
+            {canRevoke && (
+              <Button
+                aria-label="Stage selected removals"
+                title="Stage selected removals"
+                disabled={busy || !picked(assignedRows).length}
+                onClick={() => move(assignedRows, 'revoke')}
+              >
+                <span aria-hidden="true">&lt;&lt;</span>
+              </Button>
             )}
           </div>
           <section aria-label="Assigned permissions">
@@ -879,7 +887,7 @@ function RolePermissions({
                 rows={assignedRows}
                 selected={selected}
                 staged={added}
-                editable={editable}
+                editable={canRevoke && !busy}
                 toggle={toggle}
               />
             )}
@@ -898,11 +906,11 @@ function RolePermissions({
             )}
           </div>
         )}
-        {canEdit && assigned && result?.ok && (
+        {canRevoke && (
           <Button
-            disabled={!editable || !changes.length}
+            disabled={!canApply}
             onClick={() => {
-              if (scope.isCurrent()) void submit(role, changes);
+              if (canApply && scope.isCurrent()) void submit(role, changes);
             }}
           >
             Apply changes
