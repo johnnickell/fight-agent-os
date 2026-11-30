@@ -1,4 +1,4 @@
-/** Normalize extension status text without allowing embedded line breaks */
+/** Normalize extension status text without embedded line breaks */
 const singleLine = text => text.replace(/[\r\n\t]/g, ' ').replace(/ +/g, ' ').trim();
 
 /** Keep Codex usage on its own row without hiding other extension statuses */
