@@ -7,35 +7,70 @@ case "$#:${1:-}" in
     1:--setup) exec docker build -t "$image" etc/docker/planning ;;
     1:-h|1:--help)
         echo 'Usage: ./bin/planning-check [--setup | --write]'
-        echo 'Prepare the image once with --setup; validate read-only by default.'
+        echo 'Uses host PHP, the running PHP container for this checkout, or the image prepared by --setup.'
+        echo 'Only --write changes planning files.'
         exit 0 ;;
     # --ready is the archive tool's preflight, before it moves records.
     0:|1:--write|1:--ready) ;;
     *) echo 'Usage: ./bin/planning-check [--setup | --write]' >&2; exit 2 ;;
 esac
 
+# Match the validator's use of PHP 8.4 array helpers and Git subprocesses under -n.
+probe='exit(PHP_SAPI === "cli" && function_exists("array_any") && function_exists("proc_open") && function_exists("proc_close") ? 0 : 1);'
+mode=${1:-}
+case "$mode" in
+    --write) set -- -n scripts/planning_portfolio.php --write ;;
+    --ready) set -- -n scripts/planning_portfolio.php --help ;;
+    *) set -- -n scripts/planning_portfolio.php ;;
+esac
+
+if php -n -r "$probe" >/dev/null 2>&1; then
+    exec php "$@"
+fi
+
+root=$(pwd -P)
+# Discover without Compose setup or the downloadable host PHP bootstrap.
+if containers=$(docker ps --no-trunc --filter status=running \
+    --filter label=com.docker.compose.service=web \
+    --filter "label=com.docker.compose.project.working_dir=$root" --format '{{.ID}}' 2>/dev/null); then
+    for container in $containers; do
+        if ! mount=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}:{{.RW}}{{end}}{{end}}' "$container" 2>/dev/null); then
+            continue
+        fi
+        # Archive preflight must select the same runtime and identity as refresh.
+        service_user=
+        case "$mode:$mount" in
+            --ready:"$root:true"|--write:"$root:true") service_user="$(id -u):$(id -g)" ;;
+            :"$root:true"|:"$root:false") ;;
+            *) continue ;;
+        esac
+        if docker exec ${service_user:+--user="$service_user"} --workdir /app "$container" php -n -r "$probe" >/dev/null 2>&1; then
+            exec docker exec ${service_user:+--user="$service_user"} --workdir /app "$container" php "$@"
+        fi
+    done
+fi
+
 if ! docker image inspect "$image" >/dev/null; then
     echo 'Planning tooling image unavailable; run ./bin/planning-check --setup first.' >&2
     exit 1
 fi
 
-root=$(pwd -P)
 common=$(git rev-parse --path-format=absolute --git-common-dir)
-# Use one checkout mount. A nested writable planning/ mount can leave a deny-delete ACL on macOS.
-access=,readonly
-case "${1:-}" in
-    --write)
-        access=
-        set -- "$image" -n scripts/planning_portfolio.php --write ;;
-    --ready) set -- "$image" -n scripts/planning_portfolio.php --help ;;
-    *) set -- "$image" -n scripts/planning_portfolio.php ;;
-esac
-set -- --mount "type=bind,source=$root,target=$root$access" "$@"
+# Use one checkout mount. Nested planning mounts can leave a deny-delete ACL on macOS.
+set -- --mount "type=bind,source=$root,target=$root" "$image" -c '
+    probe=$1
+    shift
+    if ! php -n -r "$probe"; then
+        echo "Planning tooling image has incompatible PHP; run ./bin/planning-check --setup." >&2
+        exit 1
+    fi
+    exec php "$@"
+' planning-check "$probe" "$@"
 # A linked checkout's .git file points to shared metadata outside its source mount.
 case "$common" in
     "$root"/*) ;;
     *) set -- --mount "type=bind,source=$common,target=$common,readonly" "$@" ;;
 esac
-exec docker run --rm --pull=never --network=none --read-only \
+exec docker run --rm --pull=never \
     --user "$(id -u):$(id -g)" --workdir "$root" --env HOME=/tmp \
-    --entrypoint php "$@"
+    --entrypoint sh "$@"

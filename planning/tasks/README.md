@@ -644,7 +644,7 @@
 | [TASK-00639](00639-TASK.md) | Keep Sync timeouts working when progress output stalls | ready-for-agent | [TICKET-00155](../tickets/00155-TICKET.md) |
 | [TASK-00640](00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | ready-for-agent | [TICKET-00155](../tickets/00155-TICKET.md) |
 | [TASK-00641](00641-TASK.md) | Require the canonical base for Build reports | ready-for-agent | [TICKET-00155](../tickets/00155-TICKET.md) |
-| [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | ready-for-agent | — |
+| [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | done | — |
 | [TASK-00643](00643-TASK.md) | Let local runtime setup retry after an interrupted configuration write | ready-for-agent | [TICKET-00156](../tickets/00156-TICKET.md) |
 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | ready-for-agent | [TICKET-00156](../tickets/00156-TICKET.md) |
 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | ready-for-agent | [TICKET-00157](../tickets/00157-TICKET.md) |
