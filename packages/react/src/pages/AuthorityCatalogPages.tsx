@@ -234,7 +234,11 @@ export function PermissionsPage({ cache, catalog, locationRestoration }: CommonP
 }
 
 type DefinitionIntent = { kind: 'create' } | { kind: 'rename' | 'remove'; role: CatalogRole };
-type Inspection = { kind: 'inspect'; role: CatalogRole };
+type Inspection = {
+  kind: 'inspect';
+  role: CatalogRole;
+  outcome?: AdministrationNotice | undefined;
+};
 type PermissionIntent = {
   kind: 'grant' | 'revoke';
   role: CatalogRole;
@@ -343,6 +347,7 @@ export function RolesPage({
     if (!pending.current && admit(target))
       setIntent({ target, scope, presentation: view.presentation, query: location.query });
   };
+  const outcome = hostNotice ?? (notice?.current() ? notice.value : undefined);
   const inspectAgain =
     reinspectRole ?? (localReinspection?.current() ? localReinspection.role : undefined);
   const { current: currentQuery, query } = location;
@@ -353,9 +358,9 @@ export function RolesPage({
       if (!active || !scope.isCurrent() || currentQuery.current !== query) return;
       const verified = cache.getSnapshot();
       if (allowed(verified, 'READ_ROLES', 'READ_PERMISSIONS')) {
-        // This is a new server read, never a replay of the confirmed business operation.
+        // Attach feedback only to the panel reopened for this operation's fresh server read.
         setIntent({
-          target: { kind: 'inspect', role: inspectAgain },
+          target: { kind: 'inspect', role: inspectAgain, outcome },
           scope,
           presentation: verified,
           query
@@ -367,7 +372,7 @@ export function RolesPage({
     return () => {
       active = false;
     };
-  }, [cache, currentQuery, inspectAgain, onReinspect, query, scope]);
+  }, [cache, currentQuery, inspectAgain, onReinspect, outcome, query, scope]);
   const submit = async (target: DefinitionIntent | PermissionIntent, name = '') => {
     if (pending.current || !admit(target)) return;
     const current = cache.captureAuthenticationContext();
@@ -398,7 +403,8 @@ export function RolesPage({
       }
     }
   };
-  const outcome = hostNotice ?? (notice?.current() ? notice.value : undefined);
+  const panelOutcome =
+    visible && intent.target.kind === 'inspect' ? intent.target.outcome : undefined;
   const rowActions = (role: CatalogRole) => {
     const candidates = role.managed
       ? (['inspect'] as const)
@@ -463,7 +469,7 @@ export function RolesPage({
           {location.query.order === 'asc' ? 'oldest first' : 'newest first'}).
         </p>
       )}
-      {outcome && !(visible && intent.target.kind === 'inspect') && (
+      {outcome && !panelOutcome && (
         <p role={outcome.error ? 'alert' : 'status'}>{outcome.message}</p>
       )}
       {busy && !visible && <p role="status">Waiting for the server to confirm the operation.</p>}
@@ -479,7 +485,7 @@ export function RolesPage({
             presentation={view.presentation}
             catalog={catalog}
             busy={busy}
-            outcome={outcome}
+            outcome={panelOutcome}
             close={() => setIntent(undefined)}
             submit={submit}
           />

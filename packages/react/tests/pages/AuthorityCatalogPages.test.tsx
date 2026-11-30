@@ -517,6 +517,79 @@ describe('authority catalog pages', () => {
     expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(4);
   });
 
+  it('does not show a confirmed permission change in a different role panel', async () => {
+    const customPath = `/api/v1/roles/${custom.role_id}/permissions`;
+    const managedPath = `/api/v1/roles/${managed.role_id}/permissions`;
+    const confirmation = 'The server confirmed the operation.';
+    let assigned = false;
+    const services = await setup(all, (url, init) => {
+      if (url === `${customPath}/${safe.permission_id}` && init.method === 'PUT') {
+        assigned = true;
+        return response(null);
+      }
+      if (url === customPath || url === managedPath)
+        return response({
+          role_id: url === customPath ? custom.role_id : managed.role_id,
+          revision: custom.revision,
+          permissions: url === customPath && assigned ? [safe] : []
+        });
+      return url.startsWith('/api/v1/permissions?') ? page([safe]) : page([custom, managed]);
+    });
+    render(<RolesPage {...services} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Manage permissions for ${custom.name}` })
+    );
+    fireEvent.click(await screen.findByRole('button', { name: `Add ${safe.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm add' }));
+    await screen.findByRole('button', { name: `Remove ${safe.name}` });
+    const customPanel = within(
+      screen.getByRole('dialog', { name: `Manage permissions: ${custom.name}` })
+    );
+    expect(customPanel.getByText(confirmation)).toBeVisible();
+    fireEvent.click(customPanel.getByRole('button', { name: 'Close' }));
+
+    fireEvent.click(screen.getByRole('button', { name: `Manage permissions for ${managed.name}` }));
+    const managedPanel = within(
+      screen.getByRole('dialog', { name: `Manage permissions: ${managed.name}` })
+    );
+    expect(await managedPanel.findByText('No permissions are assigned.')).toBeVisible();
+    expect(managedPanel.queryByText(confirmation)).not.toBeInTheDocument();
+    expect(
+      services.fetch.mock.calls.filter(([, init]) => init.method !== 'GET').map(([url]) => url)
+    ).toEqual([`${customPath}/${safe.permission_id}`]);
+  });
+
+  it('browses the second page of available permission definitions and stops at both boundaries', async () => {
+    const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
+    const services = await setup(all, (url) => {
+      if (url === membershipPath)
+        return response({ role_id: custom.role_id, revision: custom.revision, permissions: [] });
+      if (url.startsWith('/api/v1/permissions?')) {
+        const requested = Number(new URL(url, window.location.origin).searchParams.get('page'));
+        return page([requested === 1 ? safe : protectedPermission], { page: requested, total: 26 });
+      }
+      return page([custom]);
+    });
+    render(<RolesPage {...services} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Manage permissions for ${custom.name}` })
+    );
+    const available = within(screen.getByRole('region', { name: 'Available permissions' }));
+    const previous = () => available.getByRole('button', { name: 'Previous permissions' });
+    const next = () => available.getByRole('button', { name: 'Next permissions' });
+    expect(await available.findByText(safe.name)).toBeVisible();
+    expect(available.getByText('Available page 1 of 2')).toBeVisible();
+    expect(previous()).toBeDisabled();
+    fireEvent.click(next());
+    expect(await available.findByText(protectedPermission.name)).toBeVisible();
+    expect(available.queryByText(safe.name)).not.toBeInTheDocument();
+    expect(available.getByText('Available page 2 of 2')).toBeVisible();
+    expect(next()).toBeDisabled();
+    fireEvent.click(previous());
+    expect(await available.findByText(safe.name)).toBeVisible();
+    expect(previous()).toBeDisabled();
+  });
+
   it('does not treat a failed membership read as an empty or editable role', async () => {
     const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
     const services = await setup(all, (url) =>
