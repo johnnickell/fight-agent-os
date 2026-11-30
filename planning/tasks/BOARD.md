@@ -44,7 +44,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00609](00609-TASK.md) | Use one pane-width calculation in the Pi workflow dialog | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
@@ -685,6 +684,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00606](00606-TASK.md) | Simplify numeric settings in the Pi subagent extension | — (standalone chore) | done | — | [PR #302](https://github.com/johnnickell/fight-agent-os/pull/302) |
 | — | [TASK-00607](00607-TASK.md) | Separate workflow run bookkeeping from the Pi subagent installer | — (standalone chore) | done | — | [PR #306](https://github.com/johnnickell/fight-agent-os/pull/306) |
 | — | [TASK-00608](00608-TASK.md) | Remove repeated Pi subagent launch and resume bookkeeping | — (standalone chore) | done | — | [PR #307](https://github.com/johnnickell/fight-agent-os/pull/307) |
+| — | [TASK-00609](00609-TASK.md) | Use one pane-width calculation in the Pi workflow dialog | — (standalone chore) | done | — | — |
 | — | [TASK-00610](00610-TASK.md) | Run Planning validation and refresh through PHP without the application stack | [TICKET-00145 — Validate Planning without the application stack](../tickets/00145-TICKET.md) | done | — | [PR #303](https://github.com/johnnickell/fight-agent-os/pull/303) |
 | — | [TASK-00611](00611-TASK.md) | Run the existing PHP checks as a standalone pass | [TICKET-00146 — Verify PHP independently and enforce Unit-only coverage](../tickets/00146-TICKET.md) | done | — | [PR #308](https://github.com/johnnickell/fight-agent-os/pull/308) |
 | — | [TASK-00612](00612-TASK.md) | Enforce 100% Unit-only line coverage of owned unit-testable PHP behavior | [TICKET-00146 — Verify PHP independently and enforce Unit-only coverage](../tickets/00146-TICKET.md) | done | — | [PR #312](https://github.com/johnnickell/fight-agent-os/pull/312) |
