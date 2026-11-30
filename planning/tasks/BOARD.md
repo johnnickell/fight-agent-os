@@ -68,6 +68,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
