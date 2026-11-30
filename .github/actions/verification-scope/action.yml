@@ -19,37 +19,38 @@ runs:
       shell: bash
       env:
         PASS: ${{ inputs.pass }}
-        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
         PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
       run: |
         if ! candidate=$(git rev-parse --verify HEAD) || [[ "$candidate" != "$GITHUB_SHA" ]]; then
           echo 'The checkout does not match the GitHub event commit.' >&2
           exit 1
         fi
-        printf 'Event: %s; event base: %s; PR head: %s; checked-out candidate: %s\n' \
-          "$GITHUB_EVENT_NAME" "$BASE" "$PR_HEAD" "$GITHUB_SHA"
+        printf 'Event: %s; PR base: %s; PR head: %s; event before: %s; checked-out candidate: %s\n' \
+          "$GITHUB_EVENT_NAME" "$PR_BASE" "$PR_HEAD" "$PUSH_BEFORE" "$GITHUB_SHA"
         unknown_base=0000000000000000000000000000000000000000
         comparison_base=$unknown_base
         case "$GITHUB_EVENT_NAME" in
           pull_request)
             # A base edit can dispatch checks while GitHub still supplies the old merge.
-            if [[ ! "$BASE" =~ ^[0-9a-f]{40}$ || "$BASE" == "$unknown_base" ||
+            if [[ ! "$PR_BASE" =~ ^[0-9a-f]{40}$ || "$PR_BASE" == "$unknown_base" ||
                   ! "$PR_HEAD" =~ ^[0-9a-f]{40}$ || "$PR_HEAD" == "$unknown_base" ]]; then
               echo 'The pull request event has no valid base or source commit.' >&2
               exit 1
             fi
             if ! parents=$(git --no-replace-objects rev-list --parents -n 1 "$GITHUB_SHA") ||
-              [[ "$parents" != "$GITHUB_SHA $BASE $PR_HEAD" ]]; then
+              [[ "$parents" != "$GITHUB_SHA $PR_BASE $PR_HEAD" ]]; then
               printf 'The checked-out merge does not have the event base and source as its ordered parents: %s\n' \
                 "${parents:-unavailable}" >&2
               exit 1
             fi
-            comparison_base=$BASE
+            comparison_base=$PR_BASE
             ;;
           push)
-            if [[ "$BASE" =~ ^[0-9a-f]{40}$ && "$BASE" != "$unknown_base" ]] &&
-              git --no-replace-objects merge-base --is-ancestor "$BASE" "$GITHUB_SHA"; then
-              comparison_base=$BASE
+            if [[ "$PUSH_BEFORE" =~ ^[0-9a-f]{40}$ && "$PUSH_BEFORE" != "$unknown_base" ]] &&
+              git --no-replace-objects merge-base --is-ancestor "$PUSH_BEFORE" "$GITHUB_SHA"; then
+              comparison_base=$PUSH_BEFORE
             fi
             ;;
           *)
