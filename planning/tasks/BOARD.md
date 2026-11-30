@@ -43,6 +43,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 10 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | [TICKET-00157 — Keep application build evidence reusable after a graph refresh](../tickets/00157-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | ready-for-agent | — | — |
+| 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 71 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
