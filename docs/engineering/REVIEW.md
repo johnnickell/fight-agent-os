@@ -89,9 +89,9 @@ records or rewrite historical evidence or independent receipts as part of these 
 
 ## Local gate and optional hosted checks
 
-The mandatory verification gate is the target repository's canonical local command, normally `./bin/build`.
-A successful local gate plus sufficient acceptance evidence can support independent acceptance without a hosted
-run. Run `./bin/build` normally; the command validates automatic reuse. Apply
+Use the target repository's [local verification command](EXECUTION.md#verification-and-evidence).
+A successful local result plus sufficient acceptance evidence can support independent acceptance without a hosted
+run. The command validates automatic reuse. Apply
 [gate evidence reuse](EXECUTION.md#gate-evidence-reuse) when reporting the original receipt and its limits. Independence requires a separate judgment,
 not another complete suite. Missing or invalid evidence remains Unverified until recovered or freshly verified. Hosted CI is required only when an accepted repository policy or TASK explicitly designates it as an
 acceptance gate. Cite that requirement before treating a missing hosted run as `Unverified` or blocking acceptance.

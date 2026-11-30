@@ -172,19 +172,22 @@ Run this before either startup sequence above. Startup checks migration currency
 A Docker reset that removed database volumes also removed their data; migrations recreate schema,
 not lost records. Restore any needed data from backups separately.
 
-Prepare private metadata, then run the complete gate:
+For local TASK verification, run `./bin/verify --base refs/heads/develop` with the task's actual base ref.
+Prepare only the selected passes' prerequisites. For a full run on a prepared stack:
 
 ```sh
+./bin/planning-check --setup  # Once per Planning tooling image
+./bin/harness-check setup
+./bin/client storybook-setup
 ./bin/openapi export
 ./bin/validations export
 # Direct localhost setup; shared origins use their existing public CA instead (see build guide).
 ./bin/browser-smoke setup --ca "$(mkcert -CAROOT)/rootCA.pem"
-./bin/build
+./bin/verify --full
 ```
 
-`./bin/build` validates planning freshly and automatically reuses qualifying unchanged application
-results. Use `./bin/build --force` for a deliberate fresh run. See the [build guide](docs/engineering/BUILD.md)
-for prerequisites and verification boundaries.
+The runner reports which checks ran, reused valid evidence or were not affected. Use `--force` for a fresh
+run of the selected checks. See the [build guide](docs/engineering/BUILD.md) for prerequisites and limits.
 
 Stop the main stack with `./bin/down`; its database data is retained. For isolated worktrees, follow
 [local tooling](docs/engineering/LOCAL_TOOLING.md) and the [resource lifecycle](docs/engineering/RESOURCE_LIFECYCLE.md)

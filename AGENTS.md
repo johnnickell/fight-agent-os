@@ -27,9 +27,8 @@ clean build works. Expand release certification only for an explicitly approved 
 For execution or substantive planning changes, load the applicable guidance below. The read-only routing
 path above takes precedence over broad orientation reads; it does not waive engineering or delivery rules.
 
-For Docker preparation/teardown, isolated worktrees, guarded source removal and build-cache evidence, follow
-[local tooling](docs/engineering/LOCAL_TOOLING.md). Use normal `./bin/build` for fresh planning and qualified
-application reuse; use `--force` for deliberate fresh application execution.
+For Docker preparation and teardown, isolated worktrees and guarded source removal, follow
+[local tooling](docs/engineering/LOCAL_TOOLING.md).
 
 Read [README.md](README.md), [ARCHITECTURE.md](ARCHITECTURE.md), and [planning/CONVENTIONS.md](planning/CONVENTIONS.md).
 Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
@@ -58,7 +57,7 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
 - Test owned application behavior and important integration contracts; never add product-suite tests for architecture, dependency rules, container/configuration wiring, migrations, generated files, wrappers, build/planning/static-analysis mechanisms, or test infrastructure
 - Validate tooling and infrastructure with their owning tools; do not write product tests proving that Deptrac, PHPStan or other quality tools work. Focused mutation analysis of application behavior is allowed
 - Require 100% unit-test line coverage of owned unit-testable production behavior, measured from Unit tests alone; follow [test quality and suite balance](docs/engineering/QUALITY.md#test-shape-and-suite-balance). Report enforcement gaps honestly rather than treating combined coverage as compliance
-- Use repository `./bin/*` Docker wrappers. Focus iteration, then run `./bin/build` normally; it freshly validates planning and automatically reuses verified application evidence when build inputs match. Planning records do not invalidate application reuse; governing instructions, code, dependencies and artifacts remain covered. Use `--force` for deliberate fresh execution; follow [gate evidence reuse](docs/engineering/EXECUTION.md#gate-evidence-reuse) for boundaries and evidence reporting
+- Use repository `./bin/*` Docker wrappers. Focus iteration, then run the [local verification command](docs/engineering/EXECUTION.md#verification-and-evidence). Report fresh, reused and unaffected checks separately; use `--force` for deliberate fresh execution. Follow [gate evidence reuse](docs/engineering/EXECUTION.md#gate-evidence-reuse) for boundaries and evidence reporting
 - Surface warnings and incomplete verification. Do not label inherited receipts as fresh application evidence
 - Land closes accepted TASKs and applicable current Board/Roadmap/README/docs during delivery, validates the exact live PR and completes eligible owned local Git/Docker/storage cleanup. No persistent delivery markers/queue or routine post-merge planning maintenance; historical acceptance/publication remain evidence. Planning checks/refresh stay offline
 - Explicit `/skill:sync TASK-NNNNN` coordinates accepted-work integration through fresh Engineer then Land,

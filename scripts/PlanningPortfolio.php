@@ -51,6 +51,41 @@ final class PlanningPortfolio
     }
 
     /**
+     * Lists checkout-relative Markdown considered by the Planning owner, including ignored paths
+     *
+     * @return list<string>
+     */
+    public function markdownPaths(): array
+    {
+        return array_map($this->relative(...), $this->markdown($this->planning));
+    }
+
+    /**
+     * Reads local Markdown link state using the same rules as validation
+     *
+     * @return array<string,boolean>
+     */
+    public function markdownLinkState(): array
+    {
+        $links = [];
+        foreach ($this->markdown($this->planning) as $path) {
+            if (str_starts_with(basename($path), '_')) {
+                continue;
+            }
+            foreach (self::links($this->read($path)) as $target) {
+                $destination = explode('#', $target, 2)[0];
+                if (str_ends_with($destination, '.md') && !preg_match('~^(?:/|https?:|mailto:)~', $destination)) {
+                    $label = $this->relative($path).": broken local Markdown link $target";
+                    $links[$label] = is_file(dirname($path).'/'.$destination);
+                }
+            }
+        }
+        ksort($links, SORT_STRING);
+
+        return $links;
+    }
+
+    /**
      * Validates records and optionally applies the planned refresh
      *
      * @param boolean $write Allow refresh writes
@@ -62,18 +97,9 @@ final class PlanningPortfolio
         [$records, $errors] = $this->loadRecords();
         $this->validateReferences($records, $errors);
         $decisions = $this->loadDecisions($errors);
-        foreach ($this->markdown($this->planning) as $path) {
-            if (str_starts_with(basename($path), '_')) {
-                continue;
-            }
-            foreach (self::links($this->read($path)) as $target) {
-                $destination = explode('#', $target, 2)[0];
-                if (
-                    str_ends_with($destination, '.md') && !preg_match('~^(?:/|https?:|mailto:)~', $destination)
-                    && !is_file(dirname($path).'/'.$destination)
-                ) {
-                    $errors[] = $this->relative($path).": broken local Markdown link $target";
-                }
+        foreach ($this->markdownLinkState() as $label => $exists) {
+            if (!$exists) {
+                $errors[] = $label;
             }
         }
         $git = proc_open(
