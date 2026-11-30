@@ -25,7 +25,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -700,4 +700,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | — (standalone bug) | done | — | [PR #328](https://github.com/johnnickell/fight-agent-os/pull/328) |
 | — | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | — (standalone bug) | done | — | [PR #333](https://github.com/johnnickell/fight-agent-os/pull/333) |
 | — | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | — (standalone bug) | done | — | [PR #332](https://github.com/johnnickell/fight-agent-os/pull/332) |
+| — | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | — (standalone bug) | done | — | [PR #342](https://github.com/johnnickell/fight-agent-os/pull/342) |
 <!-- /planning:board -->

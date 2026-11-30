@@ -636,5 +636,5 @@
 | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | done | — |
 | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | done | — |
 | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | done | — |
-| [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | in-progress | — |
+| [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | done | — |
 <!-- /planning:records -->
