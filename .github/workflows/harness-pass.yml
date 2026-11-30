@@ -1,34 +1,40 @@
-name: Pi Harness pass qualification
+name: Pi Harness
 
 on:
   pull_request:
+  push:
     branches: [develop, main]
-    paths:
-      - '.github/workflows/harness-pass.yml'
-      - 'harness/pi/**'
-      - 'bin/harness-check'
-      - 'bin/pi-dependencies'
-      - 'etc/docker/cli/Dockerfile'
 
 permissions:
   contents: read
 
 jobs:
   harness-pass:
+    name: Pi Harness pass
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - uses: ./.github/actions/verification-scope
+        id: scope
+        with:
+          pass: pi_harness
       - uses: actions/setup-node@v5
+        if: steps.scope.outputs.selected == 'true'
         with:
           node-version: '24'
+          package-manager-cache: false
       - name: Prepare native Linux PHP CLI with FFI
+        if: steps.scope.outputs.selected == 'true'
         run: |
           sudo apt-get update --error-on=any
           sudo apt-get install --no-install-recommends --yes php8.3-cli
           sudo update-alternatives --set php /usr/bin/php8.3
       - name: Prepare locked Harness and engine dependencies
+        if: steps.scope.outputs.selected == 'true'
         run: node harness/pi/scripts/dependencies.mjs setup
       - name: Run Harness, engine and package checks directly
+        if: steps.scope.outputs.selected == 'true'
         run: sh harness/pi/scripts/check.sh

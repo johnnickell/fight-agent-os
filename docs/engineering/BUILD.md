@@ -30,7 +30,7 @@ Invalid invocation exits 2. A valid selection exits 0; this only means a decisio
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
 non-null `fallback` reason and selects all passes, including smoke. A consumer must not treat a command or
 JSON parsing failure as permission to skip. The selector runs no checks and writes no receipts; existing
-local and GitHub verification entry points are unchanged.
+local gate still runs the full set of checks. The hosted pilot consumes the selector before preparing pass tools.
 
 ## Standalone PHP verification
 
@@ -54,19 +54,33 @@ contracts change. The pass checks source stability and writes the usual backend 
 `.runs/build/reports/backend/`. It does not issue a full-build receipt. Replacing backend evidence can cause
 the next full build to miss its cache.
 
-Native GitHub jobs share one PHP setup action. The targeted **PHP pass qualification** workflow runs
-`php scripts/php_pass.php` on pull requests changing the pass or its setup. It uses native PHP and PostgreSQL
-with no container or client setup. It is not a replacement for **Build** or a new merge requirement. The full
-build runs the same PHP checks once and retains its Planning, frontend and browser phases.
+The **PHP** pilot workflow runs `php scripts/php_pass.php` when selected. It uses native PHP and
+PostgreSQL with no container or client setup. The legacy **Build** workflow continues to run the full gate.
 
 ## Standalone client verification
 
 Run `./bin/client setup` and `./bin/client storybook-setup` explicitly, then `./bin/client check`.
 No application services, PostgreSQL, or backend setup are needed. On a native GitHub runner, the
 [`native-client` action](../../.github/actions/native-client/action.yml) owns the same locked tool preparation,
-and the qualification workflow invokes `npm run check` from `client/` without containers. The full build
-calls that same command once and passes `var/client/check/production/` to browser smoke. This directory
-is separate from the local application's assets in `var/client/build/`.
+and the **Frontend** pilot invokes `npm run check` from `client/` when selected. In that workflow the
+single smoke step consumes `var/client/check/production/` only when the selector also selects smoke.
+This directory is separate from the local application's assets in `var/client/build/`.
+
+## Hosted verification pilot
+
+Four jobs report independently: **PHP pass**, **Frontend pass**, **Pi Harness pass**, and **Planning pass**.
+Each checks out GitHub's event commit with full history: the synthetic merge commit for `pull_request`
+compared with the event's base SHA, or the pushed commit for pushes to `develop` or `main` compared with
+`before`. Pull requests have no path filter, including drafts and PRs into temporary qualification bases.
+An unaffected job logs `not affected` and runs no pass setup or check. Uncertain scope runs the checks;
+a broken selector or invalid report fails the job. Jobs use fresh check results on native runners.
+
+**Frontend** owns the only smoke invocation among the four pilot workflows, even if both sides changed.
+Only that step's prerequisites add the native PHP/FPM, PostgreSQL, Nginx, and Mailpit suppliers to the
+Frontend job. The existing **Build / build** check is untouched as a gate: it still runs independently,
+including its own smoke, while the pilot collects evidence. The four pilot checks are not merge requirements.
+See [TASK-00620](../../planning/tasks/00620-TASK.md) for evidence and [TASK-00621](../../planning/tasks/00621-TASK.md)
+for cutover.
 
 ## Automatic build reuse
 

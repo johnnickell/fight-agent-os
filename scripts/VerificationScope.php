@@ -62,7 +62,8 @@ function scopeOwners(string $path): array
             'client/eslint.config.mjs', 'client/.prettierrc.json', 'packages/react/tests/*',
             'packages/react/stories/*']],
         [$smoke, ['client/*', 'packages/react/*', 'bin/client', 'bin/browser-smoke', 'scripts/browser_smoke*',
-            'etc/docker/client-browser/*', '.github/actions/native-client/*', '.github/workflows/client-checks.yml']],
+            'etc/docker/client-browser/*', '.github/actions/native-client/*', '.github/actions/native-browser/*',
+            '.github/workflows/client-checks.yml']],
         [['php'], ['tests/*', 'phpcs.xml', 'phpunit.xml', 'phpstan.neon', 'rector.php', 'deptrac.php',
             'bin/php-pass', 'bin/phpunit', 'bin/backend-*', 'bin/architecture', 'scripts/PhpPass.php',
             'scripts/php_pass.php', 'scripts/backend_*', 'scripts/php_syntax.php', 'scripts/test_migrations.php',
@@ -72,16 +73,18 @@ function scopeOwners(string $path): array
             'bin/openapi', 'scripts/openapi.php', 'scripts/OpenApi/*', 'bin/validations', 'scripts/validations.php',
             'docs/api/*', 'etc/docker/fpm/*', 'etc/docker/https/*', 'etc/docker/php/*', 'etc/docker/ingress/*',
             'bin/composer', 'bin/database', 'bin/console', 'scripts/console.php', 'scripts/guarded_test_database.php',
-            'scripts/password_corpus.php', '.github/actions/native-php/*']],
+            'scripts/password_corpus.php', '.github/actions/native-php/*', '.github/actions/native-php-cleanup/*']],
         [['pi_harness'], ['harness/pi/*', '.pi/*', 'bin/harness-check', 'bin/pi-dependencies',
             '.github/workflows/harness-pass.yml']],
         [['planning'], ['bin/planning-check', 'bin/archive-planning', 'scripts/PlanningPortfolio.php',
-            'scripts/planning_portfolio.php', 'scripts/archive_planning.py', 'etc/docker/planning/*']],
+            'scripts/planning_portfolio.php', 'scripts/archive_planning.py', 'etc/docker/planning/*',
+            '.github/workflows/planning-pass.yml']],
         [$shared, ['AGENTS.md', '.gitattributes', '.gitignore', '.dockerignore', '.editorconfig',
             'compose.yaml', 'etc/docker/cli/*', 'bin/build', 'bin/runtime', 'scripts/runtime.py',
             'scripts/resource_lifecycle/*', 'bin/verification-scope', 'scripts/verification_scope.php',
             'scripts/VerificationScope.php', 'scripts/build.php', 'scripts/BuildCache.php',
-            'scripts/VerificationWorkspace.php', '.github/workflows/build.yml', 'docs/engineering/BUILD.md']]
+            'scripts/VerificationWorkspace.php', '.github/actions/verification-scope/*',
+            '.github/workflows/build.yml', 'docs/engineering/BUILD.md']]
     ];
     // PHP syntax and style scan scripts/ recursively, even for tools owned by another pass.
     $checkedByPhp = str_starts_with($path, 'scripts/') && str_ends_with($path, '.php');

@@ -1,0 +1,57 @@
+name: Select verification work
+description: Report a pass decision for the exact GitHub candidate without filtering the workflow
+inputs:
+  pass:
+    description: Key in the selector's passes object
+    required: true
+outputs:
+  selected:
+    description: Whether to run this pass
+    value: ${{ steps.scope.outputs.selected }}
+  smoke:
+    description: Whether Frontend must also run the HTTPS journeys
+    value: ${{ steps.scope.outputs.smoke }}
+runs:
+  using: composite
+  steps:
+    - id: scope
+      name: Report the comparison and selection
+      shell: bash
+      env:
+        PASS: ${{ inputs.pass }}
+        BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+      run: |
+        test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+        printf 'Event: %s; event base: %s; checked-out candidate: %s\n' "$GITHUB_EVENT_NAME" "$BASE" "$GITHUB_SHA"
+        if [[ "$GITHUB_EVENT_NAME" == push ]] && ! git merge-base --is-ancestor "$BASE" "$GITHUB_SHA"; then
+          echo 'Push history is not a verified fast-forward; use the selector’s unknown-base fallback.'
+          BASE=0000000000000000000000000000000000000000
+        fi
+        report=$(php scripts/verification_scope.php --base "$BASE" --head "$GITHUB_SHA")
+        printf '%s\n' "$report"
+        # A failed or malformed report stops the job; only an explicit false can skip work.
+        jq -e --arg pass "$PASS" --arg head "$GITHUB_SHA" --arg base "$BASE" '
+          def decision: (.selected | type == "boolean") and (.reason | type == "string");
+          has("fallback") and .base_ref == $base and .scope == "commit" and
+          ([.passes.php, .passes.frontend, .passes.pi_harness, .passes.planning,
+            .passes.frontend.browser_smoke] | all(decision)) and
+          (.passes[$pass] | decision) and
+          (if .fallback == null then
+            .candidate == $head and (.comparison_base | type == "string") and (.base_tip | type == "string")
+          else
+            (.fallback | type == "string") and
+            ([.passes.php, .passes.frontend, .passes.pi_harness, .passes.planning,
+              .passes.frontend.browser_smoke] | all(.selected == true))
+          end) and
+          (if .passes.frontend.browser_smoke.selected then .passes.frontend.selected else true end)
+        ' <<< "$report" >/dev/null
+        selected=$(jq -r --arg pass "$PASS" '.passes[$pass].selected' <<< "$report")
+        smoke=$(jq -r '.passes.frontend.browser_smoke.selected' <<< "$report")
+        printf 'selected=%s\nsmoke=%s\n' "$selected" "$smoke" >> "$GITHUB_OUTPUT"
+        if [[ "$selected" == false ]]; then
+          echo "$PASS: not affected; no pass tools or checks ran."
+        elif jq -e '.fallback != null' <<< "$report" >/dev/null; then
+          echo "$PASS: unknown scope; running conservatively."
+        else
+          echo "$PASS: affected; running the owning checks."
+        fi
