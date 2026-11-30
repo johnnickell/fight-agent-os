@@ -1,0 +1,147 @@
+name: Select verification work
+description: Report a pass decision for the exact GitHub candidate without filtering the workflow
+inputs:
+  pass:
+    description: Key in the selector's passes object
+    required: true
+outputs:
+  selected:
+    description: Whether to run this pass
+    value: ${{ steps.scope.outputs.selected }}
+  smoke:
+    description: Whether Frontend must also run the HTTPS journeys
+    value: ${{ steps.scope.outputs.smoke }}
+runs:
+  using: composite
+  steps:
+    - id: scope
+      name: Report the comparison and selection
+      shell: bash
+      env:
+        PASS: ${{ inputs.pass }}
+        PR_NUMBER: ${{ github.event.number }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
+        PR_BASE_REPO: ${{ github.event.pull_request.base.repo.full_name }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        PR_HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        PUSH_BEFORE: ${{ github.event.before }}
+        SCOPE_API_TOKEN: ${{ github.token }}
+      run: |
+        api_token=$SCOPE_API_TOKEN
+        unset SCOPE_API_TOKEN
+        if ! candidate=$(git rev-parse --verify HEAD) || [[ "$candidate" != "$GITHUB_SHA" ]]; then
+          echo 'The checkout does not match the GitHub event commit.' >&2
+          exit 1
+        fi
+        printf 'Event: %s; PR base: %s; PR head: %s; event before: %s; checked-out candidate: %s\n' \
+          "$GITHUB_EVENT_NAME" "$PR_BASE" "$PR_HEAD" "$PUSH_BEFORE" "$GITHUB_SHA"
+        unknown_base=0000000000000000000000000000000000000000
+        comparison_base=$unknown_base
+        case "$GITHUB_EVENT_NAME" in
+          pull_request)
+            if [[ ! "$PR_BASE" =~ ^[0-9a-f]{40}$ || "$PR_BASE" == "$unknown_base" ||
+                  ! "$PR_HEAD" =~ ^[0-9a-f]{40}$ || "$PR_HEAD" == "$unknown_base" ]]; then
+              echo 'The pull request event has no valid base or source commit.' >&2
+              exit 1
+            fi
+            parents=$(git --no-replace-objects rev-list --parents -n 1 "$GITHUB_SHA")
+            read -r merge merge_base merge_head extra <<< "$parents"
+            if [[ "$merge" != "$GITHUB_SHA" || ! "$merge_base" =~ ^[0-9a-f]{40}$ ||
+                  "$merge_head" != "$PR_HEAD" || -n "$extra" ]]; then
+              printf 'The checkout is not a two-parent merge of the event source: %s\n' "${parents:-unavailable}" >&2
+              exit 1
+            fi
+            # GitHub can advance the test merge before it updates the payload base SHA.
+            if [[ "$merge_base" != "$PR_BASE" ]] &&
+              ! git --no-replace-objects merge-base --is-ancestor "$PR_BASE" "$merge_base"; then
+              echo 'The checked-out merge base does not descend from the event base.' >&2
+              exit 1
+            fi
+            # The payload and checkout can agree on the same stale merge.
+            if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ || "$GITHUB_REF" != "refs/pull/$PR_NUMBER/merge" ||
+                  ! "$GITHUB_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ||
+                  "$PR_BASE_REPO" != "$GITHUB_REPOSITORY" || -z "$PR_HEAD_REPO" || -z "$PR_HEAD_REF" ||
+                  -z "$api_token" ]] || ! git check-ref-format "refs/heads/$PR_BASE_REF"; then
+              echo 'Cannot verify the current pull request for this event.' >&2
+              exit 1
+            fi
+            github_get() {
+              curl -q --proto '=https' --fail --silent --show-error --max-time 15 \
+                --header 'Accept: application/vnd.github+json' --config - "$GITHUB_API_URL/$1" \
+                <<< "header = \"Authorization: Bearer $api_token\""
+            }
+            if ! github_get "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+              jq -es --argjson number "$PR_NUMBER" --arg merge "$GITHUB_SHA" \
+                --arg base_repo "$PR_BASE_REPO" --arg base_ref "$PR_BASE_REF" \
+                --arg head_repo "$PR_HEAD_REPO" --arg head_ref "$PR_HEAD_REF" --arg head "$PR_HEAD" '
+                length == 1 and (.[0] | .number == $number and .state == "open" and
+                  .merge_commit_sha == $merge and .base.repo.full_name == $base_repo and .base.ref == $base_ref and
+                  .head.repo.full_name == $head_repo and .head.ref == $head_ref and .head.sha == $head)
+              ' >/dev/null; then
+              echo 'The current GitHub pull request does not confirm the event merge, target and source.' >&2
+              exit 1
+            fi
+            branch_path=$(jq -rn --arg ref "$PR_BASE_REF" '$ref | split("/") | map(@uri) | join("/")')
+            if ! github_get "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch_path" |
+              jq -es --arg ref "refs/heads/$PR_BASE_REF" --arg base "$merge_base" '
+                length == 1 and (.[0] | .ref == $ref and .object.type == "commit" and .object.sha == $base)
+              ' >/dev/null; then
+              echo 'The GitHub target branch tip does not confirm the checked-out merge base.' >&2
+              exit 1
+            fi
+            printf 'Verified the event merge with the current target branch tip %s.\n' "$merge_base"
+            comparison_base=$merge_base
+            ;;
+          push)
+            if [[ "$PUSH_BEFORE" =~ ^[0-9a-f]{40}$ && "$PUSH_BEFORE" != "$unknown_base" ]] &&
+              git --no-replace-objects merge-base --is-ancestor "$PUSH_BEFORE" "$GITHUB_SHA"; then
+              comparison_base=$PUSH_BEFORE
+            fi
+            ;;
+          *)
+            printf 'Unsupported verification event: %s\n' "$GITHUB_EVENT_NAME" >&2
+            exit 1
+            ;;
+        esac
+        if [[ "$comparison_base" == "$unknown_base" ]]; then
+          echo 'Could not verify the event comparison; use the selector’s unknown-base fallback.'
+        fi
+        report=$(php scripts/verification_scope.php --base "$comparison_base" --head "$GITHUB_SHA")
+        printf '%s\n' "$report"
+        # Validate one complete report before setting any outputs.
+        result=$(jq -ers --arg pass "$PASS" --arg head "$GITHUB_SHA" --arg base "$comparison_base" \
+          --arg unknown "$unknown_base" '
+          def decision: (.selected | type == "boolean") and (.reason | type == "string");
+          if length == 1 then .[0] else error("Expected one selector report") end |
+          [.passes.php, .passes.frontend, .passes.pi_harness, .passes.planning,
+            .passes.frontend.browser_smoke] as $decisions |
+          if has("fallback") and has("base_tip") and has("comparison_base") and
+            .base_ref == $base and .candidate == $head and .scope == "commit" and
+            ($decisions | all(decision)) and (.passes[$pass] | decision) and
+            (if .fallback == null then
+              $base != $unknown and .comparison_base == $base and .base_tip == $base
+            else
+              (.fallback | type == "string" and length > 0) and
+              ($decisions | all(.selected == true)) and
+              (if $base == $unknown then
+                .comparison_base == null and .base_tip == null
+              else
+                (.base_tip == null or .base_tip == $base) and
+                (.comparison_base == null or (.comparison_base == $base and .base_tip == $base))
+              end)
+            end) and
+            (if .passes.frontend.browser_smoke.selected then .passes.frontend.selected else true end)
+          then [.passes[$pass].selected, .passes.frontend.browser_smoke.selected, (.fallback != null)] | @tsv
+          else error("Invalid selector report") end
+        ' <<< "$report")
+        IFS=$'\t' read -r selected smoke fallback <<< "$result"
+        printf 'selected=%s\nsmoke=%s\n' "$selected" "$smoke" >> "$GITHUB_OUTPUT"
+        if [[ "$selected" == false ]]; then
+          echo "$PASS: not affected; no pass tools or checks ran."
+        elif [[ "$fallback" == true ]]; then
+          echo "$PASS: unknown scope; running conservatively."
+        else
+          echo "$PASS: affected; running the owning checks."
+        fi
