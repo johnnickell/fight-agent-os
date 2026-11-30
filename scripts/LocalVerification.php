@@ -134,11 +134,17 @@ final class LocalVerification
         if ($pass === 'php' || $pass === 'browser_smoke') {
             $paths = [...$paths, ...PhpSourceInventory::paths($root)];
         }
+        if (in_array($pass, ['frontend', 'browser_smoke', 'pi_harness'], true)) {
+            $ignored = \scopeIgnoredClientAndHarnessPaths();
+            Native::require($ignored !== null, 'Cannot establish ignored client and Harness source inputs');
+            $paths = [...$paths, ...$ignored];
+        }
+        $planning = $pass === 'planning' ? new PlanningPortfolio($root) : null;
+        if ($planning !== null) {
+            $paths = [...$paths, ...$planning->markdownPaths()];
+        }
         $records = [];
         foreach (array_unique($paths) as $path) {
-            if ($pass === 'planning' && str_starts_with($path, 'planning/')) {
-                continue; // Planning reads the actual planning tree, including ignored files.
-            }
             $owners = \scopeOwners($path, forSelection: false);
             if ($owners === [] || in_array($pass, $owners, true)) {
                 $records[$path] = Native::exists($root.'/'.$path) ? $this->hashes->tree($root.'/'.$path) : null;
@@ -154,7 +160,7 @@ final class LocalVerification
         };
         Native::require($tool !== '', 'Cannot establish verification tool identity');
         $extras = match ($pass) {
-            'planning' => ['planning'],
+            'planning' => [],
             'php' => ['vendor', 'var/openapi', 'var/validations'],
             'frontend' => ['client/node_modules'],
             'pi_harness' => ['harness/pi/node_modules', 'harness/pi/vendor/pi-subagents/node_modules'],
@@ -174,10 +180,10 @@ final class LocalVerification
                 smoke: $pass === 'browser_smoke'
             );
         }
-        if ($pass === 'planning') {
+        if ($planning !== null) {
             // A local Markdown link can break even if its source record did not change.
             clearstatcache();
-            $records['planning-link-targets'] = (new PlanningPortfolio($root))->markdownLinkState();
+            $records['planning-link-targets'] = $planning->markdownLinkState();
             $records['planning-ignore'] = \scopeGit(['check-ignore', '.runs/planning-check']);
         }
         if ($pass === 'browser_smoke' && Native::exists($this->path('var/browser-smoke/rootCA.pem'))) {
@@ -378,11 +384,7 @@ final class LocalVerification
             flags: JSON_THROW_ON_ERROR
         );
         if (($metadata['topology'] ?? null) === 'private-direct-nginx') {
-            $name = $this->installation->project.'-browser-https';
-            $gateway = Native::text([
-                './bin/runtime', 'docker', 'inspect', '--format', '{{.State.Running}} {{.Id}} {{.Image}}', $name
-            ], $root);
-            Native::require(str_starts_with($gateway, 'true '), 'The private browser gateway is not running');
+            $gateway = $this->directBrowserRoute($metadata);
             $config = $this->path('var/browser-smoke/direct.conf');
             $services = ['web', 'postgres_test', 'mailcatcher'];
         } else {
@@ -398,6 +400,44 @@ final class LocalVerification
         );
 
         return $this->services($services)."\n".$gateway;
+    }
+
+    /**
+     * Qualifies the private gateway on the selected Compose network using Chromium's bundled public CA
+     *
+     * @param array<string,mixed> $metadata
+     */
+    private function directBrowserRoute(array $metadata): string
+    {
+        $root = $this->installation->checkout;
+        $project = $this->installation->project;
+        $network = $project.'_default';
+        $gateway = $this->singleContainer([
+            'name=^/'.$project.'-browser-https$', 'network='.$network,
+            'label=com.docker.compose.project='.$project, 'label=com.docker.compose.service=browser_https'
+        ]);
+        $format = implode('', [
+            '{{if and .State.Running (eq (len .NetworkSettings.Networks) 1)}}',
+            '{{.Config.Hostname}}{{println}}{{(index .NetworkSettings.Networks "'.$network.'").IPAddress}}',
+            '{{println}}{{.Id}} {{.Image}} {{.State.StartedAt}}{{end}}'
+        ]);
+        $binding = Native::lines(Native::text([
+            './bin/runtime', 'docker', 'inspect', '--format', $format, $gateway
+        ], $root));
+        [$hostname, $address, $identity] = array_pad($binding, 3, '');
+        $ca = $metadata['public_ca'] ?? null;
+        $origin = 'https://localhost:18443';
+        Native::require(
+            ($metadata['origin'] ?? null) === $origin && ($metadata['address'] ?? null) === $address
+            && filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
+            && preg_match('/\A[0-9a-f]{12}\z/', $hostname) === 1 && $identity !== ''
+            && is_string($ca) && !str_contains($ca, 'PRIVATE KEY')
+            && hash('sha256', $ca) === ($metadata['ca_sha256'] ?? null),
+            'Cannot qualify the private browser origin, address, CA or gateway; rerun ./bin/browser-smoke setup'
+        );
+        $leaf = $this->browserLeaf($origin, 'localhost:18443:'.$address, $hostname, $ca);
+
+        return Native::json([$identity, $leaf]);
     }
 
     /**
@@ -474,21 +514,31 @@ final class LocalVerification
             && hash('sha256', Native::read($ca)) === ($metadata['ca_sha256'] ?? null),
             'Cannot qualify the prepared browser origin, address, CA or gateway; rerun ./bin/browser-smoke setup'
         );
-        $peer = Native::text([
-            ...$docker, 'compose', 'exec', '-T', 'web', 'curl', '--disable', '--silent', '--show-error', '--fail',
-            '--noproxy', '*', '--connect-timeout', '3', '--max-time', '6',
-            '--cacert', '/app/var/browser-smoke/rootCA.pem',
-            '--resolve', $name[1].':443:'.$address, '--write-out', "\n%{http_code}\n%{certs}",
-            $origin.'/__fight_browser_smoke_gateway'
-        ], $root);
+        $leaf = $this->browserLeaf($origin, $name[1].':443:'.$address, $hostname);
+
+        return Native::json([$identities, $this->hashes->tree($ingress.'/compose.json'), $leaf]);
+    }
+
+    /**
+     * Requires live HTTPS with the expected name, pinned address, explicit public CA and selected gateway response
+     */
+    private function browserLeaf(string $origin, string $resolve, string $hostname, ?string $publicCa = null): string
+    {
+        $caFile = $publicCa === null ? '/app/var/browser-smoke/rootCA.pem' : '/dev/stdin';
+        [$exit, $peer] = Native::process([
+            './bin/runtime', 'docker', 'compose', 'exec', '-T', 'web', 'curl', '--disable',
+            '--silent', '--show-error', '--fail', '--noproxy', '*', '--connect-timeout', '3', '--max-time', '6',
+            '--cacert', $caFile, '--capath', '/dev/null', '--resolve', $resolve,
+            '--write-out', "\n%{http_code}\n%{certs}", $origin.'/__fight_browser_smoke_gateway'
+        ], $this->installation->checkout, capture: true, input: $publicCa, timeout: 20);
+        Native::require($exit === 0, 'Live TLS probe failed (exit '.$exit.'); check the selected smoke gateway');
         $pem = '~-----BEGIN CERTIFICATE-----\\s*([A-Za-z0-9+/=\\s]+)-----END CERTIFICATE-----~';
         Native::require(
             str_starts_with($peer, $hostname."\n200\n") && preg_match($pem, $peer, $leaf) === 1,
             'Cannot verify the live browser route and served leaf for the selected gateway'
         );
 
-        return Native::json([$identities, $this->hashes->tree($ingress.'/compose.json'),
-            hash('sha256', (string) preg_replace('/\\s+/', '', $leaf[1]))]);
+        return hash('sha256', (string) preg_replace('/\\s+/', '', $leaf[1]));
     }
 
     /**

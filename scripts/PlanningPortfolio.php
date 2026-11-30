@@ -51,6 +51,16 @@ final class PlanningPortfolio
     }
 
     /**
+     * Lists checkout-relative Markdown considered by the Planning owner, including ignored paths
+     *
+     * @return list<string>
+     */
+    public function markdownPaths(): array
+    {
+        return array_map($this->relative(...), $this->markdown($this->planning));
+    }
+
+    /**
      * Reads local Markdown link state using the same rules as validation
      *
      * @return array<string,boolean>

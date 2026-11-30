@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Tooling\Build\PhpSourceInventory;
+use Tooling\Planning\PlanningPortfolio;
 
 /**
  * Reads Git metadata without fetching objects, refreshing the index on disk, or using replace refs
@@ -130,7 +131,22 @@ function scopeCommittedPaths(string $base, string $head): ?array
 }
 
 /**
- * Reads visible staged, unstaged, and non-ignored untracked paths and whether each may no longer be a file
+ * Reads ignored inputs inside the mounted client and Harness source trees, not dependency or build output trees
+ *
+ * @return list<string>|null
+ */
+function scopeIgnoredClientAndHarnessPaths(): ?array
+{
+    return scopeRecords(scopeGit(['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--',
+        'client', 'packages/react', 'harness/pi', ':(exclude)client/node_modules/**', ':(exclude)client/dist/**',
+        ':(exclude)packages/react/dist/**', ':(exclude)harness/pi/node_modules/**',
+        ':(exclude)harness/pi/vendor/pi-subagents/node_modules/**',
+        ':(exclude)harness/pi/vendor/pi-subagents/dist/**',
+        ':(exclude)harness/pi/vendor/pi-subagents/build/**']));
+}
+
+/**
+ * Reads local changed paths, including ignored owner inputs, and whether each may no longer be a file
  *
  * @return array<array-key, boolean>|null
  */
@@ -166,14 +182,16 @@ function scopeWorkingPaths(): ?array
     }
 
     $visible = scopeRecords(scopeGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
+    $ignored = scopeIgnoredClientAndHarnessPaths();
     $root = getcwd();
-    if ($visible === null || $root === false) {
+    if ($visible === null || $ignored === null || $root === false) {
         return null;
     }
     try {
         // An ignored source file has no Git baseline, so it cannot be reported unaffected.
-        foreach (array_diff(PhpSourceInventory::paths($root), $visible) as $path) {
-            $paths[$path] = false;
+        $ownerPaths = [...PhpSourceInventory::paths($root), ...(new PlanningPortfolio($root))->markdownPaths()];
+        foreach ([...$ignored, ...array_diff($ownerPaths, $visible)] as $path) {
+            $paths[$path] = $paths[$path] ?? false;
         }
     } catch (RuntimeException | UnexpectedValueException) {
         return null;

@@ -15,9 +15,10 @@ from the repository. Use full commit IDs or fully qualified refs. There is no de
 The JSON names the requested `base_ref`, resolved `base_tip` and `candidate` commits, the actual
 `comparison_base` (their unique Git merge base), and the `scope` (`working_tree` or `commit`). Without
 `--head`, the selector takes the union of the committed path changes and the local staged, unstaged,
-and non-ignored untracked paths. It also selects checks for actual PHP source inputs that Git ignores:
-those files have no Git baseline. This walks only PHP-owned source roots, not root `vendor/`, `var/`, or
-other runtime/dependency trees. With `--head`, it ignores checkout changes. Both paths of a rename count.
+and untracked inputs. It also selects checks for Git-ignored Markdown found by Planning, PHP source found
+by the PHP owner, and ignored source in the mounted client and Harness trees. Those files have no Git
+baseline. The working-tree selection excludes installed dependencies and build outputs from these source
+scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
 A deleted `.md` path (including the old path of a rename) or a `.md` path whose file type changes also
 selects Planning: a planning record may link to that file. Content-only edits keep their usual owners.
 
@@ -66,13 +67,15 @@ package. A fresh attempt invalidates old success before running and publishes on
 Missing or changed artifacts miss; missing prerequisites fail with no reusable result. Logs retain original
 warnings; do not treat the receipts as independent acceptance or hosted evidence.
 
-For shared smoke, rearm the selected gateway using the existing public CA (`./bin/browser-smoke setup --ca PATH`).
-Verification uses the browser's exact HTTPS name, address and CA from the `web` service. A static smoke-mode
-endpoint must respond from the selected gateway, and the receipt covers the served leaf and the running ingress
-and external listener identities. This check neither prepares nor modifies shared services. The Compose-managed
-independent front door and an identifiable loopback Docker listener on the ingress network are supported;
-other shared supplies, including Herd, cannot issue a selected smoke receipt until their live identity is supported.
-That does not change the standalone browser owner's fixture options.
+Rearm the selected smoke gateway using the existing public CA (`./bin/browser-smoke setup --ca PATH`).
+Verification probes the browser's exact HTTPS name, address and CA from the `web` service. The selected
+smoke gateway must answer a static identity endpoint, and the receipt covers the served TLS certificate.
+For a private direct route, verification also checks the gateway's address on the selected Compose network.
+A private gateway prepared before this probe was added must be explicitly removed and prepared again.
+For a shared route, the receipt also covers the running ingress and front door. Verification neither prepares
+nor modifies shared services. It supports the Compose-managed independent front door and an identifiable
+loopback Docker listener on the ingress network. Other shared suppliers, including Herd, cannot issue
+a selected smoke receipt. Standalone browser fixture options are unchanged.
 
 See the [source-linked verification flow](local-verification/README.md) for how the selector, owners and
 receipts fit together.

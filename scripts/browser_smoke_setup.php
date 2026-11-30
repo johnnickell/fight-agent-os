@@ -27,7 +27,7 @@ $smokeGateway = static function (string $configuration, string $mode, string $ro
         throw new RuntimeException('Unrecognized FastCGI location.');
     }
     $configuration = str_replace($old, $new, $configuration);
-    if ($mode === 'shared') {
+    if ($mode !== 'native') {
         // This read-only check does not start the disposable FastCGI or database fixture.
         $route = 'location = /__fight_browser_smoke_gateway { return 200 "$hostname"; }';
         if (!str_contains($configuration, $route)) {
@@ -35,10 +35,7 @@ $smokeGateway = static function (string $configuration, string $mode, string $ro
             $configuration = str_replace($location, '    '.$route."\n\n".$location, $configuration);
         }
 
-        return $configuration;
-    }
-    if ($mode === 'direct') {
-        return str_replace('listen 8443 ssl', 'listen 18443 ssl', $configuration);
+        return $mode === 'direct' ? str_replace('listen 8443 ssl', 'listen 18443 ssl', $configuration) : $configuration;
     }
     if (preg_match('~^/[a-zA-Z0-9/_.-]+$~D', $root) !== 1) {
         throw new RuntimeException('Unsupported native checkout path.');
