@@ -20,7 +20,17 @@ esac
 running_web=$(./bin/runtime docker compose ps --status running \
   --format '{{if eq (.Label "com.docker.compose.oneoff") "False"}}{{.ID}}{{end}}' web)
 if [ -n "$running_web" ]; then
-  set -- exec -T
+  # Exec otherwise inherits the running container's user, not the current Compose setting.
+  web_config=$(./bin/runtime docker compose config --format json web)
+  web_user=$(printf '%s\n' "$web_config" | sh scripts/runtime-php -r '
+    $user = json_decode(stream_get_contents(STDIN), true)["services"]["web"]["user"] ?? "";
+    if (!is_string($user) || $user === "") {
+        fwrite(STDERR, "Cannot resolve the selected web execution user.\n");
+        exit(1);
+    }
+    echo $user;
+  ')
+  set -- exec -T --user "$web_user"
 else
   set -- run --rm
 fi
