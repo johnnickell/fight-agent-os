@@ -201,6 +201,26 @@ function scopeWorkingPaths(): ?array
 }
 
 /**
+ * Selects Planning when Git cannot show a missing local link destination
+ */
+function scopePlanningLinkReason(): ?string
+{
+    $root = getcwd();
+    if ($root === false) {
+        return 'Could not verify Planning link destinations.';
+    }
+    try {
+        // The runner checks scope again after execution; read live filesystem state each time.
+        clearstatcache(true);
+        $links = (new PlanningPortfolio($root))->markdownLinkState();
+    } catch (RuntimeException) {
+        return 'Could not verify Planning link destinations.';
+    }
+
+    return in_array(false, $links, true) ? 'A local Planning Markdown link destination is missing.' : null;
+}
+
+/**
  * Resolves a caller-supplied ref to a commit without treating it as a Git option
  */
 function scopeCommit(string $ref): ?string
@@ -278,12 +298,15 @@ function scopeReport(string $baseRef, ?string $headRef): array
         }
     }
 
+    $checkPlanningLinks = $headRef === null && $fallback === null && !isset($matched['planning']);
+    $planningLinkReason = $checkPlanningLinks ? scopePlanningLinkReason() : null;
     $decisions = [];
     foreach (['php', 'frontend', 'pi_harness', 'planning', 'browser_smoke'] as $pass) {
         $inputs = $matched[$pass] ?? [];
+        $reason = $fallback ?? ($pass === 'planning' ? $planningLinkReason : null);
         $decisions[$pass] = [
-            'selected' => $fallback !== null || $inputs !== [],
-            'reason'   => $fallback ?? ($inputs === [] ? 'No owned input changed.' : sprintf(
+            'selected' => $reason !== null || $inputs !== [],
+            'reason'   => $reason ?? ($inputs === [] ? 'No owned input changed.' : sprintf(
                 '%d matching path(s); first: %s',
                 count($inputs),
                 $inputs[0]

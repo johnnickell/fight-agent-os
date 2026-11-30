@@ -21,6 +21,9 @@ baseline. The working-tree selection excludes installed dependencies and build o
 scans. With `--head`, it ignores checkout changes. Both paths of a rename count.
 A deleted `.md` path (including the old path of a rename) or a `.md` path whose file type changes also
 selects Planning: a planning record may link to that file. Content-only edits keep their usual owners.
+Before marking Planning unaffected in a working tree, the selector uses the Planning owner's link rules.
+A missing local Markdown destination selects Planning even if Git cannot see the deletion. Unchanged valid
+links do not select it.
 
 Each key in `passes` (`php`, `frontend`, `pi_harness`, `planning`) has a `selected` boolean and a `reason`.
 `passes.frontend.browser_smoke` is one separate decision in the same format, even if both sides changed.
