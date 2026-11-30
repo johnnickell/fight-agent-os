@@ -219,10 +219,11 @@ final class BuildCache
      * Calculates a digest of sorted paths, bytes, permissions and resolved symlink contents
      *
      * @param string        $path
-     * @param boolean          $project
+     * @param boolean       $project
      * @param array<string> $parents
+     * @param boolean       $smoke Excludes test-only inputs from the linked React package
      */
-    public function tree(string $path, bool $project = false, array $parents = []): string
+    public function tree(string $path, bool $project = false, array $parents = [], bool $smoke = false): string
     {
         clearstatcache(true, $path);
         if (!file_exists($path) && !is_link($path)) {
@@ -244,7 +245,7 @@ final class BuildCache
             // here as well as at the source path; the gate compiles and packs it from source.
             $sharedPackage = $project && $path === $this->root.'/client/node_modules/@fight/react' &&
                 $real === $this->root.'/packages/react';
-            $record['target'] = $this->tree($real, $sharedPackage, $parents);
+            $record['target'] = $this->tree($real, $sharedPackage, $parents, $smoke && $sharedPackage);
         } elseif ($kind === 0100000) {
             $record['bytes'] = hash_file('sha256', $path);
             if ($record['bytes'] === false) {
@@ -267,10 +268,13 @@ final class BuildCache
                 }
                 $child = $path.'/'.$entry;
                 $relative = substr($child, strlen($this->root) + 1);
-                if ($project && in_array($relative, self::EXCLUSIONS, true)) {
+                $smokeUnrelated = $smoke && in_array($relative, [
+                    'packages/react/tests', 'packages/react/stories'
+                ], true);
+                if ($project && (in_array($relative, self::EXCLUSIONS, true) || $smokeUnrelated)) {
                     continue;
                 }
-                $record['entries'][$entry] = $this->tree($child, $project, $parents);
+                $record['entries'][$entry] = $this->tree($child, $project, $parents, $smoke);
             }
         } else {
             throw new RuntimeException('Unsupported special file in build inputs.');

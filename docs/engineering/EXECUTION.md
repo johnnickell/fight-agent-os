@@ -54,10 +54,11 @@ own repaired behavior independently passed. Mechanical changes may reuse evidenc
 
 ## Verification and evidence
 
-Use focused owning checks while iterating. Run `./bin/build` on the finished implementation and normally
-across later roles. The command automatically validates and reuses an unchanged successful build; use
-`./bin/build --force` when fresh phase execution is explicitly required. Apply [gate evidence reuse](#gate-evidence-reuse)
-when reporting results or assessing administrative-only changes. Hosted CI is optional unless explicitly required by the target's accepted
+Use focused owning checks while iterating. On the finished implementation and in later local roles, use the
+target's verification command. For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the
+actual approved base ref); use `./bin/verify --full` when all passes are required. The runner validates reuse
+and accepts `--force` for fresh execution. Apply [gate evidence reuse](#gate-evidence-reuse) when reporting
+results or assessing administrative-only changes. Hosted CI is optional unless explicitly required by the target's accepted
 repository/TASK policy; follow the [verification policy](REVIEW.md#local-gate-and-optional-hosted-checks).
 Do not create a publication prerequisite from a workflow file or repository visibility alone. Also inspect the final diff and status and run `git diff --check`. Refresh generated planning views before their read-only checks when the TASK authorizes planning edits.
 
@@ -65,8 +66,13 @@ Evidence names the approved scope, changed files, commands, fresh exit results, 
 
 ### Gate evidence reuse
 
-Run `./bin/build` normally. It owns automatic reuse; agents do not calculate hashes, select an old green run,
-or manually compare installed tool versions. Planning validation runs freshly every time. Ordinary planning
+[Selected verification](BUILD.md#run-the-local-verification-passes) owns local pass evidence for Agent OS TASKs.
+Record which selected passes ran or reused verified evidence and their original logs, and which were not
+affected. An unaffected pass did not pass or fail. Review, QA and Land still perform their own checks and make
+their own decisions. For other targets, follow their owning gate.
+
+For consumers of the legacy Agent OS build, run `./bin/build` normally. It owns automatic reuse; agents do not
+calculate hashes, select an old green run, or manually compare installed tool versions. Planning validation runs freshly every time. Ordinary planning
 record updates can reuse the application result; governing instructions, code and dependency contents remain covered
 by the [build contract](BUILD.md#automatic-build-reuse). A cache hit exits successfully and names the original
 receipt, separating fresh planning validation from reused application phases. `./bin/build --force` bypasses reuse. Native CI uses the same behavior

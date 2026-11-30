@@ -1,0 +1,35 @@
+name: Clean up native verification fixtures
+description: Drop only the job-owned PostgreSQL target and optionally verify native browser teardown
+inputs:
+  verify-browser:
+    description: Verify the HTTPS browser fixture left no files, listeners, or containers
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERIFY_BROWSER: ${{ inputs.verify-browser }}
+      run: |
+        status=0
+        if [[ "$VERIFY_BROWSER" == true ]]; then
+          if [[ -e var/browser-smoke || -L var/browser-smoke ]]; then
+            echo 'Browser fixture files remain.' >&2
+            status=1
+          fi
+          if ! listeners=$(ss -H -ltn '( sport = :1025 or sport = :8025 or sport = :18081 or sport = :18443 or sport = :19087 )') || [[ -n "$listeners" ]]; then
+            echo 'Browser fixture listener absence could not be verified.' >&2
+            status=1
+          fi
+          if ! containers=$(docker ps --quiet) || [[ -n "$containers" ]]; then
+            echo 'Running container absence could not be verified.' >&2
+            status=1
+          fi
+        fi
+        if [[ "${FIGHT_CI_TEST_DB_CREATED:-}" == 1 ]]; then
+          sudo -u postgres dropdb agent_os_test || status=1
+        fi
+        if [[ "${FIGHT_CI_TEST_ROLE_CREATED:-}" == 1 ]]; then
+          sudo -u postgres dropuser agent_os_test || status=1
+        fi
+        exit "$status"

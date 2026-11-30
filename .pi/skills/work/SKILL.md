@@ -52,10 +52,11 @@ Ordinary new implementation and repairs retain the complete sequence below.
    documentation and prepared PR copies. This preparation grants no publication authority.
    Use [quality guidance](../../../docs/engineering/QUALITY.md) as needed and
    [Writing for Agents](../writing-for-agents/SKILL.md) for instruction changes. Keep affected current docs accurate.
-5. Run focused checks during iteration, planning refresh/check if changed, `git diff --check` and **one final full
-   target gate** on frozen implementation. Run `./bin/build` normally for automatic reuse; use `--force` for
-   deliberate fresh execution. Record exact subjects, counts, warnings, failures and incomplete criteria. Later
-   roles [report gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) accurately instead of
+5. Run focused checks during iteration, planning refresh/check if changed, `git diff --check` and **one final
+   target verification** on frozen implementation. Follow the target's
+   [verification command and evidence policy](../../../docs/engineering/EXECUTION.md#verification-and-evidence),
+   including when to select all passes or force a fresh run. Record exact subjects, counts, warnings, failures
+   and incomplete criteria. Later roles [report reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) instead of
    repeating a passing suite for a role/commit/metadata change. Work cannot supply independent Review or QA.
 6. Record implementation/results in the TASK and a readable ignored handoff: branch/head, changed paths,
    fresh/reused evidence, Compose project/config and minimal teardown locator, removed/remaining native

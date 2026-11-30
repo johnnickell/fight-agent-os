@@ -1,18 +1,18 @@
-name: Client checks qualification
+name: Frontend
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
     branches: [develop, main]
-    paths:
-      - '.github/actions/native-client/action.yml'
-      - '.github/workflows/client-checks.yml'
-      - 'client/package.json'
-      - 'client/package-lock.json'
-      - 'client/scripts/check.mjs'
-      - 'client/scripts/dependencies.mjs'
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   client-checks:
+    name: Frontend pass
     runs-on: ubuntu-24.04
     env:
       TZ: UTC
@@ -20,18 +20,41 @@ jobs:
       npm_config_update_notifier: 'false'
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/verification-scope
+        id: scope
+        with:
+          pass: frontend
       - uses: ./.github/actions/native-client
+        if: steps.scope.outputs.selected == 'true'
       - name: Run the standalone client checks
+        if: steps.scope.outputs.selected == 'true'
         working-directory: client
         run: npm run check
         env:
           npm_config_offline: 'true'
+      - uses: ./.github/actions/native-browser
+        id: browser
+        if: steps.scope.outputs.smoke == 'true'
+      - name: Run the HTTPS browser journeys once
+        if: steps.browser.outcome == 'success'
+        run: |
+          containers=$(docker ps --quiet)
+          test -z "$containers"
+          php scripts/browser_smoke_setup.php native php scripts/browser_smoke.php all
+      - uses: ./.github/actions/native-php-cleanup
+        if: always() && (steps.browser.outcome == 'success' || steps.browser.outcome == 'failure')
+        with:
+          verify-browser: 'true'
       - name: Retain client output and evidence
-        if: always()
+        if: always() && steps.scope.outputs.selected == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: client-checks
           include-hidden-files: true
           path: |
             .runs/build/reports/client/
+            .runs/build/reports/browser-smoke/summary.json
             var/client/check/production/

@@ -43,6 +43,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 10 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | [TICKET-00157 — Keep application build evidence reusable after a graph refresh](../tickets/00157-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | ready-for-agent | — | — |
+| 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 71 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
@@ -56,18 +57,16 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00647](00647-TASK.md) | Use host PHP for local verification scope | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -325,7 +324,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00530](00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | [TICKET-00124 — Back up and restore coherent application state](../tickets/00124-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md), [TASK-00528](00528-TASK.md) | — |
 | — | [TASK-00532](00532-TASK.md) | Stage and recover an exact release candidate | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md) | — |
 | — | [TASK-00533](00533-TASK.md) | Promote the approved release and deliver browser Wayfinder | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00532](00532-TASK.md), [TASK-00530](00530-TASK.md), [TASK-00362](00362-TASK.md), [TASK-00365](00365-TASK.md), [TASK-00367](00367-TASK.md) | — |
-| — | [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | [TASK-00619](00619-TASK.md), [TASK-00620](00620-TASK.md) | — |
 | — | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | [TASK-00623](00623-TASK.md), [TASK-00624](00624-TASK.md), [TASK-00625](00625-TASK.md), [TASK-00626](00626-TASK.md), [TASK-00627](00627-TASK.md) | — |
 
 ## Owner decision needed
@@ -712,6 +710,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00616](00616-TASK.md) | Port the Harness session-file birth helper to PHP | [TICKET-00148 — Verify the Pi Harness independently](../tickets/00148-TICKET.md) | done | — | [PR #317](https://github.com/johnnickell/fight-agent-os/pull/317) |
 | — | [TASK-00617](00617-TASK.md) | Port the Build stage launcher and monitor to PHP | [TICKET-00148 — Verify the Pi Harness independently](../tickets/00148-TICKET.md) | done | — | [PR #322](https://github.com/johnnickell/fight-agent-os/pull/322) |
 | — | [TASK-00618](00618-TASK.md) | Report which verification passes a change affects | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | done | — | [PR #326](https://github.com/johnnickell/fight-agent-os/pull/326) |
+| — | [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | done | — | [PR #348](https://github.com/johnnickell/fight-agent-os/pull/348) |
+| — | [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | done | — | [PR #335](https://github.com/johnnickell/fight-agent-os/pull/335) |
 | — | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #324](https://github.com/johnnickell/fight-agent-os/pull/324) |
 | — | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | — (standalone bug) | done | — | [PR #314](https://github.com/johnnickell/fight-agent-os/pull/314) |
 | — | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | — (standalone bug) | done | — | [PR #327](https://github.com/johnnickell/fight-agent-os/pull/327) |
@@ -719,5 +719,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | — (standalone bug) | done | — | [PR #333](https://github.com/johnnickell/fight-agent-os/pull/333) |
 | — | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | — (standalone bug) | done | — | [PR #332](https://github.com/johnnickell/fight-agent-os/pull/332) |
 | — | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | — (standalone bug) | done | — | [PR #342](https://github.com/johnnickell/fight-agent-os/pull/342) |
+| — | [TASK-00647](00647-TASK.md) | Use host PHP for local verification scope | — (standalone chore) | done | — | [PR #352](https://github.com/johnnickell/fight-agent-os/pull/352) |
+| — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | done | — | [PR #350](https://github.com/johnnickell/fight-agent-os/pull/350) |
 | — | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | — (standalone chore) | done | — | [PR #345](https://github.com/johnnickell/fight-agent-os/pull/345) |
 <!-- /planning:board -->
