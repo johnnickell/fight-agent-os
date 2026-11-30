@@ -69,11 +69,16 @@ This directory is separate from the local application's assets in `var/client/bu
 ## Hosted verification pilot
 
 Four jobs report independently: **PHP pass**, **Frontend pass**, **Pi Harness pass**, and **Planning pass**.
-Each checks out GitHub's event commit with full history: the synthetic merge commit for `pull_request`
-compared with the event's base SHA, or the pushed commit for pushes to `develop` or `main` compared with
-`before`. Pull requests have no path filter, including drafts and PRs into temporary qualification bases.
-An unaffected job logs `not affected` and runs no pass setup or check. Uncertain scope runs the checks;
-a broken selector or invalid report fails the job. Jobs use fresh check results on native runners.
+Each checks out GitHub's event commit with full history. A pull request uses the synthetic merge
+commit only when its two parents are the event's base and source commits, in that order. A push to
+`develop` or `main` uses `before` only when it is an ancestor of the pushed commit. The selector must
+report that exact comparison before a job can log `not affected` and skip its pass setup and checks.
+Missing or unverifiable comparison inputs run the checks conservatively; a mismatched checkout,
+failed selector, or invalid report fails the job. Jobs use fresh check results on native runners.
+
+The workflows run for opened, synchronized, reopened, and edited pull requests. `edited` covers
+base changes even when the source commit does not move. Other PR edits also request checks.
+There is no path filter, including for drafts and PRs into temporary qualification bases.
 
 **Frontend** owns the only smoke invocation among the four pilot workflows, even if both sides changed.
 Only that step's prerequisites add the native PHP/FPM, PostgreSQL, Nginx, and Mailpit suppliers to the
