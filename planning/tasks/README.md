@@ -653,4 +653,5 @@
 | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | ready-for-agent | — |
 | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | ready-for-agent | — |
 | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | ready-for-agent | — |
+| [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | ready-for-agent | — |
 <!-- /planning:records -->
