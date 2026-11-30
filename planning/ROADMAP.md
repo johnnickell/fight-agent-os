@@ -469,6 +469,7 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00026](epics/00026-EPIC.md) | Compare related projects and recommend evidence-backed alignment work | local-project-comparison | done |
 | [EPIC-00027](epics/00027-EPIC.md) | Release a shared React and Bootstrap frontend for the application suite | shared-frontend-first-release | ready-for-agent |
 | [EPIC-00028](epics/00028-EPIC.md) | Run four independently cached verification passes with PHP-native tooling | php-native-verification | ready-for-agent |
+| [EPIC-00029](epics/00029-EPIC.md) | Agent OS audit fixes | unassigned | ready-for-agent |
 <!-- /planning:epics -->
 
 ## Planning Frontier
@@ -489,5 +490,7 @@ the same operation that completes their children.
 
 | TICKET ID | Title | Parent EPIC | Status |
 |---|---|---|---|
-| None | — | — | — |
+| [TICKET-00156](tickets/00156-TICKET.md) | Make local runtime startup safe to retry | [EPIC-00029](epics/00029-EPIC.md) | ready-for-agent |
+| [TICKET-00157](tickets/00157-TICKET.md) | Keep application build evidence reusable after a graph refresh | [EPIC-00029](epics/00029-EPIC.md) | ready-for-agent |
+| [TICKET-00158](tickets/00158-TICKET.md) | Load Project pages without a query per row | [EPIC-00029](epics/00029-EPIC.md) | ready-for-agent |
 <!-- /planning:frontier -->

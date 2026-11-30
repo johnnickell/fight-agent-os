@@ -31,6 +31,14 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00634](00634-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
+| 2 | [TASK-00635](00635-TASK.md) | Prevent login and refresh from starting after the browser deadline | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
+| 3 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | [TICKET-00152 — Prevent overlapping invitation changes during recovery](../tickets/00152-TICKET.md) | ready-for-agent | — | — |
+| 4 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | [TICKET-00153 — Reject broken reset links before sending mail](../tickets/00153-TICKET.md) | ready-for-agent | — | — |
+| 5 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | [TICKET-00154 — Preserve planning records when refresh is interrupted](../tickets/00154-TICKET.md) | ready-for-agent | — | — |
+| 6 | [TASK-00639](00639-TASK.md) | Keep Sync timeouts working when progress output stalls | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | ready-for-agent | — | — |
+| 7 | [TASK-00640](00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | ready-for-agent | — | — |
+| 8 | [TASK-00641](00641-TASK.md) | Require the canonical base for Build reports | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | ready-for-agent | — | — |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 71 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
