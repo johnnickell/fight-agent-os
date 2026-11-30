@@ -2,13 +2,39 @@
 set -eu
 
 cd "$(dirname "$0")/.."
+root=$(pwd -P)
+
+# Probe tools and checkout metadata, not the requested refs: missing history is a selector result.
+probe='
+    php -n -r '\''exit(PHP_VERSION_ID >= 80000 && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") && function_exists("fnmatch") ? 0 : 1);'\'' &&
+    top=$(git --no-optional-locks --no-replace-objects rev-parse --path-format=absolute --show-toplevel) &&
+    [ "$top" = "$1" ]
+'
+if sh -c "$probe" verification-scope "$root" >/dev/null 2>&1; then
+    exec php -n scripts/verification_scope.php "$@"
+fi
+
+# A Compose label alone does not prove the checkout mounted at /app.
+if containers=$(docker ps --no-trunc --filter status=running \
+    --filter label=com.docker.compose.service=web \
+    --filter "label=com.docker.compose.project.working_dir=$root" --format '{{.ID}}' 2>/dev/null); then
+    for container in $containers; do
+        if ! mount=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}{{end}}{{end}}' "$container" 2>/dev/null); then
+            continue
+        fi
+        if [ "$mount" = "$root" ] &&
+            docker exec --workdir /app "$container" sh -c "$probe" verification-scope /app >/dev/null 2>&1; then
+            exec docker exec --workdir /app "$container" php -n scripts/verification_scope.php "$@"
+        fi
+    done
+fi
+
 image=fight-agent-os-planning:8.5.12
 if ! docker image inspect "$image" >/dev/null; then
     echo 'Verification tooling image unavailable; run ./bin/planning-check --setup first.' >&2
     exit 1
 fi
 
-root=$(pwd -P)
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 set -- "$image" -n scripts/verification_scope.php "$@"
 case "$common" in
