@@ -11,7 +11,7 @@ use PHPUnit\Framework\TestCase;
 use Tests\Support\AccessTokens;
 
 /**
- * Proves strict issuance and independent cryptographic consumption
+ * Proves strict issuance and independent token consumption
  */
 final class AccessJwtTest extends TestCase
 {
