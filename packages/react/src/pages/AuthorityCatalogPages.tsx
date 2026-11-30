@@ -11,6 +11,7 @@ import {
   TablePageSummary,
   TablePagination
 } from '../components/DataTable.js';
+import { PresentationIcon } from '../components/PresentationIcon.js';
 import { maximumTablePage } from '../components/tableQuery.js';
 import { useTableLocation } from '../components/useTableLocation.js';
 import {
@@ -232,9 +233,14 @@ export function PermissionsPage({ cache, catalog, locationRestoration }: CommonP
   );
 }
 
-type Intent =
-  | { kind: 'create' }
-  | { kind: 'rename' | 'remove' | 'grant' | 'revoke' | 'inspect'; role: CatalogRole };
+type DefinitionIntent = { kind: 'create' } | { kind: 'rename' | 'remove'; role: CatalogRole };
+type Inspection = { kind: 'inspect'; role: CatalogRole };
+type PermissionIntent = {
+  kind: 'grant' | 'revoke';
+  role: CatalogRole;
+  permission: CatalogPermission;
+};
+type Intent = DefinitionIntent | Inspection | PermissionIntent;
 const requirements = {
   create: ['CREATE_ROLES'],
   rename: ['UPDATE_ROLES'],
@@ -247,10 +253,9 @@ const labels = {
   create: 'Create role',
   rename: 'Rename role',
   remove: 'Remove role',
-  grant: 'Grant permission',
-  revoke: 'Revoke permission',
-  inspect: 'View permissions'
+  inspect: 'Manage permissions'
 };
+const actionIcons = { inspect: 'permissions', rename: 'rename', remove: 'remove' } as const;
 
 function resultNotice(result: ApiResult<unknown>): AdministrationNotice {
   if (result.ok)
@@ -300,7 +305,7 @@ export function RolesPage({
   const view = useCatalogTable(cache, 'READ_ROLES', load, locationRestoration);
   const { authority, scope, location, isCurrentQuery } = view;
   const [intent, setIntent] = useState<{
-    target: Intent;
+    target: DefinitionIntent | Inspection;
     scope: AuthorityScope;
     presentation: AuthorityState;
     query: typeof location.query;
@@ -334,7 +339,7 @@ export function RolesPage({
     isCurrentQuery() &&
     allowed(cache.getSnapshot(), 'READ_ROLES', ...requirements[target.kind]) &&
     (target.kind === 'inspect' || !('role' in target) || !target.role.managed);
-  const open = (target: Intent) => {
+  const open = (target: DefinitionIntent | Inspection) => {
     if (!pending.current && admit(target))
       setIntent({ target, scope, presentation: view.presentation, query: location.query });
   };
@@ -363,33 +368,29 @@ export function RolesPage({
       active = false;
     };
   }, [cache, currentQuery, inspectAgain, onReinspect, query, scope]);
-  const submit = async (target: Intent, name: string, permission?: CatalogPermission) => {
-    if (target.kind === 'inspect' || pending.current || !admit(target)) return;
+  const submit = async (target: DefinitionIntent | PermissionIntent, name = '') => {
+    if (pending.current || !admit(target)) return;
     const current = cache.captureAuthenticationContext();
     pending.current = true;
     setBusy(true);
     const result =
-      target.kind === 'create'
-        ? await mutations.create(name)
-        : target.kind === 'rename'
-          ? await mutations.rename(target.role, name)
-          : target.kind === 'remove'
-            ? await mutations.remove(target.role, true)
-            : permission
-              ? await mutations.changePermission(target.role, permission, target.kind, true)
-              : null;
+      'permission' in target
+        ? await mutations.changePermission(target.role, target.permission, target.kind, true)
+        : target.kind === 'create'
+          ? await mutations.create(name)
+          : target.kind === 'rename'
+            ? await mutations.rename(target.role, name)
+            : await mutations.remove(target.role, true);
     pending.current = false;
     if (mounted.current) {
       setBusy(false);
       setIntent(undefined);
       heading.current?.focus();
     }
-    if (result && current()) {
+    if (current()) {
       const value = resultNotice(result);
-      const role =
-        result.ok && (target.kind === 'grant' || target.kind === 'revoke')
-          ? target.role
-          : undefined;
+      // Even an unconfirmed response may follow a commit; reconcile with a fresh read, not a replay.
+      const role = 'permission' in target && isCurrentQuery() ? target.role : undefined;
       if (onOutcome) onOutcome(value, role);
       else if (mounted.current) {
         setNotice({ value, current });
@@ -401,19 +402,21 @@ export function RolesPage({
   const rowActions = (role: CatalogRole) => {
     const candidates = role.managed
       ? (['inspect'] as const)
-      : (['inspect', 'rename', 'remove', 'grant', 'revoke'] as const);
+      : (['inspect', 'rename', 'remove'] as const);
     const actions = candidates.filter(presented);
     return actions.length ? (
-      <div className="d-flex flex-wrap gap-2">
+      <div className="role-row-actions">
         {actions.map((kind) => (
           <Button
             key={kind}
+            className="account-action-icon"
             disabled={busy}
             aria-disabled={!can(kind)}
             aria-label={`${labels[kind]} for ${role.name}`}
+            title={labels[kind]}
             onClick={() => open({ kind, role })}
           >
-            {labels[kind]}
+            <PresentationIcon name={actionIcons[kind]} />
           </Button>
         ))}
       </div>
@@ -426,8 +429,8 @@ export function RolesPage({
   const columns: TableColumn<CatalogRole, Sort>[] = [
     {
       key: 'name',
-      label: 'Role (creation order)',
-      sort: 'Created',
+      label: 'Role name',
+      sort: 'Name',
       rowHeader: (row) => row.name,
       cell: (row) => <span className="text-break">{row.name}</span>
     },
@@ -437,75 +440,81 @@ export function RolesPage({
   ];
   return (
     <section>
-      <h1 ref={heading} tabIndex={-1}>
-        Roles
-      </h1>
-      <p>Managed roles are read-only. Changes to custom roles apply installation-wide.</p>
-      {outcome && <p role={outcome.error ? 'alert' : 'status'}>{outcome.message}</p>}
-      {busy && <p role="status">Waiting for the server to confirm the operation.</p>}
-      {presented('create') && (
-        <Button
-          disabled={busy}
-          aria-disabled={!can('create')}
-          onClick={() => open({ kind: 'create' })}
-        >
-          Create role
-        </Button>
+      <header className="account-page-header">
+        <div>
+          <h1 ref={heading} tabIndex={-1}>
+            Roles
+          </h1>
+          <p>Managed roles are read-only. Changes to custom roles apply installation-wide.</p>
+        </div>
+        {presented('create') && (
+          <Button
+            disabled={busy}
+            aria-disabled={!can('create')}
+            onClick={() => open({ kind: 'create' })}
+          >
+            Create role
+          </Button>
+        )}
+      </header>
+      {location.query.sort === 'Created' && (
+        <p>
+          Sorted by creation order (
+          {location.query.order === 'asc' ? 'oldest first' : 'newest first'}).
+        </p>
       )}
+      {outcome && !(visible && intent.target.kind === 'inspect') && (
+        <p role={outcome.error ? 'alert' : 'status'}>{outcome.message}</p>
+      )}
+      {busy && !visible && <p role="status">Waiting for the server to confirm the operation.</p>}
       <CatalogTable view={view} columns={columns} id={(row) => row.roleId} caption="Role catalog" />
-      {visible && (
-        <RoleConfirmation
-          target={intent.target}
-          scope={scope}
-          canRead={can(intent.target.kind)}
-          catalog={catalog}
-          busy={busy}
-          close={() => setIntent(undefined)}
-          submit={submit}
-        />
-      )}
+      {visible &&
+        (intent.target.kind === 'inspect' ? (
+          <RolePermissions
+            key={intent.target.role.roleId}
+            role={intent.target.role}
+            scope={scope}
+            canRead={can('inspect')}
+            canEdit={!intent.target.role.managed && can('grant')}
+            presentation={view.presentation}
+            catalog={catalog}
+            busy={busy}
+            outcome={outcome}
+            close={() => setIntent(undefined)}
+            submit={submit}
+          />
+        ) : (
+          <RoleConfirmation
+            target={intent.target}
+            busy={busy}
+            close={() => setIntent(undefined)}
+            submit={submit}
+          />
+        ))}
     </section>
   );
 }
 
 function RoleConfirmation({
   target,
-  scope,
-  canRead,
-  catalog,
   busy,
   close,
   submit
 }: {
-  target: Intent;
-  scope: AuthorityScope;
-  canRead: boolean;
-  catalog: CommonProps['catalog'] & Pick<CatalogService, 'membership'>;
+  target: DefinitionIntent;
   busy: boolean;
   close: () => void;
-  submit: (target: Intent, name: string, permission?: CatalogPermission) => Promise<void>;
+  submit: (target: DefinitionIntent, name: string) => Promise<void>;
 }) {
   const title = useId();
   const description = useId();
   const cancel = useRef<HTMLButtonElement>(null);
   const role = 'role' in target ? target.role : undefined;
   const needsName = target.kind === 'create' || target.kind === 'rename';
-  const needsPermission = target.kind === 'grant' || target.kind === 'revoke';
-  const inspect = target.kind === 'inspect';
-  const membership = useMembership(
-    catalog,
-    canRead ? scope : undefined,
-    needsPermission || inspect ? role?.roleId : undefined,
-    inspect
-  );
-  const assigned = membership?.ok ? membership.value.permissions : undefined;
   const [name, setName] = useState(needsName ? (role?.name ?? '') : '');
-  const [permission, selectPermission] = useState<CatalogPermission>();
   const valid =
-    (!needsName ||
-      (name.length <= 255 && /^ROLE_[A-Z_]+(?![\s\S])/.test(name) && name !== role?.name)) &&
-    !inspect &&
-    (!needsPermission || (assigned !== undefined && permission !== undefined));
+    !needsName ||
+    (name.length <= 255 && /^ROLE_[A-Z_]+(?![\s\S])/.test(name) && name !== role?.name);
   return (
     <Modal
       show
@@ -529,16 +538,11 @@ function RoleConfirmation({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid && !busy) void submit(target, name, permission);
+          if (valid && !busy) void submit(target, name);
         }}
       >
         <Modal.Body>
-          <p id={description}>
-            {inspect
-              ? 'Permissions currently assigned to this role.'
-              : 'Confirm this change for the whole installation.'}
-            {role?.managed && ' Managed roles are read-only.'}
-          </p>
+          <p id={description}>Confirm this change for the whole installation.</p>
           {busy && <p role="status">Waiting for the server to confirm the operation.</p>}
           {needsName && (
             <label className="d-block">
@@ -554,43 +558,6 @@ function RoleConfirmation({
               />
             </label>
           )}
-          {(needsPermission || inspect) &&
-            (!membership ? (
-              <p role="status">Loading assignments.</p>
-            ) : !assigned ? (
-              <p role="alert">Assigned permissions are unavailable. Close and try again.</p>
-            ) : (
-              <section aria-label="Assigned permissions">
-                <h3 className="h6">Assigned permissions</h3>
-                {assigned.length === 0 ? (
-                  <p>No permissions are assigned.</p>
-                ) : (
-                  <ul>
-                    {assigned.map((item) => (
-                      <li key={item.permissionId}>{item.name}</li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            ))}
-          {target.kind === 'grant' && assigned && (
-            <PermissionPicker
-              catalog={catalog}
-              scope={scope}
-              disabled={busy}
-              selected={permission}
-              select={selectPermission}
-              assigned={assigned}
-            />
-          )}
-          {target.kind === 'revoke' && assigned && (
-            <PermissionOptions
-              rows={assigned}
-              disabled={busy}
-              selected={permission}
-              select={selectPermission}
-            />
-          )}
         </Modal.Body>
         <Modal.Footer>
           <BootstrapButton
@@ -600,13 +567,11 @@ function RoleConfirmation({
             onClick={close}
             disabled={busy}
           >
-            {inspect ? 'Close' : 'Cancel'}
+            Cancel
           </BootstrapButton>
-          {!inspect && (
-            <Button type="submit" disabled={busy || !valid}>
-              {labels[target.kind]}
-            </Button>
-          )}
+          <Button type="submit" disabled={busy || !valid}>
+            {labels[target.kind]}
+          </Button>
         </Modal.Footer>
       </form>
     </Modal>
@@ -616,27 +581,17 @@ function RoleConfirmation({
 function useMembership(
   catalog: Pick<CatalogService, 'membership'>,
   scope: AuthorityScope | undefined,
-  roleId: string | undefined,
-  retainInspection: boolean
+  roleId: string
 ) {
-  const [read, setRead] = useState<{
-    roleId: string;
-    scope: AuthorityScope;
-    result: ApiResult<RoleMembership>;
-  }>();
-  // Only the already-verified inspection may outlive a request scope. RolesPage
-  // unmounts it when its verified presentation or table query changes.
-  const result =
-    read && read.roleId === roleId && (retainInspection || read.scope === scope)
-      ? read.result
-      : undefined;
+  // The keyed panel unmounts when its role, verified presentation or table query changes.
+  const [result, setResult] = useState<ApiResult<RoleMembership>>();
   useEffect(() => {
-    if (result || !roleId || !scope?.isCurrent()) return;
+    if (result || !scope?.isCurrent()) return;
     const request = new AbortController();
     const cancel = () => request.abort();
     scope.signal.addEventListener('abort', cancel, { once: true });
     const publish = (result: ApiResult<RoleMembership>) => {
-      if (!request.signal.aborted && scope.isCurrent()) setRead({ roleId, scope, result });
+      if (!request.signal.aborted && scope.isCurrent()) setResult(result);
     };
     void catalog
       .membership(roleId, request.signal)
@@ -649,119 +604,265 @@ function useMembership(
   return result;
 }
 
-function PermissionOptions({
-  rows,
-  disabled,
-  selected,
-  select
-}: {
-  rows: readonly CatalogPermission[];
-  disabled: boolean;
-  selected: CatalogPermission | undefined;
-  select: (permission?: CatalogPermission) => void;
-}) {
-  return (
-    <label className="d-block">
-      Permission
-      <select
-        className="form-select"
-        disabled={disabled}
-        value={selected?.permissionId ?? ''}
-        onChange={(event) =>
-          select(
-            rows.find(
-              (row) => row.permissionId === event.target.value && eligibleRolePermission(row)
-            )
-          )
-        }
-      >
-        <option value="">Choose a permission</option>
-        {rows.map((row) => (
-          <option
-            key={row.permissionId}
-            value={row.permissionId}
-            disabled={!eligibleRolePermission(row)}
-          >
-            {row.name} — {permissionType(row)}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
-function PermissionPicker({
-  catalog,
+function RolePermissions({
+  role,
   scope,
-  disabled,
-  selected,
-  select,
-  assigned
+  canRead,
+  canEdit,
+  presentation,
+  catalog,
+  busy,
+  outcome,
+  close,
+  submit
 }: {
-  catalog: CommonProps['catalog'];
+  role: CatalogRole;
   scope: AuthorityScope;
-  disabled: boolean;
-  selected: CatalogPermission | undefined;
-  select: (permission?: CatalogPermission) => void;
-  assigned: readonly CatalogPermission[];
+  canRead: boolean;
+  canEdit: boolean;
+  presentation: AuthorityState;
+  catalog: Pick<CatalogService, 'permissions' | 'membership'>;
+  busy: boolean;
+  outcome: AdministrationNotice | undefined;
+  close: () => void;
+  submit: (target: PermissionIntent) => Promise<void>;
 }) {
+  const title = useId();
+  const description = useId();
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  const membership = useMembership(catalog, canRead ? scope : undefined, role.roleId);
+  const assigned = membership?.ok ? membership.value.permissions : undefined;
   const load = useCallback<CatalogReader<CatalogPermission>>(
     (page, signal) => catalog.permissions(page, signal),
     [catalog]
   );
   const [query, setQuery] = useState({ page: 1, perPage: 25 });
-  const current = useRef(query);
-  const result = useCatalogRead(load, scope, true, query, current, query);
-  const rows = result?.ok
-    ? result.value.records.filter(
-        (row) => !assigned.some((item) => item.permissionId === row.permissionId)
-      )
-    : [];
-  function go(page: number) {
-    select(undefined);
-    current.current = { ...query, page };
-    setQuery(current.current);
-  }
+  const currentQuery = useRef(query);
+  const result = useCatalogRead(
+    load,
+    scope,
+    canRead && assigned !== undefined,
+    query,
+    currentQuery,
+    query,
+    0,
+    presentation.status === 'authenticated' ? presentation.principal : undefined
+  );
+  const available =
+    result?.ok && assigned
+      ? result.value.records.filter(
+          (item) => !assigned.some((permission) => item.permissionId === permission.permissionId)
+        )
+      : undefined;
+  const [pending, select] = useState<{
+    intent: PermissionIntent;
+    scope: AuthorityScope;
+    trigger: HTMLButtonElement;
+  }>();
+  // A confirmation never survives an authority recheck; it cannot turn back into a write.
+  const selection = pending?.scope === scope ? pending : undefined;
+  const selectionVisible = selection && canEdit;
+  const change = (page: number) => {
+    currentQuery.current = { ...query, page };
+    setQuery(currentQuery.current);
+  };
+  const begin = (
+    kind: PermissionIntent['kind'],
+    permission: CatalogPermission,
+    trigger: HTMLButtonElement
+  ) => {
+    if (!scope.isCurrent() || !canEdit || busy || selection) return;
+    select({ intent: { kind, role, permission }, scope, trigger });
+  };
+  useEffect(() => {
+    if (selectionVisible) cancel.current?.focus();
+    else if (pending && !busy) closeButton.current?.focus();
+  }, [busy, pending, selectionVisible]);
+  const action = selection?.intent.kind === 'grant' ? 'add' : 'remove';
+
   return (
-    <>
-      <p>
-        Choose an unassigned permission. The server checks current assignments before applying a
-        change.
-      </p>
-      {!result ? (
-        <p role="status">Loading permissions.</p>
-      ) : !result.ok ? (
-        <p role="alert">Permissions unavailable. Cancel to return to the catalog.</p>
-      ) : (
-        <>
-          {rows.length ? (
-            <PermissionOptions
-              rows={rows}
-              disabled={disabled}
-              selected={selected}
-              select={select}
-            />
-          ) : (
-            <p role="status">There are no permissions on this page.</p>
-          )}
-          <p role="status">
-            Permission page {query.page} of {result.value.totalPages}
-          </p>
-          <div className="d-flex flex-wrap gap-2">
-            <Button disabled={disabled || query.page <= 1} onClick={() => go(query.page - 1)}>
-              Previous permissions
-            </Button>
-            <Button
-              disabled={
-                disabled || query.page >= Math.min(maximumTablePage, result.value.totalPages)
-              }
-              onClick={() => go(query.page + 1)}
+    <Modal
+      show
+      size="lg"
+      scrollable
+      animation={false}
+      onShow={() => closeButton.current?.focus()}
+      onHide={() => {
+        if (!busy) close();
+      }}
+      onEscapeKeyDown={(event: Event) => event.stopPropagation()}
+      keyboard={!busy}
+      backdrop={busy ? 'static' : true}
+      aria-labelledby={title}
+      aria-describedby={description}
+    >
+      <Modal.Header>
+        <Modal.Title as="h2" id={title} className="h4 text-break">
+          Manage permissions: {role.name}
+        </Modal.Title>
+      </Modal.Header>
+      <Modal.Body>
+        <p id={description}>
+          {role.managed
+            ? 'Managed roles are read-only.'
+            : 'Permission changes apply installation-wide.'}
+        </p>
+        {outcome && !busy && <p role={outcome.error ? 'alert' : 'status'}>{outcome.message}</p>}
+        {busy && <p role="status">Waiting for the server to confirm the operation.</p>}
+        <div className="row g-3">
+          <section className="col-md-6" aria-label="Available permissions">
+            <h3 className="h5">Available permissions</h3>
+            {!membership ? (
+              <p role="status">Waiting for current assignments.</p>
+            ) : !assigned ? (
+              <p>Available permissions cannot be determined.</p>
+            ) : !result ? (
+              <p role="status">Loading permissions.</p>
+            ) : !available ? (
+              <p role="alert">Available permissions are unavailable. Close and try again.</p>
+            ) : available.length ? (
+              <PermissionList
+                rows={available}
+                label="Add"
+                kind="grant"
+                begin={begin}
+                editable={canEdit}
+                disabled={busy || !!selection}
+              />
+            ) : (
+              <p>No unassigned permissions on this page.</p>
+            )}
+            {result?.ok && result.value.totalPages > 1 && (
+              <>
+                <p role="status">
+                  Available page {query.page} of {result.value.totalPages}
+                </p>
+                <div className="d-flex flex-wrap gap-2">
+                  <Button
+                    disabled={!canRead || busy || !!selection || query.page <= 1}
+                    onClick={() => change(query.page - 1)}
+                  >
+                    Previous permissions
+                  </Button>
+                  <Button
+                    disabled={
+                      !canRead ||
+                      busy ||
+                      !!selection ||
+                      query.page >= Math.min(maximumTablePage, result.value.totalPages)
+                    }
+                    onClick={() => change(query.page + 1)}
+                  >
+                    Next permissions
+                  </Button>
+                </div>
+              </>
+            )}
+          </section>
+          <section className="col-md-6" aria-label="Assigned permissions">
+            <h3 className="h5">Assigned permissions</h3>
+            {!membership ? (
+              <p role="status">Loading assignments.</p>
+            ) : !assigned ? (
+              <p role="alert">Assigned permissions are unavailable. Close and try again.</p>
+            ) : assigned.length ? (
+              <PermissionList
+                rows={assigned}
+                label="Remove"
+                kind="revoke"
+                begin={begin}
+                editable={canEdit}
+                disabled={busy || !!selection}
+              />
+            ) : (
+              <p>No permissions are assigned.</p>
+            )}
+          </section>
+        </div>
+      </Modal.Body>
+      <Modal.Footer>
+        {selectionVisible && (
+          <>
+            <p className="w-100 text-break" role="status">
+              Confirm {action}: {selection.intent.permission.name}
+            </p>
+            <BootstrapButton
+              ref={cancel}
+              variant="secondary"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                select(undefined);
+                selection.trigger.focus();
+              }}
             >
-              Next permissions
+              Cancel change
+            </BootstrapButton>
+            <Button disabled={busy} onClick={() => void submit(selection.intent)}>
+              Confirm {action}
             </Button>
+          </>
+        )}
+        <BootstrapButton
+          ref={closeButton}
+          variant="secondary"
+          type="button"
+          disabled={busy}
+          onClick={close}
+        >
+          Close
+        </BootstrapButton>
+      </Modal.Footer>
+    </Modal>
+  );
+}
+
+function PermissionList({
+  rows,
+  label,
+  kind,
+  begin,
+  editable,
+  disabled
+}: {
+  rows: readonly CatalogPermission[];
+  label: string;
+  kind: PermissionIntent['kind'];
+  begin: (
+    kind: PermissionIntent['kind'],
+    permission: CatalogPermission,
+    trigger: HTMLButtonElement
+  ) => void;
+  editable: boolean;
+  disabled: boolean;
+}) {
+  return (
+    <ul
+      className="list-group role-permission-list"
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- read-only lists must also scroll by keyboard.
+      tabIndex={0}
+    >
+      {rows.map((item) => (
+        <li
+          key={item.permissionId}
+          className="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2"
+        >
+          <div className="text-break">
+            <strong>{item.name}</strong>
+            <div className="small">{permissionType(item)}</div>
           </div>
-        </>
-      )}
-    </>
+          {editable && eligibleRolePermission(item) && (
+            <Button
+              aria-label={`${label} ${item.name}`}
+              aria-disabled={disabled}
+              onClick={(event) => begin(kind, item, event.currentTarget)}
+            >
+              {label}
+            </Button>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

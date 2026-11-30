@@ -25,7 +25,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 

@@ -154,7 +154,7 @@ export class ApiClient {
         if (
           (ordering.sort !== 'ID' &&
             ordering.sort !== 'Created' &&
-            !(ordering.sort === 'Name' && path === '/permissions')) ||
+            !(ordering.sort === 'Name' && (path === '/permissions' || path === '/roles'))) ||
           (ordering.order !== 'asc' && ordering.order !== 'desc')
         )
           return apiFailure('protocol');
