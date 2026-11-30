@@ -8,8 +8,10 @@ A pass is not independent technical review, behavioral QA, merge, release or dep
 
 ## Select affected verification passes
 
-Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It uses the
-prepared Planning tooling image (`./bin/planning-check --setup` if absent), not the application stack.
+Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It tries compatible
+host PHP and Git first, then a compatible running `web` container for that exact checkout if Git can
+read its checkout metadata. Otherwise it uses the one-off Planning tooling image; run
+`./bin/planning-check --setup` if that image is missing. The command does not start the application stack.
 For a committed candidate on a native runner, run `php scripts/verification_scope.php --base BASE --head CANDIDATE`
 from the repository. Use full commit IDs or fully qualified refs. There is no default base and no fetch.
 

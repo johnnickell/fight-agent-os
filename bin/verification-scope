@@ -4,13 +4,19 @@ set -eu
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
 
+# Use this checkout's metadata, not Git context inherited from the caller.
+git_context=$(git rev-parse --local-env-vars 2>/dev/null) || git_context=
+if [ -n "$git_context" ]; then
+    unset $git_context
+fi
+
 # Probe tools and checkout metadata, not the requested refs: missing history is a selector result.
 probe='
     php -n -r '\''exit(PHP_VERSION_ID >= 80000 && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") && function_exists("fnmatch") ? 0 : 1);'\'' &&
     top=$(git --no-optional-locks --no-replace-objects rev-parse --path-format=absolute --show-toplevel) &&
     [ "$top" = "$1" ]
 '
-if sh -c "$probe" verification-scope "$root" >/dev/null 2>&1; then
+if [ -n "$git_context" ] && sh -c "$probe" verification-scope "$root" >/dev/null 2>&1; then
     exec php -n scripts/verification_scope.php "$@"
 fi
 
@@ -35,6 +41,10 @@ if ! docker image inspect "$image" >/dev/null; then
     exit 1
 fi
 
+if [ -z "$git_context" ]; then
+    echo 'Git is required to locate checkout metadata for the verification tooling image.' >&2
+    exit 1
+fi
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 set -- "$image" -n scripts/verification_scope.php "$@"
 case "$common" in
