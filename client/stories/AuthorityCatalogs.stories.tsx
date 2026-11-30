@@ -103,7 +103,7 @@ export const ManagedRoleAssignments: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'View permissions for ROLE_USER' })
+      await canvas.findByRole('button', { name: 'Manage permissions for ROLE_USER' })
     );
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
     await expect(await dialog.findByText('VIEW_DASHBOARD')).toBeVisible();
@@ -122,12 +122,13 @@ export const PermissionConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(
-      await canvas.findByRole('button', { name: 'Grant permission for ROLE_RELEASE_MANAGER' })
+      await canvas.findByRole('button', { name: 'Manage permissions for ROLE_RELEASE_MANAGER' })
     );
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
-    await expect(
-      await dialog.findByRole('option', { name: /Admin safe — eligible/ })
-    ).toBeEnabled();
+    const available = within(dialog.getByRole('region', { name: 'Available permissions' }));
+    await userEvent.click(await available.findByRole('button', { name: 'Add VIEW_DASHBOARD' }));
+    await expect(dialog.getByRole('button', { name: 'Cancel change' })).toHaveFocus();
+    await expect(dialog.getByRole('button', { name: 'Confirm add' })).toBeEnabled();
   }
 };
 export const NarrowPermissionConfirmation: Story = {
@@ -135,7 +136,7 @@ export const NarrowPermissionConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const trigger = await canvas.findByRole('button', {
-      name: 'Grant permission for ROLE_RELEASE_MANAGER'
+      name: 'Manage permissions for ROLE_RELEASE_MANAGER'
     });
     const region = canvas.getByRole('region', { name: 'Role catalog' });
     await expect(region.clientWidth).toBeLessThanOrEqual(
@@ -144,8 +145,12 @@ export const NarrowPermissionConfirmation: Story = {
     await userEvent.click(trigger);
     const body = within(canvasElement.ownerDocument.body);
     const dialog = within(await body.findByRole('dialog'));
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await expect(await dialog.findByRole('option', { name: /Super Admin only/ })).toBeDisabled();
+    await expect(dialog.getByRole('button', { name: 'Close' })).toHaveFocus();
+    const available = within(dialog.getByRole('region', { name: 'Available permissions' }));
+    await expect(await available.findByText(/Super Admin only/)).toBeVisible();
+    await expect(
+      available.queryByRole('button', { name: 'Add MANAGE_ROLE_PERMISSIONS' })
+    ).not.toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await expect(body.queryByRole('dialog')).not.toBeInTheDocument();
     await expect(trigger).toHaveFocus();

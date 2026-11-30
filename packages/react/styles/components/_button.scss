@@ -19,6 +19,13 @@
   transition: background-color var(--ui-motion) ease;
 }
 
+.catalog-button-elevated {
+  --bs-btn-color: var(--ui-action);
+  --bs-btn-bg: var(--ui-surface);
+  border-style: double;
+  font-weight: 700;
+}
+
 .application-recovery-link {
   --bs-btn-color: var(--ui-action);
   --bs-btn-border-color: var(--ui-action);

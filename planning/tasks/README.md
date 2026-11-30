@@ -636,7 +636,7 @@
 | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | done | — |
 | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | done | — |
 | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | done | — |
-| [TASK-00634](00634-TASK.md) | Read refresh session state from one database snapshot | ready-for-agent | [TICKET-00151](../tickets/00151-TICKET.md) |
+| [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | done | — |
 | [TASK-00635](00635-TASK.md) | Prevent login and refresh from starting after the browser deadline | ready-for-agent | [TICKET-00151](../tickets/00151-TICKET.md) |
 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | ready-for-agent | [TICKET-00152](../tickets/00152-TICKET.md) |
 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | ready-for-agent | [TICKET-00153](../tickets/00153-TICKET.md) |
@@ -654,4 +654,5 @@
 | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | ready-for-agent | — |
 | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | ready-for-agent | — |
 | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | ready-for-agent | — |
+| [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | ready-for-agent | [TICKET-00151](../tickets/00151-TICKET.md) |
 <!-- /planning:records -->

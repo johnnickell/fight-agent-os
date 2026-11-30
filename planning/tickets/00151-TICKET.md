@@ -35,8 +35,8 @@ Use controlled timing to show the adapter returns coherent state when a concurre
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00634](../tasks/00634-TASK.md) | Read refresh session state from one database snapshot | ready-for-agent |
 | [TASK-00635](../tasks/00635-TASK.md) | Prevent login and refresh from starting after the browser deadline | ready-for-agent |
+| [TASK-00652](../tasks/00652-TASK.md) | Read refresh session state from one database snapshot | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

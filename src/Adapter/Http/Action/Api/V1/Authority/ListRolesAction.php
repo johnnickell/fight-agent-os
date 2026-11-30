@@ -46,14 +46,19 @@ final readonly class ListRolesAction
         description: <<<'TEXT'
             Requires current protected READ_ROLES. No grant membership or mutations.
             Offset pages are deterministic for a committed state, not a cross-request snapshot.
-            Defaults to ascending creation time; ties use ascending ID. No search or filters.
+            Supports ordering by name before pagination. Defaults to ascending creation time.
+            Ties use ascending ID. No search or filters.
             Responses are no-store.
             TEXT,
         security: [['AccessBearer' => []]],
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/CatalogPage'),
             new OA\Parameter(ref: '#/components/parameters/CatalogPerPage'),
-            new OA\Parameter(ref: '#/components/parameters/CatalogSort'),
+            new OA\Parameter(
+                name: 'sort',
+                in: 'query',
+                schema: new OA\Schema(type: 'string', enum: ['ID', 'Created', 'Name'], default: 'Created')
+            ),
             new OA\Parameter(ref: '#/components/parameters/CatalogOrder')
         ],
         responses: [
@@ -72,7 +77,7 @@ final readonly class ListRolesAction
     #[Validation(rules: [
         ['field' => 'page', 'label' => 'Page', 'rules' => 'digits|min_number[1]|max_number[1000]'],
         ['field' => 'per_page', 'label' => 'Per page', 'rules' => 'digits|min_number[1]|max_number[100]'],
-        ['field' => 'sort', 'label' => 'Sort', 'rules' => 'in_list[ID,Created]'],
+        ['field' => 'sort', 'label' => 'Sort', 'rules' => 'in_list[ID,Created,Name]'],
         ['field' => 'order', 'label' => 'Order', 'rules' => 'in_list[asc,desc]']
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface

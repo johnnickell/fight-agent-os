@@ -31,7 +31,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00634](00634-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
+| 1 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
 | 2 | [TASK-00635](00635-TASK.md) | Prevent login and refresh from starting after the browser deadline | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
 | 3 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | [TICKET-00152 — Prevent overlapping invitation changes during recovery](../tickets/00152-TICKET.md) | ready-for-agent | — | — |
 | 4 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | [TICKET-00153 — Reject broken reset links before sending mail](../tickets/00153-TICKET.md) | ready-for-agent | — | — |
@@ -718,4 +718,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | — (standalone bug) | done | — | [PR #328](https://github.com/johnnickell/fight-agent-os/pull/328) |
 | — | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | — (standalone bug) | done | — | [PR #333](https://github.com/johnnickell/fight-agent-os/pull/333) |
 | — | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | — (standalone bug) | done | — | [PR #332](https://github.com/johnnickell/fight-agent-os/pull/332) |
+| — | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | — (standalone bug) | done | — | [PR #342](https://github.com/johnnickell/fight-agent-os/pull/342) |
 <!-- /planning:board -->

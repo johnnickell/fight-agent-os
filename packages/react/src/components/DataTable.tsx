@@ -3,6 +3,7 @@ import Table from 'react-bootstrap/Table';
 
 import { Button } from './Button.js';
 import { ContentState } from './ContentState.js';
+import { PresentationIcon } from './PresentationIcon.js';
 import { maximumTablePage, normalizeTableQuery, tableQueryKey } from './tableQuery.js';
 
 import type { TableFilters, TablePolicy, TableQuery } from './tableQuery.js';
@@ -217,19 +218,51 @@ export function DataTable<Row, Sort extends string, Filters extends TableFilters
 
 export function TablePagination({ label = 'Result pages' }: { label?: string }) {
   const { page, pages, pageTo } = useControls();
+  const last = Math.min(pages, maximumTablePage);
+  const nav = useRef<HTMLElement>(null);
+  const requestedFocus = useRef<number>(null);
+  const jumpTo = (target: number) => {
+    if (target === page) return;
+    requestedFocus.current = nav.current?.contains(document.activeElement) ? target : null;
+    pageTo(target);
+  };
+  useLayoutEffect(() => {
+    if (last === 0 || requestedFocus.current === null) return;
+    if (requestedFocus.current === page && document.activeElement === document.body) {
+      nav.current?.querySelector<HTMLButtonElement>('[aria-current="page"]')?.focus();
+    }
+    requestedFocus.current = null;
+  }, [last, page]);
+  const start = Math.max(1, Math.min(page - 2, last - 4));
+  const numbers = Array.from({ length: Math.min(5, last) }, (_, index) => start + index);
+  const jump = (icon: 'first' | 'previous' | 'next' | 'last', name: string, target: number) => (
+    <Button
+      className="table-page-button"
+      aria-label={name}
+      title={name}
+      disabled={last === 0 || target < 1 || target > last || target === page}
+      onClick={() => jumpTo(target)}
+    >
+      <PresentationIcon name={icon} />
+    </Button>
+  );
   return (
-    <nav aria-label={label} className="d-flex flex-wrap gap-2 my-2">
-      <Button disabled={pages === 0 || page === 1} onClick={() => pageTo(page - 1)}>
-        Previous page
-      </Button>
-      <Button disabled={page >= Math.min(pages, maximumTablePage)} onClick={() => pageTo(page + 1)}>
-        Next page
-      </Button>
-      {page > 1 && (
-        <Button disabled={pages === 0} onClick={() => pageTo(1)}>
-          First page
+    <nav ref={nav} aria-label={label} className="table-pagination">
+      {jump('first', 'First page', 1)}
+      {jump('previous', 'Previous page', page - 1)}
+      {numbers.map((number) => (
+        <Button
+          key={number}
+          className="table-page-button"
+          aria-label={`Page ${number}`}
+          aria-current={number === page ? 'page' : undefined}
+          onClick={() => jumpTo(number)}
+        >
+          {number}
         </Button>
-      )}
+      ))}
+      {jump('next', 'Next page', page + 1)}
+      {jump('last', 'Last page', last)}
     </nav>
   );
 }

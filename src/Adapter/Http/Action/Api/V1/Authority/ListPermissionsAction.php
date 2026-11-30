@@ -88,15 +88,11 @@ final readonly class ListPermissionsAction
             CatalogInput::authentication($request)->getUserId(),
             PermissionName::fromString('READ_PERMISSIONS')
         );
-        $ordering = match ($input['sort'] ?? null) {
-            'Name' => ['name' => $input['order'] ?? 'asc'],
-            default => CatalogInput::orderings($input['sort'] ?? null, $input['order'] ?? null),
-        };
         /** @var ResultSet<PermissionView> $page */
         $page = $this->queryBus->fetch(new ListPermissions(Pagination::strict(
             (int) ($input['page'] ?? '1'),
             (int) ($input['per_page'] ?? '25'),
-            $ordering
+            CatalogInput::orderings($input['sort'] ?? null, $input['order'] ?? null)
         )));
 
         return $this->responder->respond($page);
