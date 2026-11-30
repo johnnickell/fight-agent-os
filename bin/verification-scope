@@ -20,6 +20,13 @@ if [ -n "$git_context" ] && sh -c "$probe" verification-scope "$root" >/dev/null
     exec php -n scripts/verification_scope.php "$@"
 fi
 
+# Clear the container's own Git overrides before either probing or running the selector.
+container_command='
+    git_context=$(git rev-parse --local-env-vars) && [ -n "$git_context" ] || exit 1
+    unset $git_context
+    exec "$@"
+'
+
 # A Compose label alone does not prove the checkout mounted at /app.
 if containers=$(docker ps --no-trunc --filter status=running \
     --filter label=com.docker.compose.service=web \
@@ -29,8 +36,10 @@ if containers=$(docker ps --no-trunc --filter status=running \
             continue
         fi
         if [ "$mount" = "$root" ] &&
-            docker exec --workdir /app "$container" sh -c "$probe" verification-scope /app >/dev/null 2>&1; then
-            exec docker exec --workdir /app "$container" php -n scripts/verification_scope.php "$@"
+            docker exec --workdir /app "$container" sh -c "$container_command" verification-scope \
+                sh -c "$probe" verification-scope /app >/dev/null 2>&1; then
+            exec docker exec --workdir /app "$container" sh -c "$container_command" verification-scope \
+                php -n scripts/verification_scope.php "$@"
         fi
     done
 fi
