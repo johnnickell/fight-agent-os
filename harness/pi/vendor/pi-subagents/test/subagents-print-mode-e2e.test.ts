@@ -28,8 +28,8 @@ import {
   runPrintMode,
 } from "./helpers/print-mode-runner.js";
 
-// Real pi-mono (loader + dynamic extension import + two live sessions) — a cold
-// run under full-suite CPU contention can exceed vitest's 5s default.
+// Real pi-mono parent and child sessions; keep the existing test guard.
+// Cold file admission is checked separately by the native Node test.
 vi.setConfig({ testTimeout: 30_000 });
 
 const LIVE = /^(1|true|yes)$/i.test(process.env.PI_E2E_LIVE ?? "");
@@ -81,9 +81,8 @@ describe.skipIf(LIVE)("subagents print-mode e2e (scripted faux, real pi-mono)", 
     expect(invocation?.thinking).not.toBe("");
   });
 
-  it("loads the file entrypoint and routes a FOREGROUND child's real output back to the parent", async () => {
+  it("routes a FOREGROUND child's real output back to the parent", async () => {
     run = await runPrintMode({
-      loadFromFile: true,
       prompt: "Delegate the greeting to a subagent.",
       respond: routeBySession({
         parentInitial: agentCall({

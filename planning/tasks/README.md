@@ -621,7 +621,7 @@
 | [TASK-00616](00616-TASK.md) | Port the Harness session-file birth helper to PHP | done | [TICKET-00148](../tickets/00148-TICKET.md) |
 | [TASK-00617](00617-TASK.md) | Port the Build stage launcher and monitor to PHP | done | [TICKET-00148](../tickets/00148-TICKET.md) |
 | [TASK-00618](00618-TASK.md) | Report which verification passes a change affects | done | [TICKET-00149](../tickets/00149-TICKET.md) |
-| [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | ready-for-agent | [TICKET-00149](../tickets/00149-TICKET.md) |
+| [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | ready-for-agent | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | ready-for-agent | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
@@ -655,4 +655,5 @@
 | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | ready-for-agent | — |
 | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | ready-for-agent | — |
 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | ready-for-agent | [TICKET-00151](../tickets/00151-TICKET.md) |
+| [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | done | — |
 <!-- /planning:records -->

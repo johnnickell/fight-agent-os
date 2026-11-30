@@ -3,33 +3,16 @@
 declare(strict_types=1);
 
 use Symfony\Component\Process\Process;
+use Tooling\Build\PhpSourceInventory;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require __DIR__.'/PhpSourceInventory.php';
 
 $root = dirname(__DIR__);
-$paths = [
-    'bootstrap', 'config', 'database/migrations', 'public', 'scripts', 'src', 'tests',
-    'cli-config.php', 'deptrac.php', 'migrations.php', 'rector.php'
-];
-$files = [];
-foreach ($paths as $path) {
-    $target = $root.'/'.$path;
-    if (is_file($target)) {
-        $files[] = $target;
-        continue;
-    }
-
-    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($target, FilesystemIterator::SKIP_DOTS));
-    foreach ($iterator as $entry) {
-        if ($entry->isFile() && $entry->getExtension() === 'php') {
-            $files[] = $entry->getPathname();
-        }
-    }
-}
-
-sort($files);
+$files = PhpSourceInventory::paths($root, syntaxOnly: true);
 $failures = 0;
-foreach ($files as $file) {
+foreach ($files as $relative) {
+    $file = $root.'/'.$relative;
     $process = new Process([PHP_BINARY, '-l', $file], $root);
     $process->run();
     if (!$process->isSuccessful()) {
@@ -38,7 +21,6 @@ foreach ($files as $file) {
         continue;
     }
 
-    $relative = substr($file, strlen($root) + 1);
     $prefix = str_starts_with($relative, 'src/') ? 'App' : (str_starts_with($relative, 'tests/') ? 'Tests' : null);
     if ($prefix === null || $relative === 'tests/bootstrap.php') {
         continue;

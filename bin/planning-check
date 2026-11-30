@@ -11,20 +11,29 @@ case "$#:${1:-}" in
         echo 'Only --write changes planning files.'
         exit 0 ;;
     # --ready is the archive tool's preflight, before it moves records.
-    0:|1:--write|1:--ready) ;;
+    0:|1:--write|1:--ready|1:--identity) ;;
     *) echo 'Usage: ./bin/planning-check [--setup | --write]' >&2; exit 2 ;;
 esac
 
 # Match the validator's use of PHP 8.4 array helpers and Git subprocesses under -n.
 probe='exit(PHP_SAPI === "cli" && function_exists("array_any") && function_exists("proc_open") && function_exists("proc_close") ? 0 : 1);'
+identity='
+$digest = hash_file("sha256", PHP_BINARY);
+if ($digest === false) { exit(1); }
+echo PHP_VERSION, " ", PHP_BINARY, " ", $digest, PHP_EOL;
+'
 mode=${1:-}
 case "$mode" in
+    --identity) set -- -n -r "$identity" ;;
     --write) set -- -n scripts/planning_portfolio.php --write ;;
     --ready) set -- -n scripts/planning_portfolio.php --help ;;
     *) set -- -n scripts/planning_portfolio.php ;;
 esac
 
 if php -n -r "$probe" >/dev/null 2>&1; then
+    if [ "$mode" = --identity ]; then
+        printf 'host '
+    fi
     exec php "$@"
 fi
 
@@ -41,23 +50,30 @@ if containers=$(docker ps --no-trunc --filter status=running \
         service_user=
         case "$mode:$mount" in
             --ready:"$root:true"|--write:"$root:true") service_user="$(id -u):$(id -g)" ;;
-            :"$root:true"|:"$root:false") ;;
+            :"$root:true"|:"$root:false"|--identity:"$root:true"|--identity:"$root:false") ;;
             *) continue ;;
         esac
         if docker exec ${service_user:+--user="$service_user"} --workdir /app "$container" php -n -r "$probe" >/dev/null 2>&1; then
+            if [ "$mode" = --identity ]; then
+                printf 'container %s ' "$container"
+            fi
             exec docker exec ${service_user:+--user="$service_user"} --workdir /app "$container" php "$@"
         fi
     done
 fi
 
-if ! docker image inspect "$image" >/dev/null; then
+if ! image_id=$(docker image inspect --format '{{.Id}}' "$image") || [ -z "$image_id" ]; then
     echo 'Planning tooling image unavailable; run ./bin/planning-check --setup first.' >&2
     exit 1
+fi
+if [ "$mode" = --identity ]; then
+    printf 'image %s\n' "$image_id"
+    exit 0
 fi
 
 common=$(git rev-parse --path-format=absolute --git-common-dir)
 # Use one checkout mount. Nested planning mounts can leave a deny-delete ACL on macOS.
-set -- --mount "type=bind,source=$root,target=$root" "$image" -c '
+set -- --mount "type=bind,source=$root,target=$root" "$image_id" -c '
     probe=$1
     shift
     if ! php -n -r "$probe"; then

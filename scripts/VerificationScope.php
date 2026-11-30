@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use Tooling\Build\PhpSourceInventory;
+use Tooling\Planning\PlanningPortfolio;
+
 /**
  * Reads Git metadata without fetching objects, refreshing the index on disk, or using replace refs
  *
@@ -42,11 +45,14 @@ function scopeRecords(?string $output): ?array
 }
 
 /**
- * Maps owned inputs to verification passes and the cross-stack browser smoke lane
+ * Maps paths to pass owners, with cross-stack smoke selecting its owning Frontend pass
+ *
+ * @param string $path Repository-relative file path
+ * @param boolean $forSelection False for fingerprints: PHP application input belongs to smoke, not client checks
  *
  * @return list<string>
  */
-function scopeOwners(string $path): array
+function scopeOwners(string $path, bool $forSelection = true): array
 {
     if (str_starts_with($path, 'planning/') && str_ends_with($path, '.md')) {
         return ['planning'];
@@ -54,7 +60,7 @@ function scopeOwners(string $path): array
 
     $frontend = ['frontend'];
     $smoke = ['frontend', 'browser_smoke'];
-    $app = ['php', ...$smoke];
+    $app = $forSelection ? ['php', ...$smoke] : ['php', 'browser_smoke'];
     $shared = ['php', ...$smoke, 'pi_harness', 'planning'];
     // Put narrower tooling/config paths before their owning source directories.
     $rules = [
@@ -79,9 +85,12 @@ function scopeOwners(string $path): array
             'scripts/planning_portfolio.php', 'scripts/archive_planning.py', 'etc/docker/planning/*']],
         [$shared, ['AGENTS.md', '.gitattributes', '.gitignore', '.dockerignore', '.editorconfig',
             'compose.yaml', 'etc/docker/cli/*', 'bin/build', 'bin/runtime', 'scripts/runtime.py',
-            'scripts/resource_lifecycle/*', 'bin/verification-scope', 'scripts/verification_scope.php',
-            'scripts/VerificationScope.php', 'scripts/build.php', 'scripts/BuildCache.php',
-            'scripts/VerificationWorkspace.php', '.github/workflows/build.yml', 'docs/engineering/BUILD.md']]
+            'scripts/Runtime/*', 'scripts/runtime.php', 'scripts/runtime-php', 'scripts/resource_lifecycle/*',
+            'bin/verify', 'scripts/local_verification.php', 'scripts/LocalVerification.php',
+            'bin/verification-scope', 'scripts/verification_scope.php', 'scripts/VerificationScope.php',
+            'scripts/PhpSourceInventory.php',
+            'scripts/build.php', 'scripts/BuildCache.php', 'scripts/VerificationWorkspace.php',
+            '.github/workflows/build.yml', 'docs/engineering/BUILD.md', 'docs/engineering/EXECUTION.md']]
     ];
     // PHP syntax and style scan scripts/ recursively, even for tools owned by another pass.
     $checkedByPhp = str_starts_with($path, 'scripts/') && str_ends_with($path, '.php');
@@ -122,7 +131,22 @@ function scopeCommittedPaths(string $base, string $head): ?array
 }
 
 /**
- * Reads visible staged, unstaged, and non-ignored untracked paths and whether each may no longer be a file
+ * Reads ignored inputs inside the mounted client and Harness source trees, not dependency or build output trees
+ *
+ * @return list<string>|null
+ */
+function scopeIgnoredClientAndHarnessPaths(): ?array
+{
+    return scopeRecords(scopeGit(['ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--',
+        'client', 'packages/react', 'harness/pi', ':(exclude)client/node_modules/**', ':(exclude)client/dist/**',
+        ':(exclude)packages/react/dist/**', ':(exclude)harness/pi/node_modules/**',
+        ':(exclude)harness/pi/vendor/pi-subagents/node_modules/**',
+        ':(exclude)harness/pi/vendor/pi-subagents/dist/**',
+        ':(exclude)harness/pi/vendor/pi-subagents/build/**']));
+}
+
+/**
+ * Reads local changed paths, including ignored owner inputs, and whether each may no longer be a file
  *
  * @return array<array-key, boolean>|null
  */
@@ -157,7 +181,43 @@ function scopeWorkingPaths(): ?array
         $paths[$path] = ($paths[$path] ?? false) || strpbrk($code, 'DT') !== false;
     }
 
+    $visible = scopeRecords(scopeGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
+    $ignored = scopeIgnoredClientAndHarnessPaths();
+    $root = getcwd();
+    if ($visible === null || $ignored === null || $root === false) {
+        return null;
+    }
+    try {
+        // An ignored source file has no Git baseline, so it cannot be reported unaffected.
+        $ownerPaths = [...PhpSourceInventory::paths($root), ...(new PlanningPortfolio($root))->markdownPaths()];
+        foreach ([...$ignored, ...array_diff($ownerPaths, $visible)] as $path) {
+            $paths[$path] = $paths[$path] ?? false;
+        }
+    } catch (RuntimeException | UnexpectedValueException) {
+        return null;
+    }
+
     return $paths;
+}
+
+/**
+ * Selects Planning when Git cannot show a missing local link destination
+ */
+function scopePlanningLinkReason(): ?string
+{
+    $root = getcwd();
+    if ($root === false) {
+        return 'Could not verify Planning link destinations.';
+    }
+    try {
+        // The runner checks scope again after execution; read live filesystem state each time.
+        clearstatcache(true);
+        $links = (new PlanningPortfolio($root))->markdownLinkState();
+    } catch (RuntimeException) {
+        return 'Could not verify Planning link destinations.';
+    }
+
+    return in_array(false, $links, true) ? 'A local Planning Markdown link destination is missing.' : null;
 }
 
 /**
@@ -210,7 +270,7 @@ function scopeReport(string $baseRef, ?string $headRef): array
             $committed = scopeCommittedPaths($comparisonBase, $head);
             $working = $headRef === null ? scopeWorkingPaths() : [];
             if ($committed === null || $working === null) {
-                $fallback = 'Git could not establish the complete changed-path list.';
+                $fallback = 'Could not establish the complete changed-path list from Git and local source.';
             } else {
                 $paths = $committed;
                 foreach ($working as $path => $mayDisappear) {
@@ -238,12 +298,15 @@ function scopeReport(string $baseRef, ?string $headRef): array
         }
     }
 
+    $checkPlanningLinks = $headRef === null && $fallback === null && !isset($matched['planning']);
+    $planningLinkReason = $checkPlanningLinks ? scopePlanningLinkReason() : null;
     $decisions = [];
     foreach (['php', 'frontend', 'pi_harness', 'planning', 'browser_smoke'] as $pass) {
         $inputs = $matched[$pass] ?? [];
+        $reason = $fallback ?? ($pass === 'planning' ? $planningLinkReason : null);
         $decisions[$pass] = [
-            'selected' => $fallback !== null || $inputs !== [],
-            'reason'   => $fallback ?? ($inputs === [] ? 'No owned input changed.' : sprintf(
+            'selected' => $reason !== null || $inputs !== [],
+            'reason'   => $reason ?? ($inputs === [] ? 'No owned input changed.' : sprintf(
                 '%d matching path(s); first: %s',
                 count($inputs),
                 $inputs[0]

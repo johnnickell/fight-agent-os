@@ -10,9 +10,10 @@ if [ -n "$git_context" ]; then
     unset $git_context
 fi
 
+# PhpSourceInventory uses typed class constants (PHP 8.3).
 # Probe tools and checkout metadata, not the requested refs: missing history is a selector result.
 probe='
-    php -n -r '\''exit(PHP_VERSION_ID >= 80000 && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") && function_exists("fnmatch") ? 0 : 1);'\'' &&
+    php -n -r '\''exit(PHP_VERSION_ID >= 80300 && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") && function_exists("fnmatch") ? 0 : 1);'\'' &&
     top=$(git --no-optional-locks --no-replace-objects rev-parse --path-format=absolute --show-toplevel) &&
     [ "$top" = "$1" ]
 '

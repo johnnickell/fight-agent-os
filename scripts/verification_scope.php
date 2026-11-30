@@ -16,6 +16,8 @@ if (
     exit(2);
 }
 
+require __DIR__.'/PhpSourceInventory.php';
+require __DIR__.'/PlanningPortfolio.php';
 require __DIR__.'/VerificationScope.php';
 
 echo json_encode(

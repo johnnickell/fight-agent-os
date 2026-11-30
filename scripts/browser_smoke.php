@@ -2,17 +2,25 @@
 
 declare(strict_types=1);
 
+use Fight\Runtime\Native;
 use Symfony\Component\Process\Process;
+use Tooling\Build\BrowserSmokeReport;
 
 require dirname(__DIR__).'/vendor/autoload.php';
+require_once __DIR__.'/Runtime/Native.php';
+require_once __DIR__.'/browser_smoke_report.php';
 
 $root = dirname(__DIR__);
 $selected = $argv[1] ?? 'all';
-$scenarios = ['fragment', 'reload', 'tabs', 'revocation', 'theme'];
-if (count($argv ?? []) > 2 || ($selected !== 'all' && !in_array($selected, $scenarios, true))) {
+$scenarios = BrowserSmokeReport::SCENARIOS;
+$arguments = count($argv ?? []);
+$boundRun = $arguments === 4 && $selected === 'all' && $argv[2] === '--run-id'
+    && BrowserSmokeReport::validRunId($argv[3]);
+if (($arguments > 2 && !$boundRun) || ($selected !== 'all' && !in_array($selected, $scenarios, true))) {
     fwrite(STDERR, "Usage: php scripts/browser_smoke.php [all|fragment|reload|tabs|revocation|theme]\n");
     exit(2);
 }
+$runId = $boundRun ? $argv[3] : bin2hex(random_bytes(16));
 // Share backend coverage's lock: no overlapping guarded schema reset.
 $reports = $root.'/.runs/build/reports/backend';
 if (!is_dir($reports)) {
@@ -209,7 +217,10 @@ try {
             throw new RuntimeException('The isolated FastCGI supplier exited.');
         }
         $pattern = '/Browser smoke PASS: ([a-z]+); ([0-9]+) assertions; ([0-9.]+)s; Chromium ([0-9.]+)/';
-        if (!$runner->isSuccessful() || preg_match($pattern, $runner->getOutput(), $match) !== 1) {
+        if (
+            !$runner->isSuccessful() || preg_match($pattern, $runner->getOutput(), $match) !== 1
+            || $match[1] !== $scenario || (int) $match[2] < 1
+        ) {
             throw new RuntimeException('Critical browser smoke failed.');
         }
         $results[] = [
@@ -261,16 +272,18 @@ try {
         fwrite(STDERR, "Browser phase changed source/index/status; no automatic restoration.\n");
         $exit = 1;
     }
-    $report = $root.'/.runs/build/reports/browser-smoke';
-    if (!is_dir($report)) {
-        mkdir($report, 0755, true);
+    $scratchRemoved = !file_exists($run);
+    if (!$scratchRemoved) {
+        fwrite(STDERR, "Browser scratch cleanup incomplete.\n");
+        $exit = 1;
     }
-    file_put_contents($report.'/summary.json', json_encode([
+    $report = [
+        'run_id'           => $runId,
         'exit'             => $exit,
         'scenarios'        => $results,
         'source_unchanged' => $unchanged,
         'seconds'          => round(microtime(true) - $started, 3),
-        'scratch_removed'  => !file_exists($run),
+        'scratch_removed'  => $scratchRemoved,
         'mailbox_empty'    => $mailClean,
         'schema_reset'     => $schemaClean,
         'topology'         => $envelope['topology'],
@@ -278,9 +291,19 @@ try {
         'gateway_sha256'   => $envelope['gateway_sha256'],
         'ca_sha256'        => $envelope['ca_sha256'],
         'limits'           => 'Chromium/Linux; host mapping, not workstation DNS or production enrollment'
-    ], JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)."\n");
-    flock($lock, LOCK_UN);
-    fclose($lock);
+    ];
+    try {
+        Native::writePrivate(
+            $root.'/.runs/build/reports/browser-smoke/summary.json',
+            json_encode($report, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)."\n"
+        );
+    } catch (Throwable) {
+        fwrite(STDERR, "Cannot publish the browser smoke report.\n");
+        $exit = 1;
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
 }
 fwrite(STDOUT, sprintf("Critical browser smoke: exit %d, %.2fs\n", $exit, microtime(true) - $started));
 exit($exit);
