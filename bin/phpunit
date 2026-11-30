@@ -40,6 +40,8 @@ runtime_ready() {
             php "$composer" --no-cache --no-plugins --no-scripts --no-interaction check-platform-reqs --format=json)
         # A shell launcher passed to PHP can print its source and still exit zero.
         case "$requirements" in "["*"]") ;; *) exit 1 ;; esac
+        # Composer cannot check native Argon2id; reuse the password adapter check.
+        php -r "require \"vendor/autoload.php\"; new \App\Adapter\Security\Password\Argon2idPasswords();"
         php vendor/bin/phpunit --version
     ' </dev/null >/dev/null 2>&1
 }
