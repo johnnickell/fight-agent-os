@@ -10,7 +10,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 /**
  * Class ConsoleUserOutput
  *
- * Renders only safe inspected state and bounded corrective guidance
+ * Renders safe inspected state and bounded corrective guidance
  */
 final class ConsoleUserOutput
 {
