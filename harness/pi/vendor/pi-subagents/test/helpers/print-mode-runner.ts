@@ -16,8 +16,8 @@
  * It is the pi-subagents analogue of pi-chonky-step's `src/agent.ts` headless
  * runner: same shape (DefaultResourceLoader → createAgentSession → prompt loop).
  * Faux behavioral runs supply the source factory through the SDK's inline API;
- * the explicit file-loading smoke and live runs load the file entrypoint. This
- * avoids repeating jiti's source resolution for every isolated behavioral cwd.
+ * live runs load the file entrypoint. The native file-admission check exercises
+ * the SDK's file loader separately from the scripted turn.
  * It crucially replicates pi-chonky-step's SUBAGENT HOLD CONDITION — the
  * `dequeueFollowUpMessages` monkey-patch that blocks the parent agent loop until
  * background subagents complete (via the `Symbol.for("pi-subagents:manager")`
@@ -137,8 +137,6 @@ export interface RunPrintModeOptions {
   timeoutMs?: number;
   /** Abort the parent (and forwarded children) externally. */
   signal?: AbortSignal;
-  /** Exercise file loading explicitly; live runs always use the file entrypoint. */
-  loadFromFile?: boolean;
   /** Additional extension paths loaded only for this test run. */
   extensionPaths?: string[];
   /** Called once after the real parent session is created and extensions are bound. */
@@ -351,12 +349,11 @@ export async function runPrintMode(options: RunPrintModeOptions): Promise<PrintM
   const loader = new DefaultResourceLoader({
     cwd,
     agentDir,
-    // Behavioral faux runs need fresh extension state, not a second transpiler's
-    // module graph on every fresh cwd. Keep real discovery and additional file
-    // extensions; the file-loading smoke and live runs exercise the entrypoint.
-    extensionFactories: live || options.loadFromFile ? [] : [subagentsExtension],
+    // Keep real discovery and additional file extensions in faux runs without
+    // repeating the file loader's transpilation inside the scripted turn test.
+    extensionFactories: live ? [] : [subagentsExtension],
     additionalExtensionPaths: [
-      ...(live || options.loadFromFile ? [EXTENSION_PATH] : []),
+      ...(live ? [EXTENSION_PATH] : []),
       ...(options.extensionPaths ?? []),
     ],
     systemPromptOverride: () => options.systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
