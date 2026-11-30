@@ -15,7 +15,9 @@ from the repository. Use full commit IDs or fully qualified refs. There is no de
 The JSON names the requested `base_ref`, resolved `base_tip` and `candidate` commits, the actual
 `comparison_base` (their unique Git merge base), and the `scope` (`working_tree` or `commit`). Without
 `--head`, the selector takes the union of the committed path changes and the local staged, unstaged,
-and non-ignored untracked paths. With `--head`, it ignores checkout changes. Both paths of a rename count.
+and non-ignored untracked paths. It also selects checks for actual PHP source inputs that Git ignores:
+those files have no Git baseline. This walks only PHP-owned source roots, not root `vendor/`, `var/`, or
+other runtime/dependency trees. With `--head`, it ignores checkout changes. Both paths of a rename count.
 A deleted `.md` path (including the old path of a rename) or a `.md` path whose file type changes also
 selects Planning: a planning record may link to that file. Content-only edits keep their usual owners.
 
@@ -57,11 +59,23 @@ The runner lists reasons and reports `ran`, `reused`, or `not affected`. `Not af
 and no receipt was claimed. A selected failure exits nonzero; a Frontend failure blocks its smoke. Receipts and
 owning command logs live in `.runs/local-verification/` in that checkout. Inputs include relevant files and
 permissions, locked and installed dependencies, generated inputs, and the prepared tool image or live service
-identity. Planning also checks whether local Markdown link endpoints still exist. Reuse verifies the
+identity. Planning also checks whether local Markdown link endpoints still exist. Frontend test and story
+inputs belong to client checks, not to smoke, even through the local `@fight/react` install link. Reuse verifies the
 successful receipt, its log and required reports and outputs, including the checked bundle and compiled React
 package. A fresh attempt invalidates old success before running and publishes only after success and stable inputs.
 Missing or changed artifacts miss; missing prerequisites fail with no reusable result. Logs retain original
 warnings; do not treat the receipts as independent acceptance or hosted evidence.
+
+For shared smoke, rearm the selected gateway using the existing public CA (`./bin/browser-smoke setup --ca PATH`).
+Verification uses the browser's exact HTTPS name, address and CA from the `web` service. A static smoke-mode
+endpoint must respond from the selected gateway, and the receipt covers the served leaf and the running ingress
+and external listener identities. This check neither prepares nor modifies shared services. The Compose-managed
+independent front door and an identifiable loopback Docker listener on the ingress network are supported;
+other shared supplies, including Herd, cannot issue a selected smoke receipt until their live identity is supported.
+That does not change the standalone browser owner's fixture options.
+
+See the [source-linked verification flow](local-verification/README.md) for how the selector, owners and
+receipts fit together.
 
 Do not run standalone owners or the monolithic build concurrently with selected verification in the same
 checkout; they share report and generated-output paths. Keep the runtime stable while verification runs.
