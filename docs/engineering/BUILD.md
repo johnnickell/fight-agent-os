@@ -70,12 +70,12 @@ This directory is separate from the local application's assets in `var/client/bu
 
 Four jobs report independently: **PHP pass**, **Frontend pass**, **Pi Harness pass**, and **Planning pass**.
 Each checks out GitHub's event commit with full history. A pull request must supply valid base and source SHAs,
-and the checkout must be the event commit with exactly two parents: the base first and the event source second.
-If the first parent differs from the event base, it must descend from it. The job then uses two read-only GitHub
+and the checkout must be the event commit with exactly two parents. The second parent must equal the event source.
+The first parent must equal or descend from the event base. In both cases, the job uses two read-only GitHub
 lookups: the open pull request must confirm the exact event merge, target repository and branch, and source
-repository, branch, and SHA; the named target branch tip must separately equal the first parent. The older base
-SHA from the pull request summary is not used for this check. If the evidence is missing or disagrees, the job
-fails before selection. It never replaces the event checkout.
+repository, branch, and SHA; a separate lookup must confirm that the named target branch tip equals the first
+parent. The pull request summary's base SHA is not used as the branch tip. If evidence is missing or disagrees,
+the job fails before selection. It never replaces the event checkout.
 
 A push to `develop` or `main` uses `before` only when it is an ancestor of the pushed commit. The selector must
 report the exact comparison before a job can log `not affected` and skip its pass setup and checks. Unknown

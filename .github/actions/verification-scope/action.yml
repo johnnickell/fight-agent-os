@@ -53,42 +53,45 @@ runs:
               printf 'The checkout is not a two-parent merge of the event source: %s\n' "${parents:-unavailable}" >&2
               exit 1
             fi
-            if [[ "$merge_base" != "$PR_BASE" ]]; then
-              # GitHub can advance the test merge before it updates the payload base SHA.
-              if ! git --no-replace-objects merge-base --is-ancestor "$PR_BASE" "$merge_base" ||
-                [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ || "$GITHUB_REF" != "refs/pull/$PR_NUMBER/merge" ||
-                   ! "$GITHUB_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ||
-                   "$PR_BASE_REPO" != "$GITHUB_REPOSITORY" || -z "$PR_HEAD_REPO" || -z "$PR_HEAD_REF" ||
-                   -z "$api_token" ]] || ! git check-ref-format "refs/heads/$PR_BASE_REF"; then
-                echo 'Cannot verify a base advance for this pull request event.' >&2
-                exit 1
-              fi
-              github_get() {
-                curl -q --proto '=https' --fail --silent --show-error --max-time 15 \
-                  --header 'Accept: application/vnd.github+json' --config - "$GITHUB_API_URL/$1" \
-                  <<< "header = \"Authorization: Bearer $api_token\""
-              }
-              if ! github_get "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
-                jq -es --argjson number "$PR_NUMBER" --arg merge "$GITHUB_SHA" \
-                  --arg base_repo "$PR_BASE_REPO" --arg base_ref "$PR_BASE_REF" \
-                  --arg head_repo "$PR_HEAD_REPO" --arg head_ref "$PR_HEAD_REF" --arg head "$PR_HEAD" '
-                  length == 1 and (.[0] | .number == $number and .state == "open" and
-                    .merge_commit_sha == $merge and .base.repo.full_name == $base_repo and .base.ref == $base_ref and
-                    .head.repo.full_name == $head_repo and .head.ref == $head_ref and .head.sha == $head)
-                ' >/dev/null; then
-                echo 'The current GitHub pull request does not confirm the event merge, target and source.' >&2
-                exit 1
-              fi
-              branch_path=$(jq -rn --arg ref "$PR_BASE_REF" '$ref | split("/") | map(@uri) | join("/")')
-              if ! github_get "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch_path" |
-                jq -es --arg ref "refs/heads/$PR_BASE_REF" --arg base "$merge_base" '
-                  length == 1 and (.[0] | .ref == $ref and .object.type == "commit" and .object.sha == $base)
-                ' >/dev/null; then
-                echo 'The GitHub target branch tip does not confirm the checked-out merge base.' >&2
-                exit 1
-              fi
-              printf 'Verified the event merge with the advanced target branch tip %s.\n' "$merge_base"
+            # GitHub can advance the test merge before it updates the payload base SHA.
+            if [[ "$merge_base" != "$PR_BASE" ]] &&
+              ! git --no-replace-objects merge-base --is-ancestor "$PR_BASE" "$merge_base"; then
+              echo 'The checked-out merge base does not descend from the event base.' >&2
+              exit 1
             fi
+            # The payload and checkout can agree on the same stale merge.
+            if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ || "$GITHUB_REF" != "refs/pull/$PR_NUMBER/merge" ||
+                  ! "$GITHUB_REPOSITORY" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ||
+                  "$PR_BASE_REPO" != "$GITHUB_REPOSITORY" || -z "$PR_HEAD_REPO" || -z "$PR_HEAD_REF" ||
+                  -z "$api_token" ]] || ! git check-ref-format "refs/heads/$PR_BASE_REF"; then
+              echo 'Cannot verify the current pull request for this event.' >&2
+              exit 1
+            fi
+            github_get() {
+              curl -q --proto '=https' --fail --silent --show-error --max-time 15 \
+                --header 'Accept: application/vnd.github+json' --config - "$GITHUB_API_URL/$1" \
+                <<< "header = \"Authorization: Bearer $api_token\""
+            }
+            if ! github_get "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" |
+              jq -es --argjson number "$PR_NUMBER" --arg merge "$GITHUB_SHA" \
+                --arg base_repo "$PR_BASE_REPO" --arg base_ref "$PR_BASE_REF" \
+                --arg head_repo "$PR_HEAD_REPO" --arg head_ref "$PR_HEAD_REF" --arg head "$PR_HEAD" '
+                length == 1 and (.[0] | .number == $number and .state == "open" and
+                  .merge_commit_sha == $merge and .base.repo.full_name == $base_repo and .base.ref == $base_ref and
+                  .head.repo.full_name == $head_repo and .head.ref == $head_ref and .head.sha == $head)
+              ' >/dev/null; then
+              echo 'The current GitHub pull request does not confirm the event merge, target and source.' >&2
+              exit 1
+            fi
+            branch_path=$(jq -rn --arg ref "$PR_BASE_REF" '$ref | split("/") | map(@uri) | join("/")')
+            if ! github_get "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch_path" |
+              jq -es --arg ref "refs/heads/$PR_BASE_REF" --arg base "$merge_base" '
+                length == 1 and (.[0] | .ref == $ref and .object.type == "commit" and .object.sha == $base)
+              ' >/dev/null; then
+              echo 'The GitHub target branch tip does not confirm the checked-out merge base.' >&2
+              exit 1
+            fi
+            printf 'Verified the event merge with the current target branch tip %s.\n' "$merge_base"
             comparison_base=$merge_base
             ;;
           push)
