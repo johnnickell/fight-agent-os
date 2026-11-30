@@ -34,7 +34,7 @@ Compare empty, partial, and full pages, including a full page with another page 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00646](../tasks/00646-TASK.md) | Load Project pages without a query per row | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -35,7 +35,7 @@ Through the owning build command, show a hit after a Graphify-only change and a 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00645](../tasks/00645-TASK.md) | Reuse application build evidence after a Graphify-only change | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

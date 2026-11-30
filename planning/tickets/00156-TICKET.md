@@ -35,7 +35,8 @@ Interrupt an owned configuration replacement and show safe retry with peer state
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00643](../tasks/00643-TASK.md) | Let local runtime setup retry after an interrupted configuration write | ready-for-agent |
+| [TASK-00644](../tasks/00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

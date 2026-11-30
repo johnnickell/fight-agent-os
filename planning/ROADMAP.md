@@ -490,7 +490,5 @@ the same operation that completes their children.
 
 | TICKET ID | Title | Parent EPIC | Status |
 |---|---|---|---|
-| [TICKET-00156](tickets/00156-TICKET.md) | Make local runtime startup safe to retry | [EPIC-00029](epics/00029-EPIC.md) | ready-for-agent |
-| [TICKET-00157](tickets/00157-TICKET.md) | Keep application build evidence reusable after a graph refresh | [EPIC-00029](epics/00029-EPIC.md) | ready-for-agent |
-| [TICKET-00158](tickets/00158-TICKET.md) | Load Project pages without a query per row | [EPIC-00029](epics/00029-EPIC.md) | ready-for-agent |
+| None | — | — | — |
 <!-- /planning:frontier -->
