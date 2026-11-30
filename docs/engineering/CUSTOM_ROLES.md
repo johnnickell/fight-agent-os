@@ -39,10 +39,10 @@ message correlation. They contain no email, credential, Role name or serialized 
 `role.custom_*` rows remain in place with their original action and context; include both action families when
 reading across the cutover. Only new typed records can be hydrated as package `AuditEvidence`. Publication failure or a lost response can occur after a durable commit;
 a 500 is not proof of rollback. Reconcile current state under current authorization, never blindly replay. There is
-no outbox or guaranteed replay. `CustomRoleService` refetches authority after every attempted network mutation,
-including conflict/uncertainty, and preserves the caller's displayed token without retry. Its name-only create validates
-the returned generated UUID and expects no other data. Rename reads current Role state after dispatch, not an
-immutable record of the mutation.
+no outbox or guaranteed replay. For create, rename and remove, `CustomRoleService` refreshes authority after
+an attempted write, even on conflict or uncertainty, if the authentication context is still current. It preserves
+the displayed revision without retry. Name-only create validates the returned UUID and expects no other data.
+Rename reads current Role state after dispatch, not an immutable record of the mutation.
 A lost creation response may leave a Role whose ID the caller has not received; reconcile the authorized catalog instead
 of retrying creation.
 
@@ -72,13 +72,35 @@ requires its own read permission. The shared table sends ID or creation ordering
 pagination. Free-text search and catalog filters are not supported by these APIs. Browser history stores
 only table options, not form values or authority.
 
-Roles offers create, rename and remove separately under the matching permissions. Grant and revoke require
-both delegation and permission catalog access so the operator can choose a current eligible target. Managed
-roles are read-only. The picker excludes protected, unmanaged and unknown-tier permissions from selection.
-The APIs do not return existing associations, so the picker confirms the requested operation without
-claiming that a permission is presently assigned. A success message confirms the request, not that a new
-audit event exists. A conflict or lost response does not cause replay. The browser refreshes current authority
-and refetches the selected authorized catalog rather than changing rows optimistically.
+Roles offers create, rename and remove separately under the matching permissions. The permission panel reads
+current assignments from the dedicated membership endpoint. Managed roles are read-only. Editing a custom role
+requires both read permissions and delegation authority, and only managed `ADMIN_SAFE` permissions are selectable.
+If membership cannot be verified, neither operation is available. If only the Available catalog fails or is
+incomplete, additions are unavailable, but the operator can still select and stage known eligible removals.
+
+Stage changes with the transfer controls, then confirm them with **Apply changes**. Closing the panel before
+Apply discards the draft without a write. The batch is not atomic: the browser checks current authority before
+each write, and the server admits and commits each request separately. Execution stops at the first denial,
+unconfirmed response or loss of current authority. A confirmation means the request succeeded, not that a new
+audit event exists. After attempted writes, the browser refreshes authority and rereads membership when access
+still permits it. It reports partial results without assuming rollback or replaying writes.
+
+### Staged permission changes
+
+![Staged Apply, per-write admission, stop and membership reread](authority-catalogs/role-permission-apply.png)
+
+Existing Agent OS supplier flow at `b3e97a8fac09db52aa1806b51827c18895104004` (full source commit).
+[Editable Python](authority-catalogs/role-permission-apply.py) · [Historical single-write view](authority-catalogs/README.md)
+
+| Step | Source and meaning |
+|---|---|
+| 1 | [`RolePermissions`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) reads membership independently of the Available catalog, stages eligible selections locally, and submits only on Apply. |
+| 2 | [`RolesPage`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) and [`CustomRoleService.applyPermissions`](../../packages/react/src/features/authority/CustomRoleService.ts) check current scope and authentication before each confirmed PUT or DELETE. |
+| 3 | [The API gate](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) and the [grant](../../src/Adapter/Http/Action/Api/V1/Authority/GrantRolePermissionAction.php) or [revoke](../../src/Adapter/Http/Action/Api/V1/Authority/RevokeRolePermissionAction.php) Action admit each request. The Action dispatches the existing package command through the bus. A valid null success is required before considering the next write. |
+| 4–5 | `CustomRoleService` stops at failure or lost authority. `RolesPage` reports confirmed and unattempted writes if the authentication context still matches, and [`CatalogService.membership`](../../packages/react/src/features/authority/CatalogService.ts) rereads assignments only when the current visit and verified read access still permit it. The draft is not replayed. |
+
+This source view compresses session refresh and bus dispatch. It does not show package transaction/audit
+internals or constitute live browser or Symfony evidence.
 
 ## v0.11.0 source cutover
 

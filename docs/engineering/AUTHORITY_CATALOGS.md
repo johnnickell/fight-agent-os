@@ -40,14 +40,16 @@ are not custom-role mutation targets. Permission tiers and managed markers never
 TASK-00124 added no mutations; TASK-00125 supplies separately authorized definition mutations, not a Role UI.
 The Roles table's Manage permissions panel shows grantable, unassigned permissions beside the role's
 assignments, six per page. It filters a complete authorized catalog read before paging the choices. If the
-read fails or exceeds its 1,000-record limit, the panel reports that choices are unavailable rather than
-showing a partial list. Managed roles can be inspected, not edited.
+read fails or exceeds its 1,000-record limit, the panel reports that additions are unavailable rather than
+showing a partial list. Eligible removals can still be staged from verified membership. Managed roles can be
+inspected, not edited.
 
 Operators stage changes locally and confirm once. The client sends existing, individually authorized writes
 in order and stops on the first unconfirmed result or when its authorization changes. This is not an atomic
 batch: earlier writes can have committed. The client reports confirmed and unattempted changes and rereads
-membership where authorized. It never replays writes. The [original role membership flow](authority-catalogs/README.md)
-traces the underlying read and successful-write continuation at its recorded revision.
+membership where authorized. It never replays writes. The [current Apply flow](CUSTOM_ROLES.md#staged-permission-changes)
+shows the staged batch. The [historical role membership flow](authority-catalogs/README.md) traces the
+underlying read and successful single-write continuation at its recorded revision.
 
 Responses use `application/json`, JSend and `Cache-Control: no-store`, with safe correlation headers.
 Anonymous/stale authentication is refused, forbidden callers cannot probe target existence, and only an
