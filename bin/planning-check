@@ -37,14 +37,15 @@ if containers=$(docker ps --no-trunc --filter status=running \
         if ! mount=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}:{{.RW}}{{end}}{{end}}' "$container" 2>/dev/null); then
             continue
         fi
-        # The standard web service mounts /app read-only, so refresh needs the fallback image.
-        case "$mount" in
-            "$root:true") ;;
-            "$root:false") [ "$mode" != --write ] || continue ;;
+        # Archive preflight must select the same runtime and identity as refresh.
+        service_user=
+        case "$mode:$mount" in
+            --ready:"$root:true"|--write:"$root:true") service_user="$(id -u):$(id -g)" ;;
+            :"$root:true"|:"$root:false") ;;
             *) continue ;;
         esac
-        if docker exec --workdir /app "$container" php -n -r "$probe" >/dev/null 2>&1; then
-            exec docker exec --workdir /app "$container" php "$@"
+        if docker exec ${service_user:+--user="$service_user"} --workdir /app "$container" php -n -r "$probe" >/dev/null 2>&1; then
+            exec docker exec ${service_user:+--user="$service_user"} --workdir /app "$container" php "$@"
         fi
     done
 fi
