@@ -67,6 +67,14 @@ human action; missing runtime evidence needs qualification of the accepted contr
 visible instead of treating every `needs-info` record as ordinary implementation work. Do not reopen closed
 Wayfinder decisions merely because their downstream delivery remains unimplemented.
 
+## Near-term delivery sequence
+
+Prioritize the [Board’s ordered reliability fixes](tasks/BOARD.md#ready-frontier). Begin with session consistency, browser deadlines, invitations and password resets. Follow with planning write safety, Build and Sync reliability, cold startup, build evidence reuse and Project page query cost. Measure fresh local full builds against the ten-minute goal and assess the [hosted verification pilot](tasks/00620-TASK.md) separately.
+
+Keep the [Symfony starter](tasks/00598-TASK.md) moving alongside that work. Demonstrate sign-in, authorized administration and a host-owned page from the same packed frontend used by Agent OS. [First publication](tasks/00599-TASK.md) requires the qualified candidate and the owner's registry, namespace, visibility and publisher decision. Select subsequent framework adoptions according to consumer need.
+
+After the immediate debt pass, use [one synthetic Build audit](tasks/00654-TASK.md) to decide whether an auditor can explain a retry from retained evidence. If the pilot succeeds, consider a separately scoped live consumer of the [private evidence operations](tickets/00094-TICKET.md). Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). Live access, retention and deletion across backups require a later decision. The operator selects each task for execution.
+
 ## Current planning handoff
 
 **Shared frontend and earlier skeleton release:** [EPIC-00027](epics/00027-EPIC.md) records John's 2026-11-17
