@@ -655,4 +655,5 @@
 | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | ready-for-agent | — |
 | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | ready-for-agent | — |
 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | ready-for-agent | [TICKET-00151](../tickets/00151-TICKET.md) |
+| [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | done | — |
 <!-- /planning:records -->
