@@ -506,14 +506,13 @@ function paneFrame(options: {
   rightTitle: string;
   leftRows: WorkflowCardLine[];
   rightRows: WorkflowCardLine[];
-  width: number;
+  leftWidth: number;
+  rightWidth: number;
   bodyRows: number;
   glyphs: WorkflowDialogGlyphs;
 }): WorkflowCardLine[] {
-  const { glyphs, width } = options;
+  const { glyphs, leftWidth: left, rightWidth: right } = options;
   const box = glyphs.box;
-  const left = leftPaneWidth(width);
-  const right = Math.max(1, width - left - 3);
 
   const lines: WorkflowCardLine[] = [];
   lines.push([
@@ -856,7 +855,8 @@ export function layoutWorkflowDialog(input: WorkflowDialogInput): WorkflowCardLi
       rightTitle: inPhases ? agentPaneTitle : (entry?.label ?? WORKFLOW_DIALOG_COPY.noAgents),
       leftRows,
       rightRows,
-      width: width - 1,
+      leftWidth,
+      rightWidth,
       // Tall enough for whichever pane holds more, and no taller. Both panes
       // were built against `capacity`, so neither can exceed it and nothing
       // measured here is ever cut by the frame it is sizing.

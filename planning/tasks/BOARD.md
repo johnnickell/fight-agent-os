@@ -31,6 +31,18 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
+| 2 | [TASK-00635](00635-TASK.md) | Prevent login and refresh from starting after the browser deadline | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
+| 3 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | [TICKET-00152 — Prevent overlapping invitation changes during recovery](../tickets/00152-TICKET.md) | ready-for-agent | — | — |
+| 4 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | [TICKET-00153 — Reject broken reset links before sending mail](../tickets/00153-TICKET.md) | ready-for-agent | — | — |
+| 5 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | [TICKET-00154 — Preserve planning records when refresh is interrupted](../tickets/00154-TICKET.md) | ready-for-agent | — | — |
+| 6 | [TASK-00639](00639-TASK.md) | Keep Sync timeouts working when progress output stalls | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | ready-for-agent | — | — |
+| 7 | [TASK-00640](00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | ready-for-agent | — | — |
+| 8 | [TASK-00641](00641-TASK.md) | Require the canonical base for Build reports | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | ready-for-agent | — | — |
+| 9 | [TASK-00643](00643-TASK.md) | Let local runtime setup retry after an interrupted configuration write | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | ready-for-agent | — | — |
+| 10 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | ready-for-agent | — | — |
+| 11 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | [TICKET-00157 — Keep application build evidence reusable after a graph refresh](../tickets/00157-TICKET.md) | ready-for-agent | — | — |
+| 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | ready-for-agent | — | — |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 71 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
@@ -44,7 +56,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00609](00609-TASK.md) | Use one pane-width calculation in the Pi workflow dialog | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | [TICKET-00149 — Select, reuse, and require the four verification passes](../tickets/00149-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
@@ -52,6 +63,11 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00647](00647-TASK.md) | Use host PHP for local verification scope | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -523,6 +539,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 12 | [TASK-00575](00575-TASK.md) | Cut registration and inspection over to Project-owned CQRS | [TICKET-00134 — Register and inspect Projects through aggregate-owned CQRS](../tickets/00134-TICKET.md) | done | — | [PR #243](https://github.com/johnnickell/fight-agent-os/pull/243) |
 | 13 | [TASK-00013](00013-TASK.md) | Persist identities and refresh sessions atomically | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #20](https://github.com/johnnickell/fight-agent-os/pull/20) |
 | 13 | [TASK-00128](00128-TASK.md) | Operate custom roles and the read-only permission catalog | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #323](https://github.com/johnnickell/fight-agent-os/pull/323) |
+| 13 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | — (standalone chore) | done | — | [PR #344](https://github.com/johnnickell/fight-agent-os/pull/344) |
 | 14 | [TASK-00014](00014-TASK.md) | Persist activation grants and replacement races | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #23](https://github.com/johnnickell/fight-agent-os/pull/23) |
 | 15 | [TASK-00015](00015-TASK.md) | Persist password-reset grants and terminal succession | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #21](https://github.com/johnnickell/fight-agent-os/pull/21) |
 | 16 | [TASK-00016](00016-TASK.md) | Establish atomic audit evidence and package delivery persistence | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #24](https://github.com/johnnickell/fight-agent-os/pull/24) |
@@ -685,6 +702,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00606](00606-TASK.md) | Simplify numeric settings in the Pi subagent extension | — (standalone chore) | done | — | [PR #302](https://github.com/johnnickell/fight-agent-os/pull/302) |
 | — | [TASK-00607](00607-TASK.md) | Separate workflow run bookkeeping from the Pi subagent installer | — (standalone chore) | done | — | [PR #306](https://github.com/johnnickell/fight-agent-os/pull/306) |
 | — | [TASK-00608](00608-TASK.md) | Remove repeated Pi subagent launch and resume bookkeeping | — (standalone chore) | done | — | [PR #307](https://github.com/johnnickell/fight-agent-os/pull/307) |
+| — | [TASK-00609](00609-TASK.md) | Use one pane-width calculation in the Pi workflow dialog | — (standalone chore) | done | — | [PR #334](https://github.com/johnnickell/fight-agent-os/pull/334) |
 | — | [TASK-00610](00610-TASK.md) | Run Planning validation and refresh through PHP without the application stack | [TICKET-00145 — Validate Planning without the application stack](../tickets/00145-TICKET.md) | done | — | [PR #303](https://github.com/johnnickell/fight-agent-os/pull/303) |
 | — | [TASK-00611](00611-TASK.md) | Run the existing PHP checks as a standalone pass | [TICKET-00146 — Verify PHP independently and enforce Unit-only coverage](../tickets/00146-TICKET.md) | done | — | [PR #308](https://github.com/johnnickell/fight-agent-os/pull/308) |
 | — | [TASK-00612](00612-TASK.md) | Enforce 100% Unit-only line coverage of owned unit-testable PHP behavior | [TICKET-00146 — Verify PHP independently and enforce Unit-only coverage](../tickets/00146-TICKET.md) | done | — | [PR #312](https://github.com/johnnickell/fight-agent-os/pull/312) |
@@ -700,4 +718,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | — (standalone bug) | done | — | [PR #328](https://github.com/johnnickell/fight-agent-os/pull/328) |
 | — | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | — (standalone bug) | done | — | [PR #333](https://github.com/johnnickell/fight-agent-os/pull/333) |
 | — | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | — (standalone bug) | done | — | [PR #332](https://github.com/johnnickell/fight-agent-os/pull/332) |
+| — | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | — (standalone bug) | done | — | [PR #342](https://github.com/johnnickell/fight-agent-os/pull/342) |
 <!-- /planning:board -->
