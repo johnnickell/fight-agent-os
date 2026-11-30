@@ -8,6 +8,7 @@ use Tooling\Build\LocalVerification;
 require_once __DIR__.'/Runtime/autoload.php';
 require_once __DIR__.'/BuildCache.php';
 require_once __DIR__.'/PlanningPortfolio.php';
+require_once __DIR__.'/PhpSourceInventory.php';
 require_once __DIR__.'/VerificationScope.php';
 require_once __DIR__.'/LocalVerification.php';
 

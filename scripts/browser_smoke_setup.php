@@ -28,6 +28,13 @@ $smokeGateway = static function (string $configuration, string $mode, string $ro
     }
     $configuration = str_replace($old, $new, $configuration);
     if ($mode === 'shared') {
+        // This read-only check does not start the disposable FastCGI or database fixture.
+        $route = 'location = /__fight_browser_smoke_gateway { return 200 "$hostname"; }';
+        if (!str_contains($configuration, $route)) {
+            $location = '    location /build/ {';
+            $configuration = str_replace($location, '    '.$route."\n\n".$location, $configuration);
+        }
+
         return $configuration;
     }
     if ($mode === 'direct') {

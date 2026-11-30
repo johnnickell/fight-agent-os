@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Tooling\Build\PhpSourceInventory;
+
 /**
  * Reads Git metadata without fetching objects, refreshing the index on disk, or using replace refs
  *
@@ -85,6 +87,7 @@ function scopeOwners(string $path, bool $forSelection = true): array
             'scripts/Runtime/*', 'scripts/runtime.php', 'scripts/runtime-php', 'scripts/resource_lifecycle/*',
             'bin/verify', 'scripts/local_verification.php', 'scripts/LocalVerification.php',
             'bin/verification-scope', 'scripts/verification_scope.php', 'scripts/VerificationScope.php',
+            'scripts/PhpSourceInventory.php',
             'scripts/build.php', 'scripts/BuildCache.php', 'scripts/VerificationWorkspace.php',
             '.github/workflows/build.yml', 'docs/engineering/BUILD.md', 'docs/engineering/EXECUTION.md']]
     ];
@@ -162,6 +165,20 @@ function scopeWorkingPaths(): ?array
         $paths[$path] = ($paths[$path] ?? false) || strpbrk($code, 'DT') !== false;
     }
 
+    $visible = scopeRecords(scopeGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
+    $root = getcwd();
+    if ($visible === null || $root === false) {
+        return null;
+    }
+    try {
+        // An ignored source file has no Git baseline, so it cannot be reported unaffected.
+        foreach (array_diff(PhpSourceInventory::paths($root), $visible) as $path) {
+            $paths[$path] = false;
+        }
+    } catch (RuntimeException | UnexpectedValueException) {
+        return null;
+    }
+
     return $paths;
 }
 
@@ -215,7 +232,7 @@ function scopeReport(string $baseRef, ?string $headRef): array
             $committed = scopeCommittedPaths($comparisonBase, $head);
             $working = $headRef === null ? scopeWorkingPaths() : [];
             if ($committed === null || $working === null) {
-                $fallback = 'Git could not establish the complete changed-path list.';
+                $fallback = 'Could not establish the complete changed-path list from Git and local source.';
             } else {
                 $paths = $committed;
                 foreach ($working as $path => $mayDisappear) {
