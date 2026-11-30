@@ -622,7 +622,7 @@
 | [TASK-00617](00617-TASK.md) | Port the Build stage launcher and monitor to PHP | done | [TICKET-00148](../tickets/00148-TICKET.md) |
 | [TASK-00618](00618-TASK.md) | Report which verification passes a change affects | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | done | [TICKET-00149](../tickets/00149-TICKET.md) |
-| [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | ready-for-agent | [TICKET-00149](../tickets/00149-TICKET.md) |
+| [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | ready-for-agent | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
