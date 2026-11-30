@@ -1,4 +1,68 @@
 #!/usr/bin/env sh
 set -eu
 cd "$(dirname "$0")/.."
+
+# Admit only a Unit suite and an optional filter. All other PHPUnit arguments keep the old path.
+focused_unit() {
+    suite=no
+    filter=no
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --testsuite)
+                [ "${2:-}" = Unit ] && [ "$suite" = no ] || return 1
+                suite=yes
+                shift ;;
+            --testsuite=Unit)
+                [ "$suite" = no ] || return 1
+                suite=yes ;;
+            --filter)
+                case "${2:-}" in ''|-*) return 1 ;; esac
+                [ "$filter" = no ] || return 1
+                filter=yes
+                shift ;;
+            --filter=*)
+                [ "$filter" = no ] || return 1
+                filter=yes ;;
+            *) return 1 ;;
+        esac
+        shift
+    done
+    [ "$suite" = yes ]
+}
+
+runtime_ready() {
+    # Composer checks the installed packages against real PHP, ignoring config.platform.
+    # PHPUnit's version command also checks its own extensions without running any tests.
+    "$@" sh -ec '
+        [ -r phpunit.xml ] && [ ! -L vendor ] && [ -r vendor/bin/phpunit ] && [ -r vendor/autoload.php ] || exit 1
+        composer=$(command -v composer)
+        requirements=$(COMPOSER=composer.json COMPOSER_VENDOR_DIR=vendor COMPOSER_DISABLE_NETWORK=1 COMPOSER_ALLOW_XDEBUG=1 \
+            php "$composer" --no-cache --no-plugins --no-scripts --no-interaction check-platform-reqs --format=json)
+        # A shell launcher passed to PHP can print its source and still exit zero.
+        case "$requirements" in "["*"]") ;; *) exit 1 ;; esac
+        php vendor/bin/phpunit --version
+    ' </dev/null >/dev/null 2>&1
+}
+
+if focused_unit "$@"; then
+    if runtime_ready; then
+        exec php vendor/bin/phpunit "$@"
+    fi
+
+    root=$(pwd -P)
+    if project=$(./bin/runtime project-name 2>/dev/null) &&
+        containers=$(docker ps --no-trunc --quiet --filter status=running \
+            --filter "label=com.docker.compose.project=$project" \
+            --filter "label=com.docker.compose.project.working_dir=$root" \
+            --filter label=com.docker.compose.service=web \
+            --filter label=com.docker.compose.oneoff=False 2>/dev/null); then
+        for container in $containers; do
+            mount=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}{{end}}{{end}}' "$container" 2>/dev/null) || continue
+            if [ "$mount" = "$root" ] && runtime_ready docker exec --workdir /app "$container"; then
+                exec docker exec -i --workdir /app "$container" php vendor/bin/phpunit "$@"
+            fi
+        done
+    fi
+fi
+
 exec ./bin/runtime docker compose run --rm web php vendor/bin/phpunit "$@"
