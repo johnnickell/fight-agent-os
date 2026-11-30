@@ -38,13 +38,31 @@ final class SourceProtection
     }
 
     /**
-     * Requires a dependency entry to have no native source protection
+     * Qualifies native protections on dependency entries and their checkout-local ancestors in batches
+     *
+     * @phpstan-param list<string> $paths
      */
-    public static function checkDependencyEntry(string $main, string $path): void
+    public static function checkDependencyEntries(string $main, array $paths): void
     {
-        self::fileInfo($path, $main);
-        if (PHP_OS_FAMILY === 'Darwin') {
-            Native::require(self::acl($main, $path) === [], 'Source ACL protection; no automatic stripping: '.$path);
+        if (PHP_OS_FAMILY !== 'Darwin') {
+            return;
+        }
+        foreach (array_chunk($paths, 64) as $batch) {
+            [$status, $flags, $error] = Native::process(['/usr/bin/stat', '-f', '%f', ...$batch], $main, capture: true);
+            if ($status === 0 && $error === '' && $flags === str_repeat("0\n", count($batch))) {
+                [$status, $listing, $error] = Native::process(['/bin/ls', '-blden', ...$batch], $main, capture: true);
+                if ($status === 0 && $error === '' && self::plainDependencyListing($listing, count($batch))) {
+                    continue;
+                }
+            }
+            // Inspect only an ambiguous batch individually so any protection names the actual path.
+            foreach ($batch as $path) {
+                self::fileInfo($path, $main);
+                Native::require(
+                    self::acl($main, $path) === [],
+                    'Source ACL protection; no automatic stripping: '.$path
+                );
+            }
         }
     }
 
@@ -430,6 +448,27 @@ final class SourceProtection
             );
             $qualified[$pid] = true;
         }
+    }
+
+    /**
+     * Checks for one escaped long-listing record per entry and no ACL records
+     */
+    private static function plainDependencyListing(string $listing, int $count): bool
+    {
+        if (!str_ends_with($listing, "\n")) {
+            return false;
+        }
+        $lines = Native::lines(substr($listing, 0, -1));
+        if (count($lines) !== $count) {
+            return false;
+        }
+        foreach ($lines as $line) {
+            if (preg_match('/^[dl-][rwxstST-]{9}@?\s/', $line) !== 1) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

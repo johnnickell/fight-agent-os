@@ -13,7 +13,6 @@ use RuntimeException;
  */
 final class DependencyRetirement
 {
-    private const int CONSUMER_RECHECK_INTERVAL_NS = 5_000_000_000;
     private const int DIRECTORY = 0040000;
     private const array ROOTS = [
         'client/node_modules',
@@ -39,75 +38,82 @@ final class DependencyRetirement
             return;
         }
 
-        SourceProtection::check($installation, true);
-        $recheckSource();
-        Native::require($selection === self::selection($checkout, $device), 'Dependency selection changed');
-        $entries = $selection['entries'];
-        foreach (array_keys($entries) as $path) {
-            SourceProtection::checkDependencyEntry($installation->main, $path);
-        }
-        $recheckSource();
-        $nextConsumerCheck = 0;
+        $roots = array_filter(
+            self::ROOTS,
+            static fn (string $relative): bool => isset($selection['entries'][$checkout.'/'.$relative])
+        );
+        SourceProtection::checkDependencyEntries(
+            $installation->main,
+            array_keys($selection['ancestors'] + $selection['entries'])
+        );
         $removed = 0;
         try {
-            foreach (array_reverse($entries, true) as $path => $expected) {
-                if (hrtime(true) >= $nextConsumerCheck) {
-                    SourceProtection::checkConsumers($installation);
-                    self::checkMounts($checkout);
-                    $nextConsumerCheck = hrtime(true) + self::CONSUMER_RECHECK_INTERVAL_NS;
-                }
-                SourceProtection::checkDependencyEntry($installation->main, $path);
-                $parent = dirname($path);
-                while (true) {
-                    $boundary = $selection['ancestors'][$parent] ?? null;
-                    Native::require(
-                        self::directory($parent, $device, $boundary !== null) === ($boundary ?? $entries[$parent]),
-                        'Dependency ancestor changed: '.$parent
-                    );
-                    if ($parent === $checkout) {
-                        break;
-                    }
-                    self::checkGitBoundary($parent);
-                    $parent = dirname($parent);
-                }
-                Native::require(self::entry($path, $device) === $expected, 'Dependency entry changed: '.$path);
-                if (isset($selection['ancestors'][$path])) {
-                    self::checkSpelling($path);
-                }
-                $directory = str_starts_with($expected, self::DIRECTORY.':');
-                if ($directory) {
-                    self::checkGitBoundary($path);
-                }
-                Native::require(
-                    $directory ? @rmdir($path) : @unlink($path),
-                    'Could not remove verified dependency entry: '.$path
+            foreach ($roots as $relative) {
+                $root = $checkout.'/'.$relative;
+                $entries = array_filter(
+                    $selection['entries'],
+                    static fn (string $path): bool => Native::beneath($path, $root),
+                    ARRAY_FILTER_USE_KEY
                 );
+                $ancestors = array_filter(
+                    $selection['ancestors'],
+                    static fn (string $path): bool => Native::beneath($root, $path),
+                    ARRAY_FILTER_USE_KEY
+                );
+                SourceProtection::checkConsumers($installation);
+                $recheckSource();
+                $current = self::selection($checkout, $device, [$relative]);
+                Native::require(
+                    $current === ['ancestors' => $ancestors, 'entries' => $entries],
+                    'Dependency selection changed: '.$relative
+                );
+                SourceProtection::checkDependencyEntries($installation->main, array_keys($ancestors + $entries));
+                self::removeRoot($installation->main, $root);
                 ++$removed;
             }
         } catch (RuntimeException $error) {
             $progress = sprintf(
-                'Dependency retirement stopped after removing %d of %d entries',
+                'Dependency retirement stopped after removing %d of %d install directories',
                 $removed,
-                count($entries)
+                count($roots)
             );
             throw new RuntimeException($progress.': '.$error->getMessage(), previous: $error);
         }
-        printf("Retired %d dependency entries\n", $removed);
+        printf("Retired %d dependency install directories\n", $removed);
+    }
+
+    /**
+     * Removes one verified directory without following links or crossing devices
+     */
+    private static function removeRoot(string $main, string $root): void
+    {
+        $sameDevice = PHP_OS_FAMILY === 'Darwin' ? '-x' : '--one-file-system';
+        try {
+            [$exit] = Native::process(['/bin/rm', '-rf', $sameDevice, '--', $root], $main, capture: true);
+        } catch (RuntimeException $error) {
+            throw new RuntimeException('Removal may be partial at '.$root.': '.$error->getMessage(), previous: $error);
+        }
+        Native::require(
+            $exit === 0 && !Native::exists($root),
+            'Removal did not complete at '.$root.' (exit '.$exit.'); inspect partial effects'
+        );
     }
 
     /**
      * Lists only the designated Git-ignored directories and their physical ancestors
      *
+     * @phpstan-param list<string> $roots
      * @return Inventory
      */
-    private static function selection(string $checkout, int $device): array
+    private static function selection(string $checkout, int $device, array $roots = self::ROOTS): array
     {
         self::checkMounts($checkout);
         $ancestors = [$checkout => self::directory($checkout, $device)];
         $entries = [];
         $tracked = null;
-        foreach (self::ROOTS as $relative) {
+        foreach ($roots as $relative) {
             $path = $checkout;
+            $parents = [];
             $parts = explode('/', $relative);
             $leaf = array_pop($parts);
             foreach ($parts as $part) {
@@ -115,7 +121,7 @@ final class DependencyRetirement
                 if (!Native::exists($path)) {
                     continue 2;
                 }
-                $ancestors[$path] = self::directory($path, $device);
+                $parents[$path] = self::directory($path, $device);
             }
             $path .= '/'.$leaf;
             if (!Native::exists($path)) {
@@ -125,7 +131,8 @@ final class DependencyRetirement
                 !is_link($path) && is_dir($path),
                 'Dependency root is aliased or not a directory: '.$relative
             );
-            $ancestors[$path] = self::directory($path, $device);
+            $parents[$path] = self::directory($path, $device);
+            $ancestors += $parents;
             // Only a present install needs an ownership check below the registered checkout.
             for ($parent = dirname($path); $parent !== $checkout; $parent = dirname($parent)) {
                 self::checkGitBoundary($parent);
@@ -276,16 +283,14 @@ final class DependencyRetirement
     /**
      * Identifies a real directory and refuses aliases even above a missing install
      */
-    private static function directory(string $path, int $device, bool $exactSpelling = true): string
+    private static function directory(string $path, int $device): string
     {
         $entry = self::entry($path, $device);
         Native::require(
             str_starts_with($entry, self::DIRECTORY.':') && realpath($path) === $path,
             'Dependency root ancestor is aliased or not a directory: '.$path
         );
-        if ($exactSpelling) {
-            self::checkSpelling($path);
-        }
+        self::checkSpelling($path);
 
         return $entry;
     }
