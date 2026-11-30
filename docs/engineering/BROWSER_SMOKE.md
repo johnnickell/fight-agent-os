@@ -1,7 +1,9 @@
 # Critical browser smoke
 
 `./bin/browser-smoke [all|fragment|reload|tabs|revocation|theme]` executes five deliberately narrow
-platform contracts. `./bin/build` runs the same PHP-owned phase once, after the existing catalog phases.
+platform contracts. In [local verification](BUILD.md#run-the-local-verification-passes), the Frontend pass
+runs this command once when smoke is selected, after its catalog checks run or are reused. The legacy
+`./bin/build` still runs the same smoke phase once.
 There is no test retry, quarantine, screenshot baseline or general E2E expansion.
 See the [runtime-flow diagram and source traces](browser-smoke/README.md) for the native and local worktree routes.
 

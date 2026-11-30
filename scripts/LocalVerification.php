@@ -1,0 +1,437 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tooling\Build;
+
+use Fight\Runtime\Installation;
+use Fight\Runtime\Native;
+use RuntimeException;
+use Throwable;
+use Tooling\Planning\PlanningPortfolio;
+
+/**
+ * Class LocalVerification
+ *
+ * Runs the local passes and validates their checkout-local evidence
+ *
+ * @phpstan-type Pass 'planning'|'php'|'frontend'|'browser_smoke'|'pi_harness'
+ */
+final class LocalVerification
+{
+    private const array COMMANDS = [
+        'planning'      => ['./bin/planning-check'],
+        'php'           => ['./bin/php-pass'],
+        'frontend'      => ['./bin/client', 'check'],
+        'browser_smoke' => ['./bin/browser-smoke', 'all'],
+        'pi_harness'    => ['./bin/harness-check']
+    ];
+
+    private readonly BuildCache $hashes;
+    private readonly string $evidence;
+
+    /**
+     * Constructs LocalVerification
+     *
+     * Uses the same checkout and output mounts as the owning commands
+     */
+    public function __construct(private readonly Installation $installation)
+    {
+        $this->hashes = new BuildCache($installation->checkout);
+        $this->evidence = $installation->checkout.'/.runs/local-verification';
+    }
+
+    /**
+     * Runs the selected checks and reports each pass independently
+     */
+    public function run(?string $base, ?string $force): int
+    {
+        Native::mkdir($this->evidence);
+        Native::require(Native::canonical($this->evidence) === $this->evidence, 'Aliased verification directory');
+        $lock = fopen($this->evidence.'/lock', 'c');
+        Native::require(is_resource($lock), 'Cannot open local verification lock');
+        try {
+            Native::require(flock($lock, LOCK_EX | LOCK_NB), 'Local verification is already running in this checkout');
+            $selection = $base === null ? null : \scopeReport($base, null);
+            $decisions = $selection['passes'] ?? [];
+            $decisions['browser_smoke'] = $decisions['frontend']['browser_smoke'] ?? null;
+            $comparison = $base === null ? 'explicit full selection' : ($selection['comparison_base'] ?? 'unknown');
+            printf("Comparison base: %s\n", $comparison);
+            $selected = [];
+            foreach (array_keys(self::COMMANDS) as $pass) {
+                $selected[$pass] = $base === null || ($decisions[$pass]['selected'] ?? true);
+                printf(
+                    "%s: %s — %s\n",
+                    self::label($pass),
+                    $selected[$pass] ? 'selected' : 'not affected',
+                    $decisions[$pass]['reason'] ?? 'Explicit full selection'
+                );
+            }
+            Native::require(
+                $force === null || $force === 'all' || ($selected[$force] ?? false),
+                'The requested forced pass is not selected; use --full if necessary'
+            );
+            foreach ($selected as $pass => $enabled) {
+                if ($enabled && $this->forced($pass, $force)) {
+                    $this->invalidate($pass);
+                }
+            }
+            $success = true;
+            $frontend = true;
+            $verified = [];
+            foreach (self::COMMANDS as $pass => $command) {
+                if (!$selected[$pass]) {
+                    continue;
+                }
+                if ($pass === 'browser_smoke' && !$frontend) {
+                    fwrite(STDERR, "frontend/browser_smoke: blocked by unsuccessful frontend checks\n");
+                    continue;
+                }
+                try {
+                    $verified[$pass] = $this->verify($pass, $command, $selection, $this->forced($pass, $force));
+                } catch (Throwable $error) {
+                    $success = false;
+                    $frontend = $frontend && $pass !== 'frontend';
+                    fwrite(STDERR, self::label($pass).': failed — '.$error->getMessage()."\n");
+                }
+            }
+            if ($base !== null && \scopeReport($base, null) !== $selection) {
+                fwrite(STDERR, "Verification scope changed during execution; rerun on stable source.\n");
+
+                return 1;
+            }
+            foreach ($verified as $pass => $fingerprint) {
+                if ($this->inputs($pass) !== $fingerprint || !$this->reusable($pass, $fingerprint)) {
+                    $this->invalidate($pass);
+                    throw new RuntimeException(self::label($pass).' evidence changed before verification finished');
+                }
+            }
+
+            return $success ? 0 : 1;
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    /**
+     * Returns the display name for a pass or the Frontend smoke lane
+     */
+    private static function label(string $pass): string
+    {
+        return $pass === 'browser_smoke' ? 'frontend/browser_smoke' : $pass;
+    }
+
+    /**
+     * Calculates identity from source, installed tools, locked dependencies and runtime-specific inputs
+     *
+     * @phpstan-param Pass $pass
+     */
+    private function inputs(string $pass): string
+    {
+        $root = $this->installation->checkout;
+        $paths = \scopeRecords(\scopeGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
+        Native::require($paths !== null, 'Cannot establish source input inventory');
+        $records = [];
+        foreach (array_unique($paths) as $path) {
+            if ($pass === 'planning' && str_starts_with($path, 'planning/')) {
+                continue; // Planning reads the actual planning tree, including ignored files.
+            }
+            $owners = \scopeOwners($path, forSelection: false);
+            if ($owners === [] || in_array($pass, $owners, true)) {
+                $records[$path] = Native::exists($root.'/'.$path) ? $this->hashes->tree($root.'/'.$path) : null;
+            }
+        }
+        ksort($records, SORT_STRING);
+        $tool = match ($pass) {
+            'planning' => Native::text(['./bin/planning-check', '--identity'], $root),
+            'pi_harness' => $this->dockerImage($this->installation->project.'-pi-harness'),
+            'frontend' => $this->dockerImage(Native::text(['./bin/runtime', 'image-name', 'client-browser'], $root)),
+            'php' => $this->services(['web', 'postgres_test']),
+            'browser_smoke' => $this->browserRuntime()
+        };
+        Native::require($tool !== '', 'Cannot establish verification tool identity');
+        $extras = match ($pass) {
+            'planning' => ['planning'],
+            'php' => ['vendor', 'var/openapi', 'var/validations'],
+            'frontend' => ['client/node_modules'],
+            'pi_harness' => ['harness/pi/node_modules', 'harness/pi/vendor/pi-subagents/node_modules'],
+            'browser_smoke' => ['vendor', 'client/node_modules', 'var/client/check/production', 'var/validations',
+                'var/browser-smoke/envelope.json']
+        };
+        foreach ($extras as $path) {
+            $resolved = $this->path($path);
+            Native::require(
+                Native::exists($resolved),
+                'Missing verification input '.$path.'; see docs/engineering/BUILD.md'
+            );
+            // The shared npm package link reaches generated dist; it is an output, not a client input.
+            $records[$path] = $this->hashes->tree($resolved, project: $path === 'client/node_modules');
+        }
+        if ($pass === 'planning') {
+            // A local Markdown link can break even if its source record did not change.
+            clearstatcache();
+            $records['planning-link-targets'] = (new PlanningPortfolio($root))->markdownLinkState();
+            $records['planning-ignore'] = \scopeGit(['check-ignore', '.runs/planning-check']);
+        }
+        if ($pass === 'browser_smoke' && Native::exists($this->path('var/browser-smoke/rootCA.pem'))) {
+            $records['browser-ca'] = $this->hashes->tree($this->path('var/browser-smoke/rootCA.pem'));
+        }
+
+        return hash('sha256', Native::json([$pass, PHP_VERSION, $tool, $records]));
+    }
+
+    /**
+     * Calculates artifact digests through the actual owning wrapper's output mounts
+     *
+     * @return array<string,string>
+     */
+    private function artifacts(string $pass): array
+    {
+        $paths = match ($pass) {
+            'php' => ['.runs/build/reports/backend/unit-coverage.json', '.runs/build/reports/backend/junit-unit.xml',
+                '.runs/build/reports/backend/junit-integration.xml', '.runs/build/reports/backend/junit-functional.xml',
+                '.runs/build/reports/backend/junit-postgres.xml', '.runs/build/reports/backend/unit-coverage.php'],
+            'frontend' => ['.runs/build/reports/client', '.runs/build/reports/client/catalog-evidence/receipt.json',
+                '.runs/build/reports/client/coverage/coverage-summary.json', 'var/client/check/production',
+                'var/client/check/production/manifest.json', 'var/client/shared-react',
+                'var/client/shared-react/account.js', 'var/client/shared-react/controls.js',
+                'var/client/shared-react/styles.css'],
+            'browser_smoke' => ['.runs/build/reports/browser-smoke/summary.json'],
+            default => []
+        };
+        $result = [];
+        foreach ($paths as $path) {
+            $resolved = $this->path($path);
+            Native::require(Native::exists($resolved), 'Required '.$pass.' artifact missing: '.$path);
+            if (str_ends_with($path, '.json')) {
+                $document = json_decode(Native::read($resolved), true, flags: JSON_THROW_ON_ERROR);
+                Native::require(is_array($document) && $document !== [], 'Empty verification artifact: '.$path);
+                if ($pass === 'browser_smoke') {
+                    Native::require(
+                        ($document['exit'] ?? null) === 0 && ($document['source_unchanged'] ?? null) === true
+                        && !empty($document['scenarios']),
+                        'The browser report does not record successful scenarios'
+                    );
+                }
+            }
+            $result[$path] = $this->hashes->tree($resolved);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Returns true only for a complete, matching success with retained evidence
+     */
+    private function reusable(string $pass, string $fingerprint): bool
+    {
+        try {
+            $path = $this->evidence.'/'.$pass.'.json';
+            if (!is_file($path) || is_link($path)) {
+                return false;
+            }
+            $receipt = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+
+            return ($receipt['schema'] ?? null) === 1 && ($receipt['pass'] ?? null) === $pass
+                && ($receipt['command'] ?? null) === self::COMMANDS[$pass]
+                && ($receipt['exit'] ?? null) === 0 && ($receipt['inputs'] ?? null) === $fingerprint
+                && ($receipt['log_sha256'] ?? null) === $this->hashes->tree($this->evidence.'/'.$pass.'.log')
+                && ($receipt['artifacts'] ?? null) === $this->artifacts($pass);
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Runs or reuses a selected pass and returns the verified input identity
+     *
+     * @phpstan-param Pass $pass
+     * @phpstan-param list<string> $command
+     * @phpstan-param array<string,mixed>|null $selection
+     */
+    private function verify(string $pass, array $command, ?array $selection, bool $forced): string
+    {
+        $start = hrtime(true);
+        $receipt = $this->evidence.'/'.$pass.'.json';
+        try {
+            $fingerprint = $this->inputs($pass);
+        } catch (Throwable $error) {
+            $this->invalidate($pass);
+            throw $error;
+        }
+        if (!$forced && $this->reusable($pass, $fingerprint)) {
+            printf("%s: reused (%.2fs) — %s\n", self::label($pass), (hrtime(true) - $start) / 1e9, $receipt);
+
+            return $fingerprint;
+        }
+        $this->invalidate($pass);
+        printf(
+            "%s: running %s (%s)\n",
+            self::label($pass),
+            implode(' ', $command),
+            $forced ? 'forced fresh' : 'no matching successful evidence'
+        );
+        $log = $this->evidence.'/'.$pass.'.log';
+        $exit = $this->execute($command, $log);
+        Native::require($exit === 0, 'Owning command exited '.$exit.'; see '.$log);
+        Native::require($this->inputs($pass) === $fingerprint, 'Inputs changed while checks ran; see '.$log);
+        Native::writePrivate($receipt, Native::json([
+            'schema'      => 1,
+            'pass'        => $pass,
+            'exit'        => 0,
+            'inputs'      => $fingerprint,
+            'candidate'   => \scopeCommit('HEAD'),
+            'selection'   => $selection['comparison_base'] ?? null,
+            'finished_at' => gmdate(DATE_ATOM),
+            'seconds'     => round((hrtime(true) - $start) / 1e9, 2),
+            'command'     => $command,
+            'log_sha256'  => $this->hashes->tree($log),
+            'artifacts'   => $this->artifacts($pass)
+        ], JSON_PRETTY_PRINT)."\n");
+        printf("%s: ran (%.2fs) — %s\n", self::label($pass), (hrtime(true) - $start) / 1e9, $receipt);
+
+        return $fingerprint;
+    }
+
+    /**
+     * Streams and retains the owning command output without a shell pipeline masking its status
+     *
+     * @phpstan-param list<string> $command
+     */
+    private function execute(array $command, string $path): int
+    {
+        Native::require(
+            !is_link($path) && (!Native::exists($path) || is_file($path)),
+            'Aliased or special verification log refused'
+        );
+        $log = fopen($path, 'wb');
+        Native::require(is_resource($log), 'Cannot open verification log');
+        try {
+            // The shell only joins output streams and replaces itself with the owning command.
+            $argv = ['sh', '-c', 'exec "$@" 2>&1', 'verification', ...$command];
+            $streams = [STDIN, ['pipe', 'w'], ['file', '/dev/null', 'w']];
+            $process = proc_open($argv, $streams, $pipes, $this->installation->checkout);
+            Native::require(is_resource($process), 'Cannot start owning command');
+            try {
+                while (($chunk = fread($pipes[1], 8192)) !== false && $chunk !== '') {
+                    fwrite(STDOUT, $chunk);
+                    Native::require(fwrite($log, $chunk) === strlen($chunk), 'Cannot retain verification log');
+                }
+                Native::require(feof($pipes[1]) && fflush($log), 'Incomplete verification log');
+            } finally {
+                fclose($pipes[1]);
+                $exit = proc_close($process);
+            }
+
+            return $exit;
+        } finally {
+            fclose($log);
+        }
+    }
+
+    /**
+     * Invalidates success before running the owner, including forced attempts
+     */
+    private function invalidate(string $pass): void
+    {
+        foreach (['.json', '.json.tmp'] as $suffix) {
+            $path = $this->evidence.'/'.$pass.$suffix;
+            Native::require(!Native::exists($path) || unlink($path), 'Cannot invalidate receipt for '.$pass);
+        }
+    }
+
+    /**
+     * Resolves a project-relative input or output through the selected runtime mounts
+     */
+    private function path(string $relative): string
+    {
+        return $this->installation->outputPath($this->installation->checkout.'/'.$relative);
+    }
+
+    /**
+     * Reads the immutable ID of the prepared tool image without pulling it
+     */
+    private function dockerImage(string $name): string
+    {
+        return Native::text(
+            ['./bin/runtime', 'docker', 'image', 'inspect', '--format', '{{.Id}}', $name],
+            $this->installation->checkout
+        );
+    }
+
+    /**
+     * Reads the gateway identity and active browser setup alongside the owning Compose services
+     */
+    private function browserRuntime(): string
+    {
+        $root = $this->installation->checkout;
+        $metadata = json_decode(
+            Native::read($this->path('var/browser-smoke/envelope.json')),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        );
+        if (($metadata['topology'] ?? null) === 'private-direct-nginx') {
+            $name = $this->installation->project.'-browser-https';
+            $gateway = Native::text([
+                './bin/runtime', 'docker', 'inspect', '--format', '{{.State.Running}} {{.Id}} {{.Image}}', $name
+            ], $root);
+            Native::require(str_starts_with($gateway, 'true '), 'The private browser gateway is not running');
+            $config = $this->path('var/browser-smoke/direct.conf');
+            $services = ['web', 'postgres_test', 'mailcatcher'];
+        } else {
+            $ingress = $this->installation->main.'/var/local-ingress';
+            $gateway = $this->hashes->tree($ingress.'/compose.json');
+            $state = $this->installation->isolated ? $this->installation->state() : $ingress.'/main';
+            $config = $state.'/gateway/default.conf';
+            $services = ['web', 'postgres_test', 'mailcatcher', 'https'];
+        }
+        Native::require(
+            hash('sha256', Native::read($config)) === ($metadata['gateway_sha256'] ?? null),
+            'The selected browser gateway configuration changed; rerun ./bin/browser-smoke setup'
+        );
+
+        return $this->services($services)."\n".$gateway;
+    }
+
+    /**
+     * Reads live owning service identities, including recreated containers and their tool images
+     *
+     * @phpstan-param list<string> $services
+     */
+    private function services(array $services): string
+    {
+        $root = $this->installation->checkout;
+        $raw = Native::text([
+            './bin/runtime', 'docker', 'compose', 'ps', '--status', 'running', '--format', '{{.Service}} {{.ID}}',
+            ...$services
+        ], $root);
+        $ids = [];
+        foreach (Native::lines($raw) as $line) {
+            [$service, $id] = array_pad(explode(' ', $line, 2), 2, '');
+            Native::require(
+                $service !== '' && preg_match('/\A[0-9a-f]{12,64}\z/', $id) === 1 && !isset($ids[$service]),
+                'Cannot identify the selected Compose services'
+            );
+            $ids[$service] = $id;
+        }
+        foreach ($services as $service) {
+            Native::require(
+                isset($ids[$service]),
+                'Prepare the selected Compose '.$service.' service'
+            );
+        }
+        ksort($ids, SORT_STRING);
+
+        return Native::text([
+            './bin/runtime', 'docker', 'inspect', '--format', '{{.Id}} {{.Image}}', ...array_values($ids)
+        ], $root);
+    }
+
+    /**
+     * Determines whether the requested force applies to the selected pass or smoke
+     */
+    private function forced(string $pass, ?string $force): bool
+    {
+        return $force === 'all' || $force === $pass || ($force === 'frontend' && $pass === 'browser_smoke');
+    }
+}

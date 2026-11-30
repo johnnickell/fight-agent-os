@@ -5,6 +5,7 @@ cd "$(dirname "$0")/.."
 image=fight-agent-os-planning:8.5.12
 case "$#:${1:-}" in
     1:--setup) exec docker build -t "$image" etc/docker/planning ;;
+    1:--identity) exec docker image inspect --format '{{.Id}}' "$image" ;;
     1:-h|1:--help)
         echo 'Usage: ./bin/planning-check [--setup | --write]'
         echo 'Prepare the image once with --setup; validate read-only by default.'

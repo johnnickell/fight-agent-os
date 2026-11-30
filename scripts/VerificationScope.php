@@ -42,11 +42,14 @@ function scopeRecords(?string $output): ?array
 }
 
 /**
- * Maps owned inputs to verification passes and the cross-stack browser smoke lane
+ * Maps paths to pass owners, with cross-stack smoke selecting its owning Frontend pass
+ *
+ * @param string $path Repository-relative file path
+ * @param boolean $forSelection False for fingerprints: PHP application input belongs to smoke, not client checks
  *
  * @return list<string>
  */
-function scopeOwners(string $path): array
+function scopeOwners(string $path, bool $forSelection = true): array
 {
     if (str_starts_with($path, 'planning/') && str_ends_with($path, '.md')) {
         return ['planning'];
@@ -54,7 +57,7 @@ function scopeOwners(string $path): array
 
     $frontend = ['frontend'];
     $smoke = ['frontend', 'browser_smoke'];
-    $app = ['php', ...$smoke];
+    $app = $forSelection ? ['php', ...$smoke] : ['php', 'browser_smoke'];
     $shared = ['php', ...$smoke, 'pi_harness', 'planning'];
     // Put narrower tooling/config paths before their owning source directories.
     $rules = [
@@ -79,9 +82,11 @@ function scopeOwners(string $path): array
             'scripts/planning_portfolio.php', 'scripts/archive_planning.py', 'etc/docker/planning/*']],
         [$shared, ['AGENTS.md', '.gitattributes', '.gitignore', '.dockerignore', '.editorconfig',
             'compose.yaml', 'etc/docker/cli/*', 'bin/build', 'bin/runtime', 'scripts/runtime.py',
-            'scripts/resource_lifecycle/*', 'bin/verification-scope', 'scripts/verification_scope.php',
-            'scripts/VerificationScope.php', 'scripts/build.php', 'scripts/BuildCache.php',
-            'scripts/VerificationWorkspace.php', '.github/workflows/build.yml', 'docs/engineering/BUILD.md']]
+            'scripts/Runtime/*', 'scripts/runtime.php', 'scripts/runtime-php', 'scripts/resource_lifecycle/*',
+            'bin/verify', 'scripts/local_verification.php', 'scripts/LocalVerification.php',
+            'bin/verification-scope', 'scripts/verification_scope.php', 'scripts/VerificationScope.php',
+            'scripts/build.php', 'scripts/BuildCache.php', 'scripts/VerificationWorkspace.php',
+            '.github/workflows/build.yml', 'docs/engineering/BUILD.md', 'docs/engineering/EXECUTION.md']]
     ];
     // PHP syntax and style scan scripts/ recursively, even for tools owned by another pass.
     $checkedByPhp = str_starts_with($path, 'scripts/') && str_ends_with($path, '.php');

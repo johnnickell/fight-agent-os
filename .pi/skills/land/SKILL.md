@@ -27,8 +27,9 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
    Preserve proof in the owning TASK/reports and delivery receipt/PR. No authored Board entry is required for acceptance
    or publication. Refresh/check planning,
    inspect exact administrative diff and whitespace. [Reuse qualified gate evidence](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse)
-   rather than repeating it for metadata. Run `./bin/build` normally for automatic reuse; use `--force` for
-   deliberate fresh execution and distinguish reused receipts from fresh evidence. Genuinely new implementation
+   rather than repeating it for metadata. Use the target's
+   [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
+   fresh, reused and unaffected checks. Genuinely new implementation
    needs renewed verification/independence; integration-only changes follow advancing-base policy. Commit only
    owned files, non-force push, create/update the exact PR using its template and `TASK-NNNNN — <title>`. Verify
    current base/head/remote OID, required checks and audience-accessible applicable captures. Verify final published
