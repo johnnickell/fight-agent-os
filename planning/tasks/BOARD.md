@@ -67,6 +67,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00647](00647-TASK.md) | Use host PHP for local verification scope | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
