@@ -213,7 +213,7 @@ final class LocalVerification
      *
      * @return array<string,string>
      */
-    private function artifacts(string $pass): array
+    private function artifacts(string $pass, ?string $runId = null): array
     {
         $paths = match ($pass) {
             'php' => ['.runs/build/reports/backend/unit-coverage.json', '.runs/build/reports/backend/junit-unit.xml',
@@ -231,15 +231,25 @@ final class LocalVerification
         foreach ($paths as $path) {
             $resolved = $this->path($path);
             Native::require(Native::exists($resolved), 'Required '.$pass.' artifact missing: '.$path);
+            if ($pass === 'browser_smoke') {
+                Native::require(is_file($resolved) && !is_link($resolved), 'The browser report is not a regular file');
+            }
             if (str_ends_with($path, '.json')) {
-                $document = json_decode(Native::read($resolved), true, flags: JSON_THROW_ON_ERROR);
+                $bytes = Native::read($resolved);
+                $document = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
                 Native::require(is_array($document) && $document !== [], 'Empty verification artifact: '.$path);
                 if ($pass === 'browser_smoke') {
-                    Native::require(
-                        ($document['exit'] ?? null) === 0 && ($document['source_unchanged'] ?? null) === true
-                        && !empty($document['scenarios']),
-                        'The browser report does not record successful scenarios'
+                    require_once __DIR__.'/browser_smoke_report.php';
+                    $envelope = json_decode(
+                        Native::read($this->path('var/browser-smoke/envelope.json')),
+                        true,
+                        flags: JSON_THROW_ON_ERROR
                     );
+                    Native::require(is_array($envelope), 'The browser envelope is invalid');
+                    BrowserSmokeReport::validate($document, $envelope, $runId);
+                    // Bind the receipt to the exact bytes we validated, not a second file read.
+                    $result[$path] = hash('sha256', $bytes);
+                    continue;
                 }
             }
             $result[$path] = $this->hashes->tree($resolved);
@@ -301,10 +311,11 @@ final class LocalVerification
         }
         printf("%s: running %s (%s)\n", self::label($pass), implode(' ', $command), $reason);
         $log = $this->evidence.'/'.$pass.'.log';
-        $exit = $this->execute($command, $log);
+        $runId = $pass === 'browser_smoke' ? bin2hex(random_bytes(16)) : null;
+        $exit = $this->execute($runId === null ? $command : [...$command, '--run-id', $runId], $log);
         Native::require($exit === 0, 'Owning command exited '.$exit.'; see '.$log);
         Native::require($this->inputs($pass) === $inputs, 'Inputs changed while checks ran; see '.$log);
-        $artifacts = $this->artifacts($pass);
+        $artifacts = $this->artifacts($pass, $runId);
         if (!$inputs['cacheable']) {
             printf(
                 "%s: ran (%.2fs; no reusable receipt) — %s\n",

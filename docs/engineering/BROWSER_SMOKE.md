@@ -178,7 +178,10 @@ normal return or bounded failure. The workflow checks for leftover listeners and
 Abrupt engine loss/SIGKILL cannot guarantee cleanup: preserve the failed result,
 inspect native processes and exact task state before retry. No prior success substitutes for interrupted evidence.
 
-`.runs/build/reports/browser-smoke/summary.json` retains only scenario/assertion counts, durations, browser version,
-exit, source stability, topology/origin, setup gateway/public-CA digests and cleanup booleans. Focused checks
-compare actual tracked/unignored bytes, modes, index and status; canonical checks additionally cover dependencies/artifacts through the existing full-gate fingerprint.
+`.runs/build/reports/browser-smoke/summary.json` records an opaque run ID, scenario/assertion counts, durations,
+browser version, exit, source stability, topology/origin, setup gateway/public-CA digests and cleanup booleans.
+The owner replaces the summary atomically and exits nonzero if it cannot publish it. For a fresh run,
+`./bin/verify` requires the current run ID, all five journeys, successful cleanup and the prepared route identity.
+A standalone single-journey summary is not evidence for `all`. Focused checks compare tracked and unignored bytes,
+modes, index and status; the full gate also checks dependencies and artifacts.
 No application runtime reads `.runs/`. Reports are verification evidence, never independent Review or QA acceptance.
