@@ -39,7 +39,7 @@ Pilot PHP-only, frontend-only, Pi-only, planning-only, and shared-input changes,
 |---|---|---|
 | [TASK-00618](../tasks/00618-TASK.md) | Report which verification passes a change affects | done |
 | [TASK-00619](../tasks/00619-TASK.md) | Run and reuse selected verification passes locally | done |
-| [TASK-00620](../tasks/00620-TASK.md) | Pilot four parallel GitHub verification workflows | ready-for-agent |
+| [TASK-00620](../tasks/00620-TASK.md) | Pilot four parallel GitHub verification workflows | done |
 | [TASK-00621](../tasks/00621-TASK.md) | Require the four checks and retire the old hosted gate | ready-for-agent |
 <!-- /planning:children -->
 

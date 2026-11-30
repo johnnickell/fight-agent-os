@@ -1,0 +1,37 @@
+name: Planning
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  planning-pass:
+    name: Planning pass
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/verification-scope
+        id: scope
+        with:
+          pass: planning
+      - name: Prepare PHP for Planning
+        if: steps.scope.outputs.selected == 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: none
+        env:
+          fail-fast: true
+      - name: Validate planning records and generated views read-only
+        if: steps.scope.outputs.selected == 'true'
+        run: php -n scripts/planning_portfolio.php

@@ -7,8 +7,12 @@ A pass is not independent technical review, behavioral QA, merge, release or dep
 
 ## Select affected verification passes
 
-Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It uses the
-prepared Planning tooling image (`./bin/planning-check --setup` if absent), not the application stack. The local runner uses the same selector through the pinned host PHP bootstrap.
+Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It first tries
+host PHP CLI (8.3 or newer) and Git, then a compatible running `web` container for that exact
+checkout. Either must be able to read the checkout's Git metadata. Otherwise it uses the one-off
+Planning tooling image; run `./bin/planning-check --setup` if that image is missing. The command does
+not start the application stack. The separate local runner, `./bin/verify`, uses the same selector
+through the pinned host PHP bootstrap.
 For a committed candidate on a native runner, run `php scripts/verification_scope.php --base BASE --head CANDIDATE`
 from the repository. Use full commit IDs or fully qualified refs. There is no default base and no fetch.
 
@@ -35,6 +39,7 @@ Invalid invocation exits 2. A valid selection exits 0; this only means a decisio
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
 non-null `fallback` reason and selects all passes, including smoke. A consumer must not treat a command or
 JSON parsing failure as permission to skip. The selector runs no checks and writes no receipts.
+The hosted pilot uses it before preparing pass tools.
 
 ## Run the local verification passes
 
@@ -114,19 +119,46 @@ contracts change. The pass checks source stability and writes the usual backend 
 `.runs/build/reports/backend/`. It does not issue a full-build receipt. Replacing backend evidence can cause
 the next full build to miss its cache.
 
-Native GitHub jobs share one PHP setup action. The targeted **PHP pass qualification** workflow runs
-`php scripts/php_pass.php` on pull requests changing the pass or its setup. It uses native PHP and PostgreSQL
-with no container or client setup. It is not a replacement for **Build** or a new merge requirement. The full
-build runs the same PHP checks once and retains its Planning, frontend and browser phases.
+The **PHP** pilot workflow runs `php scripts/php_pass.php` when selected. It uses native PHP and
+PostgreSQL with no container or client setup. The legacy **Build** workflow continues to run the full gate.
 
 ## Standalone client verification
 
 Run `./bin/client setup` and `./bin/client storybook-setup` explicitly, then `./bin/client check`.
 No application services, PostgreSQL, or backend setup are needed. On a native GitHub runner, the
 [`native-client` action](../../.github/actions/native-client/action.yml) owns the same locked tool preparation,
-and the qualification workflow invokes `npm run check` from `client/` without containers. The full build
-calls that same command once and passes `var/client/check/production/` to browser smoke. This directory
-is separate from the local application's assets in `var/client/build/`.
+and the **Frontend** pilot invokes `npm run check` from `client/` when selected. In that workflow the
+single smoke step consumes `var/client/check/production/` only when the selector also selects smoke.
+This directory is separate from the local application's assets in `var/client/build/`.
+
+## Hosted verification pilot
+
+Four jobs report independently: **PHP pass**, **Frontend pass**, **Pi Harness pass**, and **Planning pass**.
+Each checks out GitHub's event commit with full history. A pull request must supply valid base and source SHAs,
+and the checkout must be the event commit with exactly two parents. The second parent must equal the event source.
+The first parent must equal or descend from the event base. In both cases, the job uses two read-only GitHub
+lookups: the open pull request must confirm the exact event merge, target repository and branch, and source
+repository, branch, and SHA; a separate lookup must confirm that the named target branch tip equals the first
+parent. The pull request summary's base SHA is not used as the branch tip. If evidence is missing or disagrees,
+the job fails before selection. It never replaces the event checkout.
+
+A push to `develop` or `main` uses `before` only when it is an ancestor of the pushed commit. The selector must
+report the exact comparison before a job can log `not affected` and skip its pass setup and checks. Unknown
+path scope on a verified candidate, including a push without usable comparison history, runs the checks
+conservatively. A failed selector or invalid report fails the job. Jobs use fresh check results on native runners.
+
+The workflows run for opened, synchronized, reopened, and edited pull requests. `edited` covers
+base changes even when the source commit does not move. If GitHub still supplies the old merge
+after a base change, that run fails; a separate run on the new merge is needed to verify it.
+Other PR edits also request checks.
+There is no path filter, including for drafts and PRs into temporary qualification bases.
+
+**Frontend** owns the only smoke invocation among the four pilot workflows, even if both sides changed.
+Only that step's prerequisites add the native PHP/FPM, PostgreSQL, Nginx, and Mailpit suppliers to the
+Frontend job. The existing **Build / build** check is untouched as a gate: it still runs independently,
+including its own smoke, while the pilot collects evidence. The four pilot checks are not merge requirements.
+See [TASK-00620](../../planning/tasks/00620-TASK.md) for evidence and [TASK-00621](../../planning/tasks/00621-TASK.md)
+for cutover.
 
 ## Automatic build reuse
 
