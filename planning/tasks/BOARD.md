@@ -63,7 +63,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00647](00647-TASK.md) | Use host PHP for local verification scope | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | — (standalone chore) | ready-for-agent | — | — |
@@ -719,5 +718,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | — (standalone bug) | done | — | [PR #333](https://github.com/johnnickell/fight-agent-os/pull/333) |
 | — | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | — (standalone bug) | done | — | [PR #332](https://github.com/johnnickell/fight-agent-os/pull/332) |
 | — | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | — (standalone bug) | done | — | [PR #342](https://github.com/johnnickell/fight-agent-os/pull/342) |
+| — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | done | — | [PR #350](https://github.com/johnnickell/fight-agent-os/pull/350) |
 | — | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | — (standalone chore) | done | — | [PR #345](https://github.com/johnnickell/fight-agent-os/pull/345) |
 <!-- /planning:board -->
