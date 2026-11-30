@@ -5,7 +5,7 @@ from diagrams import Diagram, Edge, Node
 output = str(Path(__file__).with_suffix(''))
 
 with Diagram(
-    'Planning validation — existing implementation at 0d2ff2ed',
+    'Planning validation — existing implementation at 7ef6ef37',
     filename=output, outformat='png', show=False, direction='TB',
     graph_attr={
         'fontname': 'DejaVu Sans', 'fontsize': '20', 'ranksep': '0.6',
@@ -19,7 +19,7 @@ with Diagram(
 ):
     wrapper = Node('Host command: ./bin/planning-check\nFirst compatible runtime wins', nodeid='wrapper')
     host = Node('Host PHP CLI', nodeid='host')
-    running = Node('Checkout’s running web container\nRead-only checkout skips refresh', nodeid='running')
+    running = Node('Checkout’s running web container\nRefresh and preflight need a writable bind\nand run as the caller', nodeid='running')
     fresh = Node('Prepared one-shot planning image\nMounts this checkout', nodeid='fresh')
     build = Node('Application build: scripts/build.php\nPHP in the build environment or on GitHub', nodeid='build')
     cli = Node('Shared entry point: scripts/planning_portfolio.php\nRules owned by scripts/PlanningPortfolio.php', nodeid='cli')

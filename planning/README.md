@@ -15,8 +15,10 @@ conversation, but repository terminology and templates govern the saved artifact
 Run `./bin/planning-check` to validate offline, or `./bin/planning-check --write` to refresh views and
 close eligible parents. The command tries compatible host PHP (8.4 or newer with the required CLI functions),
 then a compatible PHP tooling container already running for this checkout, then the local planning image.
-Refresh skips the standard running PHP container because its checkout mount is read-only. Nothing starts the
-application stack or installs PHP. If you need the fallback image, run `./bin/planning-check --setup` explicitly
+Refresh and the archive tool’s read-only preflight skip the standard running PHP container because its checkout
+mount is read-only. If the running container’s checkout mount is writable, both modes use the caller’s UID and
+GID. Planning checks do not start the application stack or install PHP. To prepare the fallback image, run
+`./bin/planning-check --setup` explicitly
 (and again when its Dockerfile changes). Build and GitHub call `php -n scripts/planning_portfolio.php` directly.
 See the [entry-point diagram](../docs/engineering/planning-validation/README.md).
 
