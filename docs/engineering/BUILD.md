@@ -57,7 +57,7 @@ checks succeeded or have verified evidence. Smoke has separate evidence so a cli
 as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
 services or installs dependencies. Planning only needs the prepared Planning image (`./bin/planning-check --setup`)
 and the existing host PHP bootstrap. See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
-and [Harness checks](../../harness/pi/WORKFLOW.md) for the other setup paths.
+and [Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
 
 The runner lists reasons and reports `ran`, `reused`, or `not affected`. `Not affected` means no check was run
 and no receipt was claimed. A selected failure exits nonzero; a Frontend failure blocks its smoke. Receipts and
