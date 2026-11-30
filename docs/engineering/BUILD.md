@@ -61,10 +61,11 @@ and [Harness checks](../../harness/pi/WORKFLOW.md) for the other setup paths.
 
 The runner lists reasons and reports `ran`, `reused`, or `not affected`. `Not affected` means no check was run
 and no receipt was claimed. A selected failure exits nonzero; a Frontend failure blocks its smoke. Receipts and
-owning command logs live in `.runs/local-verification/` in that checkout. Inputs include relevant files and
-permissions, locked and installed dependencies, generated inputs, and the prepared tool image or live service
-identity. Planning also checks whether local Markdown link endpoints still exist. Frontend test and story
-inputs belong to client checks, not to smoke, even through the local `@fight/react` install link. Reuse verifies the
+owning command logs and the runner lock live in `.runs/build/local-verification/` in that checkout. Inputs
+include relevant files and permissions, locked and installed dependencies, generated inputs, and the prepared
+tool image or live service identity. Planning also checks whether local Markdown link endpoints still exist.
+Frontend test and story inputs belong to client checks, not to smoke, even through the local `@fight/react`
+install link. Reuse verifies the
 successful receipt, its log and required reports and outputs, including the checked bundle and compiled React
 package. A fresh attempt invalidates old success before running and publishes only after success and stable inputs.
 Missing or changed artifacts miss; missing prerequisites fail with no reusable result. Logs retain original
@@ -76,9 +77,11 @@ smoke gateway must answer a static identity endpoint, and the receipt covers the
 For a private direct route, verification also checks the gateway's address on the selected Compose network.
 A private gateway prepared before this probe was added must be explicitly removed and prepared again.
 For a shared route, the receipt also covers the running ingress and front door. Verification neither prepares
-nor modifies shared services. It supports the Compose-managed independent front door and an identifiable
-loopback Docker listener on the ingress network. Other shared suppliers, including Herd, cannot issue
-a selected smoke receipt. Standalone browser fixture options are unchanged.
+nor modifies shared services. It can reuse smoke evidence for the Compose-managed independent front door
+and an identifiable loopback Docker listener on the ingress network. On a supported, prepared shared route
+whose supplier cannot be identified for reuse, including Herd, verification runs `./bin/browser-smoke all`
+freshly. The owner still verifies TLS and fixture readiness, and the runner requires its successful report.
+It keeps the log, but neither reads nor writes a reusable success receipt for that run.
 
 See the [source-linked verification flow](local-verification/README.md) for how the selector, owners and
 receipts fit together.

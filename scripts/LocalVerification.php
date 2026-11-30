@@ -16,6 +16,7 @@ use Tooling\Planning\PlanningPortfolio;
  * Runs the local passes and validates their checkout-local evidence
  *
  * @phpstan-type Pass 'planning'|'php'|'frontend'|'browser_smoke'|'pi_harness'
+ * @phpstan-type Inputs array{fingerprint: string, cacheable: bool}
  */
 final class LocalVerification
 {
@@ -38,7 +39,7 @@ final class LocalVerification
     public function __construct(private readonly Installation $installation)
     {
         $this->hashes = new BuildCache($installation->checkout);
-        $this->evidence = $installation->checkout.'/.runs/local-verification';
+        $this->evidence = $installation->checkout.'/.runs/build/local-verification';
     }
 
     /**
@@ -100,8 +101,17 @@ final class LocalVerification
 
                 return 1;
             }
-            foreach ($verified as $pass => $fingerprint) {
-                if ($this->inputs($pass) !== $fingerprint || !$this->reusable($pass, $fingerprint)) {
+            foreach ($verified as $pass => $result) {
+                $inputs = $result['inputs'];
+                $unchanged = $this->inputs($pass) === $inputs;
+                if ($unchanged) {
+                    if (isset($result['uncachedArtifacts'])) {
+                        $unchanged = $this->artifacts($pass) === $result['uncachedArtifacts'];
+                    } else {
+                        $unchanged = $this->reusable($pass, $inputs['fingerprint']);
+                    }
+                }
+                if (!$unchanged) {
                     $this->invalidate($pass);
                     throw new RuntimeException(self::label($pass).' evidence changed before verification finished');
                 }
@@ -122,11 +132,12 @@ final class LocalVerification
     }
 
     /**
-     * Calculates identity from source, installed tools, locked dependencies and runtime-specific inputs
+     * Calculates input stability and whether runtime identity is sufficient for reuse
      *
      * @phpstan-param Pass $pass
+     * @phpstan-return Inputs
      */
-    private function inputs(string $pass): string
+    private function inputs(string $pass): array
     {
         $root = $this->installation->checkout;
         $paths = \scopeRecords(\scopeGit(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
@@ -151,11 +162,12 @@ final class LocalVerification
             }
         }
         ksort($records, SORT_STRING);
-        $tool = match ($pass) {
-            'planning' => Native::text(['./bin/planning-check', '--identity'], $root),
-            'pi_harness' => $this->dockerImage($this->installation->project.'-pi-harness'),
-            'frontend' => $this->dockerImage(Native::text(['./bin/runtime', 'image-name', 'client-browser'], $root)),
-            'php' => $this->services(['web', 'postgres_test']),
+        [$tool, $cacheable] = match ($pass) {
+            'planning' => [Native::text(['./bin/planning-check', '--identity'], $root), true],
+            'pi_harness' => [$this->dockerImage($this->installation->project.'-pi-harness'), true],
+            'frontend' => [$this->dockerImage(Native::text(['./bin/runtime', 'image-name', 'client-browser'], $root)),
+                true],
+            'php' => [$this->services(['web', 'postgres_test']), true],
             'browser_smoke' => $this->browserRuntime()
         };
         Native::require($tool !== '', 'Cannot establish verification tool identity');
@@ -190,7 +202,10 @@ final class LocalVerification
             $records['browser-ca'] = $this->hashes->tree($this->path('var/browser-smoke/rootCA.pem'));
         }
 
-        return hash('sha256', Native::json([$pass, PHP_VERSION, $tool, $records]));
+        return [
+            'fingerprint' => hash('sha256', Native::json([$pass, PHP_VERSION, $tool, $records])),
+            'cacheable'   => $cacheable
+        ];
     }
 
     /**
@@ -256,38 +271,50 @@ final class LocalVerification
     }
 
     /**
-     * Runs or reuses a selected pass and returns the verified input identity
+     * Runs or reuses a selected pass and keeps its evidence for the final stability check
      *
      * @phpstan-param Pass $pass
      * @phpstan-param list<string> $command
      * @phpstan-param array<string,mixed>|null $selection
+     * @phpstan-return array{inputs: Inputs, uncachedArtifacts?: array<string,string>}
      */
-    private function verify(string $pass, array $command, ?array $selection, bool $forced): string
+    private function verify(string $pass, array $command, ?array $selection, bool $forced): array
     {
         $start = hrtime(true);
         $receipt = $this->evidence.'/'.$pass.'.json';
         try {
-            $fingerprint = $this->inputs($pass);
+            $inputs = $this->inputs($pass);
         } catch (Throwable $error) {
             $this->invalidate($pass);
             throw $error;
         }
-        if (!$forced && $this->reusable($pass, $fingerprint)) {
+        $fingerprint = $inputs['fingerprint'];
+        if ($inputs['cacheable'] && !$forced && $this->reusable($pass, $fingerprint)) {
             printf("%s: reused (%.2fs) — %s\n", self::label($pass), (hrtime(true) - $start) / 1e9, $receipt);
 
-            return $fingerprint;
+            return ['inputs' => $inputs];
         }
         $this->invalidate($pass);
-        printf(
-            "%s: running %s (%s)\n",
-            self::label($pass),
-            implode(' ', $command),
-            $forced ? 'forced fresh' : 'no matching successful evidence'
-        );
+        $reason = $forced ? 'forced fresh' : 'no matching successful evidence';
+        if (!$inputs['cacheable']) {
+            $reason = 'shared HTTPS supplier identity unavailable; reuse disabled';
+        }
+        printf("%s: running %s (%s)\n", self::label($pass), implode(' ', $command), $reason);
         $log = $this->evidence.'/'.$pass.'.log';
         $exit = $this->execute($command, $log);
         Native::require($exit === 0, 'Owning command exited '.$exit.'; see '.$log);
-        Native::require($this->inputs($pass) === $fingerprint, 'Inputs changed while checks ran; see '.$log);
+        Native::require($this->inputs($pass) === $inputs, 'Inputs changed while checks ran; see '.$log);
+        $artifacts = $this->artifacts($pass);
+        if (!$inputs['cacheable']) {
+            printf(
+                "%s: ran (%.2fs; no reusable receipt) — %s\n",
+                self::label($pass),
+                (hrtime(true) - $start) / 1e9,
+                $log
+            );
+
+            return ['inputs' => $inputs, 'uncachedArtifacts' => $artifacts];
+        }
         Native::writePrivate($receipt, Native::json([
             'schema'      => 1,
             'pass'        => $pass,
@@ -299,11 +326,11 @@ final class LocalVerification
             'seconds'     => round((hrtime(true) - $start) / 1e9, 2),
             'command'     => $command,
             'log_sha256'  => $this->hashes->tree($log),
-            'artifacts'   => $this->artifacts($pass)
+            'artifacts'   => $artifacts
         ], JSON_PRETTY_PRINT)."\n");
         printf("%s: ran (%.2fs) — %s\n", self::label($pass), (hrtime(true) - $start) / 1e9, $receipt);
 
-        return $fingerprint;
+        return ['inputs' => $inputs];
     }
 
     /**
@@ -373,11 +400,12 @@ final class LocalVerification
     }
 
     /**
-     * Reads the gateway identity and active browser setup alongside the owning Compose services
+     * Reads the active smoke route and whether its supplier can be fingerprinted for reuse
+     *
+     * @return array{string,bool}
      */
-    private function browserRuntime(): string
+    private function browserRuntime(): array
     {
-        $root = $this->installation->checkout;
         $metadata = json_decode(
             Native::read($this->path('var/browser-smoke/envelope.json')),
             true,
@@ -385,11 +413,12 @@ final class LocalVerification
         );
         if (($metadata['topology'] ?? null) === 'private-direct-nginx') {
             $gateway = $this->directBrowserRoute($metadata);
+            $cacheable = true;
             $config = $this->path('var/browser-smoke/direct.conf');
             $services = ['web', 'postgres_test', 'mailcatcher'];
         } else {
             $ingress = $this->installation->main.'/var/local-ingress';
-            $gateway = $this->sharedBrowserRoute($metadata, $ingress);
+            [$gateway, $cacheable] = $this->sharedBrowserRoute($metadata, $ingress);
             $state = $this->installation->isolated ? $this->installation->state() : $ingress.'/main';
             $config = $state.'/gateway/default.conf';
             $services = ['web', 'postgres_test', 'mailcatcher', 'https'];
@@ -399,7 +428,7 @@ final class LocalVerification
             'The selected browser gateway configuration changed; rerun ./bin/browser-smoke setup'
         );
 
-        return $this->services($services)."\n".$gateway;
+        return [$this->services($services)."\n".$gateway, $cacheable];
     }
 
     /**
@@ -441,54 +470,24 @@ final class LocalVerification
     }
 
     /**
-     * Qualifies the shared HTTPS route from the same service, address and public CA as Chromium
+     * Checks the live shared route before separately qualifying its supplier for reuse
      *
      * @param array<string,mixed> $metadata
+     *
+     * @return array{string,bool}
      */
-    private function sharedBrowserRoute(array $metadata, string $ingress): string
+    private function sharedBrowserRoute(array $metadata, string $ingress): array
     {
         $root = $this->installation->checkout;
         $model = json_decode(Native::read($ingress.'/compose.json'), true, flags: JSON_THROW_ON_ERROR);
         $mode = $model['x-fight-front-door'] ?? null;
         Native::require(
             ($model['x-fight-owner'] ?? null) === $this->installation->main
-            && in_array($mode, ['independent', 'external'], true)
+            && in_array($mode, ['independent', 'external', 'herd'], true)
             && ($metadata['topology'] ?? null) === $mode.'-front-door/shared-ingress/task-nginx',
             'Cannot qualify the prepared shared HTTPS front door'
         );
         $docker = ['./bin/runtime', 'docker'];
-        $supplier = [];
-        foreach (['nginx', 'docker-gen'] as $service) {
-            $supplier[] = $this->singleContainer([
-                'label=com.docker.compose.project=fight-local-ingress',
-                'label=io.fight.ingress.owner='.$this->installation->main,
-                'label=com.docker.compose.service='.$service
-            ]);
-        }
-        if ($mode === 'external') {
-            $frontDoors = Native::lines(Native::text([
-                ...$docker, 'ps', '--filter', 'network=fight-local-ingress', '--format', '{{.ID}} {{.Ports}}'
-            ], $root));
-            $front = [];
-            foreach ($frontDoors as $candidate) {
-                if (preg_match('/^([0-9a-f]+) .*\\b127\\.0\\.0\\.1:443->\\d+\\/tcp\\b/', $candidate, $match) === 1) {
-                    $front[] = $match[1];
-                }
-            }
-            Native::require(count($front) === 1, 'Cannot identify the external HTTPS listener on the ingress network');
-            $supplier[] = $front[0];
-        }
-        $identityFormat = implode('', [
-            '{{if and .State.Running (or (not (index .State "Health")) (eq .State.Health.Status "healthy"))}}',
-            '{{.Id}} {{.Image}} {{.State.StartedAt}}{{else}}unavailable{{end}}'
-        ]);
-        $identities = Native::lines(Native::text([
-            ...$docker, 'inspect', '--format', $identityFormat, ...$supplier
-        ], $root));
-        Native::require(
-            count($identities) === count($supplier) && !in_array('unavailable', $identities, true),
-            'The shared HTTPS suppliers are not ready'
-        );
         $gateway = $this->singleContainer([
             'label=com.docker.compose.project='.$this->installation->project,
             'label=com.docker.compose.service=https', 'network=fight-local-ingress'
@@ -516,7 +515,63 @@ final class LocalVerification
         );
         $leaf = $this->browserLeaf($origin, $name[1].':443:'.$address, $hostname);
 
-        return Native::json([$identities, $this->hashes->tree($ingress.'/compose.json'), $leaf]);
+        $identities = null;
+        if ($mode !== 'herd') {
+            try {
+                $identities = $this->sharedSuppliers($mode);
+            } catch (RuntimeException) {
+                // Supplier discovery is only needed for reuse; the owner checks TLS and fixture readiness freshly.
+            }
+        }
+
+        $identity = Native::json([$identities, $this->hashes->tree($ingress.'/compose.json'), $leaf]);
+
+        return [$identity, $identities !== null];
+    }
+
+    /**
+     * Identifies the supported Compose suppliers for shared smoke reuse
+     *
+     * @return list<string>
+     */
+    private function sharedSuppliers(string $mode): array
+    {
+        $root = $this->installation->checkout;
+        $docker = ['./bin/runtime', 'docker'];
+        $supplier = [];
+        foreach (['nginx', 'docker-gen'] as $service) {
+            $supplier[] = $this->singleContainer([
+                'label=com.docker.compose.project=fight-local-ingress',
+                'label=io.fight.ingress.owner='.$this->installation->main,
+                'label=com.docker.compose.service='.$service
+            ]);
+        }
+        if ($mode === 'external') {
+            $frontDoors = Native::lines(Native::run([
+                ...$docker, 'ps', '--filter', 'network=fight-local-ingress', '--format', '{{.ID}} {{.Ports}}'
+            ], $root, capture: true, timeout: 20));
+            $front = [];
+            foreach ($frontDoors as $candidate) {
+                if (preg_match('/^([0-9a-f]+) .*\\b127\\.0\\.0\\.1:443->\\d+\\/tcp\\b/', $candidate, $match) === 1) {
+                    $front[] = $match[1];
+                }
+            }
+            Native::require(count($front) === 1, 'Cannot identify the external HTTPS listener on the ingress network');
+            $supplier[] = $front[0];
+        }
+        $identityFormat = implode('', [
+            '{{if and .State.Running (or (not (index .State "Health")) (eq .State.Health.Status "healthy"))}}',
+            '{{.Id}} {{.Image}} {{.State.StartedAt}}{{else}}unavailable{{end}}'
+        ]);
+        $identities = Native::lines(Native::run([
+            ...$docker, 'inspect', '--format', $identityFormat, ...$supplier
+        ], $root, capture: true, timeout: 20));
+        Native::require(
+            count($identities) === count($supplier) && !in_array('unavailable', $identities, true),
+            'The shared HTTPS suppliers are not ready'
+        );
+
+        return $identities;
     }
 
     /**
@@ -552,7 +607,7 @@ final class LocalVerification
         foreach ($filters as $filter) {
             array_push($args, '--filter', $filter);
         }
-        $ids = Native::lines(Native::text($args, $this->installation->checkout));
+        $ids = Native::lines(Native::run($args, $this->installation->checkout, capture: true, timeout: 20));
         Native::require(count($ids) === 1, 'Cannot identify a unique live HTTPS supplier');
 
         return $ids[0];
