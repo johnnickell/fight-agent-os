@@ -35,7 +35,10 @@ import type {
   RoleMembership
 } from '../features/authority/CatalogService.js';
 import type { CatalogReader } from '../features/authority/catalogTable.js';
-import type { CustomRoleService } from '../features/authority/CustomRoleService.js';
+import type {
+  CustomRoleService,
+  PermissionChange
+} from '../features/authority/CustomRoleService.js';
 import type { AdministrationNotice } from '../features/users/UserAdministration.js';
 
 const allowed = (state: AuthorityState, ...all: string[]) =>
@@ -86,7 +89,10 @@ function useCatalogTable<Row>(
   );
   const admitChange = () => allowed(cache.getSnapshot(), access);
   const last = result?.ok ? Math.min(maximumTablePage, result.value.totalPages) : query.page;
-  const [correction, setCorrection] = useState<{ scope: AuthorityScope; query: typeof query }>();
+  const [correction, setCorrection] = useState<{
+    scope: AuthorityScope;
+    query: typeof query;
+  }>();
   const outside = last < query.page;
   const changedAgain = outside && correction?.scope === scope && correction.query === query;
   useEffect(() => {
@@ -104,7 +110,11 @@ function useCatalogTable<Row>(
     : !result || outside
       ? { kind: 'loading' }
       : result.ok
-        ? { kind: 'ready', rows: result.value.records, total: result.value.totalRecords }
+        ? {
+            kind: 'ready',
+            rows: result.value.records,
+            total: result.value.totalRecords
+          }
         : {
             kind: 'error',
             title: ['authentication', 'authorization'].includes(result.error.kind)
@@ -197,7 +207,11 @@ const permissionColumns: readonly TableColumn<CatalogPermission, Sort>[] = [
     cell: (row) => <span className="text-break">{row.name}</span>
   },
   { key: 'id', label: 'ID', sort: 'ID', cell: (row) => row.permissionId },
-  { key: 'kind', label: 'Source', cell: (row) => (row.managed ? 'Managed' : 'Custom') },
+  {
+    key: 'kind',
+    label: 'Source',
+    cell: (row) => (row.managed ? 'Managed' : 'Custom')
+  },
   { key: 'tier', label: 'Delegation tier', cell: permissionType }
 ];
 
@@ -220,7 +234,8 @@ export function PermissionsPage({ cache, catalog, locationRestoration }: CommonP
       {view.location.query.sort === 'Created' && (
         <p>
           Sorted by creation order (
-          {view.location.query.order === 'asc' ? 'oldest first' : 'newest first'}).
+          {view.location.query.order === 'asc' ? 'oldest first' : 'newest first'}
+          ).
         </p>
       )}
       <CatalogTable
@@ -259,7 +274,11 @@ const labels = {
   remove: 'Remove role',
   inspect: 'Manage permissions'
 };
-const actionIcons = { inspect: 'permissions', rename: 'rename', remove: 'remove' } as const;
+const actionIcons = {
+  inspect: 'permissions',
+  rename: 'rename',
+  remove: 'remove'
+} as const;
 
 function resultNotice(result: ApiResult<unknown>): AdministrationNotice {
   if (result.ok)
@@ -277,7 +296,10 @@ function resultNotice(result: ApiResult<unknown>): AdministrationNotice {
   if (kind === 'authorization' || kind === 'authentication')
     return { error: true, message: 'The server denied the operation.' };
   if (kind === 'validation')
-    return { error: true, message: 'The server did not accept the submitted values.' };
+    return {
+      error: true,
+      message: 'The server did not accept the submitted values.'
+    };
   return {
     error: true,
     message:
@@ -314,7 +336,10 @@ export function RolesPage({
     presentation: AuthorityState;
     query: typeof location.query;
   }>();
-  const [notice, setNotice] = useState<{ value: AdministrationNotice; current: () => boolean }>();
+  const [notice, setNotice] = useState<{
+    value: AdministrationNotice;
+    current: () => boolean;
+  }>();
   const [localReinspection, queueReinspection] = useState<{
     role: CatalogRole;
     current: () => boolean;
@@ -345,7 +370,12 @@ export function RolesPage({
     (target.kind === 'inspect' || !('role' in target) || !target.role.managed);
   const open = (target: DefinitionIntent | Inspection) => {
     if (!pending.current && admit(target))
-      setIntent({ target, scope, presentation: view.presentation, query: location.query });
+      setIntent({
+        target,
+        scope,
+        presentation: view.presentation,
+        query: location.query
+      });
   };
   const outcome = hostNotice ?? (notice?.current() ? notice.value : undefined);
   const inspectAgain =
@@ -373,19 +403,17 @@ export function RolesPage({
       active = false;
     };
   }, [cache, currentQuery, inspectAgain, onReinspect, outcome, query, scope]);
-  const submit = async (target: DefinitionIntent | PermissionIntent, name = '') => {
+  const submit = async (target: DefinitionIntent, name = '') => {
     if (pending.current || !admit(target)) return;
     const current = cache.captureAuthenticationContext();
     pending.current = true;
     setBusy(true);
     const result =
-      'permission' in target
-        ? await mutations.changePermission(target.role, target.permission, target.kind, true)
-        : target.kind === 'create'
-          ? await mutations.create(name)
-          : target.kind === 'rename'
-            ? await mutations.rename(target.role, name)
-            : await mutations.remove(target.role, true);
+      target.kind === 'create'
+        ? await mutations.create(name)
+        : target.kind === 'rename'
+          ? await mutations.rename(target.role, name)
+          : await mutations.remove(target.role, true);
     pending.current = false;
     if (mounted.current) {
       setBusy(false);
@@ -394,13 +422,47 @@ export function RolesPage({
     }
     if (current()) {
       const value = resultNotice(result);
-      // Even an unconfirmed response may follow a commit; reconcile with a fresh read, not a replay.
-      const role = 'permission' in target && isCurrentQuery() ? target.role : undefined;
-      if (onOutcome) onOutcome(value, role);
-      else if (mounted.current) {
-        setNotice({ value, current });
-        if (role) queueReinspection({ role, current });
-      }
+      if (onOutcome) onOutcome(value);
+      else if (mounted.current) setNotice({ value, current });
+    }
+  };
+  const applyPermissions = async (role: CatalogRole, changes: readonly PermissionChange[]) => {
+    const first = changes[0];
+    if (!first || pending.current || !admit({ ...first, role })) return;
+    const current = cache.captureAuthenticationContext();
+    pending.current = true;
+    setBusy(true);
+    const result = await mutations.applyPermissions(role, changes, () => admit({ ...first, role }));
+    pending.current = false;
+    if (mounted.current) {
+      setBusy(false);
+      setIntent(undefined);
+      heading.current?.focus();
+    }
+    if (!current()) return;
+    const failed = changes[result.confirmed];
+    const unattempted = changes.length - result.attempted;
+    const value: AdministrationNotice =
+      result.failure && failed
+        ? {
+            error: true,
+            message: `${result.confirmed} confirmed. ${failed.permission.name}: ${resultNotice(result.failure).message} ${unattempted} not attempted.`
+          }
+        : unattempted
+          ? {
+              error: true,
+              message: `${result.confirmed} confirmed. ${unattempted} not attempted because authority changed.`
+            }
+          : {
+              error: false,
+              message: `${result.confirmed} permission ${result.confirmed === 1 ? 'change' : 'changes'} confirmed.`
+            };
+    // A lost response may follow a commit. Reopen with a fresh read, not a replay.
+    const reinspect = isCurrentQuery() ? role : undefined;
+    if (onOutcome) onOutcome(value, reinspect);
+    else if (mounted.current) {
+      setNotice({ value, current });
+      if (reinspect) queueReinspection({ role: reinspect, current });
     }
   };
   const panelOutcome =
@@ -441,7 +503,11 @@ export function RolesPage({
       cell: (row) => <span className="text-break">{row.name}</span>
     },
     { key: 'id', label: 'ID', sort: 'ID', cell: (row) => row.roleId },
-    { key: 'kind', label: 'Source', cell: (row) => (row.managed ? 'Managed' : 'Custom') },
+    {
+      key: 'kind',
+      label: 'Source',
+      cell: (row) => (row.managed ? 'Managed' : 'Custom')
+    },
     { key: 'actions', label: 'Actions', cell: rowActions }
   ];
   return (
@@ -487,7 +553,7 @@ export function RolesPage({
             busy={busy}
             outcome={panelOutcome}
             close={() => setIntent(undefined)}
-            submit={submit}
+            submit={applyPermissions}
           />
         ) : (
           <RoleConfirmation
@@ -631,66 +697,104 @@ function RolePermissions({
   busy: boolean;
   outcome: AdministrationNotice | undefined;
   close: () => void;
-  submit: (target: PermissionIntent) => Promise<void>;
+  submit: (role: CatalogRole, changes: readonly PermissionChange[]) => Promise<void>;
 }) {
   const title = useId();
   const description = useId();
   const closeButton = useRef<HTMLButtonElement>(null);
-  const cancel = useRef<HTMLButtonElement>(null);
   const membership = useMembership(catalog, canRead ? scope : undefined, role.roleId);
   const assigned = membership?.ok ? membership.value.permissions : undefined;
   const load = useCallback<CatalogReader<CatalogPermission>>(
-    (page, signal) => catalog.permissions(page, signal),
+    async (page, signal) => {
+      const first = await catalog.permissions(page, signal);
+      if (!first.ok) return first;
+      // Bound the scan; never call a partial catalog the full set of grantable permissions.
+      if (first.value.totalPages > 40) return apiFailure('protocol');
+      const records = [...first.value.records];
+      for (let number = 2; number <= first.value.totalPages; number++) {
+        if (signal.aborted) return apiFailure('system');
+        const next = await catalog.permissions({ ...page, page: number }, signal);
+        if (!next.ok) return next;
+        if (next.value.totalRecords !== first.value.totalRecords) return apiFailure('protocol');
+        records.push(...next.value.records);
+      }
+      if (
+        new Set(records.map((row) => row.permissionId)).size !== first.value.totalRecords ||
+        records.length !== first.value.totalRecords
+      )
+        return apiFailure('protocol');
+      return {
+        ...first,
+        value: {
+          ...first.value,
+          records: records.filter(eligibleRolePermission)
+        }
+      };
+    },
     [catalog]
   );
-  const [query, setQuery] = useState({ page: 1, perPage: 25 });
+  const [query] = useState({
+    page: 1,
+    perPage: 25,
+    ordering: { sort: 'Name', order: 'asc' }
+  } as const);
   const currentQuery = useRef(query);
   const result = useCatalogRead(
     load,
     scope,
-    canRead && assigned !== undefined,
+    canRead && canEdit && assigned !== undefined,
     query,
     currentQuery,
     query,
     0,
     presentation.status === 'authenticated' ? presentation.principal : undefined
   );
-  const available =
-    result?.ok && assigned
-      ? result.value.records.filter(
-          (item) => !assigned.some((permission) => item.permissionId === permission.permissionId)
-        )
-      : undefined;
-  const [pending, select] = useState<{
-    intent: PermissionIntent;
+  const [draft, setDraft] = useState<{
     scope: AuthorityScope;
-    trigger: HTMLButtonElement;
+    changes: readonly PermissionChange[];
+    selected: readonly string[];
   }>();
-  // A confirmation never survives an authority recheck; it cannot turn back into a write.
-  const selection = pending?.scope === scope ? pending : undefined;
-  const selectionVisible = selection && canEdit;
-  const change = (page: number) => {
-    currentQuery.current = { ...query, page };
-    setQuery(currentQuery.current);
+  // Both selection and staged writes retire with the authority generation that admitted them.
+  const active = draft?.scope === scope ? draft : undefined;
+  const changes = active?.changes ?? [];
+  const selected = active?.selected ?? [];
+  const editable = canEdit && !busy && !!assigned && result?.ok === true;
+  const has = (rows: readonly CatalogPermission[], item: CatalogPermission) =>
+    rows.some((row) => row.permissionId === item.permissionId);
+  const staged = (kind: PermissionChange['kind']) =>
+    changes.filter((change) => change.kind === kind).map((change) => change.permission);
+  const added = staged('grant');
+  const removed = staged('revoke');
+  const assignedRows = assigned?.filter((item) => !has(removed, item)).concat(added) ?? [];
+  const available =
+    result?.ok && assigned ? result.value.records.filter((item) => !has(assignedRows, item)) : [];
+  const toggle = (id: string) => {
+    if (!editable || !scope.isCurrent()) return;
+    setDraft({
+      scope,
+      changes,
+      selected: selected.includes(id) ? selected.filter((item) => item !== id) : [...selected, id]
+    });
   };
-  const begin = (
-    kind: PermissionIntent['kind'],
-    permission: CatalogPermission,
-    trigger: HTMLButtonElement
-  ) => {
-    if (!scope.isCurrent() || !canEdit || busy || selection) return;
-    select({ intent: { kind, role, permission }, scope, trigger });
+  const picked = (rows: readonly CatalogPermission[]) =>
+    rows.filter((item) => eligibleRolePermission(item) && selected.includes(item.permissionId));
+  const move = (rows: readonly CatalogPermission[], kind: PermissionChange['kind']) => {
+    if (!editable || !scope.isCurrent()) return;
+    const next = [...changes];
+    for (const permission of picked(rows)) {
+      const index = next.findIndex(
+        (item) => item.permission.permissionId === permission.permissionId
+      );
+      if (index === -1) next.push({ kind, permission });
+      else next.splice(index, 1);
+    }
+    setDraft({ scope, changes: next, selected: [] });
   };
-  useEffect(() => {
-    if (selectionVisible) cancel.current?.focus();
-    else if (pending && !busy) closeButton.current?.focus();
-  }, [busy, pending, selectionVisible]);
-  const action = selection?.intent.kind === 'grant' ? 'add' : 'remove';
 
   return (
     <Modal
       show
-      size="lg"
+      size="xl"
       scrollable
       animation={false}
       onShow={() => closeButton.current?.focus()}
@@ -716,99 +820,93 @@ function RolePermissions({
         </p>
         {outcome && !busy && <p role={outcome.error ? 'alert' : 'status'}>{outcome.message}</p>}
         {busy && <p role="status">Waiting for the server to confirm the operation.</p>}
-        <div className="row g-3">
-          <section className="col-md-6" aria-label="Available permissions">
+        <div className="role-permission-transfer">
+          <section aria-label="Available permissions">
             <h3 className="h5">Available permissions</h3>
             {!membership ? (
               <p role="status">Waiting for current assignments.</p>
             ) : !assigned ? (
               <p>Available permissions cannot be determined.</p>
-            ) : !result ? (
-              <p role="status">Loading permissions.</p>
-            ) : !available ? (
-              <p role="alert">Available permissions are unavailable. Close and try again.</p>
-            ) : available.length ? (
+            ) : result?.ok ? (
               <PermissionList
+                label="Available"
                 rows={available}
-                label="Add"
-                kind="grant"
-                begin={begin}
-                editable={canEdit}
-                disabled={busy || !!selection}
+                selected={selected}
+                staged={removed}
+                editable={editable}
+                toggle={toggle}
               />
+            ) : result ? (
+              <p role="alert">Available permissions are unavailable. Close and try again.</p>
+            ) : !canRead || canEdit ? (
+              <p role="status">Loading permissions.</p>
             ) : (
-              <p>No unassigned permissions on this page.</p>
-            )}
-            {result?.ok && result.value.totalPages > 1 && (
-              <>
-                <p role="status">
-                  Available page {query.page} of {result.value.totalPages}
-                </p>
-                <div className="d-flex flex-wrap gap-2">
-                  <Button
-                    disabled={!canRead || busy || !!selection || query.page <= 1}
-                    onClick={() => change(query.page - 1)}
-                  >
-                    Previous permissions
-                  </Button>
-                  <Button
-                    disabled={
-                      !canRead ||
-                      busy ||
-                      !!selection ||
-                      query.page >= Math.min(maximumTablePage, result.value.totalPages)
-                    }
-                    onClick={() => change(query.page + 1)}
-                  >
-                    Next permissions
-                  </Button>
-                </div>
-              </>
+              <p>You cannot add permissions to this role.</p>
             )}
           </section>
-          <section className="col-md-6" aria-label="Assigned permissions">
+          <div className="role-permission-transfer-actions">
+            {canEdit && assigned && result?.ok && (
+              <>
+                <Button
+                  aria-label="Stage selected additions"
+                  title="Stage selected additions"
+                  disabled={!editable || !picked(available).length}
+                  onClick={() => move(available, 'grant')}
+                >
+                  <span aria-hidden="true">&gt;&gt;</span>
+                </Button>
+                <Button
+                  aria-label="Stage selected removals"
+                  title="Stage selected removals"
+                  disabled={!editable || !picked(assignedRows).length}
+                  onClick={() => move(assignedRows, 'revoke')}
+                >
+                  <span aria-hidden="true">&lt;&lt;</span>
+                </Button>
+              </>
+            )}
+          </div>
+          <section aria-label="Assigned permissions">
             <h3 className="h5">Assigned permissions</h3>
             {!membership ? (
               <p role="status">Loading assignments.</p>
             ) : !assigned ? (
               <p role="alert">Assigned permissions are unavailable. Close and try again.</p>
-            ) : assigned.length ? (
-              <PermissionList
-                rows={assigned}
-                label="Remove"
-                kind="revoke"
-                begin={begin}
-                editable={canEdit}
-                disabled={busy || !!selection}
-              />
             ) : (
-              <p>No permissions are assigned.</p>
+              <PermissionList
+                label="Assigned"
+                empty={removed.length ? 'Pending changes remove all assignments.' : undefined}
+                rows={assignedRows}
+                selected={selected}
+                staged={added}
+                editable={editable}
+                toggle={toggle}
+              />
             )}
           </section>
         </div>
       </Modal.Body>
       <Modal.Footer>
-        {selectionVisible && (
-          <>
-            <p className="w-100 text-break" role="status">
-              Confirm {action}: {selection.intent.permission.name}
-            </p>
-            <BootstrapButton
-              ref={cancel}
-              variant="secondary"
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                select(undefined);
-                selection.trigger.focus();
-              }}
-            >
-              Cancel change
-            </BootstrapButton>
-            <Button disabled={busy} onClick={() => void submit(selection.intent)}>
-              Confirm {action}
-            </Button>
-          </>
+        {changes.length > 0 && (
+          <div className="w-100 text-break" role="status">
+            <strong>Pending changes</strong>
+            {added.length > 0 && (
+              <p className="mb-1">Add: {added.map((item) => item.name).join(', ')}</p>
+            )}
+            {removed.length > 0 && (
+              <p className="mb-1">Remove: {removed.map((item) => item.name).join(', ')}</p>
+            )}
+          </div>
+        )}
+        {canEdit && assigned && result?.ok && (
+          <Button
+            disabled={!editable || !changes.length}
+            onClick={() => {
+              if (scope.isCurrent()) void submit(role, changes);
+            }}
+          >
+            Apply changes
+          </Button>
         )}
         <BootstrapButton
           ref={closeButton}
@@ -827,48 +925,89 @@ function RolePermissions({
 function PermissionList({
   rows,
   label,
-  kind,
-  begin,
+  empty,
+  selected,
+  staged,
   editable,
-  disabled
+  toggle
 }: {
   rows: readonly CatalogPermission[];
-  label: string;
-  kind: PermissionIntent['kind'];
-  begin: (
-    kind: PermissionIntent['kind'],
-    permission: CatalogPermission,
-    trigger: HTMLButtonElement
-  ) => void;
+  label: 'Available' | 'Assigned';
+  empty?: string | undefined;
+  selected: readonly string[];
+  staged: readonly CatalogPermission[];
   editable: boolean;
-  disabled: boolean;
+  toggle: (id: string) => void;
 }) {
+  const perPage = 6;
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(rows.length / perPage));
+  if (page > pages) setPage(pages);
+  const current = Math.min(page, pages);
+  if (!rows.length)
+    return (
+      <p>
+        {empty ??
+          (label === 'Available'
+            ? 'No permissions available to add.'
+            : 'No permissions are assigned.')}
+      </p>
+    );
   return (
-    <ul
-      className="list-group role-permission-list"
-      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- read-only lists must also scroll by keyboard.
-      tabIndex={0}
-    >
-      {rows.map((item) => (
-        <li
-          key={item.permissionId}
-          className="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2"
+    <>
+      <ul className="list-group">
+        {rows.slice((current - 1) * perPage, current * perPage).map((item) => (
+          <li
+            key={item.permissionId}
+            className="list-group-item d-flex align-items-center gap-2 text-break"
+          >
+            {eligibleRolePermission(item) && (
+              <input
+                className="form-check-input flex-shrink-0 mt-0"
+                type="checkbox"
+                aria-label={`Select ${item.name}`}
+                checked={selected.includes(item.permissionId)}
+                disabled={!editable}
+                onChange={() => toggle(item.permissionId)}
+              />
+            )}
+            <div>
+              <strong>{item.name}</strong>
+              <div className="small">
+                {staged.some((row) => row.permissionId === item.permissionId)
+                  ? label === 'Available'
+                    ? 'Pending removal'
+                    : 'Pending addition'
+                  : permissionType(item)}
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {pages > 1 && (
+        <nav
+          className="d-flex align-items-center gap-2 mt-2"
+          aria-label={`${label} permission pages`}
         >
-          <div className="text-break">
-            <strong>{item.name}</strong>
-            <div className="small">{permissionType(item)}</div>
-          </div>
-          {editable && eligibleRolePermission(item) && (
-            <Button
-              aria-label={`${label} ${item.name}`}
-              aria-disabled={disabled}
-              onClick={(event) => begin(kind, item, event.currentTarget)}
-            >
-              {label}
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
+          <Button
+            aria-label={`Previous ${label.toLowerCase()} page`}
+            disabled={current === 1}
+            onClick={() => setPage(current - 1)}
+          >
+            ‹
+          </Button>
+          <span role="status">
+            {current} of {pages}
+          </span>
+          <Button
+            aria-label={`Next ${label.toLowerCase()} page`}
+            disabled={current === pages}
+            onClick={() => setPage(current + 1)}
+          >
+            ›
+          </Button>
+        </nav>
+      )}
+    </>
   );
 }

@@ -19,7 +19,12 @@ const custom = {
   managed: false,
   revision: `${crypto.randomUUID()}:1`
 };
-const managed = { ...custom, role_id: crypto.randomUUID(), name: 'ROLE_USER', managed: true };
+const managed = {
+  ...custom,
+  role_id: crypto.randomUUID(),
+  name: 'ROLE_USER',
+  managed: true
+};
 const safe = {
   permission_id: crypto.randomUUID(),
   name: 'VIEW_DASHBOARD',
@@ -50,7 +55,13 @@ const caches: AuthorityCache[] = [];
 const response = (data: unknown, status = 200) =>
   new Response(
     JSON.stringify(status === 200 ? { status: 'success', data } : { status: 'fail', data }),
-    { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }
+    {
+      status,
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-store'
+      }
+    }
   );
 const page = (
   records: readonly unknown[],
@@ -74,7 +85,10 @@ async function setup(
   network?: (url: string, init: RequestInit) => Promise<Response> | Response
 ) {
   const getPrincipal = vi.fn((): Promise<PrincipalLoadResult> =>
-    Promise.resolve({ status: 'principal', principal: { ...principal, permissions } })
+    Promise.resolve({
+      status: 'principal',
+      principal: { ...principal, permissions }
+    })
   );
   const cache = new AuthorityCache(getPrincipal);
   caches.push(cache);
@@ -112,7 +126,9 @@ describe('authority catalog pages', () => {
     const services = await setup(['READ_ROLES', 'UPDATE_ROLES', 'MANAGE_ROLE_PERMISSIONS']);
     render(<RolesPage {...services} />);
     expect(
-      await screen.findByRole('button', { name: 'Rename role for ROLE_CUSTOM' })
+      await screen.findByRole('button', {
+        name: 'Rename role for ROLE_CUSTOM'
+      })
     ).toBeVisible();
     expect(screen.queryByRole('button', { name: /for ROLE_USER/ })).not.toBeInTheDocument();
     expect(
@@ -192,14 +208,20 @@ describe('authority catalog pages', () => {
     const membershipPath = `/api/v1/roles/${managed.role_id}/permissions`;
     const services = await setup(all, (url) =>
       url === membershipPath
-        ? response({ role_id: managed.role_id, revision: managed.revision, permissions: [safe] })
+        ? response({
+            role_id: managed.role_id,
+            revision: managed.revision,
+            permissions: [safe]
+          })
         : url.startsWith('/api/v1/permissions?')
           ? page([safe, protectedPermission])
           : page([managed])
     );
     render(<RolesPage {...services} />);
     fireEvent.click(
-      await screen.findByRole('button', { name: `Manage permissions for ${managed.name}` })
+      await screen.findByRole('button', {
+        name: `Manage permissions for ${managed.name}`
+      })
     );
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByText(safe.name)).toBeVisible();
@@ -213,7 +235,11 @@ describe('authority catalog pages', () => {
       const membershipPath = `/api/v1/roles/${managed.role_id}/permissions`;
       const { cache, catalog, mutations, fetch, getPrincipal } = await setup(all, (url) =>
         url === membershipPath
-          ? response({ role_id: managed.role_id, revision: managed.revision, permissions: [safe] })
+          ? response({
+              role_id: managed.role_id,
+              revision: managed.revision,
+              permissions: [safe, protectedPermission]
+            })
           : url.startsWith('/api/v1/permissions?')
             ? page([safe, protectedPermission])
             : page([managed, custom])
@@ -222,7 +248,9 @@ describe('authority catalog pages', () => {
       const inspect = await screen.findByRole('button', {
         name: `Manage permissions for ${managed.name}`
       });
-      const other = screen.getByRole('button', { name: `Manage permissions for ${custom.name}` });
+      const other = screen.getByRole('button', {
+        name: `Manage permissions for ${custom.name}`
+      });
       fireEvent.click(inspect);
       const dialog = await screen.findByRole('dialog');
       const assignment = await within(dialog).findByText(safe.name);
@@ -240,7 +268,10 @@ describe('authority catalog pages', () => {
       const reads = fetch.mock.calls.length;
       expect(fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(1);
       await act(async () => {
-        pending.resolve({ status: 'principal', principal: { ...principal, permissions: all } });
+        pending.resolve({
+          status: 'principal',
+          principal: { ...principal, permissions: all }
+        });
         await pending.promise;
       });
       expect(screen.getByRole('dialog')).toBe(dialog);
@@ -261,7 +292,11 @@ describe('authority catalog pages', () => {
                 principal:
                   loss === 'permission loss'
                     ? { ...principal, permissions: ['READ_ROLES'] }
-                    : { ...principal, userId: crypto.randomUUID(), permissions: all }
+                    : {
+                        ...principal,
+                        userId: crypto.randomUUID(),
+                        permissions: all
+                      }
               }
         );
         await denied.promise;
@@ -320,15 +355,21 @@ describe('authority catalog pages', () => {
       init.method === 'DELETE' ? response({ message }, 409) : page([custom])
     );
     render(<RolesPage cache={cache} catalog={catalog} mutations={mutations} />);
-    const trigger = await screen.findByRole('button', { name: 'Remove role for ROLE_CUSTOM' });
+    const trigger = await screen.findByRole('button', {
+      name: 'Remove role for ROLE_CUSTOM'
+    });
     fireEvent.click(trigger);
     fireEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' })
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Cancel'
+      })
     );
     expect(fetch).toHaveBeenCalledOnce();
     fireEvent.click(trigger);
     fireEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove role' })
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Remove role'
+      })
     );
     expect(await screen.findByText(notice)).toBeVisible();
     expect(screen.queryByText('private-response-detail')).not.toBeInTheDocument();
@@ -349,9 +390,15 @@ describe('authority catalog pages', () => {
     );
     const outcome = vi.fn();
     render(<RolesPage cache={cache} catalog={catalog} mutations={mutations} onOutcome={outcome} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove role for ROLE_CUSTOM' }));
     fireEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Remove role' })
+      await screen.findByRole('button', {
+        name: 'Remove role for ROLE_CUSTOM'
+      })
+    );
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Remove role'
+      })
     );
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
     await act(() => cache.signal('logout'));
@@ -409,10 +456,19 @@ describe('authority catalog pages', () => {
       const services = await setup(all, (_url, init) => {
         if (init.method !== method) return page([custom]);
         return method === 'POST'
-          ? new Response(JSON.stringify({ status: 'success', data: { role_id: custom.role_id } }), {
-              status: 201,
-              headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
-            })
+          ? new Response(
+              JSON.stringify({
+                status: 'success',
+                data: { role_id: custom.role_id }
+              }),
+              {
+                status: 201,
+                headers: {
+                  'Content-Type': 'application/json',
+                  'Cache-Control': 'no-store'
+                }
+              }
+            )
           : response(data, status);
       });
       render(<RolesPage {...services} />);
@@ -431,7 +487,9 @@ describe('authority catalog pages', () => {
       fireEvent.click(trigger);
       dialog = within(await screen.findByRole('dialog'));
       expect(dialog.getByRole('button', { name: action })).toBeDisabled();
-      fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'ROLE_NEW' } });
+      fireEvent.change(dialog.getByRole('textbox'), {
+        target: { value: 'ROLE_NEW' }
+      });
       fireEvent.click(dialog.getByRole('button', { name: action }));
       expect(await screen.findByText(notice)).toBeVisible();
       const write = services.fetch.mock.calls.find(([, init]) => init.method === method);
@@ -480,33 +538,39 @@ describe('authority catalog pages', () => {
     const assignedList = () =>
       within(dialog().getByRole('region', { name: 'Assigned permissions' }));
     const writes = () => services.fetch.mock.calls.filter(([, init]) => init.method !== 'GET');
-    const add = await available().findByRole('button', { name: `Add ${safe.name}` });
-    expect(available().getByText('Super Admin only — not delegable')).toBeVisible();
-    expect(available().getByText('Unknown tier — not delegable')).toBeVisible();
-    expect(
-      available().queryByRole('button', { name: `Add ${protectedPermission.name}` })
-    ).not.toBeInTheDocument();
+    const stage = async (kind: 'additions' | 'removals') => {
+      const list = kind === 'additions' ? available() : assignedList();
+      const checkbox = await list.findByRole('checkbox', { name: `Select ${safe.name}` });
+      await waitFor(() => expect(checkbox).toBeEnabled());
+      fireEvent.click(checkbox);
+      fireEvent.click(dialog().getByRole('button', { name: `Stage selected ${kind}` }));
+    };
+    const apply = () => fireEvent.click(dialog().getByRole('button', { name: 'Apply changes' }));
+    await available().findByText(safe.name);
+    expect(available().queryByText(protectedPermission.name)).not.toBeInTheDocument();
+    expect(available().queryByText(future.name)).not.toBeInTheDocument();
     expect(assignedList().getByText('No permissions are assigned.')).toBeVisible();
-    fireEvent.click(add);
+    await stage('additions');
+    expect(assignedList().getByText('Pending addition')).toBeVisible();
     expect(writes()).toHaveLength(0);
-    fireEvent.click(dialog().getByRole('button', { name: 'Cancel change' }));
-    expect(add).toHaveFocus();
-    fireEvent.click(add);
-    fireEvent.click(dialog().getByRole('button', { name: 'Confirm add' }));
-    const remove = await screen.findByRole('button', { name: `Remove ${safe.name}` });
-    expect(dialog().getByText('The server confirmed the operation.')).toBeVisible();
-    expect(assignedList().getByText(safe.name)).toBeVisible();
-    expect(available().queryByRole('button', { name: `Add ${safe.name}` })).not.toBeInTheDocument();
-    fireEvent.click(remove);
-    fireEvent.click(dialog().getByRole('button', { name: 'Confirm remove' }));
+    await stage('removals');
+    expect(dialog().getByRole('button', { name: 'Apply changes' })).toBeDisabled();
+    await stage('additions');
+    apply();
+    await waitFor(() => expect(dialog().getByText('1 permission change confirmed.')).toBeVisible());
+    await assignedList().findByText(safe.name);
+    expect(available().queryByText(safe.name)).not.toBeInTheDocument();
+    await stage('removals');
+    apply();
     await waitFor(() =>
-      expect(dialog().getByText('The server denied the operation.')).toBeVisible()
+      expect(dialog().getByText(/The server denied the operation/)).toBeVisible()
     );
-    await assignedList().findByRole('button', { name: `Remove ${safe.name}` });
     deny = false;
-    fireEvent.click(assignedList().getByRole('button', { name: `Remove ${safe.name}` }));
-    fireEvent.click(dialog().getByRole('button', { name: 'Confirm remove' }));
-    expect(await screen.findByText('No permissions are assigned.')).toBeVisible();
+    await stage('removals');
+    apply();
+    await waitFor(() =>
+      expect(assignedList().getByText('No permissions are assigned.')).toBeVisible()
+    );
     expect(writes().map(([url, init]) => [url, init.method, init.body])).toEqual(
       ['PUT', 'DELETE', 'DELETE'].map((method) => [
         `${membershipPath}/${safe.permission_id}`,
@@ -520,7 +584,7 @@ describe('authority catalog pages', () => {
   it('does not show a confirmed permission change in a different role panel', async () => {
     const customPath = `/api/v1/roles/${custom.role_id}/permissions`;
     const managedPath = `/api/v1/roles/${managed.role_id}/permissions`;
-    const confirmation = 'The server confirmed the operation.';
+    const confirmation = '1 permission change confirmed.';
     let assigned = false;
     const services = await setup(all, (url, init) => {
       if (url === `${customPath}/${safe.permission_id}` && init.method === 'PUT') {
@@ -537,20 +601,27 @@ describe('authority catalog pages', () => {
     });
     render(<RolesPage {...services} />);
     fireEvent.click(
-      await screen.findByRole('button', { name: `Manage permissions for ${custom.name}` })
+      await screen.findByRole('button', {
+        name: `Manage permissions for ${custom.name}`
+      })
     );
-    fireEvent.click(await screen.findByRole('button', { name: `Add ${safe.name}` }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm add' }));
-    await screen.findByRole('button', { name: `Remove ${safe.name}` });
-    const customPanel = within(
-      screen.getByRole('dialog', { name: `Manage permissions: ${custom.name}` })
-    );
-    expect(customPanel.getByText(confirmation)).toBeVisible();
-    fireEvent.click(customPanel.getByRole('button', { name: 'Close' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: `Select ${safe.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stage selected additions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
+    const currentPanel = () =>
+      within(screen.getByRole('dialog', { name: `Manage permissions: ${custom.name}` }));
+    await waitFor(() => expect(currentPanel().getByText(confirmation)).toBeVisible());
+    fireEvent.click(currentPanel().getByRole('button', { name: 'Close' }));
 
-    fireEvent.click(screen.getByRole('button', { name: `Manage permissions for ${managed.name}` }));
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: `Manage permissions for ${managed.name}`
+      })
+    );
     const managedPanel = within(
-      screen.getByRole('dialog', { name: `Manage permissions: ${managed.name}` })
+      screen.getByRole('dialog', {
+        name: `Manage permissions: ${managed.name}`
+      })
     );
     expect(await managedPanel.findByText('No permissions are assigned.')).toBeVisible();
     expect(managedPanel.queryByText(confirmation)).not.toBeInTheDocument();
@@ -559,35 +630,120 @@ describe('authority catalog pages', () => {
     ).toEqual([`${customPath}/${safe.permission_id}`]);
   });
 
-  it('browses the second page of available permission definitions and stops at both boundaries', async () => {
+  it('filters the full catalog before showing six choices on each page', async () => {
     const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
+    const blocked = Array.from({ length: 25 }, () => ({
+      ...protectedPermission,
+      permission_id: crypto.randomUUID()
+    }));
+    const other = Array.from({ length: 6 }, (_, index) => ({
+      ...safe,
+      name: `PERMISSION_${String.fromCharCode(65 + index)}`,
+      permission_id: crypto.randomUUID()
+    }));
     const services = await setup(all, (url) => {
       if (url === membershipPath)
-        return response({ role_id: custom.role_id, revision: custom.revision, permissions: [] });
+        return response({
+          role_id: custom.role_id,
+          revision: custom.revision,
+          permissions: []
+        });
       if (url.startsWith('/api/v1/permissions?')) {
         const requested = Number(new URL(url, window.location.origin).searchParams.get('page'));
-        return page([requested === 1 ? safe : protectedPermission], { page: requested, total: 26 });
+        return page(requested === 1 ? blocked : [safe, ...other], {
+          page: requested,
+          total: 32
+        });
       }
       return page([custom]);
     });
     render(<RolesPage {...services} />);
     fireEvent.click(
-      await screen.findByRole('button', { name: `Manage permissions for ${custom.name}` })
+      await screen.findByRole('button', {
+        name: `Manage permissions for ${custom.name}`
+      })
     );
     const available = within(screen.getByRole('region', { name: 'Available permissions' }));
-    const previous = () => available.getByRole('button', { name: 'Previous permissions' });
-    const next = () => available.getByRole('button', { name: 'Next permissions' });
+    const previous = () => available.getByRole('button', { name: 'Previous available page' });
+    const next = () => available.getByRole('button', { name: 'Next available page' });
     expect(await available.findByText(safe.name)).toBeVisible();
-    expect(available.getByText('Available page 1 of 2')).toBeVisible();
+    expect(available.queryByText(protectedPermission.name)).not.toBeInTheDocument();
+    expect(available.getAllByRole('checkbox')).toHaveLength(6);
+    expect(available.getByText('1 of 2')).toBeVisible();
     expect(previous()).toBeDisabled();
     fireEvent.click(next());
-    expect(await available.findByText(protectedPermission.name)).toBeVisible();
+    expect(await available.findByText('PERMISSION_F')).toBeVisible();
     expect(available.queryByText(safe.name)).not.toBeInTheDocument();
-    expect(available.getByText('Available page 2 of 2')).toBeVisible();
+    expect(available.getByText('2 of 2')).toBeVisible();
     expect(next()).toBeDisabled();
     fireEvent.click(previous());
     expect(await available.findByText(safe.name)).toBeVisible();
     expect(previous()).toBeDisabled();
+  });
+
+  it('reports a partial batch and does not replay or attempt a later change after denial', async () => {
+    const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
+    const denied = {
+      ...safe,
+      permission_id: crypto.randomUUID(),
+      name: 'READ_PROJECTS'
+    };
+    const skipped = {
+      ...safe,
+      permission_id: crypto.randomUUID(),
+      name: 'REGISTER_PROJECTS'
+    };
+    let assigned = false;
+    const services = await setup(all, (url, init) => {
+      if (init.method === 'PUT') {
+        if (url.endsWith(safe.permission_id)) {
+          assigned = true;
+          return response(null);
+        }
+        return response({ message: 'Forbidden' }, 403);
+      }
+      if (url === membershipPath)
+        return response({
+          role_id: custom.role_id,
+          revision: custom.revision,
+          permissions: assigned ? [safe] : []
+        });
+      return url.startsWith('/api/v1/permissions?')
+        ? page([safe, denied, skipped])
+        : page([custom]);
+    });
+    render(<RolesPage {...services} />);
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Manage permissions for ${custom.name}`
+      })
+    );
+    for (const permission of [safe, denied, skipped]) {
+      fireEvent.click(
+        await screen.findByRole('checkbox', {
+          name: `Select ${permission.name}`
+        })
+      );
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Stage selected additions' }));
+    expect(services.fetch.mock.calls.filter(([, init]) => init.method === 'PUT')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('dialog')).getByText(
+          /1 confirmed\. READ_PROJECTS:.*1 not attempted/
+        )
+      ).toBeVisible()
+    );
+    const assignedList = within(screen.getByRole('region', { name: 'Assigned permissions' }));
+    expect(await assignedList.findByText(safe.name)).toBeVisible();
+    expect(assignedList.queryByText(denied.name)).not.toBeInTheDocument();
+    expect(
+      services.fetch.mock.calls.filter(([, init]) => init.method === 'PUT').map(([url]) => url)
+    ).toEqual([
+      `${membershipPath}/${safe.permission_id}`,
+      `${membershipPath}/${denied.permission_id}`
+    ]);
   });
 
   it('does not treat a failed membership read as an empty or editable role', async () => {
@@ -597,7 +753,9 @@ describe('authority catalog pages', () => {
     );
     render(<RolesPage {...services} />);
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Manage permissions for ROLE_CUSTOM' })
+      await screen.findByRole('button', {
+        name: 'Manage permissions for ROLE_CUSTOM'
+      })
     );
     const dialog = within(screen.getByRole('dialog'));
     expect(await dialog.findByText(/Assigned permissions are unavailable/)).toBeVisible();

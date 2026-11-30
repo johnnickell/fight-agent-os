@@ -10,6 +10,11 @@ export function eligibleRolePermission(permission: CatalogPermission): boolean {
   return permission.managed && permission.tier === 'ADMIN_SAFE';
 }
 
+export type PermissionChange = Readonly<{
+  kind: 'grant' | 'revoke';
+  permission: CatalogPermission;
+}>;
+
 /** Sends explicit role intent to the registered Actions and refreshes authority after each attempt. */
 export class CustomRoleService {
   constructor(
@@ -67,6 +72,43 @@ export class CustomRoleService {
     action: 'grant' | 'revoke',
     confirmed: boolean
   ): Promise<ApiResult<true>> {
+    const request = this.requestPermissionChange(role, permission, action, confirmed);
+    return request ? this.refreshAfter(request) : Promise.resolve(apiFailure('protocol'));
+  }
+
+  async applyPermissions(
+    role: CatalogRole,
+    changes: readonly PermissionChange[],
+    admit: () => boolean
+  ): Promise<{
+    confirmed: number;
+    failure?: ApiResult<true>;
+    attempted: number;
+  }> {
+    const current = this.authority.captureAuthenticationContext();
+    let confirmed = 0;
+    let last: ApiResult<true> | undefined;
+    for (const { permission, kind } of changes) {
+      if (!current() || !admit()) break;
+      const request = this.requestPermissionChange(role, permission, kind, true);
+      const result = request ? await request : apiFailure('protocol');
+      if (!result.ok) {
+        if (request || confirmed) await this.refreshAfter(Promise.resolve(result), current);
+        return { confirmed, attempted: confirmed + 1, failure: result };
+      }
+      last = result;
+      confirmed++;
+    }
+    if (last) await this.refreshAfter(Promise.resolve(last), current);
+    return { confirmed, attempted: confirmed };
+  }
+
+  private requestPermissionChange(
+    role: CatalogRole,
+    permission: CatalogPermission,
+    action: PermissionChange['kind'],
+    confirmed: boolean
+  ): Promise<ApiResult<true>> | undefined {
     if (
       !confirmed ||
       role.managed ||
@@ -74,14 +116,12 @@ export class CustomRoleService {
       !this.validId(role.roleId) ||
       !this.validId(permission.permissionId)
     )
-      return Promise.resolve(apiFailure('protocol'));
-    return this.refreshAfter(
-      this.api.mutate(
-        action === 'grant' ? 'PUT' : 'DELETE',
-        `/roles/${role.roleId}/permissions/${permission.permissionId}`,
-        { confirm: true },
-        (value) => (value === null ? true : null)
-      )
+      return undefined;
+    return this.api.mutate(
+      action === 'grant' ? 'PUT' : 'DELETE',
+      `/roles/${role.roleId}/permissions/${permission.permissionId}`,
+      { confirm: true },
+      (value) => (value === null ? true : null)
     );
   }
 
@@ -96,8 +136,10 @@ export class CustomRoleService {
     return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?![\s\S])/.test(value);
   }
 
-  private async refreshAfter<T>(request: Promise<ApiResult<T>>): Promise<ApiResult<T>> {
-    const current = this.authority.captureAuthenticationContext();
+  private async refreshAfter<T>(
+    request: Promise<ApiResult<T>>,
+    current = this.authority.captureAuthenticationContext()
+  ): Promise<ApiResult<T>> {
     const result = await request;
     // A lost response/publication failure may still have committed. Never replay stale intent.
     if (current()) {
