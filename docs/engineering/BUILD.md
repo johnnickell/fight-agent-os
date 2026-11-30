@@ -55,9 +55,12 @@ Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-p
 or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
 checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
 as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
-services or installs dependencies. Planning only needs the prepared Planning image (`./bin/planning-check --setup`)
-and the existing host PHP bootstrap. See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation)
-and [Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
+services or installs dependencies. The runner uses the existing host PHP bootstrap. The Planning owner
+uses compatible host PHP first, then the exact checkout’s compatible running `web` container, then the
+prepared Planning image (`./bin/planning-check --setup`). Only the last choice needs that image.
+The Planning receipt identifies the selected runtime, so a change of runtime forces a fresh check.
+See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) and
+[Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
 
 The runner lists reasons and reports `ran`, `reused`, or `not affected`. `Not affected` means no check was run
 and no receipt was claimed. A selected failure exits nonzero; a Frontend failure blocks its smoke. Receipts and
