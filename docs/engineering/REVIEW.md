@@ -64,9 +64,28 @@ separate verdicts; QA need not repeat the structural quality assessment.
 
 For **each** ID record `Pass`, `Fail`, `Unverified`, or `N/A`, with an exact location, command/result or traceable evidence and any limitation. `N/A` needs a reason grounded in scope; silence or missing proof is not N/A. `Unverified` means necessary evidence is missing, not that a defect has been demonstrated. `Fail` needs a demonstrated violation. Account for all TASK criteria even when a checklist category contains several. A documentation-only change need not invent runtime paths or product tests; direct inspection, links, planning validation and an applicable gate receipt can establish its claims.
 
-For planning-path changes, independently audit **all** planning documents (including archived records, Wayfinder notes, templates and generated views): check Markdown links/anchors and code-span/plain-text local artifact paths and absolute checkout paths against their *intended* targets and any [scratch relocation manifest](SCRATCH.md). Classify historical transcripts, templates and external links; disclose missing local/remote evidence. Report incorrect or unclassified stale references as findings rather than inferring validity from `./bin/planning-check` or the builder's summary. Do not edit the planning records or the independent receipts during review.
-
 Check server authority, secret handling, success/rejection/failure, persistence/transaction effects and protocol compatibility only where relevant, without inventing new policy or endpoints. Follow [engineering standards](STANDARDS.md) and the [ownership ADR](../../planning/adr/0001-application-ownership-and-orchestration.md); a passing dependency checker cannot prove package or business-policy ownership. Inspect actual diff and directly affected consumers, not unrelated debt. Challenge unsupported claims at the narrowest useful boundary; qualify existing gate evidence under the [reuse policy](EXECUTION.md#gate-evidence-reuse) before deciding a fresh complete run is necessary. Surface actual counts, warnings, skips and unverified areas. Do not fix implementation or change planning status while reviewing.
+
+## Planning-reference checks for Review and QA
+
+Start from the effective diff against the identified base and any reported artifact moves outside Git, not just
+the last commit. Apply each check whose trigger matches:
+
+- **TASK edit, including a completion note:** Verify added or changed links, anchors and artifact paths against
+  their intended targets. Verify evidence the current acceptance claim relies on, even if its citation is unchanged.
+- **Moved, renamed or removed file, heading or artifact path:** Search the repository for references to the old
+  target, including in unchanged documents. Check the actual destination or applicable
+  [scratch relocation manifest](SCRATCH.md#relocation-and-verification). Distinguish current navigation from
+  historical citations, template placeholders and unavailable evidence.
+- **Changed repository-wide path convention or commissioned portfolio-wide audit:** State the trigger and audit
+  all planning references, including archived records, Wayfinder notes, templates and generated views. Check
+  the intended targets of Markdown links, anchors and artifact paths in prose or code spans, including absolute paths.
+
+Keep the repository-wide `./bin/planning-check`. A pass does not prove that a reference leads to its intended
+target or that cited evidence is available. In each independent report, state the scope, references checked
+and evidence limits. Report a broken current handoff or missing evidence needed for acceptance as a finding.
+Report unrelated pre-existing issues separately without blocking the candidate on them. Do not repair planning
+records or rewrite historical evidence or independent receipts as part of these checks.
 
 ## Local gate and optional hosted checks
 
