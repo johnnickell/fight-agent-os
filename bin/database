@@ -8,29 +8,53 @@ case "$command" in
   start)
     exec ./bin/runtime docker compose up --detach --wait postgres postgres_test
     ;;
-  check)
-    ./bin/runtime docker compose exec -T postgres pg_isready -U "${POSTGRES_USER:-agent_os}" -d "${POSTGRES_DB:-agent_os}"
-    exec ./bin/runtime docker compose run --rm -e APP_ENV=test web php scripts/guarded_test_database.php check
-    ;;
-  migrate)
-    exec ./bin/runtime docker compose run --rm web php vendor/bin/doctrine-migrations migrate --no-interaction
-    ;;
-  status)
-    exec ./bin/runtime docker compose run --rm web php vendor/bin/doctrine-migrations status
-    ;;
-  test-reset)
-    ./bin/runtime docker compose run --rm -e APP_ENV=test web php scripts/guarded_test_database.php reset
-    exec ./bin/runtime docker compose run --rm -e APP_ENV=test web php scripts/test_migrations.php migrate --no-interaction
-    ;;
-  test-status)
-    exec ./bin/runtime docker compose run --rm -e APP_ENV=test web php scripts/test_migrations.php status
-    ;;
-  test)
-    ./bin/runtime docker compose run --rm -e APP_ENV=test web php scripts/guarded_test_database.php check
-    exec ./bin/runtime docker compose run --rm -e APP_ENV=test web php vendor/bin/phpunit --testsuite Postgres
+  check|migrate|status|test-reset|test-status|test)
     ;;
   *)
     echo "Usage: ./bin/database {start|check|migrate|status|test-reset|test-status|test}" >&2
     exit 2
+    ;;
+esac
+
+# Compose also lists running one-offs. Pick a service container once and never retry a failed PHP step.
+running_web=$(./bin/runtime docker compose ps --status running \
+  --format '{{if eq (.Label "com.docker.compose.oneoff") "False"}}{{.ID}}{{end}}' web)
+if [ -n "$running_web" ]; then
+  # Exec otherwise inherits the running container's user, not the current Compose setting.
+  web_config=$(./bin/runtime docker compose config --format json web)
+  web_user=$(printf '%s\n' "$web_config" | sh scripts/runtime-php -r '
+    $user = json_decode(stream_get_contents(STDIN), true)["services"]["web"]["user"] ?? "";
+    if (!is_string($user) || $user === "") {
+        fwrite(STDERR, "Cannot resolve the selected web execution user.\n");
+        exit(1);
+    }
+    echo $user;
+  ')
+  set -- exec -T --user "$web_user"
+else
+  set -- run --rm
+fi
+
+case "$command" in
+  check)
+    ./bin/runtime docker compose exec -T postgres pg_isready -U "${POSTGRES_USER:-agent_os}" -d "${POSTGRES_DB:-agent_os}"
+    exec ./bin/runtime docker compose "$@" -e APP_ENV=test web php scripts/guarded_test_database.php check
+    ;;
+  migrate)
+    exec ./bin/runtime docker compose "$@" web php vendor/bin/doctrine-migrations migrate --no-interaction
+    ;;
+  status)
+    exec ./bin/runtime docker compose "$@" web php vendor/bin/doctrine-migrations status
+    ;;
+  test-reset)
+    ./bin/runtime docker compose "$@" -e APP_ENV=test web php scripts/guarded_test_database.php reset
+    exec ./bin/runtime docker compose "$@" -e APP_ENV=test web php scripts/test_migrations.php migrate --no-interaction
+    ;;
+  test-status)
+    exec ./bin/runtime docker compose "$@" -e APP_ENV=test web php scripts/test_migrations.php status
+    ;;
+  test)
+    ./bin/runtime docker compose "$@" -e APP_ENV=test web php scripts/guarded_test_database.php check
+    exec ./bin/runtime docker compose "$@" -e APP_ENV=test web php vendor/bin/phpunit --testsuite Postgres
     ;;
 esac
