@@ -75,8 +75,8 @@ For consumers of the legacy Agent OS build, run `./bin/build` normally. It owns 
 calculate hashes, select an old green run, or manually compare installed tool versions. Planning validation runs freshly every time. Ordinary planning
 record updates can reuse the application result; governing instructions, code and dependency contents remain covered
 by the [build contract](BUILD.md#automatic-build-reuse). A cache hit exits successfully and names the original
-receipt, separating fresh planning validation from reused application phases. `./bin/build --force` bypasses reuse. Native CI uses the same behavior
-through `php scripts/build.php [--force]`; fresh runners normally have no reusable local receipt.
+receipt, separating fresh planning validation from reused application phases. `./bin/build --force` bypasses
+reuse. The [required hosted checks](BUILD.md#required-hosted-checks) report fresh results separately.
 
 The [build contract](BUILD.md#automatic-build-reuse) defines fingerprint inputs and artifact validation. Missing,
 failed, interrupted, changed or unreadable evidence triggers a full gate. Unknown fingerprint identity disables
