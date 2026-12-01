@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+use Fight\Runtime\DirectHttps;
+use Fight\Runtime\DomainBinding;
+use Fight\Runtime\DomainCommand;
+use Fight\Runtime\IngressCertificate;
+use Fight\Runtime\IngressClient;
+use Fight\Runtime\IngressControl;
+use Fight\Runtime\IngressPreview;
+use Fight\Runtime\Installation;
+use Fight\Runtime\LocalDns;
+use Fight\Runtime\Native;
+
+/**
+ * Parses the explicit option list and rejects ambiguous or extraneous selections
+ *
+ * @phpstan-param list<string> $args
+ * @phpstan-param list<string> $flags
+ * @phpstan-param list<string> $values
+ * @phpstan-param list<string> $repeat
+ * @return array{array<string,mixed>,list<string>}
+ */
+function options(array $args, array $flags = [], array $values = [], array $repeat = []): array
+{
+    $result = $positionals = $repeated = [];
+    while (($arg = array_shift($args)) !== null) {
+        if (!str_starts_with($arg, '-')) {
+            $positionals[] = $arg;
+            continue;
+        }
+        [$key, $value] = array_pad(explode('=', $arg, 2), 2, null);
+        Native::require(!isset($result[$key]) || in_array($key, $repeat, true), 'Option repeated: '.$key);
+        if ($value === null && in_array($key, $flags, true)) {
+            $result[$key] = true;
+            continue;
+        }
+        Native::require(in_array($key, $values, true) || in_array($key, $repeat, true), 'Unknown option: '.$key);
+        $value ??= array_shift($args);
+        Native::require($value !== null && $value !== '' && !str_starts_with($value, '--'), 'Missing value for '.$key);
+        if (in_array($key, $repeat, true)) {
+            $repeated[$key][] = $value;
+        } else {
+            $result[$key] = $value;
+        }
+    }
+
+    return [$result + $repeated, $positionals];
+}
+
+/**
+ * Routes the thin host commands through the pinned PHP runtime
+ *
+ * @phpstan-param list<string> $args
+ */
+function dispatch(string $tool, string $action, array $args): void
+{
+    $source = dirname(__DIR__);
+    if ($tool === 'https') {
+        Native::require(
+            $args === [] && in_array($action, ['setup', 'status', 'down', 'remove'], true),
+            'Select setup, status, down or remove'
+        );
+        (new DirectHttps($source))->operate($action);
+
+        return;
+    }
+    $supplier = Installation::resolve($source)->main;
+    if ($tool === 'local-dns') {
+        Native::require(
+            $args === [] && in_array($action, ['plan', 'apply', 'check', 'up', 'down', 'status', 'enrollment'], true),
+            'Select plan, apply, check, up, down, status or enrollment'
+        );
+        (new LocalDns($supplier))->operate($action);
+
+        return;
+    }
+    if ($tool === 'local-domain') {
+        if ($action === 'plan' || $action === 'ensure') {
+            [$o, $rest] = options(
+                $args,
+                $action === 'plan' ? ['--primary', '--remove'] : [],
+                ['--project-root', '--worktree', '--task', ...($action === 'plan' ? ['--namespace'] : [])]
+            );
+            Native::require($rest === [], 'Unexpected local-domain arguments');
+            $target = IngressClient::target($o['--project-root'] ?? $supplier, $o['--worktree'] ?? null);
+            if ($action === 'plan') {
+                DomainCommand::plan(
+                    $supplier,
+                    $target,
+                    $o['--namespace'] ?? null,
+                    $o['--task'] ?? null,
+                    isset($o['--primary']),
+                    isset($o['--remove'])
+                );
+            } else {
+                echo Native::json(DomainBinding::ensure($target, $o['--task'] ?? null, false, $supplier))."\n";
+            }
+
+            return;
+        }
+        if ($action === 'apply' && count($args) === 1) {
+            DomainCommand::apply($supplier, $args[0]);
+        } elseif ($action === 'install' && $args === []) {
+            IngressClient::install($source, $supplier);
+        } elseif ($action === 'status' && $args === []) {
+            echo DomainBinding::document(DomainBinding::inventory($supplier))."\n";
+        } else {
+            throw new RuntimeException('Select plan, apply PLAN, ensure, status or install');
+        }
+
+        return;
+    }
+    Native::require($tool === 'ingress', 'Unknown local networking tool');
+    [$flags, $values, $repeat] = match ($action) {
+        'setup' => [[], ['--front-door', '--https-port'], []],
+        'up' => [['--bind-ports'], [], []],
+        'certificate' => [[], ['--certificate-action', '--worktree', '--consumer-root'], []],
+        'preview' => [[], ['--worktree', '--consumer-root'], []],
+        'herd-config' => [[], [], ['--include-worktree', '--consumer-root']],
+        'status', 'down', 'remove' => [[], [], []],
+        default => throw new RuntimeException('Unknown ingress action; see ./bin/ingress --help'),
+    };
+    [$o, $rest] = options($args, $flags, $values, $repeat);
+    Native::require($rest === [], 'Unexpected ingress arguments');
+    switch ($action) {
+        case 'setup':
+            $front = $o['--front-door'] ?? 'independent';
+            $port = $front === 'external' ? null : 443;
+            if (isset($o['--https-port'])) {
+                $port = filter_var($o['--https-port'], FILTER_VALIDATE_INT);
+            }
+            Native::require($port !== false, 'HTTPS port must be an integer');
+            IngressControl::setup($supplier, $front, $port);
+            break;
+        case 'certificate':
+            IngressCertificate::operate(
+                $supplier,
+                $o['--certificate-action'] ?? '',
+                $o['--worktree'] ?? null,
+                $o['--consumer-root'] ?? null
+            );
+            break;
+        case 'preview':
+            Native::require(isset($o['--consumer-root']), 'Project preview requires --consumer-root');
+            IngressPreview::up($supplier, $o['--consumer-root'], $o['--worktree'] ?? null);
+            break;
+        case 'herd-config':
+            IngressControl::herd($supplier, $o['--include-worktree'] ?? [], $o['--consumer-root'] ?? []);
+            break;
+        default:
+            IngressControl::operate($supplier, $action, isset($o['--bind-ports']));
+    }
+}

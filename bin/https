@@ -1,63 +1,13 @@
 #!/usr/bin/env sh
 set -eu
-
 cd "$(dirname "$0")/.."
-# Actual-name leaves are a separate, explicit human operation. No implicit trust enrollment.
-if [ "${2:-}" = "--ingress" ]; then
+if [ "${2:-}" = --ingress ]; then
     action=$1
     shift 2
-    exec python3 -B scripts/local_ingress.py certificate --certificate-action "$action" "$@"
+    exec sh scripts/runtime-php scripts/local-network.php ingress certificate --certificate-action "$action" "$@"
 fi
-certs=var/https/certs
-origin=https://localhost:18443
-
-case "${1:-}" in
-  setup)
-    command -v mkcert >/dev/null 2>&1 || {
-      echo "Install mkcert v1.4.4, then rerun ./bin/https setup." >&2
-      exit 1
-    }
-    [ "$(mkcert -version)" = "v1.4.4" ] || {
-      echo "This local setup is qualified with mkcert v1.4.4." >&2
-      exit 1
-    }
-    python3 scripts/local_https.py preflight
-    echo "Enroll/reuse mkcert CA trust on this host; a system password prompt may appear."
-    echo "Only a localhost leaf is generated. The shared CA remains outside this repository."
-    mkcert -install
-    umask 077
-    mkdir -p "$certs"
-    chmod 700 var/https "$certs"
-    mkcert -cert-file "$certs/localhost.pem" -key-file "$certs/localhost-key.pem" localhost
-    chmod 600 "$certs/localhost.pem" "$certs/localhost-key.pem"
-    python3 scripts/local_https.py configure
-    echo "Ready. Start or refresh the complete stack with ./bin/up"
-    ;;
-  up)
-    echo "./bin/https up has been removed. Use ./bin/up to start or refresh HTTP and HTTPS; use ./bin/https setup only for explicit TLS enrollment." >&2
+if [ "${1:-}" = up ]; then
+    echo './bin/https up has been removed. Use ./bin/up to start or refresh HTTP and HTTPS; use ./bin/https setup only for explicit TLS enrollment.' >&2
     exit 2
-    ;;
-  status)
-    python3 scripts/local_https.py check
-    openssl x509 -in "$certs/localhost.pem" -noout -subject -dates
-    ./bin/runtime docker compose --profile https ps https https_php
-    curl --fail --silent --show-error --connect-timeout 5 --max-time 15 \
-      --output /dev/null "$origin/"
-    curl --fail --silent --show-error --connect-timeout 5 --max-time 15 \
-      --output /dev/null "$origin/api/v1/auth/csrf"
-    echo "HTTPS root and CSRF bootstrap verified with the curl client's trust store: $origin"
-    ;;
-  down|remove)
-    ./bin/runtime docker compose --profile https stop https https_php
-    ./bin/runtime docker compose --profile https rm --force https https_php
-    if [ "$1" = "remove" ]; then
-      rm -f "$certs/localhost.pem" "$certs/localhost-key.pem"
-      echo "Removed local leaf files. Preserved .env, databases and shared mkcert CA trust."
-      echo "For explicit GLOBAL trust removal, review mkcert -uninstall; it affects other projects."
-    fi
-    ;;
-  *)
-    echo "Usage: ./bin/https {setup|status|down|remove} | {setup|renew|restore|status|remove} --ingress [--worktree SELECTOR]" >&2
-    exit 2
-    ;;
-esac
+fi
+exec sh scripts/runtime-php scripts/local-network.php https "$@"

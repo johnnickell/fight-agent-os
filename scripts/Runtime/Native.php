@@ -315,6 +315,24 @@ final class Native
     }
 
     /**
+     * Reads a UUID from the host's native generator
+     */
+    public static function uuid(): string
+    {
+        $value = match (PHP_OS_FAMILY) {
+            'Darwin' => self::text(['/usr/bin/uuidgen'], '/'),
+            default  => self::read('/proc/sys/kernel/random/uuid')
+        };
+        $id = strtolower(trim($value));
+        self::require(
+            preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) === 1,
+            'Native UUID generation unavailable'
+        );
+
+        return $id;
+    }
+
+    /**
      * Lists native resources with the exact Compose project label
      *
      * @phpstan-param 'containers'|'networks'|'volumes' $kind

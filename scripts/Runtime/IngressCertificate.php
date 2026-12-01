@@ -1,0 +1,231 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fight\Runtime;
+
+/**
+ * Class IngressCertificate
+ *
+ * Issues and retires exact local certificate pairs without changing global trust
+ */
+final class IngressCertificate
+{
+    private const FILES = ['localhost.pem', 'localhost-key.pem'];
+
+    /**
+     * Resolves the selected checkout to its exact host, allowing explicit absent QA paths
+     */
+    public static function host(
+        string $supplier,
+        ?string $selector,
+        bool $planned = false,
+        ?string $consumer = null
+    ): string {
+        if ($consumer !== null) {
+            $target = IngressClient::target($consumer, $selector, preview: true);
+            Native::require($target->main !== $supplier, 'Use the Agent OS certificate command for its own checkout');
+            IngressClient::profile($target->checkout);
+        } else {
+            $target = Installation::resolve($supplier, $selector, removed: $planned);
+            if ($target->isolated) {
+                Native::require(
+                    !str_starts_with($selector ?? '', '/') || $selector === $target->checkout,
+                    'Select an exact checkout path without aliases'
+                );
+                Native::require(
+                    Native::canonical($target->checkout) === $target->checkout && !is_link($target->checkout),
+                    'Unknown/aliased certificate checkout path'
+                );
+                if (!file_exists($target->checkout)) {
+                    $current = $supplier.'/.runs/worktrees/';
+                    $previous = dirname($supplier).'/.worktrees/';
+                    Native::require(
+                        $planned && $selector === $target->checkout && ($target->registration !== null
+                            || str_starts_with($selector, $current) || str_starts_with($selector, $previous)),
+                        'Absent checkout requires an owned native locator or exact planned worktree path'
+                    );
+                    $enrolled = DomainBinding::inventory($supplier)['projects'][$supplier] ?? null;
+
+                    return $enrolled['namespace'] ?? $target->project.'.localhost';
+                }
+                $target->verifyLinkedCheckout();
+            }
+        }
+
+        return DomainBinding::current($target, $supplier)['host'] ?? $target->project.'.localhost';
+    }
+
+    /**
+     * Runs a scoped certificate operation without managing listeners or applications
+     */
+    public static function operate(string $supplier, string $action, ?string $selector, ?string $consumer): void
+    {
+        $planned = str_starts_with($selector ?? '', '/') && in_array($action, ['setup', 'remove'], true);
+        $host = self::host($supplier, $selector, $planned, $consumer);
+        $directory = Ingress::certificates($supplier, $host);
+        switch ($action) {
+            case 'setup':
+            case 'renew':
+                $shared = DomainBinding::namespace($host) !== null;
+                if ($action === 'setup' && $shared && Native::exists($directory.'/localhost.pem')) {
+                    Ingress::checkLeaf($supplier, $host);
+                    echo "Reusing the project base/wildcard leaf; use explicit renew for rotation.\n";
+                    break;
+                }
+                self::issue($supplier, $host, $directory);
+                echo 'Actual-name leaf prepared for '.$host."; no trust, DNS or origin change.\n";
+                echo "Refresh ingress and the selected app explicitly.\n";
+                break;
+            case 'restore':
+                Ingress::checkLeaf($supplier, $host, $directory.'/previous');
+                self::install($directory, $directory.'/previous');
+                echo "Restored prior leaf pair; explicitly refresh the supplier and affected app gateways.\n";
+                break;
+            case 'status':
+                Ingress::checkLeaf($supplier, $host);
+                Ingress::ready($supplier);
+                Ingress::live($supplier, $host, preview: $consumer !== null, retry: false);
+                $scope = $consumer === null ? 'root/CSRF' : 'root';
+                echo "Verified exact-name HTTPS $scope with curl default trust: https://$host\n";
+                break;
+            case 'remove':
+                Native::require(
+                    $selector === null || DomainBinding::namespace($host) === null,
+                    'Retire shared project leaves from the primary selection after all consumers stop'
+                );
+                self::remove($supplier, $host, $directory);
+                echo 'Removed only '.$host." leaf/key; shared CA and trust preserved.\n";
+                break;
+            default:
+                throw new \RuntimeException('Select setup, renew, restore, status or remove');
+        }
+    }
+
+    /**
+     * Generates and verifies a temporary pair before replacing installed material
+     */
+    private static function issue(string $supplier, string $host, string $directory): void
+    {
+        Ingress::openssl($supplier);
+        Native::text(['mkcert', '-version'], $supplier);
+        $caRoot = Native::text(['mkcert', '-CAROOT'], $supplier);
+        $ca = $caRoot.'/rootCA.pem';
+        $caKey = $caRoot.'/rootCA-key.pem';
+        Native::require(
+            str_starts_with($caRoot, '/') && is_file($ca) && !is_link($ca) && filesize($ca) > 0
+            && is_file($caKey) && !is_link($caKey) && filesize($caKey) > 0,
+            'Enroll mkcert CA trust explicitly in your terminal first'
+        );
+        $shared = Ingress::state($supplier).'/certs/rootCA.pem';
+        $public = Native::read($ca);
+        Native::require(
+            !Native::exists($shared) || (is_file($shared) && !is_link($shared) && Native::read($shared) === $public),
+            'Shared CA differs; coordinate all consumers before rotation'
+        );
+        self::pairPaths($directory);
+        self::pairPaths($directory.'/previous');
+        Native::mkdir($directory);
+        if (!file_exists($shared)) {
+            Native::writePrivate($shared, $public);
+        }
+        $zone = DomainBinding::namespace($host);
+        $candidate = $directory.'/.issue-'.Native::uuid();
+        Native::require(mkdir($candidate, 0700), 'Cannot stage an isolated certificate pair');
+        try {
+            [$cert, $key] = self::pairPaths($candidate);
+            $command = ['mkcert', '-cert-file', $cert, '-key-file', $key];
+            Native::run([...$command,
+                ...($zone === null ? [$host] : [$zone, '*.'.$zone])], $supplier);
+            Ingress::checkLeaf($supplier, $host, $candidate);
+            self::install($directory, $candidate);
+        } finally {
+            Native::removeDirectory($candidate);
+        }
+        Ingress::checkLeaf($supplier, $host);
+    }
+
+    /**
+     * Checks both paths before any write or removal
+     *
+     * @return list<string>
+     */
+    private static function pairPaths(string $directory): array
+    {
+        Native::require(Native::canonical($directory) === $directory && !is_link($directory), 'Aliased TLS directory');
+        $files = [];
+        foreach (self::FILES as $name) {
+            $path = $directory.'/'.$name;
+            Native::require(!Native::exists($path) || (is_file($path) && !is_link($path)), 'Invalid leaf/key path');
+            $files[] = $path;
+        }
+
+        return $files;
+    }
+
+    /**
+     * Writes a pair and restores touched files on write failure
+     */
+    private static function install(string $directory, string $candidate): void
+    {
+        $paths = self::pairPaths($directory);
+        $prior = self::pairPaths($directory.'/previous');
+        $next = array_map(Native::read(...), self::pairPaths($candidate));
+        $old = array_map(static fn (string $file): ?string => is_file($file) ? Native::read($file) : null, $paths);
+        if (!in_array(null, $old, true)) {
+            foreach ($prior as $index => $file) {
+                Native::writePrivate($file, $old[$index]);
+            }
+        }
+        $changed = [];
+        try {
+            foreach ($paths as $index => $file) {
+                Native::writePrivate($file, $next[$index]);
+                $changed[] = $index;
+            }
+        } catch (\RuntimeException $error) {
+            foreach ($changed as $index) {
+                if ($old[$index] === null) {
+                    Native::require(unlink($paths[$index]), 'Cannot restore installed pair; inspect it before use');
+                } else {
+                    Native::writePrivate($paths[$index], $old[$index]);
+                }
+            }
+            throw $error;
+        }
+    }
+
+    /**
+     * Removes only the selected pair after checking current consumer attachments
+     */
+    private static function remove(string $supplier, string $host, string $directory): void
+    {
+        [$network] = Ingress::owned($supplier);
+        $zone = DomainBinding::namespace($host);
+        $ids = [];
+        foreach (array_keys($network['Containers'] ?? []) as $id) {
+            Native::require(is_string($id) && preg_match('/^[0-9a-f]{64}$/D', $id) === 1, 'Invalid network attachment');
+            $ids[] = $id;
+        }
+        foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $supplier) as $item) {
+            foreach ($item['Config']['Env'] ?? [] as $value) {
+                if (str_starts_with($value, 'VIRTUAL_HOST=')) {
+                    $active = substr($value, strlen('VIRTUAL_HOST='));
+                    Native::require(
+                        $active !== $host && ($zone === null || DomainBinding::namespace($active) !== $zone),
+                        'Stop all consumers of this leaf before removing it'
+                    );
+                }
+            }
+        }
+        $prior = $directory.'/previous';
+        foreach ([...self::pairPaths($directory), ...self::pairPaths($prior)] as $file) {
+            Native::require(!file_exists($file) || unlink($file), 'Cannot remove owned leaf/key');
+        }
+        foreach ([$prior, $directory] as $path) {
+            if (is_dir($path) && !(new \FilesystemIterator($path))->valid()) {
+                Native::require(rmdir($path), 'Cannot remove empty certificate directory');
+            }
+        }
+    }
+}
