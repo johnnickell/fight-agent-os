@@ -75,29 +75,34 @@ only table options, not form values or authority.
 Roles offers create, rename and remove separately under the matching permissions. The permission panel reads
 current assignments from the dedicated membership endpoint. Managed roles are read-only. Editing a custom role
 requires both read permissions and delegation authority, and only managed `ADMIN_SAFE` permissions are selectable.
-If membership cannot be verified, neither operation is available. If only the Available catalog fails or is
-incomplete, additions are unavailable, but the operator can still select and stage known eligible removals.
+If membership cannot be verified, neither operation is available. Use **Load more permissions** to see more
+Available choices, six eligible choices at a time. A failed or inconsistent catalog page adds no choices and
+stops further loading; previously verified choices and verified removals remain usable.
 
 Stage changes with the transfer controls, then confirm them with **Apply changes**. Closing the panel before
-Apply discards the draft without a write. The batch is not atomic: the browser checks current authority before
-each write, and the server admits and commits each request separately. Execution stops at the first denial,
-unconfirmed response or loss of current authority. A confirmation means the request succeeded, not that a new
-audit event exists. After attempted writes, the browser refreshes authority and rereads membership when access
-still permits it. It reports partial results without assuming rollback or replaying writes.
+Apply discards the draft without a write. The batch is not atomic: before each write, the browser checks the
+originating Roles visit, table query and current authority. The server admits and commits each request
+separately. A denial, unconfirmed response, retired visit or changed query or authority stops later writes.
+An in-flight write can still commit; the browser neither rolls it back nor replays it. After attempted writes,
+the browser refreshes authority, then reports partial results and rereads membership in the current visit when
+access permits. A confirmation means the request succeeded, not that a new audit event exists.
 
 ### Staged permission changes
 
 ![Staged Apply, per-write admission, stop and membership reread](authority-catalogs/role-permission-apply.png)
 
-Existing Agent OS supplier flow at `b3e97a8fac09db52aa1806b51827c18895104004` (full source commit).
-[Editable Python](authority-catalogs/role-permission-apply.py) · [Historical single-write view](authority-catalogs/README.md)
+The image and its [editable Python](authority-catalogs/role-permission-apply.py) show the earlier staged Apply
+flow at `b3e97a8fac09db52aa1806b51827c18895104004`. They predate on-demand catalog reads and the visit guard.
+The updated image has not been rendered. See also the [historical single-write view](authority-catalogs/README.md).
+
+The current source trace below is for `00d0487a1cf079929cc654629467298e8adb72af`.
 
 | Step | Source and meaning |
 |---|---|
-| 1 | [`RolePermissions`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) reads membership independently of the Available catalog, stages eligible selections locally, and submits only on Apply. |
-| 2 | [`RolesPage`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) and [`CustomRoleService.applyPermissions`](../../packages/react/src/features/authority/CustomRoleService.ts) check current scope and authentication before each confirmed PUT or DELETE. |
+| 1 | [`RolePermissions`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) reads membership independently of the Available catalog. `useAvailablePermissions` validates one catalog page at a time on request; the panel stages eligible selections locally and submits only on Apply. |
+| 2 | [`RolesPage`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) checks that the originating visit is still mounted and its table query and authority are current. [`CustomRoleService.applyPermissions`](../../packages/react/src/features/authority/CustomRoleService.ts) checks the authentication context and that guard before each confirmed PUT or DELETE. |
 | 3 | [The API gate](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) and the [grant](../../src/Adapter/Http/Action/Api/V1/Authority/GrantRolePermissionAction.php) or [revoke](../../src/Adapter/Http/Action/Api/V1/Authority/RevokeRolePermissionAction.php) Action admit each request. The Action dispatches the existing package command through the bus. A valid null success is required before considering the next write. |
-| 4–5 | `CustomRoleService` stops at failure or lost authority. `RolesPage` reports confirmed and unattempted writes if the authentication context still matches, and [`CatalogService.membership`](../../packages/react/src/features/authority/CatalogService.ts) rereads assignments only when the current visit and verified read access still permit it. The draft is not replayed. |
+| 4–5 | `CustomRoleService` stops on failure or when the guard no longer passes, then refreshes authority after attempted writes. `RolesPage` reports confirmed and unattempted writes only in the originating visit with matching authentication. [`CatalogService.membership`](../../packages/react/src/features/authority/CatalogService.ts) rereads assignments only when the query and verified read access still permit it. A dispatched write is not rolled back or replayed. |
 
 This source view compresses session refresh and bus dispatch. It does not show package transaction/audit
 internals or constitute live browser or Symfony evidence.
