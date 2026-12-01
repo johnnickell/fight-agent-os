@@ -27,6 +27,7 @@ import { useApplicationSession } from '@/features/auth/useApplicationSession';
 import { ApplicationFrame } from '@/layouts/ApplicationFrame';
 import { applicationRoutes, matchApplicationRoute } from '@/routes/applicationRoutes';
 import { GuardedRoute } from '@/routes/GuardedRoute';
+import { DestinationHeadingFocus } from '@/routes/useApplicationNavigation';
 
 import type { ApplicationSession } from '@/features/auth/useApplicationSession';
 import type { ApplicationNavigation } from '@/routes/useApplicationNavigation';
@@ -71,6 +72,7 @@ export function ApplicationJourney({
   tableRestoration?: Readonly<{ invalid: boolean }> | undefined;
   theme?: ThemePreferenceStore | undefined;
   navigate: ApplicationNavigation;
+  focusDestination?: ((pathname: string) => void) | undefined;
   onAuthenticated?: (() => void) | undefined;
 }) {
   const { session, retired } = useApplicationSession(runtime);
@@ -97,6 +99,7 @@ export function ApplicationView({
   navigate,
   tableRestoration,
   theme,
+  focusDestination,
   onAuthenticated
 }: {
   session: ApplicationSession;
@@ -104,6 +107,7 @@ export function ApplicationView({
   navigate: ApplicationNavigation;
   tableRestoration?: Readonly<{ invalid: boolean }> | undefined;
   theme?: ThemePreferenceStore | undefined;
+  focusDestination?: ((pathname: string) => void) | undefined;
   onAuthenticated?: (() => void) | undefined;
 }) {
   const brand = useBrand(agentOsBrand);
@@ -255,10 +259,7 @@ export function ApplicationView({
                 : (route?.title ?? 'Application');
   useEffect(() => {
     document.title = `${title} — ${productName}`;
-    // Announce the destination without scrolling a tall main past the utility header.
-    if (pathname !== '/login' && title !== 'Sign in')
-      document.getElementById('main-content')?.focus({ preventScroll: true });
-  }, [pathname, productName, title]);
+  }, [productName, title]);
   let content;
   if (busy)
     content = (
@@ -343,6 +344,7 @@ export function ApplicationView({
       content = (
         <GuardedRoute cache={session.authority} route={route}>
           <Suspense fallback={<LoadingPage />}>
+            <DestinationHeadingFocus pathname={pathname} focusDestination={focusDestination} />
             {route.destination === 'swagger' ? (
               <SwaggerPage service={session.swagger} cache={session.authority} />
             ) : route.destination === 'password-change' ? (
@@ -484,13 +486,9 @@ export function ApplicationView({
           void session.coordinator.logout();
         }}
       >
-        {dispatch.status !== 'authenticated' && (
+        {(dispatch.status === 'error' || credential.status === 'network-degraded') && (
           <div className="application-verification" role="status" aria-live="polite">
-            {dispatch.status === 'loading' ||
-            credential.status === 'restoring' ||
-            credential.status === 'conflict'
-              ? 'Checking current access in the background. Protected actions are paused.'
-              : 'Current access could not be verified. Protected actions are unavailable.'}
+            Current access could not be verified. Protected actions are unavailable.
             {session.authority.canRetry() && (
               <Button
                 onClick={(event) => {
