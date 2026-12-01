@@ -247,7 +247,8 @@ describe('role permission batch invalidation', () => {
         correlationId: null
       });
       vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-        writes.push([String(input), init?.method, init?.body]);
+        expect(typeof input).toBe('string');
+        writes.push([input, init?.method, init?.body]);
         if (writes.length === 1 && !noConfirmation) {
           fresh = { ...principal, permissions: [] };
           me.mockResolvedValue({ ok: true, value: fresh, correlationId: null });
