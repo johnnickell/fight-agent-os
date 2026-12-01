@@ -1,4 +1,4 @@
-import { LoginPage } from '@fight/react/account';
+import { apiFailure, LoginPage } from '@fight/react/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { authenticatedCache, reportRoute } from '@fixtures/authorityFixtures';
@@ -42,6 +42,25 @@ const structuralFailure = () =>
   );
 
 describe('schema-backed production login', () => {
+  it.each([
+    ['deadline-unsent', 'This page stopped waiting before it sent your sign-in request.'],
+    [
+      'deadline-sent',
+      'Your sign-in request was sent and may have completed. This page could not confirm the result.'
+    ]
+  ] as const)('shows the %s outcome in the sign-in notice', async (kind, message) => {
+    const deps = loginDependencies();
+    try {
+      render(<LoginPage {...deps} service={{ submit: async () => apiFailure(kind) }} />);
+      await screen.findByLabelText('Password (required)');
+      fill();
+      submit();
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(screen.queryByText('Sign-in not completed')).not.toBeInTheDocument();
+    } finally {
+      deps.service.dispose();
+    }
+  });
   it('distinguishes failed request protection from invalid credentials without retrying automatically', async () => {
     const post = vi
       .fn()
@@ -137,7 +156,7 @@ describe('schema-backed production login', () => {
       pending.resolve(loginRejected());
       await pending.promise;
     });
-    expect(screen.queryByText('Sign-in not completed')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sign-in status')).not.toBeInTheDocument();
     submit();
     const success = await screen.findByRole('heading', { name: 'You’re signed in' });
     await waitFor(() => expect(success).toHaveFocus());

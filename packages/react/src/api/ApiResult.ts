@@ -36,6 +36,8 @@ export type ApiFailureKind =
   | 'system'
   | 'protocol'
   | 'network'
+  | 'deadline-unsent'
+  | 'deadline-sent'
   | 'cancelled';
 
 /**

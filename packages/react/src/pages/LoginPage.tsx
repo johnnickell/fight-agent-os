@@ -23,6 +23,10 @@ function failureMessage(failure: ApiFailure): string {
     return 'Too many attempts. Wait 15 minutes before trying again.';
   if (failure.error.kind === 'authorization')
     return 'The secure request could not be verified. Try again to renew request protection.';
+  if (failure.error.kind === 'deadline-unsent')
+    return 'This page stopped waiting before it sent your sign-in request.';
+  if (failure.error.kind === 'deadline-sent')
+    return 'Your sign-in request was sent and may have completed. This page could not confirm the result.';
   return 'Sign-in is unavailable. Please try again.';
 }
 
@@ -166,7 +170,7 @@ function LoginForm({
       <div aria-live="polite" aria-atomic="true">
         {Object.keys(form.errors).length > 0 && <p>Check the highlighted fields.</p>}
         {form.formError && (
-          <Notice tone="danger" title="Sign-in not completed" announce="assertive">
+          <Notice tone="danger" title="Sign-in status" announce="assertive">
             {form.formError}
           </Notice>
         )}

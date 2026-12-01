@@ -1,4 +1,5 @@
 import { apiFailure, type ApiResult } from '../../api/ApiResult.js';
+import { AuthAttempt } from './AuthAttempt.js';
 import { decodeSessionAccess } from './SessionAccess.js';
 
 import type { ApiClient } from '../../api/ApiClient.js';
@@ -14,7 +15,7 @@ export class SessionService {
   readonly #tokens: MemoryAccessToken;
   #active = true;
   #generation = 0;
-  #refresh: Mutation | null = null;
+  #refresh: (Mutation & { readonly attempt: AuthAttempt }) | null = null;
   #logout: Mutation | null = null;
 
   constructor(api: ApiClient, csrf: CsrfProofService, tokens: MemoryAccessToken) {
@@ -23,30 +24,35 @@ export class SessionService {
     this.#tokens = tokens;
   }
 
-  refresh(withinDeadline?: () => boolean): Promise<ApiResult<true>> {
+  refresh(attempt = new AuthAttempt()): Promise<ApiResult<true>> {
     if (!this.#active || (this.#logout && this.#current(this.#logout.generation)))
       return Promise.resolve(apiFailure('cancelled'));
-    if (this.#refresh && this.#current(this.#refresh.generation)) return this.#refresh.pending;
+    const previous = this.#refresh;
+    if (previous && this.#current(previous.generation)) {
+      if (previous.attempt.withinDeadline()) return previous.pending;
+      if (previous.attempt.sent) return Promise.resolve(previous.attempt.deadlineFailure());
+    }
     this.#tokens.clear();
     const generation = ++this.#generation;
     const tokenGeneration = this.#tokens.generation;
-    const pending = this.#rotate(generation, tokenGeneration, withinDeadline).finally(() => {
+    const pending = this.#rotate(generation, tokenGeneration, attempt).finally(() => {
       if (this.#refresh?.pending === pending) this.#refresh = null;
     });
-    this.#refresh = { generation, pending };
+    this.#refresh = { generation, pending, attempt };
     return pending;
   }
 
   async #rotate(
     generation: number,
     tokenGeneration: number,
-    withinDeadline?: () => boolean
+    attempt: AuthAttempt
   ): Promise<ApiResult<true>> {
     const proof = await this.#proof();
     if (!this.#current(generation)) return apiFailure('cancelled');
-    if (withinDeadline && !withinDeadline()) return apiFailure('network');
+    if (!attempt.withinDeadline()) return attempt.deadlineFailure();
     if (!proof.ok) return proof;
     const startedAt = performance.now();
+    attempt.sent = true;
     const result = await this.#api.post(
       '/auth/refresh',
       {},
@@ -54,7 +60,7 @@ export class SessionService {
       decodeSessionAccess
     );
     if (!this.#current(generation)) return apiFailure('cancelled');
-    if (withinDeadline && !withinDeadline()) return apiFailure('network');
+    if (!attempt.withinDeadline()) return attempt.deadlineFailure();
     if (result.ok) {
       if (!this.#tokens.accept(result.value.accessToken, startedAt, tokenGeneration))
         return apiFailure('cancelled');

@@ -60,6 +60,18 @@ describe('standalone session presentation', () => {
     expect(restore).toHaveBeenCalledOnce();
   });
 
+  it.each([
+    ['deadline-unsent', /stopped waiting before it sent the session refresh request/],
+    ['deadline-sent', /refresh request was sent and may have completed/]
+  ] as const)(
+    'shows the %s deadline outcome in the standalone refresh notice',
+    (refreshDeadline, message) => {
+      mount({ status: 'network-degraded', refreshDeadline });
+      expect(screen.getByText(message)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Retry session restoration' })).toBeVisible();
+    }
+  );
+
   it('warns about unconfirmed server sign-out and requires explicit sign-in', () => {
     const { showLogin } = mount({ status: 'anonymous', signOutUnconfirmed: true });
     expect(screen.getByText('Server sign-out unconfirmed')).toBeVisible();

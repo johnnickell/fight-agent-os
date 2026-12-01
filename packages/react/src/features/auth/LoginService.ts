@@ -1,4 +1,5 @@
 import { apiFailure, type ApiResult } from '../../api/ApiResult.js';
+import { AuthAttempt } from './AuthAttempt.js';
 import { decodeSessionAccess } from './SessionAccess.js';
 
 import type { ApiClient } from '../../api/ApiClient.js';
@@ -11,7 +12,7 @@ export class LoginService {
   readonly #csrf: CsrfProofService;
   readonly #tokens: MemoryAccessToken;
   #active = true;
-  #pending = false;
+  #pending: AuthAttempt | null = null;
 
   constructor(api: ApiClient, csrf: CsrfProofService, tokens: MemoryAccessToken) {
     this.#api = api;
@@ -22,19 +23,21 @@ export class LoginService {
   async submit(
     values: Readonly<Record<string, string>>,
     remember: boolean,
-    withinDeadline?: () => boolean
+    attempt = new AuthAttempt()
   ): Promise<ApiResult<true>> {
-    if (!this.#active || this.#pending) return apiFailure('cancelled');
-    this.#pending = true;
+    if (!this.#active || this.#pending?.withinDeadline()) return apiFailure('cancelled');
+    if (this.#pending?.sent) return this.#pending.deadlineFailure();
+    this.#pending = attempt;
     this.#tokens.clear();
     const generation = this.#tokens.generation;
     try {
       const current = this.#csrf.current();
       const proof = current ? { ok: true as const, value: current } : await this.#csrf.bootstrap();
       if (!this.#active || generation !== this.#tokens.generation) return apiFailure('cancelled');
-      if (withinDeadline && !withinDeadline()) return apiFailure('network');
+      if (!attempt.withinDeadline()) return attempt.deadlineFailure();
       if (!proof.ok) return proof;
       const startedAt = performance.now();
+      attempt.sent = true;
       const result = await this.#api.post(
         '/auth/login',
         {
@@ -47,7 +50,7 @@ export class LoginService {
         decodeSessionAccess
       );
       if (!this.#active || generation !== this.#tokens.generation) return apiFailure('cancelled');
-      if (withinDeadline && !withinDeadline()) return apiFailure('network');
+      if (!attempt.withinDeadline()) return attempt.deadlineFailure();
       if (result.ok) {
         this.#csrf.clear();
         if (!this.#tokens.accept(result.value.accessToken, startedAt, generation))
@@ -57,7 +60,7 @@ export class LoginService {
       if (result.error.kind === 'authorization') this.#csrf.clear();
       return result;
     } finally {
-      this.#pending = false;
+      if (this.#pending === attempt) this.#pending = null;
     }
   }
 
