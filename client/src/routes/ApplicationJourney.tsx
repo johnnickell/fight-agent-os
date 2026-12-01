@@ -321,11 +321,16 @@ export function ApplicationView({
     );
   else if (credential.status === 'anonymous') {
     content = (
-      <LoginPage
-        service={session.coordinator}
-        schemas={session.schemas}
-        onAuthenticated={onAuthenticated}
-      />
+      <>
+        {route?.destination === 'login' && (
+          <DestinationHeadingFocus pathname={pathname} focusDestination={focusDestination} />
+        )}
+        <LoginPage
+          service={session.coordinator}
+          schemas={session.schemas}
+          onAuthenticated={onAuthenticated}
+        />
+      </>
     );
   } else if (route && authority.status === 'authenticated') {
     if (route.destination === 'login') {
