@@ -39,7 +39,7 @@ function dependencies(post: ApiTransport, proof = () => Promise.resolve(proofRes
   return { service: new SessionService(api, csrf, tokens), tokens, csrf, csrfCalls, api };
 }
 
-describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => {
+describe('refresh browser deadline', () => {
   it('lets an explicit retry send once before the expired proof request returns', async () => {
     vi.useFakeTimers();
     const oldProof = deferred<Response>();
@@ -59,22 +59,20 @@ describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => 
         }
       }
     });
-    const start = () =>
-      action === 'login' ? coordinator.submit({}, false) : coordinator.restore();
     try {
-      const first = start();
+      const first = coordinator.restore();
       expect(csrfCalls).toHaveLength(1);
       await vi.advanceTimersByTimeAsync(8_000);
       expect(await first).toMatchObject({ ok: false });
       expect(post).not.toHaveBeenCalled();
-      if (action === 'refresh') expect(lockReleased).toHaveBeenCalledOnce();
+      expect(lockReleased).toHaveBeenCalledOnce();
 
-      const retry = start();
+      const retry = coordinator.restore();
       newProof.resolve(proofResponse());
       await vi.advanceTimersByTimeAsync(0);
       expect(csrfCalls).toHaveLength(2);
       expect(post).toHaveBeenCalledExactlyOnceWith(
-        `/api/v1/auth/${action}`,
+        '/api/v1/auth/refresh',
         expect.objectContaining({ method: 'POST' })
       );
       expect(await retry).toMatchObject({ ok: true });
@@ -117,7 +115,7 @@ describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => 
       now: () => now
     });
     try {
-      const pending = action === 'login' ? coordinator.submit({}, false) : coordinator.restore();
+      const pending = coordinator.restore();
       expect(csrfCalls).toEqual(['/api/v1/auth/csrf']);
       if (timing === 'past deadline before timer callback') {
         now = 8_000;
@@ -130,7 +128,7 @@ describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => 
         proof.resolve(proofResponse());
         await vi.advanceTimersByTimeAsync(0);
         expect(post).toHaveBeenCalledExactlyOnceWith(
-          `/api/v1/auth/${action}`,
+          '/api/v1/auth/refresh',
           expect.objectContaining({ method: 'POST' })
         );
         expect(post.mock.calls[0]?.[1].signal).toBeUndefined();
@@ -147,9 +145,9 @@ describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => 
           ok: false,
           error: { kind: timing === 'already sent' ? 'deadline-sent' : 'deadline-unsent' }
         });
-        if (action === 'refresh') expect(lockReleased).toHaveBeenCalledOnce();
+        expect(lockReleased).toHaveBeenCalledOnce();
         if (timing === 'already sent') {
-          const retry = action === 'login' ? coordinator.submit({}, false) : coordinator.restore();
+          const retry = coordinator.restore();
           await vi.advanceTimersByTimeAsync(8_000);
           expect(await retry).toMatchObject({ ok: false, error: { kind: 'deadline-sent' } });
           expect(post).toHaveBeenCalledOnce();
@@ -159,9 +157,7 @@ describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => 
         await vi.advanceTimersByTimeAsync(0);
         expect(post).toHaveBeenCalledTimes(timing === 'already sent' ? 1 : 0);
         expect(tokens.getAccessToken()).toBeNull();
-        expect(coordinator.getSnapshot().status).toBe(
-          action === 'login' ? 'anonymous' : 'network-degraded'
-        );
+        expect(coordinator.getSnapshot().status).toBe('network-degraded');
       }
     } finally {
       coordinator.dispose();

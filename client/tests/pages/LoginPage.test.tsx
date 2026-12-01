@@ -1,4 +1,4 @@
-import { apiFailure, LoginPage } from '@fight/react/account';
+import { LoginPage, SessionCoordinator } from '@fight/react/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { authenticatedCache, reportRoute } from '@fixtures/authorityFixtures';
@@ -42,23 +42,86 @@ const structuralFailure = () =>
   );
 
 describe('schema-backed production login', () => {
-  it.each([
-    ['deadline-unsent', 'This page stopped waiting before it sent your sign-in request.'],
-    [
-      'deadline-sent',
-      'Your sign-in request was sent and may have completed. This page could not confirm the result.'
-    ]
-  ] as const)('shows the %s outcome in the sign-in notice', async (kind, message) => {
-    const deps = loginDependencies();
+  it.each(['success', 'gateway timeout'] as const)(
+    'keeps sign-in pending until a slow %s response arrives',
+    async (outcome) => {
+      const response = deferred<Response>();
+      const post = vi.fn(() => response.promise);
+      vi.useFakeTimers();
+      const { service: login, sessionService: session, schemas, tokens } = loginDependencies(post);
+      const coordinator = new SessionCoordinator({ login, session, tokens });
+      const onAuthenticated = vi.fn();
+      try {
+        render(
+          <LoginPage schemas={schemas} service={coordinator} onAuthenticated={onAuthenticated} />
+        );
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        fill();
+        submit();
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        expect(post).toHaveBeenCalledOnce();
+        await act(() => vi.advanceTimersByTimeAsync(8_001));
+        expect(screen.getByRole('button', { name: 'Signing in…' })).toHaveAttribute(
+          'aria-busy',
+          'true'
+        );
+        expect(screen.queryByText('Sign-in status')).not.toBeInTheDocument();
+        expect(onAuthenticated).not.toHaveBeenCalled();
+
+        await act(async () => {
+          response.resolve(
+            outcome === 'success'
+              ? loginSuccess()
+              : jsonResponse({ status: 'error', message: 'Gateway timeout.' }, 504, false)
+          );
+          await response.promise;
+        });
+        if (outcome === 'success') {
+          expect(screen.getByRole('heading', { name: 'You’re signed in' })).toBeVisible();
+          expect(onAuthenticated).toHaveBeenCalledOnce();
+          expect(tokens.getAccessToken()).not.toBeNull();
+        } else {
+          expect(screen.getByText('Sign-in is unavailable. Please try again.')).toBeVisible();
+          expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
+            'aria-busy',
+            'false'
+          );
+          expect(onAuthenticated).not.toHaveBeenCalled();
+          expect(tokens.getAccessToken()).toBeNull();
+        }
+        expect(post).toHaveBeenCalledOnce();
+      } finally {
+        coordinator.dispose();
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it('does not notify or restore credentials when the sign-in context has been left', async () => {
+    const response = deferred<Response>();
+    const post = vi.fn(() => response.promise);
+    const { service: login, sessionService: session, schemas, tokens } = loginDependencies(post);
+    const coordinator = new SessionCoordinator({ login, session, tokens });
+    const onAuthenticated = vi.fn();
+    const { unmount } = render(
+      <LoginPage schemas={schemas} service={coordinator} onAuthenticated={onAuthenticated} />
+    );
     try {
-      render(<LoginPage {...deps} service={{ submit: () => Promise.resolve(apiFailure(kind)) }} />);
       await screen.findByLabelText('Password (required)');
       fill();
       submit();
-      expect(await screen.findByText(message)).toBeVisible();
-      expect(screen.queryByText('Sign-in not completed')).not.toBeInTheDocument();
+      await waitFor(() => expect(post).toHaveBeenCalledOnce());
+      unmount();
+      coordinator.dispose();
+      await act(async () => {
+        response.resolve(loginSuccess());
+        await response.promise;
+      });
+      expect(onAuthenticated).not.toHaveBeenCalled();
+      expect(tokens.getAccessToken()).toBeNull();
+      expect(post).toHaveBeenCalledOnce();
     } finally {
-      deps.service.dispose();
+      coordinator.dispose();
     }
   });
   it('distinguishes failed request protection from invalid credentials without retrying automatically', async () => {

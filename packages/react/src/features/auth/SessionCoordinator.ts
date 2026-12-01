@@ -223,10 +223,7 @@ export class SessionCoordinator {
 
   async #rotate(round: Round): Promise<ApiResult<true>> {
     this.#send({ kind: 'invalidate' });
-    let result = await this.#boundedAuth(
-      (attempt) => this.#session.refresh(attempt),
-      round.abort.signal
-    );
+    let result = await this.#boundedRefresh(round.abort.signal);
     if (!this.#current(round)) return apiFailure('cancelled');
     if (!result.ok && result.error.kind === 'conflict') {
       this.#publish('conflict');
@@ -235,10 +232,7 @@ export class SessionCoordinator {
       if (this.#tokens.getAccessToken()) return success();
       if (!this.#current(round)) return apiFailure('cancelled');
       // Exactly one package-conflict recovery, using only the browser's current HttpOnly cookie.
-      result = await this.#boundedAuth(
-        (attempt) => this.#session.refresh(attempt),
-        round.abort.signal
-      );
+      result = await this.#boundedRefresh(round.abort.signal);
       if (!result.ok && this.#current(round)) this.#terminal(refreshDeadline(result));
     }
     return result;
@@ -255,7 +249,7 @@ export class SessionCoordinator {
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
     this.#send({ kind: 'invalidate' });
-    const result = await this.#boundedAuth((auth) => this.#login.submit(values, remember, auth));
+    const result = await this.#login.submit(values, remember);
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     if (result.ok && this.#tokens.getAccessToken()) {
       this.#barrier = false;
@@ -585,17 +579,16 @@ export class SessionCoordinator {
   #pause(ms: number, signal: AbortSignal): Promise<void> {
     return this.#bounded(new Promise<ApiResult<true>>(() => {}), ms, signal).then(() => {});
   }
-  async #boundedAuth(
-    work: (attempt: AuthAttempt) => Promise<ApiResult<true>>,
-    signal?: AbortSignal
-  ): Promise<ApiResult<true>> {
+  async #boundedRefresh(signal: AbortSignal): Promise<ApiResult<true>> {
     const ms = 8_000;
     const deadline = this.#now() + ms;
     let waiting = true;
     // A resumed tab can run a proof/body continuation before an overdue timeout callback.
-    const attempt = new AuthAttempt(() => waiting && !signal?.aborted && this.#now() < deadline);
+    const attempt = new AuthAttempt(() => waiting && !signal.aborted && this.#now() < deadline);
     try {
-      return await this.#bounded(work(attempt), ms, signal, () => attempt.deadlineFailure());
+      return await this.#bounded(this.#session.refresh(attempt), ms, signal, () =>
+        attempt.deadlineFailure()
+      );
     } finally {
       waiting = false;
     }
