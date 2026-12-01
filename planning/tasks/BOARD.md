@@ -31,7 +31,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
 | 2 | [TASK-00635](00635-TASK.md) | Prevent login and refresh from starting after the browser deadline | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | ready-for-agent | — | — |
 | 3 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | [TICKET-00152 — Prevent overlapping invitation changes during recovery](../tickets/00152-TICKET.md) | ready-for-agent | — | — |
 | 4 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | [TICKET-00153 — Reject broken reset links before sending mail](../tickets/00153-TICKET.md) | ready-for-agent | — | — |
@@ -488,6 +487,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00554](00554-TASK.md) | Observe upstream Pi subagents in the Fight workspace | [TICKET-00129 — Adopt upstream Pi subagents with Fight observation](../tickets/00129-TICKET.md) | done | — | [PR #193](https://github.com/johnnickell/fight-agent-os/pull/193) |
 | 1 | [TASK-00564](00564-TASK.md) | Publish the canonical architecture contract and reconcile its callers | [TICKET-00131 — Establish one authoritative architecture contract](../tickets/00131-TICKET.md) | done | — | [PR #206](https://github.com/johnnickell/fight-agent-os/pull/206) |
 | 1 | [TASK-00573](00573-TASK.md) | Replace Role audit inference with explicit package-handler audit | [TICKET-00133 — Adopt canonical transaction and audit contracts](../tickets/00133-TICKET.md) | done | — | [PR #292](https://github.com/johnnickell/fight-agent-os/pull/292) |
+| 1 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | done | — | [PR #355](https://github.com/johnnickell/fight-agent-os/pull/355) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |

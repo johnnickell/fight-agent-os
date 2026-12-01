@@ -48,14 +48,12 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
      */
     public function getById(RefreshSessionId $id): ?RefreshSession
     {
-        $row = $this->connection->createQueryBuilder()
-            ->select('*')
-            ->from('refresh_sessions')
+        $row = $this->sessionSnapshot()
             ->where('id = :id')
             ->setParameter('id', $id->toString())
             ->fetchAssociative();
 
-        return $row === false ? null : RefreshSessionRecords::hydrate($this->connection, $row);
+        return $row === false ? null : RefreshSessionRecords::hydrate($row);
     }
 
     /**
@@ -63,9 +61,7 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
      */
     public function getByUserId(UserId $userId, DateTimeImmutable $at, Pagination $pagination): ResultSet
     {
-        $builder = $this->connection->createQueryBuilder()
-            ->select('*')
-            ->from('refresh_sessions');
+        $builder = $this->sessionSnapshot();
         $this->applyActiveFilter($builder, $userId, $at);
         $rows = $builder
             ->orderBy('created_at')
@@ -73,10 +69,7 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
             ->setMaxResults($pagination->limit())
             ->setFirstResult($pagination->offset())
             ->fetchAllAssociative();
-        $records = ArrayList::of(RefreshSession::class)->replace(array_map(
-            fn(array $row): RefreshSession => RefreshSessionRecords::hydrate($this->connection, $row),
-            $rows
-        ));
+        $records = ArrayList::of(RefreshSession::class)->replace(array_map(RefreshSessionRecords::hydrate(...), $rows));
 
         $countBuilder = $this->connection->createQueryBuilder()
             ->select('COUNT(*)')
@@ -96,19 +89,14 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
      */
     public function getAllActiveByUserId(UserId $userId, DateTimeImmutable $at): array
     {
-        $builder = $this->connection->createQueryBuilder()
-            ->select('*')
-            ->from('refresh_sessions');
+        $builder = $this->sessionSnapshot();
         $this->applyActiveFilter($builder, $userId, $at);
         $rows = $builder
             ->orderBy('created_at')
             ->addOrderBy('id')
             ->fetchAllAssociative();
 
-        return array_values(array_map(
-            fn(array $row): RefreshSession => RefreshSessionRecords::hydrate($this->connection, $row),
-            $rows
-        ));
+        return array_values(array_map(RefreshSessionRecords::hydrate(...), $rows));
     }
 
     /**
@@ -116,14 +104,12 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
      */
     public function getByCredential(RefreshCredential $refreshCredential): ?RefreshSession
     {
-        $row = $this->connection->createQueryBuilder()
-            ->select('*')
-            ->from('refresh_sessions')
+        $row = $this->sessionSnapshot()
             ->where('credential_digest = :digest')
             ->setParameter('digest', $refreshCredential->digest())
             ->fetchAssociative();
 
-        return $row === false ? null : RefreshSessionRecords::hydrate($this->connection, $row);
+        return $row === false ? null : RefreshSessionRecords::hydrate($row);
     }
 
     /**
@@ -131,17 +117,14 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
      */
     public function getByUsedCredential(RefreshCredential $refreshCredential): ?RefreshSession
     {
-        $sessionId = $this->connection->createQueryBuilder()
-            ->select('refresh_session_id')
-            ->from('refresh_session_used_credentials')
-            ->where('credential_digest = :digest')
+        $row = $this->sessionSnapshot()
+            ->where(<<<'SQL'
+                id = (SELECT refresh_session_id FROM refresh_session_used_credentials WHERE credential_digest = :digest)
+                SQL)
             ->setParameter('digest', $refreshCredential->digest())
-            ->fetchOne();
-        if ($sessionId === false) {
-            return null;
-        }
+            ->fetchAssociative();
 
-        return $this->getById(RefreshSessionId::fromString((string) $sessionId));
+        return $row === false ? null : RefreshSessionRecords::hydrate($row);
     }
 
     /**
@@ -229,6 +212,22 @@ SQL,
         } catch (UniqueConstraintViolationException) {
             return false;
         }
+    }
+
+    /**
+     * Builds a query for session state and ordered history in one PostgreSQL statement snapshot
+     */
+    private function sessionSnapshot(): QueryBuilder
+    {
+        return $this->connection->createQueryBuilder()
+            ->select('refresh_sessions.*', <<<'SQL'
+                array_to_json(ARRAY(
+                    SELECT credential_digest FROM refresh_session_used_credentials
+                    WHERE refresh_session_id = refresh_sessions.id
+                    ORDER BY sequence
+                )) AS used_credential_digests
+                SQL)
+            ->from('refresh_sessions');
     }
 
     /**
