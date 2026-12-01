@@ -8,12 +8,12 @@ export type SessionMessage = Header &
   (
     | Readonly<{ kind: 'request'; round: string }>
     | Readonly<{ kind: 'token'; round: string; token: string; remaining: number }>
+    | Readonly<{ kind: 'terminal'; refreshDeadline?: 'deadline-sent' }>
     | Readonly<{
         kind:
           | 'invalidate'
           | 'authority-changed'
           | 'logout'
-          | 'terminal'
           | 'password-change'
           | 'sessions-invalidated';
       }>
@@ -68,11 +68,16 @@ export function decodeSessionMessage(value: unknown): SessionMessage | null {
     /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(message.userId)
   )
     return message as SessionMessage;
+  if (message.kind === 'terminal')
+    return hasExactKeys(message, common) ||
+      (message.refreshDeadline === 'deadline-sent' &&
+        hasExactKeys(message, [...common, 'refreshDeadline']))
+      ? (message as SessionMessage)
+      : null;
   if (
     (message.kind === 'invalidate' ||
       message.kind === 'authority-changed' ||
       message.kind === 'logout' ||
-      message.kind === 'terminal' ||
       message.kind === 'password-change' ||
       message.kind === 'sessions-invalidated') &&
     hasExactKeys(message, common)

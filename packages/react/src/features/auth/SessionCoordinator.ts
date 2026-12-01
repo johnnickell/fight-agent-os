@@ -37,14 +37,10 @@ type SignalBody =
   | { kind: 'session-revoked'; sessionId: string }
   | { kind: 'request'; round: string }
   | { kind: 'token'; round: string; token: string; remaining: number }
+  | { kind: 'terminal'; refreshDeadline?: 'deadline-sent' }
   | {
       kind:
-        | 'invalidate'
-        | 'authority-changed'
-        | 'logout'
-        | 'terminal'
-        | 'password-change'
-        | 'sessions-invalidated';
+        'invalidate' | 'authority-changed' | 'logout' | 'password-change' | 'sessions-invalidated';
     };
 type Round = { id: string; generation: number; started: number; abort: AbortController };
 const success = (): ApiResult<true> => ({ ok: true, value: true, correlationId: null });
@@ -351,7 +347,11 @@ export class SessionCoordinator {
   #terminal(deadline?: AuthDeadline): void {
     if (!this.#active) return;
     this.#end('terminal', deadline);
-    this.#send({ kind: 'terminal' });
+    this.#send(
+      deadline === 'deadline-sent'
+        ? { kind: 'terminal', refreshDeadline: deadline }
+        : { kind: 'terminal' }
+    );
   }
 
   /** Ends every local authority owner and broadcasts only the non-secret fresh-login outcome. */
@@ -435,7 +435,7 @@ export class SessionCoordinator {
       return;
     }
     if (message.kind === 'logout' || message.kind === 'terminal') {
-      this.#end(message.kind);
+      this.#end(message.kind, message.kind === 'terminal' ? message.refreshDeadline : undefined);
       if (message.kind === 'logout') {
         this.#state = Object.freeze({ status: 'anonymous', signOutUnconfirmed: false });
         this.#notify();

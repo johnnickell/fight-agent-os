@@ -28,8 +28,10 @@ export class SessionService {
     if (!this.#active || (this.#logout && this.#current(this.#logout.generation)))
       return Promise.resolve(apiFailure('cancelled'));
     const previous = this.#refresh;
-    if (previous && this.#current(previous.generation)) {
-      if (previous.attempt.withinDeadline()) return previous.pending;
+    if (previous) {
+      if (this.#current(previous.generation) && previous.attempt.withinDeadline())
+        return previous.pending;
+      // Retiring local credentials cannot settle a POST still in flight.
       if (previous.attempt.sent) return Promise.resolve(previous.attempt.deadlineFailure());
     }
     this.#tokens.clear();
