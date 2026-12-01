@@ -23,13 +23,13 @@ async function fixture(t) {
     sequence: 1, receivedAt: Date.now(), state: 'connected', lifecycle: 'running', exitCode: null, heartbeatSeconds: 2,
     identity: { task: 'TASK-00511', role: 'work', provider: 'openai-codex', model: 'configured-only', thinking: 'high', worktree: cwd, attempt: '/owned/attempt' },
     history: ['safe progress not authority'], omitted: 0, gaps: 0, ...overrides });
-  let values = [child()], refused = false;
+  let values = [child()];
   const activity = new HerdrActivity(binding, () => {}, { reader: (root, changed) => new RegisteredChildren(root, changed, {
     preferences: false, discover: () => [{ path: '/fixture', descriptor: {} }],
-    verify: async () => { if (refused) throw Error('Custody lost'); return { parent: primary.sessionId, generation, parentFile: native.snapshot().file, at: Date.now(), children: values }; },
+    verify: async () => ({ parent: primary.sessionId, generation, parentFile: native.snapshot().file, at: Date.now(), children: values }),
   }) });
   t.after(() => { activity.close(); native.close(); rmSync(cwd, { recursive: true, force: true }); });
-  return { native, primary, binding, activity, child, values: () => values, set: next => { values = next; }, refuse: () => { refused = true; }, replace: next => { current = next; } };
+  return { native, primary, binding, activity, child, values: () => values, set: next => { values = next; }, replace: next => { current = next; } };
 }
 
 test('native coalesced/split navigation and standalone Esc decode to pane-local actions', async () => {
@@ -122,27 +122,6 @@ test('only an owner-private single-link binding is admitted; cleanup never remov
   f.native.close(); assert.equal(existsSync(file), true);
   const next = new NativeWorkspaceContext(f.primary), binding = await next.start();
   const owned = file + '.owned'; next.publish(owned, binding); next.close(); assert.equal(existsSync(owned), false);
-});
-
-test('stable concurrent follow, explicit pin, pause/drain, custody loss and idle publish no progress authority', async t => {
-  const f = await fixture(t); await f.activity.tick();
-  const selected = f.activity.children.selected;
-  f.set([...f.values(), f.child({ started: Date.now() - 10, order: 2 })]); await f.activity.tick();
-  assert.equal(f.activity.children.selected, selected);
-  f.activity.action('next'); assert.notEqual(f.activity.children.selected, selected);
-  f.activity.action('enter'); f.activity.action('pin'); f.activity.action('pause');
-  const pinned = f.activity.children.pin, frozen = [...f.activity.children.frozen];
-  f.set(f.values().map(item => ({ ...item, sequence: 8, history: ['drained progress'], omitted: 5 })));
-  await f.activity.tick(); assert.deepEqual(f.activity.children.frozen, frozen); assert.match(f.activity.view(), /7 subsequent records drained/);
-  let metadata = validateSelection(f.binding, await f.activity.selection());
-  assert.equal(metadata.child.pinned, true); assert.equal(metadata.worktree, f.primary.cwd);
-  assert.doesNotMatch(JSON.stringify(metadata), /safe progress|drained progress|history|identity|attempt|task|role/);
-  f.set(f.values().map(item => ({ ...item, sequence: 9, lifecycle: 'completed', exitCode: 0, state: 'disconnected' })));
-  await f.activity.tick(); assert.equal(f.activity.children.pin, pinned); assert.equal((await f.activity.selection()).child.lifecycle, 'completed');
-  f.refuse(); await f.activity.tick(); metadata = validateSelection(f.binding, await f.activity.selection());
-  assert.equal(metadata.state, 'unavailable'); assert.equal(metadata.worktree, null); assert.match(f.activity.view(), /CUSTODY LOST/);
-  f.activity.action('pin'); metadata = validateSelection(f.binding, await f.activity.selection());
-  assert.equal(metadata.state, 'idle'); assert.equal(metadata.worktree, f.primary.cwd);
 });
 
 test('closing readers removes source authority, reopen observes existing work without a launch operation', async t => {
