@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BootstrapButton from 'react-bootstrap/Button';
 import Modal from 'react-bootstrap/Modal';
 
@@ -348,7 +348,7 @@ export function RolesPage({
   const pending = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
@@ -364,6 +364,7 @@ export function RolesPage({
       : intent.scope === scope && can(intent.target.kind));
   if (intent && !visible) setIntent(undefined);
   const admit = (target: Intent) =>
+    mounted.current &&
     scope.isCurrent() &&
     isCurrentQuery() &&
     allowed(cache.getSnapshot(), 'READ_ROLES', ...requirements[target.kind]) &&
@@ -439,7 +440,7 @@ export function RolesPage({
       setIntent(undefined);
       heading.current?.focus();
     }
-    if (!current()) return;
+    if (!mounted.current || !current()) return;
     const failed = changes[result.confirmed];
     const unattempted = changes.length - result.attempted;
     const value: AdministrationNotice =
@@ -460,7 +461,7 @@ export function RolesPage({
     // A lost response may follow a commit. Reopen with a fresh read, not a replay.
     const reinspect = isCurrentQuery() ? role : undefined;
     if (onOutcome) onOutcome(value, reinspect);
-    else if (mounted.current) {
+    else {
       setNotice({ value, current });
       if (reinspect) queueReinspection({ role: reinspect, current });
     }
@@ -548,7 +549,6 @@ export function RolesPage({
             scope={scope}
             canRead={can('inspect')}
             canEdit={!intent.target.role.managed && can('grant')}
-            presentation={view.presentation}
             catalog={catalog}
             busy={busy}
             outcome={panelOutcome}
@@ -676,12 +676,79 @@ function useMembership(
   return result;
 }
 
+function useAvailablePermissions(
+  catalog: Pick<CatalogService, 'permissions'>,
+  scope: AuthorityScope,
+  allowed: boolean
+) {
+  const [state, setState] = useState<{
+    scope: AuthorityScope;
+    requested: number;
+    loaded: number;
+    totalRecords: number;
+    totalPages: number;
+    records: readonly CatalogPermission[];
+    failed?: true;
+  }>();
+  const active = state?.scope === scope ? state : undefined;
+  const page = active?.requested ?? 1;
+  const query = useMemo(
+    () => ({ page, perPage: 25, ordering: { sort: 'Name', order: 'asc' } }) as const,
+    [page]
+  );
+  const read = useCallback<CatalogReader<CatalogPermission>>(
+    (pagination, signal) => catalog.permissions(pagination, signal),
+    [catalog]
+  );
+  // Requests only advance after the previous page settles. The authority scope retires old reads.
+  const requestOwner = useRef(null);
+  const result = useCatalogRead(read, scope, allowed, query, requestOwner, null);
+  const previous = active ?? {
+    scope,
+    requested: 1,
+    loaded: 0,
+    totalRecords: 0,
+    totalPages: 0,
+    records: []
+  };
+  const { loaded, records, totalPages } = previous;
+  const failed = active?.failed === true;
+  if (result && !failed && loaded < page) {
+    if (!result.ok) {
+      setState({ ...previous, failed: true });
+    } else {
+      const { records, totalRecords, totalPages } = result.value;
+      const combined = [...previous.records, ...records];
+      const consistent =
+        (page === 1 || totalRecords === previous.totalRecords) &&
+        records.length === Math.min(query.perPage, totalRecords - previous.records.length) &&
+        new Set(combined.map((row) => row.permissionId)).size === combined.length;
+      setState(
+        consistent
+          ? { scope, requested: page, loaded: page, totalRecords, totalPages, records: combined }
+          : { ...previous, failed: true }
+      );
+    }
+  }
+  return {
+    records,
+    totalPages,
+    loaded,
+    failed,
+    loading: allowed && !failed && loaded < page,
+    limited: totalPages > maximumTablePage,
+    loadMore:
+      allowed && active && !failed && loaded < Math.min(totalPages, maximumTablePage)
+        ? () => setState({ ...active, requested: loaded + 1 })
+        : undefined
+  };
+}
+
 function RolePermissions({
   role,
   scope,
   canRead,
   canEdit,
-  presentation,
   catalog,
   busy,
   outcome,
@@ -692,7 +759,6 @@ function RolePermissions({
   scope: AuthorityScope;
   canRead: boolean;
   canEdit: boolean;
-  presentation: AuthorityState;
   catalog: Pick<CatalogService, 'permissions' | 'membership'>;
   busy: boolean;
   outcome: AdministrationNotice | undefined;
@@ -704,51 +770,8 @@ function RolePermissions({
   const closeButton = useRef<HTMLButtonElement>(null);
   const membership = useMembership(catalog, canRead ? scope : undefined, role.roleId);
   const assigned = membership?.ok ? membership.value.permissions : undefined;
-  const load = useCallback<CatalogReader<CatalogPermission>>(
-    async (page, signal) => {
-      const first = await catalog.permissions(page, signal);
-      if (!first.ok) return first;
-      // Bound the scan; never call a partial catalog the full set of grantable permissions.
-      if (first.value.totalPages > 40) return apiFailure('protocol');
-      const records = [...first.value.records];
-      for (let number = 2; number <= first.value.totalPages; number++) {
-        if (signal.aborted) return apiFailure('system');
-        const next = await catalog.permissions({ ...page, page: number }, signal);
-        if (!next.ok) return next;
-        if (next.value.totalRecords !== first.value.totalRecords) return apiFailure('protocol');
-        records.push(...next.value.records);
-      }
-      if (
-        new Set(records.map((row) => row.permissionId)).size !== first.value.totalRecords ||
-        records.length !== first.value.totalRecords
-      )
-        return apiFailure('protocol');
-      return {
-        ...first,
-        value: {
-          ...first.value,
-          records: records.filter(eligibleRolePermission)
-        }
-      };
-    },
-    [catalog]
-  );
-  const [query] = useState({
-    page: 1,
-    perPage: 25,
-    ordering: { sort: 'Name', order: 'asc' }
-  } as const);
-  const currentQuery = useRef(query);
-  const result = useCatalogRead(
-    load,
-    scope,
-    canRead && canEdit && assigned !== undefined,
-    query,
-    currentQuery,
-    query,
-    0,
-    presentation.status === 'authenticated' ? presentation.principal : undefined
-  );
+  const canRevoke = canEdit && assigned !== undefined;
+  const choices = useAvailablePermissions(catalog, scope, canRead && canRevoke);
   const [draft, setDraft] = useState<{
     scope: AuthorityScope;
     changes: readonly PermissionChange[];
@@ -758,13 +781,7 @@ function RolePermissions({
   const active = draft?.scope === scope ? draft : undefined;
   const changes = active?.changes ?? [];
   const selected = active?.selected ?? [];
-  const canRevoke = canEdit && assigned !== undefined;
-  const canGrant = canRevoke && result?.ok === true;
-  const canApply =
-    canRevoke &&
-    !busy &&
-    changes.length > 0 &&
-    (canGrant || changes.every((change) => change.kind === 'revoke'));
+  const canApply = canRevoke && !busy && changes.length > 0;
   const has = (rows: readonly CatalogPermission[], item: CatalogPermission) =>
     rows.some((row) => row.permissionId === item.permissionId);
   const staged = (kind: PermissionChange['kind']) =>
@@ -772,8 +789,12 @@ function RolePermissions({
   const added = staged('grant');
   const removed = staged('revoke');
   const assignedRows = assigned?.filter((item) => !has(removed, item)).concat(added) ?? [];
-  const available =
-    result?.ok && assigned ? result.value.records.filter((item) => !has(assignedRows, item)) : [];
+  const available = choices.records.filter(
+    (item) => eligibleRolePermission(item) && !has(assignedRows, item)
+  );
+  // Membership also proves a staged removal can be undone before its catalog page is loaded.
+  available.push(...removed.filter((item) => !has(available, item)));
+  const canMoveToAssigned = canRevoke && (choices.loaded > 0 || removed.length > 0);
   const toggle = (id: string) => {
     if (!canRevoke || busy || !scope.isCurrent()) return;
     setDraft({
@@ -785,7 +806,7 @@ function RolePermissions({
   const picked = (rows: readonly CatalogPermission[]) =>
     rows.filter((item) => eligibleRolePermission(item) && selected.includes(item.permissionId));
   const move = (rows: readonly CatalogPermission[], kind: PermissionChange['kind']) => {
-    if (!(kind === 'grant' ? canGrant : canRevoke) || busy || !scope.isCurrent()) return;
+    if (!canRevoke || busy || !scope.isCurrent()) return;
     const next = [...changes];
     for (const permission of picked(rows)) {
       const index = next.findIndex(
@@ -833,27 +854,49 @@ function RolePermissions({
               <p role="status">Waiting for current assignments.</p>
             ) : !assigned ? (
               <p>Available permissions cannot be determined.</p>
-            ) : result?.ok ? (
-              <PermissionList
-                label="Available"
-                rows={available}
-                selected={selected}
-                staged={removed}
-                editable={canGrant && !busy}
-                toggle={toggle}
-              />
-            ) : result ? (
-              <p role="alert">
-                Available permissions are unavailable. Close and reopen to reload them.
-              </p>
-            ) : !canRead || canEdit ? (
-              <p role="status">Loading permissions.</p>
             ) : (
-              <p>You cannot add permissions to this role.</p>
+              <>
+                {(choices.loaded > 0 || removed.length > 0) && (
+                  <PermissionList
+                    label="Available"
+                    rows={available}
+                    empty={
+                      choices.loaded < choices.totalPages
+                        ? 'No eligible permissions in the loaded catalog pages.'
+                        : undefined
+                    }
+                    selected={selected}
+                    staged={removed}
+                    editable={canMoveToAssigned && !busy}
+                    toggle={toggle}
+                  />
+                )}
+                {choices.loaded > 0 && (
+                  <p role="status">
+                    {choices.loaded} of {choices.totalPages} catalog pages loaded.
+                  </p>
+                )}
+                {choices.limited && <p>The server cannot return every catalog page.</p>}
+                {choices.failed && (
+                  <p role="alert">
+                    {choices.loaded
+                      ? 'The next catalog page could not be verified.'
+                      : 'Available permissions are unavailable.'}{' '}
+                    Close and reopen to reload them.
+                  </p>
+                )}
+                {choices.loading && <p role="status">Loading permissions.</p>}
+                {choices.loadMore && (
+                  <Button disabled={busy || choices.loading} onClick={choices.loadMore}>
+                    Load more permissions
+                  </Button>
+                )}
+                {!canEdit && <p>You cannot add permissions to this role.</p>}
+              </>
             )}
           </section>
           <div className="role-permission-transfer-actions">
-            {canGrant && (
+            {canMoveToAssigned && (
               <Button
                 aria-label="Stage selected additions"
                 title="Stage selected additions"
