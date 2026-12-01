@@ -51,7 +51,7 @@ describe('schema-backed production login', () => {
   ] as const)('shows the %s outcome in the sign-in notice', async (kind, message) => {
     const deps = loginDependencies();
     try {
-      render(<LoginPage {...deps} service={{ submit: async () => apiFailure(kind) }} />);
+      render(<LoginPage {...deps} service={{ submit: () => Promise.resolve(apiFailure(kind)) }} />);
       await screen.findByLabelText('Password (required)');
       fill();
       submit();
