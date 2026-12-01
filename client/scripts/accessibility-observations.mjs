@@ -531,10 +531,9 @@ export async function observeKeyboard(browser, origin, results) {
       await record('Enter');
       await tabTo(page.getByRole('banner').getByRole('link', { name: 'Account & Security' }));
       await record('Enter');
-      await page.getByRole('heading', { name: 'Account & Security', exact: true }).waitFor();
-      assert(
-        await page.getByRole('main').evaluate((element) => element === document.activeElement)
-      );
+      const accountHeading = page.getByRole('heading', { name: 'Account & Security', exact: true });
+      await accountHeading.waitFor();
+      assert(await accountHeading.evaluate((element) => element === document.activeElement));
       await tabTo(page.getByRole('button', { name: 'User Menu' }));
       await record('Enter');
       await tabTo(page.getByRole('button', { name: 'Sign Out', exact: true }));
