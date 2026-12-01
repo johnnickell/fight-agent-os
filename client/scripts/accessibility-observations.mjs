@@ -219,7 +219,7 @@ export async function observeKeyboard(browser, origin, results) {
         {
           id: 'authentication-login--ready-light',
           submit: 'Sign in',
-          rejected: 'Sign-in not completed',
+          rejected: 'Sign-in status',
           success: 'You’re signed in',
           announcement: 'Session established',
           fields: ['Email (required)', 'Password (required)']
