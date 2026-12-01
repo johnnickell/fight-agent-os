@@ -913,6 +913,59 @@ describe('authority catalog pages', () => {
     expect(writes()).toEqual([firstPath]);
   });
 
+  it('reports a partial batch without reopening the old panel after Roles history restoration', async () => {
+    window.history.replaceState(null, '', '/admin/roles?page=2&per_page=1&sort=Name&order=asc');
+    const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
+    const other = { ...safe, permission_id: crypto.randomUUID(), name: 'READ_PROJECTS' };
+    const firstPath = `${membershipPath}/${safe.permission_id}`;
+    const firstWrite = deferred<Response>();
+    const services = await setup(all, (url, init) => {
+      if (init.method === 'PUT') return url === firstPath ? firstWrite.promise : response(null);
+      if (url === membershipPath)
+        return response({ role_id: custom.role_id, revision: custom.revision, permissions: [] });
+      if (url.startsWith('/api/v1/permissions?')) return page([safe, other]);
+      const secondPage = new URL(url, window.location.origin).searchParams.get('page') === '2';
+      return page(secondPage ? [custom] : [managed], {
+        page: secondPage ? 2 : 1,
+        perPage: 1,
+        total: 2
+      });
+    });
+    render(<RolesPage {...services} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Manage permissions for ${custom.name}` })
+    );
+    for (const item of [safe, other]) {
+      fireEvent.click(await screen.findByRole('checkbox', { name: `Select ${item.name}` }));
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Stage selected additions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply changes' }));
+    const writes = () =>
+      services.fetch.mock.calls
+        .filter(([, init]) => init.method !== 'GET')
+        .map(([url, init]) => [url, init.method, init.body]);
+    const expected = [[firstPath, 'PUT', JSON.stringify({ confirm: true })]];
+    await waitFor(() => expect(writes()).toEqual(expected));
+    act(() => {
+      window.history.replaceState(
+        null,
+        '',
+        '/admin/roles?page=1&per_page=1&sort=Created&order=asc'
+      );
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+    expect(await screen.findByRole('rowheader', { name: managed.name })).toBeVisible();
+    await act(() => {
+      firstWrite.resolve(response(null));
+      return Promise.resolve();
+    });
+    expect(await screen.findByText('1 confirmed. 1 not attempted.')).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: managed.name })).toBeVisible();
+    expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(1);
+    expect(writes()).toEqual(expected);
+  });
+
   it('does not send another staged removal after delegation authority retires', async () => {
     const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
     const other = { ...safe, permission_id: crypto.randomUUID(), name: 'READ_PROJECTS' };
@@ -953,9 +1006,7 @@ describe('authority catalog pages', () => {
     });
     await waitFor(() =>
       expect(
-        within(screen.getByRole('dialog')).getByText(
-          '1 confirmed. 1 not attempted because authority changed.'
-        )
+        within(screen.getByRole('dialog')).getByText('1 confirmed. 1 not attempted.')
       ).toBeVisible()
     );
     const assignments = within(screen.getByRole('region', { name: 'Assigned permissions' }));

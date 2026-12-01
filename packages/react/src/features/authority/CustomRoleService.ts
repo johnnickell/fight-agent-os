@@ -20,7 +20,7 @@ export class CustomRoleService {
   constructor(
     private readonly api: Pick<ApiClient, 'mutate'>,
     private readonly authority: AuthorityCache,
-    private readonly refresh?: (result: ApiResult<unknown>) => void
+    private readonly refresh?: (result: ApiResult<unknown>, confirmedBeforeFailure: boolean) => void
   ) {}
 
   create(name: string): Promise<ApiResult<{ roleId: string }>> {
@@ -93,7 +93,8 @@ export class CustomRoleService {
       const request = this.requestPermissionChange(role, permission, kind, true);
       const result = request ? await request : apiFailure('protocol');
       if (!result.ok) {
-        if (request || confirmed) await this.refreshAfter(Promise.resolve(result), current);
+        if (request || confirmed)
+          await this.refreshAfter(Promise.resolve(result), current, confirmed > 0);
         return { confirmed, attempted: confirmed + 1, failure: result };
       }
       last = result;
@@ -138,12 +139,13 @@ export class CustomRoleService {
 
   private async refreshAfter<T>(
     request: Promise<ApiResult<T>>,
-    current = this.authority.captureAuthenticationContext()
+    current = this.authority.captureAuthenticationContext(),
+    confirmedBeforeFailure = false
   ): Promise<ApiResult<T>> {
     const result = await request;
     // A lost response/publication failure may still have committed. Never replay stale intent.
     if (current()) {
-      if (this.refresh) this.refresh(result);
+      if (this.refresh) this.refresh(result, confirmedBeforeFailure);
       else await this.authority.signal('authority-changed');
     }
     return result;

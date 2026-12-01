@@ -6,10 +6,13 @@ import {
   MemoryAccessToken,
   useAccountSession
 } from '@fight/react/account';
+import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { ApiClient } from '@fixtures/transport';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+import type { PermissionChange } from '@fight/react/account';
 
 const runtime = {
   schemaVersion: 2,
@@ -183,6 +186,132 @@ describe('shared account refusal and invalidation policy', () => {
       session.coordinator.dispose();
     }
   });
+});
+
+describe('role permission batch invalidation', () => {
+  it.each(['partial', 'no confirmation', 'access rejected', 'retired'] as const)(
+    'keeps the session and peer refresh policy for %s',
+    async (outcome) => {
+      const post = vi.fn();
+      const channels = new Set<TestChannel>();
+      class TestChannel {
+        onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+
+        constructor() {
+          channels.add(this);
+        }
+
+        postMessage(data: unknown) {
+          post(data);
+          for (const peer of channels) {
+            if (peer !== this) peer.onmessage?.(new MessageEvent('message', { data }));
+          }
+        }
+
+        close() {
+          channels.delete(this);
+        }
+      }
+      vi.stubGlobal('isSecureContext', true);
+      vi.stubGlobal('BroadcastChannel', TestChannel);
+      vi.spyOn(MemoryAccessToken.prototype, 'getAccessToken').mockReturnValue('synthetic.token');
+      const roleId = crypto.randomUUID();
+      const role = {
+        roleId,
+        name: 'ROLE_CUSTOM',
+        managed: false,
+        revision: `${crypto.randomUUID()}:1`
+      };
+      const changes = [
+        'VIEW_DASHBOARD',
+        'READ_PROJECTS',
+        'REGISTER_PROJECTS'
+      ].map<PermissionChange>((name) => ({
+        kind: 'grant',
+        permission: { permissionId: crypto.randomUUID(), tier: 'ADMIN_SAFE', managed: true, name }
+      }));
+      const second = deferred<Response>();
+      const secondStarted = deferred<void>();
+      const reply = (data: unknown, status = 200) =>
+        new Response(JSON.stringify(data), {
+          status,
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        });
+      const noConfirmation = outcome === 'no confirmation';
+      const authentication = outcome === 'access rejected';
+      const writes: unknown[] = [];
+      let fresh = principal;
+      const me = vi.spyOn(ApiClient.prototype, 'get').mockResolvedValue({
+        ok: true,
+        value: fresh,
+        correlationId: null
+      });
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        writes.push([String(input), init?.method, init?.body]);
+        if (writes.length === 1 && !noConfirmation) {
+          fresh = { ...principal, permissions: [] };
+          me.mockResolvedValue({ ok: true, value: fresh, correlationId: null });
+          return Promise.resolve(reply({ status: 'success', data: null }));
+        }
+        secondStarted.resolve();
+        return second.promise;
+      });
+      const { session, restore } = setup();
+      const { session: peer } = setup();
+      try {
+        await Promise.all([session.authority.load(), peer.authority.load()]);
+        me.mockClear();
+        const operation = session.customRoles.applyPermissions(role, changes, () => true);
+        await expect(Promise.race([secondStarted.promise, operation])).resolves.toBeUndefined();
+        if (outcome === 'retired') {
+          await session.authority.signal('credentials-changed');
+          me.mockClear();
+        }
+        if (authentication)
+          second.resolve(
+            reply({ status: 'fail', data: { message: 'Authentication required.' } }, 401)
+          );
+        else second.reject(new TypeError('Connection lost'));
+        const expected = noConfirmation ? 1 : 2;
+        expect(await operation).toMatchObject({
+          attempted: expected,
+          confirmed: expected - 1,
+          failure: { ok: false, error: { kind: authentication ? 'authentication' : 'network' } }
+        });
+        expect(writes).toEqual(
+          changes
+            .slice(0, expected)
+            .map(({ permission }) => [
+              `/api/v1/roles/${roleId}/permissions/${permission.permissionId}`,
+              'PUT',
+              JSON.stringify({ confirm: true })
+            ])
+        );
+        expect(restore).toHaveBeenCalledTimes(authentication ? 1 : 0);
+        if (outcome === 'partial') {
+          expect(post).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ kind: 'authority-changed' })
+          );
+          expect(me).toHaveBeenCalledTimes(2);
+          await peer.authority.load();
+          expect(me).toHaveBeenCalledTimes(2);
+          expect(peer.authority.getSnapshot()).toEqual({
+            status: 'authenticated',
+            principal: fresh
+          });
+        } else {
+          expect(post).not.toHaveBeenCalled();
+          expect(me).toHaveBeenCalledTimes(noConfirmation ? 1 : 0);
+          expect(peer.authority.getSnapshot()).toEqual({ status: 'authenticated', principal });
+        }
+      } finally {
+        for (const owner of [session, peer]) {
+          owner.coordinator.dispose();
+          owner.authority.dispose();
+        }
+      }
+    }
+  );
 });
 
 describe('account document lifecycle', () => {

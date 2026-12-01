@@ -84,8 +84,11 @@ Apply discards the draft without a write. The batch is not atomic: before each w
 originating Roles visit, table query and current authority. The server admits and commits each request
 separately. A denial, unconfirmed response, retired visit or changed query or authority stops later writes.
 An in-flight write can still commit; the browser neither rolls it back nor replays it. After attempted writes,
-the browser refreshes authority, then reports partial results and rereads membership in the current visit when
-access permits. A confirmation means the request succeeded, not that a new audit event exists.
+the browser refreshes authority and reports partial results. A lost response does not suppress the request for
+other tabs to refresh their authority if an earlier write was confirmed and the authentication context is still
+current. Authentication rejection still follows session recovery. The browser rereads membership when the
+original table query and read access still permit it. A confirmation means the request succeeded, not that a
+new audit event exists.
 
 ### Staged permission changes
 

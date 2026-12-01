@@ -452,7 +452,7 @@ export function RolesPage({
         : unattempted
           ? {
               error: true,
-              message: `${result.confirmed} confirmed. ${unattempted} not attempted because authority changed.`
+              message: `${result.confirmed} confirmed. ${unattempted} not attempted.`
             }
           : {
               error: false,
