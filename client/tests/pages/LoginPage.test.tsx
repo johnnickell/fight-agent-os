@@ -97,6 +97,37 @@ describe('schema-backed production login', () => {
     }
   );
 
+  it('keeps the shared session result without notifying a sign-in form that has left', async () => {
+    const response = deferred<Response>();
+    const post = vi.fn(() => response.promise);
+    const { service: login, sessionService: session, schemas, tokens } = loginDependencies(post);
+    const coordinator = new SessionCoordinator({ login, session, tokens });
+    const onAuthenticated = vi.fn();
+    function SessionOwner({ showLogin }: { showLogin: boolean }) {
+      return showLogin ? (
+        <LoginPage schemas={schemas} service={coordinator} onAuthenticated={onAuthenticated} />
+      ) : null;
+    }
+    const { rerender } = render(<SessionOwner showLogin />);
+    try {
+      await screen.findByLabelText('Password (required)');
+      fill();
+      submit();
+      await waitFor(() => expect(post).toHaveBeenCalledOnce());
+      rerender(<SessionOwner showLogin={false} />);
+      expect(screen.queryByLabelText('Password (required)')).not.toBeInTheDocument();
+      await act(async () => {
+        response.resolve(loginSuccess());
+        await response.promise;
+      });
+      expect(tokens.getAccessToken()).not.toBeNull();
+      expect(post).toHaveBeenCalledOnce();
+      expect(onAuthenticated).not.toHaveBeenCalled();
+    } finally {
+      coordinator.dispose();
+    }
+  });
+
   it('does not notify or restore credentials when the sign-in context has been left', async () => {
     const response = deferred<Response>();
     const post = vi.fn(() => response.promise);
@@ -231,7 +262,8 @@ describe('schema-backed production login', () => {
     const pending = deferred<Response>();
     const post = vi.fn().mockImplementation(() => pending.promise);
     const deps = loginDependencies(post);
-    render(<LoginPage {...deps} />);
+    const onAuthenticated = vi.fn();
+    render(<LoginPage {...deps} onAuthenticated={onAuthenticated} />);
     await screen.findByLabelText('Email (required)');
     fill();
     submit();
@@ -248,6 +280,7 @@ describe('schema-backed production login', () => {
     expect(screen.queryByLabelText('Password (required)')).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledOnce();
     expect(deps.tokens.getAccessToken()).not.toBeNull();
+    expect(onAuthenticated).toHaveBeenCalledExactlyOnceWith();
     deps.service.dispose();
   });
 
