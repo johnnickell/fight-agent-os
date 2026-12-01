@@ -37,10 +37,15 @@ type SignalBody =
   | { kind: 'session-revoked'; sessionId: string }
   | { kind: 'request'; round: string }
   | { kind: 'token'; round: string; token: string; remaining: number }
-  | { kind: 'terminal'; refreshDeadline?: 'deadline-sent' }
   | {
       kind:
-        'invalidate' | 'authority-changed' | 'logout' | 'password-change' | 'sessions-invalidated';
+        | 'terminal'
+        | 'refresh-unconfirmed'
+        | 'invalidate'
+        | 'authority-changed'
+        | 'logout'
+        | 'password-change'
+        | 'sessions-invalidated';
     };
 type Round = { id: string; generation: number; started: number; abort: AbortController };
 const success = (): ApiResult<true> => ({ ok: true, value: true, correlationId: null });
@@ -68,6 +73,7 @@ export class SessionCoordinator {
   readonly #sender: string;
   readonly #listeners = new Set<() => void>();
   readonly #peers = new Map<string, number>();
+  #untrackedUnconfirmed: { sender: string; sequence: number } | undefined;
   readonly #requests = new Set<string>();
   #state: SessionState = Object.freeze({ status: 'unknown' });
   #generation = 0;
@@ -187,7 +193,8 @@ export class SessionCoordinator {
       if (entered || this.#tokens.getAccessToken()) break;
     }
     if (this.#tokens.getAccessToken() && this.#state.status === 'authenticated') return success();
-    if (!this.#current(round)) return apiFailure('cancelled');
+    if (!this.#current(round))
+      return refreshDeadline(result) === 'deadline-sent' ? result : apiFailure('cancelled');
     if (result.ok) {
       if (this.#tokens.remaining() <= 0) result = apiFailure('network');
       else {
@@ -347,11 +354,7 @@ export class SessionCoordinator {
   #terminal(deadline?: AuthDeadline): void {
     if (!this.#active) return;
     this.#end('terminal', deadline);
-    this.#send(
-      deadline === 'deadline-sent'
-        ? { kind: 'terminal', refreshDeadline: deadline }
-        : { kind: 'terminal' }
-    );
+    this.#send({ kind: deadline === 'deadline-sent' ? 'refresh-unconfirmed' : 'terminal' });
   }
 
   /** Ends every local authority owner and broadcasts only the non-secret fresh-login outcome. */
@@ -404,11 +407,20 @@ export class SessionCoordinator {
     if (!this.#peers.has(message.sender) && this.#peers.size >= 64) {
       // Bound replay bookkeeping, not fail-closed safety signals from later tabs.
       // Untracked senders can remove authority, but cannot supply credentials or progress.
+      const unconfirmed = this.#untrackedUnconfirmed;
+      if (
+        message.kind === 'terminal' &&
+        message.sender === unconfirmed?.sender &&
+        message.sequence === unconfirmed.sequence
+      )
+        return;
+      if (message.kind === 'refresh-unconfirmed') this.#untrackedUnconfirmed = message;
       if (
         message.kind !== 'invalidate' &&
         message.kind !== 'authority-changed' &&
         message.kind !== 'logout' &&
         message.kind !== 'terminal' &&
+        message.kind !== 'refresh-unconfirmed' &&
         message.kind !== 'password-reset' &&
         message.kind !== 'password-change' &&
         message.kind !== 'session-revoked' &&
@@ -434,8 +446,12 @@ export class SessionCoordinator {
         this.#end('terminal');
       return;
     }
+    if (message.kind === 'refresh-unconfirmed') {
+      this.#end('terminal', 'deadline-sent');
+      return;
+    }
     if (message.kind === 'logout' || message.kind === 'terminal') {
-      this.#end(message.kind, message.kind === 'terminal' ? message.refreshDeadline : undefined);
+      this.#end(message.kind);
       if (message.kind === 'logout') {
         this.#state = Object.freeze({ status: 'anonymous', signOutUnconfirmed: false });
         this.#notify();
@@ -519,6 +535,11 @@ export class SessionCoordinator {
       sequence: ++this.#sequence,
       ...body
     };
+    this.#post(message);
+    // Older tabs ignore the new kind. Current tabs already applied this same sequence.
+    if (message.kind === 'refresh-unconfirmed') this.#post({ ...message, kind: 'terminal' });
+  }
+  #post(message: SessionMessage): void {
     try {
       this.#channel?.postMessage(message);
     } catch {

@@ -34,6 +34,20 @@ describe('browser session messaging', () => {
     expect(browserSessionPlatform()).toEqual({ locks });
   });
 
+  it.each(['terminal', 'refresh-unconfirmed'])(
+    'accepts only the exact %s signal without additional data',
+    (kind) => {
+      const signal = {
+        version: 1,
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 1,
+        kind
+      };
+      expect(decodeSessionMessage(signal)).toEqual(signal);
+      expect(decodeSessionMessage({ ...signal, refreshDeadline: 'deadline-sent' })).toBeNull();
+    }
+  );
+
   it('sends only the targeted transient reset notice and closes the sender', () => {
     const postMessage = vi.fn();
     const close = vi.fn();

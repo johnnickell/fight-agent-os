@@ -61,8 +61,9 @@ export class SessionService {
       proof.value.proof,
       decodeSessionAccess
     );
-    if (!this.#current(generation)) return apiFailure('cancelled');
+    // Classify the sent request before checking whether this generation can adopt its reply.
     if (!attempt.withinDeadline()) return attempt.deadlineFailure();
+    if (!this.#current(generation)) return apiFailure('cancelled');
     if (result.ok) {
       if (!this.#tokens.accept(result.value.accessToken, startedAt, tokenGeneration))
         return apiFailure('cancelled');

@@ -172,9 +172,11 @@ describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => 
 
 function connectTabs(
   first: ReturnType<typeof dependencies>,
-  second: ReturnType<typeof dependencies>
+  second: ReturnType<typeof dependencies>,
+  now?: () => number
 ) {
   const channels: SessionChannel[] = [];
+  const messages: unknown[] = [];
   let locked = false;
   const locks: SessionLocks = {
     request: async (_name, _options, work) => {
@@ -192,6 +194,7 @@ function connectTabs(
       onmessage: null,
       close: () => {},
       postMessage: (data: unknown) => {
+        messages.push(data);
         for (const peer of channels) {
           if (peer !== channel)
             queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
@@ -204,15 +207,18 @@ function connectTabs(
       login: new LoginService(api, csrf, tokens),
       tokens,
       channel,
-      locks
+      locks,
+      ...(now ? { now } : {})
     });
   };
-  return [connect(first), connect(second)] as const;
+  const leader = connect(first);
+  const peer = connect(second);
+  return { leader, peer, messages };
 }
 
 describe('cross-tab refresh deadline', () => {
-  it.each(['unconfirmed', 'rejected'] as const)(
-    'requires re-login in both tabs after %s conflict recovery',
+  it.each(['timer first', 'overdue response first', 'confirmed rejection'] as const)(
+    'requires re-login in both tabs after conflict recovery: %s',
     async (outcome) => {
       vi.useFakeTimers();
       const recovery = deferred<Response>();
@@ -227,34 +233,77 @@ describe('cross-tab refresh deadline', () => {
         false
       );
       const post = vi.fn<ApiTransport>(() => recovery.promise).mockResolvedValueOnce(conflict);
-      if (outcome === 'rejected') post.mockResolvedValueOnce(rejection);
+      const peerProof = deferred<Response>();
       const first = dependencies(post);
       const peerPost = vi.fn<ApiTransport>(() => Promise.resolve(loginSuccess()));
-      const second = dependencies(peerPost);
-      const [leader, peer] = connectTabs(first, second);
+      const second = dependencies(peerPost, () => peerProof.promise);
+      let elapsed = 0;
+      const { leader, peer, messages } = connectTabs(
+        first,
+        second,
+        () => performance.now() + elapsed
+      );
+      const peerStates = [peer.getSnapshot()];
+      peer.subscribe(() => peerStates.push(peer.getSnapshot()));
+      const unconfirmed = outcome !== 'confirmed rejection';
       try {
         const pending = leader.restore();
         await vi.advanceTimersByTimeAsync(350);
         expect(post).toHaveBeenCalledTimes(2);
         expect(post.mock.calls[1]?.[1].signal).toBeUndefined();
-        if (outcome === 'unconfirmed') await vi.advanceTimersByTimeAsync(8_000);
-        await pending;
+        if (unconfirmed) {
+          // A genuine peer invalidate retires the service, but not the leader's recovery round.
+          const requests = () =>
+            messages.filter((m) => decodeSessionMessage(m)?.kind === 'request');
+          const requestCount = requests().length;
+          const peerLogin = peer.submit({}, false);
+          await vi.advanceTimersByTimeAsync(0);
+          expect(requests()).toHaveLength(requestCount + 1);
+          if (outcome === 'timer first') await vi.advanceTimersByTimeAsync(8_000);
+          else {
+            elapsed = 8_000;
+            recovery.resolve(loginSuccess());
+            await vi.advanceTimersByTimeAsync(0);
+          }
+          expect(await pending).toMatchObject({ ok: false, error: { kind: 'deadline-sent' } });
+          peerProof.resolve(proofResponse());
+          await peerLogin;
+        } else {
+          recovery.resolve(rejection);
+          await pending;
+        }
 
-        const state =
-          outcome === 'unconfirmed'
-            ? { status: 'terminal', refreshDeadline: 'deadline-sent' }
-            : { status: 'terminal' };
+        const state = unconfirmed
+          ? { status: 'terminal', refreshDeadline: 'deadline-sent' }
+          : { status: 'terminal' };
         expect(leader.getSnapshot()).toEqual(state);
         expect(peer.getSnapshot()).toEqual(state);
+        expect(peerStates.filter(({ status }) => status === 'terminal')).toEqual([state]);
+
+        // Older tabs accept terminal only with these four own keys, not an extended shape.
+        const decoded = messages.map(decodeSessionMessage);
+        const terminal = decoded.find((m) => m?.kind === 'terminal');
+        expect(terminal).toBeDefined();
+        expect(Object.keys(terminal ?? {}).sort()).toEqual([
+          'kind',
+          'sender',
+          'sequence',
+          'version'
+        ]);
+        expect(decoded.filter((m) => m?.kind === 'refresh-unconfirmed')).toEqual(
+          unconfirmed ? [{ ...terminal, kind: 'refresh-unconfirmed' }] : []
+        );
         expect(await peer.restore()).toMatchObject({ ok: false, error: { kind: 'cancelled' } });
         expect(peerPost).not.toHaveBeenCalled();
         recovery.resolve(loginSuccess());
         await vi.advanceTimersByTimeAsync(0);
+        expect(post).toHaveBeenCalledTimes(2);
         expect(first.tokens.getAccessToken()).toBeNull();
         expect(second.tokens.getAccessToken()).toBeNull();
         expect(leader.getSnapshot()).toEqual(state);
         expect(peer.getSnapshot()).toEqual(state);
       } finally {
+        peerProof.resolve(proofResponse());
         recovery.resolve(loginSuccess());
         leader.dispose();
         peer.dispose();
@@ -273,7 +322,7 @@ describe('cross-tab refresh deadline', () => {
     const peerPost = vi.fn<ApiTransport>(() => Promise.resolve(loginSuccess()));
     const first = dependencies(post);
     const second = dependencies(peerPost, () => peerProof.promise);
-    const [leader, peer] = connectTabs(first, second);
+    const { leader, peer } = connectTabs(first, second);
     try {
       const pending = leader.restore();
       await vi.advanceTimersByTimeAsync(8_100);
