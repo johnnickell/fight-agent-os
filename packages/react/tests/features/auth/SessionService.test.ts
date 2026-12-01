@@ -14,7 +14,12 @@ import type { ApiTransport } from '@fight/react/account';
 import type { SessionChannel } from '@fight/react/account';
 import type { SessionLocks } from '@fight/react/account';
 
-function dependencies(post: ApiTransport) {
+function proofResponse() {
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  return jsonResponse({ proof: `${expires}.${'c'.repeat(64)}`, expires_at: expires });
+}
+
+function dependencies(post: ApiTransport, proof = () => Promise.resolve(proofResponse())) {
   const tokens = new MemoryAccessToken();
   const csrfCalls: string[] = [];
   const api = new ApiClient(
@@ -24,10 +29,7 @@ function dependencies(post: ApiTransport) {
       fetch: (url, init) => {
         if (url.endsWith('/auth/csrf')) {
           csrfCalls.push(url);
-          const expires = Math.floor(Date.now() / 1000) + 900;
-          return Promise.resolve(
-            jsonResponse({ proof: `${expires}.${'c'.repeat(64)}`, expires_at: expires })
-          );
+          return proof();
         }
         return post(url, init);
       }
@@ -36,6 +38,78 @@ function dependencies(post: ApiTransport) {
   const csrf = new CsrfProofService(api);
   return { service: new SessionService(api, csrf, tokens), tokens, csrf, csrfCalls, api };
 }
+
+describe.each(['login', 'refresh'] as const)('%s browser deadline', (action) => {
+  it.each([
+    'waiting for proof',
+    'past deadline before timer callback',
+    'already sent',
+    'timely'
+  ] as const)('handles an auth attempt that is %s', async (timing) => {
+    vi.useFakeTimers();
+    const proof = deferred<Response>();
+    const response = deferred<Response>();
+    const post = vi.fn<ApiTransport>(() => response.promise);
+    const { service, tokens, csrf, api, csrfCalls } = dependencies(post, () => proof.promise);
+    const lockReleased = vi.fn();
+    const locks: SessionLocks = {
+      request: async (_name, _options, work) => {
+        await work();
+        lockReleased();
+      }
+    };
+    let now = 0;
+    const coordinator = new SessionCoordinator({
+      session: service,
+      login: new LoginService(api, csrf, tokens),
+      tokens,
+      locks,
+      now: () => now
+    });
+    try {
+      const pending = action === 'login' ? coordinator.submit({}, false) : coordinator.restore();
+      expect(csrfCalls).toEqual(['/api/v1/auth/csrf']);
+      if (timing === 'past deadline before timer callback') {
+        now = 8_000;
+        proof.resolve(proofResponse());
+        response.resolve(loginSuccess());
+        // Flush proof processing without firing the coordinator's timeout callback.
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).not.toHaveBeenCalled();
+      } else if (timing !== 'waiting for proof') {
+        proof.resolve(proofResponse());
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).toHaveBeenCalledExactlyOnceWith(
+          `/api/v1/auth/${action}`,
+          expect.objectContaining({ method: 'POST' })
+        );
+        expect(post.mock.calls[0]?.[1].signal).toBeUndefined();
+      }
+
+      if (timing === 'timely') {
+        response.resolve(loginSuccess());
+        expect(await pending).toMatchObject({ ok: true });
+        expect(tokens.getAccessToken()).toBe('header.payload.signature');
+        expect(coordinator.getSnapshot().status).toBe('authenticated');
+      } else {
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect(await pending).toMatchObject({ ok: false, error: { kind: 'network' } });
+        if (action === 'refresh') expect(lockReleased).toHaveBeenCalledOnce();
+        proof.resolve(proofResponse());
+        response.resolve(loginSuccess());
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).toHaveBeenCalledTimes(timing === 'already sent' ? 1 : 0);
+        expect(tokens.getAccessToken()).toBeNull();
+        expect(coordinator.getSnapshot().status).toBe(
+          action === 'login' ? 'anonymous' : 'network-degraded'
+        );
+      }
+    } finally {
+      coordinator.dispose();
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('single-tab cookie-only refresh and logout', () => {
   it('rejects a successful refresh whose memory credential generation has been retired', async () => {

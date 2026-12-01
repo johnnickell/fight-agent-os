@@ -23,23 +23,28 @@ export class SessionService {
     this.#tokens = tokens;
   }
 
-  refresh(): Promise<ApiResult<true>> {
+  refresh(withinDeadline?: () => boolean): Promise<ApiResult<true>> {
     if (!this.#active || (this.#logout && this.#current(this.#logout.generation)))
       return Promise.resolve(apiFailure('cancelled'));
     if (this.#refresh && this.#current(this.#refresh.generation)) return this.#refresh.pending;
     this.#tokens.clear();
     const generation = ++this.#generation;
     const tokenGeneration = this.#tokens.generation;
-    const pending = this.#rotate(generation, tokenGeneration).finally(() => {
+    const pending = this.#rotate(generation, tokenGeneration, withinDeadline).finally(() => {
       if (this.#refresh?.pending === pending) this.#refresh = null;
     });
     this.#refresh = { generation, pending };
     return pending;
   }
 
-  async #rotate(generation: number, tokenGeneration: number): Promise<ApiResult<true>> {
+  async #rotate(
+    generation: number,
+    tokenGeneration: number,
+    withinDeadline?: () => boolean
+  ): Promise<ApiResult<true>> {
     const proof = await this.#proof();
     if (!this.#current(generation)) return apiFailure('cancelled');
+    if (withinDeadline && !withinDeadline()) return apiFailure('network');
     if (!proof.ok) return proof;
     const startedAt = performance.now();
     const result = await this.#api.post(
@@ -49,6 +54,7 @@ export class SessionService {
       decodeSessionAccess
     );
     if (!this.#current(generation)) return apiFailure('cancelled');
+    if (withinDeadline && !withinDeadline()) return apiFailure('network');
     if (result.ok) {
       if (!this.#tokens.accept(result.value.accessToken, startedAt, tokenGeneration))
         return apiFailure('cancelled');

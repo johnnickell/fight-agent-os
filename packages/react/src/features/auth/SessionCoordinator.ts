@@ -212,7 +212,10 @@ export class SessionCoordinator {
 
   async #rotate(round: Round): Promise<ApiResult<true>> {
     this.#send({ kind: 'invalidate' });
-    let result = await this.#bounded(this.#session.refresh(), 8_000, round.abort.signal);
+    let result = await this.#boundedAuth(
+      (withinDeadline) => this.#session.refresh(withinDeadline),
+      round.abort.signal
+    );
     if (!this.#current(round)) return apiFailure('cancelled');
     if (!result.ok && result.error.kind === 'conflict') {
       this.#publish('conflict');
@@ -221,7 +224,10 @@ export class SessionCoordinator {
       if (this.#tokens.getAccessToken()) return success();
       if (!this.#current(round)) return apiFailure('cancelled');
       // Exactly one package-conflict recovery, using only the browser's current HttpOnly cookie.
-      result = await this.#bounded(this.#session.refresh(), 8_000, round.abort.signal);
+      result = await this.#boundedAuth(
+        (withinDeadline) => this.#session.refresh(withinDeadline),
+        round.abort.signal
+      );
       if (!result.ok && this.#current(round)) this.terminal();
     }
     return result;
@@ -238,8 +244,9 @@ export class SessionCoordinator {
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
     this.#send({ kind: 'invalidate' });
-    const abort = new AbortController();
-    const result = await this.#bounded(this.#login.submit(values, remember), 8_000, abort.signal);
+    const result = await this.#boundedAuth((withinDeadline) =>
+      this.#login.submit(values, remember, withinDeadline)
+    );
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     if (result.ok && this.#tokens.getAccessToken()) {
       this.#barrier = false;
@@ -549,10 +556,25 @@ export class SessionCoordinator {
   #pause(ms: number, signal: AbortSignal): Promise<void> {
     return this.#bounded(new Promise<ApiResult<true>>(() => {}), ms, signal).then(() => {});
   }
+  async #boundedAuth(
+    work: (withinDeadline: () => boolean) => Promise<ApiResult<true>>,
+    signal?: AbortSignal
+  ): Promise<ApiResult<true>> {
+    const ms = 8_000;
+    const deadline = this.#now() + ms;
+    let waiting = true;
+    // A resumed tab can run a proof/body continuation before an overdue timeout callback.
+    const withinDeadline = () => waiting && !signal?.aborted && this.#now() < deadline;
+    try {
+      return await this.#bounded(work(withinDeadline), ms, signal);
+    } finally {
+      waiting = false;
+    }
+  }
   #bounded(
     promise: Promise<ApiResult<true>>,
     ms: number,
-    signal: AbortSignal
+    signal?: AbortSignal
   ): Promise<ApiResult<true>> {
     return new Promise((resolve) => {
       let settled = false;
@@ -560,13 +582,13 @@ export class SessionCoordinator {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        signal.removeEventListener('abort', abort);
+        signal?.removeEventListener('abort', abort);
         resolve(result);
       };
       const abort = () => finish(apiFailure('cancelled'));
       const timer = setTimeout(() => finish(apiFailure('network')), ms);
-      signal.addEventListener('abort', abort, { once: true });
-      if (signal.aborted) abort();
+      signal?.addEventListener('abort', abort, { once: true });
+      if (signal?.aborted) abort();
       void promise.then(finish, () => finish(apiFailure('network')));
     });
   }
