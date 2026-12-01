@@ -1,26 +1,37 @@
-name: PHP pass qualification
+name: PHP
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
     branches: [develop, main]
-    paths:
-      - '.github/actions/native-php/action.yml'
-      - '.github/workflows/php-pass.yml'
-      - 'bin/php-pass'
-      - 'scripts/php_pass.php'
-      - 'scripts/PhpPass.php'
-      - 'scripts/VerificationWorkspace.php'
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   php-pass:
+    name: PHP pass
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/verification-scope
+        id: scope
+        with:
+          pass: php
       - uses: ./.github/actions/native-php
+        if: steps.scope.outputs.selected == 'true'
       - name: Run the standalone PHP pass
+        if: steps.scope.outputs.selected == 'true'
         run: php scripts/php_pass.php
+      - uses: ./.github/actions/native-php-cleanup
+        if: always() && steps.scope.outputs.selected == 'true'
       - name: Retain backend reports
-        if: always()
+        if: always() && steps.scope.outputs.selected == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: php-pass-backend

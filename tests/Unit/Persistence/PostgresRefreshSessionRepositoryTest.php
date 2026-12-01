@@ -189,7 +189,7 @@ final class PostgresRefreshSessionRepositoryTest extends TestCase
         $current = RefreshCredential::fromString(str_repeat('cd', 32));
         $id = RefreshSessionId::fromString($row['id']);
         $connection = $this->connection(false);
-        $connection->expects(self::exactly($exists ? ($mode === 'historical' ? 3 : 2) : 1))->method('executeQuery')
+        $connection->expects(self::once())->method('executeQuery')
             ->willReturnCallback(function (
                 string $sql,
                 array $parameters
@@ -201,20 +201,13 @@ final class PostgresRefreshSessionRepositoryTest extends TestCase
                 $current
             ): Result {
                 $result = $this->createStub(Result::class);
-                if (str_starts_with($sql, 'SELECT refresh_session_id ')) {
-                    self::assertSame('historical', $mode);
-                    self::assertSame(['digest' => $old->digest()], $parameters);
-                    $result->method('fetchOne')->willReturn($exists ? $row['id'] : false);
-                } elseif (str_contains($sql, 'ORDER BY sequence')) {
-                    self::assertSame(['session_id' => $row['id']], $parameters);
-                    $result->method('fetchFirstColumn')->willReturn([$old->digest()]);
-                } else {
-                    self::assertSame(
-                        $mode === 'current' ? ['digest' => $current->digest()] : ['id' => $row['id']],
-                        $parameters
-                    );
-                    $result->method('fetchAssociative')->willReturn($exists ? $row : false);
-                }
+                self::assertSame($mode === 'historical', str_contains($sql, 'SELECT refresh_session_id'));
+                self::assertSame(match ($mode) {
+                    'historical' => ['digest' => $old->digest()],
+                    'current' => ['digest' => $current->digest()],
+                    default => ['id' => $row['id']]
+                }, $parameters);
+                $result->method('fetchAssociative')->willReturn($exists ? $row : false);
 
                 return $result;
             });
@@ -265,17 +258,9 @@ final class PostgresRefreshSessionRepositoryTest extends TestCase
         $owner = UserId::fromString($row['user_id']);
         $at = new DateTimeImmutable('2026-10-21T12:06:00.123456Z');
         $connection = $this->connection(false);
-        $connection->expects(self::exactly($paginated ? 3 : 2))->method('executeQuery')
+        $connection->expects(self::exactly($paginated ? 2 : 1))->method('executeQuery')
             ->willReturnCallback(function (string $sql, array $parameters) use ($row, $paginated): Result {
                 $result = $this->createStub(Result::class);
-                if (str_contains($sql, 'refresh_session_used_credentials')) {
-                    self::assertSame(['session_id' => $row['id']], $parameters);
-                    $result->method('fetchFirstColumn')->willReturn([RefreshCredential::fromString(
-                        str_repeat('ab', 32)
-                    )->digest()]);
-
-                    return $result;
-                }
                 self::assertStringContainsString('revoked = FALSE', $sql);
                 self::assertStringContainsString('idle_expires_at > :active_at', $sql);
                 self::assertStringContainsString('absolute_expires_at > :active_at', $sql);
@@ -330,18 +315,22 @@ final class PostgresRefreshSessionRepositoryTest extends TestCase
     private function storedRow(): array
     {
         return [
-            'id'                     => RefreshSessionId::generate()->toString(),
-            'user_id'                => UserId::generate()->toString(),
-            'credential_digest'      => RefreshCredential::fromString(str_repeat('cd', 32))->digest(),
-            'created_at'             => '2026-10-21 12:00:00.123456+00:00',
-            'last_activity_at'       => '2026-10-21 12:05:00.123456+00:00',
-            'rotated_at'             => '2026-10-21 12:05:00.123456+00:00',
-            'idle_expires_at'        => '2026-10-21 13:00:00.123456+00:00',
-            'absolute_expires_at'    => '2026-10-22 12:00:00.123456+00:00',
-            'authentication_version' => '3',
-            'remembered'             => 't',
-            'revision'               => '1',
-            'revoked'                => 'f'
+            'id'                      => RefreshSessionId::generate()->toString(),
+            'user_id'                 => UserId::generate()->toString(),
+            'credential_digest'       => RefreshCredential::fromString(str_repeat('cd', 32))->digest(),
+            'created_at'              => '2026-10-21 12:00:00.123456+00:00',
+            'last_activity_at'        => '2026-10-21 12:05:00.123456+00:00',
+            'rotated_at'              => '2026-10-21 12:05:00.123456+00:00',
+            'idle_expires_at'         => '2026-10-21 13:00:00.123456+00:00',
+            'absolute_expires_at'     => '2026-10-22 12:00:00.123456+00:00',
+            'authentication_version'  => '3',
+            'remembered'              => 't',
+            'revision'                => '1',
+            'revoked'                 => 'f',
+            'used_credential_digests' => json_encode(
+                [RefreshCredential::fromString(str_repeat('ab', 32))->digest()],
+                JSON_THROW_ON_ERROR
+            )
         ];
     }
 
