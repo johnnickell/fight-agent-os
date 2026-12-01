@@ -347,6 +347,45 @@ describe('InvitationService', () => {
     expect(detached).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(4);
   });
+  it('keeps the shared write guard after its deadline until the original transport settles', async () => {
+    vi.useFakeTimers();
+    const target = invitationTarget();
+    const pending = deferred<Response>();
+    const settled = deferred<void>();
+    const fetch = vi.fn((_url: string, init: RequestInit) =>
+      init.method === 'PATCH'
+        ? pending.promise
+        : Promise.resolve(invitationResponse(init.method === 'GET' ? target : null))
+    );
+    const { service } = await setup(fetch);
+    const first = service.change(target.user_id, 'correct', 'new@example.test');
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(await first).toMatchObject({
+      ok: false,
+      error: { kind: 'network' }
+    });
+    expect((await service.load(target.user_id)).ok).toBe(true);
+    expect(await service.change(target.user_id, 'resend')).toMatchObject({
+      ok: false,
+      error: { kind: 'conflict' }
+    });
+    expect(await service.change(crypto.randomUUID(), 'resend')).toMatchObject({
+      ok: false,
+      error: { kind: 'conflict' }
+    });
+    expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual(['PATCH', 'GET', 'GET']);
+    service.subscribe(target.user_id, () => settled.resolve(undefined));
+    pending.resolve(invitationResponse(null, 500));
+    await settled.promise;
+    expect((await service.change(target.user_id, 'resend')).ok).toBe(true);
+    expect(fetch.mock.calls.map(([, init]) => init.method)).toEqual([
+      'PATCH',
+      'GET',
+      'GET',
+      'POST'
+    ]);
+  });
+
   it('suppresses late reads after logout and abort, and bounds unanswered mutations without replay', async () => {
     vi.useFakeTimers();
     const target = invitationTarget();
