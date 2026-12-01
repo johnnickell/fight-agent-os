@@ -33,7 +33,8 @@ const caches: AuthorityCache[] = [];
 async function mount(
   target = invitationTarget(),
   permissions = ['READ_USERS', 'MANAGE_USER_INVITATIONS'],
-  fetch?: (url: string, init: RequestInit) => Promise<Response>
+  fetch?: (url: string, init: RequestInit) => Promise<Response>,
+  authorityRejected?: () => void
 ) {
   const transport = vi.fn(
     fetch ??
@@ -44,7 +45,9 @@ async function mount(
   const detailTransport = fetch ?? (() => Promise.resolve(invitationResponse(target)));
   const d = invitationDependencies(
     (url, init) => (url.includes('/users/') ? detailTransport(url, init) : transport(url, init)),
-    permissions
+    permissions,
+    undefined,
+    authorityRejected
   );
   caches.push(d.cache);
   await d.cache.load();
@@ -415,6 +418,69 @@ describe('Pending invitation', () => {
       expect(writes()).toHaveLength(1);
     }
   );
+  it('refreshes after a late mutation refusal once read authority is reverified', async () => {
+    vi.useFakeTimers();
+    const original = invitationTarget();
+    const fresh = { ...original, email: 'authoritative@example.test' };
+    const mutation = deferred<Response>();
+    const permissions = ['READ_USERS', 'MANAGE_USER_INVITATIONS'];
+    let settled = false;
+    const verify = vi.fn(() => {
+      void d.cache.signal('authority-changed');
+    });
+    const d = await mount(
+      original,
+      permissions,
+      (_url, init) =>
+        init.method === 'GET'
+          ? Promise.resolve(invitationResponse(settled ? fresh : original))
+          : mutation.promise,
+      verify
+    );
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Resend invitation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm resend' }));
+    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    expect(screen.getByText(/still unresolved/)).toBeVisible();
+    expect(screen.getByText(original.email)).toBeVisible();
+
+    await act(async () => {
+      permissions.pop();
+      settled = true;
+      mutation.resolve(invitationResponse(null, 403));
+      await mutation.promise;
+    });
+    expect(verify).toHaveBeenCalledOnce();
+    expect(screen.queryByText(original.email)).not.toBeInTheDocument();
+    expect(d.transport.mock.calls.map(([, init]) => init.method)).toEqual([
+      'GET',
+      'POST',
+      'GET',
+      'GET'
+    ]);
+    expect(screen.getByText(fresh.email)).toBeVisible();
+    expect(screen.getByText('Read-only invitation')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Resend invitation' })).not.toBeInTheDocument();
+  });
+
+  it('rejects a confirmation from a view retired before the dialog redraws', async () => {
+    const d = await mount();
+    await screen.findByText(d.target.email);
+    fireEvent.click(screen.getByRole('button', { name: 'Resend invitation' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm resend' });
+    const change = vi.spyOn(d.service, 'change');
+
+    act(() => {
+      d.service.invalidate(d.target.user_id);
+      expect(confirm).toBeEnabled();
+      fireEvent.click(confirm);
+    });
+
+    expect(change).not.toHaveBeenCalled();
+    expect(d.transport.mock.calls.map(([, init]) => init.method)).toEqual(['GET']);
+    expect(screen.getByText('Invitation status needs reloading')).toBeVisible();
+  });
+
   it.each([true, false])(
     'refreshes a remounted page after late correction using current authority (manage: %s)',
     async (canManage) => {

@@ -232,17 +232,18 @@ export class InvitationService {
         invalidateOutcome(late);
         if (late) notifyUnresolved(false);
         if (!scope.isCurrent()) return apiFailure('cancelled');
-        this.#denial(result);
+        this.#denial(result, late);
         return result.ok ? result : apiFailure(result.error.kind, result.error.correlationId);
       });
     return Promise.race([settlement, deadline]);
   }
-  #denial(result: ApiResult<unknown>): void {
+  #denial(result: ApiResult<unknown>, lateMutation = false): void {
     if (!result.ok && result.error.kind === 'authentication') {
       this.#blocked = true;
       this.#lifecycle.accessRejected();
     } else if (!result.ok && result.error.kind === 'authorization') {
-      this.#blocked = true;
+      // A late write refusal requires authority verification, but says nothing about read admission.
+      if (!lateMutation) this.#blocked = true;
       this.#lifecycle.authorityRejected();
     }
   }
