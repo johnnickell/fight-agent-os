@@ -1,8 +1,8 @@
 # Canonical application gate
 
 For local TASK work, run [selected verification](#run-the-local-verification-passes) after focused iteration.
-Use `./bin/verify --full` when the task requires all passes. `./bin/build` remains available for the existing
-monolithic build and its consumers, including the existing hosted gate. Do not run both merely to repeat checks.
+Use `./bin/verify --full` when the task requires all passes. `./bin/build` remains available for the full
+local application build and its consumers. Do not run both merely to repeat checks.
 A pass is not independent technical review, behavioral QA, merge, release or deployment approval.
 
 ## Select affected verification passes
@@ -39,7 +39,7 @@ Invalid invocation exits 2. A valid selection exits 0; this only means a decisio
 any check passed. Missing or ambiguous history, an untrustworthy path list, or an unknown path yields a
 non-null `fallback` reason and selects all passes, including smoke. A consumer must not treat a command or
 JSON parsing failure as permission to skip. The selector runs no checks and writes no receipts.
-The hosted pilot uses it before preparing pass tools.
+The hosted workflows use it before preparing pass tools.
 
 ## Run the local verification passes
 
@@ -119,22 +119,28 @@ contracts change. The pass checks source stability and writes the usual backend 
 `.runs/build/reports/backend/`. It does not issue a full-build receipt. Replacing backend evidence can cause
 the next full build to miss its cache.
 
-The **PHP** pilot workflow runs `php scripts/php_pass.php` when selected. It uses native PHP and
-PostgreSQL with no container or client setup. The legacy **Build** workflow continues to run the full gate.
+The hosted **PHP pass** runs `php scripts/php_pass.php` when selected. It uses native PHP and
+PostgreSQL with no container or client setup.
 
 ## Standalone client verification
 
 Run `./bin/client setup` and `./bin/client storybook-setup` explicitly, then `./bin/client check`.
 No application services, PostgreSQL, or backend setup are needed. On a native GitHub runner, the
 [`native-client` action](../../.github/actions/native-client/action.yml) owns the same locked tool preparation,
-and the **Frontend** pilot invokes `npm run check` from `client/` when selected. In that workflow the
+and the hosted **Frontend pass** invokes `npm run check` from `client/` when selected. In that workflow the
 single smoke step consumes `var/client/check/production/` only when the selector also selects smoke.
 This directory is separate from the local application's assets in `var/client/build/`.
 
-## Hosted verification pilot
+## Required hosted checks
 
-Four jobs report independently: **PHP pass**, **Frontend pass**, **Pi Harness pass**, and **Planning pass**.
-Each checks out GitHub's event commit with full history. A pull request must supply valid base and source SHAs,
+GitHub requires these four GitHub Actions checks for merges into both `develop` and `main`:
+[**PHP pass**](../../.github/workflows/php-pass.yml), [**Frontend pass**](../../.github/workflows/client-checks.yml),
+[**Pi Harness pass**](../../.github/workflows/harness-pass.yml), and [**Planning pass**](../../.github/workflows/planning-pass.yml).
+An affected job must pass its checks. An unaffected job reports `not affected` and completes successfully,
+without running the pass. A failed or missing required check blocks merge. The name and reporting app must
+match the requirement; a result on a different commit does not prove the candidate passed.
+
+Each job checks out GitHub's event commit with full history. A pull request must supply valid base and source SHAs,
 and the checkout must be the event commit with exactly two parents. The second parent must equal the event source.
 The first parent must equal or descend from the event base. In both cases, the job uses two read-only GitHub
 lookups: the open pull request must confirm the exact event merge, target repository and branch, and source
@@ -153,12 +159,11 @@ after a base change, that run fails; a separate run on the new merge is needed t
 Other PR edits also request checks.
 There is no path filter, including for drafts and PRs into temporary qualification bases.
 
-**Frontend** owns the only smoke invocation among the four pilot workflows, even if both sides changed.
-Only that step's prerequisites add the native PHP/FPM, PostgreSQL, Nginx, and Mailpit suppliers to the
-Frontend job. The existing **Build / build** check is untouched as a gate: it still runs independently,
-including its own smoke, while the pilot collects evidence. The four pilot checks are not merge requirements.
-See [TASK-00620](../../planning/tasks/00620-TASK.md) for evidence and [TASK-00621](../../planning/tasks/00621-TASK.md)
-for cutover.
+**Frontend pass** owns the only hosted smoke invocation, even when both PHP and frontend inputs change.
+Only the smoke prerequisites add native PHP/FPM, PostgreSQL, Nginx, and Mailpit to that job. The old hosted
+**Build / build** may still appear as a non-required job until retirement reaches the branch. See
+[TASK-00620](../../planning/tasks/00620-TASK.md) for pilot evidence and
+[TASK-00621](../../planning/tasks/00621-TASK.md) for the cutover and its verification status.
 
 ## Automatic build reuse
 
@@ -344,8 +349,8 @@ execution still mounts source, locks and dependencies read-only. Host-side edits
 ## One PHP-owned phase graph
 
 The local host wrapper checks that `web` is running and admits storage, then delegates
-with `docker compose exec -T web php scripts/build.php`. Hosted CI invokes `php scripts/build.php` directly
-on the runner after explicit native setup. Both entries use the same PHP-owned phases, in order:
+with `docker compose exec -T web php scripts/build.php`. This full application build runs the following
+PHP-owned phases in order:
 
 1. Authoritative `php -n scripts/planning_portfolio.php` in the build's own PHP runtime, without `--write`,
    before application cache lookup on every invocation. The standalone host wrapper runs the same check
@@ -370,7 +375,7 @@ on the runner after explicit native setup. Both entries use the same PHP-owned p
 Each mandatory command executes once. Steps 6–8 are one shared `npm run check` pass; step 9 reads that
 pass's inspected bundle and manifest without invoking the build again.
 For Pi changes, run the separate [Harness and subagent engine checks](../../harness/pi/README.md#verification-and-packaging).
-The application gate and its hosted setup do not run or provision those suites.
+The full local application build does not run or provision those suites; `./bin/verify --full` includes them.
 The complete frontend policy/exclusions remain in [client guidance](../../client/README.md#focused-frontend-quality-gate).
 No percentage-only frontend threshold is invented. Backend coverage requires all owned unit-testable lines
 (including Adapter behavior) to be covered by Unit tests. The other suites have no coverage quotas.
@@ -438,22 +443,13 @@ Sass/Bootstrap deprecations and browser-only Storybook warnings are not silently
 Report them with counts, actual coverage gaps and unavailable verification. Hosted evidence is optional unless
 an accepted requirement makes it mandatory; a local container pass is not native hosted proof.
 
-## Runner-native CI
+## Runner-native CI setup
 
-The [hosted workflow](../../.github/workflows/build.yml) installs PHP 8.5, its extensions and Xdebug, and
-Composer 2. Setup installs the locked PHP and client dependencies and exports private OpenAPI and validation
-metadata. The [client setup action](../../.github/actions/native-client/action.yml) selects Node and npm from
-`client/package.json`, records the installation with `node scripts/dependencies.mjs record`, and uses Playwright
-to provision Chromium in a job-private browser path and install its Ubuntu dependencies. The gate validates
-the install receipt and runs `npm run check` to build and inspect the production assets in
-`var/client/check/production/`. Browser smoke uses those assets without building them again. Setup does not
-build live client assets, and the gate does not install dependencies or export the contract metadata.
-
-Ubuntu 24.04's native PostgreSQL service supplies a dedicated non-superuser `agent_os_test` role/database over
-allowlisted loopback TCP. Only the guarded backend phase resets/migrates/cleans that test schema. Product tests
-own their ephemeral application keys in `tests/bootstrap.php`; CI creates no `.env` or developer stack. Explicit browser setup prepares native FPM and pinned Nginx/Mailpit
-containers with a disposable localhost TLS CA/leaf; application fixture keys exist only in each smoke invocation. The sole gate step is **`php scripts/build.php`**, not a
-second phase graph or PHPUnit-only substitute. Artifact retention remains an explicit JSON/log/report allowlist,
-excluding private tool HOME, application configuration and credentials. The hosted VM owns disposal of its native
-prerequisites. Local developer Docker wrappers and TLS enrollment remain unchanged; the separately explicit
-browser fixture preparation/retirement above is required before/after uncached local acceptance.
+The [PHP setup action](../../.github/actions/native-php/action.yml) prepares PHP 8.5, Xdebug, locked Composer
+dependencies and private OpenAPI and validation exports. Its native PostgreSQL fixture uses a non-superuser
+role and guarded test database on loopback. CI does not create a developer stack. The
+[client setup action](../../.github/actions/native-client/action.yml) selects Node and npm from `client/package.json`,
+records the locked installation, and provisions Playwright's Chromium and Ubuntu dependencies. Browser smoke
+uses the production assets inspected by the same Frontend job; it does not build them again. The
+[browser smoke runbook](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) explains the native suppliers,
+disposable TLS and fixture cleanup.
