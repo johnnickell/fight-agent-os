@@ -23,10 +23,10 @@ with Diagram(
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10", "penwidth": "2"},
 ):
     with Cluster("Shared React browser", graph_attr={"bgcolor": "#eef4fa"}):
-        panel = Node("RolePermissions\nVerified membership: stage eligible removals\nComplete catalog also needed for additions", nodeid="panel")
-        service = Node("RolesPage + CustomRoleService\nCheck current scope before every write", nodeid="service")
-        stop = Node("Stop on lost authority, denial or uncertainty\nReport confirmed and unattempted changes if still current", nodeid="stop")
-        reread = Node("RolesPage + CatalogService\nRefresh authority then read membership if still allowed", nodeid="reread")
+        panel = Node("RolePermissions\nVerified membership for removals\nVerified catalog pages load on request for additions", nodeid="panel")
+        service = Node("RolesPage + CustomRoleService\nCheck mounted visit, query and authority before every write", nodeid="service")
+        stop = Node("Stop on retired visit, lost authority, denial or uncertainty\nDo not roll back or replay a dispatched write", nodeid="stop")
+        reread = Node("RolesPage + CatalogService\nRefresh authority; report and reread in the current visit if allowed", nodeid="reread")
 
     with Cluster("Agent OS server", graph_attr={"bgcolor": "#eff8ee"}):
         action = Node("API gate + grant/revoke Action\nAuthorize each request and dispatch the existing command", nodeid="action")
@@ -35,4 +35,4 @@ with Diagram(
     service >> step("2  One PUT or DELETE, confirm: true") >> action
     action >> step("3  Confirmed null result permits next check", constraint="false") >> service
     service >> step("4  End after last write or stop early") >> stop
-    stop >> step("5  Reread after attempted writes; never replay") >> reread
+    stop >> step("5  Reconcile after attempted writes") >> reread

@@ -91,11 +91,9 @@ access permits. A confirmation means the request succeeded, not that a new audit
 
 ![Staged Apply, per-write admission, stop and membership reread](authority-catalogs/role-permission-apply.png)
 
-The image and its [editable Python](authority-catalogs/role-permission-apply.py) show the earlier staged Apply
-flow at `b3e97a8fac09db52aa1806b51827c18895104004`. They predate on-demand catalog reads and the visit guard.
-The updated image has not been rendered. See also the [historical single-write view](authority-catalogs/README.md).
-
-The current source trace below is for `00d0487a1cf079929cc654629467298e8adb72af`.
+The image, its [editable Python](authority-catalogs/role-permission-apply.py), and the trace below show the
+existing staged Apply flow at `00d0487a1cf079929cc654629467298e8adb72af`, including on-demand catalog reads
+and the visit check before each write. See also the [historical single-write view](authority-catalogs/README.md).
 
 | Step | Source and meaning |
 |---|---|
