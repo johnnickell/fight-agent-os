@@ -722,6 +722,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | done | — | [PR #350](https://github.com/johnnickell/fight-agent-os/pull/350) |
 | — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | done | — | [PR #356](https://github.com/johnnickell/fight-agent-os/pull/356) |
 | — | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | — (standalone chore) | done | — | [PR #345](https://github.com/johnnickell/fight-agent-os/pull/345) |
-| — | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | — (standalone bug) | done | — | — |
+| — | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | — (standalone bug) | done | — | [PR #360](https://github.com/johnnickell/fight-agent-os/pull/360) |
 | — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-agent-os/pull/359) |
 <!-- /planning:board -->
