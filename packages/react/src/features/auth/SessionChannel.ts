@@ -68,12 +68,11 @@ export function decodeSessionMessage(value: unknown): SessionMessage | null {
     /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(message.userId)
   )
     return message as SessionMessage;
-  if (message.kind === 'terminal')
-    return hasExactKeys(message, common) ||
-      (message.refreshDeadline === 'deadline-sent' &&
-        hasExactKeys(message, [...common, 'refreshDeadline']))
-      ? (message as SessionMessage)
-      : null;
+  if (message.kind === 'terminal') {
+    const keys =
+      message.refreshDeadline === 'deadline-sent' ? [...common, 'refreshDeadline'] : common;
+    return hasExactKeys(message, keys) ? (message as SessionMessage) : null;
+  }
   if (
     (message.kind === 'invalidate' ||
       message.kind === 'authority-changed' ||
