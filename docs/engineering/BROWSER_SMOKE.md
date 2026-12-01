@@ -37,10 +37,11 @@ The job records each guarded PostgreSQL resource after creating it. It drops onl
 even after partial setup or a failed listener check. No containers may be running. This is not a claim
 about workstation shared ingress or default trust.
 
-On that prepared runner, use `php scripts/browser_smoke_setup.php native php scripts/browser_smoke.php all`
-for a focused run against existing checked assets. `php scripts/browser_smoke_setup.php native php scripts/build.php`
-keeps the existing full gate, which runs smoke once after the client checks. These are alternative invocations,
-not two smoke steps in the same gate. Native setup requires `nginx`, `mailpit`, `php-fpm8.5`, OpenSSL and NSS;
+The hosted [Frontend pass](../../.github/workflows/client-checks.yml) runs
+`php scripts/browser_smoke_setup.php native php scripts/browser_smoke.php all` against its checked assets.
+For a manual full application build in a prepared native environment,
+`php scripts/browser_smoke_setup.php native php scripts/build.php` runs smoke once after the client checks.
+These are alternatives, not two hosted smoke steps. Native setup requires `nginx`, `mailpit`, `php-fpm8.5`, OpenSSL and NSS;
 set `FIGHT_BROWSER_SMOKE_MIME_TYPES` to the absolute path from the pinned Nginx package when needed.
 
 The phase holds the backend coverage database lock, verifies the configured AND connected guarded test

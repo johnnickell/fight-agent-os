@@ -58,15 +58,16 @@ final class RefreshSessionRecords
      *
      * @phpstan-param array<string, mixed> $row
      */
-    public static function hydrate(Connection $connection, array $row): RefreshSession
+    public static function hydrate(array $row): RefreshSession
     {
-        $id = (string) $row['id'];
+        /** @var list<string> $usedDigests */
+        $usedDigests = json_decode((string) $row['used_credential_digests'], true, flags: JSON_THROW_ON_ERROR);
 
         return PersistedRefreshSession::reconstitute(
-            RefreshSessionId::fromString($id),
+            RefreshSessionId::fromString((string) $row['id']),
             UserId::fromString((string) $row['user_id']),
             (string) $row['credential_digest'],
-            self::usedDigests($connection, $id),
+            $usedDigests,
             new DateTimeImmutable((string) $row['created_at']),
             new DateTimeImmutable((string) $row['last_activity_at']),
             $row['rotated_at'] === null ? null : new DateTimeImmutable((string) $row['rotated_at']),
@@ -97,24 +98,6 @@ SQL,
             'sequence'           => $sequence,
             'credential_digest'  => $digest
         ]);
-    }
-
-    /**
-     * Returns the ordered historical credential digests for a session
-     *
-     * @phpstan-return list<string>
-     */
-    public static function usedDigests(Connection $connection, string $sessionId): array
-    {
-        $digests = $connection->createQueryBuilder()
-            ->select('credential_digest')
-            ->from('refresh_session_used_credentials')
-            ->where('refresh_session_id = :session_id')
-            ->setParameter('session_id', $sessionId)
-            ->orderBy('sequence')
-            ->fetchFirstColumn();
-
-        return array_values(array_map(strval(...), $digests));
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use App\Adapter\Persistence\Repository\PostgresRefreshSessionRepository;
+use DateInterval;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -105,18 +106,35 @@ SQL
             fn(): bool => $this->sessions->replace($original, $replacement)
         ));
 
-        self::assertNotNull($this->sessions->getByCredential($newCredential));
-        self::assertNull($this->sessions->getByCredential($originalCredential));
+        $currentCredential = $this->credential();
+        $rotatedAt = $base->modify('+20 minutes');
+        $current = $replacement->rotate($currentCredential, $rotatedAt, $base->modify('+80 minutes'));
+        self::assertTrue($this->unitOfWork->commitTransactional(
+            fn(): bool => $this->sessions->replace($replacement, $current)
+        ));
 
-        $rehydrated = $this->sessions->getById($original->getId());
-        self::assertNotNull($rehydrated);
-        self::assertSame($replacement->getRevision(), $rehydrated->getRevision());
-        self::assertTrue($rehydrated->matchesCredential($newCredential));
-        self::assertTrue($rehydrated->matchesUsedCredential($originalCredential));
-        self::assertSame(
-            $replacement->getId()->toString(),
-            $this->sessions->getByUsedCredential($originalCredential)?->getId()->toString()
-        );
+        self::assertNull($this->sessions->getByCredential($originalCredential));
+        self::assertNull($this->sessions->getByCredential($newCredential));
+        self::assertNull($this->sessions->getByUsedCredential($currentCredential));
+
+        $window = new DateInterval('PT5S');
+        $sessions = [
+            $this->sessions->getById($original->getId()),
+            $this->sessions->getByCredential($currentCredential),
+            $this->sessions->getByUsedCredential($originalCredential),
+            $this->sessions->getByUsedCredential($newCredential)
+        ];
+        foreach ($sessions as $rehydrated) {
+            self::assertNotNull($rehydrated);
+            self::assertTrue($original->getId()->equals($rehydrated->getId()));
+            self::assertSame($current->getRevision(), $rehydrated->getRevision());
+            self::assertTrue($rehydrated->matchesCredential($currentCredential));
+            self::assertTrue($rehydrated->matchesUsedCredential($originalCredential));
+            self::assertTrue($rehydrated->matchesMostRecentlyUsedCredentialWithin($newCredential, $rotatedAt, $window));
+            self::assertFalse(
+                $rehydrated->matchesMostRecentlyUsedCredentialWithin($originalCredential, $rotatedAt, $window)
+            );
+        }
     }
 
     /**
