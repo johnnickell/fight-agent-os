@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import childProcess from 'node:child_process';
+import { fstatSync, mkdtempSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { RegisteredChildren } from '../src/workspace/registered-children.mjs';
 import { directory, sessionFileIdentity } from '../src/observation/custody.mjs';
 import { recycledInode } from './helpers/session-file.mjs';
@@ -95,6 +98,21 @@ test('SDK completion remains readable/selectable without inventing a process exi
 
 test('older completed SDK selection and pause survive unchanged refresh; live work still auto-follows unless pinned', async t => {
   const f = fixture(t);
+  if (process.platform === 'linux') {
+    // Keep real file checks, but do not put this selection scenario on the Linux birth helper's clock.
+    const birthScript = fileURLToPath(new URL('../src/observation/session-file-birth.php', import.meta.url));
+    const { dev, ino } = statSync(f.file, { bigint: true });
+    const run = childProcess.execFileSync;
+    const birth = t.mock.method(childProcess, 'execFileSync', (command, args, options) => {
+      if (command === 'php' && args.at(-1) === birthScript) {
+        const info = fstatSync(options.stdio[3], { bigint: true });
+        if (info.dev === dev && info.ino === ino) return '{"birthtimeNs":"1000000001"}';
+      }
+      return run(command, args, options);
+    });
+    syncBuiltinESMExports();
+    t.after(() => { birth.mock.restore(); syncBuiltinESMExports(); });
+  }
   const older = f.child({ source: 'pi-subagents', lifecycle: 'completed', upstreamStatus: 'completed', history: ['OLDER_FINAL'] });
   const newer = f.child({ source: 'pi-subagents', lifecycle: 'completed', upstreamStatus: 'completed', started: 2000, order: 2 });
   f.set([older, newer]); await f.observe.start(f.parent, f.file);
@@ -114,7 +132,9 @@ test('older completed SDK selection and pause survive unchanged refresh; live wo
   assert.equal(f.observe.sources.get(f.observe.selected).id, live.id); assert.equal(f.observe.paused, false);
   f.set([older, newer, { ...live, lifecycle: 'completed', upstreamStatus: 'completed', sequence: 2 }]);
   await f.observe.refresh(); f.observe.action('next'); f.observe.action('pause');
+  assert.equal(f.observe.verifiedWorktree, f.other);
   f.refuse(true); await f.observe.refresh();
+  assert.match(f.observe.notice, /custody candidate\(s\) refused/);
   assert.equal(f.observe.selected, null); assert.equal(f.observe.paused, false); assert.equal(f.observe.verifiedWorktree, null);
 });
 
