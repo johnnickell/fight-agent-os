@@ -64,7 +64,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
@@ -724,4 +723,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | done | — | [PR #350](https://github.com/johnnickell/fight-agent-os/pull/350) |
 | — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | done | — | [PR #356](https://github.com/johnnickell/fight-agent-os/pull/356) |
 | — | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | — (standalone chore) | done | — | [PR #345](https://github.com/johnnickell/fight-agent-os/pull/345) |
+| — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | done | — | — |
 <!-- /planning:board -->
