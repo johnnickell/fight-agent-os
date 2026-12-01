@@ -658,4 +658,6 @@
 | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | done | — |
 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | ready-for-agent | — |
 | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | ready-for-agent | — |
+| [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | ready-for-agent | — |
+| [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | ready-for-agent | — |
 <!-- /planning:records -->
