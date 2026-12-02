@@ -84,20 +84,33 @@ export class InvitationService {
   readonly #authority: AuthorityCache;
   readonly #lifecycle: InvitationLifecycle;
   #generation = 0;
-  #pending = false;
+  #changeState: 'idle' | 'pending' | 'unresolved' = 'idle';
   #blocked = false;
-  readonly #listeners = new Set<(userId: string) => void>();
+  readonly #listeners = new Set<(userId: string, lateSettlement: boolean) => void>();
+  readonly #unresolvedListeners = new Set<(unresolved: boolean) => void>();
 
-  /** Observes target invalidation only; never publishes identity or mutation results. */
-  subscribe(userId: string, listener: () => void): () => void {
-    const notify = (changedUserId: string) => {
-      if (changedUserId === userId) listener();
+  /** Report a write that passed its local deadline without settling. */
+  isUnresolved = (): boolean => this.#changeState === 'unresolved';
+
+  subscribeUnresolved(listener: (unresolved: boolean) => void): () => void {
+    this.#unresolvedListeners.add(listener);
+    listener(this.isUnresolved());
+    return () => this.#unresolvedListeners.delete(listener);
+  }
+
+  /** Observes target invalidation only; never publishes mutation results. */
+  subscribe(userId: string, listener: (lateSettlement: boolean) => void): () => void {
+    const notify = (changedUserId: string, lateSettlement: boolean) => {
+      if (changedUserId === userId) listener(lateSettlement);
     };
     this.#listeners.add(notify);
     return () => this.#listeners.delete(notify);
   }
   invalidate(userId: string): void {
-    for (const listener of this.#listeners) listener(userId);
+    this.#invalidate(userId, false);
+  }
+  #invalidate(userId: string, lateSettlement: boolean): void {
+    for (const listener of this.#listeners) listener(userId, lateSettlement);
   }
 
   constructor(api: ApiClient, authority: AuthorityCache, lifecycle: InvitationLifecycle) {
@@ -185,49 +198,52 @@ export class InvitationService {
     )
       return apiFailure('authorization');
     if (!isUserId(userId) || (operation === 'correct' && !email)) return apiFailure('protocol');
-    if (this.#pending) return apiFailure('conflict');
-    this.#pending = true;
+    if (this.#changeState !== 'idle') return apiFailure('conflict');
+    this.#changeState = 'pending';
     this.invalidate(userId);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let timedOut = false;
-    const invalidateOutcome = () => {
-      this.#lifecycle.invalidated();
-      this.invalidate(userId);
+    const notifyUnresolved = (unresolved: boolean) => {
+      for (const listener of this.#unresolvedListeners) listener(unresolved);
     };
-    const result = await Promise.race([
-      this.#api
-        .mutate(
-          operation === 'correct' ? 'PATCH' : 'POST',
-          `/invitations/${userId}/${operation === 'correct' ? 'email' : operation}`,
-          operation === 'correct' ? { email } : null,
-          (value) => (value === null ? (true as const) : null)
-        )
-        .then((outcome) => {
-          // A local deadline cannot cancel a server mutation. A later transport
-          // completion must also retire any status adopted after that deadline.
-          if (timedOut) invalidateOutcome();
-          return outcome;
-        }),
-      new Promise<ApiResult<true>>((resolve) => {
-        timer = setTimeout(() => {
-          timedOut = true;
-          resolve(apiFailure('network'));
-        }, 8_000);
-      })
-    ]);
-    clearTimeout(timer);
-    this.#pending = false;
-    invalidateOutcome();
-    if (!scope.isCurrent()) return apiFailure('cancelled');
-    this.#denial(result);
-    return result.ok ? result : apiFailure(result.error.kind, result.error.correlationId);
+    const invalidateOutcome = (lateSettlement = false) => {
+      this.#lifecycle.invalidated();
+      this.#invalidate(userId, lateSettlement);
+    };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<ApiResult<true>>((resolve) => {
+      timer = setTimeout(() => {
+        // The deadline only stops waiting; the write guard still belongs to the transport.
+        this.#changeState = 'unresolved';
+        invalidateOutcome();
+        notifyUnresolved(true);
+        resolve(apiFailure(scope.isCurrent() ? 'network' : 'cancelled'));
+      }, 8_000);
+    });
+    const settlement = this.#api
+      .mutate(
+        operation === 'correct' ? 'PATCH' : 'POST',
+        `/invitations/${userId}/${operation === 'correct' ? 'email' : operation}`,
+        operation === 'correct' ? { email } : null,
+        (value) => (value === null ? (true as const) : null)
+      )
+      .then((result) => {
+        clearTimeout(timer);
+        const late = this.isUnresolved();
+        this.#changeState = 'idle';
+        invalidateOutcome(late);
+        if (late) notifyUnresolved(false);
+        if (!scope.isCurrent()) return apiFailure('cancelled');
+        this.#denial(result, late);
+        return result.ok ? result : apiFailure(result.error.kind, result.error.correlationId);
+      });
+    return Promise.race([settlement, deadline]);
   }
-  #denial(result: ApiResult<unknown>): void {
+  #denial(result: ApiResult<unknown>, lateMutation = false): void {
     if (!result.ok && result.error.kind === 'authentication') {
       this.#blocked = true;
       this.#lifecycle.accessRejected();
     } else if (!result.ok && result.error.kind === 'authorization') {
-      this.#blocked = true;
+      // A late write refusal requires authority verification, but says nothing about read admission.
+      if (!lateMutation) this.#blocked = true;
       this.#lifecycle.authorityRejected();
     }
   }

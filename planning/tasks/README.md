@@ -623,7 +623,7 @@
 | [TASK-00618](00618-TASK.md) | Report which verification passes a change affects | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00619](00619-TASK.md) | Run and reuse selected verification passes locally | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | done | [TICKET-00149](../tickets/00149-TICKET.md) |
-| [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | ready-for-agent | [TICKET-00149](../tickets/00149-TICKET.md) |
+| [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
@@ -637,8 +637,8 @@
 | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | done | — |
 | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | done | — |
 | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | done | — |
-| [TASK-00635](00635-TASK.md) | Prevent login and refresh from starting after the browser deadline | ready-for-agent | [TICKET-00151](../tickets/00151-TICKET.md) |
-| [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | ready-for-agent | [TICKET-00152](../tickets/00152-TICKET.md) |
+| [TASK-00635](00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | done | [TICKET-00151](../tickets/00151-TICKET.md) |
+| [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | done | [TICKET-00152](../tickets/00152-TICKET.md) |
 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | ready-for-agent | [TICKET-00153](../tickets/00153-TICKET.md) |
 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | ready-for-agent | [TICKET-00154](../tickets/00154-TICKET.md) |
 | [TASK-00639](00639-TASK.md) | Keep Sync timeouts working when progress output stalls | ready-for-agent | [TICKET-00155](../tickets/00155-TICKET.md) |
@@ -657,7 +657,7 @@
 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | done | [TICKET-00151](../tickets/00151-TICKET.md) |
 | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | done | — |
 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | ready-for-agent | — |
-| [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | ready-for-agent | — |
-| [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | ready-for-agent | — |
+| [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | done | — |
+| [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | done | — |
 | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | ready-for-agent | — |
 <!-- /planning:records -->

@@ -28,7 +28,7 @@ type View =
   | { kind: 'loading' }
   | { kind: 'invalidated' }
   | { kind: 'error'; reason: ApiFailureKind }
-  | { kind: 'ready'; target: InvitationTarget };
+  | { kind: 'ready'; target: InvitationTarget; request: number };
 const deliveryLabels = {
   pending: 'Awaiting delivery attempt',
   claimed: 'Provider attempt in progress',
@@ -59,12 +59,16 @@ export default function InvitationPage({
   cache
 }: {
   userId: string;
-  service: Pick<InvitationService, 'load' | 'change' | 'retry' | 'subscribe'>;
+  service: Pick<
+    InvitationService,
+    'load' | 'change' | 'retry' | 'subscribe' | 'subscribeUnresolved' | 'isUnresolved'
+  >;
   cache: AuthorityCache;
 }) {
   const authority = useAuthority(cache);
   const allowed = evaluateAccess(authority, invitationRead) === 'allowed';
   const canChange = evaluateAccess(authority, invitationChange) === 'allowed';
+  const [unresolved, setUnresolved] = useState(service.isUnresolved);
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [revision, setRevision] = useState(0);
   const [email, setEmail] = useState('');
@@ -81,6 +85,7 @@ export default function InvitationPage({
   const input = useRef<HTMLInputElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const focusAfterClose = useRef(false);
+  useEffect(() => service.subscribeUnresolved(setUnresolved), [service]);
   useEffect(() => {
     if (confirm !== null || !focusAfterClose.current) return;
     focusAfterClose.current = false;
@@ -110,22 +115,27 @@ export default function InvitationPage({
     };
     if (!allowed || !scope.isCurrent() || !isUserId(userId)) return;
     scope.signal.addEventListener('abort', retire, { once: true });
-    const unsubscribe = service.subscribe(userId, () => {
-      // The submitting page handles its own outcome once below. Other consumers must
-      // retire even an already-adopted GET, without replaying or trusting mutation data.
+    const unsubscribe = service.subscribe(userId, (lateSettlement) => {
+      // The submitting page handles the initial outcome below. A late settlement
+      // retires any status read while the result was still unresolved.
       if (!scope.isCurrent() || busy.current) return;
       ++generation.current;
       controller.abort();
-      setView({ kind: 'invalidated' });
+      setView({ kind: lateSettlement ? 'loading' : 'invalidated' });
       setEmail('');
       setEditing(false);
       setConfirm(null);
-      setAnnouncement('');
-      heading.current?.focus({ preventScroll: true });
+      if (lateSettlement) {
+        setAnnouncement('The earlier request is no longer pending. Checking current status.');
+        setRevision((value) => value + 1);
+      } else {
+        setAnnouncement('');
+        heading.current?.focus({ preventScroll: true });
+      }
     });
     void service.load(userId, controller.signal).then((result) => {
       if (request !== generation.current || controller.signal.aborted || !scope.isCurrent()) return;
-      if (result.ok) setView({ kind: 'ready', target: result.value });
+      if (result.ok) setView({ kind: 'ready', target: result.value, request });
       // This page still owns the read, but other work superseded its result.
       // Keep the stale result discarded and expose deliberate recovery, not endless loading.
       else if (result.error.kind === 'cancelled') setView({ kind: 'invalidated' });
@@ -156,7 +166,14 @@ export default function InvitationPage({
     }
   };
   const change = async (operation: InvitationOperation) => {
-    if (busy.current || evaluateAccess(cache.getSnapshot(), invitationChange) !== 'allowed') return;
+    if (
+      busy.current ||
+      service.isUnresolved() ||
+      view.kind !== 'ready' ||
+      view.request !== generation.current ||
+      evaluateAccess(cache.getSnapshot(), invitationChange) !== 'allowed'
+    )
+      return;
     const scope = cache.captureScope();
     const request = ++generation.current;
     busy.current = true;
@@ -175,13 +192,15 @@ export default function InvitationPage({
     setEmail('');
     setEditing(false);
     setAnnouncement(
-      result.ok
-        ? `${operationLabels[operation]} request completed. Reading authoritative state; this is not proof of inbox receipt.`
-        : !result.ok && result.error.kind === 'rate-limited'
-          ? `${operationLabels[operation]} is temporarily limited. Status will be checked once; wait before another deliberate attempt.`
-          : !result.ok && result.error.kind === 'conflict'
-            ? 'Invitation changed or this operation is no longer eligible; the address may already be claimed. Reading current state.'
-            : `${operationLabels[operation]} outcome is unconfirmed. Reading current state before another deliberate attempt; do not repeat automatically.`
+      service.isUnresolved()
+        ? ''
+        : result.ok
+          ? `${operationLabels[operation]} request completed. Reading authoritative state; this is not proof of inbox receipt.`
+          : result.error.kind === 'rate-limited'
+            ? `${operationLabels[operation]} is temporarily limited. Status will be checked once; wait before another deliberate attempt.`
+            : result.error.kind === 'conflict'
+              ? 'Invitation changed or this operation is no longer eligible; the address may already be claimed. Reading current state.'
+              : `${operationLabels[operation]} outcome is unconfirmed. Reading current state before another deliberate attempt; do not repeat automatically.`
     );
     setView({ kind: 'loading' });
     setRevision((value) => value + 1);
@@ -232,7 +251,15 @@ export default function InvitationPage({
           message="No target information is retained. Retry explicitly; no recovery action was replayed."
         />
       ) : null}
-      {announcement && allowed && (
+      {allowed && unresolved && (
+        <Notice tone="warning" title="An invitation change is still unresolved">
+          <p>
+            Status may be out of date. No further invitation changes can be made until the earlier
+            request settles.
+          </p>
+        </Notice>
+      )}
+      {announcement && allowed && !unresolved && (
         <Notice tone="info" title="Recovery update">
           <p>{announcement}</p>
         </Notice>
@@ -292,7 +319,7 @@ export default function InvitationPage({
                 change invitation state.
               </p>
             </Notice>
-          ) : recoverable ? (
+          ) : unresolved ? null : recoverable ? (
             <section aria-labelledby="invitation-recovery-heading">
               <h2 id="invitation-recovery-heading">Recovery</h2>
               <p>
@@ -462,6 +489,7 @@ export default function InvitationPage({
             <Button
               busy={pending !== null}
               busyLabel="Submitting recovery"
+              disabled={unresolved}
               onClick={() => {
                 void change(confirm);
               }}

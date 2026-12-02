@@ -1,4 +1,5 @@
 import { apiFailure, type ApiResult } from '../../api/ApiResult.js';
+import { AuthAttempt, type AuthDeadline } from './AuthAttempt.js';
 import {
   decodeSessionMessage,
   type SessionChannel,
@@ -23,6 +24,7 @@ export type SessionState = Readonly<{
     | 'logout';
   signOutUnconfirmed?: boolean;
   passwordChanged?: true;
+  refreshDeadline?: AuthDeadline;
 }>;
 export type SessionLocks = {
   request: (
@@ -37,15 +39,22 @@ type SignalBody =
   | { kind: 'token'; round: string; token: string; remaining: number }
   | {
       kind:
+        | 'terminal'
+        | 'refresh-unconfirmed'
         | 'invalidate'
         | 'authority-changed'
         | 'logout'
-        | 'terminal'
         | 'password-change'
         | 'sessions-invalidated';
     };
 type Round = { id: string; generation: number; started: number; abort: AbortController };
 const success = (): ApiResult<true> => ({ ok: true, value: true, correlationId: null });
+
+function refreshDeadline(result: ApiResult<true>): AuthDeadline | undefined {
+  if (result.ok) return;
+  const { kind } = result.error;
+  if (kind === 'deadline-sent' || kind === 'deadline-unsent') return kind;
+}
 
 /** Owns volatile credential progress, not a principal/permission cache or mutation replay interceptor. */
 export class SessionCoordinator {
@@ -64,6 +73,7 @@ export class SessionCoordinator {
   readonly #sender: string;
   readonly #listeners = new Set<() => void>();
   readonly #peers = new Map<string, number>();
+  #untrackedUnconfirmed: { sender: string; sequence: number } | undefined;
   readonly #requests = new Set<string>();
   #state: SessionState = Object.freeze({ status: 'unknown' });
   #generation = 0;
@@ -183,7 +193,8 @@ export class SessionCoordinator {
       if (entered || this.#tokens.getAccessToken()) break;
     }
     if (this.#tokens.getAccessToken() && this.#state.status === 'authenticated') return success();
-    if (!this.#current(round)) return apiFailure('cancelled');
+    if (!this.#current(round))
+      return refreshDeadline(result) === 'deadline-sent' ? result : apiFailure('cancelled');
     if (result.ok) {
       if (this.#tokens.remaining() <= 0) result = apiFailure('network');
       else {
@@ -205,14 +216,14 @@ export class SessionCoordinator {
       this.terminal();
     } else {
       this.#signal('refresh-failed');
-      this.#publish('network-degraded');
+      this.#publish('network-degraded', refreshDeadline(result));
     }
     return result;
   }
 
   async #rotate(round: Round): Promise<ApiResult<true>> {
     this.#send({ kind: 'invalidate' });
-    let result = await this.#bounded(this.#session.refresh(), 8_000, round.abort.signal);
+    let result = await this.#boundedRefresh(round.abort.signal);
     if (!this.#current(round)) return apiFailure('cancelled');
     if (!result.ok && result.error.kind === 'conflict') {
       this.#publish('conflict');
@@ -221,8 +232,8 @@ export class SessionCoordinator {
       if (this.#tokens.getAccessToken()) return success();
       if (!this.#current(round)) return apiFailure('cancelled');
       // Exactly one package-conflict recovery, using only the browser's current HttpOnly cookie.
-      result = await this.#bounded(this.#session.refresh(), 8_000, round.abort.signal);
-      if (!result.ok && this.#current(round)) this.terminal();
+      result = await this.#boundedRefresh(round.abort.signal);
+      if (!result.ok && this.#current(round)) this.#terminal(refreshDeadline(result));
     }
     return result;
   }
@@ -238,8 +249,7 @@ export class SessionCoordinator {
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
     this.#send({ kind: 'invalidate' });
-    const abort = new AbortController();
-    const result = await this.#bounded(this.#login.submit(values, remember), 8_000, abort.signal);
+    const result = await this.#login.submit(values, remember);
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     if (result.ok && this.#tokens.getAccessToken()) {
       this.#barrier = false;
@@ -333,11 +343,13 @@ export class SessionCoordinator {
     for (const listener of this.#sessionListeners) listener();
   }
 
-  terminal = (): void => {
+  terminal = (): void => this.#terminal();
+
+  #terminal(deadline?: AuthDeadline): void {
     if (!this.#active) return;
-    this.#end('terminal');
-    this.#send({ kind: 'terminal' });
-  };
+    this.#end('terminal', deadline);
+    this.#send({ kind: deadline === 'deadline-sent' ? 'refresh-unconfirmed' : 'terminal' });
+  }
 
   /** Ends every local authority owner and broadcasts only the non-secret fresh-login outcome. */
   passwordChanged = (): void => {
@@ -389,11 +401,20 @@ export class SessionCoordinator {
     if (!this.#peers.has(message.sender) && this.#peers.size >= 64) {
       // Bound replay bookkeeping, not fail-closed safety signals from later tabs.
       // Untracked senders can remove authority, but cannot supply credentials or progress.
+      const unconfirmed = this.#untrackedUnconfirmed;
+      if (
+        message.kind === 'terminal' &&
+        message.sender === unconfirmed?.sender &&
+        message.sequence === unconfirmed.sequence
+      )
+        return;
+      if (message.kind === 'refresh-unconfirmed') this.#untrackedUnconfirmed = message;
       if (
         message.kind !== 'invalidate' &&
         message.kind !== 'authority-changed' &&
         message.kind !== 'logout' &&
         message.kind !== 'terminal' &&
+        message.kind !== 'refresh-unconfirmed' &&
         message.kind !== 'password-reset' &&
         message.kind !== 'password-change' &&
         message.kind !== 'session-revoked' &&
@@ -417,6 +438,10 @@ export class SessionCoordinator {
       const principal = this.#authority?.getPresentationSnapshot();
       if (principal?.status === 'authenticated' && principal.principal.userId === message.userId)
         this.#end('terminal');
+      return;
+    }
+    if (message.kind === 'refresh-unconfirmed') {
+      this.#end('terminal', 'deadline-sent');
       return;
     }
     if (message.kind === 'logout' || message.kind === 'terminal') {
@@ -504,6 +529,11 @@ export class SessionCoordinator {
       sequence: ++this.#sequence,
       ...body
     };
+    this.#post(message);
+    // Older tabs ignore the new kind. Current tabs already applied this same sequence.
+    if (message.kind === 'refresh-unconfirmed') this.#post({ ...message, kind: 'terminal' });
+  }
+  #post(message: SessionMessage): void {
     try {
       this.#channel?.postMessage(message);
     } catch {
@@ -528,19 +558,19 @@ export class SessionCoordinator {
     this.#requests.clear();
     clearTimeout(this.#expiry);
   }
-  #end(status: 'logout' | 'terminal'): void {
+  #end(status: 'logout' | 'terminal', deadline?: AuthDeadline): void {
     this.#retire();
     this.#barrier = true;
     this.#session.invalidate();
     this.#clearIntent?.();
     this.#signal(status);
-    this.#publish(status);
+    this.#publish(status, deadline);
   }
   #signal(signal: AuthoritySignal): void {
     void this.#authority?.signal(signal);
   }
-  #publish(status: SessionState['status']): void {
-    this.#state = Object.freeze({ status });
+  #publish(status: SessionState['status'], deadline?: AuthDeadline): void {
+    this.#state = Object.freeze({ status, ...(deadline ? { refreshDeadline: deadline } : {}) });
     this.#notify();
   }
   #notify(): void {
@@ -549,10 +579,25 @@ export class SessionCoordinator {
   #pause(ms: number, signal: AbortSignal): Promise<void> {
     return this.#bounded(new Promise<ApiResult<true>>(() => {}), ms, signal).then(() => {});
   }
+  async #boundedRefresh(signal: AbortSignal): Promise<ApiResult<true>> {
+    const ms = 8_000;
+    const deadline = this.#now() + ms;
+    let waiting = true;
+    // A resumed tab can run a proof/body continuation before an overdue timeout callback.
+    const attempt = new AuthAttempt(() => waiting && !signal.aborted && this.#now() < deadline);
+    try {
+      return await this.#bounded(this.#session.refresh(attempt), ms, signal, () =>
+        attempt.deadlineFailure()
+      );
+    } finally {
+      waiting = false;
+    }
+  }
   #bounded(
     promise: Promise<ApiResult<true>>,
     ms: number,
-    signal: AbortSignal
+    signal?: AbortSignal,
+    onTimeout = () => apiFailure('network')
   ): Promise<ApiResult<true>> {
     return new Promise((resolve) => {
       let settled = false;
@@ -560,13 +605,13 @@ export class SessionCoordinator {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
-        signal.removeEventListener('abort', abort);
+        signal?.removeEventListener('abort', abort);
         resolve(result);
       };
       const abort = () => finish(apiFailure('cancelled'));
-      const timer = setTimeout(() => finish(apiFailure('network')), ms);
-      signal.addEventListener('abort', abort, { once: true });
-      if (signal.aborted) abort();
+      const timer = setTimeout(() => finish(onTimeout()), ms);
+      signal?.addEventListener('abort', abort, { once: true });
+      if (signal?.aborted) abort();
       void promise.then(finish, () => finish(apiFailure('network')));
     });
   }

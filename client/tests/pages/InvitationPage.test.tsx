@@ -33,7 +33,8 @@ const caches: AuthorityCache[] = [];
 async function mount(
   target = invitationTarget(),
   permissions = ['READ_USERS', 'MANAGE_USER_INVITATIONS'],
-  fetch?: (url: string, init: RequestInit) => Promise<Response>
+  fetch?: (url: string, init: RequestInit) => Promise<Response>,
+  authorityRejected?: () => void
 ) {
   const transport = vi.fn(
     fetch ??
@@ -44,7 +45,9 @@ async function mount(
   const detailTransport = fetch ?? (() => Promise.resolve(invitationResponse(target)));
   const d = invitationDependencies(
     (url, init) => (url.includes('/users/') ? detailTransport(url, init) : transport(url, init)),
-    permissions
+    permissions,
+    undefined,
+    authorityRejected
   );
   caches.push(d.cache);
   await d.cache.load();
@@ -349,33 +352,183 @@ describe('Pending invitation', () => {
       expect(d.transport.mock.calls[2]?.[0]).toBe(`/api/v1/invitations/${original.user_id}`);
     }
   );
-  it('retires a recovered ready read if an uncertain timed-out correction later completes', async () => {
+  it.each(['resend', 'correct'] as const)(
+    'keeps stale status read-only after the %s deadline and refreshes on settlement',
+    async (operation) => {
+      vi.useFakeTimers();
+      const original = invitationTarget();
+      const refreshed = deferred<Response>();
+      const mutation = deferred<Response>();
+      let settled = false;
+      const d = await mount(original, undefined, (_url, init) =>
+        init.method !== 'GET'
+          ? mutation.promise
+          : settled
+            ? refreshed.promise
+            : Promise.resolve(invitationResponse(original))
+      );
+      await act(async () => {});
+      expect(screen.getByText(original.email)).toBeVisible();
+      if (operation === 'correct') {
+        fireEvent.click(screen.getByRole('button', { name: 'Correct email' }));
+        fireEvent.change(screen.getByLabelText('New email (required)'), {
+          target: { value: 'new@example.test' }
+        });
+        fireEvent.click(screen.getByRole('button', { name: 'Review email correction' }));
+      } else fireEvent.click(screen.getByRole('button', { name: 'Resend invitation' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: `Confirm ${operation === 'correct' ? 'correction' : 'resend'}`
+        })
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8_000);
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Reload invitation' }));
+      await act(async () => {});
+      expect(screen.getByText(original.email)).toBeVisible();
+      // Exercise the second-confirmation path if stale state offers it.
+      const resend = screen.queryByRole('button', { name: 'Resend invitation' });
+      if (resend) {
+        fireEvent.click(resend);
+        const confirm = screen.queryByRole('button', { name: 'Confirm resend' });
+        if (confirm) fireEvent.click(confirm);
+      }
+      const writes = () => d.transport.mock.calls.filter(([, init]) => init.method !== 'GET');
+      expect(writes()).toHaveLength(1);
+      expect(screen.getByText(/still unresolved/)).toBeVisible();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Correct email' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Retry delivery' })).not.toBeInTheDocument();
+
+      await act(async () => {
+        settled = true;
+        mutation.resolve(invitationResponse(original.delivery));
+        await mutation.promise;
+      });
+      expect(screen.getByText('Reading invitation')).toBeVisible();
+      expect(screen.queryByText(original.email)).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Resend invitation' })).not.toBeInTheDocument();
+      await act(async () => {
+        refreshed.resolve(invitationResponse({ ...original, state: 'active' }));
+        await refreshed.promise;
+      });
+      expect(screen.getByText('Active')).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Resend invitation' })).not.toBeInTheDocument();
+      expect(writes()).toHaveLength(1);
+    }
+  );
+  it('refreshes after a late mutation refusal once read authority is reverified', async () => {
     vi.useFakeTimers();
-    const target = invitationTarget();
+    const original = invitationTarget();
+    const fresh = { ...original, email: 'authoritative@example.test' };
     const mutation = deferred<Response>();
-    const d = await mount(target, undefined, (_url, init) =>
-      init.method === 'GET' ? Promise.resolve(invitationResponse(target)) : mutation.promise
+    const permissions = ['READ_USERS', 'MANAGE_USER_INVITATIONS'];
+    let settled = false;
+    const verify = vi.fn(() => {
+      void d.cache.signal('authority-changed');
+    });
+    const d = await mount(
+      original,
+      permissions,
+      (_url, init) =>
+        init.method === 'GET'
+          ? Promise.resolve(invitationResponse(settled ? fresh : original))
+          : mutation.promise,
+      verify
     );
     await act(async () => {});
-    d.unmount();
-    const operation = d.service.change(target.user_id, 'correct', 'new@example.test');
+    fireEvent.click(screen.getByRole('button', { name: 'Resend invitation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm resend' }));
+    await act(() => vi.advanceTimersByTimeAsync(8_000));
+    expect(screen.getByText(/still unresolved/)).toBeVisible();
+    expect(screen.getByText(original.email)).toBeVisible();
+
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(8_000);
-      expect(await operation).toMatchObject({ ok: false, error: { kind: 'network' } });
-    });
-    render(<InvitationPage userId={target.user_id} cache={d.cache} service={d.service} />);
-    await act(async () => {});
-    expect(screen.getByText(target.email)).toBeVisible();
-    await act(async () => {
-      mutation.resolve(invitationResponse(target.delivery));
+      permissions.pop();
+      settled = true;
+      mutation.resolve(invitationResponse(null, 403));
       await mutation.promise;
     });
-    expect(screen.queryByText(target.email)).not.toBeInTheDocument();
-    expect(screen.getByText('Invitation status needs reloading')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Reload invitation' })).toBeEnabled();
-    expect(d.transport.mock.calls.map(([, init]) => init.method)).toEqual(['GET', 'PATCH', 'GET']);
-    vi.useRealTimers();
+    expect(verify).toHaveBeenCalledOnce();
+    expect(screen.queryByText(original.email)).not.toBeInTheDocument();
+    expect(d.transport.mock.calls.map(([, init]) => init.method)).toEqual([
+      'GET',
+      'POST',
+      'GET',
+      'GET'
+    ]);
+    expect(screen.getByText(fresh.email)).toBeVisible();
+    expect(screen.getByText('Read-only invitation')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Resend invitation' })).not.toBeInTheDocument();
   });
+
+  it('rejects a confirmation from a view retired before the dialog redraws', async () => {
+    const d = await mount();
+    await screen.findByText(d.target.email);
+    fireEvent.click(screen.getByRole('button', { name: 'Resend invitation' }));
+    const confirm = screen.getByRole('button', { name: 'Confirm resend' });
+    const change = vi.spyOn(d.service, 'change');
+
+    act(() => {
+      d.service.invalidate(d.target.user_id);
+      expect(confirm).toBeEnabled();
+      fireEvent.click(confirm);
+    });
+
+    expect(change).not.toHaveBeenCalled();
+    expect(d.transport.mock.calls.map(([, init]) => init.method)).toEqual(['GET']);
+    expect(screen.getByText('Invitation status needs reloading')).toBeVisible();
+  });
+
+  it.each([true, false])(
+    'refreshes a remounted page after late correction using current authority (manage: %s)',
+    async (canManage) => {
+      vi.useFakeTimers();
+      const target = invitationTarget();
+      const fresh = { ...target, email: 'authoritative@example.test' };
+      const mutation = deferred<Response>();
+      const permissions = ['READ_USERS', 'MANAGE_USER_INVITATIONS'];
+      let settled = false;
+      const d = await mount(target, permissions, (_url, init) =>
+        init.method === 'GET'
+          ? Promise.resolve(invitationResponse(settled ? fresh : target))
+          : mutation.promise
+      );
+      await act(async () => {});
+      d.unmount();
+      const operation = d.service.change(target.user_id, 'correct', 'new@example.test');
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect(await operation).toMatchObject({ ok: false, error: { kind: 'network' } });
+      });
+      if (!canManage) {
+        permissions.pop();
+        await d.cache.signal('authority-changed');
+        await d.cache.load();
+      }
+      render(<InvitationPage userId={target.user_id} cache={d.cache} service={d.service} />);
+      await act(async () => {});
+      expect(screen.getByText(target.email)).toBeVisible();
+      expect(screen.getByText(/still unresolved/)).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Resend invitation' })).not.toBeInTheDocument();
+      await act(async () => {
+        settled = true;
+        mutation.resolve(invitationResponse(target.delivery));
+        await mutation.promise;
+      });
+      expect(screen.queryByText(target.email)).not.toBeInTheDocument();
+      expect(screen.getByText(fresh.email)).toBeVisible();
+      expect(screen.queryByText(/still unresolved/)).not.toBeInTheDocument();
+      expect(Boolean(screen.queryByRole('button', { name: 'Resend invitation' }))).toBe(canManage);
+      expect(d.transport.mock.calls.map(([, init]) => init.method)).toEqual([
+        'GET',
+        'PATCH',
+        'GET',
+        'GET'
+      ]);
+    }
+  );
   it.each(['editing', 'resend', 'correct'] as const)(
     'discards stale $0 interaction on relevant completion, handles repeated completions without reads',
     async (interaction) => {

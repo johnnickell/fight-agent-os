@@ -8,12 +8,13 @@ export type SessionMessage = Header &
   (
     | Readonly<{ kind: 'request'; round: string }>
     | Readonly<{ kind: 'token'; round: string; token: string; remaining: number }>
+    | Readonly<{ kind: 'terminal' }>
+    | Readonly<{ kind: 'refresh-unconfirmed' }>
     | Readonly<{
         kind:
           | 'invalidate'
           | 'authority-changed'
           | 'logout'
-          | 'terminal'
           | 'password-change'
           | 'sessions-invalidated';
       }>
@@ -69,10 +70,11 @@ export function decodeSessionMessage(value: unknown): SessionMessage | null {
   )
     return message as SessionMessage;
   if (
-    (message.kind === 'invalidate' ||
+    (message.kind === 'terminal' ||
+      message.kind === 'refresh-unconfirmed' ||
+      message.kind === 'invalidate' ||
       message.kind === 'authority-changed' ||
       message.kind === 'logout' ||
-      message.kind === 'terminal' ||
       message.kind === 'password-change' ||
       message.kind === 'sessions-invalidated') &&
     hasExactKeys(message, common)

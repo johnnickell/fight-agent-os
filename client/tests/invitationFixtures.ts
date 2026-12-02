@@ -48,7 +48,8 @@ export function invitationResponse(data: unknown, status = 200) {
 export function invitationDependencies(
   fetch: (url: string, init: RequestInit) => Promise<Response>,
   permissions = ['READ_USERS', 'MANAGE_USER_INVITATIONS'],
-  invalidated = () => {}
+  invalidated = () => {},
+  authorityRejected = () => {}
 ) {
   const identity = crypto.randomUUID();
   const cache = new AuthorityCache(() =>
@@ -96,7 +97,7 @@ export function invitationDependencies(
     service: new InvitationService(api, cache, {
       invalidated,
       accessRejected: () => {},
-      authorityRejected: () => {}
+      authorityRejected
     })
   };
 }
