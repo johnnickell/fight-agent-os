@@ -13,7 +13,10 @@ import { SystemErrorPage } from '@fight/react/controls';
 import { agentOsBrand } from '@/agentOsBrand';
 import { ApplicationJourney } from '@/routes/ApplicationJourney';
 import { matchApplicationRoute, resolveAccountLink } from '@/routes/applicationRoutes';
-import { useApplicationNavigation } from '@/routes/useApplicationNavigation';
+import {
+  DestinationHeadingFocus,
+  useApplicationNavigation
+} from '@/routes/useApplicationNavigation';
 import { decodeRuntimeConfiguration } from '@/runtimeConfiguration';
 
 import type { ActivationCredential } from '@fight/react/account';
@@ -89,6 +92,10 @@ export function ShellApplication({
               ) : (
                 <NotFoundPage />
               )}
+              <DestinationHeadingFocus
+                pathname={pathname}
+                focusDestination={navigation.focusDestination}
+              />
             </ShellLayout>
           ) : (
             <ApplicationJourney

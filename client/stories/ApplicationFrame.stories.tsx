@@ -267,12 +267,14 @@ export const DashboardRouteReturn: Story = {
     };
     await userEvent.click((await primary()).getByRole('link', { name: 'Account & Security' }));
     await canvas.findByRole('heading', { name: 'Account & Security', level: 1 });
+    await expect(canvas.getByRole('main', { name: 'Account & Security' })).not.toHaveFocus();
     await expect(view.scrollY).toBe(0);
-    await userEvent.click((await primary()).getByRole('link', { name: 'Dashboard' }));
-    await canvas.findByRole('heading', { name: 'Dashboard', level: 1 });
+    (await primary()).getByRole('link', { name: 'Dashboard' }).focus();
+    await userEvent.keyboard('{Enter}');
+    const heading = await canvas.findByRole('heading', { name: 'Dashboard', level: 1 });
     // Observe the browser's settled layout, not jsdom's geometry-free focus behavior.
     await new Promise<void>((resolve) => view.requestAnimationFrame(() => resolve()));
-    await expect(canvas.getByRole('main', { name: 'Dashboard' })).toHaveFocus();
+    await expect(heading).toHaveFocus();
     await expect(view.scrollY).toBe(0);
     await expect(canvas.getByRole('banner', { name: 'Application utilities' })).toBeVisible();
   }

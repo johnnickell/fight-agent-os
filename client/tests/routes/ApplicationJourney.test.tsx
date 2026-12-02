@@ -215,6 +215,25 @@ describe('authoritative frame transitions', () => {
     expect(window.location.pathname + window.location.search).toBe(list);
   });
 
+  it('leaves page focus alone on load and pointer navigation, and focuses the keyboard destination', async () => {
+    const owner = session(['VIEW_DASHBOARD', 'READ_PERMISSIONS', 'READ_ROLES']);
+    render(<Navigable owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    const coldFocus = document.activeElement;
+    const roles = screen.getByRole('link', { name: 'Roles' });
+    roles.focus();
+    fireEvent.click(roles, { detail: 1 });
+    await screen.findByRole('heading', { name: 'Roles', level: 1 });
+    const pointerFocus = document.activeElement;
+    const permissions = screen.getByRole('link', { name: 'Permissions' });
+    permissions.focus();
+    fireEvent.click(permissions, { detail: 0 });
+    expect(await screen.findByRole('heading', { name: 'Permissions', level: 1 })).toHaveFocus();
+    expect(coldFocus).toBe(document.body);
+    expect(pointerFocus).toBe(document.body);
+  });
+
   it('leaves focus alone on initial login and still lets the keyboard reach the form', async () => {
     window.history.replaceState(null, '', '/login');
     const owner = session(undefined, undefined, true);
@@ -612,6 +631,9 @@ describe('authoritative frame transitions', () => {
     act(() => owner.authority.resume());
     expect(screen.getByRole('rowheader', { name: 'READ_USERS' })).toBe(row);
     expect(sort).toHaveFocus();
+    expect(
+      screen.queryByText(/checking current access in the background/i)
+    ).not.toBeInTheDocument();
     fireEvent.click(sort);
     expect(sort.closest('th')).toHaveAttribute('aria-sort', 'descending');
     expect(window.location.pathname + window.location.search).toBe(destination);
@@ -621,6 +643,7 @@ describe('authoritative frame transitions', () => {
     });
     expect(screen.getByRole('rowheader', { name: 'READ_USERS' })).toBe(row);
     expect(sort).toHaveFocus();
+    expect(screen.queryByText(/current access could not be verified/i)).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
     owner.load.mockResolvedValueOnce({
       status: 'principal',

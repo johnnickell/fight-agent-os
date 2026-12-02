@@ -151,10 +151,10 @@
 | [TICKET-00146](00146-TICKET.md) | Verify PHP independently and enforce Unit-only coverage | done | [EPIC-00028](../epics/00028-EPIC.md) |
 | [TICKET-00147](00147-TICKET.md) | Verify the client and cross-stack browser journeys | done | [EPIC-00028](../epics/00028-EPIC.md) |
 | [TICKET-00148](00148-TICKET.md) | Verify the Pi Harness independently | done | [EPIC-00028](../epics/00028-EPIC.md) |
-| [TICKET-00149](00149-TICKET.md) | Select, reuse, and require the four verification passes | ready-for-agent | [EPIC-00028](../epics/00028-EPIC.md) |
+| [TICKET-00149](00149-TICKET.md) | Select, reuse, and require the four verification passes | done | [EPIC-00028](../epics/00028-EPIC.md) |
 | [TICKET-00150](00150-TICKET.md) | Remove the remaining repository-owned Python tooling | ready-for-agent | [EPIC-00028](../epics/00028-EPIC.md) |
 | [TICKET-00151](00151-TICKET.md) | Keep browser sign-in and refresh consistent | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
-| [TICKET-00152](00152-TICKET.md) | Prevent overlapping invitation changes during recovery | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
+| [TICKET-00152](00152-TICKET.md) | Prevent overlapping invitation changes during recovery | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00153](00153-TICKET.md) | Reject broken reset links before sending mail | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00154](00154-TICKET.md) | Preserve planning records when refresh is interrupted | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00155](00155-TICKET.md) | Make Build and Sync reliable during local delivery | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
