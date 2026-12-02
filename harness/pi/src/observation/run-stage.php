@@ -103,9 +103,9 @@ final class StageProgress
         fwrite($this->log, $line);
         fflush($this->log);
         $this->observation?->publish($text, $this->lifecycle, $this->exitCode);
-        // Live output may be dropped; never wait for the reader or leave inherited stdout nonblocking.
-        $wasBlocking = stream_get_meta_data(STDOUT)['blocked'];
-        if (!@stream_set_blocking(STDOUT, false)) {
+        // Drop live output rather than wait for the reader or change an unknown caller mode.
+        $wasBlocking = self::stdoutBlocking();
+        if ($wasBlocking === null || !@stream_set_blocking(STDOUT, false)) {
             return;
         }
         try {
@@ -115,6 +115,29 @@ final class StageProgress
                 @stream_set_blocking(STDOUT, true);
             }
         }
+    }
+
+    private static function stdoutBlocking(): ?bool
+    {
+        $metadata = stream_get_meta_data(STDOUT);
+        if ($metadata['stream_type'] === 'STDIO') {
+            return $metadata['blocked'];
+        }
+        // PHP's socket metadata can report its own default instead of the inherited OS flag.
+        if (PHP_OS_FAMILY === 'Darwin') {
+            $descriptor = @fopen('/dev/fd/1', 'r+b'); // A plain stream over a duplicate of stdout.
+            if ($descriptor !== false) {
+                $blocked = stream_get_meta_data($descriptor)['blocked'];
+                fclose($descriptor);
+                return $blocked;
+            }
+        } elseif (PHP_OS_FAMILY === 'Linux') {
+            $info = @file_get_contents('/proc/self/fdinfo/1');
+            if ($info !== false && preg_match('/^flags:\s+([0-7]+)$/m', $info, $flags)) {
+                return (octdec($flags[1]) & 04000) === 0; // Linux O_NONBLOCK on the supported hosts.
+            }
+        }
+        return null;
     }
 
     public function event(stdClass $event): void

@@ -145,6 +145,26 @@ if mode in ('success', 'socket'):
         else:
             raise AssertionError('Owned Pi fixture did not exit')
         assert stat.S_IMODE((attempt / 'events.jsonl').stat().st_mode) == 0o600
+    for blocking in (True, False):
+        attempt = root / f'stdout socket blocking={blocking}'
+        attempt.mkdir()
+        (attempt / 'request.md').write_text('Finite test only; no provider or actual assignment.\n')
+        command = ['php', str(monitor), '--attempt', str(attempt), '--task', 'TASK-00585', '--role', 'land',
+                   '--provider', 'fixture', '--model', 'controlled', '--thinking', 'off',
+                   '--timeout', '6', '--observe-socket', str(endpoint)]
+        reader, writer = socket.socketpair()
+        with reader, writer:
+            writer.setblocking(blocking)
+            result = subprocess.run(command, cwd=root, env=dict(env, FIXTURE='success'),
+                                    stdout=writer, stderr=subprocess.PIPE, timeout=16)
+            assert result.returncode == 0, result.stderr
+            actual = os.get_blocking(writer.fileno())
+            assert actual == blocking, f'Monitor changed caller stdout blocking mode from {blocking} to {actual}'
+            writer.close()
+            with reader.makefile('rb') as live:
+                out = live.read()
+            assert b'] finished\n' in out and b'Process complete (exit 0)' in out, out
+            assert (attempt / 'exit-code').read_text() == '0\n' and not endpoint.exists()
     stalled = []
     for stop, expected, reason in [('timeout', 124, 'Stage timed out'), ('cancel', 143, 'Cancellation requested')]:
         attempt = root / f'undrained {stop}'
@@ -240,4 +260,4 @@ if mode in ('success', 'socket'):
     assert not (attempt / 'process.json').exists() and not (attempt / 'pi-exit-code').exists()
     assert not endpoint.exists()
 
-print('Monitor: twelve owned process cases passed (plus socket collision refusal); no provider or stage authority.')
+print('Monitor: fourteen owned process cases passed (plus socket collision refusal); no provider or stage authority.')
