@@ -495,10 +495,8 @@ acceptance or publication. Native session-lifetime and independent-role admissio
 
 Safe cleanup is a required effect of authorized Land, not an optional follow-up after publication. Remove the
 eligible isolated worktree, disposable test containers, unused task-owned networks and qualified task-created
-named/anonymous disposable volumes; let Worktrunk's non-force policy decide local feature-branch deletion.
-An exact qualified `retained_unmerged` outcome completes eligible source/runtime/registration/config retirement
-with the unchanged local ref intentionally retained pending integration, not all refs deleted. It needs neither
-merge first nor repeated unchanged cleanup; the user's ordinary post-merge branch command remains separate. Account separately for created versus reused/shared
+named/anonymous disposable volumes. On a verified ready or merged PR, finish retires the exact published
+local branch with the checkout. Keep the remote PR branch. Account separately for created versus reused/shared
 images and caches; unsupported exact retirement is a finite hold, never an implicit leak exemption.
 TASK-00543 replaces the earlier receipt-gated Docker lifecycle with explicit Compose teardown. Remove task
 image tags and a dedicated task builder/backing volume if created. Ordinary shared builders/caches and downloaded
@@ -522,9 +520,9 @@ observes actual settled exit and continues from the canonical safe checkout. Whe
 run `./bin/runtime check-consumers --worktree "$checkout"` after task down and before disposing of ignored
 output. A writable parent bind calls for this check. Retain the checkout on an observed consumer or
 incomplete inspection and record the diagnostic. For other targets follow [live consumer qualification](#qualify-live-consumers).
-When the check passes, reconcile ignored output against the delivery evidence, dispose only qualified
-temporary files, and continue to guarded finish in this run. Prefer
-the target's existing guarded `bin/runtime finish` operation under the [resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
+When the check passes, invoke the target's guarded `bin/runtime finish` directly. The delivered task
+checkout includes all its ignored contents. First record required outcomes outside it. See the
+[resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
 when coordinator cleanup is authorized and available. This is resource retirement, not implementation or
 acceptance. Docker teardown still precedes source/config retirement; keep every ownership, hook and data guard.
 
@@ -640,7 +638,7 @@ main/current checkout merely to make its branch eligible, or delete a ref checke
 
 Publication/cancellation proof does not override Worktrunk's integration or hook requirements. Missing/unsupported
 `wt`, additional unqualified removal hooks and unknown/checked-out/raced/failed native outcomes are specific
-holds, not authority for direct Git removal or a compare-and-delete fallback. The shared remover's exact
+holds, not authority for direct Git removal or a compare-and-delete fallback. For non-delivery cleanup, the shared remover's exact
 `retained_unmerged` result is different: verify original source/registration absence, exact unchanged ref and
 no registered owner, then retire generated configuration after successful Docker down. Report that ref as
 intentionally retained pending integration, not a failed eligible closeout or authority to delete it. The known project pre-remove hook calls the SAME down

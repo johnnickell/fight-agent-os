@@ -215,7 +215,7 @@ final class DependencyRetirement
     /**
      * Rejects Linux mount points even when a bind mount has the same device number
      */
-    private static function checkMounts(string $checkout): void
+    public static function checkMounts(string $checkout): void
     {
         if (PHP_OS_FAMILY !== 'Linux') {
             return;
@@ -236,16 +236,7 @@ final class DependencyRetirement
                 static fn (array $match): string => chr((int) octdec($match[1]) & 255),
                 $fields[1]
             );
-            if (!Native::beneath($point, $checkout)) {
-                continue;
-            }
-            foreach (self::ROOTS as $relative) {
-                $root = $checkout.'/'.$relative;
-                Native::require(
-                    !Native::beneath($point, $root) && !Native::beneath($root, $point),
-                    'Dependency path contains or crosses a mount point: '.$point
-                );
-            }
+            Native::require(!Native::beneath($point, $checkout), 'Mounted checkout content retained: '.$point);
         }
     }
 
