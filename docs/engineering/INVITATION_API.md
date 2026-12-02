@@ -164,14 +164,16 @@ both permissions. Mutation transport itself needs management only and accepts on
 Every mutation attempt retires outstanding status generations. On completion/conflict/throttle/uncertainty the
 submitting page clears correction and performs one fresh status/detail load. Directory generations are invalidated;
 mounted lists refetch, mounted detail clears and requires explicit Reload, and returning pages read fresh.
-Relevant external work retracts already-adopted invitation state and enables deliberate Reload, not automatic
-mutation replay. Late deadline completions invalidate again. Unmount, target and authority scopes fence obsolete
-responses; unrelated targets remain usable. Duplicate activation is suppressed. Reload's busy semantics preserve
-keyboard focus; confirmation cancel/escape/return and outcome heading focus remain intentional.
+Relevant external work retracts already-adopted invitation state and enables deliberate Reload. The eight-second
+mutation deadline stops waiting, not the write. While the request is unresolved, status can be reloaded, but the
+shared client blocks further invitation changes even if the read returns old information. Once the request settles,
+the affected page discards that status and reads again with current authority. It never replays a mutation.
+Unmount, target and authority scopes fence obsolete responses. Reload preserves keyboard focus; confirmation
+cancel, Escape, and return focus still work.
 
-Eight-second client bounds do not cancel server commits. No correction or credential enters persistence, history,
-analytics, diagnostics or screenshots. Only authorized canonical detail is rendered; no grants/digests/ciphertexts,
-links, destination history, provider payload/key/message, audit internals, SQL or stack are presented.
+No correction or credential enters persistence, history, analytics, diagnostics or screenshots. Only authorized
+canonical detail is rendered; no grants/digests/ciphertexts, links, destination history, provider
+payload/key/message, audit internals, SQL or stack are presented.
 
 ## Bounded rate policy and verification
 

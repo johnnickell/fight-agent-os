@@ -2,7 +2,7 @@
 id: TICKET-00152
 epic: EPIC-00029
 title: Prevent overlapping invitation changes during recovery
-status: ready-for-agent
+status: done
 ---
 
 # Prevent overlapping invitation changes during recovery
@@ -34,7 +34,7 @@ Hold the first mutation past its deadline. Return old status and attempt a secon
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00636](../tasks/00636-TASK.md) | Prevent a second invitation change while the first is unresolved | ready-for-agent |
+| [TASK-00636](../tasks/00636-TASK.md) | Prevent a second invitation change while the first is unresolved | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
