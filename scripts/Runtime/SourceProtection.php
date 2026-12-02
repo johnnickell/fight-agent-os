@@ -21,8 +21,15 @@ final class SourceProtection
         self::checkConsumers($installation);
         $main = $installation->main;
         $targets = [];
+        DependencyRetirement::checkMounts($installation->checkout);
+        $parent = stat(dirname($installation->checkout));
+        Native::require(is_array($parent), 'Cannot inspect checkout parent');
         foreach (self::tree($installation->checkout) as $path) {
             $info = self::fileInfo($path, $main);
+            Native::require($info['dev'] === $parent['dev'], 'Nested filesystem retained');
+            if ($path !== $installation->checkout && ($info['mode'] & 0170000) === 0040000) {
+                Native::require(!Native::exists($path.'/.git'), 'Nested Git checkout retained: '.$path);
+            }
             Native::require(($info['mode'] & 0170000) !== 0140000, 'Source socket remains');
             if (PHP_OS_FAMILY === 'Darwin') {
                 $acl = self::acl($main, $path);
