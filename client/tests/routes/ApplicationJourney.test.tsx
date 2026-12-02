@@ -688,6 +688,44 @@ describe('authoritative frame transitions', () => {
     expect(owner.intent.capture('/account')).toBe(true);
   });
 
+  it.each([
+    ['deadline-unsent', 'This page stopped waiting before it sent the session refresh request.'],
+    [
+      'deadline-sent',
+      'The session refresh request was sent and may have completed. This page could not confirm the result.'
+    ]
+  ] as const)('shows the %s outcome in the refresh notice', async (kind, message) => {
+    const owner = session();
+    owner.refresh.mockResolvedValueOnce(apiFailure(kind));
+    render(<Mounted owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    expect(screen.getByText(message)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(owner.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('shows an unconfirmed refresh after conflict recovery without opening another retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const owner = session();
+      owner.refresh
+        .mockResolvedValueOnce(apiFailure('conflict'))
+        .mockResolvedValueOnce(apiFailure('deadline-sent'));
+      render(<Mounted owner={owner} />);
+      await act(async () => {
+        const restore = owner.coordinator.restore();
+        await vi.advanceTimersByTimeAsync(250);
+        await restore;
+      });
+      expect(screen.getByText(/refresh request was sent and may have completed/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      expect(owner.refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps network recovery explicit and bounded, never displaying retained principal data', async () => {
     const owner = session();
     owner.refresh.mockResolvedValueOnce(apiFailure('network'));

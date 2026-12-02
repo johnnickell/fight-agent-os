@@ -11,7 +11,7 @@ import {
 
 import { evaluateAccess } from '@fight/react/account';
 import { useAuthority, useAuthorityPresentation } from '@fight/react/account';
-import { LoginPage } from '@fight/react/account';
+import { LoginPage, refreshDeadlineMessage } from '@fight/react/account';
 import {
   AuthorityStatus,
   BrandProvider,
@@ -238,6 +238,7 @@ export function ApplicationView({
     authority.status === 'authenticated' &&
     !['terminal', 'logout', 'anonymous'].includes(credential.status);
   const busy = !retained && ['unknown', 'restoring', 'conflict'].includes(credential.status);
+  const deadlineMessage = refreshDeadlineMessage(credential.refreshDeadline);
   const denied =
     authority.status === 'authenticated' &&
     route?.access === 'protected' &&
@@ -245,7 +246,9 @@ export function ApplicationView({
   const title = busy
     ? 'Restoring your session'
     : credential.status === 'terminal'
-      ? 'Session ended'
+      ? deadlineMessage
+        ? 'Session refresh not confirmed'
+        : 'Session ended'
       : credential.status === 'logout' || credential.signOutUnconfirmed !== undefined
         ? 'Signed out'
         : credential.status === 'network-degraded' && !retained
@@ -275,7 +278,7 @@ export function ApplicationView({
         <ContentState
           kind="error"
           title="Session connection unavailable"
-          message="Access is cleared. Server revocation is not confirmed."
+          message={deadlineMessage ?? 'Access is cleared. Server revocation is not confirmed.'}
           onRetry={() => {
             void session.coordinator.restore();
           }}
@@ -296,7 +299,9 @@ export function ApplicationView({
             passwordChanged
               ? 'Password changed — sign in again'
               : credential.status === 'terminal'
-                ? 'Your session has expired or ended'
+                ? deadlineMessage
+                  ? 'Session refresh not confirmed'
+                  : 'Your session has expired or ended'
                 : 'Signed out of this page'
           }
           message={
@@ -304,7 +309,8 @@ export function ApplicationView({
               ? 'All sessions have ended. Password fields and local access are cleared. Sign in with your new password; no replacement session was created.'
               : credential.signOutUnconfirmed
                 ? 'Local access is cleared. Server sign-out is unconfirmed. Close this page on a shared device.'
-                : 'This page no longer has access. Sign in explicitly to begin a new session.'
+                : (deadlineMessage ??
+                  'This page no longer has access. Sign in explicitly to begin a new session.')
           }
         />
         {credential.status !== 'logout' && (
@@ -493,7 +499,8 @@ export function ApplicationView({
       >
         {(dispatch.status === 'error' || credential.status === 'network-degraded') && (
           <div className="application-verification" role="status" aria-live="polite">
-            Current access could not be verified. Protected actions are unavailable.
+            {deadlineMessage ??
+              'Current access could not be verified. Protected actions are unavailable.'}
             {session.authority.canRetry() && (
               <Button
                 onClick={(event) => {

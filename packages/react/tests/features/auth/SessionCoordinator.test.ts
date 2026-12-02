@@ -731,6 +731,29 @@ describe('bounded volatile session continuity', () => {
     }
   );
 
+  it('keeps the unconfirmed notice for a new sender at capacity, without ignoring a later terminal', async () => {
+    const d = setup({ channels: new Channels() });
+    await d.coordinator.submit({}, false);
+    const send = (data: unknown) => d.channel?.onmessage?.({ data } as MessageEvent<unknown>);
+    for (let n = 0; n < 64; n++)
+      send({ version: 1, sender: id(), sequence: 1, kind: 'request', round: id() });
+    const header = { version: 1, sender: id(), sequence: 1 };
+    send({ ...header, kind: 'refresh-unconfirmed' });
+    send({ ...header, kind: 'terminal' });
+    expect(d.tokens.getAccessToken()).toBeNull();
+    expect(d.coordinator.getSnapshot()).toEqual({
+      status: 'terminal',
+      refreshDeadline: 'deadline-sent'
+    });
+    expect(await d.coordinator.restore()).toMatchObject({
+      ok: false,
+      error: { kind: 'cancelled' }
+    });
+
+    send({ ...header, sequence: 2, kind: 'terminal' });
+    expect(d.coordinator.getSnapshot()).toEqual({ status: 'terminal' });
+  });
+
   it('honors new-sender invalidation at capacity without admitting its credentials', async () => {
     const channels = new Channels();
     const d = setup({ channels });

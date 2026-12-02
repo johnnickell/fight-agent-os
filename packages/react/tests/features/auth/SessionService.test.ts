@@ -14,7 +14,12 @@ import type { ApiTransport } from '@fight/react/account';
 import type { SessionChannel } from '@fight/react/account';
 import type { SessionLocks } from '@fight/react/account';
 
-function dependencies(post: ApiTransport) {
+function proofResponse() {
+  const expires = Math.floor(Date.now() / 1000) + 900;
+  return jsonResponse({ proof: `${expires}.${'c'.repeat(64)}`, expires_at: expires });
+}
+
+function dependencies(post: ApiTransport, proof = () => Promise.resolve(proofResponse())) {
   const tokens = new MemoryAccessToken();
   const csrfCalls: string[] = [];
   const api = new ApiClient(
@@ -24,10 +29,7 @@ function dependencies(post: ApiTransport) {
       fetch: (url, init) => {
         if (url.endsWith('/auth/csrf')) {
           csrfCalls.push(url);
-          const expires = Math.floor(Date.now() / 1000) + 900;
-          return Promise.resolve(
-            jsonResponse({ proof: `${expires}.${'c'.repeat(64)}`, expires_at: expires })
-          );
+          return proof();
         }
         return post(url, init);
       }
@@ -36,6 +38,324 @@ function dependencies(post: ApiTransport) {
   const csrf = new CsrfProofService(api);
   return { service: new SessionService(api, csrf, tokens), tokens, csrf, csrfCalls, api };
 }
+
+describe('refresh browser deadline', () => {
+  it('lets an explicit retry send once before the expired proof request returns', async () => {
+    vi.useFakeTimers();
+    const oldProof = deferred<Response>();
+    const newProof = deferred<Response>();
+    const post = vi.fn<ApiTransport>(() => Promise.resolve(loginSuccess()));
+    const proof = vi.fn(() => newProof.promise).mockImplementationOnce(() => oldProof.promise);
+    const { service, tokens, csrf, api, csrfCalls } = dependencies(post, proof);
+    const lockReleased = vi.fn();
+    const coordinator = new SessionCoordinator({
+      session: service,
+      login: new LoginService(api, csrf, tokens),
+      tokens,
+      locks: {
+        request: async (_name, _options, work) => {
+          await work();
+          lockReleased();
+        }
+      }
+    });
+    try {
+      const first = coordinator.restore();
+      expect(csrfCalls).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect(await first).toMatchObject({ ok: false });
+      expect(post).not.toHaveBeenCalled();
+      expect(lockReleased).toHaveBeenCalledOnce();
+
+      const retry = coordinator.restore();
+      newProof.resolve(proofResponse());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(csrfCalls).toHaveLength(2);
+      expect(post).toHaveBeenCalledExactlyOnceWith(
+        '/api/v1/auth/refresh',
+        expect.objectContaining({ method: 'POST' })
+      );
+      expect(await retry).toMatchObject({ ok: true });
+      oldProof.resolve(proofResponse());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(post).toHaveBeenCalledOnce();
+      expect(tokens.getAccessToken()).toBe('header.payload.signature');
+    } finally {
+      oldProof.resolve(proofResponse());
+      newProof.resolve(proofResponse());
+      coordinator.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    'waiting for proof',
+    'past deadline before timer callback',
+    'already sent',
+    'timely'
+  ] as const)('handles an auth attempt that is %s', async (timing) => {
+    vi.useFakeTimers();
+    const proof = deferred<Response>();
+    const response = deferred<Response>();
+    const post = vi.fn<ApiTransport>(() => response.promise);
+    const { service, tokens, csrf, api, csrfCalls } = dependencies(post, () => proof.promise);
+    const lockReleased = vi.fn();
+    const locks: SessionLocks = {
+      request: async (_name, _options, work) => {
+        await work();
+        lockReleased();
+      }
+    };
+    let now = 0;
+    const coordinator = new SessionCoordinator({
+      session: service,
+      login: new LoginService(api, csrf, tokens),
+      tokens,
+      locks,
+      now: () => now
+    });
+    try {
+      const pending = coordinator.restore();
+      expect(csrfCalls).toEqual(['/api/v1/auth/csrf']);
+      if (timing === 'past deadline before timer callback') {
+        now = 8_000;
+        proof.resolve(proofResponse());
+        response.resolve(loginSuccess());
+        // Flush proof processing without firing the coordinator's timeout callback.
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).not.toHaveBeenCalled();
+      } else if (timing !== 'waiting for proof') {
+        proof.resolve(proofResponse());
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).toHaveBeenCalledExactlyOnceWith(
+          '/api/v1/auth/refresh',
+          expect.objectContaining({ method: 'POST' })
+        );
+        expect(post.mock.calls[0]?.[1].signal).toBeUndefined();
+      }
+
+      if (timing === 'timely') {
+        response.resolve(loginSuccess());
+        expect(await pending).toMatchObject({ ok: true });
+        expect(tokens.getAccessToken()).toBe('header.payload.signature');
+        expect(coordinator.getSnapshot().status).toBe('authenticated');
+      } else {
+        await vi.advanceTimersByTimeAsync(8_000);
+        expect(await pending).toMatchObject({
+          ok: false,
+          error: { kind: timing === 'already sent' ? 'deadline-sent' : 'deadline-unsent' }
+        });
+        expect(lockReleased).toHaveBeenCalledOnce();
+        if (timing === 'already sent') {
+          const retry = coordinator.restore();
+          await vi.advanceTimersByTimeAsync(8_000);
+          expect(await retry).toMatchObject({ ok: false, error: { kind: 'deadline-sent' } });
+          expect(post).toHaveBeenCalledOnce();
+        }
+        proof.resolve(proofResponse());
+        response.resolve(loginSuccess());
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).toHaveBeenCalledTimes(timing === 'already sent' ? 1 : 0);
+        expect(tokens.getAccessToken()).toBeNull();
+        expect(coordinator.getSnapshot().status).toBe('network-degraded');
+      }
+    } finally {
+      coordinator.dispose();
+      vi.useRealTimers();
+    }
+  });
+});
+
+function connectTabs(
+  first: ReturnType<typeof dependencies>,
+  second: ReturnType<typeof dependencies>,
+  now?: () => number
+) {
+  const channels: SessionChannel[] = [];
+  const messages: unknown[] = [];
+  let locked = false;
+  const locks: SessionLocks = {
+    request: async (_name, _options, work) => {
+      expect(locked).toBe(false);
+      locked = true;
+      try {
+        await work();
+      } finally {
+        locked = false;
+      }
+    }
+  };
+  const connect = ({ service, tokens, api, csrf }: ReturnType<typeof dependencies>) => {
+    const channel: SessionChannel = {
+      onmessage: null,
+      close: () => {},
+      postMessage: (data: unknown) => {
+        messages.push(data);
+        for (const peer of channels) {
+          if (peer !== channel)
+            queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
+        }
+      }
+    };
+    channels.push(channel);
+    return new SessionCoordinator({
+      session: service,
+      login: new LoginService(api, csrf, tokens),
+      tokens,
+      channel,
+      locks,
+      ...(now ? { now } : {})
+    });
+  };
+  const leader = connect(first);
+  const peer = connect(second);
+  return { leader, peer, messages };
+}
+
+describe('cross-tab refresh deadline', () => {
+  it.each(['timer first', 'overdue response first', 'confirmed rejection'] as const)(
+    'requires re-login in both tabs after conflict recovery: %s',
+    async (outcome) => {
+      vi.useFakeTimers();
+      const recovery = deferred<Response>();
+      const conflict = jsonResponse(
+        { status: 'fail', data: { message: 'State conflict.' } },
+        409,
+        false
+      );
+      const rejection = jsonResponse(
+        { status: 'fail', data: { message: 'Authentication required.' } },
+        401,
+        false
+      );
+      const post = vi.fn<ApiTransport>(() => recovery.promise).mockResolvedValueOnce(conflict);
+      const peerProof = deferred<Response>();
+      const first = dependencies(post);
+      const peerPost = vi.fn<ApiTransport>(() => Promise.resolve(loginSuccess()));
+      const second = dependencies(peerPost, () => peerProof.promise);
+      let elapsed = 0;
+      const { leader, peer, messages } = connectTabs(
+        first,
+        second,
+        () => performance.now() + elapsed
+      );
+      const peerStates = [peer.getSnapshot()];
+      peer.subscribe(() => peerStates.push(peer.getSnapshot()));
+      const unconfirmed = outcome !== 'confirmed rejection';
+      try {
+        const pending = leader.restore();
+        await vi.advanceTimersByTimeAsync(350);
+        expect(post).toHaveBeenCalledTimes(2);
+        expect(post.mock.calls[1]?.[1].signal).toBeUndefined();
+        if (unconfirmed) {
+          // A genuine peer invalidate retires the service, but not the leader's recovery round.
+          const requests = () =>
+            messages.filter((m) => decodeSessionMessage(m)?.kind === 'request');
+          const requestCount = requests().length;
+          const peerLogin = peer.submit({}, false);
+          await vi.advanceTimersByTimeAsync(0);
+          expect(requests()).toHaveLength(requestCount + 1);
+          if (outcome === 'timer first') await vi.advanceTimersByTimeAsync(8_000);
+          else {
+            elapsed = 8_000;
+            recovery.resolve(loginSuccess());
+            await vi.advanceTimersByTimeAsync(0);
+          }
+          expect(await pending).toMatchObject({ ok: false, error: { kind: 'deadline-sent' } });
+          peerProof.resolve(proofResponse());
+          await peerLogin;
+        } else {
+          recovery.resolve(rejection);
+          await pending;
+        }
+
+        const state = unconfirmed
+          ? { status: 'terminal', refreshDeadline: 'deadline-sent' }
+          : { status: 'terminal' };
+        expect(leader.getSnapshot()).toEqual(state);
+        expect(peer.getSnapshot()).toEqual(state);
+        expect(peerStates.filter(({ status }) => status === 'terminal')).toEqual([state]);
+
+        // Older tabs accept terminal only with these four own keys, not an extended shape.
+        const decoded = messages.map(decodeSessionMessage);
+        const terminal = decoded.find((m) => m?.kind === 'terminal');
+        expect(terminal).toBeDefined();
+        expect(Object.keys(terminal ?? {}).sort()).toEqual([
+          'kind',
+          'sender',
+          'sequence',
+          'version'
+        ]);
+        expect(decoded.filter((m) => m?.kind === 'refresh-unconfirmed')).toEqual(
+          unconfirmed ? [{ ...terminal, kind: 'refresh-unconfirmed' }] : []
+        );
+        expect(await peer.restore()).toMatchObject({ ok: false, error: { kind: 'cancelled' } });
+        expect(peerPost).not.toHaveBeenCalled();
+        recovery.resolve(loginSuccess());
+        await vi.advanceTimersByTimeAsync(0);
+        expect(post).toHaveBeenCalledTimes(2);
+        expect(first.tokens.getAccessToken()).toBeNull();
+        expect(second.tokens.getAccessToken()).toBeNull();
+        expect(leader.getSnapshot()).toEqual(state);
+        expect(peer.getSnapshot()).toEqual(state);
+      } finally {
+        peerProof.resolve(proofResponse());
+        recovery.resolve(loginSuccess());
+        leader.dispose();
+        peer.dispose();
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it('keeps a pending sent refresh guarded across a peer invalidation', async () => {
+    vi.useFakeTimers();
+    const response = deferred<Response>();
+    const peerProof = deferred<Response>();
+    const post = vi
+      .fn<ApiTransport>(() => Promise.resolve(loginSuccess()))
+      .mockImplementationOnce(() => response.promise);
+    const peerPost = vi.fn<ApiTransport>(() => Promise.resolve(loginSuccess()));
+    const first = dependencies(post);
+    const second = dependencies(peerPost, () => peerProof.promise);
+    const { leader, peer } = connectTabs(first, second);
+    try {
+      const pending = leader.restore();
+      await vi.advanceTimersByTimeAsync(8_100);
+      expect(await pending).toMatchObject({ ok: false, error: { kind: 'deadline-sent' } });
+      expect(post).toHaveBeenCalledOnce();
+
+      const peerPending = peer.restore();
+      await vi.advanceTimersByTimeAsync(8_100);
+      expect(await peerPending).toMatchObject({ ok: false, error: { kind: 'deadline-unsent' } });
+      expect(second.csrfCalls).toHaveLength(1);
+      expect(peerPost).not.toHaveBeenCalled();
+
+      const retry = leader.restore();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(post).toHaveBeenCalledOnce();
+      expect(await retry).toMatchObject({ ok: false, error: { kind: 'deadline-sent' } });
+
+      response.resolve(loginSuccess());
+      peerProof.resolve(proofResponse());
+      await vi.advanceTimersByTimeAsync(0);
+      expect(first.tokens.getAccessToken()).toBeNull();
+      expect(second.tokens.getAccessToken()).toBeNull();
+      expect(peerPost).not.toHaveBeenCalled();
+
+      const next = leader.restore();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(await next).toMatchObject({ ok: true });
+      expect(post).toHaveBeenCalledTimes(2);
+    } finally {
+      response.resolve(loginSuccess());
+      peerProof.resolve(proofResponse());
+      leader.dispose();
+      peer.dispose();
+      vi.useRealTimers();
+    }
+  });
+});
 
 describe('single-tab cookie-only refresh and logout', () => {
   it('rejects a successful refresh whose memory credential generation has been retired', async () => {
@@ -133,29 +453,31 @@ describe('single-tab cookie-only refresh and logout', () => {
     expect(tokens.getAccessToken()).toBeNull();
   });
 
-  it('coalesces only current-context refresh and keeps newer work pending after an old body settles', async () => {
-    const oldBody = deferred<Response>();
+  it('keeps newer refresh work pending after retired unsent proof settles', async () => {
+    const oldProof = deferred<Response>();
     const newBody = deferred<Response>();
-    const post = vi
-      .fn<ApiTransport>()
-      .mockImplementationOnce(() => oldBody.promise)
-      .mockImplementationOnce(() => newBody.promise);
-    const { service, tokens } = dependencies(post);
+    const post = vi.fn<ApiTransport>(() => newBody.promise);
+    const proof = vi
+      .fn(() => Promise.resolve(proofResponse()))
+      .mockImplementationOnce(() => oldProof.promise);
+    const { service, tokens } = dependencies(post, proof);
     try {
       const oldRefresh = service.refresh();
-      await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
+      expect(proof).toHaveBeenCalledOnce();
       service.invalidate();
       const newRefresh = service.refresh();
-      await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2));
-      oldBody.resolve(loginSuccess());
+      await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
+      oldProof.resolve(proofResponse());
       expect(await oldRefresh).toMatchObject({ ok: false, error: { kind: 'cancelled' } });
       expect(service.refresh()).toBe(newRefresh);
       expect(tokens.getAccessToken()).toBeNull();
       newBody.resolve(loginSuccess());
       expect(await newRefresh).toMatchObject({ ok: true });
       expect(tokens.getAccessToken()).toBe('header.payload.signature');
-      expect(post).toHaveBeenCalledTimes(2);
+      expect(post).toHaveBeenCalledOnce();
     } finally {
+      oldProof.resolve(proofResponse());
+      newBody.resolve(loginSuccess());
       service.dispose();
     }
   });
