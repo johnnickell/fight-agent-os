@@ -637,7 +637,7 @@
 | [TASK-00632](00632-TASK.md) | Retire disposable dependency installs during normal Land cleanup | done | — |
 | [TASK-00633](00633-TASK.md) | Save an approved TASK in the same writing-for-agents session | done | — |
 | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | done | — |
-| [TASK-00635](00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | ready-for-agent | [TICKET-00151](../tickets/00151-TICKET.md) |
+| [TASK-00635](00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | done | [TICKET-00151](../tickets/00151-TICKET.md) |
 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | done | [TICKET-00152](../tickets/00152-TICKET.md) |
 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | ready-for-agent | [TICKET-00153](../tickets/00153-TICKET.md) |
 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | ready-for-agent | [TICKET-00154](../tickets/00154-TICKET.md) |

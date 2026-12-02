@@ -2,7 +2,7 @@
 id: TICKET-00151
 epic: EPIC-00029
 title: Keep browser sign-in and refresh consistent
-status: ready-for-agent
+status: done
 ---
 
 # Keep browser sign-in and refresh consistent
@@ -35,7 +35,7 @@ Use controlled timing to show the adapter returns coherent state when a concurre
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00635](../tasks/00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | ready-for-agent |
+| [TASK-00635](../tasks/00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | done |
 | [TASK-00652](../tasks/00652-TASK.md) | Read refresh session state from one database snapshot | done |
 <!-- /planning:children -->
 
