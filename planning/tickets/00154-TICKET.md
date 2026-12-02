@@ -2,7 +2,7 @@
 id: TICKET-00154
 epic: EPIC-00029
 title: Preserve planning records when refresh is interrupted
-status: ready-for-agent
+status: done
 ---
 
 # Preserve planning records when refresh is interrupted
@@ -34,7 +34,7 @@ Use the owning tooling check to verify interruption before a file replacement pr
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00638](../tasks/00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | ready-for-agent |
+| [TASK-00638](../tasks/00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | done |
 <!-- /planning:children -->
 
 ## Decisions and progress

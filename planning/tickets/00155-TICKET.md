@@ -37,7 +37,7 @@ Exercise a documented TICKET entry with one eligible TASK, a registered linked w
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00639](../tasks/00639-TASK.md) | Keep Sync timeouts working when progress output stalls | ready-for-agent |
-| [TASK-00640](../tasks/00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | ready-for-agent |
+| [TASK-00640](../tasks/00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | done |
 | [TASK-00641](../tasks/00641-TASK.md) | Require the canonical base for Build reports | ready-for-agent |
 <!-- /planning:children -->
 
