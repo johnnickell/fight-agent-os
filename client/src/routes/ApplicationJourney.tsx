@@ -127,6 +127,9 @@ export function ApplicationView({
       currentRoleVisit.current = null;
     };
   }, [roleVisit]);
+  type RoleApply = { visit: NonNullable<typeof roleVisit>; current: () => boolean };
+  const activeApply = useRef<RoleApply>(undefined);
+  const [roleApply, setRoleApply] = useState<RoleApply>();
   const [adminOutcome, setAdminOutcome] = useState<{
     pathname: string;
     actorId: string;
@@ -173,6 +176,19 @@ export function ApplicationView({
     (!currentApply || (canSeeApply && currentApply()))
       ? adminOutcome
       : undefined;
+  useLayoutEffect(() => {
+    if (!roleApply || activeApply.current !== roleApply) return;
+    const retired = roleApply.visit !== roleVisit || !roleApply.current();
+    // Keep the slot until fresh access rejects the result or the current page takes the reread.
+    const reconciled =
+      adminOutcome?.currentApply === roleApply.current &&
+      dispatch.status === 'authenticated' &&
+      (!canSeeApply || (roleOutcome && !roleOutcome.reinspection));
+    if (retired || reconciled) {
+      activeApply.current = undefined;
+      queueMicrotask(() => setRoleApply((saved) => (saved === roleApply ? undefined : saved)));
+    }
+  }, [adminOutcome, canSeeApply, dispatch, roleApply, roleOutcome, roleVisit]);
   const passwordChanged = credential.passwordChanged === true || session.passwordChange.completed();
   useEffect(() => {
     if (credential.status === 'authenticated') session.passwordChange.clearCompletion();
@@ -403,24 +419,52 @@ export function ApplicationView({
                 cache={session.authority}
                 locationRestoration={tableRestoration}
                 notice={roleOutcome?.notice}
+                applyPending={roleApply?.visit === roleVisit && roleApply.current()}
+                beginPermissionApply={(current) => {
+                  const active = activeApply.current;
+                  if (
+                    !roleVisit ||
+                    currentRoleVisit.current !== roleVisit ||
+                    (active?.visit === roleVisit && active.current())
+                  )
+                    return undefined;
+                  const apply = { visit: roleVisit, current };
+                  activeApply.current = apply;
+                  setRoleApply(apply);
+                  return (notice, role) => {
+                    if (activeApply.current !== apply || currentRoleVisit.current !== roleVisit)
+                      return;
+                    if (!notice) {
+                      activeApply.current = undefined;
+                      setRoleApply(undefined);
+                      return;
+                    }
+                    setAdminOutcome({
+                      pathname,
+                      actorId: authority.principal.userId,
+                      notice,
+                      roleVisit,
+                      currentApply: current,
+                      reinspection:
+                        role && roleSearch
+                          ? { role, search: roleSearch(window.location.search).search }
+                          : undefined
+                    });
+                  };
+                }}
                 reinspectRole={roleOutcome?.reinspection?.role}
                 onReinspect={() => {
                   setAdminOutcome((saved) =>
                     saved && saved === roleOutcome ? { ...saved, reinspection: undefined } : saved
                   );
                 }}
-                onOutcome={(notice, role, currentApply) => {
-                  if (roleVisit && currentRoleVisit.current === roleVisit)
+                onOutcome={(notice) => {
+                  if (roleVisit && currentRoleVisit.current === roleVisit && !activeApply.current)
                     setAdminOutcome({
                       pathname,
                       actorId: authority.principal.userId,
                       notice,
-                      roleVisit,
-                      currentApply,
-                      reinspection:
-                        role && roleSearch
-                          ? { role, search: roleSearch(window.location.search).search }
-                          : undefined
+                      roleVisit
                     });
                 }}
               />

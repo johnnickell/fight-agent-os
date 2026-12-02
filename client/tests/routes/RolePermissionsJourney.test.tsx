@@ -25,14 +25,27 @@ const first = permission('VIEW_DASHBOARD');
 const second = permission('READ_PROJECTS');
 const third = permission('REGISTER_PROJECTS');
 const permissions = [first, second, third];
-const membership = `/api/v1/roles/${role.role_id}/permissions`;
+const otherRole = { ...role, role_id: crypto.randomUUID(), name: 'ROLE_OTHER' };
+const membershipFor = (target: typeof role) => `/api/v1/roles/${target.role_id}/permissions`;
+const membership = membershipFor(role);
+const otherMembership = membershipFor(otherRole);
 const writePath = (permission: typeof first) => `${membership}/${permission.permission_id}`;
+const otherWrite = `${otherMembership}/${first.permission_id}`;
 
-function mount({ partial, holdWrite = false }: { partial: boolean; holdWrite?: boolean }) {
+function mount({
+  partial,
+  holdWrite = false,
+  peerRefresh = false
+}: {
+  partial: boolean;
+  holdWrite?: boolean;
+  peerRefresh?: boolean;
+}) {
   const userId = crypto.randomUUID();
   const principal = (permissions: string[], actorId: string = userId) =>
     directoryResponse({ user_id: actorId, email: 'operator@example.test', roles: [], permissions });
   const refreshed = deferred<Response>();
+  const peerPrincipal = deferred<Response>();
   const pendingWrite = deferred<void>();
   const assigned = partial ? [] : [first];
   let reads = 0;
@@ -42,7 +55,11 @@ function mount({ partial, holdWrite = false }: { partial: boolean; holdWrite?: b
       return directoryResponse({ proof: `${expiry}.${'c'.repeat(64)}`, expires_at: expiry });
     }
     if (url.endsWith('/auth/refresh')) return loginSuccess();
-    if (url.endsWith('/me')) return ++reads === 1 ? principal(allowed) : refreshed.promise;
+    if (url.endsWith('/me')) {
+      ++reads;
+      if (reads === 1) return principal(allowed);
+      return peerRefresh && reads === 2 ? peerPrincipal.promise : refreshed.promise;
+    }
     if (init.method === 'PUT' && url === writePath(first)) {
       if (holdWrite) await pendingWrite.promise;
       assigned.push(first);
@@ -59,8 +76,17 @@ function mount({ partial, holdWrite = false }: { partial: boolean; holdWrite?: b
         revision: role.revision,
         permissions: assigned
       });
-    if (url.startsWith('/api/v1/roles?'))
-      return directoryResponse(directoryPage([], { records: [role], total_records: 1 }));
+    if (peerRefresh && init.method === 'PUT' && url === otherWrite) return directoryResponse(null);
+    if (peerRefresh && url === otherMembership)
+      return directoryResponse({
+        role_id: otherRole.role_id,
+        revision: otherRole.revision,
+        permissions: []
+      });
+    if (url.startsWith('/api/v1/roles?')) {
+      const records = peerRefresh ? [role, otherRole] : [role];
+      return directoryResponse(directoryPage([], { records, total_records: records.length }));
+    }
     if (url.startsWith('/api/v1/permissions?'))
       return directoryResponse(
         directoryPage([], { records: partial ? permissions : [], total_records: partial ? 3 : 0 })
@@ -75,12 +101,17 @@ function mount({ partial, holdWrite = false }: { partial: boolean; holdWrite?: b
     membershipReads: () => fetch.mock.calls.filter(([url]) => url === membership).length,
     writes: () =>
       fetch.mock.calls
-        .filter(([url]) => url.startsWith(`${membership}/`))
+        .filter(([url]) => url.startsWith(`${membership}/`) || url === otherWrite)
         .map(([url, init]) => [init.method, url, init.body]),
     finishWrite: () =>
       act(() => {
         pendingWrite.resolve();
         return pendingWrite.promise;
+      }),
+    finishPeerRefresh: () =>
+      act(() => {
+        peerPrincipal.resolve(principal(allowed));
+        return peerPrincipal.promise;
       }),
     finishRefresh: (access = allowed, actorId?: string) =>
       act(() => {
@@ -90,12 +121,38 @@ function mount({ partial, holdWrite = false }: { partial: boolean; holdWrite?: b
   };
 }
 
-async function apply(partial: boolean) {
+function peerAuthorityChange() {
+  let receive: ((event: MessageEvent<unknown>) => void) | null = null;
+  class TestChannel {
+    set onmessage(handler: typeof receive) {
+      receive = handler;
+    }
+    postMessage() {}
+    close() {}
+  }
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('BroadcastChannel', TestChannel);
+  return () =>
+    act(() => {
+      receive?.(
+        new MessageEvent('message', {
+          data: {
+            version: 1,
+            sender: crypto.randomUUID().replaceAll('-', ''),
+            sequence: 1,
+            kind: 'authority-changed'
+          }
+        })
+      );
+    });
+}
+
+async function stage(partial: boolean, target = role, choices = partial ? permissions : [first]) {
   const user = userEvent.setup();
   await user.click(
-    await screen.findByRole('button', { name: `Manage permissions for ${role.name}` })
+    await screen.findByRole('button', { name: `Manage permissions for ${target.name}` })
   );
-  for (const permission of partial ? [first, second, third] : [first]) {
+  for (const permission of choices) {
     await user.click(await screen.findByRole('checkbox', { name: `Select ${permission.name}` }));
   }
   await user.click(
@@ -103,7 +160,12 @@ async function apply(partial: boolean) {
       name: partial ? 'Stage selected additions' : 'Stage selected removals'
     })
   );
-  await user.click(screen.getByRole('button', { name: 'Apply changes' }));
+  return { user, button: screen.getByRole('button', { name: 'Apply changes' }) };
+}
+
+async function apply(partial: boolean) {
+  const { user, button } = await stage(partial);
+  await user.click(button);
 }
 
 function restore(address: string) {
@@ -197,31 +259,11 @@ describe('production role permission Apply journey', () => {
   it.each([false, true])(
     'keeps only the current reinspection target when a peer refresh unmounts Apply (Back and Forward: %s)',
     async (restoreQuery) => {
-      let receive: ((event: MessageEvent<unknown>) => void) | null = null;
-      class TestChannel {
-        set onmessage(handler: typeof receive) {
-          receive = handler;
-        }
-        postMessage() {}
-        close() {}
-      }
-      vi.stubGlobal('isSecureContext', true);
-      vi.stubGlobal('BroadcastChannel', TestChannel);
+      const notify = peerAuthorityChange();
       const view = mount({ partial: true, holdWrite: true });
       await apply(true);
       await waitFor(() => expect(view.writes()).toHaveLength(1));
-      act(() => {
-        receive?.(
-          new MessageEvent('message', {
-            data: {
-              version: 1,
-              sender: crypto.randomUUID().replaceAll('-', ''),
-              sequence: 1,
-              kind: 'authority-changed'
-            }
-          })
-        );
-      });
+      notify();
       await waitFor(() => expect(view.principalReads()).toBe(2));
       expect(screen.queryByRole('heading', { name: 'Roles' })).not.toBeInTheDocument();
       if (restoreQuery) {
@@ -242,6 +284,57 @@ describe('production role permission Apply journey', () => {
         const assigned = within(panel.getByRole('region', { name: 'Assigned permissions' }));
         expect(await assigned.findByText(first.name)).toBeVisible();
         expect(view.membershipReads()).toBe(2);
+      }
+    }
+  );
+
+  it.each(['same visit', 'new visit'])(
+    'admits a second Apply only after reconciliation or retirement (%s)',
+    async (visit) => {
+      const notify = peerAuthorityChange();
+      const view = mount({ partial: true, holdWrite: true, peerRefresh: true });
+      await apply(true);
+      await waitFor(() => expect(view.writes()).toHaveLength(1));
+      notify();
+      await waitFor(() => expect(view.principalReads()).toBe(2));
+      expect(screen.queryByRole('heading', { name: 'Roles' })).not.toBeInTheDocument();
+      await view.finishPeerRefresh();
+      await screen.findByRole('heading', { name: 'Roles' });
+
+      if (visit === 'new visit') {
+        restore('/admin/permissions');
+        await screen.findByRole('heading', { name: 'Permissions' });
+        restore(pathname);
+      } else {
+        const { user, button } = await stage(true, otherRole, [first]);
+        await user.click(button);
+        expect(view.writes()).toHaveLength(1);
+        expect(button).toBeDisabled();
+        await view.finishWrite();
+        await waitFor(() => expect(view.principalReads()).toBe(3));
+        await view.finishRefresh();
+        const dialog = within(
+          await screen.findByRole('dialog', { name: `Manage permissions: ${role.name}` })
+        );
+        expect(dialog.getByText('1 confirmed. 2 not attempted.')).toBeVisible();
+        expect(
+          await within(dialog.getByRole('region', { name: 'Assigned permissions' })).findByText(
+            first.name
+          )
+        ).toBeVisible();
+        expect(view.membershipReads()).toBe(2);
+        await user.click(dialog.getByRole('button', { name: 'Close' }));
+      }
+
+      const { user, button } = await stage(true, otherRole, [first]);
+      expect(button).toBeEnabled();
+      await user.click(button);
+      expect(view.writes().map(([, url]) => url)).toEqual([writePath(first), otherWrite]);
+      if (visit === 'new visit') {
+        await view.finishWrite();
+        await view.finishRefresh();
+        expect(screen.queryByText('1 confirmed. 2 not attempted.')).not.toBeInTheDocument();
+        expect(view.membershipReads()).toBe(1);
       }
     }
   );

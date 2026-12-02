@@ -313,6 +313,8 @@ export function RolesPage({
   mutations,
   locationRestoration,
   notice: hostNotice,
+  applyPending = false,
+  beginPermissionApply,
   reinspectRole,
   onReinspect,
   onOutcome
@@ -320,6 +322,11 @@ export function RolesPage({
   catalog: Pick<CatalogService, 'membership'>;
   mutations: CustomRoleService;
   notice?: AdministrationNotice | undefined;
+  applyPending?: boolean;
+  /** Claims the host visit's Apply slot, returning a completion callback only when admitted. */
+  beginPermissionApply?: (
+    current: () => boolean
+  ) => ((notice?: AdministrationNotice, role?: CatalogRole) => void) | undefined;
   reinspectRole?: CatalogRole | undefined;
   onReinspect?: (() => void) | undefined;
   /**
@@ -376,7 +383,7 @@ export function RolesPage({
     allowed(cache.getSnapshot(), 'READ_ROLES', ...requirements[target.kind]) &&
     (target.kind === 'inspect' || !('role' in target) || !target.role.managed);
   const open = (target: DefinitionIntent | Inspection) => {
-    if (!pending.current && admit(target))
+    if (!pending.current && (target.kind === 'inspect' || !applyPending) && admit(target))
       setIntent({
         target,
         scope,
@@ -411,7 +418,7 @@ export function RolesPage({
     };
   }, [cache, currentQuery, inspectAgain, onReinspect, outcome, query, scope]);
   const submit = async (target: DefinitionIntent, name = '') => {
-    if (pending.current || !admit(target)) return;
+    if (pending.current || applyPending || !admit(target)) return;
     const current = cache.captureAuthenticationContext();
     pending.current = true;
     setBusy(true);
@@ -435,8 +442,10 @@ export function RolesPage({
   };
   const applyPermissions = async (role: CatalogRole, changes: readonly PermissionChange[]) => {
     const first = changes[0];
-    if (!first || pending.current || !admit({ ...first, role })) return;
+    if (!first || pending.current || applyPending || !admit({ ...first, role })) return;
     const current = cache.captureAuthenticationContext();
+    const finishApply = beginPermissionApply?.(current);
+    if (beginPermissionApply && !finishApply) return;
     const address = window.location.pathname + window.location.search;
     let queryCurrent = true;
     const checkQuery = () => {
@@ -448,39 +457,48 @@ export function RolesPage({
     setBusy(true);
     // Track navigation until the request settles, even if fresh authority temporarily removes the page.
     window.addEventListener('popstate', checkQuery);
-    const result = await mutations
-      .applyPermissions(role, changes, () => checkQuery() && admit({ ...first, role }))
-      .finally(() => window.removeEventListener('popstate', checkQuery));
-    pending.current = false;
-    if (mounted.current) {
-      setBusy(false);
-      setIntent(undefined);
-      heading.current?.focus();
-    }
-    if (!current() || (!mounted.current && !onOutcome)) return;
-    const failed = changes[result.confirmed];
-    const unattempted = changes.length - result.attempted;
-    const value: AdministrationNotice =
-      result.failure && failed
-        ? {
-            error: true,
-            message: `${result.confirmed} confirmed. ${failed.permission.name}: ${resultNotice(result.failure).message} ${unattempted} not attempted.`
-          }
-        : unattempted
+    let value: AdministrationNotice | undefined;
+    let reinspect: CatalogRole | undefined;
+    try {
+      const result = await mutations.applyPermissions(
+        role,
+        changes,
+        () => checkQuery() && admit({ ...first, role })
+      );
+      if (!current() || (!mounted.current && !finishApply && !onOutcome)) return;
+      const failed = changes[result.confirmed];
+      const unattempted = changes.length - result.attempted;
+      value =
+        result.failure && failed
           ? {
               error: true,
-              message: `${result.confirmed} confirmed. ${unattempted} not attempted.`
+              message: `${result.confirmed} confirmed. ${failed.permission.name}: ${resultNotice(result.failure).message} ${unattempted} not attempted.`
             }
-          : {
-              error: false,
-              message: `${result.confirmed} permission ${result.confirmed === 1 ? 'change' : 'changes'} confirmed.`
-            };
-    // A lost response may follow a commit. Reopen with a fresh read, not a replay.
-    const reinspect = checkQuery() ? role : undefined;
-    if (onOutcome) onOutcome(value, reinspect, current);
-    else {
-      setNotice({ value, current });
-      if (reinspect) queueReinspection({ role: reinspect, current });
+          : unattempted
+            ? {
+                error: true,
+                message: `${result.confirmed} confirmed. ${unattempted} not attempted.`
+              }
+            : {
+                error: false,
+                message: `${result.confirmed} permission ${result.confirmed === 1 ? 'change' : 'changes'} confirmed.`
+              };
+      // A lost response may follow a commit. Reopen with a fresh read, not a replay.
+      reinspect = checkQuery() ? role : undefined;
+    } finally {
+      window.removeEventListener('popstate', checkQuery);
+      pending.current = false;
+      if (mounted.current) {
+        setBusy(false);
+        setIntent(undefined);
+        heading.current?.focus();
+      }
+      if (finishApply) finishApply(value, reinspect);
+      else if (value && onOutcome) onOutcome(value, reinspect, current);
+      else if (value) {
+        setNotice({ value, current });
+        if (reinspect) queueReinspection({ role: reinspect, current });
+      }
     }
   };
   const panelOutcome =
@@ -496,7 +514,7 @@ export function RolesPage({
           <Button
             key={kind}
             className="account-action-icon"
-            disabled={busy}
+            disabled={busy || (kind !== 'inspect' && applyPending)}
             aria-disabled={!can(kind)}
             aria-label={`${labels[kind]} for ${role.name}`}
             title={labels[kind]}
@@ -539,7 +557,7 @@ export function RolesPage({
         </div>
         {presented('create') && (
           <Button
-            disabled={busy}
+            disabled={busy || applyPending}
             aria-disabled={!can('create')}
             onClick={() => open({ kind: 'create' })}
           >
@@ -556,7 +574,9 @@ export function RolesPage({
       {outcome && !panelOutcome && (
         <p role={outcome.error ? 'alert' : 'status'}>{outcome.message}</p>
       )}
-      {busy && !visible && <p role="status">Waiting for the server to confirm the operation.</p>}
+      {(busy || applyPending) && !visible && (
+        <p role="status">Waiting for the server to confirm the operation.</p>
+      )}
       <CatalogTable view={view} columns={columns} id={(row) => row.roleId} caption="Role catalog" />
       {visible &&
         (intent.target.kind === 'inspect' ? (
@@ -568,6 +588,7 @@ export function RolesPage({
             canEdit={!intent.target.role.managed && can('grant')}
             catalog={catalog}
             busy={busy}
+            applyPending={applyPending}
             outcome={panelOutcome}
             close={() => setIntent(undefined)}
             submit={applyPermissions}
@@ -768,6 +789,7 @@ function RolePermissions({
   canEdit,
   catalog,
   busy,
+  applyPending,
   outcome,
   close,
   submit
@@ -778,6 +800,7 @@ function RolePermissions({
   canEdit: boolean;
   catalog: Pick<CatalogService, 'permissions' | 'membership'>;
   busy: boolean;
+  applyPending: boolean;
   outcome: AdministrationNotice | undefined;
   close: () => void;
   submit: (role: CatalogRole, changes: readonly PermissionChange[]) => Promise<void>;
@@ -798,7 +821,7 @@ function RolePermissions({
   const active = draft?.scope === scope ? draft : undefined;
   const changes = active?.changes ?? [];
   const selected = active?.selected ?? [];
-  const canApply = canRevoke && !busy && changes.length > 0;
+  const canApply = canRevoke && !busy && !applyPending && changes.length > 0;
   const has = (rows: readonly CatalogPermission[], item: CatalogPermission) =>
     rows.some((row) => row.permissionId === item.permissionId);
   const staged = (kind: PermissionChange['kind']) =>
@@ -863,7 +886,9 @@ function RolePermissions({
             : 'Permission changes apply installation-wide.'}
         </p>
         {outcome && !busy && <p role={outcome.error ? 'alert' : 'status'}>{outcome.message}</p>}
-        {busy && <p role="status">Waiting for the server to confirm the operation.</p>}
+        {(busy || applyPending) && (
+          <p role="status">Waiting for the server to confirm the operation.</p>
+        )}
         <div className="role-permission-transfer">
           <section aria-label="Available permissions">
             <h3 className="h5">Available permissions</h3>

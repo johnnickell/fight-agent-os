@@ -581,6 +581,27 @@ describe('authority catalog pages', () => {
     expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(4);
   });
 
+  it('does not send a permission write when the host declines Apply before its busy state renders', async () => {
+    const membershipPath = `/api/v1/roles/${custom.role_id}/permissions`;
+    const services = await setup(all, (url) => {
+      if (url === membershipPath)
+        return response({ role_id: custom.role_id, revision: custom.revision, permissions: [] });
+      return url.startsWith('/api/v1/permissions?') ? page([safe]) : page([custom]);
+    });
+    const beginPermissionApply = vi.fn(() => undefined);
+    render(<RolesPage {...services} beginPermissionApply={beginPermissionApply} />);
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Manage permissions for ${custom.name}` })
+    );
+    fireEvent.click(await screen.findByRole('checkbox', { name: `Select ${safe.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stage selected additions' }));
+    const apply = screen.getByRole('button', { name: 'Apply changes' });
+    expect(apply).toBeEnabled();
+    fireEvent.click(apply);
+    expect(beginPermissionApply).toHaveBeenCalledOnce();
+    expect(services.fetch.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true);
+  });
+
   it('does not show a confirmed permission change in a different role panel', async () => {
     const customPath = `/api/v1/roles/${custom.role_id}/permissions`;
     const managedPath = `/api/v1/roles/${managed.role_id}/permissions`;
