@@ -2,7 +2,7 @@
 id: TICKET-00153
 epic: EPIC-00029
 title: Reject broken reset links before sending mail
-status: ready-for-agent
+status: done
 ---
 
 # Reject broken reset links before sending mail
@@ -35,7 +35,7 @@ Exercise real worker configuration with a correct link, a wrong origin, and a wr
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00637](../tasks/00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | ready-for-agent |
+| [TASK-00637](../tasks/00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
