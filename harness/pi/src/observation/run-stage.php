@@ -103,8 +103,18 @@ final class StageProgress
         fwrite($this->log, $line);
         fflush($this->log);
         $this->observation?->publish($text, $this->lifecycle, $this->exitCode);
-        @fwrite(STDOUT, $line);
-        @fflush(STDOUT);
+        // Live output may be dropped; never wait for the reader or leave inherited stdout nonblocking.
+        $wasBlocking = stream_get_meta_data(STDOUT)['blocked'];
+        if (!@stream_set_blocking(STDOUT, false)) {
+            return;
+        }
+        try {
+            @fwrite(STDOUT, $line);
+        } finally {
+            if ($wasBlocking) {
+                @stream_set_blocking(STDOUT, true);
+            }
+        }
     }
 
     public function event(stdClass $event): void
