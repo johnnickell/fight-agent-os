@@ -4,18 +4,38 @@ import { matchApplicationRoute } from '@/routes/applicationRoutes';
 
 export type ApplicationNavigation = (target: string, replace?: boolean, invalid?: boolean) => void;
 
+type FocusDestination = (pathname: string) => void;
+
+/** Complete a keyboard focus request only when the destination has committed */
+export function DestinationHeadingFocus({
+  pathname,
+  focusDestination
+}: {
+  pathname: string;
+  focusDestination?: FocusDestination | undefined;
+}) {
+  useLayoutEffect(() => focusDestination?.(pathname), [pathname, focusDestination]);
+  return null;
+}
+
 /** Native links remain usable; same-document navigation preserves the one volatile session owner */
 export function useApplicationNavigation(initialPathname: string) {
   const [pathname, setPathname] = useState(initialPathname);
   const [tableRestoration, restoreTable] = useState<Readonly<{ invalid: boolean }>>();
-  const previousPath = useRef(initialPathname);
-  useLayoutEffect(() => {
-    if (previousPath.current !== pathname && pathname !== '/login')
-      document.getElementById('main-content')?.focus({ preventScroll: true });
-    previousPath.current = pathname;
-  }, [pathname]);
-  const navigate = useCallback<ApplicationNavigation>(
-    (target, replace = false, invalid = false) => {
+  const headingRequest = useRef<{ pathname: string; origin: HTMLElement } | null>(null);
+  const focusDestination = useCallback((destination: string) => {
+    const request = headingRequest.current;
+    if (request?.pathname !== destination) return;
+    headingRequest.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== request.origin)
+      return;
+    const heading = document.querySelector<HTMLElement>('#main-content h1');
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+    heading.focus();
+  }, []);
+  const navigateTo = useCallback(
+    (target: string, replace = false, invalid = false, keyboardOrigin?: HTMLElement) => {
       const separator = target.indexOf('?');
       const path = separator < 0 ? target : target.slice(0, separator);
       const route = matchApplicationRoute(path);
@@ -34,14 +54,18 @@ export function useApplicationNavigation(initialPathname: string) {
         }
         restoreTable({ invalid: notice });
       } else restoreTable(undefined);
+      if (!samePath)
+        headingRequest.current = keyboardOrigin ? { pathname: path, origin: keyboardOrigin } : null;
       if (replace) window.history.replaceState(null, '', address);
       else window.history.pushState(null, '', address);
       setPathname(path);
     },
     []
   );
+  const navigate: ApplicationNavigation = navigateTo;
   useEffect(() => {
     const pop = () => {
+      headingRequest.current = null;
       restoreTable(undefined);
       setPathname(window.location.pathname);
     };
@@ -76,7 +100,8 @@ export function useApplicationNavigation(initialPathname: string) {
       )
         return;
       event.preventDefault();
-      navigate(target.pathname + target.search);
+      const keyboardOrigin = event.detail === 0 ? anchor : undefined;
+      navigateTo(target.pathname + target.search, false, false, keyboardOrigin);
     };
     window.addEventListener('popstate', pop);
     document.addEventListener('click', click);
@@ -84,6 +109,6 @@ export function useApplicationNavigation(initialPathname: string) {
       window.removeEventListener('popstate', pop);
       document.removeEventListener('click', click);
     };
-  }, [navigate]);
-  return { pathname, navigate, tableRestoration };
+  }, [navigateTo]);
+  return { pathname, navigate, tableRestoration, focusDestination };
 }
