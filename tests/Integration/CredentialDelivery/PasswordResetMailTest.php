@@ -69,14 +69,14 @@ final class PasswordResetMailTest extends TestCase
 Reset your Fight Agent OS password.
 
 Choose a new password:
-https://example.test/reset-password#user_id={$userId}&credential=synthetic%3C%26%22credential
+https://example.test/reset-password/complete#user_id={$userId}&credential=synthetic%3C%26%22credential
 
 This single-use link expires one hour after the reset was requested, not after this email arrives.
 If it has expired or no longer works, request a new password-reset link.
 If you did not request this reset, ignore it. Your password has not changed.
 Do not forward or share this link.
 TEXT;
-            $htmlUrl = 'https://example.test/reset-password#user_id='.$userId;
+            $htmlUrl = 'https://example.test/reset-password/complete#user_id='.$userId;
             $htmlUrl .= '&amp;credential=synthetic%3C%26%22credential';
             $expectedHtml = <<<HTML
 <!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -192,7 +192,11 @@ HTML;
     ): PasswordResetMailProvider {
         return new PasswordResetMailProvider(
             $queries,
-            new CanonicalCredentialLink('https://example.test', '/reset-password'),
+            CanonicalCredentialLink::fromPasswordResetConfiguration(
+                'https://example.test',
+                'https://example.test',
+                '/reset-password/complete'
+            ),
             $templates ?? $this->templates(),
             $mail
         );

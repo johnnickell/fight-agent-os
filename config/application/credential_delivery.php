@@ -77,9 +77,10 @@ return static function (Container $container): void {
         return new CanonicalCredentialLink($origin, '/activate');
     });
     $container->set('credential-delivery.password-reset-link', static fn(): CanonicalCredentialLink =>
-        new CanonicalCredentialLink(
-            getenv('APP_PASSWORD_RESET_ORIGIN') ?: '',
-            getenv('APP_PASSWORD_RESET_PATH') ?: ''
+        CanonicalCredentialLink::fromPasswordResetConfiguration(
+            getenv('APP_BROWSER_ORIGIN'),
+            getenv('APP_PASSWORD_RESET_ORIGIN'),
+            getenv('APP_PASSWORD_RESET_PATH')
         ));
     $container->set(SmtpTransport::class, static function () use ($environment): SmtpTransport {
         // Only the explicit test fixture can choose the fixed runner-local endpoint.
