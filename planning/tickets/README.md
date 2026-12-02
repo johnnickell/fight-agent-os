@@ -155,7 +155,7 @@
 | [TICKET-00150](00150-TICKET.md) | Remove the remaining repository-owned Python tooling | ready-for-agent | [EPIC-00028](../epics/00028-EPIC.md) |
 | [TICKET-00151](00151-TICKET.md) | Keep browser sign-in and refresh consistent | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00152](00152-TICKET.md) | Prevent overlapping invitation changes during recovery | done | [EPIC-00029](../epics/00029-EPIC.md) |
-| [TICKET-00153](00153-TICKET.md) | Reject broken reset links before sending mail | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
+| [TICKET-00153](00153-TICKET.md) | Reject broken reset links before sending mail | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00154](00154-TICKET.md) | Preserve planning records when refresh is interrupted | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00155](00155-TICKET.md) | Make Build and Sync reliable during local delivery | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00156](00156-TICKET.md) | Make local runtime startup safe to retry | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |

@@ -639,7 +639,7 @@
 | [TASK-00634](00634-TASK.md) | Make Roles administration compact and consistent | done | — |
 | [TASK-00635](00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | done | [TICKET-00151](../tickets/00151-TICKET.md) |
 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | done | [TICKET-00152](../tickets/00152-TICKET.md) |
-| [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | ready-for-agent | [TICKET-00153](../tickets/00153-TICKET.md) |
+| [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | done | [TICKET-00153](../tickets/00153-TICKET.md) |
 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | done | [TICKET-00154](../tickets/00154-TICKET.md) |
 | [TASK-00639](00639-TASK.md) | Keep Sync timeouts working when progress output stalls | ready-for-agent | [TICKET-00155](../tickets/00155-TICKET.md) |
 | [TASK-00640](00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | ready-for-agent | [TICKET-00155](../tickets/00155-TICKET.md) |
