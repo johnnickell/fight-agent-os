@@ -438,14 +438,19 @@ export function RolesPage({
     if (!first || pending.current || !admit({ ...first, role })) return;
     const current = cache.captureAuthenticationContext();
     const address = window.location.pathname + window.location.search;
+    let queryCurrent = true;
+    const checkQuery = () => {
+      queryCurrent &&=
+        isCurrentQuery() && address === window.location.pathname + window.location.search;
+      return queryCurrent;
+    };
     pending.current = true;
     setBusy(true);
-    const sameAddress = () => address === window.location.pathname + window.location.search;
-    const result = await mutations.applyPermissions(
-      role,
-      changes,
-      () => sameAddress() && admit({ ...first, role })
-    );
+    // Track navigation until the request settles, even if fresh authority temporarily removes the page.
+    window.addEventListener('popstate', checkQuery);
+    const result = await mutations
+      .applyPermissions(role, changes, () => checkQuery() && admit({ ...first, role }))
+      .finally(() => window.removeEventListener('popstate', checkQuery));
     pending.current = false;
     if (mounted.current) {
       setBusy(false);
@@ -471,7 +476,7 @@ export function RolesPage({
               message: `${result.confirmed} permission ${result.confirmed === 1 ? 'change' : 'changes'} confirmed.`
             };
     // A lost response may follow a commit. Reopen with a fresh read, not a replay.
-    const reinspect = isCurrentQuery() && sameAddress() ? role : undefined;
+    const reinspect = checkQuery() ? role : undefined;
     if (onOutcome) onOutcome(value, reinspect, current);
     else {
       setNotice({ value, current });

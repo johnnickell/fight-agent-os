@@ -194,6 +194,58 @@ describe('production role permission Apply journey', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it.each([false, true])(
+    'keeps only the current reinspection target when a peer refresh unmounts Apply (Back and Forward: %s)',
+    async (restoreQuery) => {
+      let receive: ((event: MessageEvent<unknown>) => void) | null = null;
+      class TestChannel {
+        set onmessage(handler: typeof receive) {
+          receive = handler;
+        }
+        postMessage() {}
+        close() {}
+      }
+      vi.stubGlobal('isSecureContext', true);
+      vi.stubGlobal('BroadcastChannel', TestChannel);
+      const view = mount({ partial: true, holdWrite: true });
+      await apply(true);
+      await waitFor(() => expect(view.writes()).toHaveLength(1));
+      act(() => {
+        receive?.(
+          new MessageEvent('message', {
+            data: {
+              version: 1,
+              sender: crypto.randomUUID().replaceAll('-', ''),
+              sequence: 1,
+              kind: 'authority-changed'
+            }
+          })
+        );
+      });
+      await waitFor(() => expect(view.principalReads()).toBe(2));
+      expect(screen.queryByRole('heading', { name: 'Roles' })).not.toBeInTheDocument();
+      if (restoreQuery) {
+        const original = window.location.href;
+        restore(differentQuery);
+        restore(original);
+      }
+      await view.finishWrite();
+      await waitFor(() => expect(view.principalReads()).toBe(3));
+      await view.finishRefresh();
+      expect(await screen.findByText('1 confirmed. 2 not attempted.')).toBeVisible();
+      expect(view.writes()).toEqual([['PUT', writePath(first), JSON.stringify({ confirm: true })]]);
+      if (restoreQuery) {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(view.membershipReads()).toBe(1);
+      } else {
+        const panel = within(await screen.findByRole('dialog'));
+        const assigned = within(panel.getByRole('region', { name: 'Assigned permissions' }));
+        expect(await assigned.findByText(first.name)).toBeVisible();
+        expect(view.membershipReads()).toBe(2);
+      }
+    }
+  );
+
   it.each(['read access', 'authentication context'])(
     'discards the outcome after losing %s',
     async (kind) => {
