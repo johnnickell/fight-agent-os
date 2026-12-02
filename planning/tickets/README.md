@@ -157,7 +157,7 @@
 | [TICKET-00152](00152-TICKET.md) | Prevent overlapping invitation changes during recovery | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00153](00153-TICKET.md) | Reject broken reset links before sending mail | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00154](00154-TICKET.md) | Preserve planning records when refresh is interrupted | done | [EPIC-00029](../epics/00029-EPIC.md) |
-| [TICKET-00155](00155-TICKET.md) | Make Build and Sync reliable during local delivery | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
+| [TICKET-00155](00155-TICKET.md) | Make Build and Sync reliable during local delivery | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00156](00156-TICKET.md) | Make local runtime startup safe to retry | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00157](00157-TICKET.md) | Keep application build evidence reusable after a graph refresh | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00158](00158-TICKET.md) | Load Project pages without a query per row | ready-for-agent | [EPIC-00029](../epics/00029-EPIC.md) |
