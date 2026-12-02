@@ -21,9 +21,10 @@ automatically invoke the next skill.
 Installing Pi, providers, third-party skills, and terminal extensions is a separate setup step. No account
 configuration or global skill installation is changed by this scaffold.
 
-[Build](build/SKILL.md) is the explicitly invoked local Team Lead coordinator: `/skill:build TASK-NNNNN`, or
-`/skill:build TICKET-NNNNN` when one eligible child is unambiguous. It dispatches fresh Pi role sessions for
-Engineer → independent Review → QA → Release Manager, including authorized non-force push, an open PR and
+[Build](build/SKILL.md) is the local Team Lead coordinator: invoke `/skill:build TASK-NNNNN` for the exact TASK.
+If you start from a TICKET, follow the [Build entry instructions](build/SKILL.md#bound-one-delivery) to identify
+a recommended TASK. A TICKET reference alone cannot start stage setup or dispatch. Build dispatches fresh Pi
+role sessions for Engineer → independent Review → QA → Release Manager, including authorized non-force push, an open PR and
 applicable screenshot uploads without another approval prompt. Five shared repair cycles cover review and QA;
 QA failures do not reset the allowance. The successful handoff is human review/merge on GitHub. Run `/reload`
 in an existing Pi session to discover the new skill. No subagent extension is required with the qualified Pi

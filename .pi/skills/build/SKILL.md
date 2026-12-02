@@ -1,6 +1,6 @@
 ---
 name: build
-description: Coordinate one approved TASK through fresh Engineer, independent Review, QA and authorized Land; accept an unambiguous TICKET input.
+description: Coordinate one explicitly selected, approved TASK through fresh Engineer, independent Review, QA and authorized Land.
 disable-model-invocation: true
 ---
 
@@ -20,7 +20,12 @@ ordinary Build keeps Engineer → independent Review → applicable QA → Land 
 `/skill:build TASK-NNNNN` delegates Work, independent Review, applicable QA and Land, including owned commits,
 non-force publication and suitable capture uploads. Do not ask again for these effects or ordinary task-owned
 cleanup. Never approve/merge/force-push/release/deploy or continue to another TASK. Respect narrower invocation
-authority. A TICKET selects only its sole unambiguous eligible TASK; otherwise ask, without decomposing it.
+authority.
+
+A TICKET reference does not select a TASK. If it has exactly one eligible TASK, recommend the exact
+`/skill:build TASK-NNNNN` command for that TASK and stop. If there is no sole eligible TASK, ask the operator
+how to proceed; do not guess or decompose the TICKET. Before setting up or dispatching any stage, confirm that
+an explicit operator invocation selected that exact TASK in the trusted Build workflow.
 
 Verify cwd/origin/branch/base/status, blockers, existing PR and unrelated changes. Reuse the operator's selected
 checkout; ask main versus worktree only when missing. If the native checkout is null, resolve or create the
