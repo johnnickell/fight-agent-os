@@ -293,7 +293,11 @@ final class WorktreeRemoval
             && array_key_exists('branch_checked_out_at', $actual) && $actual['branch_checked_out_at'] === null
             && ($present ? ($actual['path'] ?? null) === $checkout : array_key_exists('detached_worktree', $actual)
                 && $actual['detached_worktree'] === null && is_bool($actual['pruned'] ?? null))
-            && in_array($actual['branch_outcome'] ?? null, $delivery === null ? ['deleted', 'retained_unmerged'] : ['deleted'], true),
+            && in_array(
+                $actual['branch_outcome'] ?? null,
+                $delivery === null ? ['deleted', 'retained_unmerged'] : ['deleted'],
+                true
+            ),
             'Unqualified Worktrunk removal outcome; inspect actual source/ref/registration, never force'
         );
 

@@ -83,6 +83,34 @@ final class DependencyRetirement
     }
 
     /**
+     * Rejects Linux mount points even when a bind mount has the same device number
+     */
+    public static function checkMounts(string $checkout): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            return;
+        }
+        $mountInfo = Native::read('/proc/self/mountinfo');
+        Native::require(
+            strlen($mountInfo) > 1 && str_ends_with($mountInfo, "\n"),
+            'Cannot inspect dependency mount points'
+        );
+        // Drop exactly the kernel's final record terminator; an empty record still fails closed.
+        foreach (Native::lines(substr($mountInfo, 0, -1)) as $line) {
+            Native::require(
+                preg_match('~^\d+ \d+ \d+:\d+ /\S* (/\S*) \S+ (?:\S+ )*- \S+ \S+ \S+$~D', $line, $fields) === 1,
+                'Cannot inspect dependency mount points'
+            );
+            $point = (string) preg_replace_callback(
+                '/\\\\([0-7]{3})/',
+                static fn (array $match): string => chr((int) octdec($match[1]) & 255),
+                $fields[1]
+            );
+            Native::require(!Native::beneath($point, $checkout), 'Mounted checkout content retained: '.$point);
+        }
+    }
+
+    /**
      * Removes one verified directory without following links or crossing devices
      */
     private static function removeRoot(string $main, string $root): void
@@ -210,34 +238,6 @@ final class DependencyRetirement
         Native::require(is_array($selected), 'Cannot identify verified dependency path: '.$path);
 
         return $named['dev'] === $selected['dev'] && $named['ino'] === $selected['ino'];
-    }
-
-    /**
-     * Rejects Linux mount points even when a bind mount has the same device number
-     */
-    public static function checkMounts(string $checkout): void
-    {
-        if (PHP_OS_FAMILY !== 'Linux') {
-            return;
-        }
-        $mountInfo = Native::read('/proc/self/mountinfo');
-        Native::require(
-            strlen($mountInfo) > 1 && str_ends_with($mountInfo, "\n"),
-            'Cannot inspect dependency mount points'
-        );
-        // Drop exactly the kernel's final record terminator; an empty record still fails closed.
-        foreach (Native::lines(substr($mountInfo, 0, -1)) as $line) {
-            Native::require(
-                preg_match('~^\d+ \d+ \d+:\d+ /\S* (/\S*) \S+ (?:\S+ )*- \S+ \S+ \S+$~D', $line, $fields) === 1,
-                'Cannot inspect dependency mount points'
-            );
-            $point = (string) preg_replace_callback(
-                '/\\\\([0-7]{3})/',
-                static fn (array $match): string => chr((int) octdec($match[1]) & 255),
-                $fields[1]
-            );
-            Native::require(!Native::beneath($point, $checkout), 'Mounted checkout content retained: '.$point);
-        }
     }
 
     /**
