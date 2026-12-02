@@ -8,6 +8,22 @@ import { deferred } from '../apiFixtures';
 import { loginSuccess } from '../loginFixtures';
 import { directoryPage, directoryResponse } from '../userDirectoryFixtures';
 
+import type * as accountApi from '@fight/react/account';
+import type { ComponentProps } from 'react';
+
+type RolePageProps = ComponentProps<typeof accountApi.RolesPage>;
+const observeRoles = vi.fn<(props: RolePageProps) => void>();
+vi.mock('@fight/react/account', async (importOriginal) => {
+  const shared = await importOriginal<typeof accountApi>();
+  return {
+    ...shared,
+    RolesPage: (props: RolePageProps) => {
+      observeRoles(props);
+      return <shared.RolesPage {...props} />;
+    }
+  };
+});
+
 const pathname = '/admin/roles';
 const configuration =
   '{"schema_version":2,"api_base_path":"/api/v1","app_debug":false,"swagger_available":false}';
@@ -178,6 +194,7 @@ function restore(address: string) {
 const differentQuery = `${pathname}?page=1&per_page=25&sort=Created&order=desc`;
 
 afterEach(() => {
+  observeRoles.mockClear();
   vi.unstubAllGlobals();
   window.history.replaceState(null, '', '/');
 });
@@ -338,6 +355,23 @@ describe('production role permission Apply journey', () => {
       }
     }
   );
+
+  it('refuses a stale Apply event synchronously and releases a claim that ends without a result', async () => {
+    const view = mount({ partial: true });
+    const { user, button } = await stage(true, role, [first]);
+    const begin = observeRoles.mock.lastCall?.[0].beginPermissionApply;
+    if (!begin) throw new Error('Expected the host Apply handler');
+    act(() => {
+      const abandon = begin(() => true);
+      expect(abandon).toBeTypeOf('function');
+      expect(begin(() => true)).toBeUndefined();
+      abandon?.();
+    });
+    expect(button).toBeEnabled();
+    await user.click(button);
+    await waitFor(() => expect(view.writes()).toHaveLength(1));
+    await view.finishRefresh();
+  });
 
   it.each(['read access', 'authentication context'])(
     'discards the outcome after losing %s',
