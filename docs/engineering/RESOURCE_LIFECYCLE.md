@@ -103,8 +103,8 @@ Later invocations use the cached executable without downloading it. Docker, Git,
 tools remain prerequisites of the operations that call them. The CLI runs on the host so it sees native
 Git registration, filesystem ownership, ACLs and active source consumers.
 
-The separate `bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` tools still use
-Python. Their supplier and QA ports own retirement of their remaining Python imports.
+`bin/https`, `bin/local-domain`, `bin/local-dns` and `bin/ingress` use that same pinned PHP CLI.
+`bin/qa` still uses Python, including its private domain and ingress helpers, until the human QA port.
 
 ## Configuration and readiness
 

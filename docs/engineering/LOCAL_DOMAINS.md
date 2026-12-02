@@ -36,7 +36,8 @@ Plans bind registry digest, native Git identity and HEAD. Apply refuses stale pl
 collisions, overlapping project zones, aliases and changes under a running gateway.
 Checkout UUIDs live in native Git metadata; moving a worktree retains its name.
 TASK labels include ten SHA-256 hexadecimal characters of that canonical UUID.
-Removing/recreating source cannot inherit another checkout's identity.
+Removing/recreating source cannot inherit another checkout's identity. If you prepared a plan before
+switching from the Python tools to PHP, preview it again; the registry itself keeps the existing format.
 
 ## Repository startup and worktree environments
 
@@ -61,7 +62,8 @@ Prepare the project base/wildcard leaf explicitly through `bin/https` (Fight) or
 project's `bin/ingress certificate` adapter. `setup` reuses a valid project leaf;
 `renew` stages and validates a new pair, and `restore` restores the previous pair.
 Only leaves/public CA are mounted, never CA signing material. Refresh the supplier
-and affected gateways explicitly after rotation. Removal refuses attached consumers.
+and affected gateways explicitly after rotation. A worktree cannot remove the shared project leaf.
+Retire it only through the primary selection after all attached consumers are stopped.
 
 ## DNS and front doors
 

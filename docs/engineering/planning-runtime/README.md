@@ -8,7 +8,7 @@ The final candidate's TASK/handoff supplies its exact committed source and fresh
 
 | Trace | Source | Meaning |
 |---|---|---|
-| Shared supplier | [local ingress](../LOCAL_INGRESS.md), `scripts/local_ingress.py` | Existing separate Nginx/docker-gen; only discovery mounts a socket |
+| Shared supplier | [local ingress](../LOCAL_INGRESS.md), [Ingress.php](../../../scripts/Runtime/Ingress.php) and [IngressControl.php](../../../scripts/Runtime/IngressControl.php) | Existing separate Nginx/docker-gen; only discovery mounts a socket |
 | Application peers, secrets, volumes | [compose.yaml](../../../compose.yaml) | Only gateway receives external ingress membership through the generated override; private services publish no ports |
 | Gateway → FPM | [gateway configuration](../../../etc/docker/https/default.conf), [`Ingress::prepare`](../../../scripts/Runtime/Ingress.php) | Exact canonical authority, TLS, closed forwarding metadata and FastCGI |
 | FPM/tooling → PostgreSQL | Compose service secrets and `etc/docker/php/runtime-secrets.php` | One application database URL; tooling additionally receives a separate guarded test URL |

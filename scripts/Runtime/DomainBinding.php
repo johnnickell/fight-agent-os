@@ -10,6 +10,8 @@ namespace Fight\Runtime;
  * Reads and maintains runtime enrollment in the existing local-domain registry
  *
  * @phpstan-type Binding array{id: string, task: string|null, host: string}
+ * @phpstan-type Project array{namespace: string, bindings: array<string,Binding>}
+ * @phpstan-type Registry array{version: int, projects: array<string,Project>}
  */
 final class DomainBinding
 {
@@ -36,9 +38,9 @@ final class DomainBinding
      *
      * @return Binding|null
      */
-    public static function current(Installation $installation): ?array
+    public static function current(Installation $installation, ?string $supplier = null): ?array
     {
-        $project = self::read(self::registry($installation))['projects'][$installation->main] ?? null;
+        $project = self::inventory($supplier ?? $installation->main)['projects'][$installation->main] ?? null;
         if ($project === null) {
             return null;
         }
@@ -57,8 +59,12 @@ final class DomainBinding
      *
      * @return Binding|null
      */
-    public static function ensure(Installation $installation, ?string $task, bool $unregistered): ?array
-    {
+    public static function ensure(
+        Installation $installation,
+        ?string $task,
+        bool $unregistered,
+        ?string $supplier = null
+    ): ?array {
         if ($unregistered) {
             Native::require(
                 $installation->isolated && $task === null,
@@ -87,26 +93,16 @@ final class DomainBinding
 
             return null;
         }
-        $registry = self::registry($installation);
-        $lock = dirname($registry).'/domains/bindings.lock';
-        Native::mkdir(dirname($lock));
-        Native::require(!is_link($lock), 'Aliased registration lock refused');
-        $handle = @fopen($lock, 'ab');
-        Native::require(is_resource($handle), 'Cannot open registration lock');
-        try {
-            Native::require(flock($handle, LOCK_EX), 'Cannot lock local-domain registry');
-            $data = self::read($registry);
+        $supplier ??= $installation->main;
+
+        return self::locked($supplier, static function () use ($supplier, $installation, $task): ?array {
+            $data = self::inventory($supplier);
             $project = $data['projects'][$installation->main] ?? null;
             if ($project === null) {
                 return null;
             }
-            [$key, $marker, $id] = self::native($installation);
-            $current = $project['bindings'][$key] ?? null;
+            $current = self::current($installation, $supplier);
             if ($current !== null) {
-                Native::require(
-                    $current['id'] === $id,
-                    'Checkout identity changed; explicitly retire stale registration'
-                );
                 Native::require(
                     $task === null || $current['task'] === $task,
                     'Checkout already belongs to a different TASK; preview a change explicitly'
@@ -115,62 +111,251 @@ final class DomainBinding
                 return $current;
             }
             Native::require($installation->isolated, 'Assign the primary checkout explicitly with plan --primary');
+            [, , $id] = self::native($installation);
+            $next = self::desired($installation, $project['namespace'], false, $task, $id ?? Native::uuid());
+            self::persist($supplier, $data, $installation, $project['namespace'], $next);
+
+            return $next;
+        });
+    }
+
+    /**
+     * Runs one operation while holding the binding lock
+     *
+     * @template T
+     * @phpstan-param callable(): T $operation
+     * @phpstan-return T
+     */
+    public static function locked(string $supplier, callable $operation): mixed
+    {
+        $lock = dirname(self::registry($supplier)).'/domains/bindings.lock';
+        Native::mkdir(dirname($lock));
+        Native::require(!is_link($lock), 'Aliased registration lock refused');
+        $handle = @fopen($lock, 'ab');
+        Native::require(is_resource($handle), 'Cannot open registration lock');
+        try {
+            Native::require(flock($handle, LOCK_EX), 'Cannot lock local-domain registry');
+
+            return $operation();
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Builds a binding from the actual TASK and native Checkout ID
+     *
+     * @return Binding
+     */
+    public static function desired(
+        Installation $installation,
+        string $zone,
+        bool $primary,
+        ?string $task,
+        string $id
+    ): array {
+        Native::require(self::uuid($id), 'Invalid Checkout UUID');
+        if ($primary) {
+            Native::require(!$installation->isolated, 'Primary registration requires the main checkout');
+            $task = null;
+        } else {
+            Native::require($installation->isolated, 'TASK registration requires a linked checkout');
             if ($task === null) {
                 $branch = Native::text(['git', 'branch', '--show-current'], $installation->checkout);
                 $task = preg_match('~^feature/(task-[0-9]{5})(?:-|$)~', $branch, $match) ? strtoupper($match[1]) : '';
             }
-            Native::require(
-                preg_match('/^TASK-[0-9]{5}$/D', $task) === 1,
-                'Select --task TASK-NNNNN for this new Checkout registration'
-            );
+            Native::require(preg_match('/^TASK-[0-9]{5}$/D', $task) === 1, 'Select --task TASK-NNNNN');
             $record = $installation->checkout.'/planning/tasks/'.substr($task, 5).'-TASK.md';
             Native::require(
                 is_file($record) && preg_match('/^id: '.$task.'$/m', Native::read($record)) === 1,
                 'Actual TASK record missing in selected checkout'
             );
-            $id ??= strtolower(match (PHP_OS_FAMILY) {
-                'Darwin' => Native::text(['/usr/bin/uuidgen'], $installation->checkout),
-                default  => trim(Native::read('/proc/sys/kernel/random/uuid'))
-            });
-            Native::require(self::uuid($id), 'Native Checkout UUID generation unavailable');
-            $next = ['id' => $id, 'task' => $task, 'host' => self::host($project['namespace'], $task, $id)];
-            foreach ($data['projects'] as $peer) {
-                foreach ($peer['bindings'] as $other) {
+        }
+
+        return ['id' => $id, 'task' => $task, 'host' => self::host($zone, $task, $id)];
+    }
+
+    /**
+     * Writes the selected binding after checking namespace, peer and gateway ownership
+     *
+     * @phpstan-param Registry $data
+     * @phpstan-param Binding|null $next
+     */
+    public static function persist(
+        string $supplier,
+        array $data,
+        Installation $installation,
+        string $zone,
+        ?array $next
+    ): void {
+        [$key, $marker, $id] = self::native($installation);
+        $root = $installation->main;
+        self::qualifyZone($data['projects'], $root, $zone);
+        $current = self::current($installation, $supplier);
+        if ($current === $next) {
+            return;
+        }
+        $label = 'label=com.docker.compose.project='.$installation->project;
+        $ids = Native::lines(Native::text(['docker', 'ps', '-q', '--filter', $label], $root));
+        foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $root) as $item) {
+            $service = $item['Config']['Labels']['com.docker.compose.service'] ?? null;
+            Native::require(
+                !in_array($service, ['https', 'fight-https-preview'], true),
+                'Stop the selected HTTPS gateway before changing its canonical domain; preserve its data'
+            );
+        }
+        $data['projects'][$root] ??= ['namespace' => $zone, 'bindings' => []];
+        if ($next === null) {
+            unset($data['projects'][$root]['bindings'][$key]);
+        } else {
+            Native::require($id === null || $id === $next['id'], 'Checkout identity is immutable');
+            foreach ($data['projects'] as $peerRoot => $peer) {
+                foreach ($peer['bindings'] as $otherKey => $other) {
                     Native::require(
-                        $other['host'] !== $next['host'] && $other['id'] !== $id,
+                        ($peerRoot === $root && $otherKey === $key)
+                        || ($other['host'] !== $next['host'] && $other['id'] !== $next['id']),
                         'Conflicting hostname or Checkout UUID'
                     );
                 }
             }
-            $label = 'label=com.docker.compose.project='.$installation->project;
-            $ids = Native::lines(Native::text(['docker', 'ps', '-q', '--filter', $label], $installation->main));
-            foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $installation->main) as $item) {
-                $service = $item['Config']['Labels']['com.docker.compose.service'] ?? null;
-                Native::require(
-                    !in_array($service, ['https', 'fight-https-preview'], true),
-                    'Stop the selected HTTPS gateway before changing its canonical domain; preserve its data'
-                );
-            }
-            if (!file_exists($marker)) {
+            if ($id === null) {
                 $stream = @fopen($marker, 'xb');
                 Native::require(is_resource($stream), 'Cannot exclusively create Checkout identity');
                 try {
-                    Native::require(fwrite($stream, $id."\n") === 37, 'Cannot write Checkout identity');
+                    Native::require(fwrite($stream, $next['id']."\n") === 37, 'Cannot write Checkout identity');
                 } finally {
                     fclose($stream);
                 }
             }
-            $data['projects'][$installation->main]['bindings'][$key] = $next;
-            foreach ($data['projects'] as &$entry) {
-                $entry['bindings'] = (object) $entry['bindings'];
-            }
-            unset($entry);
-            Native::writePrivate($registry, Native::json($data, JSON_PRETTY_PRINT)."\n");
-
-            return $next;
-        } finally {
-            fclose($handle);
+            $data['projects'][$root]['bindings'][$key] = $next;
         }
+        self::write($supplier, $data);
+    }
+
+    /**
+     * Validates established namespaces and rejects overlapping peers
+     *
+     * @param array<string,array{namespace: string, bindings: array<string,Binding>}> $projects
+     */
+    public static function qualifyZone(array $projects, string $root, string $zone): void
+    {
+        Native::require(self::namespace($zone) === $zone, 'Initial enrollment requires --namespace local.{domain}');
+        foreach ($projects as $peerRoot => $project) {
+            $peer = $project['namespace'];
+            Native::require(
+                $peerRoot === $root ? $peer === $zone : ($zone !== $peer
+                && !str_ends_with($zone, '.'.$peer) && !str_ends_with($peer, '.'.$zone)),
+                'Cannot retarget an enrolled namespace or overlap a peer'
+            );
+        }
+    }
+
+    /**
+     * Encodes JSON maps even when a project has no remaining bindings
+     *
+     * @phpstan-param Registry $data
+     */
+    public static function document(array $data): string
+    {
+        foreach ($data['projects'] as &$project) {
+            $project['bindings'] = (object) $project['bindings'];
+        }
+        unset($project);
+
+        $document = ['version' => $data['version'], 'projects' => (object) $data['projects']];
+
+        return Native::json($document, JSON_PRETTY_PRINT);
+    }
+
+    /**
+     * Resolves the owned registry path without following aliases
+     */
+    public static function registry(string $supplier): string
+    {
+        $path = $supplier.'/var/local-ingress/hosts.json';
+        Native::require(Native::canonical(dirname($path).'/domains') === dirname($path).'/domains'
+            && Native::canonical($path) === $path && !is_link($path), 'Aliased local-domain registry refused');
+
+        return $path;
+    }
+
+    /**
+     * Reads and validates the shared registry before returning any binding
+     *
+     * @return array{version: int, projects: array<string,array{namespace: string, bindings: array<string,Binding>}>}
+     */
+    public static function inventory(string $supplier): array
+    {
+        $path = self::registry($supplier);
+        $data = ['version' => 1, 'projects' => []];
+        if (file_exists($path)) {
+            $document = Native::read($path);
+            $object = json_decode($document, flags: JSON_THROW_ON_ERROR);
+            Native::require(
+                is_object($object) && ($object->version ?? null) === 1 && is_object($object->projects ?? null),
+                'Unknown host registry; inspect before mutation'
+            );
+            foreach (get_object_vars($object->projects) as $project) {
+                Native::require(is_object($project) && is_object($project->bindings ?? null), 'Invalid project entry');
+            }
+            $data = json_decode($document, true, flags: JSON_THROW_ON_ERROR);
+        }
+        $zones = $hosts = $ids = [];
+        foreach ($data['projects'] as $root => $project) {
+            $zone = $project['namespace'] ?? '';
+            Native::require(
+                is_string($zone) && self::namespace($zone) === $zone && is_string($root) && str_starts_with($root, '/'),
+                'Invalid registered project'
+            );
+            foreach ($zones as $peer) {
+                Native::require(
+                    $zone !== $peer && !str_ends_with($zone, '.'.$peer) && !str_ends_with($peer, '.'.$zone),
+                    'Duplicate or overlapping project namespaces'
+                );
+            }
+            $zones[] = $zone;
+            foreach ($project['bindings'] as $key => $binding) {
+                $id = $binding['id'] ?? '';
+                $host = $binding['host'] ?? '';
+                Native::require(is_string($id) && self::uuid($id) && is_string($host) && is_array($binding)
+                    && array_key_exists('task', $binding) && ($binding['task'] === null || is_string($binding['task']))
+                    && $host === self::host($zone, $binding['task'], $id) && !isset($hosts[$host]) && !isset($ids[$id])
+                    && self::administrativeKey((string) $key), 'Invalid or conflicting Checkout registration');
+                $hosts[$host] = $ids[$id] = true;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Reads the Checkout identifier from its native Git directory
+     *
+     * @return array{string,string,string|null}
+     */
+    public static function native(Installation $installation): array
+    {
+        $checkout = $installation->checkout;
+        $commonPath = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $checkout);
+        $common = Native::canonical($commonPath);
+        $admin = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
+        Native::require(Native::beneath($admin, $common), 'Git administrative directory is outside this repository');
+        $marker = $admin.'/fight-local-checkout-id';
+        Native::require(!is_link($marker), 'Aliased Checkout identity refused');
+        $id = file_exists($marker) ? trim(Native::read($marker)) : null;
+        Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');
+
+        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id];
+    }
+
+    /**
+     * Writes the existing shared registry format
+     *
+     * @phpstan-param Registry $data
+     */
+    private static function write(string $supplier, array $data): void
+    {
+        Native::writePrivate(self::registry($supplier), self::document($data)."\n");
     }
 
     /**
@@ -197,85 +382,10 @@ final class DomainBinding
     }
 
     /**
-     * Resolves the owned registry path without following aliases
-     */
-    private static function registry(Installation $installation): string
-    {
-        $path = $installation->main.'/var/local-ingress/hosts.json';
-        Native::require(Native::canonical(dirname($path).'/domains') === dirname($path).'/domains'
-            && Native::canonical($path) === $path && !is_link($path), 'Aliased local-domain registry refused');
-
-        return $path;
-    }
-
-    /**
-     * Reads and validates the shared registry before returning any binding
-     *
-     * @return array{version: int, projects: array<string,array{namespace: string, bindings: array<string,Binding>}>}
-     */
-    private static function read(string $path): array
-    {
-        $data = ['version' => 1, 'projects' => []];
-        if (file_exists($path)) {
-            $data = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
-        }
-        Native::require(
-            ($data['version'] ?? null) === 1 && is_array($data['projects'] ?? null),
-            'Unknown host registry; inspect before mutation'
-        );
-        $zones = $hosts = $ids = [];
-        foreach ($data['projects'] as $root => $project) {
-            $zone = $project['namespace'] ?? '';
-            Native::require(
-                self::namespace($zone) === $zone && is_array($project['bindings'] ?? null)
-                    && str_starts_with($root, '/'),
-                'Invalid registered project'
-            );
-            foreach ($zones as $peer) {
-                Native::require(
-                    $zone !== $peer && !str_ends_with($zone, '.'.$peer) && !str_ends_with($peer, '.'.$zone),
-                    'Duplicate or overlapping project namespaces'
-                );
-            }
-            $zones[] = $zone;
-            foreach ($project['bindings'] as $key => $binding) {
-                $id = $binding['id'] ?? '';
-                $host = $binding['host'] ?? '';
-                Native::require(self::uuid($id) && $host === self::host($zone, $binding['task'], $id)
-                    && !isset($hosts[$host]) && !isset($ids[$id])
-                    && self::administrativeKey((string) $key), 'Invalid or conflicting Checkout registration');
-                $hosts[$host] = $ids[$id] = true;
-            }
-        }
-
-        return $data;
-    }
-
-    /**
      * Checks the canonical relative POSIX key contract of the shared registry reader
      */
     private static function administrativeKey(string $key): bool
     {
         return $key === '.' || array_intersect(['', '.', '..'], explode('/', $key)) === [];
-    }
-
-    /**
-     * Reads the Checkout identifier from its native Git directory
-     *
-     * @return array{string,string,string|null}
-     */
-    private static function native(Installation $installation): array
-    {
-        $checkout = $installation->checkout;
-        $commonPath = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $checkout);
-        $common = Native::canonical($commonPath);
-        $admin = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
-        Native::require(Native::beneath($admin, $common), 'Git administrative directory is outside this repository');
-        $marker = $admin.'/fight-local-checkout-id';
-        Native::require(!is_link($marker), 'Aliased Checkout identity refused');
-        $id = file_exists($marker) ? trim(Native::read($marker)) : null;
-        Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');
-
-        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id];
     }
 }
