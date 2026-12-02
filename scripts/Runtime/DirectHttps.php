@@ -29,6 +29,11 @@ final readonly class DirectHttps
     public function operate(string $action): void
     {
         $compose = [$this->root.'/bin/runtime', 'docker', 'compose', '--profile', 'https'];
+        if ($action === 'down') {
+            $this->stop($compose);
+
+            return;
+        }
         $directory = $this->root.'/var/https/certs';
         Native::require(Native::canonical($directory) === $directory && !is_link($directory), 'Aliased TLS directory');
         $cert = $directory.'/localhost.pem';
@@ -76,8 +81,7 @@ final readonly class DirectHttps
 
             return;
         }
-        Native::run([...$compose, 'stop', 'https', 'https_php'], $this->root);
-        Native::run([...$compose, 'rm', '--force', 'https', 'https_php'], $this->root);
+        $this->stop($compose);
         if ($action === 'remove') {
             foreach ([$cert, $key] as $path) {
                 Native::require(!file_exists($path) || unlink($path), 'Cannot remove direct TLS leaf/key');
@@ -149,5 +153,16 @@ REGEX;
         );
 
         return $settings;
+    }
+
+    /**
+     * Removes only the direct TLS services after stopping them
+     *
+     * @phpstan-param list<string> $compose
+     */
+    private function stop(array $compose): void
+    {
+        Native::run([...$compose, 'stop', 'https', 'https_php'], $this->root);
+        Native::run([...$compose, 'rm', '--force', 'https', 'https_php'], $this->root);
     }
 }

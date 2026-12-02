@@ -46,7 +46,13 @@ final readonly class LocalDns
      */
     public function operate(string $action): void
     {
-        [$plan, $corefile, $model] = $this->desired();
+        if ($action === 'down') {
+            $this->requireInstalled();
+            $this->compose(['stop', 'dns']);
+
+            return;
+        }
+        [$plan, $corefile] = $this->desired();
         $planFile = $this->state.'/plan.json';
         $config = $this->state.'/config/Corefile';
         $compose = $this->state.'/compose.json';
@@ -104,17 +110,7 @@ final readonly class LocalDns
 
                 return;
         }
-        $this->owned();
-        Native::require(
-            is_file($compose) && !is_link($compose)
-            && json_decode(Native::read($compose), true, flags: JSON_THROW_ON_ERROR) === $model,
-            'DNS runtime configuration changed'
-        );
-        if ($action === 'down') {
-            $this->compose(['stop', 'dns']);
-
-            return;
-        }
+        $this->requireInstalled();
         Native::require(
             is_file($config) && Native::canonical($config) === $config && Native::read($config) === $corefile,
             'Registrations changed; prepare and apply DNS plan'
@@ -160,6 +156,24 @@ final readonly class LocalDns
             $corefile .= "\n";
         }
         $corefile .= ".:5353 {\n    template ANY ANY { rcode REFUSED }\n}\n";
+        $model = $this->composeModel();
+        $plan = [
+            'registry'   => hash('sha256', DomainBinding::document($inventory)),
+            'namespaces' => $zones,
+            'port'       => self::PORT,
+            'source'     => hash('sha256', Native::json(['corefile' => $corefile, 'compose' => $model]))
+        ];
+
+        return [$plan, $corefile, $model];
+    }
+
+    /**
+     * Builds the DNS service model independently of the installed zones
+     *
+     * @return array<mixed>
+     */
+    private function composeModel(): array
+    {
         // Keep the structure and key order of existing Compose files for offline comparison.
         $service = [
             'image'    => self::IMAGE,
@@ -172,18 +186,25 @@ final readonly class LocalDns
             'volumes'  => [Ingress::mount($this->state.'/config', '/config')],
             'networks' => ['dns']
         ];
-        $model = [
+
+        return [
             'services' => ['dns' => $service],
             'networks' => ['dns' => ['name' => self::PROJECT, 'labels' => [self::OWNER => $this->supplier]]]
         ];
-        $plan = [
-            'registry'   => hash('sha256', DomainBinding::document($inventory)),
-            'namespaces' => $zones,
-            'port'       => self::PORT,
-            'source'     => hash('sha256', Native::json(['corefile' => $corefile, 'compose' => $model]))
-        ];
+    }
 
-        return [$plan, $corefile, $model];
+    /**
+     * Verifies the installed model and reserved ownership before operating services
+     */
+    private function requireInstalled(): void
+    {
+        $this->owned();
+        $compose = $this->state.'/compose.json';
+        Native::require(
+            is_file($compose) && !is_link($compose)
+            && json_decode(Native::read($compose), true, flags: JSON_THROW_ON_ERROR) === $this->composeModel(),
+            'DNS runtime configuration changed'
+        );
     }
 
     /**
