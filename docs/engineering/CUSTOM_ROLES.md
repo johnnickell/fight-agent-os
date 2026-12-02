@@ -86,9 +86,11 @@ separately. A denial, unconfirmed response, retired visit or changed query or au
 An in-flight write can still commit; the browser neither rolls it back nor replays it. After attempted writes,
 the browser refreshes authority and reports partial results. A lost response does not suppress the request for
 other tabs to refresh their authority if an earlier write was confirmed and the authentication context is still
-current. Authentication rejection still follows session recovery. The browser rereads membership when the
-original table query and read access still permit it. A confirmation means the request succeeded, not that a
-new audit event exists.
+current. Authentication rejection still follows session recovery. Agent OS clears the protected screen while
+it checks authority. It keeps only Apply's result and reread target in memory, not the staged edits or old
+assignments. When the same session can still read Roles and Permissions on that visit, the host shows the
+result. It rereads assignments only if the original table query was not retired. A confirmation means the
+request succeeded, not that a new audit event exists.
 
 ### Staged permission changes
 
@@ -103,7 +105,7 @@ and the visit check before each write. See also the [historical single-write vie
 | 1 | [`RolePermissions`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) reads membership independently of the Available catalog. `useAvailablePermissions` validates one catalog page at a time on request; the panel stages eligible selections locally and submits only on Apply. |
 | 2 | [`RolesPage`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) checks that the originating visit is still mounted and its table query and authority are current. [`CustomRoleService.applyPermissions`](../../packages/react/src/features/authority/CustomRoleService.ts) checks the authentication context and that guard before each confirmed PUT or DELETE. |
 | 3 | [The API gate](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) and the [grant](../../src/Adapter/Http/Action/Api/V1/Authority/GrantRolePermissionAction.php) or [revoke](../../src/Adapter/Http/Action/Api/V1/Authority/RevokeRolePermissionAction.php) Action admit each request. The Action dispatches the existing package command through the bus. A valid null success is required before considering the next write. |
-| 4–5 | `CustomRoleService` stops on failure or when the guard no longer passes, then refreshes authority after attempted writes. `RolesPage` reports confirmed and unattempted writes only in the originating visit with matching authentication. [`CatalogService.membership`](../../packages/react/src/features/authority/CatalogService.ts) rereads assignments only when the query and verified read access still permit it. A dispatched write is not rolled back or replayed. |
+| 4–5 | `CustomRoleService` stops on failure or when the guard no longer passes, then refreshes authority after attempted writes. `RolesPage` hands the result to the [Agent OS host](../../client/src/routes/ApplicationJourney.tsx), which checks the originating visit, authentication context and fresh read permissions before showing it. [`CatalogService.membership`](../../packages/react/src/features/authority/CatalogService.ts) rereads assignments only when the query and verified read access still permit it. A dispatched write is not rolled back or replayed. |
 
 This source view compresses session refresh and bus dispatch. It does not show package transaction/audit
 internals or constitute live browser or Symfony evidence.

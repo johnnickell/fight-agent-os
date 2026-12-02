@@ -322,7 +322,13 @@ export function RolesPage({
   notice?: AdministrationNotice | undefined;
   reinspectRole?: CatalogRole | undefined;
   onReinspect?: (() => void) | undefined;
-  onOutcome?: ((notice: AdministrationNotice, role?: CatalogRole) => void) | undefined;
+  /**
+   * Hands off an Apply result even if a refresh unmounts this page. Hosts must check the
+   * originating visit, authentication context and fresh read access, and retire a reread on query change.
+   */
+  onOutcome?:
+    | ((notice: AdministrationNotice, role?: CatalogRole, current?: () => boolean) => void)
+    | undefined;
 }) {
   const load = useCallback<CatalogReader<CatalogRole>>(
     (page, signal) => catalog.roles(page, signal),
@@ -431,16 +437,22 @@ export function RolesPage({
     const first = changes[0];
     if (!first || pending.current || !admit({ ...first, role })) return;
     const current = cache.captureAuthenticationContext();
+    const address = window.location.pathname + window.location.search;
     pending.current = true;
     setBusy(true);
-    const result = await mutations.applyPermissions(role, changes, () => admit({ ...first, role }));
+    const sameAddress = () => address === window.location.pathname + window.location.search;
+    const result = await mutations.applyPermissions(
+      role,
+      changes,
+      () => sameAddress() && admit({ ...first, role })
+    );
     pending.current = false;
     if (mounted.current) {
       setBusy(false);
       setIntent(undefined);
       heading.current?.focus();
     }
-    if (!mounted.current || !current()) return;
+    if (!current() || (!mounted.current && !onOutcome)) return;
     const failed = changes[result.confirmed];
     const unattempted = changes.length - result.attempted;
     const value: AdministrationNotice =
@@ -459,8 +471,8 @@ export function RolesPage({
               message: `${result.confirmed} permission ${result.confirmed === 1 ? 'change' : 'changes'} confirmed.`
             };
     // A lost response may follow a commit. Reopen with a fresh read, not a replay.
-    const reinspect = isCurrentQuery() ? role : undefined;
-    if (onOutcome) onOutcome(value, reinspect);
+    const reinspect = isCurrentQuery() && sameAddress() ? role : undefined;
+    if (onOutcome) onOutcome(value, reinspect, current);
     else {
       setNotice({ value, current });
       if (reinspect) queueReinspection({ role: reinspect, current });

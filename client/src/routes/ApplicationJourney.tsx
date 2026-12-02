@@ -132,18 +132,47 @@ export function ApplicationView({
     actorId: string;
     notice: AdministrationNotice;
     roleVisit?: NonNullable<typeof roleVisit>;
-    role?: CatalogRole | undefined;
+    reinspection?: { role: CatalogRole; search: string } | undefined;
+    currentApply?: (() => boolean) | undefined;
   }>();
+  const canSeeApply =
+    evaluateAccess(dispatch, [{ kind: 'permissions', all: ['READ_ROLES', 'READ_PERMISSIONS'] }]) ===
+    'allowed';
+  const currentApply = adminOutcome?.currentApply;
   useEffect(() => {
     if (
       !adminOutcome ||
-      (adminOutcome.pathname === pathname && credential.status === 'authenticated')
+      (adminOutcome.pathname === pathname &&
+        credential.status === 'authenticated' &&
+        (!currentApply || (currentApply() && (dispatch.status !== 'authenticated' || canSeeApply))))
     )
       return;
     queueMicrotask(() => {
       setAdminOutcome((saved) => (saved === adminOutcome ? undefined : saved));
     });
-  }, [adminOutcome, pathname, credential.status]);
+  }, [adminOutcome, pathname, credential.status, currentApply, dispatch, canSeeApply]);
+  const roleSearch = route?.destination === 'roles' ? route.normalizeSearch : undefined;
+  useLayoutEffect(() => {
+    if (!roleSearch) return;
+    const retireReinspection = () => {
+      const search = roleSearch(window.location.search).search;
+      setAdminOutcome((saved) =>
+        saved?.reinspection && saved.reinspection.search !== search
+          ? { ...saved, reinspection: undefined }
+          : saved
+      );
+    };
+    retireReinspection();
+    window.addEventListener('popstate', retireReinspection);
+    return () => window.removeEventListener('popstate', retireReinspection);
+  }, [roleSearch, tableRestoration]);
+  const roleOutcome =
+    adminOutcome?.roleVisit === roleVisit &&
+    authority.status === 'authenticated' &&
+    adminOutcome.actorId === authority.principal.userId &&
+    (!currentApply || (canSeeApply && currentApply()))
+      ? adminOutcome
+      : undefined;
   const passwordChanged = credential.passwordChanged === true || session.passwordChange.completed();
   useEffect(() => {
     if (credential.status === 'authenticated') session.passwordChange.clearCompletion();
@@ -373,31 +402,25 @@ export function ApplicationView({
                 mutations={session.customRoles}
                 cache={session.authority}
                 locationRestoration={tableRestoration}
-                notice={
-                  adminOutcome?.roleVisit === roleVisit &&
-                  adminOutcome.actorId === authority.principal.userId
-                    ? adminOutcome.notice
-                    : undefined
-                }
-                reinspectRole={
-                  adminOutcome?.roleVisit === roleVisit &&
-                  adminOutcome.actorId === authority.principal.userId
-                    ? adminOutcome.role
-                    : undefined
-                }
+                notice={roleOutcome?.notice}
+                reinspectRole={roleOutcome?.reinspection?.role}
                 onReinspect={() => {
                   setAdminOutcome((saved) =>
-                    saved && saved === adminOutcome ? { ...saved, role: undefined } : saved
+                    saved && saved === roleOutcome ? { ...saved, reinspection: undefined } : saved
                   );
                 }}
-                onOutcome={(notice, role) => {
+                onOutcome={(notice, role, currentApply) => {
                   if (roleVisit && currentRoleVisit.current === roleVisit)
                     setAdminOutcome({
                       pathname,
                       actorId: authority.principal.userId,
                       notice,
                       roleVisit,
-                      role
+                      currentApply,
+                      reinspection:
+                        role && roleSearch
+                          ? { role, search: roleSearch(window.location.search).search }
+                          : undefined
                     });
                 }}
               />
