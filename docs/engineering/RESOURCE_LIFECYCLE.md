@@ -300,25 +300,17 @@ protections before removing each eligible install directory.
 Finish runs one native `rm -rf` per verified root, with filesystem crossing disabled, and checks that the root
 is gone. PHP does not remove the entries one by one; native removal does not follow symlinks to their targets.
 These checks are snapshots, not locks. A hold stops the remaining removals and reports how many install roots
-were removed and whether the current root may be partially removed. Other ignored files are untouched and
-can hold final worktree removal separately. Inspect the reported hold and actual effects before deciding
-whether to resume. Do not run a separate `rm` or bypass the guard.
+were removed and whether the current root may be partially removed. After those installs retire, the guarded worktree removal also disposes of all other
+ignored contents in the delivered checkout. This applies to published task branches including release
+branches. Save durable evidence outside the disposable checkout before invoking finish. Uncommitted
+tracked changes, ordinary untracked files, nested checkouts, mounts and active consumers hold removal.
 
-Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
-non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed
-stdin, after the effective-hook checks above. Known-hook cleanup does not prompt or persist trust; unqualified
-hooks need their owner's separate decision, never blanket consent. Clean owned qualification fixtures use the
-same callable with exact OID/ancestor proof instead of fabricated PR proof. Genuine parent mount use and
-host readers/writers hold source; parent-only exposure and cached read-only Docker file-sharing handles require
-positive native consumer qualification, not shared-service/VM shutdown. Never force/reap, bypass hooks, delete
-refs/config by custom fallback, remove the main checkout or stop shared VMs. The remover accepts only an exact
-structured foreground `deleted` or `retained_unmerged` result plus native postconditions. For the latter, source
-and registration must be absent, the ref must still equal the expected OID and no registered owner may hold it,
-including a missing physical owner. Report eligible runtime/source/registration/config retirement separately
-from the intentionally retained ref pending integration; this is not a generic failure, a claim of ref deletion
-or a reason to retry unchanged cleanup. Other kinds, unknown/checked-out/raced/failed outcomes and metadata
-holds remain incomplete. Worktrunk retains non-force ref policy ownership; the user's ordinary post-merge
-branch cleanup remains separate.
+Finish checks publication, the exact local ref and source cleanliness. Open PRs require GitHub's
+clean merge state; a verified merged PR also qualifies. Worktrunk removes the delivered local branch
+with `--force-delete` while its ordinary clean-worktree and approved-hook checks remain active.
+The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
+Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
+
 If source is already gone but configuration remains, repeat down through its locator, then let Worktrunk handle
 the exact surviving branch under Land's source/delivery qualification. An explicitly owned fixture with absent source/registration can
 instead resume with its exact unchanged expected ref OID and canonical HEAD ancestry proof, just like a present
