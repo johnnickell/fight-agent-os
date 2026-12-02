@@ -43,6 +43,12 @@ print('{"type":"agent_start"}', flush=True)
 if mode == 'timeout':
     signal.signal(signal.SIGTERM, signal.SIG_IGN)
 (attempt / 'ready').touch()
+if mode == 'stalled-progress':
+    signal.alarm(30)
+    while not (attempt / 'continue').exists():
+        time.sleep(.02)
+    print('{"type":"tool_execution_start","toolName":"fixture-progress"}', flush=True)
+    signal.pause()
 if mode in ('cancel', 'timeout', 'socket'):
     end = time.monotonic() + 14
     while time.monotonic() < end and not (attempt / 'continue').exists():
@@ -125,6 +131,8 @@ if mode in ('success', 'socket'):
         assert argv[0:2] == ['-e', str(package)] and 'fixture;literal' in argv and argv[-1] == '@' + str(attempt / 'request.md')
         assert not (attempt / 'dispatch.lock/exec').exists() and not endpoint.exists()
         pi_code = (attempt / 'pi-exit-code').read_text()
+        if mode == 'success':
+            assert b'] finished\n' in out and b'Process complete (exit 0)' in out
         if mode == 'exit127':
             assert pi_code == '127\n' and b'Cannot start Pi' not in out + err
         if mode in ('timeout', 'cancel'):
@@ -137,6 +145,76 @@ if mode in ('success', 'socket'):
         else:
             raise AssertionError('Owned Pi fixture did not exit')
         assert stat.S_IMODE((attempt / 'events.jsonl').stat().st_mode) == 0o600
+    for blocking in (True, False):
+        attempt = root / f'stdout socket blocking={blocking}'
+        attempt.mkdir()
+        (attempt / 'request.md').write_text('Finite test only; no provider or actual assignment.\n')
+        command = ['php', str(monitor), '--attempt', str(attempt), '--task', 'TASK-00585', '--role', 'land',
+                   '--provider', 'fixture', '--model', 'controlled', '--thinking', 'off',
+                   '--timeout', '6', '--observe-socket', str(endpoint)]
+        reader, writer = socket.socketpair()
+        with reader, writer:
+            writer.setblocking(blocking)
+            result = subprocess.run(command, cwd=root, env=dict(env, FIXTURE='success'),
+                                    stdout=writer, stderr=subprocess.PIPE, timeout=16)
+            assert result.returncode == 0, result.stderr
+            actual = os.get_blocking(writer.fileno())
+            assert actual == blocking, f'Monitor changed caller stdout blocking mode from {blocking} to {actual}'
+            writer.close()
+            with reader.makefile('rb') as live:
+                out = live.read()
+            assert b'] finished\n' in out and b'Process complete (exit 0)' in out, out
+            assert (attempt / 'exit-code').read_text() == '0\n' and not endpoint.exists()
+    stalled = []
+    for stop, expected, reason in [('timeout', 124, 'Stage timed out'), ('cancel', 143, 'Cancellation requested')]:
+        attempt = root / f'undrained {stop}'
+        attempt.mkdir()
+        (attempt / 'request.md').write_text('Finite test only; no provider or actual assignment.\n')
+        command = ['php', str(monitor), '--attempt', str(attempt), '--task', 'TASK-00585', '--role', 'land',
+                   '--provider', 'fixture', '--model', 'controlled', '--thinking', 'off',
+                   '--timeout', '6' if stop == 'timeout' else '30', '--heartbeat', '60',
+                   '--observe-socket', str(endpoint)]
+        progress = attempt / 'progress.log'
+        reader, writer = socket.socketpair()
+        with reader, writer, subprocess.Popen(command, cwd=root, env=dict(env, FIXTURE='stalled-progress'),
+                                               stdout=writer, stderr=subprocess.DEVNULL) as process:
+            try:
+                until((attempt / 'ready').exists, process)
+                # While the fixture is parked, fill stdout and restore the monitor's chosen mode.
+                fd = writer.fileno()
+                blocking = os.get_blocking(fd)
+                os.set_blocking(fd, False)
+                try:
+                    for chunk in (b'x' * 4096, b'x'):
+                        try:
+                            while True:
+                                os.write(fd, chunk)
+                        except BlockingIOError:
+                            pass
+                finally:
+                    os.set_blocking(fd, blocking)
+                (attempt / 'continue').touch()
+                until(lambda: 'Started fixture-progress' in progress.read_text(), process)
+                if stop == 'cancel':
+                    process.terminate()
+                process.wait(timeout=13)  # The connected reader has not consumed a byte.
+            except subprocess.TimeoutExpired:
+                stalled.append(stop)
+                continue
+            finally:
+                if process.poll() is None:
+                    reader.close()  # Unblock a broken monitor so it can reap its own fixture.
+                    process.terminate()
+                    process.wait(timeout=16)
+        assert process.returncode == expected and (attempt / 'exit-code').read_text() == f'{expected}\n'
+        assert (attempt / 'pi-exit-code').read_text() == f'{-signal.SIGTERM}\n'
+        logged = progress.read_text()
+        assert reason in logged and f'Process complete (exit {expected})' in logged
+        # The leader exit was observed, but group shutdown is not inferred from that exit.
+        assert 'Process-group shutdown unverified (leader-exited)' in logged
+        assert '"reason":"leader-exited"' in (attempt / 'stderr.log').read_text()
+        assert not endpoint.exists()
+    assert not stalled, f'Monitor did not exit with undrained progress on: {", ".join(stalled)}'
     # Instrument a scratch copy, not the package: hold the PHP bootstrap before setsid
     # and release it only after the monitor has handled cancellation in its main loop.
     instrumented = root / 'instrumented'
@@ -182,4 +260,4 @@ if mode in ('success', 'socket'):
     assert not (attempt / 'process.json').exists() and not (attempt / 'pi-exit-code').exists()
     assert not endpoint.exists()
 
-print('Monitor: ten owned process cases passed (plus socket collision refusal); no provider or stage authority.')
+print('Monitor: fourteen owned process cases passed (plus socket collision refusal); no provider or stage authority.')
