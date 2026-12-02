@@ -253,7 +253,7 @@ final readonly class LocalDns
                 '--publish', '127.0.0.1::5353/udp', '--publish', '127.0.0.1::5353/tcp',
                 '--mount', 'type=bind,source='.$scratch.',target=/config,readonly',
                 self::IMAGE, '-conf', '/config/Corefile'
-            ], $this->supplier, capture: true, timeout: 30);
+            ], $this->supplier, capture: true, timeout: 300);
             $ports = [];
             foreach (['udp', 'tcp'] as $protocol) {
                 $address = Native::text(['docker', 'port', $name, '5353/'.$protocol], $this->supplier);
