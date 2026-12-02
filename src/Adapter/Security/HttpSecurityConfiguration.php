@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Security;
 
+use App\Adapter\CredentialDelivery\CanonicalCredentialLink;
 use InvalidArgumentException;
 use SensitiveParameter;
 
@@ -65,12 +66,15 @@ final readonly class HttpSecurityConfiguration
         if ($this->production || $environment['APP_CREDENTIAL_DELIVERY_ADAPTER'] === 'catcher') {
             if (
                 $environment['APP_ACTIVATION_ORIGIN'] !== $environment['APP_BROWSER_ORIGIN']
-                || $environment['APP_PASSWORD_RESET_ORIGIN'] !== $environment['APP_BROWSER_ORIGIN']
                 || $environment['APP_ACTIVATION_PATH'] !== '/activate'
-                || $environment['APP_PASSWORD_RESET_PATH'] !== '/reset-password/complete'
             ) {
                 throw new InvalidArgumentException('Invalid canonical credential link configuration.');
             }
+            CanonicalCredentialLink::fromPasswordResetConfiguration(
+                $environment['APP_BROWSER_ORIGIN'],
+                $environment['APP_PASSWORD_RESET_ORIGIN'],
+                $environment['APP_PASSWORD_RESET_PATH']
+            );
         }
     }
 
