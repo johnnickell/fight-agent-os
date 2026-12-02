@@ -625,7 +625,7 @@
 | [TASK-00620](00620-TASK.md) | Pilot four parallel GitHub verification workflows | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
-| [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
+| [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
