@@ -46,7 +46,8 @@ export function prepareStage(ctx, request, { registry }) {
   const common = cwd => realpathSync(git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
   if (!registrations.includes(`worktree ${request.checkout}`) || common(ctx.cwd) !== common(request.checkout)) fail('stage-checkout-unregistered');
   const base = request.base;
-  if (!canonical(base) || !registrations.includes(`worktree ${base}`) || common(base) !== common(request.checkout)) fail('stage-base-mismatch');
+  // Git lists the primary worktree first, even when invoked from a linked checkout.
+  if (registrations[0] !== `worktree ${base}` || !canonical(base) || common(base) !== common(request.checkout)) fail('stage-base-mismatch');
   if (!canonical(request.attempt) || !inside(request.attempt, join(base, '.runs/build', request.task))) fail('stage-attempt-outside-build');
   if (typeof request.branch !== 'string' || !request.branch || !/^[a-f0-9]{40}$/.test(request.head)) fail('stage-candidate-changed');
   candidate(request);

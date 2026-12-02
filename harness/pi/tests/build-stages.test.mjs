@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { bindStageSession, closeWorkflow, stageDefinitions, stageIdentity, isSdkSession,
@@ -14,7 +14,7 @@ import { WorkflowAccess } from '../src/workflow/access.mjs';
 import { SubagentObserver } from '../src/observation/subagents.mjs';
 
 // Controlled owning Harness contracts, not real independent stage acceptance.
-function fixture(t, role = 'engineer') {
+function fixture(t, role = 'engineer', linked = false) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fight-stages-')));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -22,32 +22,35 @@ function fixture(t, role = 'engineer') {
   mkdirSync(join(root, 'work-items')); writeFileSync(join(root, 'CLAUDE.md'), 'Controlled governing instructions');
   writeFileSync(join(root, 'work-items/task.md'), '# TASK-00561\nState: approved-to-code (fixture only).\n');
   git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
+  const checkout = linked ? join(root, 'isolated') : root;
+  const branch = linked ? 'feature/isolated' : 'topic/consumer';
+  if (linked) git('worktree', 'add', '-b', branch, checkout);
   const attempt = join(root, '.runs/build/TASK-00561/run', role);
   mkdirSync(attempt, { recursive: true }); writeFileSync(join(attempt, 'request.md'), 'Fresh bounded request, no inherited dialogue.');
   const entries = [], parent = { getSessionId: () => 'actual-parent', getEntries: () => entries };
-  const ctx = { cwd: root, sessionManager: parent,
+  const ctx = { cwd: checkout, sessionManager: parent,
     getSystemPrompt: () => '<project_context>\nControlled governing instructions\n</project_context>',
     modelRegistry: { find: (provider, id) => ({ provider, id, reasoning: true }) } };
   const model = { provider: 'qualified', id: 'exact-model', reasoning: true };
   const context = join(root, '.runs/build/TASK-00561/run/context.md'); writeFileSync(context, 'Resolved fixture context for TASK-00561.');
-  const request = { task: 'TASK-00561', role, checkout: root, base: root, branch: 'topic/consumer', context,
-    record: join(root, 'work-items/task.md'), attempt, head: git('rev-parse', 'HEAD'),
+  const request = { task: 'TASK-00561', role, checkout, base: root, branch, context,
+    record: join(checkout, 'work-items/task.md'), attempt, head: git('rev-parse', 'HEAD'),
     provider: model.provider, model: model.id, thinking: 'high', timeout: 10, repair: false, repairsUsed: 0, repairLimit: 5 };
   const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
     spawn() { throw new Error('possibly-started'); }, getRecord() {} };
   const options = { registry };
-  publishWorkflow(parent, new WorkflowAccess('build', { taskId: request.task, checkout: root }));
+  publishWorkflow(parent, new WorkflowAccess('build', { taskId: request.task, checkout }));
   const child = () => {
     const sessionDir = join(attempt, 'sessions'); mkdirSync(sessionDir, { recursive: true });
     const id = randomUUID();
     return { messages: [], model, thinkingLevel: 'high', systemPrompt: 'Controlled governing instructions',
       isStreaming: false, subscribe() { return () => {}; }, extensionRunner: { hasHandlers: () => true },
       resourceLoader: { getExtensions: () => ({ errors: [], extensions: [] }) },
-      sessionManager: { getSessionId: () => id, getCwd: () => root, getSessionDir: () => sessionDir,
+      sessionManager: { getSessionId: () => id, getCwd: () => checkout, getSessionDir: () => sessionDir,
         getSessionFile: () => join(sessionDir, id + '.jsonl'), getEntries: () => [] } };
   };
   const assignment = { parent: 'actual-parent', task: request.task, role, skill: stageDefinitions[role].skill,
-    effects: stageDefinitions[role].effects, checkout: root, attempt, provider: model.provider, model: model.id,
+    effects: stageDefinitions[role].effects, checkout, attempt, provider: model.provider, model: model.id,
     thinking: 'high', requiredExtensions: [], instructions: ['Controlled governing instructions'], sessionDir: join(attempt, 'sessions') };
   return { root, ctx, request, options, child, assignment, registry, entries };
 }
@@ -176,7 +179,7 @@ function engine(f, behavior = 'completed', deferPromise = false) {
   let record, calls = 0, signal;
   const registry = { ...f.registry, getRecord: () => record, spawn(_pi, _ctx, type, prompt, options) {
     calls++; assert.equal(type, stageDefinitions[f.request.role].agent); assert.equal(options.inheritContext, false);
-    assert.equal(options.cwd, f.root); assert.ok(!prompt.includes('Parent transcript'));
+    assert.equal(options.cwd, f.request.checkout); assert.ok(!prompt.includes('Parent transcript'));
     const session = f.child(); signal = options.signal;
     session.resourceLoader.getExtensions = () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
       .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) });
@@ -189,7 +192,7 @@ function engine(f, behavior = 'completed', deferPromise = false) {
       try {
         if (deferPromise) { record.status = 'running'; record.startedAt++; }
         await options.beforeSessionStart(session, options.signal);
-        publishWorkflow(session.sessionManager, new WorkflowAccess(f.assignment.skill, { taskId: f.request.task, checkout: f.root }));
+        publishWorkflow(session.sessionManager, new WorkflowAccess(f.assignment.skill, { taskId: f.request.task, checkout: f.request.checkout }));
         stageBinding(session.sessionManager).admitted = true; record.session = session;
         if (typeof behavior === 'function') behavior({ record, session, settle, reject, signal, promise });
         else if (['completed', 'error', 'steered', 'aborted'].includes(behavior)) { record.status = behavior; settle(); }
@@ -201,6 +204,43 @@ function engine(f, behavior = 'completed', deferPromise = false) {
   } };
   return { registry, pi: { events: { on: () => () => {}, emit() {} } }, calls: () => calls, signal: () => signal };
 }
+
+test('a registered linked worktree cannot be the Build report base', async t => {
+  const f = fixture(t, 'reviewer', true), e = engine(f);
+  const base = f.request.checkout;
+  const attempt = join(base, relative(f.root, f.request.attempt));
+  const context = join(base, relative(f.root, f.request.context));
+  mkdirSync(attempt, { recursive: true });
+  writeFileSync(join(attempt, 'request.md'), 'Fixture request for the wrong evidence base.');
+  writeFileSync(context, 'Fixture context for the wrong evidence base.');
+
+  await assert.rejects(runStage(e.pi, f.ctx, { ...f.request, base, attempt, context }, { registry: e.registry }), /stage-base-mismatch/);
+  assert.equal(e.calls(), 0);
+  assert.equal(existsSync(join(attempt, 'dispatch.lock')), false);
+});
+
+for (const [role, reportDir, name] of [['reviewer', 'reviews', 'review.md'], ['qa', 'qa', 'qa.md']])
+  test(`${role} in a linked worktree observes canonical report bytes without accepting them`, async t => {
+    const f = fixture(t, role, true);
+    const report = join(f.root, '.runs', reportDir, f.request.task, name);
+    const linkedReport = join(f.request.checkout, relative(f.root, report));
+    for (const path of [report, linkedReport]) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, 'Old controlled fixture report.');
+    }
+    const bytes = 'Refreshed controlled fixture report, not an acceptance record.';
+    const e = engine(f, ({ record, settle }) => {
+      writeFileSync(report, bytes);
+      writeFileSync(linkedReport, 'Different refreshed bytes in the linked worktree.');
+      record.status = 'completed'; settle();
+    });
+
+    const outcome = await runStage(e.pi, f.ctx, f.request, { registry: e.registry });
+    assert.equal(outcome.state, 'completed');
+    assert.equal(outcome.acceptance, false);
+    assert.deepEqual(outcome.reportObservation, { path: report, digest: createHash('sha256').update(bytes).digest('hex'),
+      changed: true, ownerSession: outcome.session, candidate: f.request.head });
+  });
 
 for (const behavior of ['completed', 'error', 'steered', 'aborted', 'timeout', 'abort', 'shutdown', 'record-loss'])
   test(`SDK ${behavior} is execution evidence only, never acceptance or an executor retry`, async t => {
