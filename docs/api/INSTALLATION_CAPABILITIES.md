@@ -35,4 +35,5 @@ The result can be `healthy`, `degraded`, `unavailable`, `stale`, `unsupported`, 
 `internal_unavailable`. An unexpected application fault uses the existing correlated, redacted internal error.
 A negative or stale observation never triggers repair and cannot be used as operational authority.
 
-For independent checks and explicit operator actions, use the [Planning runtime guide](../engineering/PLANNING_RUNTIME.md).
+See the [request flow and source traces](installation-capabilities/README.md). For independent checks and explicit
+operator actions, use the [Planning runtime guide](../engineering/PLANNING_RUNTIME.md).
