@@ -218,7 +218,8 @@ final class Native
     {
         self::require(!is_link($path), 'Refusing aliased runtime configuration: '.$path);
         self::mkdir(dirname($path));
-        $tmp = $path.'.tmp';
+        // Leave interrupted writes untouched; each attempt owns a different sibling file.
+        $tmp = $path.'.tmp.'.bin2hex(random_bytes(16));
         $stream = @fopen($tmp, 'xb');
         self::require(is_resource($stream), 'Cannot exclusively create runtime configuration: '.$tmp);
         try {
