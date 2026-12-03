@@ -81,6 +81,8 @@ function scopeOwners(string $path, bool $forSelection = true): array
             'bin/composer', 'bin/database', 'bin/console', 'scripts/console.php', 'scripts/guarded_test_database.php',
             'scripts/password_corpus.php', '.github/actions/native-php/*', '.github/actions/native-php-cleanup/*']],
         [['pi_harness'], ['harness/pi/*', '.pi/*', 'bin/harness-check', 'bin/pi-dependencies',
+            'bin/bind-land-target', 'scripts/bind_land_target.php', 'scripts/LandTargetBinding.php',
+            'docs/engineering/LANDING.md',
             '.github/workflows/harness-pass.yml']],
         [['planning'], ['bin/planning-check', 'bin/archive-planning', 'scripts/PlanningPortfolio.php',
             'scripts/planning_portfolio.php', 'scripts/archive_planning.py', 'etc/docker/planning/*',

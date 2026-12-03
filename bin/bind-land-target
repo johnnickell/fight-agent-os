@@ -1,0 +1,4 @@
+#!/usr/bin/env sh
+set -eu
+provider=$(dirname "$0")/..
+exec sh "$provider/scripts/runtime-php" "$provider/scripts/bind_land_target.php" "$@"
