@@ -41,4 +41,6 @@ Screenshots and automated checks are evidence, never complete accessibility proo
 
 Write a verdict that names the selected and rejected ideas, supporting evidence, unresolved risks, and exact production requirements. Include component/state inventory, interaction and copy rules, accessibility requirements, token mappings where relevant, and source/license obligations.
 
+When the approved implementation target is React, point its engineer to [React UI engineering](../react-ui-engineering/SKILL.md) with the relevant interaction and state decisions.
+
 Require production work to recreate accepted decisions under a separately approved TASK. Never promote prototype code or assets. Record process ownership and cleanup, then stop before independent design acceptance, production implementation, planning decomposition, publication, merge, release, or deployment.
