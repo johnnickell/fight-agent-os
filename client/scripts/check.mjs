@@ -10,11 +10,11 @@ const steps = [
   ['npm', '--version'],
   ['npm', 'ls', '--depth=0'],
   ...[
+    'format-check',
     'package-build',
     'pack-check',
     'typecheck',
     'lint',
-    'format-check',
     'coverage',
     'build-check',
     'storybook-build',
