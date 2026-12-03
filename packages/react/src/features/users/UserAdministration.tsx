@@ -280,6 +280,18 @@ function Confirmation({
       aria-describedby={description}
       onEscapeKeyDown={(event: Event) => event.stopPropagation()}
       onShow={() => cancel.current?.focus()}
+      onKeyDown={(event) => {
+        if (!revoke || event.key !== 'Tab') return;
+        // Wrap before native Tab can move focus into browser chrome.
+        const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+          'input:not(:disabled), button:not(:disabled)'
+        );
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (event.target !== (event.shiftKey ? first : last)) return;
+        event.preventDefault();
+        (event.shiftKey ? last : first)?.focus();
+      }}
       onHide={() => {
         if (!busy.current) onClose();
       }}
