@@ -5,7 +5,7 @@ import { ContentState } from '../components/ContentState.js';
 import { Notice } from '../components/Notice.js';
 import { AccountLink } from '../features/auth/AccountLinks.js';
 import { evaluateAccess } from '../features/authority/evaluateAccess.js';
-import { useAuthority } from '../features/authority/useAuthority.js';
+import { useAuthority, useAuthorityPresentation } from '../features/authority/useAuthority.js';
 import {
   revokeRequirements,
   RevokeSessionConfirmation
@@ -40,7 +40,10 @@ export default function OwnedSessionsPage({
   logout?: () => void;
 }) {
   const authority = useAuthority(cache);
+  const presentation = useAuthorityPresentation(cache);
   const allowed = evaluateAccess(authority, requirements) === 'allowed';
+  const display = evaluateAccess(presentation, requirements) === 'allowed' ? presentation : null;
+  const scope = cache.captureScope();
   const canRevoke = allowed && evaluateAccess(authority, revokeRequirements) === 'allowed';
   const [target, setTarget] = useState<OwnedSession | null>(null);
   const [outcome, setOutcome] = useState<string | null>(null);
@@ -48,24 +51,35 @@ export default function OwnedSessionsPage({
   const [page, setPage] = useState(1);
   const [attempt, setAttempt] = useState(0);
   const [retainedState, setState] = useState<State>({ kind: 'loading' });
-  const state: State = allowed ? retainedState : { kind: 'retired' };
+  const [view, setView] = useState({ cache, display, service });
+  if (view.cache !== cache || view.display !== display || view.service !== service) {
+    setView({ cache, display, service });
+    setState({ kind: 'loading' });
+    setPage(1);
+    setOutcome(null);
+  }
+  const [selectionScope, setSelectionScope] = useState(scope);
+  if (target && (scope !== selectionScope || !canRevoke || view.service !== service)) {
+    setTarget(null);
+  }
+  const state: State = display ? retainedState : { kind: 'retired' };
   const heading = useRef<HTMLHeadingElement>(null);
   const focusAfterRead = useRef(false);
+  const inFlight = useRef<AbortController | null>(null);
   useEffect(() => {
-    const scope = cache.captureScope();
-    const controller = new AbortController();
-    let active = true;
-    const retire = () => {
-      setTarget(null);
-      setOutcome(null);
-      controller.abort();
-      if (active) setState({ kind: 'retired' });
-    };
-    if (!scope.isCurrent() || evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed')
+    if (
+      state.kind !== 'loading' ||
+      !allowed ||
+      !scope.isCurrent() ||
+      evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed'
+    )
       return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const retire = () => controller.abort();
     scope.signal.addEventListener('abort', retire, { once: true });
     void service.load(page, 25, controller.signal).then((result) => {
-      if (!active || controller.signal.aborted || !scope.isCurrent()) return;
+      if (controller.signal.aborted || !scope.isCurrent()) return;
       if (result.ok) setState({ kind: 'ready', data: result.value });
       else if (result.error.kind !== 'cancelled') {
         setState({ kind: 'error', forbidden: result.error.kind === 'authorization' });
@@ -77,15 +91,16 @@ export default function OwnedSessionsPage({
       }
     });
     return () => {
-      active = false;
       scope.signal.removeEventListener('abort', retire);
       controller.abort();
+      inFlight.current = null;
     };
-  }, [service, cache, page, attempt]);
+  }, [service, cache, page, attempt, allowed, scope, state.kind]);
   useEffect(
     () =>
       service.subscribe?.(() => {
         if (evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed') return;
+        inFlight.current?.abort();
         setState({ kind: 'loading' });
         setAttempt((value) => value + 1);
       }),
@@ -106,14 +121,16 @@ export default function OwnedSessionsPage({
     heading.current?.focus({ preventScroll: true });
   };
   const reload = () => {
-    if (evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed') return;
+    if (!scope.isCurrent() || evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed')
+      return;
     service.retry?.();
     focusAfterRead.current = true;
     setState({ kind: 'loading' });
     setAttempt((value) => value + 1);
   };
   const move = (next: number) => {
-    if (evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed') return;
+    if (!scope.isCurrent() || evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed')
+      return;
     focusAfterRead.current = true;
     setState({ kind: 'loading' });
     setPage(next);
@@ -186,15 +203,22 @@ export default function OwnedSessionsPage({
               {state.data.records.map((session) => (
                 <SessionCard key={session.sessionId} session={session}>
                   {session.current
-                    ? logout && <Button onClick={logout}>Sign out (Logout)</Button>
+                    ? logout && (
+                        <Button disabled={!allowed} onClick={() => scope.isCurrent() && logout()}>
+                          Sign out (Logout)
+                        </Button>
+                      )
                     : canRevoke &&
                       service.revoke && (
                         <Button
                           onClick={() => {
                             if (
+                              scope.isCurrent() &&
+                              evaluateAccess(cache.getSnapshot(), requirements) === 'allowed' &&
                               evaluateAccess(cache.getSnapshot(), revokeRequirements) === 'allowed'
                             ) {
                               setOutcome(null);
+                              setSelectionScope(scope);
                               setTarget(session);
                             }
                           }}
