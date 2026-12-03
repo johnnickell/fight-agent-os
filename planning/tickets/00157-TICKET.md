@@ -2,7 +2,7 @@
 id: TICKET-00157
 epic: EPIC-00029
 title: Keep application build evidence reusable after a graph refresh
-status: ready-for-agent
+status: done
 ---
 
 # Keep application build evidence reusable after a graph refresh
@@ -35,7 +35,7 @@ Through the owning build command, show a hit after a Graphify-only change and a 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00645](../tasks/00645-TASK.md) | Reuse application build evidence after a Graphify-only change | ready-for-agent |
+| [TASK-00645](../tasks/00645-TASK.md) | Reuse application build evidence after a Graphify-only change | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
