@@ -41,17 +41,18 @@ function bind(string $selectedRoot, string $policy, string $prUrl, string $head)
     if ($top !== $root."\n") {
         throw new DomainException('select the exact Git checkout root');
     }
-    $originCommand = ['git', 'remote', 'get-url', '--all', 'origin'];
-    $origin = rtrim(metadata($originCommand, $root, 5), "\n");
-    $slug = '[A-Za-z0-9_][A-Za-z0-9_.-]*';
-    $originPattern = '~\A(?:git@github\.com:|https://github\.com/)('.$slug.'/'.$slug.'?)(?:\.git)?\z~';
-    if (preg_match($originPattern, $origin, $match) !== 1 && !str_contains($origin, "\n")) {
-        // Let Git expand a shorthand only when the invocation still names the checkout's own origin.
-        $storedOrigin = ['git', 'config', '--null', '--get-all', 'remote.origin.url'];
-        if (metadata($storedOrigin, $root, 5) === metadata($storedOrigin, $root, 5, useInlineConfig: true)) {
-            $origin = rtrim(metadata($originCommand, $root, 5, useInlineConfig: true), "\n");
-        }
+    // Resolve Git URL rewrites only for the single origin selected by the checkout itself.
+    $readOrigin = ['git', 'config', '--null', '--get-all', 'remote.origin.url'];
+    $stored = metadata($readOrigin, $root, 5);
+    if (
+        $stored === "\0" || substr_count($stored, "\0") !== 1
+        || metadata($readOrigin, $root, 5, useInlineConfig: true) !== $stored
+    ) {
+        throw new DomainException('resolve exact target GitHub origin');
     }
+    $origin = metadata(['git', 'remote', 'get-url', '--all', 'origin'], $root, 5, useInlineConfig: true);
+    $slug = '[A-Za-z0-9_][A-Za-z0-9_.-]*';
+    $originPattern = '~\A(?:git@github\.com:|https://github\.com/)('.$slug.'/'.$slug.'?)(?:\.git)?\n\z~';
     if (preg_match($originPattern, $origin, $match) !== 1) {
         throw new DomainException('resolve exact target GitHub origin');
     }
