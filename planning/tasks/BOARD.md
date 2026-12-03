@@ -32,7 +32,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 11 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | [TICKET-00157 — Keep application build evidence reusable after a graph refresh](../tickets/00157-TICKET.md) | ready-for-agent | — | — |
-| 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | ready-for-agent | — | — |
 | 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 71 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
@@ -532,6 +531,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 12 | [TASK-00070](00070-TASK.md) | Remove build and test self-verification bloat | — (standalone chore) | done | — | [PR #16](https://github.com/johnnickell/fight-agent-os/pull/16) |
 | 12 | [TASK-00127](00127-TASK.md) | Guard custom-role permission delegation at every entry path | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #318](https://github.com/johnnickell/fight-agent-os/pull/318) |
 | 12 | [TASK-00575](00575-TASK.md) | Cut registration and inspection over to Project-owned CQRS | [TICKET-00134 — Register and inspect Projects through aggregate-owned CQRS](../tickets/00134-TICKET.md) | done | — | [PR #243](https://github.com/johnnickell/fight-agent-os/pull/243) |
+| 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | done | — | [PR #373](https://github.com/johnnickell/fight-agent-os/pull/373) |
 | 13 | [TASK-00013](00013-TASK.md) | Persist identities and refresh sessions atomically | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #20](https://github.com/johnnickell/fight-agent-os/pull/20) |
 | 13 | [TASK-00128](00128-TASK.md) | Operate custom roles and the read-only permission catalog | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #323](https://github.com/johnnickell/fight-agent-os/pull/323) |
 | 13 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | — (standalone chore) | done | — | [PR #344](https://github.com/johnnickell/fight-agent-os/pull/344) |

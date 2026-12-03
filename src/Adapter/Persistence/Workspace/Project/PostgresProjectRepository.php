@@ -14,8 +14,10 @@ use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\ParameterType;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 
@@ -104,7 +106,27 @@ final readonly class PostgresProjectRepository implements ProjectRepository
             ->orderBy('created_at')->addOrderBy('id')->setFirstResult($offset)->setMaxResults($limit)
             ->fetchAllAssociative();
 
-        return array_values(array_map($this->restore(...), $rows));
+        if ($rows === []) {
+            return [];
+        }
+
+        $sourceRows = $this->connection->fetchAllAssociative(
+            <<<'SQL'
+SELECT project_id, source_key, source_role FROM project_sources
+WHERE workspace_id = ? AND project_id IN (?) ORDER BY source_key
+SQL,
+            [$workspaceId->toString(), array_column($rows, 'id')],
+            [ParameterType::STRING, ArrayParameterType::STRING]
+        );
+        $sourcesByProject = [];
+        foreach ($sourceRows as $sourceRow) {
+            $sourcesByProject[$sourceRow['project_id']][] = $sourceRow;
+        }
+
+        return array_values(array_map(
+            fn(array $row): Project => $this->restore($row, $sourcesByProject[$row['id']] ?? []),
+            $rows
+        ));
     }
 
     /**
@@ -135,15 +157,16 @@ SQL,
      * Restores declared aggregate facts without original-response data
      *
      * @param array<string, mixed> $row
+     * @param list<array<string, mixed>>|null $sourceRows
      */
-    private function restore(array $row): Project
+    private function restore(array $row, ?array $sourceRows = null): Project
     {
         if ($row['lifecycle'] !== 'active') {
             throw new LogicException('Unsupported Project lifecycle.');
         }
         $primary = null;
         $equivalent = [];
-        $sourceRows = $this->connection->fetchAllAssociative(
+        $sourceRows ??= $this->connection->fetchAllAssociative(
             <<<'SQL'
 SELECT source_key, source_role FROM project_sources WHERE workspace_id = ? AND project_id = ? ORDER BY source_key
 SQL,
