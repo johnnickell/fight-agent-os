@@ -6,16 +6,19 @@ import { appendSdkOutput } from './custody.mjs';
 
 export const upstreamTerminal = new Set(['completed', 'steered', 'aborted', 'stopped', 'error']);
 const text = value => clean(typeof value === 'string' ? value.slice(-2400) : '').replace(/\n/g, ' ').slice(-600);
-function reasoningSummary(api, part) {
-  if (part.type !== 'thinking' || part.redacted || !['openai-responses', 'openai-codex-responses'].includes(api)) return '';
+export function shareableSummaryParagraphs(api, part) {
+  if (part.type !== 'thinking' || part.redacted || !['openai-responses', 'openai-codex-responses'].includes(api)) return [];
   // Pi's generic thinking field can also contain raw reasoning. Read only the Responses item's explicit summary.
   try {
     const item = JSON.parse(part.thinkingSignature);
-    if (item?.type !== 'reasoning' || !Array.isArray(item.summary)) return '';
-    const summary = item.summary.filter(entry => entry?.type === 'summary_text' && typeof entry.text === 'string')
-      .map(entry => clean(entry.text)).join('\n\n').trim();
-    return summary ? `Reasoning summary · ${summary.replaceAll('\n', '\n│ ')}` : '';
-  } catch { return ''; }
+    if (item?.type !== 'reasoning' || !Array.isArray(item.summary)) return [];
+    return item.summary.filter(entry => entry?.type === 'summary_text' && typeof entry.text === 'string')
+      .map(entry => entry.text);
+  } catch { return []; }
+}
+function reasoningSummary(api, part) {
+  const summary = shareableSummaryParagraphs(api, part).map(clean).join('\n\n').trim();
+  return summary ? `Reasoning summary · ${summary.replaceAll('\n', '\n│ ')}` : '';
 }
 function capture(run, message) {
   if (message?.role !== 'assistant' || !Array.isArray(message.content) || run.lastMessage === message) return;

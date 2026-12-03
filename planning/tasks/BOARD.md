@@ -31,7 +31,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 71 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
@@ -535,6 +534,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 13 | [TASK-00013](00013-TASK.md) | Persist identities and refresh sessions atomically | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #20](https://github.com/johnnickell/fight-agent-os/pull/20) |
 | 13 | [TASK-00128](00128-TASK.md) | Operate custom roles and the read-only permission catalog | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #323](https://github.com/johnnickell/fight-agent-os/pull/323) |
 | 13 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | — (standalone chore) | done | — | [PR #344](https://github.com/johnnickell/fight-agent-os/pull/344) |
+| 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-agent-os/pull/377) |
 | 14 | [TASK-00014](00014-TASK.md) | Persist activation grants and replacement races | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #23](https://github.com/johnnickell/fight-agent-os/pull/23) |
 | 15 | [TASK-00015](00015-TASK.md) | Persist password-reset grants and terminal succession | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #21](https://github.com/johnnickell/fight-agent-os/pull/21) |
 | 16 | [TASK-00016](00016-TASK.md) | Establish atomic audit evidence and package delivery persistence | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #24](https://github.com/johnnickell/fight-agent-os/pull/24) |
