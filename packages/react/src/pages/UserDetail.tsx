@@ -5,10 +5,10 @@ import { ContentState } from '../components/ContentState.js';
 import { PresentationIcon } from '../components/PresentationIcon.js';
 import { readUsers } from '../features/auth/AccountLinks.js';
 import { evaluateAccess } from '../features/authority/evaluateAccess.js';
-import { useAuthority } from '../features/authority/useAuthority.js';
+import { useAuthority, useAuthorityPresentation } from '../features/authority/useAuthority.js';
 import { UserAdministration } from '../features/users/UserAdministration.js';
 
-import type { AuthorityCache, AuthorityScope } from '../features/authority/AuthorityCache.js';
+import type { AuthorityCache } from '../features/authority/AuthorityCache.js';
 import type { AdministrationNotice } from '../features/users/UserAdministration.js';
 import type { UserAdministrationService } from '../features/users/UserAdministrationService.js';
 import type { DirectoryUser } from '../features/users/UserDirectoryService.js';
@@ -16,8 +16,8 @@ import type { UserDirectoryService } from '../features/users/UserDirectoryServic
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'retired' }
-  | { kind: 'ready'; user: DirectoryUser; scope: AuthorityScope }
+  | { kind: 'retired'; authenticationIsCurrent?: () => boolean }
+  | { kind: 'ready'; user: DirectoryUser }
   | { kind: 'error'; reason: 'forbidden' | 'missing' | 'unavailable' };
 
 /** Owns one freshly read detail, fenced by the sole authority scope and never navigation history. */
@@ -42,37 +42,49 @@ export default function UserDetail({
   onOutcome?: ((notice: AdministrationNotice) => void) | undefined;
 }) {
   const authority = useAuthority(cache);
+  const presentation = useAuthorityPresentation(cache);
   const allowed = evaluateAccess(authority, readUsers) === 'allowed';
+  const display = evaluateAccess(presentation, readUsers) === 'allowed' ? presentation : null;
   const [retained, setState] = useState<State>({ kind: 'loading' });
+  const [view, setView] = useState({ cache, display, service, userId });
+  if (
+    view.cache !== cache ||
+    view.display !== display ||
+    view.service !== service ||
+    view.userId !== userId
+  ) {
+    setView({ cache, display, service, userId });
+    setState({ kind: 'loading' });
+  } else if (
+    allowed &&
+    retained.kind === 'retired' &&
+    retained.authenticationIsCurrent?.() === false
+  ) {
+    setState({ kind: 'loading' });
+  }
   const [attempt, setAttempt] = useState(0);
   const scope = cache.captureScope();
-  const state: State = !allowed
-    ? { kind: 'retired' }
-    : retained.kind === 'ready' && retained.scope !== scope
-      ? { kind: 'loading' }
-      : retained;
+  const state: State = display ? retained : { kind: 'retired' };
+  const inFlight = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, [attempt, userId]);
   useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    const retire = () => {
-      controller.abort();
-      if (active) setState({ kind: 'retired' });
-    };
     if (
+      state.kind !== 'loading' ||
       !allowed ||
       !scope.isCurrent() ||
       evaluateAccess(cache.getSnapshot(), readUsers) !== 'allowed'
     )
       return;
+    const controller = new AbortController();
+    inFlight.current = controller;
+    const retire = () => controller.abort();
     scope.signal.addEventListener('abort', retire, { once: true });
-    const unsubscribe = service.subscribe?.(retire);
     void service.detail(userId, controller.signal).then((result) => {
-      if (!active || controller.signal.aborted || !scope.isCurrent()) return;
-      if (result.ok) setState({ kind: 'ready', user: result.value, scope });
+      if (controller.signal.aborted || !scope.isCurrent()) return;
+      if (result.ok) setState({ kind: 'ready', user: result.value });
       else if (result.error.kind !== 'cancelled')
         setState({
           kind: 'error',
@@ -85,14 +97,24 @@ export default function UserDetail({
         });
     });
     return () => {
-      active = false;
-      unsubscribe?.();
       scope.signal.removeEventListener('abort', retire);
       controller.abort();
+      inFlight.current = null;
     };
-  }, [cache, service, userId, attempt, allowed, scope]);
+  }, [cache, service, userId, attempt, allowed, scope, state.kind]);
+  useEffect(
+    () =>
+      service.subscribe?.(() => {
+        inFlight.current?.abort();
+        setState({
+          kind: 'retired',
+          authenticationIsCurrent: cache.captureAuthenticationContext()
+        });
+      }),
+    [cache, service]
+  );
   const retry = () => {
-    if (evaluateAccess(cache.getSnapshot(), readUsers) !== 'allowed') return;
+    if (!scope.isCurrent() || evaluateAccess(cache.getSnapshot(), readUsers) !== 'allowed') return;
     service.retry();
     setState({ kind: 'loading' });
     setAttempt((value) => value + 1);
@@ -105,7 +127,12 @@ export default function UserDetail({
             <PresentationIcon name="back" /> Back to Users
           </a>
         ) : (
-          <Button disabled={!allowed} onClick={onBack}>
+          <Button
+            disabled={!allowed}
+            onClick={() => {
+              if (scope.isCurrent()) onBack();
+            }}
+          >
             Back to user list
           </Button>
         )}

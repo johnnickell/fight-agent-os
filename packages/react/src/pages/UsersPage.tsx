@@ -72,12 +72,12 @@ export default function UsersPage({
   const { query, current, restoreQuery } = location;
   const [selected, select] = useState<{
     id: string;
-    scope: AuthorityScope;
+    owner: CurrentPrincipal;
     query: typeof query;
   } | null>(null);
   const activeDetail = !display
     ? null
-    : (detailId ?? (selected?.scope === scope && selected.query === query ? selected.id : null));
+    : (detailId ?? (selected?.owner === display && selected.query === query ? selected.id : null));
   const [attempt, setAttempt] = useState(0);
   const [retained, setRetained] = useState<{
     query: typeof query;
@@ -297,7 +297,7 @@ export default function UsersPage({
                   onOpenDetail(user.userId);
                 } else {
                   setRetained(undefined);
-                  select({ id: user.userId, scope, query });
+                  if (display) select({ id: user.userId, owner: display, query });
                 }
               }}
             >

@@ -1,5 +1,8 @@
 import { apiFailure } from '@fight/react/account';
-import { UserDetail } from '@fight/react/account';
+import { AuthorityCache, UserAdministrationService, UserDetail } from '@fight/react/account';
+import { deferred } from '@fixtures/apiFixtures';
+import { principal } from '@fixtures/authorityFixtures';
+import { sessionPage, sessionsResponse } from '@fixtures/sessionFixtures';
 import {
   directoryDependencies,
   directoryResponse,
@@ -8,8 +11,6 @@ import {
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import type { AuthorityCache } from '@fight/react/account';
 
 const caches: AuthorityCache[] = [];
 afterEach(() => {
@@ -38,6 +39,65 @@ async function mount(
 }
 
 describe('UserDetail', () => {
+  it('retains verified detail through an unchanged access check without reading it again', async () => {
+    const user = directoryUser();
+    const fetch = vi.fn((url: string) =>
+      Promise.resolve(
+        url.includes('/sessions?') ? sessionsResponse(sessionPage([])) : directoryResponse(user)
+      )
+    );
+    const { api, service } = directoryDependencies(fetch);
+    const verified = {
+      status: 'principal',
+      principal: { ...principal, permissions: ['READ_USERS', 'READ_SESSIONS'] }
+    } as const;
+    const check = deferred<typeof verified>();
+    const load = vi
+      .fn()
+      .mockResolvedValueOnce(verified)
+      .mockReturnValueOnce(check.promise)
+      .mockResolvedValueOnce({ status: 'principal', principal: { ...principal, permissions: [] } });
+    const cache = new AuthorityCache(load);
+    caches.push(cache);
+    await cache.load();
+    render(
+      <UserDetail
+        userId={user.user_id}
+        service={service}
+        cache={cache}
+        onBack={vi.fn()}
+        administration={new UserAdministrationService(api, cache, vi.fn())}
+        onOutcome={vi.fn()}
+      />
+    );
+    expect(await screen.findByText(user.email)).toBeVisible();
+    expect(await screen.findByText('No active sessions for this user.')).toBeVisible();
+
+    act(() => cache.resume());
+    expect(screen.getByText(user.email)).toBeVisible();
+    const reload = screen.getByRole('button', { name: 'Reload user detail' });
+    expect(reload).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reload admin sessions' })).toBeDisabled();
+    await userEvent.click(reload);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    await act(() => {
+      check.resolve(verified);
+      return check.promise;
+    });
+    expect(screen.getByText(user.email)).toBeVisible();
+    expect(reload).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Reload admin sessions' })).toBeEnabled();
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    act(() => cache.resume());
+    await act(() => cache.load());
+    expect(screen.getByText('User detail cleared')).toBeVisible();
+    expect(screen.queryByText(user.email)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Admin sessions' })).not.toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
   it.each([false, true])(
     'retires correction-invalidated detail (already ready: %s) until deliberate reload',
     async (ready) => {
