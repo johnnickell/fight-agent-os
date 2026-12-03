@@ -45,9 +45,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
@@ -306,7 +304,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00530](00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | [TICKET-00124 — Back up and restore coherent application state](../tickets/00124-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md), [TASK-00528](00528-TASK.md) | — |
 | — | [TASK-00532](00532-TASK.md) | Stage and recover an exact release candidate | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md) | — |
 | — | [TASK-00533](00533-TASK.md) | Promote the approved release and deliver browser Wayfinder | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00532](00532-TASK.md), [TASK-00530](00530-TASK.md), [TASK-00362](00362-TASK.md), [TASK-00365](00365-TASK.md), [TASK-00367](00367-TASK.md) | — |
-| — | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | [TASK-00624](00624-TASK.md), [TASK-00626](00626-TASK.md), [TASK-00627](00627-TASK.md) | — |
+| — | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | [TASK-00624](00624-TASK.md), [TASK-00627](00627-TASK.md) | — |
 
 ## Owner decision needed
 
@@ -711,6 +709,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #324](https://github.com/johnnickell/fight-agent-os/pull/324) |
 | — | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #363](https://github.com/johnnickell/fight-agent-os/pull/363) |
 | — | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #382](https://github.com/johnnickell/fight-agent-os/pull/382) |
+| — | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #380](https://github.com/johnnickell/fight-agent-os/pull/380) |
 | — | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | — (standalone bug) | done | — | [PR #314](https://github.com/johnnickell/fight-agent-os/pull/314) |
 | — | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | — (standalone bug) | done | — | [PR #327](https://github.com/johnnickell/fight-agent-os/pull/327) |
 | — | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | — (standalone bug) | done | — | [PR #328](https://github.com/johnnickell/fight-agent-os/pull/328) |
@@ -721,6 +720,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | — (standalone chore) | done | — | [PR #350](https://github.com/johnnickell/fight-agent-os/pull/350) |
 | — | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | — (standalone chore) | done | — | [PR #356](https://github.com/johnnickell/fight-agent-os/pull/356) |
 | — | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | — (standalone chore) | done | — | [PR #378](https://github.com/johnnickell/fight-agent-os/pull/378) |
+| — | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | — (standalone chore) | done | — | [PR #379](https://github.com/johnnickell/fight-agent-os/pull/379) |
 | — | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | — (standalone chore) | done | — | [PR #345](https://github.com/johnnickell/fight-agent-os/pull/345) |
 | — | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | — (standalone bug) | done | — | [PR #360](https://github.com/johnnickell/fight-agent-os/pull/360) |
 | — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-agent-os/pull/359) |
