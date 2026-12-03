@@ -2,7 +2,7 @@
 id: TICKET-00158
 epic: EPIC-00029
 title: Load Project pages without a query per row
-status: ready-for-agent
+status: done
 ---
 
 # Load Project pages without a query per row
@@ -34,7 +34,7 @@ Compare empty, partial, and full pages, including a full page with another page 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00646](../tasks/00646-TASK.md) | Load Project pages without a query per row | ready-for-agent |
+| [TASK-00646](../tasks/00646-TASK.md) | Load Project pages without a query per row | done |
 <!-- /planning:children -->
 
 ## Decisions and progress

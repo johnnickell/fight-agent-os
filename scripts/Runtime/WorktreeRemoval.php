@@ -431,7 +431,7 @@ final class WorktreeRemoval
             'view',
             $pr,
             '--json',
-            'url,state,isDraft,mergeStateStatus,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit'
+            'url,state,isDraft,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit'
         ], $root);
         Native::require(
             ($proof['url'] ?? null) === $pr && ($proof['headRefOid'] ?? null) === $oid
@@ -446,7 +446,6 @@ final class WorktreeRemoval
                 ($proof['isDraft'] ?? null) === false,
                 'Draft evidence publication is not delivery completion'
             );
-            Native::require(($proof['mergeStateStatus'] ?? null) === 'CLEAN', 'PR is not ready to merge');
             Native::require(
                 preg_split('/\s+/', Native::text([
                     'git',

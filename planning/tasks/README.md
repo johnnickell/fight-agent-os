@@ -646,9 +646,9 @@
 | [TASK-00641](00641-TASK.md) | Require the canonical base for Build reports | done | [TICKET-00155](../tickets/00155-TICKET.md) |
 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | done | — |
 | [TASK-00643](00643-TASK.md) | Let local runtime setup retry after an interrupted configuration write | done | [TICKET-00156](../tickets/00156-TICKET.md) |
-| [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | ready-for-agent | [TICKET-00156](../tickets/00156-TICKET.md) |
+| [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | done | [TICKET-00156](../tickets/00156-TICKET.md) |
 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | done | [TICKET-00157](../tickets/00157-TICKET.md) |
-| [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | ready-for-agent | [TICKET-00158](../tickets/00158-TICKET.md) |
+| [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | done | [TICKET-00158](../tickets/00158-TICKET.md) |
 | [TASK-00647](00647-TASK.md) | Use host PHP for local verification scope | done | — |
 | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | done | — |
 | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | done | — |
