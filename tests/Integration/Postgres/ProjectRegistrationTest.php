@@ -7,6 +7,7 @@ namespace Tests\Integration\Postgres;
 use App\Adapter\Console\BootstrapWorkspaceCommand;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\RefreshSessionRecords;
+use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Workspace\Project\Event\ProjectRegistered;
 use App\Domain\Workspace\Project\Project;
@@ -20,8 +21,10 @@ use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
+use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Logging\Middleware;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
@@ -48,6 +51,7 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
 use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -325,6 +329,93 @@ SQL);
         self::assertSame($before, $this->counts());
         $this->assertResponse($this->request('GET', '?limit=101'), 400, 'list');
         $this->assertResponse($this->request('GET', '/'.ProjectId::generate()->toString()), 404, 'get');
+    }
+
+    /**
+     * Bounds Project and source queries without changing page contents, ordering or workspace scope
+     */
+    public function testProjectPagesUseBoundedQueries(): void
+    {
+        $source = static fn(string $name): array => [
+            'type' => 'git_network_v1', 'locator' => 'https://github.com/team/'.$name
+        ];
+        $alpha = $this->assertResponse($this->request('POST', '', [
+            ...$this->input('alpha'),
+            'primary_source'     => $source('primary'),
+            'equivalent_sources' => [$source('z-mirror'), $source('a-mirror')]
+        ]), 201, 'register')['data']['project_id'];
+        $beta = $this->assertResponse(
+            $this->request('POST', '', $this->input('beta')),
+            201,
+            'register'
+        )['data']['project_id'];
+        $gamma = $this->assertResponse($this->request('POST', '', [
+            ...$this->input('gamma'), 'primary_source' => $source('other-project')
+        ]), 201, 'register')['data']['project_id'];
+        $this->connection->update('projects', ['created_at' => $this->time->modify('-1 day')->format(DATE_ATOM)], [
+            'id' => $alpha
+        ]);
+        $remaining = [$beta, $gamma];
+        sort($remaining, SORT_STRING);
+        $views = array_map(fn(string $id): array => $this->assertResponse(
+            $this->request('GET', '/'.$id),
+            200,
+            'get'
+        )['data'], [$alpha, ...$remaining]);
+        self::assertSame(['a-mirror', 'z-mirror'], array_column($views[0]['equivalent_sources'], 'repository'));
+        $sourceLess = $views[$remaining[0] === $beta ? 1 : 2];
+        self::assertNull($sourceLess['primary_source']);
+        self::assertSame([], $sourceLess['equivalent_sources']);
+
+        $queries = new TestHandler();
+        $configuration = new Configuration();
+        $configuration->setMiddlewares([new Middleware(new Logger('project-page-queries', [$queries]))]);
+        $connection = DriverManager::getConnection($this->connection->getParams(), $configuration);
+        $connection->beginTransaction();
+        try {
+            // The real application permits only the initial Workspace. Create a second one just for this fixture.
+            $connection->executeStatement('ALTER TABLE workspaces DROP CONSTRAINT ck_workspaces_initial_slot');
+            $foreign = WorkspaceId::generate();
+            $connection->insert('workspaces', [
+                'id'                => $foreign->toString(),
+                'installation_slot' => 'fixture',
+                'created_at'        => $this->time->format(DATE_ATOM)
+            ]);
+            (new PostgresProjectRepository($connection))->add(Project::register(
+                ProjectId::generate(),
+                $foreign,
+                new ProjectMetadata('Foreign Project', 'foreign-project'),
+                new ProjectSources(SourceDescriptor::fromInput($source('foreign-source'))),
+                $this->actor->getId(),
+                $this->time->modify('-2 days')
+            ));
+
+            $counts = [];
+            $cases = [
+                'empty'               => [3, 2, [], false],
+                'partial'             => [2, 2, [$views[2]], false],
+                'full'                => [0, 3, $views, false],
+                'full with next page' => [0, 2, [$views[0], $views[1]], true]
+            ];
+            foreach ($cases as $case => [$offset, $limit, $items, $hasMore]) {
+                $queries->clear();
+                $response = $this->request('GET', '?limit='.$limit.'&offset='.$offset, connection: $connection);
+                self::assertSame([
+                    'items' => $items, 'has_more' => $hasMore, 'offset' => $offset, 'limit' => $limit
+                ], $this->assertResponse($response, 200, 'list')['data'], $case);
+                $counts[$case] = count(array_filter(
+                    $queries->getRecords(),
+                    static fn($record): bool => preg_match(
+                        '/\bFROM\s+(?:projects|project_sources)\b/i',
+                        (string) ($record->context['sql'] ?? '')
+                    ) === 1
+                ));
+            }
+            self::assertLessThanOrEqual(2, max($counts), json_encode($counts, JSON_THROW_ON_ERROR));
+        } finally {
+            $connection->rollBack();
+            $connection->close();
+        }
     }
 
     /**
