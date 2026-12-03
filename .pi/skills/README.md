@@ -58,6 +58,8 @@ native-journey evidence; independent Review/QA of Sync itself remains required.
 skill does not install its CLI or refresh a graph. The [skill assessment](../../docs/engineering/SKILL_GAPS.md)
 tracks remaining capabilities. Future managed identities and phase order follow [Team roles](../../docs/engineering/TEAM.md).
 
+During Work, [PHP backend engineering](php-backend-engineering/SKILL.md) guides use-case and adapter decisions. [React UI engineering](react-ui-engineering/SKILL.md) guides production component design, performance and accessibility. Both use the current assignment's authority.
+
 Read-only engineering skills are available locally: [audit](audit/SKILL.md) for scoped conformance,
 [architecture](architecture/SKILL.md) for design options, [security-audit](security-audit/SKILL.md) for trust
 boundaries, and [adopt](adopt/SKILL.md) for Agent OS alignment choices. [Fix](fix/SKILL.md) diagnoses bugs and prepares
