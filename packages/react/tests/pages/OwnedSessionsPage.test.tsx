@@ -1,5 +1,7 @@
 import { apiFailure } from '@fight/react/account';
-import { OwnedSessionsPage } from '@fight/react/account';
+import { AuthorityCache, OwnedSessionsPage } from '@fight/react/account';
+import { deferred } from '@fixtures/apiFixtures';
+import { principal } from '@fixtures/authorityFixtures';
 import {
   nearExpirySessionWire,
   sessionDependencies,
@@ -10,8 +12,6 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import type { AuthorityCache } from '@fight/react/account';
 
 const caches: AuthorityCache[] = [];
 afterEach(() => {
@@ -29,6 +29,130 @@ async function mount(
 }
 
 describe('OwnedSessionsPage', () => {
+  it('retains the current page through unchanged verification and refreshes it explicitly', async () => {
+    const verified = {
+      status: 'principal',
+      principal: {
+        ...principal,
+        permissions: ['READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS']
+      }
+    } as const;
+    const check = deferred<typeof verified>();
+    const verify = vi.fn().mockResolvedValueOnce(verified).mockReturnValueOnce(check.promise);
+    const cache = new AuthorityCache(verify);
+    caches.push(cache);
+    await cache.load();
+    const fetch = vi.fn((url: string) => {
+      const page = url.includes('page=2&') ? 2 : 1;
+      const records =
+        page === 1
+          ? Array.from({ length: 25 }, (_, index) => sessionWire({ current: index === 0 }))
+          : [sessionWire({ current: false, browser_family: 'Safari' })];
+      return Promise.resolve(
+        sessionsResponse(sessionPage(records, { page, total_records: 26, total_pages: 2 }))
+      );
+    });
+    const { service } = sessionDependencies(fetch);
+    render(<OwnedSessionsPage cache={cache} service={service} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    expect(await screen.findByRole('heading', { name: 'Desktop · Safari' })).toBeVisible();
+
+    act(() => cache.resume());
+    expect(screen.getByRole('heading', { name: 'Desktop · Safari' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('Page 2 of 2');
+    expect(screen.queryByRole('button', { name: 'Revoke session' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    const reload = screen.getByRole('button', { name: 'Reload sessions' });
+    expect(reload).toBeDisabled();
+    await userEvent.click(reload);
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    await act(() => {
+      check.resolve(verified);
+      return check.promise;
+    });
+    expect(screen.getByRole('status')).toHaveTextContent('Page 2 of 2');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    fetch.mockResolvedValueOnce(
+      sessionsResponse(
+        sessionPage([sessionWire({ current: false, browser_family: 'Chrome' })], {
+          page: 2,
+          total_records: 26,
+          total_pages: 2
+        })
+      )
+    );
+    await userEvent.click(reload);
+    expect(await screen.findByRole('heading', { name: 'Desktop · Chrome' })).toBeVisible();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(fetch.mock.calls[2]?.[0]).toContain('page=2&');
+
+    const nextSession = deferred<Response>();
+    fetch.mockReturnValueOnce(nextSession.promise);
+    verify.mockResolvedValueOnce({
+      ...verified,
+      principal: { ...verified.principal, userId: crypto.randomUUID() }
+    });
+    act(() => cache.resume());
+    await act(() => cache.load());
+    expect(screen.queryByRole('heading', { name: 'Desktop · Chrome' })).not.toBeInTheDocument();
+    expect(screen.getByText('Loading sessions')).toBeVisible();
+    expect(fetch).toHaveBeenCalledTimes(4);
+    expect(fetch.mock.calls[3]?.[0]).toContain('page=1&');
+    await act(() => {
+      nextSession.resolve(sessionsResponse(sessionPage()));
+      return nextSession.promise;
+    });
+    expect(await screen.findByRole('heading', { name: 'Desktop · Firefox' })).toBeVisible();
+  });
+
+  it.each([true, false])(
+    'defers peer changes during verification until list access is confirmed (access %s)',
+    async (keepAccess) => {
+      const verified = {
+        status: 'principal' as const,
+        principal: { ...principal, permissions: ['READ_OWN_SESSIONS'] }
+      };
+      const check = deferred<typeof verified>();
+      const cache = new AuthorityCache(
+        vi.fn().mockResolvedValueOnce(verified).mockReturnValueOnce(check.promise)
+      );
+      caches.push(cache);
+      await cache.load();
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(sessionsResponse(sessionPage()))
+        .mockResolvedValueOnce(sessionsResponse(sessionPage([])));
+      const { service } = sessionDependencies(fetch);
+      render(<OwnedSessionsPage cache={cache} service={service} />);
+      const card = await screen.findByRole('heading', {
+        name: 'Desktop · Firefox'
+      });
+
+      act(() => cache.resume());
+      act(() => service.invalidate());
+      act(() => service.invalidate());
+      expect(card).toBeVisible();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await act(() => {
+        check.resolve(
+          keepAccess
+            ? verified
+            : {
+                ...verified,
+                principal: { ...verified.principal, permissions: [] }
+              }
+        );
+        return check.promise;
+      });
+      expect(
+        await screen.findByText(keepAccess ? 'No sessions on this page' : 'Session view cleared')
+      ).toBeVisible();
+      expect(card).not.toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(keepAccess ? 2 : 1);
+    }
+  );
+
   it('reads nothing when the current scope has been retired before the list mounts', async () => {
     const d = sessionDependencies(vi.fn());
     caches.push(d.cache);
@@ -47,7 +171,13 @@ describe('OwnedSessionsPage', () => {
       Promise.resolve({
         ok: true as const,
         correlationId: null,
-        value: { page, perPage: 25, totalPages: 3, totalRecords: 75, records: [] }
+        value: {
+          page,
+          perPage: 25,
+          totalPages: 3,
+          totalRecords: 75,
+          records: []
+        }
       })
     );
     const d = sessionDependencies(vi.fn());
@@ -176,7 +306,11 @@ describe('OwnedSessionsPage', () => {
     await act(async () => {
       late?.(
         sessionsResponse(
-          sessionPage([sessionWire()], { page: 2, total_records: 26, total_pages: 2 })
+          sessionPage([sessionWire()], {
+            page: 2,
+            total_records: 26,
+            total_pages: 2
+          })
         )
       );
       await Promise.resolve();

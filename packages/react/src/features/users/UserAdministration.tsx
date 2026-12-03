@@ -3,12 +3,12 @@ import BootstrapButton from 'react-bootstrap/Button';
 import Modal from 'react-bootstrap/Modal';
 
 import { Button } from '../../components/Button.js';
-import { useAuthority } from '../authority/useAuthority.js';
+import { useAuthority, useAuthorityPresentation } from '../authority/useAuthority.js';
 import { sessionDescription } from '../sessions/RevokeSessionConfirmation.js';
 import { actionAllowed, adminAccess, safeAdminReason } from './UserAdministrationService.js';
 
 import type { ApiResult } from '../../api/ApiResult.js';
-import type { AuthorityCache } from '../authority/AuthorityCache.js';
+import type { AuthorityCache, AuthorityScope } from '../authority/AuthorityCache.js';
 import type { AdminAction, UserAdministrationService } from './UserAdministrationService.js';
 import type { DirectoryUser } from './UserDirectoryService.js';
 
@@ -19,6 +19,8 @@ function AdminRecords<T>({
   title,
   load,
   retry,
+  allowed,
+  scope,
   children
 }: {
   title: string;
@@ -27,6 +29,8 @@ function AdminRecords<T>({
     signal: AbortSignal
   ) => Promise<ApiResult<{ rows: readonly T[]; totalPages: number }>>;
   retry: () => void;
+  allowed: boolean;
+  scope: AuthorityScope;
   children: (rows: readonly T[]) => React.ReactNode;
 }) {
   const id = useId();
@@ -39,17 +43,26 @@ function AdminRecords<T>({
   const result =
     response?.request === request && response.load === load ? response.result : undefined;
   useEffect(() => {
+    if (result || !allowed || !scope.isCurrent()) return;
     const controller = new AbortController();
+    const abort = () => controller.abort();
+    scope.signal.addEventListener('abort', abort, { once: true });
     void load(request.page, controller.signal).then((next) => {
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || !scope.isCurrent()) return;
       if (next.ok && request.page > next.value.totalPages) {
         setRequest({ page: next.value.totalPages });
         return;
       }
       setResponse({ request, load, result: next });
     });
-    return () => controller.abort();
-  }, [request, load]);
+    return () => {
+      scope.signal.removeEventListener('abort', abort);
+      controller.abort();
+    };
+  }, [request, load, result, allowed, scope]);
+  const move = (page: number) => {
+    if (scope.isCurrent()) setRequest({ page });
+  };
   return (
     <section className="border rounded p-3 my-3" aria-labelledby={id}>
       <h2 id={id}>{title}</h2>
@@ -61,8 +74,8 @@ function AdminRecords<T>({
           {result.value.totalPages > 1 && (
             <div className="d-flex flex-wrap align-items-center gap-2">
               <Button
-                disabled={request.page <= 1}
-                onClick={() => setRequest({ page: request.page - 1 })}
+                disabled={!allowed || request.page <= 1}
+                onClick={() => move(request.page - 1)}
                 aria-label={`Previous ${title.toLowerCase()} page`}
               >
                 Previous
@@ -71,8 +84,8 @@ function AdminRecords<T>({
                 Page {request.page} of {result.value.totalPages}
               </span>
               <Button
-                disabled={request.page >= result.value.totalPages}
-                onClick={() => setRequest({ page: request.page + 1 })}
+                disabled={!allowed || request.page >= result.value.totalPages}
+                onClick={() => move(request.page + 1)}
                 aria-label={`Next ${title.toLowerCase()} page`}
               >
                 Next
@@ -88,10 +101,11 @@ function AdminRecords<T>({
         </p>
       )}
       <Button
-        disabled={!result}
+        disabled={!allowed || !result}
         onClick={() => {
+          if (!scope.isCurrent()) return;
           retry();
-          setRequest({ page: request.page });
+          move(request.page);
         }}
       >
         Reload {title.toLowerCase()}
@@ -112,8 +126,11 @@ export function UserAdministration({
   onOutcome: (notice: AdministrationNotice) => void;
 }) {
   const authority = useAuthority(cache);
+  const presentation = useAuthorityPresentation(cache);
   const scope = cache.captureScope();
   const [selected, select] = useState<Selection | null>(null);
+  const [selectionScope, setSelectionScope] = useState(scope);
+  if (selected && selectionScope !== scope) select(null);
   const pending = useSyncExternalStore(service.subscribe, () => service.isPending(user.userId));
   const roles = useCallback(
     (page: number, signal: AbortSignal) => service.roles(page, signal),
@@ -123,7 +140,8 @@ export function UserAdministration({
     (page: number, signal: AbortSignal) => service.sessions(user.userId, page, signal),
     [service, user.userId]
   );
-  const other = authority.status === 'authenticated' && authority.principal.userId !== user.userId;
+  const other =
+    presentation.status === 'authenticated' && presentation.principal.userId !== user.userId;
   const disable: Selection = { action: { kind: 'disable' }, label: 'Disable user' };
   const lifecycle: Selection[] = [
     { action: { kind: 'enable' }, label: 'Enable user' },
@@ -142,8 +160,10 @@ export function UserAdministration({
             !service.isPending(user.userId) &&
             scope.isCurrent() &&
             actionAllowed(cache.getSnapshot(), user, selection.action)
-          )
+          ) {
+            setSelectionScope(scope);
             select(selection);
+          }
         }}
       >
         {selection.label}
@@ -161,8 +181,14 @@ export function UserAdministration({
           ))}
         </div>
       )}
-      {user.state === 'active' && adminAccess(authority, 'READ_ROLES', 'MANAGE_USER_ROLES') && (
-        <AdminRecords title="Role catalog" load={roles} retry={() => service.retryRead()}>
+      {user.state === 'active' && adminAccess(presentation, 'READ_ROLES', 'MANAGE_USER_ROLES') && (
+        <AdminRecords
+          title="Role catalog"
+          load={roles}
+          retry={() => service.retryRead()}
+          allowed={adminAccess(authority, 'READ_ROLES', 'MANAGE_USER_ROLES')}
+          scope={scope}
+        >
           {(rows) =>
             rows.length === 0 ? (
               <p>No roles in this catalog.</p>
@@ -182,11 +208,13 @@ export function UserAdministration({
           }
         </AdminRecords>
       )}
-      {adminAccess(authority, 'READ_SESSIONS') && (
+      {adminAccess(presentation, 'READ_SESSIONS') && (
         <AdminRecords
           title="Admin sessions"
           load={sessions}
           retry={() => service.retryRead(user.userId)}
+          allowed={adminAccess(authority, 'READ_SESSIONS')}
+          scope={scope}
         >
           {(rows) =>
             rows.length === 0 ? (
