@@ -74,9 +74,13 @@ final class PlanningInstallationProbeTest extends TestCase
         yield [Capability::MAILPIT, $mailpit, 99, '', $internal];
         yield [Capability::MAILPIT, $mailpit, 0, 'invented SMTP marker', $bad];
         yield [Capability::MAILPIT, $mailpit, 0, '200 ', CapabilityReason::AVAILABLE];
-        yield [Capability::PLANNING_STORAGE, $s3, 0, '403 application/xml', CapabilityReason::STORAGE_RESPONDING];
-        yield [Capability::PLANNING_STORAGE, $s3, 0, '403 text/html', $bad];
-        yield [Capability::PLANNING_STORAGE, $s3, 0, '200 application/xml', CapabilityReason::UNHEALTHY];
+        yield [Capability::PLANNING_STORAGE, $s3, 0, '403 application/xml', $bad];
+        yield [Capability::PLANNING_STORAGE, $s3, 0, "\n403 application/xml", $bad];
+        yield [Capability::PLANNING_STORAGE, $s3, 0, "<Error>\n403 application/xml", $bad];
+        yield [Capability::PLANNING_STORAGE, $s3, 0, "<Error/>\n403 application/xml", $bad];
+        yield [Capability::PLANNING_STORAGE, $s3, 0, "<html/>\n403 text/html", $bad];
+        yield [Capability::PLANNING_STORAGE, $s3, 7, '', CapabilityReason::UNREACHABLE];
+        yield [Capability::PLANNING_STORAGE, $s3, 0, "\n200 application/xml", CapabilityReason::UNHEALTHY];
         $roots = Capability::APPROVED_ROOTS;
         $path = 'approved_roots';
         yield [$roots, $path, 0, '{"roots":[],"reason":"no_configuration_mount"}', CapabilityReason::NOT_CONFIGURED];
@@ -85,6 +89,23 @@ final class PlanningInstallationProbeTest extends TestCase
         yield [$roots, $path, 0, 'private-marker', $bad];
         yield [$roots, $path, 0, '{"roots":[{}],"reason":null}', $bad];
         yield [$roots, $path, 1, 'private-marker', $internal];
+    }
+
+    /**
+     * Does not treat an anonymous refusal as verified Planning storage health
+     */
+    public function testAnonymousStorageRefusalIsNotACheckOfStorageHealth(): void
+    {
+        self::assertSame('not_checkable', CapabilityReason::STORAGE_RESPONDING->state());
+        $process = $this->createStub(Process::class);
+        $process->method('run')->willReturn(0);
+        $process->method('getOutput')->willReturn(
+            '<Error><Code>AccessDenied</Code><Message>invented-private-marker</Message></Error>'."\n403 application/xml"
+        );
+        $probe = new PlanningInstallationProbe('worker', '', static fn(): Process => $process);
+        $result = $probe->observe(Capability::PLANNING_STORAGE);
+        self::assertSame(CapabilityReason::STORAGE_RESPONDING, $result->reason);
+        self::assertStringNotContainsString('invented-private-marker', serialize($result));
     }
 
     /**

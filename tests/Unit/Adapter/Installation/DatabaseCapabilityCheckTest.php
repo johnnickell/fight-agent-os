@@ -35,7 +35,7 @@ final class DatabaseCapabilityCheckTest extends TestCase
      */
     public function testClassifiesExpectedDatabaseFailures(): void
     {
-        $directory = dirname(__DIR__, 4).'/database/migrations';
+        $files = ['Version20260101000000.php'];
         $failure = DriverFailure::new(new PDOException('invented-password'));
         $unreachable = new ConnectionException($failure, null);
         $database = $this->createStub(Connection::class);
@@ -43,11 +43,12 @@ final class DatabaseCapabilityCheckTest extends TestCase
         $database->method('fetchFirstColumn')->willThrowException($unreachable);
         $check = new DatabaseCapabilityCheck();
         self::assertSame('unreachable', $check->version($database));
-        self::assertSame(CapabilityReason::UNREACHABLE, $check->migrations($database, $directory));
-        self::assertSame(CapabilityReason::NOT_CHECKABLE, $check->migrations($database, $directory.'/missing'));
+        self::assertSame(CapabilityReason::UNREACHABLE, $check->migrations($database, $files));
+        self::assertSame(CapabilityReason::NOT_CHECKABLE, $check->migrations($database, []));
+        self::assertSame(CapabilityReason::NOT_CHECKABLE, $check->migrations($database, false));
         $missing = $this->createStub(Connection::class);
         $missing->method('fetchFirstColumn')->willThrowException(new TableNotFoundException($failure, null));
-        self::assertSame(CapabilityReason::MIGRATION_REQUIRED, $check->migrations($missing, $directory));
+        self::assertSame(CapabilityReason::MIGRATION_REQUIRED, $check->migrations($missing, $files));
     }
 
     /**
@@ -55,30 +56,20 @@ final class DatabaseCapabilityCheckTest extends TestCase
      */
     public function testComparesTheMigrationIdentities(): void
     {
-        $directory = sys_get_temp_dir().'/installation-'.bin2hex(random_bytes(8));
-        self::assertTrue(mkdir($directory));
-        $valid = $directory.'/Version20260101000000.php';
-        $invalid = $directory.'/Versionprivate-marker.php';
-        touch($valid);
-        try {
-            $database = $this->createStub(Connection::class);
-            $database->method('fetchFirstColumn')->willReturnOnConsecutiveCalls(
-                ['DoctrineMigrations\\Version20260101000000'],
-                ['invented-marker'],
-                []
-            );
-            $check = new DatabaseCapabilityCheck();
-            self::assertSame(CapabilityReason::AVAILABLE, $check->migrations($database, $directory));
-            self::assertSame(CapabilityReason::MIGRATION_MISMATCH, $check->migrations($database, $directory));
-            self::assertSame(CapabilityReason::MIGRATION_REQUIRED, $check->migrations($database, $directory));
-            touch($invalid);
-            self::assertSame(CapabilityReason::MALFORMED_RESPONSE, $check->migrations($database, $directory));
-        } finally {
-            if (is_file($invalid)) {
-                unlink($invalid);
-            }
-            unlink($valid);
-            rmdir($directory);
-        }
+        $files = ['/release/Version20260101000000.php'];
+        $database = $this->createStub(Connection::class);
+        $database->method('fetchFirstColumn')->willReturnOnConsecutiveCalls(
+            ['DoctrineMigrations\\Version20260101000000'],
+            ['invented-marker'],
+            []
+        );
+        $check = new DatabaseCapabilityCheck();
+        self::assertSame(CapabilityReason::AVAILABLE, $check->migrations($database, $files));
+        self::assertSame(CapabilityReason::MIGRATION_MISMATCH, $check->migrations($database, $files));
+        self::assertSame(CapabilityReason::MIGRATION_REQUIRED, $check->migrations($database, $files));
+        self::assertSame(
+            CapabilityReason::MALFORMED_RESPONSE,
+            $check->migrations($database, ['/release/Versionprivate-marker.php'])
+        );
     }
 }

@@ -11,6 +11,8 @@ use App\Application\Installation\CapabilityReason;
 use App\Application\Installation\CapabilityVersion;
 use App\Application\Installation\InstallationProbe;
 use Closure;
+use DOMDocument;
+use DOMXPath;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
 
@@ -49,7 +51,7 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
                 Capability::POSTGRESQL, Capability::MIGRATIONS => $this->database($capability),
                 Capability::HTTPS_INGRESS => $this->ingress(),
                 Capability::APPROVED_ROOTS => $this->approvedRoots(),
-                Capability::PLANNING_STORAGE => $this->http('http://seaweedfs:8333/', 403),
+                Capability::PLANNING_STORAGE => $this->http('http://seaweedfs:8333/', 403, 'application/xml'),
                 Capability::MAILPIT => $this->http('http://mailcatcher:8025/readyz', 200),
                 Capability::PERSISTENCE => new CapabilityReading(CapabilityReason::PERSISTENCE_NOT_VERIFIED),
             };
@@ -100,13 +102,15 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
     }
 
     /**
-     * Reads only a status and the expected media type from a declared HTTP target
+     * Reads limited HTTP facts, retaining a body only to verify the anonymous S3 refusal
      */
     private function http(string $url, int $expected, ?string $mediaType = null): CapabilityReading
     {
+        $storage = $expected === 403;
         $process = ($this->processFactory)([
             'curl', '-q', '--silent', '--noproxy', '*', '--proto', '=http,https', '--max-time', '1.25',
-            '--max-filesize', '32768', '--output', '/dev/null', '--write-out', '%{http_code} %{content_type}',
+            '--max-filesize', '32768', '--output', $storage ? '-' : '/dev/null',
+            '--write-out', ($storage ? "\n" : '').'%{http_code} %{content_type}',
             '--url', $url
         ], self::TIMEOUT_SECONDS);
         $exit = $process->run();
@@ -119,22 +123,48 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
                 default => CapabilityReason::INTERNAL_UNAVAILABLE,
             });
         }
-        if (preg_match('/\A([1-5][0-9]{2}) ([^\r\n]{0,255})\z/', $process->getOutput(), $matches) !== 1) {
+        $status = $process->getOutput();
+        $body = '';
+        if ($storage) {
+            $footer = strrpos($status, "\n");
+            if ($footer === false || $footer > 32768) {
+                return new CapabilityReading(CapabilityReason::MALFORMED_RESPONSE);
+            }
+            $body = substr($status, 0, $footer);
+            $status = substr($status, $footer + 1);
+        }
+        if (preg_match('/\A([1-5][0-9]{2}) ([^\r\n]{0,255})\z/', $status, $matches) !== 1) {
             return new CapabilityReading(CapabilityReason::MALFORMED_RESPONSE);
         }
         if ((int) $matches[1] !== $expected) {
             return new CapabilityReading(CapabilityReason::UNHEALTHY);
         }
-        if ($expected === 403) {
-            $mediaType = 'application/xml';
-        }
         if ($mediaType !== null && strtolower(trim(explode(';', $matches[2], 2)[0])) !== $mediaType) {
             return new CapabilityReading(CapabilityReason::MALFORMED_RESPONSE);
         }
+        if (!$storage) {
+            return new CapabilityReading(CapabilityReason::AVAILABLE);
+        }
 
         return new CapabilityReading(
-            $expected === 403 ? CapabilityReason::STORAGE_RESPONDING : CapabilityReason::AVAILABLE
+            $this->isS3AccessDenial($body) ? CapabilityReason::STORAGE_RESPONDING : CapabilityReason::MALFORMED_RESPONSE
         );
+    }
+
+    /**
+     * Validates the S3 error without expanding entities or retaining supplier data
+     */
+    private function isS3AccessDenial(string $body): bool
+    {
+        $xml = new DOMDocument();
+        if (
+            $body === '' || !$xml->loadXML($body, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)
+            || $xml->doctype !== null
+        ) {
+            return false;
+        }
+
+        return new DOMXPath($xml)->evaluate('count(/Error/Code) = 1 and /Error/Code = "AccessDenied"') === true;
     }
 
     /**

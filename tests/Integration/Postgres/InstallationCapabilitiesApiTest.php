@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Postgres;
 
 use App\Adapter\Installation\DatabaseCapabilityCheck;
+use App\Adapter\Installation\PlanningInstallationProbe;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Security\AccessToken\AccessJwt;
@@ -46,6 +47,7 @@ use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Symfony\Component\Process\Process;
 use Tests\Support\AccessTokens;
 use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
@@ -214,21 +216,44 @@ final class InstallationCapabilitiesApiTest extends TestCase
     }
 
     /**
+     * Runs both supported URL spellings through the bounded worker against the guarded database
+     */
+    public function testDatabaseUrlSpellingsReachTheWorker(): void
+    {
+        $url = (string) getenv('TEST_DATABASE_URL');
+        $expectedVersion = new DatabaseCapabilityCheck()->version($this->connection);
+        foreach (['postgres', 'postgresql'] as $scheme) {
+            $fixtureUrl = preg_replace('/\A[^:]+:/', $scheme.':', $url);
+            self::assertIsString($fixtureUrl);
+            $probe = new PlanningInstallationProbe(
+                dirname(__DIR__, 3).'/scripts/installation_capability_probe.php',
+                '',
+                static fn(array $command, float $timeout): Process =>
+                    new Process($command, env: ['DATABASE_URL' => $fixtureUrl], timeout: $timeout)
+            );
+            $database = $probe->observe(Capability::POSTGRESQL);
+            self::assertSame(CapabilityReason::AVAILABLE, $database->reason, $scheme);
+            self::assertSame($expectedVersion, $database->version?->number, $scheme);
+            self::assertSame(CapabilityReason::AVAILABLE, $probe->observe(Capability::MIGRATIONS)->reason, $scheme);
+        }
+    }
+
+    /**
      * Compares the real schema status and detects missing or unrecognized history without writing it
      */
     public function testPostgresMigrationDiagnosis(): void
     {
         $check = new DatabaseCapabilityCheck();
-        $directory = dirname(__DIR__, 3).'/database/migrations';
+        $files = glob(dirname(__DIR__, 3).'/database/migrations/Version*.php');
         self::assertNotNull(CapabilityVersion::read($check->version($this->connection)));
-        self::assertSame(CapabilityReason::AVAILABLE, $check->migrations($this->connection, $directory));
+        self::assertSame(CapabilityReason::AVAILABLE, $check->migrations($this->connection, $files));
         $this->connection->beginTransaction();
         try {
             $this->connection->executeStatement('CREATE TEMP TABLE doctrine_migration_versions (version text)');
-            self::assertSame(CapabilityReason::MIGRATION_REQUIRED, $check->migrations($this->connection, $directory));
+            self::assertSame(CapabilityReason::MIGRATION_REQUIRED, $check->migrations($this->connection, $files));
             $marker = ['version' => '/private/fixture-migration-marker'];
             $this->connection->insert('doctrine_migration_versions', $marker);
-            self::assertSame(CapabilityReason::MIGRATION_MISMATCH, $check->migrations($this->connection, $directory));
+            self::assertSame(CapabilityReason::MIGRATION_MISMATCH, $check->migrations($this->connection, $files));
             self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM doctrine_migration_versions'));
         } finally {
             $this->connection->rollBack();

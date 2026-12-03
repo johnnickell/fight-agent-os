@@ -36,10 +36,12 @@ final readonly class DatabaseCapabilityCheck
 
     /**
      * Checks executed migration identities against this release without exposing them
+     *
+     * @param Connection         $connection
+     * @param list<string>|false $files
      */
-    public function migrations(Connection $connection, string $directory): CapabilityReason
+    public function migrations(Connection $connection, array|false $files): CapabilityReason
     {
-        $files = glob($directory.'/Version*.php');
         if ($files === false || $files === [] || count($files) > 1024) {
             return CapabilityReason::NOT_CHECKABLE;
         }

@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 use App\Adapter\Installation\ApprovedRootAccess;
 use App\Adapter\Installation\DatabaseCapabilityCheck;
+use App\Adapter\Persistence\PostgresConnection;
 use App\Application\Installation\CapabilityReason;
-use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Tools\DsnParser;
 
 require dirname(__DIR__).'/vendor/autoload.php';
 
@@ -21,12 +20,14 @@ try {
         echo CapabilityReason::NOT_CONFIGURED->value;
         exit;
     }
-    $parameters = new DsnParser(['pgsql' => 'pdo_pgsql', 'postgresql' => 'pdo_pgsql'])->parse($url);
-    $connection = DriverManager::getConnection($parameters);
+    $connection = PostgresConnection::fromUrl($url);
     $check = new DatabaseCapabilityCheck();
     echo match ($capability) {
         'postgresql' => $check->version($connection),
-        'migrations' => $check->migrations($connection, dirname(__DIR__).'/database/migrations')->value,
+        'migrations' => $check->migrations(
+            $connection,
+            glob(dirname(__DIR__).'/database/migrations/Version*.php')
+        )->value,
         default => CapabilityReason::UNSUPPORTED->value,
     };
 } catch (Throwable) {

@@ -34,12 +34,12 @@ enum CapabilityReason: string
     public function state(): string
     {
         return match ($this) {
-            self::AVAILABLE, self::STORAGE_RESPONDING => 'healthy',
+            self::AVAILABLE => 'healthy',
             self::MIGRATION_REQUIRED, self::MIGRATION_MISMATCH, self::UNHEALTHY => 'degraded',
             self::NOT_MOUNTED, self::UNREACHABLE, self::TIMEOUT, self::MALFORMED_RESPONSE,
             self::INTERNAL_UNAVAILABLE => 'unavailable',
             self::NOT_CONFIGURED, self::NOT_CHECKABLE, self::PERSISTENCE_NOT_VERIFIED,
-            self::HTTPS_UNVERIFIED => 'not_checkable',
+            self::HTTPS_UNVERIFIED, self::STORAGE_RESPONDING => 'not_checkable',
             self::UNSUPPORTED => 'unsupported',
             self::STALE => 'stale',
         };
@@ -56,14 +56,14 @@ enum CapabilityReason: string
             self::NOT_MOUNTED => 'An approved root mount was not observed. Check the installation mount setup.',
             self::UNREACHABLE => 'The declared service could not be reached from the application.',
             self::TIMEOUT => 'The check exceeded its time limit. Check the service using its operator tools.',
-            self::UNHEALTHY => 'The declared service did not pass its readiness check.',
+            self::UNHEALTHY => 'The declared service did not return the expected check result.',
             self::MIGRATION_REQUIRED => 'Reviewed migrations are pending. Ask an operator to check database status.',
             self::MIGRATION_MISMATCH => 'The database migration history does not match this release.',
             self::MALFORMED_RESPONSE => 'The service did not return the expected diagnostic response.',
             self::UNSUPPORTED => 'This installation setting is outside the supported diagnostic scope.',
             self::NOT_CHECKABLE => 'The application does not have enough information to check this capability.',
             self::STALE => 'The check is too old to describe current availability. Request a fresh report.',
-            self::STORAGE_RESPONDING => 'S3 refused anonymous access. Signed access and durability were not tested.',
+            self::STORAGE_RESPONDING => 'Anonymous S3 access refused. Readiness, signed access and durability unverified.',
             self::PERSISTENCE_NOT_VERIFIED => 'Check persistence and recovery with the operator tools.',
             self::HTTPS_UNVERIFIED => 'The app could not verify HTTPS. Check the exact origin with the ingress tools.',
             self::INTERNAL_UNAVAILABLE => 'The check did not complete. Use the response correlation ID for support.',
