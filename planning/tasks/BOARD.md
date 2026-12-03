@@ -31,7 +31,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 10 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | ready-for-agent | — | — |
 | 11 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | [TICKET-00157 — Keep application build evidence reusable after a graph refresh](../tickets/00157-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | ready-for-agent | — | — |
 | 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | ready-for-agent | — | — |
@@ -525,6 +524,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 9 | [TASK-00643](00643-TASK.md) | Let local runtime setup retry after an interrupted configuration write | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | done | — | [PR #371](https://github.com/johnnickell/fight-agent-os/pull/371) |
 | 10 | [TASK-00010](00010-TASK.md) | Prove and enforce application ownership boundaries | [TICKET-00008 — Establish application ownership and orchestration boundaries](../tickets/00008-TICKET.md) | done | — | [PR #14](https://github.com/johnnickell/fight-agent-os/pull/14) |
 | 10 | [TASK-00121](00121-TASK.md) | Authorize user role assignments and removals | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #315](https://github.com/johnnickell/fight-agent-os/pull/315) |
+| 10 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | done | — | [PR #374](https://github.com/johnnickell/fight-agent-os/pull/374) |
 | 11 | [TASK-00011](00011-TASK.md) | Accept the PostgreSQL consistency and durable-effects ADR | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #15](https://github.com/johnnickell/fight-agent-os/pull/15) |
 | 11 | [TASK-00123](00123-TASK.md) | Operate full user administration in the browser | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #319](https://github.com/johnnickell/fight-agent-os/pull/319) |
 | 11 | [TASK-00574](00574-TASK.md) | Give Workspace bootstrap and reference generation explicit owners | [TICKET-00134 — Register and inspect Projects through aggregate-owned CQRS](../tickets/00134-TICKET.md) | done | — | [PR #236](https://github.com/johnnickell/fight-agent-os/pull/236) |
