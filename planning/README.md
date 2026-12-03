@@ -15,15 +15,16 @@ conversation, but repository terminology and templates govern the saved artifact
 Run `./bin/planning-check` to validate offline, or `./bin/planning-check --write` to refresh views and
 close eligible parents. The command tries compatible host PHP (8.4 or newer with the required CLI functions),
 then a compatible PHP tooling container already running for this checkout, then the local planning image.
-Refresh and the archive tool’s read-only preflight skip the standard running PHP container because its checkout
-mount is read-only. If the running container’s checkout mount is writable, both modes use the caller’s UID and
+Refresh and archive skip the standard running PHP container because its checkout mount is read-only.
+If the running container’s checkout mount is writable, both commands use the caller’s UID and
 GID. Planning checks do not start the application stack or install PHP. To prepare the fallback image, run
 `./bin/planning-check --setup` explicitly
 (and again when its Dockerfile changes). Build and GitHub call `php -n scripts/planning_portfolio.php` directly.
 See the [entry-point diagram](../docs/engineering/planning-validation/README.md).
 
-Archive only when explicitly requested. Prepare the same image before using `./bin/archive-planning`
-with `--apply`; its dry run does not need Docker. Scratch work belongs in ignored `.runs/` subfolders.
+Archive only when explicitly requested. `./bin/archive-planning` uses the same PHP runtime selection for
+dry runs and `--apply`. With compatible host PHP, neither mode needs Docker. Scratch work belongs in
+ignored `.runs/` subfolders.
 
 The future database planning system must prove import, identity preservation, history, export, and recovery
 before an explicitly approved cutover retires this directory. Do not maintain two writable sources of truth.

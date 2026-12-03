@@ -628,7 +628,7 @@
 | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
-| [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
+| [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | done | — |

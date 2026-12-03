@@ -3,15 +3,16 @@ set -eu
 
 cd "$(dirname "$0")/.."
 image=fight-agent-os-planning:8.5.12
-case "$#:${1:-}" in
+mode=${1:-}
+case "$#:$mode" in
     1:--setup) exec docker build -t "$image" etc/docker/planning ;;
     1:-h|1:--help)
         echo 'Usage: ./bin/planning-check [--setup | --write]'
         echo 'Uses host PHP, the running PHP container for this checkout, or the image prepared by --setup.'
-        echo 'Only --write changes planning files.'
+        echo 'Use --write to refresh generated views.'
         exit 0 ;;
-    # --ready is the archive tool's preflight, before it moves records.
     0:|1:--write|1:--ready|1:--identity) ;;
+    *:--archive) ;;
     *) echo 'Usage: ./bin/planning-check [--setup | --write]' >&2; exit 2 ;;
 esac
 
@@ -22,8 +23,8 @@ $digest = hash_file("sha256", PHP_BINARY);
 if ($digest === false) { exit(1); }
 echo PHP_VERSION, " ", PHP_BINARY, " ", $digest, PHP_EOL;
 '
-mode=${1:-}
 case "$mode" in
+    --archive) shift; set -- -n scripts/archive_planning.php "$@" ;;
     --identity) set -- -n -r "$identity" ;;
     --write) set -- -n scripts/planning_portfolio.php --write ;;
     --ready) set -- -n scripts/planning_portfolio.php --help ;;
@@ -46,10 +47,10 @@ if containers=$(docker ps --no-trunc --filter status=running \
         if ! mount=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}:{{.RW}}{{end}}{{end}}' "$container" 2>/dev/null); then
             continue
         fi
-        # Archive preflight must select the same runtime and identity as refresh.
+        # Archive and refresh both need the caller's writable checkout mount.
         service_user=
         case "$mode:$mount" in
-            --ready:"$root:true"|--write:"$root:true") service_user="$(id -u):$(id -g)" ;;
+            --ready:"$root:true"|--write:"$root:true"|--archive:"$root:true") service_user="$(id -u):$(id -g)" ;;
             :"$root:true"|:"$root:false"|--identity:"$root:true"|--identity:"$root:false") ;;
             *) continue ;;
         esac
