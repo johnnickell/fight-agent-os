@@ -173,8 +173,9 @@ The small JSON file stores the input fingerprint, opaque component digests, exit
 ignored cache pointer, not another acceptance report. Old receipts without these fields require a fresh run.
 
 The fingerprint covers sorted project paths, file bytes, permissions and symlink targets plus their resolved
-contents, including `vendor/` and `client/node_modules/`. It excludes `.git/`, `.runs/`, `var/`, IDE state,
-`.DS_Store`, legacy `client/dist/` and `public/build/`, and the two legacy frontend cache directories
+contents, including `vendor/` and `client/node_modules/`. It excludes `.git/`, `.runs/`, `var/`, the generated
+`graphify-out/` navigation index, IDE state, `.DS_Store`, legacy `client/dist/` and `public/build/`, and the two
+legacy frontend cache directories
 (`client/node_modules/.cache/` and `.vite-temp/`) left by earlier tooling. Current OpenAPI and validation exports
 under `var/` are fingerprinted explicitly. The checked client bundle used by smoke and `packages/react/dist/`
 are validated as outputs, not as gate inputs. The package output exclusion also applies through the local npm
