@@ -84,9 +84,10 @@ Both the full gate and `./bin/client check` delegate once to `npm run check` fro
 
 ### Focused frontend quality gate
 
-`./bin/client check` runs versions/installed dependency validation, both strict TypeScript projects, semantic
-and accessibility lint, non-mutating formatting, V8-instrumented Vitest/RTL, a clean ESBuild production build
-with artifact inspection, static Storybook build/inspection, Chromium story interactions/a11y, and static
+`./bin/client check` validates the installed dependencies and reports runtime versions, then checks formatting
+before compiling and qualifying the shared React package. Both strict TypeScript projects and type-aware lint
+use the generated package declarations. The pass continues with V8-instrumented Vitest/RTL, a clean ESBuild
+production build with artifact inspection, static Storybook build/inspection, Chromium story interactions/a11y, and static
 catalog captures/resource checks. Each stage fails fast. Only explicit setup/maintenance/dev commands have
 external networking in Docker; checks do not install, update or audit. `./bin/client check` runs the pass in
 one Node/Chromium container without starting the application or PostgreSQL. On a native runner, prepare the

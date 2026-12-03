@@ -628,7 +628,7 @@
 | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
-| [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
+| [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | done | — |
@@ -653,7 +653,7 @@
 | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | done | — |
 | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | done | — |
 | [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | done | — |
-| [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | ready-for-agent | — |
+| [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | done | — |
 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | done | [TICKET-00151](../tickets/00151-TICKET.md) |
 | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | done | — |
 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | done | — |

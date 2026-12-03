@@ -363,9 +363,11 @@ PHP-owned phases in order:
    database setup. If both pass, the guarded test-schema reset verifies the configured and connected PostgreSQL
    target, then migrations run. Integration, Functional and Postgres run once each without coverage. After a
    successful setup reset, guarded cleanup runs even if a later step fails.
-6. Installed frontend lock/runtime validation and versions, then shared React compilation and packed-consumer checks.
+6. Installed frontend lock/runtime validation and versions, then non-mutating formatting, shared React compilation
+   and packed-consumer checks.
 7. Both strict TypeScript projects (catalog-only `skipLibCheck`; application declarations still checked),
-   zero-warning lint, non-mutating formatting, one V8-instrumented Vitest execution.
+   zero-warning lint, and one V8-instrumented Vitest execution. TypeScript and type-aware lint use the shared
+   React declarations generated in step 6.
 8. Scratch production build/artifact inspection, static Storybook build/artifact inspection, Chromium story/a11y
    checks, and static catalog captures/resource checks. Only the capture phase overlaps work: the two widths
    of one story use separate contexts in one browser, then both close before the next story. No backend,
