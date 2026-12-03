@@ -153,8 +153,12 @@ final class PlanningArchive
             }
             $path = $directory.'/'.$name;
             $text = $this->readMarkdown($path);
-            if (!str_starts_with($text, "---\n") || count($parts = explode('---', $text, 3)) !== 3) {
+            if (!str_starts_with($text, "---\n")) {
                 continue;
+            }
+            $parts = explode('---', $text, 3);
+            if (count($parts) !== 3) {
+                throw new InvalidArgumentException($this->relative($path).' has unclosed frontmatter');
             }
             $fields = [];
             foreach (explode("\n", $parts[1]) as $line) {
@@ -271,7 +275,7 @@ final class PlanningArchive
         foreach (explode("\0", $inventory) as $name) {
             $path = $this->root.'/'.$name;
             if (str_ends_with($name, '.md') && is_file($path)) {
-                $documents[Native::canonical($path)] = $this->readMarkdown($path);
+                $documents[Native::canonical($path)] = $this->readMarkdown($path, afterMove: true);
             }
         }
         foreach ($documents as $path => $text) {
@@ -322,9 +326,18 @@ final class PlanningArchive
     /**
      * Reads Markdown with the archive tool's universal newline handling
      */
-    private function readMarkdown(string $path): string
+    private function readMarkdown(string $path, bool $afterMove = false): string
     {
-        return str_replace(["\r\n", "\r"], "\n", Native::read($path));
+        $text = Native::read($path);
+        if (preg_match('//u', $text) !== 1) {
+            $message = $this->relative($path).' contains invalid UTF-8';
+            if ($afterMove) {
+                throw new RuntimeException($message);
+            }
+            throw new InvalidArgumentException($message);
+        }
+
+        return str_replace(["\r\n", "\r"], "\n", $text);
     }
 
     /**
