@@ -39,7 +39,7 @@ if (!isset($options['--root'], $options['--policy'])) {
 
 try {
     // Bind the selected checkout and its origin even when the caller has Git overrides.
-    foreach (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_PARAMETERS'] as $name) {
+    foreach (['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR'] as $name) {
         putenv($name);
     }
     putenv('GH_PROMPT_DISABLED=1');

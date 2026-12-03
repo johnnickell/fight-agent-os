@@ -14,8 +14,11 @@ use Fight\Runtime\Native;
  *
  * @phpstan-param list<string> $command
  */
-function metadata(array $command, string $root, int $timeout): string
+function metadata(array $command, string $root, int $timeout, bool $useInlineConfig = false): string
 {
+    if (!$useInlineConfig) {
+        $command = ['env', '-u', 'GIT_CONFIG_COUNT', '-u', 'GIT_CONFIG_PARAMETERS', ...$command];
+    }
     [$exit, $stdout] = Native::process($command, $root, capture: true, timeout: $timeout);
     Native::require($exit === 0 && strlen($stdout) <= 16384, 'Missing or oversized binding metadata');
 
@@ -38,9 +41,17 @@ function bind(string $selectedRoot, string $policy, string $prUrl, string $head)
     if ($top !== $root."\n") {
         throw new DomainException('select the exact Git checkout root');
     }
-    $origin = trim(metadata(['git', 'remote', 'get-url', 'origin'], $root, 5));
+    $originCommand = ['git', 'remote', 'get-url', '--all', 'origin'];
+    $origin = rtrim(metadata($originCommand, $root, 5), "\n");
     $slug = '[A-Za-z0-9_][A-Za-z0-9_.-]*';
     $originPattern = '~\A(?:git@github\.com:|https://github\.com/)('.$slug.'/'.$slug.'?)(?:\.git)?\z~';
+    if (preg_match($originPattern, $origin, $match) !== 1 && !str_contains($origin, "\n")) {
+        // Let Git expand a shorthand only when the invocation still names the checkout's own origin.
+        $storedOrigin = ['git', 'config', '--null', '--get-all', 'remote.origin.url'];
+        if (metadata($storedOrigin, $root, 5) === metadata($storedOrigin, $root, 5, useInlineConfig: true)) {
+            $origin = rtrim(metadata($originCommand, $root, 5, useInlineConfig: true), "\n");
+        }
+    }
     if (preg_match($originPattern, $origin, $match) !== 1) {
         throw new DomainException('resolve exact target GitHub origin');
     }
