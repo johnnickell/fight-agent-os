@@ -15,7 +15,7 @@ use Throwable;
 final class BuildCache
 {
     private const array EXCLUSIONS = [
-        '.git', '.runs', 'var', '.idea', '.DS_Store', 'client/dist', 'public/build', 'planning',
+        '.git', '.runs', 'var', '.idea', '.DS_Store', 'client/dist', 'public/build', 'planning', 'graphify-out',
         'client/node_modules/.cache', 'client/node_modules/.vite-temp', 'packages/react/dist'
     ];
 
