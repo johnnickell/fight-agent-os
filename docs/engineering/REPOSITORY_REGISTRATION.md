@@ -22,6 +22,23 @@ Workspace state and required audit on the shared connection. Repeated explicit i
 competing absent reads may conflict. Unknown execution/presentation failure is uncertainty, not proof of rollback.
 Queries and application startup never bootstrap identities, grant access or enroll a Host.
 
+To enroll the installation's initial Host after Workspace bootstrap, an authorized local operator runs:
+
+```sh
+./bin/console host:initial --internal --enroll --operator="$OPERATOR_ID"
+```
+
+Enrollment generates the Host ID before dispatch. One transaction commits the initial Host and its audit.
+The operator UUID is attribution at the trusted Console boundary, not a login or a credential. A second
+attempt cannot replace the first Host. If the result is uncertain or the slot is taken, inspect current state:
+
+```sh
+./bin/console host:initial --internal
+```
+
+This read returns `{"host":null}` when enrollment is absent. A recorded Host does not authorize an executor,
+prove a mount, or link a checkout. The command takes no path or machine name and never writes Git config.
+
 Apply generated `Version20261108052913` **before deploying the Project code**. Back up normally. The migration:
 
 - Renames `repository_registrations` to `projects`, `repository_sources` to `project_sources`, and their related
