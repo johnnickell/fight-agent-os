@@ -359,8 +359,10 @@ PHP-owned phases in order:
 2. On an application cache miss, Composer version and strict manifest/lock validation, with network access disabled for Composer.
 3. PHP syntax/namespace checks, locked Fight Common PHPCS, PHPStan level 7, Deptrac and Rector dry-run.
 4. OpenAPI and public-validation artifact freshness through their owning PHP scripts.
-5. The [backend coverage phase](BACKEND_TESTS.md): guarded PostgreSQL identity/version check, test schema reset,
-   migrations, one PHPUnit invocation per suite, Unit-only coverage policy, guarded test-schema cleanup.
+5. The [backend coverage phase](BACKEND_TESTS.md): Unit tests and the Unit-only coverage check run before any
+   database setup. If both pass, the guarded test-schema reset verifies the configured and connected PostgreSQL
+   target, then migrations run. Integration, Functional and Postgres run once each without coverage. After a
+   successful setup reset, guarded cleanup runs even if a later step fails.
 6. Installed frontend lock/runtime validation and versions, then shared React compilation and packed-consumer checks.
 7. Both strict TypeScript projects (catalog-only `skipLibCheck`; application declarations still checked),
    zero-warning lint, non-mutating formatting, one V8-instrumented Vitest execution.

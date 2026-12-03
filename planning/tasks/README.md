@@ -652,7 +652,7 @@
 | [TASK-00647](00647-TASK.md) | Use host PHP for local verification scope | done | — |
 | [TASK-00648](00648-TASK.md) | Reuse PHP for focused Unit tests | done | — |
 | [TASK-00649](00649-TASK.md) | Reuse the running PHP container for database commands | done | — |
-| [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | ready-for-agent | — |
+| [TASK-00650](00650-TASK.md) | Run Unit tests and coverage before database setup | done | — |
 | [TASK-00651](00651-TASK.md) | Run cheap frontend checks before building artifacts | ready-for-agent | — |
 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | done | [TICKET-00151](../tickets/00151-TICKET.md) |
 | [TASK-00653](00653-TASK.md) | Scope Review and QA planning-reference checks to the affected targets | done | — |
