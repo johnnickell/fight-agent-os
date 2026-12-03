@@ -37,11 +37,7 @@ foreach ($reportFiles as $file) {
     }
 }
 
-$steps = [
-    'Guarded PostgreSQL identity/version' => ['php', 'scripts/guarded_test_database.php', 'check'],
-    'Guarded PostgreSQL reset'            => ['php', 'scripts/guarded_test_database.php', 'reset'],
-    'Test migrations'                     => ['php', 'vendor/bin/doctrine-migrations', 'migrate', '--no-interaction']
-];
+$steps = [];
 foreach ($suites as $suite) {
     $options = $suite === 'Unit' ? ['--coverage-php', $reports.'/unit-coverage.php'] : ['--no-coverage'];
     $steps[$suite.' PHPUnit'] = [
@@ -49,11 +45,15 @@ foreach ($suites as $suite) {
         '--fail-on-warning', '--fail-on-risky', '--fail-on-skipped', '--fail-on-incomplete', '--fail-on-deprecation',
         '--fail-on-notice', '--log-junit', $reports.'/junit-'.strtolower($suite).'.xml', ...$options
     ];
+    if ($suite === 'Unit') {
+        $steps['Unit-only coverage policy'] = [
+            'php', '-d', 'memory_limit=384M', '-d', 'opcache.enable_cli=1', '-d', 'opcache.optimization_level=0',
+            'scripts/backend_coverage.php'
+        ];
+        $steps['Guarded PostgreSQL reset'] = ['php', 'scripts/guarded_test_database.php', 'reset'];
+        $steps['Test migrations'] = ['php', 'vendor/bin/doctrine-migrations', 'migrate', '--no-interaction'];
+    }
 }
-$steps['Unit-only coverage policy'] = [
-    'php', '-d', 'memory_limit=384M', '-d', 'opcache.enable_cli=1', '-d', 'opcache.optimization_level=0',
-    'scripts/backend_coverage.php'
-];
 $exit = 1;
 $resetCompleted = false;
 try {
