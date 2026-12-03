@@ -29,12 +29,13 @@ ordinary defaults while applying EPIC-00025's complete-Super-Admin amendment:
   `READ_OWN_SESSIONS` and `DELETE_OWN_SESSIONS`; these definitions are `ADMIN_SAFE`.
 - Managed `ROLE_SUPER_ADMIN` (`01a132ed-a1d6-48d4-8ab3-ee366b77ee3c`) uses `"permissions": "*"`, expanded to
   every current/future managed Permission during validation and applied by the existing reconciler. The current
-  catalog has 29 definitions; 23 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER` and the four log capabilities.
+  catalog has 30 definitions; 24 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER`,
+  `READ_INSTALLATION_INFORMATION` and the four log capabilities.
   Package/repository invariants reject custom Role membership and direct Agent grants of protected definitions.
 - Role lists otherwise contain exact Permission names. The wildcard is accepted only for Super Admin, and its
   manually expanded list is rejected. User membership must remain exactly the approved three; both stable managed
   Role identities are required. Additional managed Roles need explicit lists, never inferred tier-based membership.
-- The 25 current live application checks remain independent required references. Omitting a referenced definition
+- The 26 current live application checks remain independent required references. Omitting a referenced definition
   fails admission, rather than permitting removal. Future unreferenced definitions do not fabricate application
   references. No role-name authorization or new entry path is implied by membership.
 
@@ -57,8 +58,11 @@ Super Admin through the approved continuing rule; User/custom/Agent memberships 
 The pre-log complete typed policy SHA-256 was
 `6ca2bfcf0eb36dd5f089153df489a1e4af480802f34010ba78fa4a0a1369681d`.
 TASK-00462 adds four protected definitions without changing those 25 identities or either Role identity.
+The post-log typed policy SHA-256 `9265a3f7f27293968e58b781b2aaa0c2632218c84a9e83992b6b7f1a87c3d021`
+is historical. TASK-00074 adds the protected, referenced `READ_INSTALLATION_INFORMATION` definition for the
+[installation diagnostics API](../api/INSTALLATION_CAPABILITIES.md) without expanding ordinary User authority.
 The current complete typed policy SHA-256 is
-`9265a3f7f27293968e58b781b2aaa0c2632218c84a9e83992b6b7f1a87c3d021`.
+`3aed505c4fe374bc1d96d57dc4679ffcce4814d7de0ca91a4f923d1b266d64e4`.
 See [registration setup and access limits](REPOSITORY_REGISTRATION.md) before attempting these operations.
 Preserve existing identities when extending the complete catalog. Before removing a definition or reference,
 inspect every consumer check and persisted assignment; do not submit a one-permission replacement policy.
