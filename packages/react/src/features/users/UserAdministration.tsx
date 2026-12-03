@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  type KeyboardEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore
+} from 'react';
 import BootstrapButton from 'react-bootstrap/Button';
 import Modal from 'react-bootstrap/Modal';
 
@@ -280,7 +288,7 @@ function Confirmation({
       aria-describedby={description}
       onEscapeKeyDown={(event: Event) => event.stopPropagation()}
       onShow={() => cancel.current?.focus()}
-      onKeyDown={(event) => {
+      onKeyDown={(event: KeyboardEvent<HTMLElement>) => {
         if (!revoke || event.key !== 'Tab') return;
         // Wrap before native Tab can move focus into browser chrome.
         const controls = event.currentTarget.querySelectorAll<HTMLElement>(
