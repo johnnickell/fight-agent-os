@@ -73,7 +73,7 @@ Prioritize the [Board’s ordered reliability fixes](tasks/BOARD.md#ready-fronti
 
 Keep the [Symfony starter](tasks/00598-TASK.md) moving alongside that work. Demonstrate sign-in, authorized administration and a host-owned page from the same packed frontend used by Agent OS. [First publication](tasks/00599-TASK.md) requires the qualified candidate and the owner's registry, namespace, visibility and publisher decision. Select subsequent framework adoptions according to consumer need.
 
-After the immediate debt pass, use [one synthetic Build audit](tasks/00654-TASK.md) to decide whether an auditor can explain a retry from retained evidence. If the pilot succeeds, consider a separately scoped live consumer of the [private evidence operations](tickets/00094-TICKET.md). Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). Live access, retention and deletion across backups require a later decision. The operator selects each task for execution.
+The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
 ## Current planning handoff
 
