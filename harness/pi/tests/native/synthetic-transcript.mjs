@@ -41,7 +41,7 @@ export function readTrial(root, { attempt, grant, audit, variant, now = Date.now
   return body;
 }
 
-function capture(session, { credential, lookalike, attempt }) {
+function capture(session, { credential, lookalike, attempt, expectedStatements }) {
   const rows = [], gaps = [];
   let turn = 0, settled = false;
   const add = (kind, fields, texts = []) => {
@@ -80,8 +80,27 @@ function capture(session, { credential, lookalike, attempt }) {
   return () => {
     unsubscribe();
     if (!settled) gaps.push({ reason: 'worker-did-not-settle' });
+    for (const [index, expected] of expectedStatements.entries()) {
+      const statementTurn = index + 1;
+      const actual = rows.filter(row => row.kind === 'agent-statement' && row.turn === statementTurn).flatMap(row => row.content);
+      if (actual.length < expected.length) gaps.push({ turn: statementTurn, reason: 'statement-event-missing' });
+      else if (JSON.stringify(actual) !== JSON.stringify(expected)) gaps.push({ turn: statementTurn, reason: 'statement-event-mismatch' });
+    }
     return { attempt, complete: gaps.length === 0, gaps, rows };
   };
+}
+
+function withoutStatementAtTurn(session, missingTurn) {
+  return { subscribe(listener) {
+    let turn = 0;
+    return session.subscribe(event => {
+      if (event.type === 'turn_start') turn++;
+      if (turn === missingTurn && event.type === 'message_end' && event.message.role === 'assistant') {
+        event = { ...event, message: { ...event.message, content: event.message.content.filter(part => part.type !== 'text') } };
+      }
+      listener(event);
+    });
+  } };
 }
 
 async function run(modules, root, fixturePath) {
@@ -96,8 +115,15 @@ async function run(modules, root, fixturePath) {
       item.arguments === JSON.stringify({ path: `check-${i}.txt` })) && toolCalls[2].name === 'bash' &&
     /^\{"command":"test ! -e [a-z][a-z-]+"\}$/.test(toolCalls[2].arguments), 'non-fixture-tool-refused');
   const attempt = randomUUID(), trialClock = Date.now();
+  const decisionTurns = [2, 3];
+  const expectedStatements = items.map(turn => turn.filter(item => item.type === 'message')
+    .map(item => item.content.map(entry => entry.text).join('').replaceAll(credential, '[credential omitted]')));
+  eligibility(decisionTurns.includes(dropTurn) && decisionTurns.every(turn =>
+    expectedStatements[turn - 1].length === 1 && expectedStatements[turn - 1][0].trim()), 'missing-event-case-ambiguous');
+  const captureOptions = { credential, lookalike, attempt, expectedStatements };
+  const lossCases = new Map();
   const disposable = mkdtempSync(join(root, 'attempt-'));
-  let full, requestCount = 0;
+  let full, gap, requestCount = 0;
   try {
     const agentDir = join(disposable, 'agent');
     mkdirSync(agentDir, { mode: 0o700 });
@@ -153,18 +179,30 @@ async function run(modules, root, fixturePath) {
               qualified++;
             },
           });
-          finish = capture(session, { credential, lookalike, attempt });
+          finish = capture(session, captureOptions);
+          for (const turn of decisionTurns) lossCases.set(turn, capture(withoutStatementAtTurn(session, turn), captureOptions));
         },
       });
       eligibility(!outcome.failure && !outcome.aborted && requestCount === items.length && qualified === requestCount, 'worker-not-verified');
       full = finish();
+      eligibility(full.complete, 'control-capture-incomplete');
+      // Removing a part changes display positions, not the remaining evidence.
+      const rowPayloads = rows => JSON.stringify(rows.map(({ event, partIndex, partCount, ...payload }) => payload));
+      for (const [turn, finishLoss] of lossCases) {
+        const partial = finishLoss();
+        const expectedRows = full.rows.filter(row => row.kind !== 'agent-statement' || row.turn !== turn);
+        eligibility(!partial.complete && partial.gaps.length === 1 && partial.gaps[0].turn === turn &&
+          partial.gaps[0].reason === 'statement-event-missing' &&
+          rowPayloads(partial.rows) === rowPayloads(expectedRows), 'statement-loss-not-detected');
+        if (turn === dropTurn) gap = partial;
+      }
     } finally { child?.dispose(); globalThis.fetch = originalFetch; }
 
     const calls = full.rows.filter(row => row.kind === 'call');
     const results = full.rows.filter(row => row.kind === 'result');
     eligibility(calls.length === 3 && results.length === calls.length && new Set(calls.map(row => row.callId)).size === calls.length &&
-      calls.every((call, i) => results[i].callId === call.callId && results[i].turn === call.turn && results[i].event > call.event) &&
-      full.rows.filter(row => row.kind === 'agent-statement').length === items.length, 'event-sequence-incomplete');
+      calls.every((call, i) => results[i].callId === call.callId && results[i].turn === call.turn && results[i].event > call.event),
+    'event-sequence-incomplete');
     const summaries = full.rows.filter(row => row.kind === 'provider-summary');
     const expected = items.flatMap(turn => turn.filter(item => item.type === 'reasoning' && item.summary?.length)
       .map(item => item.summary.map(entry => entry.text.replaceAll(credential, '[credential omitted]'))));
@@ -174,7 +212,7 @@ async function run(modules, root, fixturePath) {
     ]))];
     const count = (texts, value) => texts.reduce((sum, text) => sum + text.split(value).length - 1, 0);
     const fullText = bytes(full);
-    eligibility(full.complete && JSON.stringify(summaries.map(row => row.content)) === JSON.stringify(expected), 'summary-mismatch');
+    eligibility(JSON.stringify(summaries.map(row => row.content)) === JSON.stringify(expected), 'summary-mismatch');
     eligibility(summaries.some(row => row.partCount - row.partIndex > 16) &&
       summaries.some(row => row.content.at(-1).length > sdkOutputLimit) &&
       summaries.some(row => row.content.length === 1 && /^#{1,6} /.test(row.content[0])) &&
@@ -183,11 +221,6 @@ async function run(modules, root, fixturePath) {
     eligibility(omissionCount > 0 && !fullText.includes(credential) && count([fullText], omission) === omissionCount &&
       count([fullText], lookalike) === count(rawTexts, lookalike) && full.rows.some(row => row.lookalikeTextIndexes.length), 'redaction-mismatch');
     eligibility(!fullText.includes(fixture.excludedMarker), 'excluded-data-retained');
-    const omitted = full.rows.filter(row => row.kind === 'agent-statement' && row.turn === dropTurn);
-    eligibility(omitted.length === 1, 'missing-event-case-ambiguous');
-    const [missing] = omitted;
-    const gap = { ...full, complete: false, gaps: [{ turn: missing.turn, event: missing.event, reason: 'statement-event-missing' }],
-      rows: full.rows.filter(row => row !== missing) };
     save(join(root, 'full.json'), full);
     save(join(root, 'gap.json'), gap);
     const grant = randomBytes(32).toString('hex');
@@ -210,7 +243,7 @@ async function run(modules, root, fixturePath) {
     console.log(JSON.stringify({ piVersion, api: model.api, provider: model.provider, model: model.id,
       requests: qualified, reasoningSummary: 'detailed', attempt, expires: new Date(manifest.expires).toISOString(),
       omissionCount, digests: manifest.digests, cleanup: true, digestComparison: true, unassignedDenied: true,
-      expiryDenied: true, unfinishedDenied: true, gapCount: gap.gaps.length }));
+      expiryDenied: true, unfinishedDenied: true, gapCount: gap.gaps.length, decisionLossCases: lossCases.size }));
   } finally {
     process.chdir(root);
     if (existsSync(disposable)) rmSync(disposable, { recursive: true });
