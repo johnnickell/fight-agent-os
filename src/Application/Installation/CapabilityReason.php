@@ -63,7 +63,8 @@ enum CapabilityReason: string
             self::UNSUPPORTED => 'This installation setting is outside the supported diagnostic scope.',
             self::NOT_CHECKABLE => 'The application does not have enough information to check this capability.',
             self::STALE => 'The check is too old to describe current availability. Request a fresh report.',
-            self::STORAGE_RESPONDING => 'Anonymous S3 access refused. Readiness, signed access and durability unverified.',
+            self::STORAGE_RESPONDING =>
+                'Anonymous S3 access refused. Readiness, signed access and durability unverified.',
             self::PERSISTENCE_NOT_VERIFIED => 'Check persistence and recovery with the operator tools.',
             self::HTTPS_UNVERIFIED => 'The app could not verify HTTPS. Check the exact origin with the ingress tools.',
             self::INTERNAL_UNAVAILABLE => 'The check did not complete. Use the response correlation ID for support.',
