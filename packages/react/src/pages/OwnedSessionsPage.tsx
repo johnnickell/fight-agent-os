@@ -27,7 +27,7 @@ type State =
   | { kind: 'loading' }
   | { kind: 'error'; forbidden: boolean }
   | { kind: 'retired' }
-  | { kind: 'ready'; data: SessionPage };
+  | { kind: 'ready' | 'stale'; data: SessionPage };
 
 export default function OwnedSessionsPage({
   service,
@@ -68,7 +68,7 @@ export default function OwnedSessionsPage({
   const inFlight = useRef<AbortController | null>(null);
   useEffect(() => {
     if (
-      state.kind !== 'loading' ||
+      (state.kind !== 'loading' && state.kind !== 'stale') ||
       !allowed ||
       !scope.isCurrent() ||
       evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed'
@@ -99,7 +99,15 @@ export default function OwnedSessionsPage({
   useEffect(
     () =>
       service.subscribe?.(() => {
-        if (evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed') return;
+        if (evaluateAccess(cache.getSnapshot(), requirements) !== 'allowed') {
+          // Keep the rows visible. A peer change still needs a read once this view is admitted.
+          if (evaluateAccess(cache.getPresentationSnapshot(), requirements) === 'allowed') {
+            setState((current) =>
+              current.kind === 'ready' ? { kind: 'stale', data: current.data } : current
+            );
+          }
+          return;
+        }
         inFlight.current?.abort();
         setState({ kind: 'loading' });
         setAttempt((value) => value + 1);

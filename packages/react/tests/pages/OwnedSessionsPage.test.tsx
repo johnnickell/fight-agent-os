@@ -32,7 +32,10 @@ describe('OwnedSessionsPage', () => {
   it('retains the current page through unchanged verification and refreshes it explicitly', async () => {
     const verified = {
       status: 'principal',
-      principal: { ...principal, permissions: ['READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS'] }
+      principal: {
+        ...principal,
+        permissions: ['READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS']
+      }
     } as const;
     const check = deferred<typeof verified>();
     const verify = vi.fn().mockResolvedValueOnce(verified).mockReturnValueOnce(check.promise);
@@ -103,6 +106,53 @@ describe('OwnedSessionsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Desktop · Firefox' })).toBeVisible();
   });
 
+  it.each([true, false])(
+    'defers peer changes during verification until list access is confirmed (access %s)',
+    async (keepAccess) => {
+      const verified = {
+        status: 'principal' as const,
+        principal: { ...principal, permissions: ['READ_OWN_SESSIONS'] }
+      };
+      const check = deferred<typeof verified>();
+      const cache = new AuthorityCache(
+        vi.fn().mockResolvedValueOnce(verified).mockReturnValueOnce(check.promise)
+      );
+      caches.push(cache);
+      await cache.load();
+      const fetch = vi
+        .fn()
+        .mockResolvedValueOnce(sessionsResponse(sessionPage()))
+        .mockResolvedValueOnce(sessionsResponse(sessionPage([])));
+      const { service } = sessionDependencies(fetch);
+      render(<OwnedSessionsPage cache={cache} service={service} />);
+      const card = await screen.findByRole('heading', {
+        name: 'Desktop · Firefox'
+      });
+
+      act(() => cache.resume());
+      act(() => service.invalidate());
+      act(() => service.invalidate());
+      expect(card).toBeVisible();
+      expect(fetch).toHaveBeenCalledTimes(1);
+      await act(() => {
+        check.resolve(
+          keepAccess
+            ? verified
+            : {
+                ...verified,
+                principal: { ...verified.principal, permissions: [] }
+              }
+        );
+        return check.promise;
+      });
+      expect(
+        await screen.findByText(keepAccess ? 'No sessions on this page' : 'Session view cleared')
+      ).toBeVisible();
+      expect(card).not.toBeInTheDocument();
+      expect(fetch).toHaveBeenCalledTimes(keepAccess ? 2 : 1);
+    }
+  );
+
   it('reads nothing when the current scope has been retired before the list mounts', async () => {
     const d = sessionDependencies(vi.fn());
     caches.push(d.cache);
@@ -121,7 +171,13 @@ describe('OwnedSessionsPage', () => {
       Promise.resolve({
         ok: true as const,
         correlationId: null,
-        value: { page, perPage: 25, totalPages: 3, totalRecords: 75, records: [] }
+        value: {
+          page,
+          perPage: 25,
+          totalPages: 3,
+          totalRecords: 75,
+          records: []
+        }
       })
     );
     const d = sessionDependencies(vi.fn());
@@ -250,7 +306,11 @@ describe('OwnedSessionsPage', () => {
     await act(async () => {
       late?.(
         sessionsResponse(
-          sessionPage([sessionWire()], { page: 2, total_records: 26, total_pages: 2 })
+          sessionPage([sessionWire()], {
+            page: 2,
+            total_records: 26,
+            total_pages: 2
+          })
         )
       );
       await Promise.resolve();
