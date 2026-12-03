@@ -305,8 +305,8 @@ ignored contents in the delivered checkout. This applies to published task branc
 branches. Save durable evidence outside the disposable checkout before invoking finish. Uncommitted
 tracked changes, ordinary untracked files, nested checkouts, mounts and active consumers hold removal.
 
-Finish checks publication, the exact local ref and source cleanliness. Open PRs require GitHub's
-clean merge state; a verified merged PR also qualifies. Worktrunk removes the delivered local branch
+Finish checks publication, the exact local ref and source cleanliness. An open PR qualifies once it is ready for review and its exact head is published. Check status
+does not affect cleanup. A verified merged PR also qualifies. Worktrunk removes the delivered local branch
 with `--force-delete` while its ordinary clean-worktree and approved-hook checks remain active.
 The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
 Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
