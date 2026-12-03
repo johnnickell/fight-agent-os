@@ -659,5 +659,5 @@
 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | done | — |
 | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | done | — |
 | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | done | — |
-| [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | in-progress | — |
+| [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | done | — |
 <!-- /planning:records -->
