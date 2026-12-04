@@ -195,7 +195,8 @@ export class UserAdministrationService {
   async applyRoles(
     user: DirectoryUser,
     changes: readonly RoleChange[],
-    confirmElevation: boolean
+    confirmElevation: boolean,
+    onSettled?: (result: RoleApplyResult) => void
   ): Promise<RoleApplyResult> {
     const scope = this.cache.captureScope();
     const sameAuthentication = this.cache.captureAuthenticationContext();
@@ -211,62 +212,73 @@ export class UserAdministrationService {
           !allowed(action) ||
           (action.kind === 'assign' && action.role.name === superAdmin && !confirmElevation)
       )
-    )
-      return { confirmed: 0, stop: 'interrupted' };
+    ) {
+      const result = { confirmed: 0, stop: 'interrupted' } as const;
+      if (sameAuthentication()) onSettled?.(result);
+      return result;
+    }
 
-    let confirmed = 0;
     let refresh: Parameters<UserAdministrationService['refresh']>[1] | undefined;
+    const writeChanges = async (): Promise<RoleApplyResult> => {
+      let confirmed = 0;
+      try {
+        // Detail has only names. Resolve all removal IDs before the first write.
+        const removals = new Map(
+          changes.filter(({ kind }) => kind === 'remove').map(({ role }) => [role.name, role])
+        );
+        const resolved = new Map<string, AdminRole>();
+        for (let page = 1; resolved.size < removals.size; page++) {
+          if (!scope.isCurrent()) return { confirmed, stop: 'interrupted' };
+          const result = await this.roles(page, scope.signal);
+          if (!result.ok) return { confirmed, stop: 'unavailable' };
+          for (const role of result.value.rows) {
+            if (removals.get(role.name)?.managed === role.managed) resolved.set(role.name, role);
+          }
+          if (page >= result.value.totalPages) break;
+        }
+        const writes = changes.map((action) => ({
+          action,
+          id: action.kind === 'assign' ? action.role.id : resolved.get(action.role.name)?.id
+        }));
+        if (writes.some(({ id }) => !id || !idPattern.test(id)))
+          return { confirmed, stop: 'unavailable' };
+        for (const { action, id } of writes) {
+          if (!id || !allowed(action)) return { confirmed, stop: 'interrupted' };
+          refresh = 'unconfirmed';
+          const result = await this.writeRole(user.userId, id, action);
+          if (!result.ok) {
+            const kind = result.error.kind;
+            if (kind === 'authentication') refresh = 'access-rejected';
+            else if (kind === 'authorization') refresh = 'authority-rejected';
+            return {
+              confirmed,
+              stop: [
+                'authentication',
+                'authorization',
+                'conflict',
+                'not-found',
+                'rule-violation',
+                'validation'
+              ].includes(kind)
+                ? 'denied'
+                : 'unconfirmed'
+            };
+          }
+          confirmed++;
+          refresh = 'committed';
+        }
+        return { confirmed };
+      } catch {
+        return { confirmed, stop: refresh === 'unconfirmed' ? 'unconfirmed' : 'unavailable' };
+      }
+    };
     this.pending.add(user.userId);
     this.listeners.forEach((notify) => notify());
     try {
-      // Detail has only names. Resolve all removal IDs before the first write.
-      const removals = new Map(
-        changes.filter(({ kind }) => kind === 'remove').map(({ role }) => [role.name, role])
-      );
-      const resolved = new Map<string, AdminRole>();
-      for (let page = 1; resolved.size < removals.size; page++) {
-        if (!scope.isCurrent()) return { confirmed, stop: 'interrupted' };
-        const result = await this.roles(page, scope.signal);
-        if (!result.ok) return { confirmed, stop: 'unavailable' };
-        for (const role of result.value.rows) {
-          if (removals.get(role.name)?.managed === role.managed) resolved.set(role.name, role);
-        }
-        if (page >= result.value.totalPages) break;
-      }
-      const writes = changes.map((action) => ({
-        action,
-        id: action.kind === 'assign' ? action.role.id : resolved.get(action.role.name)?.id
-      }));
-      if (writes.some(({ id }) => !id || !idPattern.test(id)))
-        return { confirmed, stop: 'unavailable' };
-      for (const { action, id } of writes) {
-        if (!id || !allowed(action)) return { confirmed, stop: 'interrupted' };
-        refresh = 'unconfirmed';
-        const result = await this.writeRole(user.userId, id, action);
-        if (!result.ok) {
-          const kind = result.error.kind;
-          if (kind === 'authentication') refresh = 'access-rejected';
-          else if (kind === 'authorization') refresh = 'authority-rejected';
-          return {
-            confirmed,
-            stop: [
-              'authentication',
-              'authorization',
-              'conflict',
-              'not-found',
-              'rule-violation',
-              'validation'
-            ].includes(kind)
-              ? 'denied'
-              : 'unconfirmed'
-          };
-        }
-        confirmed++;
-        refresh = 'committed';
-      }
-      return { confirmed };
-    } catch {
-      return { confirmed, stop: refresh === 'unconfirmed' ? 'unconfirmed' : 'unavailable' };
+      const result = await writeChanges();
+      // Report under the submitting authentication before reconciliation can retire it.
+      if (sameAuthentication()) onSettled?.(result);
+      return result;
     } finally {
       try {
         if (refresh && sameAuthentication()) this.refresh(user.userId, refresh);

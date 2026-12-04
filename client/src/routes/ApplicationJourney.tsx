@@ -137,18 +137,24 @@ export function ApplicationView({
     actorId: string;
     notice: AdministrationNotice;
     authenticationIsCurrent?: () => boolean;
+    roleApply?: true;
     role?: CatalogRole | undefined;
   }>();
   useEffect(() => {
-    if (
-      !adminOutcome ||
-      (adminOutcome.visit === adminVisit && credential.status === 'authenticated')
-    )
-      return;
-    queueMicrotask(() => {
-      setAdminOutcome((saved) => (saved === adminOutcome ? undefined : saved));
-    });
-  }, [adminOutcome, adminVisit, credential.status]);
+    if (!adminOutcome) return;
+    const currentActor = dispatch.status === 'authenticated' ? dispatch.principal.userId : null;
+    const canRetain =
+      adminOutcome.visit === adminVisit &&
+      (credential.status === 'authenticated' ||
+        (adminOutcome.roleApply &&
+          ['restoring', 'conflict', 'network-degraded'].includes(credential.status))) &&
+      credential.signOutUnconfirmed === undefined &&
+      (!currentActor || currentActor === adminOutcome.actorId);
+    if (!canRetain)
+      queueMicrotask(() => {
+        setAdminOutcome((saved) => (saved === adminOutcome ? undefined : saved));
+      });
+  }, [adminOutcome, adminVisit, credential, dispatch]);
   const passwordChanged = credential.passwordChanged === true || session.passwordChange.completed();
   useEffect(() => {
     if (credential.status === 'authenticated') session.passwordChange.clearCompletion();
@@ -374,7 +380,9 @@ export function ApplicationView({
                 notice={
                   adminOutcome?.visit === adminVisit &&
                   adminOutcome.actorId === authority.principal.userId &&
-                  adminOutcome.authenticationIsCurrent?.()
+                  (adminOutcome.roleApply
+                    ? credential.status === 'authenticated' && dispatch.status === 'authenticated'
+                    : adminOutcome.authenticationIsCurrent?.())
                     ? adminOutcome.notice
                     : undefined
                 }
@@ -383,7 +391,14 @@ export function ApplicationView({
                     setAdminOutcome({
                       visit: adminVisit,
                       actorId: authority.principal.userId,
-                      authenticationIsCurrent: session.authority.captureAuthenticationContext(),
+                      // Directory Apply settles before reconciliation. Keep only its notice,
+                      // and reveal it only to the verified operator on this visit.
+                      ...(route.targetUserId
+                        ? {
+                            authenticationIsCurrent:
+                              session.authority.captureAuthenticationContext()
+                          }
+                        : { roleApply: true }),
                       notice
                     });
                 }}

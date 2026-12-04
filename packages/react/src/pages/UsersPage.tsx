@@ -150,13 +150,11 @@ export default function UsersPage({
     const authenticationIsCurrent = cache.captureAuthenticationContext();
     setApplying(() => authenticationIsCurrent);
     try {
-      const result = await administration.applyRoles(target, changes, elevated);
-      if (authenticationIsCurrent()) {
+      await administration.applyRoles(target, changes, elevated, (result) => {
         const notice = roleApplyNotice(result);
-        // Keep feedback through a host's ordinary authority recheck and outlet remount.
         onOutcome?.(notice);
         setRoleOutcome({ authenticationIsCurrent, notice });
-      }
+      });
     } finally {
       applyingNow.current = false;
       setApplying(null);

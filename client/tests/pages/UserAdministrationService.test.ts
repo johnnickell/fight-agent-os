@@ -23,6 +23,11 @@ const user: DirectoryUser = {
 };
 const custom = { id: crypto.randomUUID(), name: 'ROLE_CUSTOM', managed: false };
 const elevated = { id: crypto.randomUUID(), name: 'ROLE_SUPER_ADMIN', managed: true };
+const other = { id: crypto.randomUUID(), name: 'ROLE_OTHER', managed: false };
+const extra = { id: crypto.randomUUID(), name: 'ROLE_EXTRA', managed: false };
+const assign = (role: typeof custom) => ({ kind: 'assign' as const, role });
+const remove = { kind: 'remove' as const, role: other };
+const assigned = { ...user, roles: [other] };
 const sessionId = crypto.randomUUID();
 const permissions = [
   'READ_USERS',
@@ -48,7 +53,13 @@ async function setup(
   const { api, cache: fallback } = directoryDependencies(fetch, grants);
   const cache = authority ?? fallback;
   await cache.load();
-  return { fetch, cache, refresh, service: new UserAdministrationService(api, cache, refresh) };
+  return {
+    api,
+    fetch,
+    cache,
+    refresh,
+    service: new UserAdministrationService(api, cache, refresh)
+  };
 }
 
 it.each<{
@@ -326,6 +337,155 @@ it.each(['logout', 'different operator'] as const)(
     cache.dispose();
   }
 );
+
+it.each([
+  [401, 'denied', 'access-rejected'],
+  [403, 'denied', 'authority-rejected'],
+  [503, 'unconfirmed', 'unconfirmed']
+] as const)(
+  'settles once before reconciliation when the second write returns %i',
+  async (status, stop, reason) => {
+    const { service, fetch, refresh, cache } = await setup();
+    fetch
+      .mockResolvedValueOnce(directoryResponse(null))
+      .mockResolvedValueOnce(directoryResponse(null, status));
+    const onSettled = vi.fn();
+    refresh.mockImplementation(() => {
+      expect(onSettled).toHaveBeenCalledExactlyOnceWith({ confirmed: 1, stop });
+      if (status === 401) void cache.signal('refresh-started');
+    });
+    expect(
+      await service.applyRoles(
+        user,
+        [assign(custom), assign(other), assign(extra)],
+        false,
+        onSettled
+      )
+    ).toEqual({ confirmed: 1, stop });
+    expect(fetch.mock.calls.map(([url, init]) => [url, init.method])).toEqual([
+      [`/api/v1/users/${user.userId}/roles/${custom.id}`, 'PUT'],
+      [`/api/v1/users/${user.userId}/roles/${other.id}`, 'PUT']
+    ]);
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(user.userId, reason);
+  }
+);
+
+it.each(['authority-changed', 'logout'] as const)(
+  'stops writing when %s retires the scope and reports only under the submitting authentication',
+  async (signal) => {
+    const reply = deferred<Response>();
+    const { service, cache, fetch, refresh } = await setup(() => reply.promise);
+    const onSettled = vi.fn();
+    const apply = service.applyRoles(user, [assign(custom), assign(other)], false, onSettled);
+    expect(await service.applyRoles(user, [assign(extra)], false)).toEqual({
+      confirmed: 0,
+      stop: 'interrupted'
+    });
+    await cache.signal(signal);
+    reply.resolve(directoryResponse(null));
+    const result = { confirmed: 1, stop: 'interrupted' };
+    expect(await apply).toEqual(result);
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(service.isPending(user.userId)).toBe(false);
+    if (signal === 'logout') {
+      expect(onSettled).not.toHaveBeenCalled();
+      expect(refresh).not.toHaveBeenCalled();
+    } else {
+      expect(onSettled).toHaveBeenCalledExactlyOnceWith(result);
+      expect(refresh).toHaveBeenCalledExactlyOnceWith(user.userId, 'committed');
+    }
+  }
+);
+
+it.each(['unavailable', 'missing', 'wrong kind'])(
+  'sends no writes if a removal ID is %s',
+  async (scenario) => {
+    const { service, fetch, refresh } = await setup(() => {
+      if (scenario === 'unavailable') return directoryResponse(null, 503);
+      return directoryResponse(
+        directoryPage(
+          [],
+          scenario === 'missing'
+            ? {}
+            : {
+                records: [
+                  {
+                    role_id: other.id,
+                    name: other.name,
+                    managed: true,
+                    revision: `${crypto.randomUUID()}:1`
+                  }
+                ],
+                total_records: 1
+              }
+        )
+      );
+    });
+    expect(await service.applyRoles(assigned, [assign(custom), remove], false)).toEqual({
+      confirmed: 0,
+      stop: 'unavailable'
+    });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('/api/v1/roles?'),
+      expect.objectContaining({ method: 'GET' })
+    );
+    expect(refresh).not.toHaveBeenCalled();
+  }
+);
+
+it('resolves a removal ID before writing the draft and reports both confirmed writes', async () => {
+  const { service, fetch, refresh } = await setup();
+  fetch.mockResolvedValueOnce(
+    directoryResponse(
+      directoryPage([], {
+        records: [
+          {
+            role_id: other.id,
+            name: other.name,
+            managed: false,
+            revision: `${crypto.randomUUID()}:1`
+          }
+        ],
+        total_records: 1
+      })
+    )
+  );
+  expect(await service.applyRoles(assigned, [assign(custom), remove], false)).toEqual({
+    confirmed: 2
+  });
+  expect(fetch.mock.calls.map(([url, init]) => [url.split('?')[0], init.method])).toEqual([
+    ['/api/v1/roles', 'GET'],
+    [`/api/v1/users/${user.userId}/roles/${custom.id}`, 'PUT'],
+    [`/api/v1/users/${user.userId}/roles/${other.id}`, 'DELETE']
+  ]);
+  expect(refresh).toHaveBeenCalledExactlyOnceWith(user.userId, 'committed');
+});
+
+it('reports uncertainty if the write adapter throws after the first write was confirmed', async () => {
+  const { api, service, fetch, refresh } = await setup();
+  const mutate = api.mutate.bind(api);
+  const write = vi
+    .spyOn(api, 'mutate')
+    .mockImplementationOnce(mutate)
+    .mockRejectedValueOnce(new Error('Write result lost'));
+  expect(
+    await service.applyRoles(user, [assign(custom), assign(other), assign(extra)], false)
+  ).toEqual({ confirmed: 1, stop: 'unconfirmed' });
+  expect(write).toHaveBeenCalledTimes(2);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(refresh).toHaveBeenCalledExactlyOnceWith(user.userId, 'unconfirmed');
+});
+
+it('does not submit a duplicate draft or grant Super Admin without explicit confirmation', async () => {
+  const { service, fetch } = await setup();
+  for (const draft of [[assign(custom), assign(custom)], [assign(elevated)]]) {
+    expect(await service.applyRoles(user, draft, false)).toEqual({
+      confirmed: 0,
+      stop: 'interrupted'
+    });
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
 
 it('does not publish a settled result across a retired scope', async () => {
   const response = deferred<Response>();

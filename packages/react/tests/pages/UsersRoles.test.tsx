@@ -11,14 +11,13 @@ import UsersPage from '../../src/pages/UsersPage.js';
 
 import type { ApiClient } from '../../src/api/ApiClient.js';
 import type { ApiResult } from '../../src/api/ApiResult.js';
-import type { AdminRole, RoleChange } from '../../src/features/users/UserAdministrationService.js';
+import type { AdminRole } from '../../src/features/users/UserAdministrationService.js';
 import type { DirectoryUser } from '../../src/features/users/UserDirectoryService.js';
 
 const ok = <T,>(value: T) => ({ ok: true as const, value, correlationId: null });
 const grant = ['READ_USERS', 'READ_ROLES', 'MANAGE_USER_ROLES'];
 const role = { id: crypto.randomUUID(), name: 'ROLE_CUSTOM', managed: false };
 const other = { ...role, id: crypto.randomUUID(), name: 'ROLE_OTHER' };
-const third = { ...role, id: crypto.randomUUID(), name: 'ROLE_THIRD' };
 const elevated = { id: crypto.randomUUID(), name: 'ROLE_SUPER_ADMIN', managed: true };
 const target: DirectoryUser = {
   userId: crypto.randomUUID(),
@@ -30,7 +29,6 @@ const target: DirectoryUser = {
 };
 const caches: AuthorityCache[] = [];
 afterEach(() => caches.splice(0).forEach((cache) => cache.dispose()));
-const assign = (role: AdminRole): RoleChange => ({ kind: 'assign', role });
 
 async function setup(
   permissions = grant,
@@ -64,7 +62,7 @@ async function setup(
         ok({ page: 1, perPage: 25, totalPages: 1, records: [current], totalRecords: 1 })
       )
     ),
-    detail: vi.fn(() => Promise.resolve(ok(current))),
+    detail: vi.fn<() => Promise<ApiResult<DirectoryUser>>>(() => Promise.resolve(ok(current))),
     retry: vi.fn(),
     subscribe: (callback: () => void) => {
       listeners.add(callback);
@@ -209,26 +207,72 @@ it.each([
   expect(directory.detail).not.toHaveBeenCalled();
 });
 
+it.each(['disabled', 'unavailable'])(
+  'keeps Apply unavailable when fresh assignments are %s',
+  async (status) => {
+    const reply = deferred<ApiResult<DirectoryUser>>();
+    const { open, view, directory, mutate, get } = await setup();
+    directory.detail.mockImplementationOnce(() => reply.promise);
+    view();
+    const dialog = await open();
+    expect(dialog.getByRole('status')).toHaveTextContent('Loading current assignments');
+    expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    await act(() => {
+      reply.resolve(
+        status === 'disabled' ? ok({ ...target, state: 'disabled' }) : apiFailure('network')
+      );
+      return reply.promise;
+    });
+    expect(dialog.getByRole('alert')).toHaveTextContent('Current assignments cannot be managed');
+    expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+    expect(get).not.toHaveBeenCalled();
+    expect(mutate).not.toHaveBeenCalled();
+  }
+);
+
+it('filters assigned choices and disables Apply after the last draft entry is undone', async () => {
+  const operator = userEvent.setup();
+  const { open, view, mutate } = await setup(grant, { ...target, roles: [role] }, [[role]]);
+  view();
+  const dialog = await open();
+  expect(await dialog.findByText('No unassigned roles on this page.')).toBeVisible();
+  expect(dialog.queryByRole('button', { name: 'Add ROLE_CUSTOM' })).not.toBeInTheDocument();
+  await operator.click(dialog.getByRole('button', { name: 'Remove ROLE_CUSTOM' }));
+  await operator.click(
+    dialog.getByRole('button', { name: 'Discard staged removal of ROLE_CUSTOM' })
+  );
+  expect(dialog.queryByRole('region', { name: 'Staged role changes' })).not.toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+  expect(mutate).not.toHaveBeenCalled();
+});
+
 it('requires a separate decision before applying managed Super Admin', async () => {
   const operator = userEvent.setup();
   const { view, open, mutate } = await setup([...grant, 'ASSIGN_SUPER_ADMIN']);
   view();
   const dialog = await open();
   await operator.click(await dialog.findByRole('button', { name: 'Add ROLE_SUPER_ADMIN' }));
+  await operator.click(dialog.getByRole('button', { name: 'Add ROLE_CUSTOM' }));
   await operator.click(dialog.getByRole('button', { name: 'Apply' }));
   expect(dialog.getByText(/across the entire installation/)).toHaveTextContent(target.email);
+  expect(dialog.getByText(/other staged changes will also be sent/)).toBeVisible();
   expect(dialog.getByRole('button', { name: 'Back to draft' })).toHaveFocus();
   expect(mutate).not.toHaveBeenCalled();
   await operator.click(dialog.getByRole('button', { name: 'Back to draft' }));
   expect(dialog.getByRole('button', { name: 'Apply' })).toHaveFocus();
   await operator.keyboard('{Enter}');
   await operator.click(dialog.getByRole('button', { name: 'Confirm Super Admin and apply' }));
-  expect(mutate).toHaveBeenCalledExactlyOnceWith(
-    'PUT',
-    `/users/${target.userId}/roles/${elevated.id}`,
-    { confirm: true, confirm_super_admin: true },
-    expect.any(Function)
-  );
+  expect(await screen.findByText('2 role changes confirmed.')).toBeVisible();
+  expect(mutate.mock.calls).toEqual([
+    [
+      'PUT',
+      `/users/${target.userId}/roles/${elevated.id}`,
+      { confirm: true, confirm_super_admin: true },
+      expect.any(Function)
+    ],
+    ['PUT', `/users/${target.userId}/roles/${role.id}`, { confirm: true }, expect.any(Function)]
+  ]);
 });
 
 it('cancels a draft after a routine authority check and never turns it back into a write', async () => {
@@ -243,22 +287,6 @@ it('cancels a draft after a routine authority check and never turns it back into
   expect(mutate).not.toHaveBeenCalled();
   expect((await open()).getByRole('button', { name: 'Apply' })).toBeDisabled();
 });
-
-it.each([
-  ['authorization', 'denied', 'authority-rejected'],
-  ['network', 'unconfirmed', 'unconfirmed']
-] as const)(
-  'stops on %s after one success without replaying or attempting the rest',
-  async (kind, stop, outcome) => {
-    const { administration, mutate, refresh } = await setup();
-    mutate.mockResolvedValueOnce(ok(true)).mockResolvedValueOnce(apiFailure(kind));
-    expect(
-      await administration.applyRoles(target, [assign(role), assign(other), assign(third)], false)
-    ).toEqual({ confirmed: 1, stop });
-    expect(mutate).toHaveBeenCalledTimes(2);
-    expect(refresh).toHaveBeenCalledExactlyOnceWith(target.userId, outcome);
-  }
-);
 
 it('reports partial and uncertain results separately from an unsuccessful directory reload', async () => {
   const operator = userEvent.setup();
@@ -275,32 +303,4 @@ it('reports partial and uncertain results separately from an unsuccessful direct
   ).toHaveAttribute('role', 'alert');
   expect(await screen.findByText('Users unavailable')).toBeVisible();
   expect(mutate).toHaveBeenCalledTimes(2);
-});
-
-it('stops the series if authority restarts while a request is pending', async () => {
-  const { administration, cache, mutate, refresh } = await setup();
-  const response = deferred<ApiResult<true>>();
-  mutate.mockImplementationOnce(() => response.promise);
-  const apply = administration.applyRoles(target, [assign(role), assign(other)], false);
-  await cache.signal('authority-changed');
-  response.resolve(ok(true));
-  expect(await apply).toEqual({ confirmed: 1, stop: 'interrupted' });
-  expect(mutate).toHaveBeenCalledTimes(1);
-  expect(refresh).toHaveBeenCalledExactlyOnceWith(target.userId, 'committed');
-});
-
-it('resolves all removals before sending any writes and refuses elevation without explicit permission', async () => {
-  const { administration, mutate } = await setup();
-  expect(
-    await administration.applyRoles(
-      { ...target, roles: [other] },
-      [assign(role), { kind: 'remove', role: other }],
-      false
-    )
-  ).toEqual({ confirmed: 0, stop: 'unavailable' });
-  expect(await administration.applyRoles(target, [assign(elevated)], true)).toEqual({
-    confirmed: 0,
-    stop: 'interrupted'
-  });
-  expect(mutate).not.toHaveBeenCalled();
 });
