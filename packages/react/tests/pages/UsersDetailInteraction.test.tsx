@@ -110,7 +110,9 @@ describe('Users detail interactions with a stub directory', () => {
         cache={cache}
         service={directory}
         onBack={vi.fn()}
-        administration={{} as UserAdministrationService}
+        administration={
+          { isPending: () => false, subscribe: () => () => {} } as UserAdministrationService
+        }
         notice={{ message: 'Change confirmed', error: false }}
         onOutcome={vi.fn()}
       />

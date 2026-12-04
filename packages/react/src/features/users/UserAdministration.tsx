@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import BootstrapButton from 'react-bootstrap/Button';
 import Modal from 'react-bootstrap/Modal';
 
@@ -130,11 +130,15 @@ export function UserAdministration({
   user,
   service,
   cache,
+  pending,
+  onWaitingChange,
   onOutcome
 }: {
   user: DirectoryUser;
   service: UserAdministrationService;
   cache: AuthorityCache;
+  pending: boolean;
+  onWaitingChange?: ((waiting: boolean) => void) | undefined;
   onOutcome: (notice: AdministrationNotice) => void;
 }) {
   const authority = useAuthority(cache);
@@ -143,7 +147,6 @@ export function UserAdministration({
   const [selected, select] = useState<Selection | null>(null);
   const [selectionScope, setSelectionScope] = useState(scope);
   if (selected && selectionScope !== scope) select(null);
-  const pending = useSyncExternalStore(service.subscribe, () => service.isPending(user.userId));
   const sessions = useCallback(
     (page: number, signal: AbortSignal) => service.sessions(user.userId, page, signal),
     [service, user.userId]
@@ -187,7 +190,6 @@ export function UserAdministration({
     return <p>To review your own sign-ins, open Active Sessions in Account &amp; Security.</p>;
   return (
     <>
-      {pending && !selected && <p role="status">Waiting for the server to finish the change.</p>}
       {!pending && lifecycle.some(({ action }) => actionAllowed(authority, user, action)) && (
         <div className="d-flex flex-wrap gap-2" aria-label="Lifecycle actions" role="group">
           {lifecycle.map((item) => (
@@ -243,6 +245,7 @@ export function UserAdministration({
           selection={selected}
           user={user}
           onClose={() => select(null)}
+          onWaitingChange={onWaitingChange}
           onConfirm={async (reason) => {
             await service.change(user, selected.action, reason, (result) => {
               select(null);
@@ -292,17 +295,20 @@ export function UserRoleManager({
   user,
   service,
   cache,
+  pending,
+  onWaitingChange,
   onOutcome
 }: {
   user: DirectoryUser;
   service: UserAdministrationService;
   cache: AuthorityCache;
+  pending: boolean;
+  onWaitingChange: (waiting: boolean) => void;
   onOutcome: (notice: AdministrationNotice) => void;
 }) {
   const authority = useAuthority(cache);
   const presentation = useAuthorityPresentation(cache);
   const scope = cache.captureScope();
-  const pending = useSyncExternalStore(service.subscribe, () => service.isPending(user.userId));
   const [selection, select] = useState<{
     change: RoleSelection;
     scope: AuthorityScope;
@@ -389,7 +395,6 @@ export function UserRoleManager({
           )}
         </section>
       </div>
-      {pending && !active && <p role="status">Waiting for the server to finish the role change.</p>}
       {active && canRead && (
         <Confirmation
           selection={{
@@ -398,6 +403,7 @@ export function UserRoleManager({
           }}
           user={user}
           onClose={() => select(undefined)}
+          onWaitingChange={onWaitingChange}
           preparation={
             active.change.kind === 'remove' && !removal?.role
               ? removal
@@ -495,6 +501,7 @@ function Confirmation({
   user,
   onClose,
   onConfirm,
+  onWaitingChange,
   preparation
 }: {
   selection: {
@@ -505,6 +512,7 @@ function Confirmation({
   user: DirectoryUser;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
+  onWaitingChange?: ((waiting: boolean) => void) | undefined;
   preparation?: 'loading' | 'unavailable' | undefined;
 }) {
   const title = useId();
@@ -513,6 +521,13 @@ function Confirmation({
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  // If an authority recheck closes a pending dialog, the detail view takes over the status.
+  useLayoutEffect(
+    () => () => {
+      if (busy.current) onWaitingChange?.(false);
+    },
+    [onWaitingChange]
+  );
   const cancel = useRef<HTMLButtonElement>(null);
   const revoke = selection.action.kind === 'revoke';
   const elevated =
@@ -597,6 +612,7 @@ function Confirmation({
             if (busy.current || (revoke && !safeAdminReason(reason))) return;
             busy.current = true;
             setPending(true);
+            onWaitingChange?.(true);
             void onConfirm(reason);
           }}
         >

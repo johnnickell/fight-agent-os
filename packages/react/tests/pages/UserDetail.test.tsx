@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const caches: AuthorityCache[] = [];
+const waitingForChange = /^Waiting for the server(?: to finish the change)?\.$/;
 afterEach(() => {
   for (const cache of caches.splice(0)) cache.dispose();
 });
@@ -131,6 +132,9 @@ describe('UserDetail', () => {
       await operator.keyboard('{Tab}{Enter}');
       expect(writes()).toHaveLength(1);
       expect(writes()[0]?.[0]).toBe(`${detail}/roles/${entry.role_id}`);
+      expect(screen.getAllByText(/^Waiting for the server.*\.$/)).toEqual([
+        within(screen.getByRole('dialog')).getByRole('status')
+      ]);
       expect(within(assigned).queryByText('ROLE_CUSTOM (Custom)') !== null).toBe(removing);
       expect(reads).toBe(1);
       if (scenario.includes('refresh')) {
@@ -142,7 +146,9 @@ describe('UserDetail', () => {
           }
         });
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-        expect(screen.getByText('Waiting for the server to finish the role change.')).toBeVisible();
+        const waiting = screen.getByText(waitingForChange);
+        expect(waiting).toHaveAttribute('role', 'status');
+        expect(screen.getAllByText(/^Waiting for the server.*\.$/)).toEqual([waiting]);
         expect(reads).toBe(1);
       } else checking.resolve(verified);
       const denied = scenario.includes('denial') || scenario === 'denied';
@@ -163,6 +169,7 @@ describe('UserDetail', () => {
         )
       ).toBeVisible();
       expect(reads).toBe(2);
+      expect(screen.queryByText(waitingForChange)).not.toBeInTheDocument();
       await act(async () => {
         reread.resolve(
           scenario === 'reload failed'
@@ -184,6 +191,78 @@ describe('UserDetail', () => {
       expect(writes()).toHaveLength(1);
     }
   );
+
+  it('announces a pending disable once, without calling it a role change', async () => {
+    const user = directoryUser({ state: 'active' });
+    const role = { name: 'ROLE_CUSTOM', managed: false };
+    const entry = { ...role, role_id: crypto.randomUUID(), revision: `${crypto.randomUUID()}:1` };
+    const detail = `/api/v1/users/${user.user_id}`;
+    const write = deferred<Response>();
+    let current = user;
+    const fetch = vi.fn((url: string, init: RequestInit) => {
+      if (init.method === 'POST') return write.promise;
+      if (url === detail) return Promise.resolve(directoryResponse(current));
+      return Promise.resolve(
+        directoryResponse({
+          page: 1,
+          per_page: 25,
+          total_pages: 1,
+          total_records: 1,
+          records: [entry]
+        })
+      );
+    });
+    const { api, cache, service } = directoryDependencies(fetch, [
+      'READ_USERS',
+      'READ_ROLES',
+      'MANAGE_USER_ROLES',
+      'DISABLE_USERS'
+    ]);
+    caches.push(cache);
+    await cache.load();
+    const administration = new UserAdministrationService(api, cache, () => {
+      service.invalidate();
+      void cache.signal('authority-changed');
+    });
+    render(
+      <UserDetail
+        userId={user.user_id}
+        service={service}
+        cache={cache}
+        onBack={vi.fn()}
+        administration={administration}
+        onOutcome={vi.fn()}
+      />
+    );
+    const operator = userEvent.setup();
+    await screen.findByRole('button', { name: 'Assign ROLE_CUSTOM' });
+    await operator.click(screen.getByRole('button', { name: 'Disable user' }));
+    await operator.click(screen.getByRole('button', { name: 'Confirm change' }));
+    const pendingStatuses = () => screen.getAllByText(/^Waiting for the server.*\.$/);
+    expect(pendingStatuses()).toEqual([within(screen.getByRole('dialog')).getByRole('status')]);
+
+    await act(async () => {
+      cache.resume();
+      await cache.load();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const waiting = screen.getByText(waitingForChange);
+    expect(waiting).toHaveAttribute('role', 'status');
+    expect(pendingStatuses()).toEqual([waiting]);
+    expect(screen.getByRole('button', { name: 'Assign ROLE_CUSTOM' })).toBeDisabled();
+
+    current = { ...user, state: 'disabled' };
+    await act(async () => {
+      write.resolve(directoryResponse(null));
+      await write.promise;
+    });
+    expect(await screen.findByText('disabled', { exact: true })).toBeVisible();
+    expect(screen.queryByText(waitingForChange)).not.toBeInTheDocument();
+    expect(
+      fetch.mock.calls.filter(([, init]) => init.method === 'POST').map(([url]) => url)
+    ).toEqual([`${detail}/disable`]);
+    expect(fetch.mock.calls.filter(([url]) => url === detail)).toHaveLength(2);
+  });
 
   it('retains verified detail through an unchanged access check without reading it again', async () => {
     const user = directoryUser();

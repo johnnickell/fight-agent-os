@@ -77,6 +77,7 @@ async function setup(user = target) {
         user={user}
         cache={cache}
         service={port as unknown as UserAdministrationService}
+        pending={false}
         onOutcome={onOutcome}
       />
     );

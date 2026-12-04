@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '../components/Button.js';
 import { ContentState } from '../components/ContentState.js';
@@ -19,6 +19,8 @@ type State =
   | { kind: 'retired'; authenticationIsCurrent?: () => boolean }
   | { kind: 'ready'; user: DirectoryUser }
   | { kind: 'error'; reason: 'forbidden' | 'missing' | 'unavailable' };
+
+const subscribeNone = () => () => {};
 
 /** Owns one freshly read detail, fenced by the sole authority scope and never navigation history. */
 export default function UserDetail({
@@ -68,6 +70,11 @@ export default function UserDetail({
   const inFlight = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [roleOutcomes, setRoleOutcomes] = useState(0);
+  const [dialogAnnouncesPending, setDialogAnnouncesPending] = useState(false);
+  const administrationPending = useSyncExternalStore(
+    administration?.subscribe ?? subscribeNone,
+    () => administration?.isPending(userId) ?? false
+  );
   useEffect(() => {
     heading.current?.focus();
   }, [attempt, userId, roleOutcomes]);
@@ -142,6 +149,9 @@ export default function UserDetail({
         </h1>
       </header>
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
+      {state.kind === 'ready' && onOutcome && administrationPending && !dialogAnnouncesPending && (
+        <p role="status">Waiting for the server to finish the change.</p>
+      )}
       {state.kind === 'loading' ? (
         <ContentState
           kind="loading"
@@ -185,6 +195,8 @@ export default function UserDetail({
                 user={state.user}
                 service={administration}
                 cache={cache}
+                pending={administrationPending}
+                onWaitingChange={setDialogAnnouncesPending}
                 onOutcome={(result) => {
                   onOutcome(result);
                   setRoleOutcomes((count) => count + 1);
@@ -231,6 +243,8 @@ export default function UserDetail({
             user={state.user}
             service={administration}
             cache={cache}
+            pending={administrationPending}
+            onWaitingChange={setDialogAnnouncesPending}
             onOutcome={onOutcome}
           />
         </section>
