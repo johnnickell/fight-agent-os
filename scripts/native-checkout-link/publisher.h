@@ -1,0 +1,36 @@
+#ifndef FIGHT_CHECKOUT_LINK_PUBLISHER_H
+#define FIGHT_CHECKOUT_LINK_PUBLISHER_H
+
+#include <stdbool.h>
+#include <stdint.h>
+
+struct fight_file_id {
+    uint64_t device;
+    uint64_t inode;
+};
+
+/* Supplied by the trusted phase owner from the retained operation, never from argv or a client. */
+struct fight_marker_target {
+    const char *root;
+    const char *common_relative;
+    struct fight_file_id root_id, common_id, config_before;
+    unsigned config_mode, config_group;
+    unsigned char config_sha256[32], provenance_sha256[32];
+    const char *marker;
+};
+
+enum fight_marker_result {
+    FIGHT_MARKER_HELD,
+    FIGHT_MARKER_BUSY,
+    FIGHT_MARKER_PENDING,
+    FIGHT_MARKER_ACKNOWLEDGED
+};
+
+/* No executable or application binding is provided. The owner must authenticate both parties,
+ * prove the actual grant/mount and current phase authority in admit, and keep finalize synchronous
+ * until B is acknowledged or known quiescent. A lost transport is not proof of quiescence. */
+enum fight_marker_result fight_publish_marker(const struct fight_marker_target *target,
+    bool (*admit)(void *session),
+    bool (*finalize)(void *session, struct fight_file_id config_after), void *session);
+
+#endif

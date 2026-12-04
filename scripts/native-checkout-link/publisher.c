@@ -1,0 +1,471 @@
+#include "publisher.h"
+
+#if !defined(__APPLE__) || !defined(__MACH__)
+#error Native checkout marker publication has not been qualified on this platform
+#endif
+
+#include <CommonCrypto/CommonDigest.h>
+#include <dirent.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <regex.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/acl.h>
+#include <sys/file.h>
+#include <sys/mount.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <sys/xattr.h>
+#include <unistd.h>
+
+#define DIR_FLAGS (O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+#define FILE_FLAGS (O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+#define HOST_LOCK "fightagentos-checkoutlink.lock"
+#define GIT_LOCK "config.lock"
+#define GIT "/Library/Developer/CommandLineTools/usr/bin/git"
+#define MARKER_KEY "fightagentos.checkoutlink"
+#define CONFIG_LIMIT 16384
+#define DECODED_LIMIT 65536
+
+static struct fight_file_id identity(struct stat st)
+{
+    return (struct fight_file_id){(uint64_t)st.st_dev, st.st_ino};
+}
+
+static bool has_id(struct stat st, struct fight_file_id id)
+{
+    struct fight_file_id actual = identity(st);
+    return actual.device == id.device && actual.inode == id.inode;
+}
+
+static bool named(int dir, const char *name, int fd)
+{
+    struct stat pinned, current;
+    return fstat(fd, &pinned) == 0 && fstatat(dir, name, &current, AT_SYMLINK_NOFOLLOW) == 0 &&
+        has_id(current, identity(pinned));
+}
+
+static int walk(int base, const char *relative)
+{
+    int dir = dup(base);
+    for (const char *p = relative; dir >= 0;) {
+        size_t length = strcspn(p, "/");
+        if (length == 0 || length > NAME_MAX || (length == 1 && p[0] == '.') ||
+            (length == 2 && p[0] == '.' && p[1] == '.')) {
+            close(dir);
+            return -1;
+        }
+        char name[NAME_MAX + 1];
+        memcpy(name, p, length);
+        name[length] = '\0';
+        int next = openat(dir, name, DIR_FLAGS);
+        close(dir);
+        if (!p[length]) {
+            return next;
+        }
+        dir = next;
+        p += length + 1;
+    }
+    return -1;
+}
+
+static bool owned_directory(int fd, struct fight_file_id expected, struct statfs *fs)
+{
+    struct stat st;
+    return fstat(fd, &st) == 0 && has_id(st, expected) && st.st_uid == geteuid() &&
+        !(st.st_mode & 0022) && fstatfs(fd, fs) == 0 && !strcmp(fs->f_fstypename, "apfs") &&
+        (fs->f_flags & MNT_LOCAL) && !(fs->f_flags & MNT_RDONLY);
+}
+
+static int open_common(const struct fight_marker_target *target, int *pinned_root)
+{
+    struct statfs root_fs, common_fs;
+    int volume = open("/", DIR_FLAGS);
+    if (volume < 0) {
+        return -1;
+    }
+    int root = walk(volume, target->root + 1);
+    close(volume);
+    if (root < 0) {
+        return -1;
+    }
+    int common = owned_directory(root, target->root_id, &root_fs) ? walk(root, target->common_relative) : -1;
+    if (common >= 0 && (!owned_directory(common, target->common_id, &common_fs) ||
+        memcmp(&root_fs.f_fsid, &common_fs.f_fsid, sizeof(root_fs.f_fsid)))) {
+        close(common);
+        common = -1;
+    }
+    if (common >= 0 && pinned_root) {
+        *pinned_root = root;
+    } else {
+        close(root);
+    }
+    return common;
+}
+
+static bool current_location(const struct fight_marker_target *target, int dir, int lock)
+{
+    int reopened = open_common(target, NULL);
+    if (reopened < 0) {
+        return false;
+    }
+    close(reopened);
+    return named(dir, HOST_LOCK, lock);
+}
+
+#define PROVENANCE "com.apple.provenance"
+
+/* macOS may attach provenance to newly created files. Never remove or synthesize it. */
+static ssize_t provenance(int fd, char *bytes, size_t capacity)
+{
+    char name[sizeof(PROVENANCE)];
+    ssize_t size = flistxattr(fd, name, sizeof(name), 0);
+    if (size == 0) {
+        return 0;
+    }
+    if (size != sizeof(name) || memcmp(name, PROVENANCE, sizeof(name))) {
+        return -1;
+    }
+    size = fgetxattr(fd, PROVENANCE, bytes, capacity, 0, 0);
+    return size > 0 ? size : -1;
+}
+
+static bool observed_provenance(int fd, const struct fight_marker_target *target)
+{
+    char bytes[128];
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    ssize_t size = provenance(fd, bytes, sizeof(bytes));
+    return size >= 0 && CC_SHA256(bytes, (CC_LONG)size, digest) &&
+        !memcmp(digest, target->provenance_sha256, sizeof(digest));
+}
+
+static bool plain_file(int fd, struct stat *st)
+{
+    char bytes[128];
+    if (fstat(fd, st) || !S_ISREG(st->st_mode) || st->st_nlink != 1 || st->st_uid != geteuid() ||
+        (st->st_mode & 07022) || st->st_flags || provenance(fd, bytes, sizeof(bytes)) < 0) {
+        return false;
+    }
+    acl_t acl = acl_get_fd_np(fd, ACL_TYPE_EXTENDED);
+    if (!acl) {
+        return errno == ENOENT;
+    }
+    acl_entry_t entry;
+    bool empty = acl_get_entry(acl, ACL_FIRST_ENTRY, &entry) < 0 && errno == EINVAL;
+    acl_free(acl);
+    return empty;
+}
+
+static bool missing(int dir, const char *name)
+{
+    struct stat st;
+    return fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT;
+}
+
+/* The first native profile does not support worktree-specific config, even when dormant. */
+static bool no_worktree_config(int dir)
+{
+    if (!missing(dir, "config.worktree")) {
+        return false;
+    }
+    int fd = openat(dir, "worktrees", DIR_FLAGS);
+    if (fd < 0) {
+        return errno == ENOENT;
+    }
+    DIR *entries = fdopendir(fd);
+    if (!entries) {
+        close(fd);
+        return false;
+    }
+    bool ok = false;
+    for (unsigned seen = 0; seen <= 128; ++seen) {
+        errno = 0;
+        struct dirent *entry = readdir(entries);
+        if (!entry) {
+            ok = errno == 0 && named(dir, "worktrees", fd);
+            break;
+        }
+        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
+            continue;
+        }
+        int worktree = openat(fd, entry->d_name, DIR_FLAGS);
+        if (worktree < 0) {
+            break;
+        }
+        bool absent = missing(worktree, "config.worktree") && named(fd, entry->d_name, worktree);
+        close(worktree);
+        if (!absent) {
+            break;
+        }
+    }
+    closedir(entries);
+    return ok;
+}
+
+static ssize_t read_config(int fd, char *bytes)
+{
+    size_t size = 0;
+    while (size <= CONFIG_LIMIT) {
+        ssize_t n = pread(fd, bytes + size, CONFIG_LIMIT + 1 - size, (off_t)size);
+        if (n < 0 && errno == EINTR) {
+            continue;
+        }
+        if (n <= 0) {
+            return n == 0 && !memchr(bytes, '\0', size) ? (ssize_t)size : -1;
+        }
+        size += (size_t)n;
+    }
+    return -1;
+}
+
+/* Use Git's grammar, but give the decoder only the pinned file on stdin and no repository context. */
+static ssize_t decode(int fd, char *output)
+{
+    int channel[2];
+    if (lseek(fd, 0, SEEK_SET) < 0 || pipe(channel)) {
+        return -1;
+    }
+    posix_spawn_file_actions_t actions;
+    posix_spawnattr_t attrs;
+    bool initialized = posix_spawn_file_actions_init(&actions) == 0;
+    bool attributes = posix_spawnattr_init(&attrs) == 0;
+    char *argv[] = {GIT, "--git-dir=/dev/null", "--no-pager", "config", "--no-includes",
+        "--file", "-", "--null", "--list", NULL};
+    char *env[] = {"LC_ALL=C", NULL};
+    pid_t child;
+    bool started = initialized && attributes &&
+        posix_spawnattr_setflags(&attrs, POSIX_SPAWN_CLOEXEC_DEFAULT) == 0 &&
+        posix_spawn_file_actions_adddup2(&actions, fd, STDIN_FILENO) == 0 &&
+        posix_spawn_file_actions_adddup2(&actions, channel[1], STDOUT_FILENO) == 0 &&
+        posix_spawn_file_actions_addopen(&actions, STDERR_FILENO, "/dev/null", O_WRONLY, 0) == 0 &&
+        posix_spawn(&child, GIT, &actions, &attrs, argv, env) == 0;
+    if (initialized) {
+        posix_spawn_file_actions_destroy(&actions);
+    }
+    if (attributes) {
+        posix_spawnattr_destroy(&attrs);
+    }
+    close(channel[1]);
+    size_t size = 0;
+    ssize_t n = -1;
+    if (started) {
+        while (size < DECODED_LIMIT) {
+            n = read(channel[0], output + size, DECODED_LIMIT - size);
+            if (n < 0 && errno == EINTR) {
+                continue;
+            }
+            if (n <= 0) {
+                break;
+            }
+            size += (size_t)n;
+        }
+    }
+    close(channel[0]);
+    if (!started) {
+        return -1;
+    }
+    int status;
+    pid_t waited;
+    do {
+        waited = waitpid(child, &status, 0);
+    } while (waited < 0 && errno == EINTR);
+    return waited == child && WIFEXITED(status) && WEXITSTATUS(status) == 0 && n == 0 ? (ssize_t)size : -1;
+}
+
+static bool exact_keys(const char *output, ssize_t size, const char *expected)
+{
+    unsigned markers = 0;
+    if (size < 0 || (size && output[size - 1] != '\0')) {
+        return false;
+    }
+    for (const char *entry = output; entry < output + size; entry += strlen(entry) + 1) {
+        size_t key_size = strcspn(entry, "\n");
+        if (!strncmp(entry, "include.", 8) || !strncmp(entry, "includeif.", 10) ||
+            !strncmp(entry, "extensions.", 11)) {
+            return false;
+        }
+        if (key_size == sizeof(MARKER_KEY) - 1 && !strncmp(entry, MARKER_KEY, key_size)) {
+            if (++markers != 1 || !expected || entry[key_size] != '\n' || strcmp(entry + key_size + 1, expected)) {
+                return false;
+            }
+        }
+    }
+    return markers == (expected != NULL);
+}
+
+#define UUID "([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+
+static size_t marker_suffix(const char *marker, char *suffix, size_t capacity)
+{
+    regex_t canonical;
+    if (!marker || strlen(marker) > 320 || regcomp(&canonical,
+        "^\\{\"version\":1,\"workspace_id\":\"" UUID "\",\"repository_id\":\"" UUID
+        "\",\"host_id\":\"" UUID "\",\"checkout_id\":\"" UUID "\",\"link_generation\":1,\"operation_id\":\""
+        UUID "\"\\}$", REG_EXTENDED)) {
+        return 0;
+    }
+    bool valid = regexec(&canonical, marker, 0, NULL, 0) == 0 &&
+        !strstr(marker, "00000000-0000-0000-0000-000000000000");
+    regfree(&canonical);
+    if (!valid) {
+        return 0;
+    }
+    size_t size = (size_t)snprintf(suffix, capacity, "\n[fightagentos]\n\tcheckoutlink = \"");
+    if (size >= capacity || 2 * strlen(marker) + 2 > capacity - size) {
+        return 0;
+    }
+    for (const char *p = marker; *p; ++p) {
+        if (*p == '"') {
+            suffix[size++] = '\\';
+        }
+        suffix[size++] = *p;
+    }
+    suffix[size++] = '"';
+    suffix[size++] = '\n';
+    return size;
+}
+
+static bool write_all(int fd, const char *bytes, size_t size)
+{
+    while (size) {
+        ssize_t written = write(fd, bytes, size);
+        if (written < 0 && errno == EINTR) {
+            continue;
+        }
+        if (written <= 0) {
+            return false;
+        }
+        size -= (size_t)written;
+        bytes += written;
+    }
+    return true;
+}
+
+static bool sync_config(int dir, int config)
+{
+    return fsync(config) == 0 && fsync(dir) == 0 && fcntl(config, F_FULLFSYNC) == 0;
+}
+
+static bool unchanged(int dir, int config, const struct stat *before, const char *bytes, ssize_t size)
+{
+    struct stat current;
+    char actual[CONFIG_LIMIT + 1];
+    return named(dir, "config", config) && plain_file(config, &current) && before->st_mode == current.st_mode &&
+        before->st_gid == current.st_gid && read_config(config, actual) == size &&
+        !memcmp(actual, bytes, (size_t)size);
+}
+
+enum fight_marker_result fight_publish_marker(const struct fight_marker_target *target,
+    bool (*admit)(void *session),
+    bool (*finalize)(void *session, struct fight_file_id config_after), void *session)
+{
+    char suffix[704];
+    if (geteuid() == 0 || geteuid() != getuid() || getegid() != getgid() || !target || !admit || !finalize ||
+        !target->root || target->root[0] != '/' || !target->common_relative) {
+        return FIGHT_MARKER_HELD;
+    }
+    size_t extra = marker_suffix(target->marker, suffix, sizeof(suffix));
+    int root = -1;
+    int dir = extra ? open_common(target, &root) : -1;
+    if (dir < 0) {
+        return FIGHT_MARKER_HELD;
+    }
+    enum fight_marker_result result = FIGHT_MARKER_HELD;
+    int host = openat(dir, HOST_LOCK, FILE_FLAGS | O_RDWR | O_CREAT, 0600);
+    int lock = -1, config = -1, readback = -1;
+    bool published = false;
+    struct stat before, st;
+    if (host < 0 || !plain_file(host, &st) || (st.st_mode & 0777) != 0600 || st.st_size != 0) {
+        goto done;
+    }
+    if (flock(host, LOCK_EX | LOCK_NB)) {
+        result = errno == EWOULDBLOCK ? FIGHT_MARKER_BUSY : FIGHT_MARKER_HELD;
+        goto done;
+    }
+    if (!current_location(target, dir, host) || !admit(session) || !current_location(target, dir, host)) {
+        goto done;
+    }
+    lock = openat(dir, GIT_LOCK, FILE_FLAGS | O_RDWR | O_CREAT | O_EXCL, 0600);
+    if (lock < 0) {
+        result = errno == EEXIST ? FIGHT_MARKER_BUSY : FIGHT_MARKER_HELD;
+        goto done;
+    }
+    config = openat(dir, "config", FILE_FLAGS | O_RDONLY);
+    if (config < 0 || !plain_file(config, &before) || (before.st_mode & 0777) != target->config_mode ||
+        before.st_gid != target->config_group || !observed_provenance(config, target) || !no_worktree_config(dir)) {
+        goto done;
+    }
+    char bytes[CONFIG_LIMIT + 1], prior[DECODED_LIMIT], decoded[DECODED_LIMIT];
+    ssize_t size = read_config(config, bytes);
+    if (size < 0) {
+        goto done;
+    }
+    bool retry = (size_t)size >= extra && !memcmp(bytes + (size_t)size - extra, suffix, extra);
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(bytes, (CC_LONG)((size_t)size - (retry ? extra : 0)), digest);
+    bool original_inode = has_id(before, target->config_before);
+    if ((retry ? original_inode : !original_inode) || memcmp(digest, target->config_sha256, sizeof(digest))) {
+        goto done;
+    }
+    ssize_t prior_size = decode(config, prior);
+    if (!exact_keys(prior, prior_size, retry ? target->marker : NULL)) {
+        goto done;
+    }
+    int expected = config;
+    if (!retry) {
+        if ((size_t)size + extra > CONFIG_LIMIT ||
+            !write_all(lock, bytes, (size_t)size) || !write_all(lock, suffix, extra) ||
+            fchown(lock, (uid_t)-1, before.st_gid) || fchmod(lock, before.st_mode & 0777) ||
+            !plain_file(lock, &st) || st.st_mode != before.st_mode || st.st_gid != before.st_gid) {
+            goto done;
+        }
+        ssize_t decoded_size = decode(lock, decoded);
+        if (decoded_size <= prior_size || memcmp(prior, decoded, (size_t)prior_size) ||
+            !exact_keys(decoded + prior_size, decoded_size - prior_size, target->marker) ||
+            (size_t)(decoded_size - prior_size) != sizeof(MARKER_KEY) + 1 + strlen(target->marker) ||
+            fcntl(lock, F_FULLFSYNC) || !current_location(target, dir, host) || !no_worktree_config(dir) ||
+            !named(dir, GIT_LOCK, lock) || !unchanged(dir, config, &before, bytes, size) ||
+            !observed_provenance(config, target) || !observed_provenance(lock, target) ||
+            renameat(dir, GIT_LOCK, dir, "config")) {
+            goto done;
+        }
+        published = true;
+        expected = lock;
+        memcpy(bytes + size, suffix, extra);
+        size += (ssize_t)extra;
+    }
+    /* Do not infer rollback after replacement. Reopen the name and prove the new inode and exact bytes. */
+    result = FIGHT_MARKER_PENDING;
+    readback = openat(dir, "config", FILE_FLAGS | O_RDONLY);
+    struct stat after;
+    if (readback >= 0 && fstat(expected, &st) == 0 && fstat(readback, &after) == 0 &&
+        has_id(after, identity(st)) && sync_config(dir, readback) && current_location(target, dir, host) &&
+        no_worktree_config(dir) && unchanged(dir, readback, &before, bytes, size) &&
+        observed_provenance(readback, target) &&
+        finalize(session, identity(after))) {
+        result = FIGHT_MARKER_ACKNOWLEDGED;
+    }
+
+done:
+    if (readback >= 0) {
+        close(readback);
+    }
+    if (config >= 0) {
+        close(config);
+    }
+    if (lock >= 0) {
+        if (!published && named(dir, GIT_LOCK, lock)) {
+            unlinkat(dir, GIT_LOCK, 0);
+        }
+        close(lock);
+    }
+    if (host >= 0) {
+        close(host);
+    }
+    close(dir);
+    close(root);
+    return result;
+}

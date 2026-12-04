@@ -18,7 +18,9 @@ The root must be owned by, and writable to, the non-root installation operator. 
 `native_marker_granted` separately from FPM `write_granted` and `writable`. Reapproval changes the grant
 and mount identity even if the path is unchanged. Switch back to `--access ro` or remove the root to
 withdraw the grant. The installed application does not yet consume the grant to write markers. It does
-not authenticate a native executor, confirm a link, or permit any Git write by itself.
+not authenticate a native executor, confirm a link, or permit any Git write by itself. The
+[unwired macOS publisher](../../scripts/native-checkout-link/README.md) can only be checked on its disposable
+fixtures; it does not establish that the native directory and the FPM mount refer to the same object.
 
 ## Preview, apply and verify
 
