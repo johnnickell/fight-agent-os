@@ -660,5 +660,5 @@
 | [TASK-00655](00655-TASK.md) | Keep Agent OS focus and page state steady during access checks | done | — |
 | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | done | — |
 | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | done | — |
-| [TASK-00658](00658-TASK.md) | Document 404 for missing roles | ready-for-agent | — |
+| [TASK-00658](00658-TASK.md) | Document 404 for missing roles | done | — |
 <!-- /planning:records -->
