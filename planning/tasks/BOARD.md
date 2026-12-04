@@ -45,7 +45,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -303,7 +302,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00530](00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | [TICKET-00124 — Back up and restore coherent application state](../tickets/00124-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md), [TASK-00528](00528-TASK.md) | — |
 | — | [TASK-00532](00532-TASK.md) | Stage and recover an exact release candidate | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md) | — |
 | — | [TASK-00533](00533-TASK.md) | Promote the approved release and deliver browser Wayfinder | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00532](00532-TASK.md), [TASK-00530](00530-TASK.md), [TASK-00362](00362-TASK.md), [TASK-00365](00365-TASK.md), [TASK-00367](00367-TASK.md) | — |
-| — | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | [TASK-00624](00624-TASK.md), [TASK-00627](00627-TASK.md) | — |
+| — | [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | ready-for-agent | [TASK-00624](00624-TASK.md) | — |
 
 ## Owner decision needed
 
@@ -709,6 +708,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #363](https://github.com/johnnickell/fight-agent-os/pull/363) |
 | — | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #382](https://github.com/johnnickell/fight-agent-os/pull/382) |
 | — | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | [PR #380](https://github.com/johnnickell/fight-agent-os/pull/380) |
+| — | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | [TICKET-00150 — Remove the remaining repository-owned Python tooling](../tickets/00150-TICKET.md) | done | — | — |
 | — | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | — (standalone bug) | done | — | [PR #314](https://github.com/johnnickell/fight-agent-os/pull/314) |
 | — | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | — (standalone bug) | done | — | [PR #327](https://github.com/johnnickell/fight-agent-os/pull/327) |
 | — | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | — (standalone bug) | done | — | [PR #328](https://github.com/johnnickell/fight-agent-os/pull/328) |
