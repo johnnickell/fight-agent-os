@@ -184,11 +184,13 @@ rerender the existing owned include with `./bin/ingress herd-config --consumer-r
 `--include-worktree` selections. Inspect, install, syntax-check and reload the owned Herd include as usual.
 Preview checks the exact-name HTTPS root through the selected front door before printing its URL.
 
-The preview adds one TLS gateway to the worktree's existing Compose project. The ingress
-verifies TLS to that gateway, and the gateway forwards to the configured HTTP service on its private
-project network. The project's own `bin/down --worktree "$checkout"` stops the gateway and runtime
-together. An unsuccessful readiness check can leave the selected gateway running for diagnosis. Stop
-it through that same command. The supplier, shared network and certificate trust have their own lifecycle.
+The preview adds a TLS gateway and a private relay to the selected Compose project. Shared ingress
+verifies TLS to the gateway. The gateway sends HTTP through a Unix socket to the relay, which connects
+only through the selected checkout's private Compose bridge. The preview recovers when the same backend
+container restarts; after Compose replaces that container, rerun the preview command to select the new one.
+See the [request path and source traces](ingress-preview/README.md). The project's own
+`bin/down --worktree "$checkout"` stops the gateway, relay and runtime together. An unsuccessful readiness
+check can leave the selected preview running for diagnosis. Stop it through that same command. The supplier, shared network and certificate trust have their own lifecycle.
 Remove an unneeded preview leaf explicitly with `certificate --certificate-action remove` while the
 project worktree is still registered.
 

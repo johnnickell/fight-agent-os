@@ -1,0 +1,20 @@
+# Framework preview request path
+
+![HTTPS passes through shared ingress and the TLS gateway; only the private relay connects to the backend](preview-flow.png)
+
+[Editable diagram](preview-flow.py). The diagram shows the implementation at
+`ec1f946ebbe8348f585f42d80729c310a1b70a79`, not startup or certificate provisioning. The front-door supplier
+is compressed into step 1. Local curl and Docker inspections exercised this path with OrbStack Docker 29.8.2,
+Compose 5.5.0 and Nginx 1.30.7; other suppliers and frameworks were not qualified here.
+
+| Step | Source | What it does |
+|---|---|---|
+| 1–2 | [Shared ingress runbook](../LOCAL_INGRESS.md#start-applications-not-infrastructure), [`Ingress`](../../../scripts/Runtime/Ingress.php) | Routes the exact hostname and verifies TLS to the selected gateway. |
+| 3 | [`IngressPreview::up()`](../../../scripts/Runtime/IngressPreview.php), `nginx.conf` and `compose.json` templates | Checks TLS server name and HTTP Host. The only HTTP upstream is a checkout-local Unix socket, mounted read-only in the shared gateway. |
+| 4 | Same method, `relay.conf` and `compose.json` templates | The relay joins only the validated Compose bridge and resolves the selected container's Docker ID alias. Unresolved names have no working external resolver, and there is no alternate upstream. |
+
+The Docker operator, the verified checkout's private bridge and its members remain trusted. The ID alias is not
+an authentication mechanism within that bridge. This isolates the preview from names advertised by other
+projects on shared ingress, not from someone with Docker administration or access to the private bridge.
+The relay resolves a fresh address after a brief cache interval. A stop/start keeps the container ID;
+recreating the backend creates a new ID and requires rerunning `./bin/ingress preview` for that checkout.
