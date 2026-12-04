@@ -83,11 +83,7 @@ For evidence-only exceptions, read only the relevant policy section if the selec
 [optional hosted checks](../../../docs/engineering/REVIEW.md#local-gate-and-optional-hosted-checks),
 [QA applicability](../../../docs/engineering/QA.md#applicability), or
 [landing intake](../../../docs/engineering/LANDING.md#intake-and-authority), with target substitutions.
-An optional-CI-only erroneous verdict needs independent reassessment, not implementation. Before acceptance,
-explicitly required hosted proof may need authorized draft publication then independent review. Accepted
-candidate A with permitted administrative closeout B resumes through land, including delivery-only revise
-that preserves A. A literal-final-head contradiction needs the requirement owner's amendment decision;
-do not recommend another status commit. Missing authority is human input. Preserve findings and history.
+If only merge checks remain pending on a verified ready PR, hand it to human review. Missing authority is human input. Preserve findings and history.
 
 ## 3. Resolve Wayfinder from its index
 

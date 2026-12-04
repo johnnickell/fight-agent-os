@@ -2,38 +2,31 @@
 
 Land publishes an independently accepted TASK against its verified target default branch and returns merge control to a human.
 An explicit resume can also reconcile an ended original delivery handoff through the bounded recovery path below.
-The bounded draft-publication path below can obtain hosted evidence before final acceptance. Apply the shared [execution](EXECUTION.md) and [review](REVIEW.md) boundaries. Landing may reconcile a reviewed branch with an advancing base; a changed commit OID by itself is not a changed implementation.
+Apply the shared [execution](EXECUTION.md) and [review](REVIEW.md) boundaries. Landing may reconcile a reviewed branch with an advancing base; a changed commit OID by itself is not a changed implementation.
 
 ## Intake and authority
 
 Read the TASK, parent, decisions, Board, and canonical review report. Confirm independence, verdict, requirement coverage, findings and limitations, reviewed branch/base/head and status. Inspect local and remote branches, current base, PR, worktrees and unrelated changes. Choose the user's authorized checkout; preserve unrelated work. Confirm hosting credentials and push path before modifying the target. An explicit `land TASK-NNNNN` authorizes branch reconciliation, TASK/PR metadata, non-force push, PR publication and ownership-proven cleanup. It does not authorize implementation fixes, force push, approval, merge, remote-branch deletion, archive, release or deployment.
 
-Apply the [local-first verification policy](REVIEW.md#local-gate-and-optional-hosted-checks): require the local
-gate, and require hosted acceptance evidence only when the target explicitly calls for it. When hosted CI is
-optional, its absence or unavailability does not block technical acceptance or ordinary publication; disclose
-its state and preserve actual merge restrictions separately.
-
-Ordinary landing requires independent `accept`. Before that acceptance, a `revise` report with only unresolved
-required hosted checks can enter initial draft publication. For already-pushed administrative closeout B,
-resume [final delivery verification](#verify-and-publish) whether required proof is pending or available.
-Verify accepted A in the canonical report and the permitted closeout policy; land establishes the A → B bridge
-in its ignored receipt. An older delivery-only `revise` report can use this route only if it explicitly preserves
-independent acceptance of A and has no substantive or unresolved acceptance findings. Preserve that report;
-no delivery-only canonical update is needed. Missing or ambiguous acceptance still requires independent review.
-Do not reopen A, repeat initial draft intake or make another metadata commit solely to resume delivery.
-An explicit `land TASK-NNNNN` or request to publish for CI authorizes these bounded evidence paths; a review
-report or `work` invocation alone does not.
+Use the [local verification and independent review policy](REVIEW.md#local-gate-and-optional-hosted-checks)
+and applicable QA to assess the work. Mark the TASK `done`, refresh its planning views and publish its PR
+ready for human review. If the exact existing PR is a draft, mark it ready in the same session.
+Verify publication and retire eligible task resources and the worktree using the guarded procedure below.
+Report the observed hosted check state and run links when available. GitHub enforces required checks at merge.
+Pending CI alone requires no draft, wait, retry or second Land session.
 
 ## Bind the publication target
 
 Before reconciliation or publication, resolve the target's exact origin and **live** GitHub default branch.
-Use `python3` with the owning provider's `.pi/skills/land/scripts/bind-target.py`, supplying `--root` as the
-selected target checkout and `--policy` as that target's actual accepted integration branch. When a subject PR
-exists also supply its exact `--pr` URL and intended `--head` branch. The helper performs one repository read
-and at most one PR read, each bounded to 15 seconds and 16 KiB; it writes nothing and never fetches. Record its
-JSON observation in the ignored delivery receipt. Missing tooling/authentication, malformed identity, a policy/
-default conflict or an existing PR targeting another base holds publication for an explicit owner disposition;
-never retarget an existing PR silently. Stale local `origin/HEAD` is not authority.
+Run `bin/bind-land-target` from the owning provider's checkout, or invoke it by absolute path. Supply `--root`
+as the selected target's Git checkout root and `--policy` as its actual accepted integration branch. When a
+subject PR exists also supply its exact `--pr` URL and intended `--head` branch. The command uses the provider's
+[host PHP bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap) and runs Git and GitHub CLI on the host. It makes
+one GitHub repository read and at most one PR read, each with a 15-second timeout and a 16 KiB response limit.
+Binding writes no target state and never fetches. Record the JSON observation in the ignored delivery receipt.
+Missing tooling or authentication, a checkout or identity mismatch, a policy/default conflict or a PR targeting
+another base holds publication for an explicit owner decision. Keep the existing PR target until that decision.
+Stale local `origin/HEAD` is not authority.
 
 Bind all following base/ref/fetch, ancestry, push/PR creation and final verification operations to that observed
 branch. References to `develop` below are Agent OS's current policy/examples, not a provider-wide literal.
@@ -43,62 +36,10 @@ head equality; retain the exact PR/title/candidate/remote checks below. Ordinary
 
 ## Acceptance candidate and administrative closeout
 
-Before using required hosted evidence, identify its scope in the accepted TASK/repository policy. Distinguish:
-
-- **Acceptance candidate A:** the implementation snapshot, with required local and hosted acceptance proof,
-  independently accepted before tracked completion is recorded.
-- **Administrative closeout B:** a later commit limited to truthful completion/review/PR metadata and regenerated
-  planning views. `done` records acceptance of A, not a claim that B's hosted checks or publication succeeded.
-  Requirements, instructions, code, dependencies and behavioral changes are not administrative closeout.
-- **Final delivery checks:** any required checks on the literal final published head B remain blocking for
-  successful landing and cleanup. They are not prerequisites for recording A's already-established acceptance.
-
-This split must be permitted by the target's accepted policy; it is not a CI waiver or an automatic reinterpretation
-of existing criteria. If a criterion makes literal-final-head hosted success a prerequisite for tracked `done`,
-the completion commit would move that head. Stop before completion mutation and ask the authorized requirement
-owner to amend the owning policy/TASK: accept a named implementation candidate, permit administrative closeout,
-and retain literal-final-head proof as a delivery gate. Ambiguous scope needs the same clarification. Publication
-permission alone does not authorize this amendment. If the owner declines, retain incomplete status and the
-worktree, and report the incompatible requirements; do not loop through status commits or change consumer policy.
-Independent review must use the recorded decision, not a builder's interpretation.
-
-With that contract established, the finite sequence is A → accepted A → closeout B → verified B → cleanup.
-Acceptance evidence identifies A; delivery evidence identifies B. No tracked commit is needed after B succeeds.
-A genuinely new implementation creates a new acceptance candidate. Behavior-preserving base integration can
-retain acceptance under [advancing-base reconciliation](#reconcile-an-advancing-base), including code conflicts;
-non-administrative does not by itself mean new behavior.
-
-## Draft publication to obtain hosted evidence
-
-Use this path only when an independent canonical review establishes that all other applicable requirements pass,
-local verification is sufficient for the current content, and the only unresolved items require hosted evidence.
-Older reports need no schema conversion if they establish these facts. Missing unrelated proof, implementation
-findings, an ambiguous report or a changed target without a valid provenance bridge cannot use this exception.
-
-1. Verify the clean reviewed branch/base/head, existing PR, remote identity, actual CI triggers and applicable
-   publication authority. Inspect intervening changes and any proven mechanical bridge; do not silently rebase
-   or repair the candidate just to obtain a run. Preserve the candidate when fresh substantive review is needed.
-2. Push the reviewed feature branch without force and create a draft PR against the intended base, or reuse the
-   existing TASK PR. Mark final acceptance and hosted verification pending in the PR body. Preserve its identity;
-   if an existing PR is ready, return it to draft within this publication authority. Use the ordinary TASK title
-   and PR template without claiming completion. A draft can disclose pending post-review behavioral QA; the normal
-   QA requirement still applies before accepted landing.
-3. Capture the run URL, event, source head/base, actual tested commit and required job results. Determine whether
-   CI tests the source head or a merge candidate, and establish its relationship to the reviewed change. Follow
-   the target's accepted evidence requirement; do not quietly weaken a literal exact-head condition. Drafts or
-   workflow filters may suppress runs: inspect the cause and report the next authorized action, rather than
-   marking ready, changing CI policy, or manufacturing commits to trigger a run.
-4. Keep the TASK incomplete, preserve `revise`/`Unverified`, and retain the worktree and review evidence. Store the
-   publication/run receipt in ignored TASK scratch and link it in the handoff. Do not make a tracked PR-metadata
-   commit during this phase merely to record the URL and thereby move the candidate awaiting CI.
-5. Return the PR link and evidence for focused independent review of acceptance candidate A. Pending or
-   infrastructure-failed checks remain evidence work; confirmed implementation failures route to `work`.
-   Tracked completion, applicable behavioral QA and closeout B follow the accepted landing path below.
-   Required final-head delivery checks must cover B, including metadata commits; A's run cannot substitute.
-   Do not waive required CI because a change was mechanical.
-
-This is an incomplete landing handoff, not successful acceptance, approval, merge or cleanup. Do not poll
-indefinitely; report queued/unavailable evidence and resume when new results or an explicit monitoring request arrive.
+Independent Review and applicable QA cover the implementation candidate A. Administrative closeout B
+contains its completion status, PR metadata and generated planning views. Inspect the A → B diff, preserve
+the original reports, and verify that the remote PR head equals B. Substantive implementation changes need
+their own verification and acceptance. A behavior-preserving integration follows the reconciliation rules below.
 
 ## Reconcile an advancing base
 
@@ -115,7 +56,7 @@ The accepted report anchors **review provenance**, not a requirement that `devel
 3. Record old/new base/head, concise nontrivial resolutions, effective differences/interactions and focused
    results in the existing ignored handoff. Commit the integration and run the [target verification command](EXECUTION.md#verification-and-evidence) on the candidate
    under [gate evidence reuse](EXECUTION.md#gate-evidence-reuse), naming original receipts and warnings. Required
-   hosted/final-head checks remain binding. Behavior-preserving integration can retain original acceptance even
+   hosted merge checks still apply at merge. Behavior-preserving integration can retain original acceptance even
    with code conflicts; do not require fresh Review/QA solely for overlap. Preserve original report bytes and
    actual subjects, never rewrite them to claim assessment of new OIDs.
 4. Stop for incompatible intended behaviors (human decision), a discovered defect (repair owner), genuinely new
@@ -133,7 +74,7 @@ Landing can perform behavior-preserving integration, not implementation repair. 
 Work and automatically delegates successful verification to fresh Land through the existing process dispatcher.
 Land checks the integration-only scope, candidate/gate evidence and original independent reports without acting
 as another full Review/QA stage. It retains target binding, exact live PR/base/head/remote checks, relevant
-closeout, hosted/final-head requirements and resource procedures below. Sync requires an existing OPEN PR:
+closeout, hosted status reporting and resource procedures below. Sync requires an existing OPEN PR:
 update that same PR by non-force push, never create/replace/retarget it. If the base advances again, apply this
 same bounded policy and verify the resulting candidate, or hold with the concrete remaining integration action.
 An ended PR uses its existing owner/recovery route, never automatic replacement.
@@ -192,11 +133,11 @@ acceptance/publication and canonical reports. These provider instructions grant 
    edits require a new acceptance candidate and independent review, not a broadened Land repair exception.
 4. **Freeze truthful wording, verify delivery.** Before the final metadata commit, the owning TASK records the
    accepted candidate and still-pending publication/final-head checks with real receipt/PR locators. This is not
-   a requirement to add that checkpoint to navigation surfaces. While proof is pending, evidence recovery through
-   Land remains the next action, not unconditional human merge. Put later delivery results in the ignored receipt
+   a requirement to add that checkpoint to navigation surfaces. Name the owner of any missing delivery evidence.
+   When only merge checks are pending, hand the ready PR to the human reviewer. Put later delivery results in the ignored receipt
    and PR body; do not change historical source evidence or create another tracked commit solely to certify B's
    success. If an applicable current routing pointer is already truthful and concise, leave it unchanged.
-   A failed/pending required check retains the draft/resources and precise hold under Verify and publish.
+   Apply [Verify and publish](#verify-and-publish) to distinguish a delivery hold from a pending merge check.
 5. **Check and report consistency.** Inspect the effective diff and every inventoried current handoff after
    refresh, checking authored sections separately from generated blocks. After the final push verify the actual
    open PR and head, and reconcile the receipt/PR body to that observation before declaring success. Return the
@@ -205,11 +146,7 @@ acceptance/publication and canonical reports. These provider instructions grant 
    review/merge; it never anticipates merge, starts another TASK or overrides a hold. Already-consistent state
    needs no correction or empty commit. Missing required delivery or cleanup proof still blocks successful Land.
 
-The [draft-evidence path](#draft-publication-to-obtain-hosted-evidence) retains its fixed candidate and incomplete
-TASK. Inventory applicable handoffs there, but record pending state/contradictions in the ignored receipt and PR
-body without tracked reconciliation commits that move the candidate awaiting proof. Never claim synchronized
-tracked handoffs or successful landing while a required correction remains deferred. The separate read-only
-live check introduces no hosted-CI requirement, automatic repair/dispatch or cross-project rollout. Ended-handoff
+The read-only live check grants no publication authority. Ended-handoff
 recovery below consumes this inventory and preservation contract rather than replacing it.
 
 ## Resume an ended delivery handoff
@@ -308,7 +245,7 @@ claim's correction; it never permits fabricating acceptance or rewriting a repor
    a reopened original or changed/contradictory source holds the stale correction for bounded reassessment.
    Stage only owned files, reuse the proven correction branch, commit only necessary changes, and non-force
    publish/create or update **the corrective PR**, never the ended original PR. Verify corrective PR repository,
-   open state, base/head, actual remote OID and any required final-head proof before successful delivery/cleanup.
+   open state, base/head, actual remote OID and accessible required PR evidence before successful delivery/cleanup.
    Missing/failed required proof retains resources and a precise hold. Administrative factual metadata can reuse
    qualified evidence; executable instructions and requirements remain substantive even in Markdown.
 
@@ -405,8 +342,8 @@ source checking; a file extension alone does not decide materiality.
 
 Use the TASK completion notes to record the accepted candidate/report and any finding dispositions, reconciliation
 proof, fresh checks with counts/warnings, risks, and publication state. `done` means accepted implementation and
-all required acceptance verification, including hosted proof when required, not successful delivery, PR approval
-or merge. For required hosted checks, first establish the [closeout contract](#acceptance-candidate-and-administrative-closeout).
+all required acceptance verification, not successful delivery, PR approval
+or merge. Use the [closeout contract](#acceptance-candidate-and-administrative-closeout).
 Record `done` in B only after A is independently accepted and required QA is complete; say explicitly that final
 publication/checks are pending. [Synchronize current subject handoffs](#synchronize-current-subject-handoffs)
 alongside these source records; a generated refresh does not reconcile authored Board/Roadmap/README actions.
@@ -422,31 +359,13 @@ A substantive implementation/input change needs one complete final gate, not ano
 Run `./bin/planning-check` and `git diff --check` for owned metadata changes. Stage only owned planning or reconciliation files; inspect the staged diff and commit them if needed. Push the feature branch without force; create or update its PR against `develop`. For a TASK PR, set and verify the title `TASK-NNNNN — <TASK title>` (the body template cannot set a title), and use the editable [PR body template](../../.github/pull_request_template.md) for scope, behavior, verification, warnings, evidence, and outstanding review/merge status. Apply the [conditional architecture-diagram guidance](#architecture-diagrams-in-pr-descriptions) when preparing its description. Remove placeholder text and avoid implying a check passed if it was not run. Preserve an existing PR's identity when updating it; do not rename an unrelated or historical branch merely to match the new convention. Record the actual PR URL in the TASK and refresh generated views. Inspect the exact administrative diff, validate planning, whitespace and applicable live delivery provenance before committing/pushing PR metadata; reuse the qualified implementation receipt without relabeling it final-head execution. If a result changes, correct the evidence and rerun the affected checks. Avoid repeating gates for an unchanged tree merely to accumulate receipts.
 
 Land owns final delivery verification after independent acceptance. Verify the A → B diff contains only
-permitted administrative closeout and preserve any mechanical-reconciliation bridge. For required final-head
-delivery checks, retain the draft PR and worktree after pushing B until proof covers B. Record the run URL,
-event, source head/base, actual tested commit, required job conclusions and warnings. Distinguish source-head
-runs from merge-candidate runs and verify the tested head/base relationship against the accepted requirement;
-a stale run, wrong target or skipped required job is not proof.
+permitted administrative closeout and preserve any mechanical-reconciliation bridge. Record the accepted A checkpoint, B, any integration bridge and the observed CI state in the receipt and PR.
+Never report a queued, unavailable or failed check as passed. A confirmed product defect routes to Work for
+repair and independent verification. A pending run alone leaves the task done and the PR ready.
 
-Record the accepted A checkpoint, B, the administrative diff assessment, any reconciliation bridge and delivery
-proof in the ignored receipt and PR body. Once applicable QA, publication and required delivery checks are
-satisfied, mark the PR ready and proceed to ownership-proven cleanup without another tracked commit. No additional
-independent review or canonical review update is required solely for administrative closeout, changed commit IDs
-or newly available delivery CI results. Preserve the canonical acceptance report; do not rewrite it to claim B
-was independently reviewed. The tracked note remains a truthful checkpoint (accepted A, delivery pending at
-closeout), not a live run ledger. Missing required delivery proof blocks successful landing and cleanup without
-rescinding A's acceptance or requiring another review.
-
-A queued, unavailable or infrastructure-failed final run leaves delivery incomplete: retain B, draft status and
-resources, disclose the cause, and retry the same head when authorized. Do not toggle `done` just to record run
-state. A run demonstrating an implementation defect invalidates acceptance: stop landing, route to `work` to
-reopen the TASK and repair it, then require new verification and independent review. Genuinely new behavior
-cannot inherit A's completion claim. Behavior-preserving base integration follows the
-[advancing-base boundary](#reconcile-an-advancing-base), not an automatic Review/QA rerun for code conflicts;
-missing interaction evidence holds its concrete owner/action. Any later commit changes the delivery candidate
-and requires its own applicable final-head proof. Never use A's green run for B.
-
-After final push, query the hosting service: PR open, base `develop`, intended head branch, remote head equal to local `HEAD`. Authentication failure, failed required checks, publication failure, or remote-head mismatch blocks a successful landing; preserve the worktree. No approval or merge occurs here.
+After the final push, verify the open PR, intended base and head, matching remote OID, ready status and required
+published artifacts. If publication or identity cannot be verified, retain the affected source and report the
+specific hold. On verified publication continue directly to guarded cleanup. Hand the PR to the human for merge.
 
 ## Cleanup and handoff
 

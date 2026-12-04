@@ -29,15 +29,8 @@ solely for overlap. A `revise` report supplies correction
 input; after `accept`, satisfy [QA applicability](QA.md#applicability) before ordinary landing. Landing can
 reconcile a moving base under [landing standards](LANDING.md) without pretending the old report names new OIDs.
 
-A `revise` verdict does not always require source changes. Before initial acceptance, if the only remaining findings are missing explicitly required hosted
-verification, preserve the implementation and report the evidence action. Where CI requires publication, route
-to [draft publication](LANDING.md#draft-publication-to-obtain-hosted-evidence) within existing user authority, or
-request only the missing publication authority. `work` does not push, create a PR, make empty commits, or repeat
-successful checks merely to turn an evidence-only finding into an implementation revision. When evidence arrives,
-route to focused independent review; a confirmed implementation failure returns here for repair. If accepted
-candidate A already has administrative closeout B, resume [final delivery verification](LANDING.md#verify-and-publish)
-through `land`, including when the required proof arrives. Administrative closeout alone needs no independent
-review or canonical review update; do not repeat initial draft intake or toggle A's tracked completion checkpoint.
+Route confirmed defects to Work. Report hosted CI independently from local verification.
+Land owns TASK completion, ready PR publication and eligible cleanup under [landing standards](LANDING.md#verify-and-publish).
 
 ## QA handoff intake
 
@@ -89,9 +82,7 @@ own their judgments and focused scenarios. A build cache hit does not supply tho
   diff and provenance, run planning validation and `git diff --check`, and perform applicable targeted live
   delivery checks. These changes alone do not trigger a full gate or new independent acceptance. Keep the
   original gate subject accurate, including when that subject was a dirty precommit snapshot.
-- Required hosted or literal-final-head acceptance/delivery contracts still bind. Reuse does not waive them or
-  turn an implementation-candidate run into final-head proof; obtain an authorized requirement amendment when
-  needed under the [closeout contract](LANDING.md#acceptance-candidate-and-administrative-closeout).
+- Report hosted results against the actual tested revision. Local evidence does not waive branch protection.
 
 Each role records what it checked freshly, what it reused, why it remains applicable and what is unverified.
 Review owns its independent verdict; QA must still exercise the changed behavior with appropriate adversarial
@@ -102,11 +93,7 @@ evidence location. Missing prerequisites require explicit setup, not an inferred
 
 Before publication, update the TASK with completed implementation and verification while keeping review and merge state separate. The implementation handoff identifies branch and commit, acceptance covered, files changed, checks and counts, warnings, unresolved risks, unrelated work preserved, and the next authorized action.
 
-Independent review must be performed by another reviewer. TASK `done` records accepted implementation and all
-required acceptance verification, including hosted proof when required; it does not claim successful delivery,
-PR publication, merge, deployment, or release. Required final-head delivery checks remain separate only under the
-accepted [closeout contract](LANDING.md#acceptance-candidate-and-administrative-closeout); do not reinterpret an
-existing literal-head acceptance requirement without an authorized owner amendment.
+Independent review belongs to another reviewer. Land records the TASK as `done` and reports the actual PR and hosted check state.
 
 Whenever an authorized operation closes a TASK, apply [automatic parent completion](../../planning/CONVENTIONS.md#automatic-parent-completion)
 in the same change. Run `./bin/planning-check --write` so eligible TICKETs and EPICs close and views refresh;

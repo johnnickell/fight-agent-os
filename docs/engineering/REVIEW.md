@@ -90,26 +90,10 @@ records or rewrite historical evidence or independent receipts as part of these 
 ## Local gate and optional hosted checks
 
 Use the target repository's [local verification command](EXECUTION.md#verification-and-evidence).
-A successful local result plus sufficient acceptance evidence can support independent acceptance without a hosted
-run. The command validates automatic reuse. Apply
-[gate evidence reuse](EXECUTION.md#gate-evidence-reuse) when reporting the original receipt and its limits. Independence requires a separate judgment,
-not another complete suite. Missing or invalid evidence remains Unverified until recovered or freshly verified. Hosted CI is required only when an accepted repository policy or TASK explicitly designates it as an
-acceptance gate. Cite that requirement before treating a missing hosted run as `Unverified` or blocking acceptance.
-A workflow file, repository visibility, previous CI usage, or the ability to query GitHub does not create a gate.
-
-When hosted CI is optional, report it as not run, unavailable, pending, or observed, as appropriate. Its absence
-alone does not lower the review verdict or require publication, extra permission, or a replacement pipeline.
-If an optional run reveals an actual implementation defect, assess that defect on its evidence; optional status
-does not excuse broken behavior. Keep actual hosting/branch-protection requirements separate from technical
-acceptance: local acceptance cannot waive a required merge check. Unknown hosting configuration is not proof
-that merge is allowed, but does not invent a hosted acceptance requirement either.
-
-An existing explicit hosted criterion remains binding until the user authorizes its amendment. Record that
-policy decision in the owning planning records and reassess acceptance independently; never relabel an absent
-run as passed or rewrite historical review evidence. Establish the scope of required proof under the
-[acceptance-candidate and closeout contract](LANDING.md#acceptance-candidate-and-administrative-closeout).
-A literal-final-head acceptance prerequisite cannot silently become a delivery-only check. The following
-hosted-evidence path applies only where the requirement remains explicit.
+Assess local verification and evidence for the TASK criteria. Hosted check status alone does not change the
+verdict. When the TASK concerns CI behavior itself, evaluate the relevant behavior and record any concrete
+evidence gap. Report observed failures accurately and route demonstrated defects to Work. Branch protection
+enforces required hosted checks at merge.
 
 ## Findings and verdict
 
@@ -117,43 +101,9 @@ A blocking finding is a traceable acceptance, correctness, security, data-integr
 
 ## Missing hosted evidence and focused continuation
 
-This continuation establishes initial independent acceptance when required hosted proof was missing. It does
-not apply to administrative closeout after acceptance; land owns that delivery verification below.
-
-Distinguish an implementation correction from an external evidence action. When the only unresolved acceptance
-items are required hosted checks, record `revise`, keep those items `Unverified`, and state **Awaiting hosted
-verification; no implementation correction identified**. Identify the missing checks, the criteria they satisfy,
-and the next action. Do not invent a hosted requirement when the TASK or repository does not require one.
-
-Inspect the actual CI triggers. If a PR is needed to produce the evidence, route to the authorized draft-publication
-path in [landing standards](LANDING.md#draft-publication-to-obtain-hosted-evidence), not back to `work` for an
-empty repair pass. The canonical report must establish that every other applicable requirement passes; a pending
-hosted check cannot conceal a code defect, missing local verification, or unrelated uncertainty. The reviewer
-remains read-only and does not grant publication authority.
-
-On continuation, an independent reviewer verifies the original report's identity and independence, the current
-diff and intervening changes, and the new hosted evidence. Record the run URL, event, PR head/base, actual tested
-commit, required job conclusions and warnings. A PR merge commit is distinct from its source head: establish
-which reviewed head and base it integrates, and require additional evidence if the accepted contract requires a
-literal source-head run. Never substitute a branch name, an old green run, or a skipped required job for proof.
-
-For unchanged reviewed content, retain the previous findings and clearly identified inherited checks; inspect
-the missing evidence without repeating the entire code review or local gate solely because CI is now available.
-Apply the existing advancing-base rules when relevant; genuinely new behavior requires review of the
-affected implementation and interactions. Replace the complete canonical report atomically with the current
-assessment. Only change to `accept` when all required evidence passes. A code failure routes to `work`; a queued,
-missing, cancelled or infrastructure-failed run stays an evidence action, with its actual cause and next step.
-Do not repeatedly poll an unchanged external state or create empty commits to retrigger it.
-
-After accepted candidate A, route administrative closeout B to land's [final delivery verification](LANDING.md#verify-and-publish).
-Land verifies the administrative diff and required run provenance, records delivery results in its ignored
-receipt and PR body, and marks the PR ready when the publication requirements are satisfied. Pending delivery
-neither rescinds A's acceptance nor requires a delivery-only `revise` report. No additional independent review
-or canonical review update is required solely for administrative closeout, changed commit IDs or newly available
-delivery CI results. Preserve the distinction between A's independent acceptance and B's delivery evidence.
-Genuinely new implementation requires independent review; defects first route to `work` for repair. Missing
-integration applicability holds its affected route for concrete evidence, not a new review solely for code overlap.
-These rules do not waive initial acceptance or required final-head checks.
+Record the observed run and tested revision where available. If CI reveals a specific defect, identify
+the affected criterion and route the finding to Work. Pending merge checks do not require another Review
+or Land invocation. See [Verify and publish](LANDING.md#verify-and-publish).
 
 ## Durable handoff
 

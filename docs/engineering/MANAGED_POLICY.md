@@ -29,13 +29,13 @@ ordinary defaults while applying EPIC-00025's complete-Super-Admin amendment:
   `READ_OWN_SESSIONS` and `DELETE_OWN_SESSIONS`; these definitions are `ADMIN_SAFE`.
 - Managed `ROLE_SUPER_ADMIN` (`01a132ed-a1d6-48d4-8ab3-ee366b77ee3c`) uses `"permissions": "*"`, expanded to
   every current/future managed Permission during validation and applied by the existing reconciler. The current
-  catalog has 30 definitions; 24 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER`, `PREVIEW_PROJECT_CHECKOUTS`
-  and the four log capabilities.
+  catalog has 31 definitions; 25 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER`,
+  `READ_INSTALLATION_INFORMATION`, `PREVIEW_PROJECT_CHECKOUTS` and the four log capabilities.
   Package/repository invariants reject custom Role membership and direct Agent grants of protected definitions.
 - Role lists otherwise contain exact Permission names. The wildcard is accepted only for Super Admin, and its
   manually expanded list is rejected. User membership must remain exactly the approved three; both stable managed
   Role identities are required. Additional managed Roles need explicit lists, never inferred tier-based membership.
-- The 26 current live application checks remain independent required references. Omitting a referenced definition
+- The 27 current live application checks remain independent required references. Omitting a referenced definition
   fails admission, rather than permitting removal. Future unreferenced definitions do not fabricate application
   references. No role-name authorization or new entry path is implied by membership.
 
@@ -58,10 +58,12 @@ Super Admin through the approved continuing rule; User/custom/Agent memberships 
 The pre-log complete typed policy SHA-256 was
 `6ca2bfcf0eb36dd5f089153df489a1e4af480802f34010ba78fa4a0a1369681d`.
 TASK-00462 adds four protected definitions without changing those 25 identities or either Role identity.
-The 29-definition policy SHA-256 was `9265a3f7f27293968e58b781b2aaa0c2632218c84a9e83992b6b7f1a87c3d021`.
-TASK-00079 adds `PREVIEW_PROJECT_CHECKOUTS` as a protected, live application reference for read-only filesystem
-observation, separate from registration reads and link authority. The current complete typed policy SHA-256 is
-`5bf6474dc6e3805003ce653d231d20c2df6d56d914ea6a2541e74924979259a3`.
+The post-log typed policy SHA-256 `9265a3f7f27293968e58b781b2aaa0c2632218c84a9e83992b6b7f1a87c3d021`
+is historical. TASK-00074 adds the protected, referenced `READ_INSTALLATION_INFORMATION` definition for the
+[installation diagnostics API](../api/INSTALLATION_CAPABILITIES.md). TASK-00079 adds the protected,
+referenced `PREVIEW_PROJECT_CHECKOUTS` definition for advisory observation, not link authority. Neither
+expands ordinary User authority. The current complete typed policy SHA-256 is
+`8794630e2d853d986c8dd85d2b5dadedb96a92a0ed84910e985b7d3acad14e9d`.
 See [registration setup and access limits](REPOSITORY_REGISTRATION.md) before attempting these operations.
 Preserve existing identities when extending the complete catalog. Before removing a definition or reference,
 inspect every consumer check and persisted assignment; do not submit a one-permission replacement policy.
@@ -131,8 +133,8 @@ migrations explicitly before running policy operations. The command itself never
 Preview dispatches package `PreviewManagedPolicy`; it performs reads only and emits one JSON line with
 `operation`, `policy_sha256`, and `plan`. The plan has `permissions` and `roles`, sorted by canonical name, with
 stable IDs, desired names/tiers/memberships and `CREATE`, `RECONCILE`, `REMOVE` or `UNCHANGED` actions.
-A fresh installation shows 29 Permission creates and two Role creates. An installation with the prior complete
-25-definition catalog shows exactly four Permission creates and Super Admin membership reconciliation; User
+A fresh installation shows 31 Permission creates and two Role creates. An installation with the prior complete
+25-definition catalog shows exactly six Permission creates and Super Admin membership reconciliation; User
 membership and prior identities remain unchanged. After apply, preview should show all 31 definitions unchanged.
 Inspect this plan before authorizing apply; the preview is advisory and is **not** saved as an executable plan.
 
