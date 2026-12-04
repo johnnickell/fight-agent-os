@@ -14,6 +14,7 @@ const idPattern =
 const superAdmin = 'ROLE_SUPER_ADMIN';
 const pageSize = 25;
 const lastAdminPage = 1000;
+const confirmNull = (value: unknown) => (value === null ? (true as const) : null);
 export type AdminRole = Readonly<{
   id: string;
   name: string;
@@ -29,6 +30,23 @@ export function adminAccess(authority: AuthorityState, ...all: string[]): boolea
   return (
     evaluateAccess(authority, readUsers) === 'allowed' &&
     evaluateAccess(authority, [{ kind: 'permissions', all }]) === 'allowed'
+  );
+}
+
+export type RoleChange =
+  { kind: 'assign'; role: AdminRole } | { kind: 'remove'; role: DirectoryRole };
+
+export type RoleApplyResult = Readonly<{
+  confirmed: number;
+  stop?: 'denied' | 'unconfirmed' | 'interrupted' | 'unavailable';
+}>;
+
+export function canManageRoles(authority: AuthorityState, user: DirectoryUser): boolean {
+  return (
+    authority.status === 'authenticated' &&
+    authority.principal.userId !== user.userId &&
+    user.state === 'active' &&
+    adminAccess(authority, 'READ_ROLES', 'MANAGE_USER_ROLES')
   );
 }
 
@@ -53,8 +71,7 @@ export function actionAllowed(
       const present = user.roles.some((role) => role.name === action.role.name);
       const elevated = action.role.name === superAdmin;
       return (
-        user.state === 'active' &&
-        adminAccess(authority, 'READ_ROLES', 'MANAGE_USER_ROLES') &&
+        canManageRoles(authority, user) &&
         (action.kind === 'remove'
           ? present && !elevated
           : !present &&
@@ -174,6 +191,103 @@ export class UserAdministrationService {
     };
   }
 
+  /** Applies a draft as separate writes. Never repeats a write or infers membership from its result. */
+  async applyRoles(
+    user: DirectoryUser,
+    changes: readonly RoleChange[],
+    confirmElevation: boolean
+  ): Promise<RoleApplyResult> {
+    const scope = this.cache.captureScope();
+    const sameAuthentication = this.cache.captureAuthenticationContext();
+    const allowed = (action: RoleChange) =>
+      scope.isCurrent() && actionAllowed(this.cache.getSnapshot(), user, action);
+    if (
+      !idPattern.test(user.userId) ||
+      !changes.length ||
+      this.isPending(user.userId) ||
+      new Set(changes.map(({ role }) => role.name)).size !== changes.length ||
+      changes.some(
+        (action) =>
+          !allowed(action) ||
+          (action.kind === 'assign' && action.role.name === superAdmin && !confirmElevation)
+      )
+    )
+      return { confirmed: 0, stop: 'interrupted' };
+
+    let confirmed = 0;
+    let refresh: Parameters<UserAdministrationService['refresh']>[1] | undefined;
+    this.pending.add(user.userId);
+    this.listeners.forEach((notify) => notify());
+    try {
+      // Detail has only names. Resolve all removal IDs before the first write.
+      const removals = new Map(
+        changes.filter(({ kind }) => kind === 'remove').map(({ role }) => [role.name, role])
+      );
+      const resolved = new Map<string, AdminRole>();
+      for (let page = 1; resolved.size < removals.size; page++) {
+        if (!scope.isCurrent()) return { confirmed, stop: 'interrupted' };
+        const result = await this.roles(page, scope.signal);
+        if (!result.ok) return { confirmed, stop: 'unavailable' };
+        for (const role of result.value.rows) {
+          if (removals.get(role.name)?.managed === role.managed) resolved.set(role.name, role);
+        }
+        if (page >= result.value.totalPages) break;
+      }
+      const writes = changes.map((action) => ({
+        action,
+        id: action.kind === 'assign' ? action.role.id : resolved.get(action.role.name)?.id
+      }));
+      if (writes.some(({ id }) => !id || !idPattern.test(id)))
+        return { confirmed, stop: 'unavailable' };
+      for (const { action, id } of writes) {
+        if (!id || !allowed(action)) return { confirmed, stop: 'interrupted' };
+        refresh = 'unconfirmed';
+        const result = await this.writeRole(user.userId, id, action);
+        if (!result.ok) {
+          const kind = result.error.kind;
+          if (kind === 'authentication') refresh = 'access-rejected';
+          else if (kind === 'authorization') refresh = 'authority-rejected';
+          return {
+            confirmed,
+            stop: [
+              'authentication',
+              'authorization',
+              'conflict',
+              'not-found',
+              'rule-violation',
+              'validation'
+            ].includes(kind)
+              ? 'denied'
+              : 'unconfirmed'
+          };
+        }
+        confirmed++;
+        refresh = 'committed';
+      }
+      return { confirmed };
+    } catch {
+      return { confirmed, stop: refresh === 'unconfirmed' ? 'unconfirmed' : 'unavailable' };
+    } finally {
+      try {
+        if (refresh && sameAuthentication()) this.refresh(user.userId, refresh);
+      } finally {
+        this.pending.delete(user.userId);
+        this.listeners.forEach((notify) => notify());
+      }
+    }
+  }
+
+  private writeRole(userId: string, roleId: string, action: RoleChange) {
+    return this.api.mutate(
+      action.kind === 'assign' ? 'PUT' : 'DELETE',
+      `/users/${userId}/roles/${roleId}`,
+      action.role.name === superAdmin
+        ? { confirm: true, confirm_super_admin: true }
+        : { confirm: true },
+      confirmNull
+    );
+  }
+
   async change(
     user: DirectoryUser,
     action: AdminAction,
@@ -186,15 +300,12 @@ export class UserAdministrationService {
     if (!idPattern.test(user.userId)) return apiFailure('protocol');
     if (this.isPending(user.userId)) return apiFailure('conflict');
     let path = `/users/${user.userId}`;
-    let method: 'POST' | 'PUT' | 'DELETE' = 'POST';
+    let method: 'POST' | 'DELETE' = 'POST';
     let body: Readonly<Record<string, unknown>> = { confirm: true };
     switch (action.kind) {
       case 'assign':
       case 'remove':
         if (!idPattern.test(action.role.id)) return apiFailure('protocol');
-        path += `/roles/${action.role.id}`;
-        method = action.kind === 'assign' ? 'PUT' : 'DELETE';
-        if (action.role.name === superAdmin) body = { ...body, confirm_super_admin: true };
         break;
       case 'revoke':
         if (!idPattern.test(action.sessionId) || !safeAdminReason(reason))
@@ -214,9 +325,9 @@ export class UserAdministrationService {
     this.pending.add(user.userId);
     this.listeners.forEach((notify) => notify());
     try {
-      const result = await this.api.mutate(method, path, body, (value) =>
-        value === null ? (true as const) : null
-      );
+      const result = await (action.kind === 'assign' || action.kind === 'remove'
+        ? this.writeRole(user.userId, action.role.id, action)
+        : this.api.mutate(method, path, body, confirmNull));
       // A submitted role write can report its outcome across a routine principal check.
       const visible =
         scope.isCurrent() ||

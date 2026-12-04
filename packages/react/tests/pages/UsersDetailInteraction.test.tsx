@@ -11,8 +11,7 @@ import type { UserAdministrationService } from '../../src/features/users/UserAdm
 import type { DirectoryUser } from '../../src/features/users/UserDirectoryService.js';
 
 vi.mock('../../src/features/users/UserAdministration.js', () => ({
-  UserAdministration: ({ user }: { user: DirectoryUser }) => <p>Actions for {user.email}</p>,
-  UserRoleManager: () => null
+  UserAdministration: ({ user }: { user: DirectoryUser }) => <p>Actions for {user.email}</p>
 }));
 
 const user: DirectoryUser = {

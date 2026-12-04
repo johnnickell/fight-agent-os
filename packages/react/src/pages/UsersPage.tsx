@@ -14,6 +14,8 @@ import { useTableLocation } from '../components/useTableLocation.js';
 import { readUsers, useAccountLinks } from '../features/auth/AccountLinks.js';
 import { evaluateAccess } from '../features/authority/evaluateAccess.js';
 import { useAuthority, useAuthorityPresentation } from '../features/authority/useAuthority.js';
+import { ManageUserRoles, roleApplyNotice } from '../features/users/ManageUserRoles.js';
+import { canManageRoles } from '../features/users/UserAdministrationService.js';
 import { usersTablePolicy as policy } from '../features/users/usersTablePolicy.js';
 import UserDetail from './UserDetail.js';
 
@@ -22,7 +24,10 @@ import type { TableColumn, TableData } from '../components/DataTable.js';
 import type { AuthorityCache, AuthorityScope } from '../features/authority/AuthorityCache.js';
 import type { CurrentPrincipal } from '../features/authority/CurrentPrincipal.js';
 import type { AdministrationNotice } from '../features/users/UserAdministration.js';
-import type { UserAdministrationService } from '../features/users/UserAdministrationService.js';
+import type {
+  RoleChange,
+  UserAdministrationService
+} from '../features/users/UserAdministrationService.js';
 import type {
   DirectoryUser,
   UserDirectoryService
@@ -96,6 +101,61 @@ export default function UsersPage({
   const heading = useRef<HTMLHeadingElement>(null);
   const focusAfterRead = useRef(false);
   const inFlight = useRef<AbortController | null>(null);
+  const [roleIntent, setRoleIntent] = useState<{
+    target: DirectoryUser;
+    scope: AuthorityScope;
+    query: typeof query;
+  }>();
+  const [applying, setApplying] = useState<(() => boolean) | null>(null);
+  const applyingNow = useRef(false);
+  const [roleOutcome, setRoleOutcome] = useState<{
+    authenticationIsCurrent: () => boolean;
+    notice: AdministrationNotice;
+  }>();
+  const manage =
+    roleIntent?.scope === scope && roleIntent.query === query && activeDetail === null
+      ? roleIntent
+      : undefined;
+  if (roleIntent && !manage) setRoleIntent(undefined);
+  const previousRoleDialog = useRef<typeof manage>(undefined);
+  const roleNotice =
+    roleOutcome?.authenticationIsCurrent() && display ? roleOutcome.notice : undefined;
+  const roleBusy = applying?.() ?? false;
+  useEffect(() => {
+    if (roleNotice) heading.current?.focus({ preventScroll: true });
+  }, [roleNotice]);
+  useEffect(() => {
+    const previous = previousRoleDialog.current;
+    previousRoleDialog.current = manage;
+    if (
+      previous &&
+      !manage &&
+      display &&
+      activeDetail === null &&
+      (previous.scope !== scope || previous.query !== query)
+    ) {
+      heading.current?.focus({ preventScroll: true });
+    }
+  }, [manage, scope, query, display, activeDetail]);
+  const applyRoles = async (
+    target: DirectoryUser,
+    changes: readonly RoleChange[],
+    elevated: boolean
+  ) => {
+    if (!administration || !manage || !scope.isCurrent() || applyingNow.current) return;
+    applyingNow.current = true;
+    const authenticationIsCurrent = cache.captureAuthenticationContext();
+    setApplying(() => authenticationIsCurrent);
+    try {
+      const result = await administration.applyRoles(target, changes, elevated);
+      if (authenticationIsCurrent())
+        setRoleOutcome({ authenticationIsCurrent, notice: roleApplyNotice(result) });
+    } finally {
+      applyingNow.current = false;
+      setApplying(null);
+      setRoleIntent(undefined);
+    }
+  };
   useEffect(() => {
     if (visible || !display || !allowed || !scope.isCurrent() || activeDetail !== null) return;
     const key = tableQueryKey(query);
@@ -304,6 +364,25 @@ export default function UsersPage({
               <PresentationIcon name="details" />
             </Button>
           )}
+          {administration && canManageRoles(authority, user) && (
+            <Button
+              aria-label={`Manage roles for ${user.email}`}
+              disabled={roleBusy}
+              onClick={() => {
+                if (
+                  !scope.isCurrent() ||
+                  applyingNow.current ||
+                  administration.isPending(user.userId) ||
+                  !canManageRoles(cache.getSnapshot(), user)
+                )
+                  return;
+                setRoleOutcome(undefined);
+                setRoleIntent({ target: user, scope, query });
+              }}
+            >
+              Manage roles
+            </Button>
+          )}
           {user.state === 'pending_activation' && (
             <Destination
               cache={cache}
@@ -345,6 +424,10 @@ export default function UsersPage({
         Invitation status shows current user and delivery state. This read does not send an
         invitation.
       </p>
+      {roleNotice && <p role={roleNotice.error ? 'alert' : 'status'}>{roleNotice.message}</p>}
+      {roleBusy && !manage && display && (
+        <p role="status">Waiting for the server to finish applying role changes.</p>
+      )}
       {location.notice && (
         <p role="alert">
           Some directory options in the URL were invalid or unsupported and were reset.
@@ -386,6 +469,18 @@ export default function UsersPage({
       <Button disabled={!allowed || data.kind === 'loading'} onClick={reload}>
         {data.kind === 'error' || !allowed ? 'Retry user list' : 'Reload users'}
       </Button>
+      {manage && administration && (
+        <ManageUserRoles
+          target={manage.target}
+          directory={service}
+          administration={administration}
+          cache={cache}
+          scope={scope}
+          busy={roleBusy}
+          close={() => setRoleIntent(undefined)}
+          apply={(user, changes, elevated) => void applyRoles(user, changes, elevated)}
+        />
+      )}
     </section>
   );
 }

@@ -6,7 +6,7 @@ import { PresentationIcon } from '../components/PresentationIcon.js';
 import { readUsers } from '../features/auth/AccountLinks.js';
 import { evaluateAccess } from '../features/authority/evaluateAccess.js';
 import { useAuthority, useAuthorityPresentation } from '../features/authority/useAuthority.js';
-import { UserAdministration, UserRoleManager } from '../features/users/UserAdministration.js';
+import { UserAdministration } from '../features/users/UserAdministration.js';
 
 import type { AuthorityCache } from '../features/authority/AuthorityCache.js';
 import type { AdministrationNotice } from '../features/users/UserAdministration.js';
@@ -69,7 +69,6 @@ export default function UserDetail({
   const state: State = display ? retained : { kind: 'retired' };
   const inFlight = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const [roleOutcomes, setRoleOutcomes] = useState(0);
   const [dialogAnnouncesPending, setDialogAnnouncesPending] = useState(false);
   const administrationPending = useSyncExternalStore(
     administration?.subscribe ?? subscribeNone,
@@ -77,7 +76,7 @@ export default function UserDetail({
   );
   useEffect(() => {
     heading.current?.focus();
-  }, [attempt, userId, roleOutcomes]);
+  }, [attempt, userId]);
   useEffect(() => {
     if (
       state.kind !== 'loading' ||
@@ -190,19 +189,7 @@ export default function UserDetail({
           </section>
           <section className="user-detail-panel" aria-labelledby="user-role-heading">
             <h2 id="user-role-heading">Roles</h2>
-            {administration && onOutcome ? (
-              <UserRoleManager
-                user={state.user}
-                service={administration}
-                cache={cache}
-                pending={administrationPending}
-                onWaitingChange={setDialogAnnouncesPending}
-                onOutcome={(result) => {
-                  onOutcome(result);
-                  setRoleOutcomes((count) => count + 1);
-                }}
-              />
-            ) : state.user.roles.length === 0 ? (
+            {state.user.roles.length === 0 ? (
               <p>No roles assigned</p>
             ) : (
               <ul className="user-roles">
