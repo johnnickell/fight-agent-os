@@ -24,7 +24,7 @@ try {
     ...Object.values(manifest.bin), ...manifest.pi.extensions,
     ...engineManifest.pi.extensions.map((path) => `${engine}/${path.replace(/^\.\//, '')}`),
     'README.md', 'SUBAGENTS.md', 'WORKFLOW.md', 'WORKFLOW_RULE.md', 'WORKSPACE.md',
-    'COMPACTION.md', 'TOOL_POLICY.md', 'src/observation/session-file-birth.php',
+    'COMPACTION.md', 'TOOL_POLICY.md', 'src/observation/session-file-birth.php', 'src/observation/process-birth.php',
     'src/observation/run-stage.php', 'src/observation/stage-observation.php', 'src/observation/stage-discovery.php',
     `${engine}/README.md`, `${engine}/docs/packages.md`,
   ]) assert.ok(files.includes(path.replace(/^\.\//, '')), `Missing packaged file: ${path}`);
@@ -34,7 +34,7 @@ try {
   }
   assert.ok(!files.some((path) => /(^|\/)(node_modules|tests?|scripts)\//.test(path)),
     'Packaged development files');
-  for (const path of ['run-stage.py', 'observation.py', 'automatic_observation.py']) {
+  for (const path of ['run-stage.py', 'observation.py', 'automatic_observation.py', 'process-birth.py']) {
     assert.ok(!files.includes(`src/observation/${path}`), `Packaged superseded process tool: ${path}`);
   }
   for (const path of ['LICENSE', `${engine}/LICENSE`]) {
@@ -58,6 +58,17 @@ try {
     console.log(`Packaged session-file observation and refusal verified on ${process.platform}.`);
     const monitor = join(destination, 'package/src/observation/run-stage.php');
     assert.match(execFileSync('php', [monitor, '--help'], { encoding: 'utf8' }), /Run one Pi role/);
+    if (process.platform === 'darwin') {
+      const helper = join(destination, 'package/src/observation/process-birth.php');
+      // Exec preserves the disposable shell PID; Node is its known parent.
+      const lineage = JSON.parse(execFileSync('/bin/sh', ['-c', 'exec php "$1" "$$" "$2"', 'sh', helper, String(process.pid)],
+        { encoding: 'utf8', timeout: 500, maxBuffer: 8192 }));
+      assert.equal(lineage.length, 2);
+      assert.equal(lineage[0].parent, process.pid);
+      assert.equal(lineage[1].pid, process.pid);
+      assert.ok(lineage[0].bornMonotonicMs >= lineage[1].bornMonotonicMs);
+      console.log('Packaged macOS process-birth lineage verified.');
+    }
   }
 } finally {
   rmSync(destination, { recursive: true, force: true });

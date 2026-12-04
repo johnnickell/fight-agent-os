@@ -36,7 +36,7 @@ Install only what the selected path needs. Nothing here installs tools or change
 | Native workspace | Herdr interactive pane/CLI context and Node `process.execve`; see [workspace capabilities](WORKSPACE.md#native-pi-in-herdr) |
 | Application checks/logs | Docker Compose and the target's prepared stack; logs inspect existing verified sources, never provision them |
 | Compact shell output | Optional RTK on PATH with a working `rtk rewrite` command |
-| Sync process stages | 64-bit PHP 8.2+ CLI with `pcntl` and `posix`, and native Pi on PATH; Python 3 is still used by native process-birth custody |
+| Sync process stages | 64-bit PHP 8.2+ CLI with `pcntl` and `posix`, and native Pi on PATH. macOS process-birth custody also requires PHP FFI available to the CLI and the native `libproc` and `libSystem` libraries. |
 
 ## RTK and graph navigation
 
@@ -182,7 +182,7 @@ This does not need `./bin/runtime setup`, `./bin/up`, an application image, or a
 The check mounts the Harness and its dependencies read-only in a temporary network-none container. Its
 private scratch holds test fixtures, Git state, npm cache, and a disposable package archive. The packaged
 process monitor uses the PHP CLI described above. Linux session-file custody also needs FFI and libc `statx`.
-Git and Python are still needed for custody and native process probes. The Docker check and dependency commands share
+Custody still uses Git; some check and probe fixtures still need Python. The Docker check and dependency commands share
 one container name per checkout, so a concurrent command in that checkout is rejected until the container
 is removed. Other checkouts can run independently. Dependency setup reuses valid installations; finish
 one-off tooling and stop this checkout's web service before replacing stale dependencies. The existing
