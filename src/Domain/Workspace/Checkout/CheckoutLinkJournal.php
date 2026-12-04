@@ -41,4 +41,9 @@ interface CheckoutLinkJournal
         CheckoutLinkMarker $marker,
         DateTimeImmutable $now
     ): void;
+
+    /**
+     * Records the immutable original result of transaction B on the caller's transaction
+     */
+    public function recordResult(CheckoutLinkResult $result): void;
 }

@@ -23,7 +23,9 @@ final readonly class RetainedCheckoutLink
         public DateTimeImmutable $issuedAt,
         public DateTimeImmutable $expiresAt,
         private string $binding,
-        public bool $pending
+        public bool $pending,
+        public ?CheckoutLinkReservation $reservation = null,
+        public ?CheckoutLinkResult $result = null
     ) {
     }
 
@@ -42,7 +44,23 @@ final readonly class RetainedCheckoutLink
      */
     public function accepts(FirstLinkConfirmation $observed, DateTimeImmutable $now): bool
     {
-        return !$this->pending && $now >= $this->issuedAt && $now < $this->expiresAt
-            && $observed->canonical() === $this->binding;
+        return !$this->admitted() && $now >= $this->issuedAt && $now < $this->expiresAt
+            && $this->matchesBinding($observed->canonical());
+    }
+
+    /**
+     * Reports consumption even after finalization
+     */
+    public function admitted(): bool
+    {
+        return $this->pending || $this->result !== null;
+    }
+
+    /**
+     * Checks exact retained evidence without reopening the expiry of consumed consent
+     */
+    public function matchesBinding(string $binding): bool
+    {
+        return $binding === $this->binding;
     }
 }

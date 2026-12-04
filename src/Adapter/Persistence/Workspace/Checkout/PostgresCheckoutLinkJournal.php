@@ -6,12 +6,19 @@ namespace App\Adapter\Persistence\Workspace\Checkout;
 
 use App\Application\Workspace\Checkout\CheckoutLinkIntentAudit;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
 use App\Domain\Workspace\Checkout\CheckoutLinkJournal;
 use App\Domain\Workspace\Checkout\CheckoutLinkMarker;
+use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
+use App\Domain\Workspace\Checkout\CheckoutLinkReservation;
+use App\Domain\Workspace\Checkout\CheckoutLinkResult;
 use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
 use App\Domain\Workspace\Checkout\RetainedCheckoutLink;
+use App\Domain\Workspace\Host\HostId;
+use App\Domain\Workspace\Project\ProjectId;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -40,8 +47,12 @@ final readonly class PostgresCheckoutLinkJournal implements CheckoutLinkJournal,
     public function find(CheckoutLinkRequest $request): ?RetainedCheckoutLink
     {
         $row = $this->connection->fetchAssociative(<<<'SQL'
-SELECT p.request, p.binding, p.request_digest, p.issued_at, p.expires_at, i.operation_id
+SELECT p.request, p.binding, p.request_digest, p.issued_at, p.expires_at, i.operation_id,
+       i.checkout_id, i.worktree_id, i.common_directory, i.worktree_path, i.generation, i.intended_marker,
+       r.operation_id AS result_id, r.project_id AS result_project, r.host_id AS result_host,
+       r.checkout_id AS result_checkout, r.worktree_id AS result_worktree, r.generation AS result_generation
 FROM checkout_link_proposals p LEFT JOIN checkout_link_intents i ON i.proposal_id = p.id
+LEFT JOIN checkout_link_results r ON r.operation_id = i.operation_id
 WHERE p.workspace_id = ? AND p.actor_id = ? AND p.idempotency_key = ?
 SQL, [$request->workspaceId->toString(), $request->actorId->toString(), $request->idempotencyKey]);
         if ($row === false) {
@@ -59,7 +70,24 @@ SQL, [$request->workspaceId->toString(), $request->actorId->toString(), $request
             $issuedAt,
             $expiresAt,
             $binding,
-            $row['operation_id'] !== null
+            $row['operation_id'] !== null && $row['result_id'] === null,
+            $row['operation_id'] === null ? null : new CheckoutLinkReservation(
+                CheckoutLinkOperationId::fromString($row['operation_id']),
+                CheckoutId::fromString($row['checkout_id']),
+                WorktreeId::fromString($row['worktree_id']),
+                $row['common_directory'],
+                $row['worktree_path'],
+                (int) $row['generation'],
+                $row['intended_marker']
+            ),
+            $row['result_id'] === null ? null : new CheckoutLinkResult(
+                CheckoutLinkOperationId::fromString($row['result_id']),
+                ProjectId::fromString($row['result_project']),
+                HostId::fromString($row['result_host']),
+                CheckoutId::fromString($row['result_checkout']),
+                WorktreeId::fromString($row['result_worktree']),
+                (int) $row['result_generation']
+            )
         );
     }
 
@@ -156,6 +184,21 @@ SQL, [$workspace]) >= self::MAX_OPEN_PROPOSALS
             'operation_id' => $request->operationId->toString(),
             'action'       => 'checkout_link_intent_admitted',
             'recorded_at'  => $now->format(self::TIMESTAMP)
+        ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function recordResult(CheckoutLinkResult $result): void
+    {
+        $this->connection->insert('checkout_link_results', [
+            'operation_id' => $result->operationId->toString(),
+            'project_id'   => $result->projectId->toString(),
+            'host_id'      => $result->hostId->toString(),
+            'checkout_id'  => $result->checkoutId->toString(),
+            'worktree_id'  => $result->worktreeId->toString(),
+            'generation'   => $result->generation
         ]);
     }
 

@@ -55,7 +55,7 @@ final readonly class LinkCheckoutHandler implements CommandHandler
         $request = $command->request;
         $retained = $this->checkoutLinkJournal->find($request) ?? throw new CheckoutLinkConflict();
         $retained->requireSameRequest($request);
-        if ($retained->pending) {
+        if ($retained->admitted()) {
             return;
         }
         $observed = $this->inspectCheckoutLink->observeRequest($request);
@@ -66,7 +66,7 @@ final readonly class LinkCheckoutHandler implements CommandHandler
             $this->checkoutLinkJournal->lockSubjects($request);
             $current = $this->checkoutLinkJournal->find($request) ?? throw new CheckoutLinkConflict();
             $current->requireSameRequest($request);
-            if ($current->pending) {
+            if ($current->admitted()) {
                 return;
             }
             $now = $this->clock->now();

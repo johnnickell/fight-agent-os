@@ -140,7 +140,7 @@ copies only the verified Git executable from the tooling build. The observer dec
 bytes on stdin with a cleared environment and without includes, hooks, helpers or repository execution. It
 makes no Git, Project or audit writes. This reader does not qualify a marker writer or accept a write grant.
 
-## Private first-link preparation and intent
+## Private first-link preparation, intent and finalization
 
 Public preview still writes nothing. The internal `PrepareCheckoutLink` handler retains a private proposal only
 when the observer reports qualified native write access. It binds the human and exact request to the original
@@ -151,14 +151,22 @@ The internal `LinkCheckout` handler compares the retained proposal with fresh ev
 transaction. Under the Workspace lock, it checks the expiry, Project and Host revisions and source claims again.
 One transaction records an operation, reserves the exact common directory and selected worktree paths on the Host,
 consumes the proposal, and records the required audit. Those reservations do not expire with the proposal.
-An identical admitted retry refers to the original pending operation; a different request under the same key
-conflicts. Pending is not linked: no link rows or success events are produced.
+An identical admitted retry refers to the original operation; a different request under the same key conflicts.
+Pending is not linked: no link rows or success events are produced.
 
-The [source-linked diagram](checkout-link/README.md) traces the two handler transactions. Both commands are
-internal. The installed observer supplies read-only evidence, so no runtime entry can prepare
-an actionable proposal, admit an intent, or write the marker. Native write admission, authenticated phase transport
-that holds the Host lock through finalization, native Linux qualification, finalization and designation remain
-separate prerequisites or unfinished work.
+The private `FinalizeCheckoutLink` command does not publish a marker. It needs a fresh, exact marker readback
+from an authenticated writer boundary holding the Host lock. A second database transaction checks the reserved
+operation, generation, paths, identities and current registration. It commits the Checkout, selected Worktree,
+original result and initial locator history together. Only then can it emit `CheckoutLinked` and `WorktreeLinked`.
+If finalization fails before commit, pending reservations remain. If the response is lost after commit, the internal
+`GetCheckoutLinkResult` query recovers the original typed result without another write, Git read or event. Any entry
+exposing that query must first enforce current, independent view admission.
+
+The [source-linked diagram](checkout-link/README.md) separates the implemented database transactions from the
+unqualified native boundary. The installed observer is read-only, and the installed writer boundary refuses
+finalization. There are no public prepare, confirm or status routes. Enabling them requires an approved native
+write grant limited to the same root, authenticated phase transport that holds the Host lock through transaction B,
+and supported native Linux qualification. Linked availability reads and designation are not yet implemented.
 
 ## Source facts, claims and recovery
 

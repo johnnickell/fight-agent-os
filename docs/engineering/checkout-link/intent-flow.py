@@ -18,10 +18,15 @@ with Diagram(
         prepare = Node('PrepareCheckoutLinkHandler', nodeid='prepare')
         link = Node('LinkCheckoutHandler', nodeid='link')
         inspect = Node('InspectCheckoutLink · injected CheckoutObserver\nInstalled observer cannot submit write evidence', nodeid='inspect')
+        finalize = Node('FinalizeCheckoutLinkHandler', nodeid='finalize')
+        status = Node('GetCheckoutLinkResultHandler · QueryBus', nodeid='status')
+        events = Node('CheckoutLinked · WorktreeLinked', nodeid='events')
+    writer = Node('CheckoutLinkWriterBoundary\nProduction refuses; tests inject readback under simulated exclusion', nodeid='writer')
     with Cluster('Persistence · shared PostgreSQL connection'):
         journal = Node('PostgresCheckoutLinkJournal', nodeid='journal')
         proposal = Node('Private proposal\nExact evidence; ten-minute expiry', nodeid='proposal')
         intent = Node('Pending intent · path and ID reservations · audit\nNo marker publication or linked result', nodeid='intent')
+        linked = Node('Linked Checkout + selected Worktree\nOriginal result + audit + first locator history', nodeid='linked')
     bus >> Edge(label='1. Prepare') >> prepare
     bus >> Edge(label='2. Confirm separately') >> link
     prepare >> Edge(label='1a. Observe before transaction') >> inspect
@@ -30,3 +35,8 @@ with Diagram(
     link >> Edge(label='2b. Fence, compare and admit') >> journal
     journal >> Edge(label='1c. Store proposal') >> proposal
     journal >> Edge(label='2c. Write together') >> intent
+    bus >> Edge(label='3. Finalize exact pending operation') >> finalize
+    finalize >> Edge(label='3a. Require admitted marker readback under Host lock') >> writer
+    finalize >> Edge(label='3b. Recheck fence; commit together') >> linked
+    finalize >> Edge(label='3c. Emit only after commit') >> events
+    status >> Edge(label='4. Read committed result without reopening Git') >> journal

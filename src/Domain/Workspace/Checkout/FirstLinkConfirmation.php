@@ -50,7 +50,25 @@ final readonly class FirstLinkConfirmation
             throw new InvalidArgumentException('Invalid first-link confirmation subject.');
         }
         $this->expiresAt = $issuedAt->add(new DateInterval('PT10M'));
-        $this->binding = self::binding($actorId, $project, $host, $evidence, $sourceMatch);
+        $this->binding = self::binding($actorId, $project, $host, $evidence->canonical(), $sourceMatch);
+    }
+
+    /**
+     * Encodes the exact currently supported first-link subject and relevant registered revisions
+     */
+    public static function binding(
+        UserId $actorId,
+        Project $project,
+        Host $host,
+        string $evidence,
+        CheckoutSourceMatch $sourceMatch
+    ): string {
+        return serialize([
+            'link_checkout', 1, $actorId->toString(), $project->workspaceId->toString(), $project->id->toString(),
+            $host->workspaceId->toString(), $host->id->toString(), $host->revision, $project->metadataRevision,
+            $project->sourceRevision, $project->lifecycleRevision, $sourceMatch->value, $evidence,
+            array_map(static fn(SourceDescriptor $source): string => $source->key(), $project->sources->all())
+        ]);
     }
 
     /**
@@ -68,7 +86,7 @@ final readonly class FirstLinkConfirmation
         DateTimeImmutable $now
     ): bool {
         return $now >= $this->issuedAt && $now < $this->expiresAt && $idempotencyKey === $this->idempotencyKey
-            && self::binding($actorId, $project, $host, $evidence, $sourceMatch) === $this->binding;
+            && self::binding($actorId, $project, $host, $evidence->canonical(), $sourceMatch) === $this->binding;
     }
 
     /**
@@ -90,23 +108,5 @@ final readonly class FirstLinkConfirmation
             && $project->metadataRevision === $this->project->metadataRevision
             && $project->sourceRevision === $this->project->sourceRevision
             && $project->lifecycleRevision === $this->project->lifecycleRevision;
-    }
-
-    /**
-     * Encodes the exact currently supported first-link subject and relevant registered revisions
-     */
-    private static function binding(
-        UserId $actorId,
-        Project $project,
-        Host $host,
-        CheckoutEvidence $evidence,
-        CheckoutSourceMatch $sourceMatch
-    ): string {
-        return serialize([
-            'link_checkout', 1, $actorId->toString(), $project->workspaceId->toString(), $project->id->toString(),
-            $host->workspaceId->toString(), $host->id->toString(), $host->revision, $project->metadataRevision,
-            $project->sourceRevision, $project->lifecycleRevision, $sourceMatch->value, $evidence->canonical(),
-            array_map(static fn(SourceDescriptor $source): string => $source->key(), $project->sources->all())
-        ]);
     }
 }

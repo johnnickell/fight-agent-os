@@ -10,6 +10,7 @@ use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
+use App\Domain\Workspace\Checkout\RetainedCheckoutLink;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Host\HostRepository;
@@ -171,6 +172,27 @@ final readonly class InspectCheckoutLink
     }
 
     /**
+     * Checks the admitted binding against exact readback and current registration under the fence
+     */
+    public function matchesReadback(RetainedCheckoutLink $retained, CheckoutEvidence $evidence): bool
+    {
+        $request = $retained->request;
+        $project = $this->projectRepository->getById($request->workspaceId, $request->projectId);
+        $host = $this->hostRepository->findInitial();
+        if ($project === null || $host === null) {
+            return false;
+        }
+
+        return $retained->matchesBinding(FirstLinkConfirmation::binding(
+            $request->actorId,
+            $project,
+            $host,
+            $evidence->firstLinkPredecessor(),
+            $this->matchSources($project, $evidence)
+        ));
+    }
+
+    /**
      * Loads scoped subjects before opening physical evidence and checks sources without disclosing other Projects
      *
      * @return CheckoutLinkPreview|array{
@@ -208,12 +230,9 @@ final readonly class InspectCheckoutLink
             return new CheckoutLinkPreview('observation_unavailable');
         }
 
-        return [
-            'project'     => $project,
-            'host'        => $host,
-            'evidence'    => $evidence,
-            'sourceMatch' => $this->matchSources($project, $evidence)
-        ];
+        $sourceMatch = $evidence->hasMarker ? CheckoutSourceMatch::NO_MATCH : $this->matchSources($project, $evidence);
+
+        return ['project' => $project, 'host' => $host, 'evidence' => $evidence, 'sourceMatch' => $sourceMatch];
     }
 
     /**
@@ -222,18 +241,15 @@ final readonly class InspectCheckoutLink
     private function matchSources(Project $project, CheckoutEvidence $evidence): CheckoutSourceMatch
     {
         $sourceMatch = CheckoutSourceMatch::NO_MATCH;
-        if (!$evidence->hasMarker) {
-            $selectedSources = array_map(
-                static fn(SourceDescriptor $source): string => $source->key(),
-                $project->sources->all()
-            );
-            foreach ($evidence->sources as $source) {
-                if (in_array($source->key(), $selectedSources, true)) {
-                    $sourceMatch = CheckoutSourceMatch::SELECTED_PROJECT;
-                } elseif ($this->projectRepository->hasActiveSource($project->workspaceId, $source)) {
-                    $sourceMatch = CheckoutSourceMatch::OTHER_PROJECT;
-                    break;
-                }
+        $selectedSources = array_map(
+            static fn(SourceDescriptor $source): string => $source->key(),
+            $project->sources->all()
+        );
+        foreach ($evidence->sources as $source) {
+            if (in_array($source->key(), $selectedSources, true)) {
+                $sourceMatch = CheckoutSourceMatch::SELECTED_PROJECT;
+            } elseif ($this->projectRepository->hasActiveSource($project->workspaceId, $source)) {
+                return CheckoutSourceMatch::OTHER_PROJECT;
             }
         }
 

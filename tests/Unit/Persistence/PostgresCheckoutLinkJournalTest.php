@@ -5,13 +5,17 @@ declare(strict_types=1);
 namespace Tests\Unit\Persistence;
 
 use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutLinkJournal;
+use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutLinks;
+use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
+use App\Domain\Workspace\Checkout\CheckoutLinkExecutorId;
 use App\Domain\Workspace\Checkout\CheckoutLinkMarker;
 use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Checkout\CheckoutLinkProposalId;
 use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
+use App\Domain\Workspace\Checkout\CheckoutLinkResult;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
 use App\Domain\Workspace\Host\Host;
@@ -21,6 +25,7 @@ use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\Worktree;
 use App\Domain\Workspace\Worktree\WorktreeId;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -109,7 +114,7 @@ final class PostgresCheckoutLinkJournalTest extends TestCase
             string $table,
             array $inserted
         ) use (&$row): int {
-            $row = $inserted + ['operation_id' => null];
+            $row = $inserted + ['operation_id' => null, 'result_id' => null];
 
             return 1;
         });
@@ -126,9 +131,88 @@ final class PostgresCheckoutLinkJournalTest extends TestCase
         self::assertEquals($this->confirmation->expiresAt, $retained->expiresAt);
         self::assertSame($this->request->toArray(), $retained->request->toArray());
         self::assertTrue($retained->accepts($this->confirmation, $this->request->issuedAt));
+        $request = $this->request;
+        $row = array_replace($row, [
+            'operation_id'     => $request->operationId->toString(),
+            'checkout_id'      => $request->checkoutId->toString(),
+            'worktree_id'      => $request->worktreeId->toString(),
+            'common_directory' => '/fixtures/git',
+            'worktree_path'    => '/fixtures/worktree',
+            'generation'       => '1',
+            'intended_marker'  => 'reserved bytes'
+        ]);
+        $pending = $journal->find($request);
+        self::assertTrue($pending?->pending);
+        self::assertSame('reserved bytes', $pending->reservation?->intendedMarker);
+        self::assertEquals($request->operationId, $pending->reservation->operationId);
+        $row = array_replace($row, [
+            'result_id'         => $request->operationId->toString(),
+            'result_project'    => $request->projectId->toString(),
+            'result_host'       => $request->hostId->toString(),
+            'result_checkout'   => $request->checkoutId->toString(),
+            'result_worktree'   => $request->worktreeId->toString(),
+            'result_generation' => '1'
+        ]);
+        $complete = $journal->find($request);
+        self::assertFalse($complete?->pending);
+        self::assertTrue($complete->admitted());
+        self::assertEquals($request->checkoutId, $complete->result?->checkoutId);
+        self::assertEquals($request->worktreeId, $complete->result?->worktreeId);
+        self::assertSame(1, $complete->result?->generation);
         $row['binding'] = base64_encode('different exact bytes');
         $this->expectException(LogicException::class);
         $journal->find($this->request);
+    }
+
+    /**
+     * Writes reserved identifiers and exact history without leaking marker data or remote configuration
+     */
+    public function testPersistExactFinalization(): void
+    {
+        $request = $this->request;
+        $checkout = new Checkout(
+            $request->checkoutId,
+            $request->workspaceId,
+            $request->projectId,
+            $request->hostId,
+            'root:fixtures',
+            '/git'
+        );
+        $worktree = new Worktree($request->worktreeId, $checkout->id, '/worktree', '/git/worktrees/worktree');
+        $result = new CheckoutLinkResult(
+            $request->operationId,
+            $request->projectId,
+            $request->hostId,
+            $checkout->id,
+            $worktree->id,
+            1
+        );
+        $executor = CheckoutLinkExecutorId::generate();
+        $inserted = [];
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::exactly(4))->method('insert')->willReturnCallback(static function (
+            string $table,
+            array $data
+        ) use (&$inserted): int {
+            $inserted[$table] = $data;
+
+            return 1;
+        });
+        $links = new PostgresCheckoutLinks($connection);
+        $links->addCheckout($checkout, $result->operationId, $result->generation);
+        $links->addWorktree($worktree, $result->operationId);
+        (new PostgresCheckoutLinkJournal($connection))->recordResult($result);
+        $links->recordCompletion($result, $request->actorId, $executor, $checkout, $worktree, $request->issuedAt);
+        self::assertSame($checkout->id->toString(), $inserted['worktrees']['checkout_id']);
+        self::assertSame($worktree->id->toString(), $inserted['checkout_link_results']['worktree_id']);
+        self::assertSame($checkout->commonDirectory, $inserted['checkout_link_completion_audit']['common_directory']);
+        self::assertSame($worktree->adminDirectory, $inserted['checkout_link_completion_audit']['admin_directory']);
+        self::assertSame($executor->toString(), $inserted['checkout_link_completion_audit']['executor_id']);
+        self::assertSame($request->actorId->toString(), $inserted['checkout_link_completion_audit']['actor_id']);
+        self::assertSame(
+            ['operation_id', 'project_id', 'host_id', 'checkout_id', 'worktree_id', 'generation'],
+            array_keys($inserted['checkout_link_results'])
+        );
     }
 
     /**

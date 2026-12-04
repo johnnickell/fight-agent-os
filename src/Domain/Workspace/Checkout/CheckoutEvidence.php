@@ -14,6 +14,8 @@ use App\Domain\Workspace\Project\SourceDescriptor;
  */
 final readonly class CheckoutEvidence
 {
+    private const int MARKER_FACT = 7;
+
     /** @var list<SourceDescriptor> */
     public array $sources;
     public string $worktree;
@@ -23,7 +25,8 @@ final readonly class CheckoutEvidence
     public string $canonicalWorktree;
     public string $canonicalCommonDirectory;
 
-    private string $canonical;
+    /** @var array<mixed> */
+    private array $facts;
 
     /**
      * Constructs CheckoutEvidence
@@ -40,7 +43,7 @@ final readonly class CheckoutEvidence
         string $rootPath,
         string $worktreePath,
         string $commonDirectory,
-        string $adminDirectory,
+        public string $adminDirectory,
         string $rootObservation,
         string $objectObservation,
         public bool $hasMarker,
@@ -91,11 +94,11 @@ final readonly class CheckoutEvidence
         sort($linkedPaths, SORT_STRING);
         sort($unavailablePaths, SORT_STRING);
         $this->sources = array_values($sources);
-        $this->canonical = serialize([
+        $this->facts = [
             $rootLocator, $rootPath, $worktreePath, $commonDirectory, $adminDirectory,
             $rootObservation, $objectObservation, $hasMarker, $linkedPaths, $unavailablePaths, $remoteFacts,
             array_keys($sources), $nativeWriteObservation
-        ]);
+        ];
         $this->canonicalWorktree = $worktreePath;
         $this->canonicalCommonDirectory = $commonDirectory;
         $this->worktree = substr($worktreePath, strlen($rootPath) + 1);
@@ -109,7 +112,18 @@ final readonly class CheckoutEvidence
      */
     public function canonical(): string
     {
-        return $this->canonical;
+        return serialize($this->facts);
+    }
+
+    /**
+     * Returns the original non-marker facts after the exact marker readback is checked separately
+     */
+    public function firstLinkPredecessor(): string
+    {
+        $facts = $this->facts;
+        $facts[self::MARKER_FACT] = false;
+
+        return serialize($facts);
     }
 
     /**

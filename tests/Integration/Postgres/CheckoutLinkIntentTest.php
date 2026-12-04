@@ -6,22 +6,29 @@ namespace Tests\Integration\Postgres;
 
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutLinkJournal;
+use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutLinks;
 use App\Adapter\Persistence\Workspace\Host\PostgresHostRepository;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
+use App\Application\Workspace\Checkout\CheckoutLinkCompletionAudit;
 use App\Application\Workspace\Checkout\CheckoutLinkIntentAudit;
+use App\Application\Workspace\Checkout\CheckoutLinkWriterBoundary;
 use App\Application\Workspace\Checkout\CheckoutObserver;
+use App\Application\Workspace\Checkout\CommandHandler\FinalizeCheckoutLinkHandler;
 use App\Application\Workspace\Checkout\CommandHandler\LinkCheckoutHandler;
 use App\Application\Workspace\Checkout\CommandHandler\PrepareCheckoutLinkHandler;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
+use App\Domain\Workspace\Checkout\CheckoutLinkExecutorId;
 use App\Domain\Workspace\Checkout\CheckoutLinkMarker;
 use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Checkout\CheckoutLinkProposalId;
 use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
+use App\Domain\Workspace\Checkout\Command\FinalizeCheckoutLink;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
 use App\Domain\Workspace\Checkout\Command\PrepareCheckoutLink;
+use App\Domain\Workspace\Checkout\Event\CheckoutLinked;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Project;
@@ -29,6 +36,7 @@ use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\Event\WorktreeLinked;
 use App\Domain\Workspace\Worktree\WorktreeId;
 use Closure;
 use DateTimeImmutable;
@@ -39,12 +47,14 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
 use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Domain\Messaging\Event\Event;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\AccessClock;
 
 /**
- * Exercises private preparation and database-first intent without a live writer or external entry
+ * Exercises database-first checkout linking with injected Host evidence, not a live writer or external entry
  */
 final class CheckoutLinkIntentTest extends TestCase
 {
@@ -211,6 +221,199 @@ final class CheckoutLinkIntentTest extends TestCase
         $this->refuses(fn() => $bus->execute(new PrepareCheckoutLink($this->request)));
         self::assertNull($journal->find($this->request));
         self::assertSame([], $this->connection->fetchAllAssociative('SELECT * FROM checkout_link_intents'));
+    }
+
+    /**
+     * Preserves pending reservations on refusal or B rollback and commits the exact link and audit once
+     */
+    public function testFinalizeRollbackAndLostAcknowledgement(): void
+    {
+        $request = $this->request;
+        $command = new FinalizeCheckoutLink($request);
+        $bus = $this->bus($this->connection);
+        $bus->execute(new PrepareCheckoutLink($request));
+        $bus->execute(new LinkCheckout($request));
+        $intent = $this->connection->fetchAssociative('SELECT * FROM checkout_link_intents');
+        self::assertIsArray($intent);
+        $journal = new PostgresCheckoutLinkJournal($this->connection);
+        $executor = CheckoutLinkExecutorId::generate();
+        $writer = $this->writer($intent['intended_marker'], $executor);
+        $events = $this->createMock(EventDispatcher::class);
+        $events->expects(self::never())->method('trigger');
+        $this->connection->executeStatement('UPDATE projects SET source_revision = source_revision + 1');
+        $this->refuses(fn() => $this->finalizer($this->connection, $writer, $events)->execute($command));
+        $this->connection->executeStatement('UPDATE projects SET source_revision = source_revision - 1');
+        $audit = $this->createMock(CheckoutLinkCompletionAudit::class);
+        $audit->expects(self::once())->method('recordCompletion')->willThrowException(new RuntimeException('audit'));
+        $broken = $this->finalizer($this->connection, $writer, $events, $audit);
+        try {
+            $broken->execute($command);
+            self::fail('Transaction B returned without its audit.');
+        } catch (RuntimeException $failure) {
+            self::assertSame('audit', $failure->getMessage());
+        }
+        foreach (['checkouts', 'worktrees', 'checkout_link_results', 'checkout_link_completion_audit'] as $table) {
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM '.$table));
+        }
+        self::assertTrue($journal->find($request)?->pending);
+        self::assertSame($intent, $this->connection->fetchAssociative('SELECT * FROM checkout_link_intents'));
+        $second = $this->connection();
+        try {
+            $replyLost = $this->createMock(EventDispatcher::class);
+            $replyLost->expects(self::once())->method('trigger')->willReturnCallback(function (Event $fact) use (
+                $second,
+                $request
+            ): void {
+                self::assertInstanceOf(CheckoutLinked::class, $fact);
+                self::assertFalse($this->connection->isTransactionActive());
+                self::assertNotNull((new PostgresCheckoutLinkJournal($second))->find($request)?->result);
+                throw new RuntimeException('response lost after commit');
+            });
+            try {
+                $this->finalizer($this->connection, $writer, $replyLost)->execute($command);
+                self::fail('Did not exercise post-commit failure.');
+            } catch (RuntimeException $failure) {
+                self::assertSame('response lost after commit', $failure->getMessage());
+            }
+            $unusedWriter = $this->createMock(CheckoutLinkWriterBoundary::class);
+            $unusedWriter->expects(self::never())->method('withReadback');
+            $this->finalizer($second, $unusedWriter, $events)->execute($command);
+            $original = (new PostgresCheckoutLinkJournal($second))->find($request);
+            self::assertFalse($original?->pending);
+            self::assertEquals($request->operationId, $original->result?->operationId);
+            self::assertEquals($request->checkoutId, $original->result?->checkoutId);
+            self::assertEquals($request->worktreeId, $original->result?->worktreeId);
+            self::assertSame(1, $original->result?->generation);
+        } finally {
+            $second->close();
+        }
+        $history = $this->connection->fetchAssociative('SELECT * FROM checkout_link_completion_audit');
+        self::assertIsArray($history);
+        self::assertSame($request->actorId->toString(), $history['actor_id']);
+        self::assertSame($executor->toString(), $history['executor_id']);
+        self::assertSame('/fixtures/project/.git', $history['common_directory']);
+        self::assertSame('/fixtures/project', $history['worktree_path']);
+        self::assertSame('/fixtures/project/.git', $history['admin_directory']);
+        self::assertSame(1, (int) $history['checkout_revision']);
+        self::assertSame(1, (int) $history['worktree_revision']);
+        self::assertArrayNotHasKey('intended_marker', $history);
+        $worktreeCheckout = $this->connection->fetchOne('SELECT checkout_id FROM worktrees');
+        $checkoutProject = $this->connection->fetchOne('SELECT project_id FROM checkouts');
+        self::assertSame($request->checkoutId->toString(), $worktreeCheckout);
+        self::assertSame($request->projectId->toString(), $checkoutProject);
+    }
+
+    /**
+     * Drives two overlapping exact-operation calls over separate connections without sleeps
+     */
+    public function testOnlyOneFinalizerWins(): void
+    {
+        $bus = $this->bus($this->connection);
+        $bus->execute(new PrepareCheckoutLink($this->request));
+        $bus->execute(new LinkCheckout($this->request));
+        $command = new FinalizeCheckoutLink($this->request);
+        $marker = $this->connection->fetchOne('SELECT intended_marker FROM checkout_link_intents');
+        self::assertIsString($marker);
+        $executor = CheckoutLinkExecutorId::generate();
+        $second = $this->connection();
+        try {
+            $winningFacts = [];
+            $winnerEvents = $this->createMock(EventDispatcher::class);
+            $winnerEvents->expects(self::exactly(2))->method('trigger')->willReturnCallback(
+                static function (Event $fact) use (&$winningFacts, $second): void {
+                    self::assertFalse($second->isTransactionActive());
+                    $winningFacts[] = $fact::class;
+                }
+            );
+            $firstEvents = $this->createMock(EventDispatcher::class);
+            $firstEvents->expects(self::never())->method('trigger');
+            $winner = $this->finalizer($second, $this->writer($marker, $executor), $winnerEvents);
+            $first = $this->finalizer($this->connection, $this->writer(
+                $marker,
+                $executor,
+                static fn() => $winner->execute($command)
+            ), $firstEvents);
+            $first->execute($command);
+            self::assertSame([CheckoutLinked::class, WorktreeLinked::class], $winningFacts);
+            foreach (['checkouts', 'worktrees', 'checkout_link_results', 'checkout_link_completion_audit'] as $table) {
+                self::assertSame(1, (int) $second->fetchOne('SELECT COUNT(*) FROM '.$table));
+            }
+        } finally {
+            $second->close();
+        }
+    }
+
+    /**
+     * Supplies trusted readback fixtures without any actual marker or native-lock operation
+     */
+    private function writer(
+        string $marker,
+        CheckoutLinkExecutorId $executorId,
+        ?Closure $beforeExclusion = null
+    ): CheckoutLinkWriterBoundary {
+        $writer = $this->createStub(CheckoutLinkWriterBoundary::class);
+        $writer->method('withReadback')->willReturnCallback(function (
+            CheckoutLinkRequest $request,
+            string $commonDirectory,
+            Closure $finalize
+        ) use (
+            $marker,
+            $executorId,
+            $beforeExclusion
+): void {
+            self::assertFalse($this->connection->isTransactionActive());
+            self::assertEquals($this->request, $request);
+            self::assertSame('/fixtures/project/.git', $commonDirectory);
+            $beforeExclusion?->__invoke();
+            $finalize($executorId, new CheckoutEvidence(
+                'root:fixtures',
+                '/fixtures',
+                '/fixtures/project',
+                '/fixtures/project/.git',
+                '/fixtures/project/.git',
+                $this->rootObservation,
+                'file-objects-v1',
+                true,
+                [],
+                [],
+                [],
+                nativeWriteObservation: $this->writeObservation
+            ), [$marker], []);
+        });
+
+        return $writer;
+    }
+
+    /**
+     * Composes the internal B handler on one guarded connection
+     */
+    private function finalizer(
+        Connection $connection,
+        CheckoutLinkWriterBoundary $writer,
+        EventDispatcher $events,
+        ?CheckoutLinkCompletionAudit $audit = null
+    ): RoutingCommandBus {
+        $observer = $this->createMock(CheckoutObserver::class);
+        $observer->expects(self::never())->method('observe');
+        $links = new PostgresCheckoutLinks($connection);
+        $router = new InMemoryCommandRouter();
+        $router->registerHandler(FinalizeCheckoutLink::class, new FinalizeCheckoutLinkHandler(
+            new PostgresCheckoutLinkJournal($connection),
+            $writer,
+            new InspectCheckoutLink(
+                new PostgresProjectRepository($connection),
+                new PostgresHostRepository($connection),
+                $observer
+            ),
+            $links,
+            $links,
+            $audit ?? $links,
+            new DbalTransactionalUnitOfWork($connection),
+            $events,
+            $this->clock
+        ));
+
+        return new RoutingCommandBus($router);
     }
 
     /**
