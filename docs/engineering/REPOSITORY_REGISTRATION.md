@@ -140,6 +140,25 @@ copies only the verified Git executable from the tooling build. The observer dec
 bytes on stdin with a cleared environment and without includes, hooks, helpers or repository execution. It
 makes no Git, Project or audit writes. This reader does not qualify a marker writer or accept a write grant.
 
+## Private first-link preparation and intent
+
+Public preview still writes nothing. The internal `PrepareCheckoutLink` handler retains a private proposal only
+when the observer reports qualified native write access. It binds the human and exact request to the original
+server-issued time, observed Git and root facts, and registered revisions. An unused proposal expires after ten
+minutes. Preparation neither reserves paths nor writes audit or Git state.
+
+The internal `LinkCheckout` handler compares the retained proposal with fresh evidence outside the database
+transaction. Under the Workspace lock, it checks the expiry, Project and Host revisions and source claims again.
+One transaction records an operation, reserves the exact common directory and selected worktree paths on the Host,
+consumes the proposal, and records the required audit. Those reservations do not expire with the proposal.
+An identical admitted retry refers to the original pending operation; a different request under the same key
+conflicts. Pending is not linked: no link rows or success events are produced.
+
+Both commands are internal. The installed observer supplies read-only evidence, so no runtime entry can prepare
+an actionable proposal, admit an intent, or write the marker. Native write admission, authenticated phase transport
+that holds the Host lock through finalization, native Linux qualification, finalization and designation remain
+separate prerequisites or unfinished work.
+
 ## Source facts, claims and recovery
 
 Missing/null primary and empty equivalents are valid. Equivalents require a primary; at most seven equivalents

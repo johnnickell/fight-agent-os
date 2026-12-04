@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Adapter\Persistence\Workspace\Checkout;
+
+use App\Application\Workspace\Checkout\CheckoutLinkIntentAudit;
+use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
+use App\Domain\Workspace\Checkout\CheckoutLinkJournal;
+use App\Domain\Workspace\Checkout\CheckoutLinkMarker;
+use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
+use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
+use App\Domain\Workspace\Checkout\RetainedCheckoutLink;
+use DateTimeImmutable;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use LogicException;
+
+/**
+ * Class PostgresCheckoutLinkJournal
+ *
+ * Stores exact retained checkout-link state on the owning PostgreSQL connection
+ */
+final readonly class PostgresCheckoutLinkJournal implements CheckoutLinkJournal, CheckoutLinkIntentAudit
+{
+    private const string TIMESTAMP = 'Y-m-d H:i:s.uP';
+    private const int MAX_OPEN_PROPOSALS = 32;
+
+    /**
+     * Constructs PostgresCheckoutLinkJournal
+     */
+    public function __construct(private Connection $connection)
+    {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function find(CheckoutLinkRequest $request): ?RetainedCheckoutLink
+    {
+        $row = $this->connection->fetchAssociative(<<<'SQL'
+SELECT p.request, p.binding, p.request_digest, p.issued_at, p.expires_at, i.operation_id
+FROM checkout_link_proposals p LEFT JOIN checkout_link_intents i ON i.proposal_id = p.id
+WHERE p.workspace_id = ? AND p.actor_id = ? AND p.idempotency_key = ?
+SQL, [$request->workspaceId->toString(), $request->actorId->toString(), $request->idempotencyKey]);
+        if ($row === false) {
+            return null;
+        }
+        $issuedAt = new DateTimeImmutable($row['issued_at']);
+        $expiresAt = new DateTimeImmutable($row['expires_at']);
+        $binding = base64_decode($row['binding'], true);
+        if ($binding === false || $row['request_digest'] !== self::digest($row['request'], $binding, $expiresAt)) {
+            throw new LogicException('Invalid retained checkout proposal.');
+        }
+
+        return new RetainedCheckoutLink(
+            CheckoutLinkRequest::fromArray(json_decode($row['request'], true, 16, JSON_THROW_ON_ERROR)),
+            $issuedAt,
+            $expiresAt,
+            $binding,
+            $row['operation_id'] !== null
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function lockSubjects(CheckoutLinkRequest $request): void
+    {
+        if (!$this->connection->isTransactionActive()) {
+            throw new LogicException('Checkout admission requires a transaction.');
+        }
+        $workspace = $request->workspaceId->toString();
+        // FOR UPDATE also excludes new Project registrations via their Workspace foreign key.
+        if (
+            $this->connection->fetchOne('SELECT id FROM workspaces WHERE id = ? FOR UPDATE', [$workspace]) === false
+            || $this->connection->fetchOne('SELECT id FROM hosts WHERE workspace_id = ? AND id = ? FOR UPDATE', [
+                $workspace, $request->hostId->toString()
+            ]) === false
+            || $this->connection->fetchOne('SELECT id FROM projects WHERE workspace_id = ? AND id = ? FOR UPDATE', [
+                $workspace, $request->projectId->toString()
+            ]) === false
+        ) {
+            throw new CheckoutLinkConflict();
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function addProposal(
+        CheckoutLinkRequest $request,
+        FirstLinkConfirmation $confirmation,
+        DateTimeImmutable $now
+    ): void {
+        $workspace = $request->workspaceId->toString();
+        $this->connection->executeStatement(<<<'SQL'
+DELETE FROM checkout_link_proposals p
+WHERE p.workspace_id = ? AND p.expires_at <= ?
+AND NOT EXISTS (SELECT 1 FROM checkout_link_intents i WHERE i.proposal_id = p.id)
+SQL, [$workspace, $now->format(self::TIMESTAMP)]);
+        if (
+            (int) $this->connection->fetchOne(<<<'SQL'
+SELECT COUNT(*) FROM checkout_link_proposals p WHERE p.workspace_id = ?
+AND NOT EXISTS (SELECT 1 FROM checkout_link_intents i WHERE i.proposal_id = p.id)
+SQL, [$workspace]) >= self::MAX_OPEN_PROPOSALS
+        ) {
+            throw new CheckoutLinkConflict();
+        }
+        $canonicalRequest = json_encode($request->toArray(), JSON_THROW_ON_ERROR);
+        $this->insert('checkout_link_proposals', [
+            'id'              => $request->proposalId->toString(),
+            'workspace_id'    => $workspace,
+            'project_id'      => $request->projectId->toString(),
+            'host_id'         => $request->hostId->toString(),
+            'actor_id'        => $request->actorId->toString(),
+            'idempotency_key' => $request->idempotencyKey,
+            'request'         => $canonicalRequest,
+            'binding'         => base64_encode($confirmation->canonical()),
+            'request_digest'  => self::digest($canonicalRequest, $confirmation->canonical(), $confirmation->expiresAt),
+            'issued_at'       => $confirmation->issuedAt->format(self::TIMESTAMP),
+            'expires_at'      => $confirmation->expiresAt->format(self::TIMESTAMP)
+        ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function addIntent(
+        CheckoutLinkRequest $request,
+        CheckoutEvidence $evidence,
+        CheckoutLinkMarker $marker,
+        DateTimeImmutable $now
+    ): void {
+        $this->insert('checkout_link_intents', [
+            'operation_id'     => $request->operationId->toString(),
+            'proposal_id'      => $request->proposalId->toString(),
+            'host_id'          => $request->hostId->toString(),
+            'checkout_id'      => $request->checkoutId->toString(),
+            'worktree_id'      => $request->worktreeId->toString(),
+            'common_directory' => $evidence->canonicalCommonDirectory,
+            'worktree_path'    => $evidence->canonicalWorktree,
+            'generation'       => 1,
+            'intended_marker'  => $marker->value(),
+            'admitted_at'      => $now->format(self::TIMESTAMP)
+        ]);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function recordIntentAudit(CheckoutLinkRequest $request, DateTimeImmutable $now): void
+    {
+        $this->connection->insert('checkout_link_intent_audit', [
+            'operation_id' => $request->operationId->toString(),
+            'action'       => 'checkout_link_intent_admitted',
+            'recorded_at'  => $now->format(self::TIMESTAMP)
+        ]);
+    }
+
+    /**
+     * Computes the immutable request digest while keeping exact binding bytes for equality checks
+     */
+    private static function digest(string $request, string $binding, DateTimeImmutable $expiry): string
+    {
+        return hash('sha256', serialize(['human', 'link_checkout', 1, $request, $binding, $expiry->format('U.u')]));
+    }
+
+    /**
+     * Maps only known checkout claim collisions to safe conflict
+     *
+     * @param string                    $table
+     * @param array<string, int|string> $row
+     */
+    private function insert(string $table, array $row): void
+    {
+        try {
+            $this->connection->insert($table, $row);
+        } catch (UniqueConstraintViolationException $failure) {
+            foreach (
+                [
+                'pk_checkout_link_proposal', 'uq_checkout_link_human_key', 'pk_checkout_link_intent',
+                'uq_checkout_link_confirmation_consumption', 'uq_checkout_link_checkout_id',
+                'uq_checkout_link_worktree_id', 'uq_checkout_link_common_directory', 'uq_checkout_link_worktree_path'
+                ] as $constraint
+            ) {
+                if (str_contains($failure->getMessage(), 'unique constraint "'.$constraint.'"')) {
+                    throw new CheckoutLinkConflict();
+                }
+            }
+            throw $failure;
+        }
+    }
+}

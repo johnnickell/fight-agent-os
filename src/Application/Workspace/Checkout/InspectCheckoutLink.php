@@ -7,6 +7,7 @@ namespace App\Application\Workspace\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
+use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
 use App\Domain\Workspace\Host\Host;
@@ -138,6 +139,38 @@ final readonly class InspectCheckoutLink
     }
 
     /**
+     * Checks the command subject using the original issuance time, outside any transaction
+     */
+    public function observeRequest(CheckoutLinkRequest $request): ?FirstLinkConfirmation
+    {
+        return $this->prepareBinding(
+            $request->workspaceId,
+            $request->projectId,
+            $request->hostId,
+            $request->rootLocator,
+            $request->relativePath,
+            $request->actorId,
+            $request->operationId,
+            $request->checkoutId,
+            $request->worktreeId,
+            $request->idempotencyKey,
+            $request->issuedAt
+        );
+    }
+
+    /**
+     * Checks registered revisions and source claims under the Workspace fence without opening Git
+     */
+    public function matchesRegistration(CheckoutLinkRequest $request, FirstLinkConfirmation $observation): bool
+    {
+        $project = $this->projectRepository->getById($request->workspaceId, $request->projectId);
+        $host = $this->hostRepository->findInitial();
+
+        return $project !== null && $host !== null && $observation->matchesRegistration($project, $host)
+            && $this->matchSources($project, $observation->evidence) !== CheckoutSourceMatch::OTHER_PROJECT;
+    }
+
+    /**
      * Loads scoped subjects before opening physical evidence and checks sources without disclosing other Projects
      *
      * @return CheckoutLinkPreview|array{
@@ -174,6 +207,20 @@ final readonly class InspectCheckoutLink
         if ($evidence === null || $evidence->rootLocator !== $rootLocator || $evidence->worktree !== $relativePath) {
             return new CheckoutLinkPreview('observation_unavailable');
         }
+
+        return [
+            'project'     => $project,
+            'host'        => $host,
+            'evidence'    => $evidence,
+            'sourceMatch' => $this->matchSources($project, $evidence)
+        ];
+    }
+
+    /**
+     * Checks current source claims without exposing the other claimant
+     */
+    private function matchSources(Project $project, CheckoutEvidence $evidence): CheckoutSourceMatch
+    {
         $sourceMatch = CheckoutSourceMatch::NO_MATCH;
         if (!$evidence->hasMarker) {
             $selectedSources = array_map(
@@ -183,13 +230,13 @@ final readonly class InspectCheckoutLink
             foreach ($evidence->sources as $source) {
                 if (in_array($source->key(), $selectedSources, true)) {
                     $sourceMatch = CheckoutSourceMatch::SELECTED_PROJECT;
-                } elseif ($this->projectRepository->hasActiveSource($workspaceId, $source)) {
+                } elseif ($this->projectRepository->hasActiveSource($project->workspaceId, $source)) {
                     $sourceMatch = CheckoutSourceMatch::OTHER_PROJECT;
                     break;
                 }
             }
         }
 
-        return ['project' => $project, 'host' => $host, 'evidence' => $evidence, 'sourceMatch' => $sourceMatch];
+        return $sourceMatch;
     }
 }

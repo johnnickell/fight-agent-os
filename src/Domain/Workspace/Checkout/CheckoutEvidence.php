@@ -20,6 +20,8 @@ final readonly class CheckoutEvidence
     public string $commonDirectory;
     public int $availableLinkedWorktrees;
     public int $unavailableLinkedWorktrees;
+    public string $canonicalWorktree;
+    public string $canonicalCommonDirectory;
 
     private string $canonical;
 
@@ -45,13 +47,16 @@ final readonly class CheckoutEvidence
         array $linkedPaths,
         array $unavailablePaths,
         array $remotes,
-        public ?string $headKind = null
+        public ?string $headKind = null,
+        public ?string $nativeWriteObservation = null
     ) {
         if (
             !preg_match('/\Aroot:[a-z][a-z0-9-]{0,31}\z/', $rootLocator) || !self::canonicalPath($rootPath)
             || $rootObservation === '' || strlen($rootObservation) > 4096
             || $objectObservation === '' || strlen($objectObservation) > 16384
             || count($linkedPaths) + count($unavailablePaths) > 32 || count($remotes) > 32
+            || ($nativeWriteObservation !== null && ($nativeWriteObservation === ''
+                || strlen($nativeWriteObservation) > 4096))
         ) {
             throw new ProjectInputRejected();
         }
@@ -89,8 +94,10 @@ final readonly class CheckoutEvidence
         $this->canonical = serialize([
             $rootLocator, $rootPath, $worktreePath, $commonDirectory, $adminDirectory,
             $rootObservation, $objectObservation, $hasMarker, $linkedPaths, $unavailablePaths, $remoteFacts,
-            array_keys($sources)
+            array_keys($sources), $nativeWriteObservation
         ]);
+        $this->canonicalWorktree = $worktreePath;
+        $this->canonicalCommonDirectory = $commonDirectory;
         $this->worktree = substr($worktreePath, strlen($rootPath) + 1);
         $this->commonDirectory = substr($commonDirectory, strlen($rootPath) + 1);
         $this->availableLinkedWorktrees = count($linkedPaths);

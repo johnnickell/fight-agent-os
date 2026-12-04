@@ -36,11 +36,11 @@ final readonly class FirstLinkConfirmation
         public WorktreeId $worktreeId,
         private string $idempotencyKey,
         UserId $actorId,
-        Project $project,
-        Host $host,
-        CheckoutEvidence $evidence,
+        private Project $project,
+        private Host $host,
+        public CheckoutEvidence $evidence,
         CheckoutSourceMatch $sourceMatch,
-        private DateTimeImmutable $issuedAt
+        public DateTimeImmutable $issuedAt
     ) {
         if (
             !$host->workspaceId->equals($project->workspaceId) || $evidence->hasMarker
@@ -56,8 +56,7 @@ final readonly class FirstLinkConfirmation
     /**
      * Checks the freshly admitted human, scope, revisions and observations without renewing the expiry
      *
-     * This is necessary but not sufficient for intent: a future transaction must also check and reserve current
-     * claims and consume the retained proposal under the Workspace fence. No physical permission is checked here.
+     * This comparison does not consume a proposal, reserve paths or grant physical permission.
      */
     public function matches(
         UserId $actorId,
@@ -70,6 +69,27 @@ final readonly class FirstLinkConfirmation
     ): bool {
         return $now >= $this->issuedAt && $now < $this->expiresAt && $idempotencyKey === $this->idempotencyKey
             && self::binding($actorId, $project, $host, $evidence, $sourceMatch) === $this->binding;
+    }
+
+    /**
+     * Returns exact private binding bytes for durable comparison, not transport or audit
+     */
+    public function canonical(): string
+    {
+        return $this->binding;
+    }
+
+    /**
+     * Checks whether the observed registration revisions still authorize the same business decision
+     */
+    public function matchesRegistration(Project $project, Host $host): bool
+    {
+        return $host->id->equals($this->host->id) && $host->workspaceId->equals($this->host->workspaceId)
+            && $host->revision === $this->host->revision && $project->id->equals($this->project->id)
+            && $project->workspaceId->equals($this->project->workspaceId)
+            && $project->metadataRevision === $this->project->metadataRevision
+            && $project->sourceRevision === $this->project->sourceRevision
+            && $project->lifecycleRevision === $this->project->lifecycleRevision;
     }
 
     /**

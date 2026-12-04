@@ -171,8 +171,8 @@ final class ManagedPolicyTest extends TestCase
             'EXPORT_LOGS'                   => 'CREATE',
             'PREVIEW_PROJECT_CHECKOUTS'     => 'CREATE',
             'READ_INSTALLATION_INFORMATION' => 'CREATE',
-            'READ_LOGS'                      => 'CREATE',
-            'RESTORE_LOG_ARCHIVES'           => 'CREATE'
+            'READ_LOGS'                     => 'CREATE',
+            'RESTORE_LOG_ARCHIVES'          => 'CREATE'
         ], array_filter($actions, static fn(string $action): bool => $action !== 'UNCHANGED'));
         self::assertSame(['RECONCILE', 'UNCHANGED'], array_column($preview['plan']['roles'], 'action'));
         foreach (array_keys(array_filter($actions, static fn(string $action): bool => $action === 'CREATE')) as $name) {

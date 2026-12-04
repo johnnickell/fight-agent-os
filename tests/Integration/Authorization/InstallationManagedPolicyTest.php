@@ -33,7 +33,8 @@ final class InstallationManagedPolicyTest extends TestCase
             'READ_PERMISSIONS', 'MANAGE_ROLE_PERMISSIONS', 'READ_SWAGGER'
         ];
         $baseReferences = [
-            ...$expected, 'READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS', 'READ_INSTALLATION_INFORMATION'
+            ...$expected, 'READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS',
+            'READ_INSTALLATION_INFORMATION'
         ];
         $references = [...$baseReferences, 'PREVIEW_PROJECT_CHECKOUTS'];
         $catalog = [
