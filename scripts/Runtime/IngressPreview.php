@@ -144,6 +144,10 @@ final class IngressPreview
             'pids_limit'   => 64,
             'labels'       => ['io.fight.checkout' => $checkout]
         ];
+        $relayCommand = <<<'SH'
+            rm -f /run/fight-preview/backend.sock
+            exec nginx -c /etc/fight-preview/relay.conf -g 'daemon off;'
+            SH;
         Native::writePrivate($overlay, Native::json([
             'services' => [
                 'fight-https-preview' => $common + [
@@ -164,10 +168,7 @@ final class IngressPreview
                 ],
                 'fight-preview-relay' => $common + [
                     'entrypoint' => ['sh', '-ec'],
-                    'command'    => [
-                        'rm -f /run/fight-preview/backend.sock; '
-                        .'exec nginx -c /etc/fight-preview/relay.conf -g "daemon off;"'
-                    ],
+                    'command'    => [$relayCommand],
                     'networks'   => [$network],
                     // The only external DNS target is this relay's loopback, with no listener on port 53.
                     'dns'        => ['127.0.0.1'],
