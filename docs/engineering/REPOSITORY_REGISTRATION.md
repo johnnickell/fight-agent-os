@@ -154,7 +154,8 @@ consumes the proposal, and records the required audit. Those reservations do not
 An identical admitted retry refers to the original pending operation; a different request under the same key
 conflicts. Pending is not linked: no link rows or success events are produced.
 
-Both commands are internal. The installed observer supplies read-only evidence, so no runtime entry can prepare
+The [source-linked diagram](checkout-link/README.md) traces the two handler transactions. Both commands are
+internal. The installed observer supplies read-only evidence, so no runtime entry can prepare
 an actionable proposal, admit an intent, or write the marker. Native write admission, authenticated phase transport
 that holds the Host lock through finalization, native Linux qualification, finalization and designation remain
 separate prerequisites or unfinished work.
