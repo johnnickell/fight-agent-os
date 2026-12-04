@@ -629,8 +629,8 @@
 | [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
-| [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
-| [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
+| [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | done | [TICKET-00150](../tickets/00150-TICKET.md) |
+| [TASK-00628](00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00629](00629-TASK.md) | Restore native PHP provisioning for the hosted Build | done | — |
 | [TASK-00630](00630-TASK.md) | Recognize masked cleanup routes and retire TASK-00622's retained worktree | done | — |
 | [TASK-00631](00631-TASK.md) | Make account administration tables clear and stable | done | — |

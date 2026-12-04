@@ -1,5 +1,5 @@
 // Qualify the installed public runtime's actual teardown/context contract.
-// Native route continuity is checked by native-lifecycle.py, not inferred here.
+// This SDK check does not qualify interactive TUI route continuity.
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';

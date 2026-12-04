@@ -36,7 +36,7 @@ Install only what the selected path needs. Nothing here installs tools or change
 | Native workspace | Herdr interactive pane/CLI context and Node `process.execve`; see [workspace capabilities](WORKSPACE.md#native-pi-in-herdr) |
 | Application checks/logs | Docker Compose and the target's prepared stack; logs inspect existing verified sources, never provision them |
 | Compact shell output | Optional RTK on PATH with a working `rtk rewrite` command |
-| Sync process stages | 64-bit PHP 8.2+ CLI with `pcntl` and `posix`, and native Pi on PATH; Python 3 is still used by native process-birth custody |
+| Sync process stages | 64-bit PHP 8.2+ CLI with `pcntl` and `posix`, and native Pi on PATH. macOS process-birth custody also requires PHP FFI available to the CLI and the native `libproc` and `libSystem` libraries. |
 
 ## RTK and graph navigation
 
@@ -182,13 +182,13 @@ This does not need `./bin/runtime setup`, `./bin/up`, an application image, or a
 The check mounts the Harness and its dependencies read-only in a temporary network-none container. Its
 private scratch holds test fixtures, Git state, npm cache, and a disposable package archive. The packaged
 process monitor uses the PHP CLI described above. Linux session-file custody also needs FFI and libc `statx`.
-Git and Python are still needed for custody and native process probes. The Docker check and dependency commands share
-one container name per checkout, so a concurrent command in that checkout is rejected until the container
+Custody still uses Git. The Docker check and dependency commands share one container name per checkout,
+so a concurrent command in that checkout is rejected until the container
 is removed. Other checkouts can run independently. Dependency setup reuses valid installations; finish
 one-off tooling and stop this checkout's web service before replacing stale dependencies. The existing
 `./bin/runtime setup` also prepares these dependencies if you already use the application runtime.
 
-The separate GitHub Harness qualification job uses Node 24, npm, Git, PHP CLI with FFI, Python 3 and tar
+The separate GitHub Harness qualification job uses Node 24, npm, Git, PHP CLI with FFI and tar
 on the runner, with no Docker commands. For the same direct invocation, use a checkout prepared for the OS where checks execute.
 Do not share host-installed `node_modules` with a Docker run; the native optional modules differ by platform.
 
@@ -220,8 +220,8 @@ The supplier owns canonical `var/local-ingress/hosts.json`; installed package co
 never carry a duplicate registry. `fight-local plan --project-root /absolute/app
 --namespace local.example.com --primary` previews enrollment; `fight-local apply`
 requires the printed plan path. Repository `bin/up --worktree PATH --task TASK-NNNNN`
-maintains bindings only for already enrolled projects. Python 3 is required, as for
-repository local tooling. Trust and scoped OS DNS enrollment remain explicit.
+maintains bindings only for already enrolled projects. `fight-local` uses the package's Node runtime
+and calls the supplier's own `bin/local-domain`. Trust and scoped OS DNS enrollment remain explicit.
 
 Future local browser Project creation should call this same supplier registration
 operation. Hosted Project creation may offer a reviewed local command; it cannot
