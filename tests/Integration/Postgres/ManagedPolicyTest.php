@@ -35,6 +35,7 @@ use Fight\AccessControl\Domain\AccessControl\Feature\FeatureName;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Event\ManagedPolicyReconciled;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedRoleDefinition;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
@@ -113,7 +114,7 @@ final class ManagedPolicyTest extends TestCase
         $this->connection->commit();
         self::assertSame([], $this->observedEvents());
         self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM permissions'));
-        self::assertSame(array_fill(0, 29, 'CREATE'), array_column($preview['plan']['permissions'], 'action'));
+        self::assertSame(array_fill(0, 30, 'CREATE'), array_column($preview['plan']['permissions'], 'action'));
         self::assertSame(['CREATE', 'CREATE'], array_column($preview['plan']['roles'], 'action'));
         $this->runConsole($console, 'apply');
         self::assertCount(1, $this->events);
@@ -121,7 +122,7 @@ final class ManagedPolicyTest extends TestCase
         $this->assertExactPolicy();
         $state = $this->snapshot();
         $preview = $this->runConsole($console, 'preview');
-        self::assertSame(array_fill(0, 29, 'UNCHANGED'), array_column($preview['plan']['permissions'], 'action'));
+        self::assertSame(array_fill(0, 30, 'UNCHANGED'), array_column($preview['plan']['permissions'], 'action'));
         self::assertSame(['UNCHANGED', 'UNCHANGED'], array_column($preview['plan']['roles'], 'action'));
         $this->runConsole($console, 'apply');
         self::assertSame($state, $this->snapshot());
@@ -130,22 +131,21 @@ final class ManagedPolicyTest extends TestCase
     }
 
     /**
-     * Adds log authority only through explicit reconciliation while preserving prior identities and assignments
+     * Adds log and preview authority only through explicit reconciliation without changing prior assignments
      */
-    public function testLogCatalogUpgrade(): void
+    public function testProtectedCatalogUpgrade(): void
     {
-        $root = dirname(__DIR__, 3);
-        $permissions = json_decode(
-            (string) file_get_contents($root.'/database/seeds/permissions.json'),
-            true,
-            flags: JSON_THROW_ON_ERROR
-        );
-        $roles = json_decode(
-            (string) file_get_contents($root.'/database/seeds/roles.json'),
-            true,
-            flags: JSON_THROW_ON_ERROR
-        );
-        $previous = InstallationManagedPolicy::create(array_slice($permissions, 0, 25), $roles);
+        $current = new JsonManagedPolicy()->load();
+        $permissions = array_slice($current->getPermissions(), 0, 25);
+        [$userRole, $superAdmin] = $current->getRoles();
+        $previous = new ManagedPolicy($permissions, [
+            $userRole,
+            new ManagedRoleDefinition(
+                $superAdmin->getId(),
+                $superAdmin->getName(),
+                array_map(static fn($permission): PermissionId => $permission->getId(), $permissions)
+            )
+        ], array_slice($current->getReferencedPermissionIds(), 0, 25));
         self::assertSame(
             '6ca2bfcf0eb36dd5f089153df489a1e4af480802f34010ba78fa4a0a1369681d',
             hash('sha256', json_encode($previous->toArray(), JSON_THROW_ON_ERROR))
@@ -167,10 +167,11 @@ final class ManagedPolicyTest extends TestCase
         self::assertSame($before, $this->snapshot());
         $actions = array_column($preview['plan']['permissions'], 'action', 'name');
         self::assertSame([
-            'DOWNLOAD_LOG_ARCHIVES' => 'CREATE',
-            'EXPORT_LOGS'           => 'CREATE',
-            'READ_LOGS'             => 'CREATE',
-            'RESTORE_LOG_ARCHIVES'  => 'CREATE'
+            'DOWNLOAD_LOG_ARCHIVES'     => 'CREATE',
+            'EXPORT_LOGS'               => 'CREATE',
+            'PREVIEW_PROJECT_CHECKOUTS' => 'CREATE',
+            'READ_LOGS'                 => 'CREATE',
+            'RESTORE_LOG_ARCHIVES'      => 'CREATE'
         ], array_filter($actions, static fn(string $action): bool => $action !== 'UNCHANGED'));
         self::assertSame(['RECONCILE', 'UNCHANGED'], array_column($preview['plan']['roles'], 'action'));
         foreach (array_keys(array_filter($actions, static fn(string $action): bool => $action === 'CREATE')) as $name) {
@@ -222,7 +223,7 @@ final class ManagedPolicyTest extends TestCase
         $console = $this->console(InstallationManagedPolicy::create($permissions, $roles));
         $this->runConsole($console, 'apply');
         $super = $this->roles->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
-        self::assertCount(30, $super->getPermissionIds());
+        self::assertCount(31, $super->getPermissionIds());
         self::assertTrue($super->hasPermission($future));
         self::assertCount(3, $this->roles->getById(RoleId::fromString(
             InstallationManagedPolicy::USER_ROLE_ID
@@ -677,7 +678,7 @@ final class ManagedPolicyTest extends TestCase
     private function assertExactPolicy(): void
     {
         $policy = (new JsonManagedPolicy())->load();
-        self::assertCount(29, $this->permissions->getManaged());
+        self::assertCount(30, $this->permissions->getManaged());
         self::assertCount(2, $this->roles->getManaged());
         foreach ($policy->getPermissions() as $definition) {
             $actual = $this->permissions->getById($definition->getId());

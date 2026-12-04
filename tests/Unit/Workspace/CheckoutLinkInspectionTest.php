@@ -6,11 +6,13 @@ namespace Tests\Unit\Workspace;
 
 use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
+use App\Application\Workspace\Checkout\QueryHandler\PreviewCheckoutLinkHandler;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
+use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Host\HostRepository;
@@ -20,12 +22,14 @@ use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\ProjectSources;
+use App\Domain\Workspace\Project\Query\GetProjectById;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\WorktreeId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -81,7 +85,15 @@ final class CheckoutLinkInspectionTest extends TestCase
         $observer->expects(self::once())->method('observe')->with($this->host->id, self::ROOT, self::PATH)
             ->willReturn(self::evidence([self::REMOTE]));
         $reader = new InspectCheckoutLink($this->projectRepository(), $this->hostRepository(), $observer);
-        $view = $reader->preview($this->host->workspaceId, $this->project->id, $this->host->id, self::ROOT, self::PATH);
+        $query = new PreviewCheckoutLink(
+            $this->host->workspaceId,
+            $this->project->id,
+            $this->host->id,
+            self::ROOT,
+            self::PATH
+        );
+        self::assertEquals($query, PreviewCheckoutLink::fromArray($query->toArray()));
+        $view = new PreviewCheckoutLinkHandler($reader)->handle(QueryMessage::create($query));
 
         self::assertSame([
             'reason'                     => 'selected_project_source_match',
@@ -92,6 +104,21 @@ final class CheckoutLinkInspectionTest extends TestCase
             'unavailableLinkedWorktrees' => 1,
             'headKind'                   => 'branch'
         ], get_object_vars($view));
+    }
+
+    /**
+     * Refuses an unrelated message without observing the filesystem
+     */
+    public function testPreviewHandlerRefusesUnrelatedQuery(): void
+    {
+        $observer = $this->createMock(CheckoutObserver::class);
+        $observer->expects(self::never())->method('observe');
+        $reader = new InspectCheckoutLink($this->projectRepository(), $this->hostRepository(), $observer);
+        self::assertSame(PreviewCheckoutLink::class, PreviewCheckoutLinkHandler::queryRegistration());
+        $this->expectException(InvalidArgumentException::class);
+        new PreviewCheckoutLinkHandler($reader)->handle(QueryMessage::create(
+            new GetProjectById($this->host->workspaceId, $this->project->id)
+        ));
     }
 
     /**

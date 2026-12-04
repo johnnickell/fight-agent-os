@@ -6,6 +6,7 @@ namespace Tests\Unit\Http;
 
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
+use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectConflictsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\RegisterProjectAction;
 use App\Adapter\Http\Action\Api\V1\References\GenerateExceptionalReferenceAction;
@@ -14,15 +15,19 @@ use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
 use App\Adapter\Http\Responder\Api\V1\Projects\GetProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\ListProjectsResponder;
+use App\Adapter\Http\Responder\Api\V1\Projects\PreviewCheckoutLinkResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewProjectConflictsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\RegisterProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\References\GenerateExceptionalReferenceResponder;
 use App\Adapter\Reference\ExceptionalReferences;
+use App\Application\Workspace\Checkout\CheckoutLinkPreview;
 use App\Application\Workspace\Project\View\ProjectConflicts;
 use App\Application\Workspace\Project\View\ProjectPage;
 use App\Application\Workspace\Project\View\ProjectView;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
+use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Command\RegisterProject;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
@@ -301,6 +306,43 @@ final class ProjectActionsTest extends TestCase
         ]);
 
         self::assertSame(['conflicts' => ['source']], $this->data($action->handle($request)));
+    }
+
+    /**
+     * Inspects exactly the approved root when no relative path is submitted
+     */
+    public function testCheckoutPreviewMapsSafeRequestAndEnvelope(): void
+    {
+        $host = HostId::generate();
+        $queries = $this->queries(function (Query $query) use ($host): CheckoutLinkPreview {
+            self::assertInstanceOf(PreviewCheckoutLink::class, $query);
+            self::assertSame([
+                'workspace_id'  => $this->workspace->toString(),
+                'project_id'    => $this->project->toString(),
+                'host_id'       => $host->toString(),
+                'root_locator'  => 'root:fixtures',
+                'relative_path' => ''
+            ], $query->toArray());
+
+            return new CheckoutLinkPreview('no_approved_source_match', 'root:fixtures', '', '.git', 1, 2, 'branch');
+        });
+        $action = new PreviewCheckoutLinkAction(
+            $queries,
+            $this->admission($queries),
+            new PreviewCheckoutLinkResponder($this->responses)
+        );
+        $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
+            'host_id' => $host->toString(), 'root_locator' => 'root:fixtures'
+        ]));
+        self::assertSame([
+            'reason'                       => 'no_approved_source_match',
+            'root'                         => 'root:fixtures',
+            'worktree'                     => '',
+            'common_directory'             => '.git',
+            'available_linked_worktrees'   => 1,
+            'unavailable_linked_worktrees' => 2,
+            'head_kind'                    => 'branch'
+        ], $this->data($response));
     }
 
     /**

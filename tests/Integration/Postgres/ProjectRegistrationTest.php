@@ -8,7 +8,11 @@ use App\Adapter\Console\BootstrapWorkspaceCommand;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
+use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Host\Command\EnrollInitialHost;
+use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Event\ProjectRegistered;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
@@ -85,6 +89,7 @@ final class ProjectRegistrationTest extends TestCase
     private array $events = [];
     private TestHandler $logs;
     private bool $dispatchThrows = false;
+    private ?CheckoutObserver $checkoutObserver = null;
     private DateTimeImmutable $time;
 
     /**
@@ -555,6 +560,71 @@ SQL);
     }
 
     /**
+     * Checks authentication, independent authority and scoped evidence on the real checkout preview route
+     */
+    public function testCheckoutPreviewInspectsOnlyAdmittedLocationWithoutWrites(): void
+    {
+        $project = $this->assertResponse($this->request('POST', '', $this->input('alpha')), 201, 'register');
+        $id = $project['data']['project_id'];
+        $suffix = '/'.$id.'/checkout-preview';
+        $host = HostId::generate();
+        $this->container->get(CommandBus::class)->execute(new EnrollInitialHost(
+            $host,
+            $this->workspace,
+            $this->actor->getId()
+        ));
+        $observer = $this->createMock(CheckoutObserver::class);
+        $observer->expects(self::once())->method('observe')->with($host, 'root:sample', 'checkout')
+            ->willReturn(new CheckoutEvidence(
+                'root:sample',
+                '/private-root',
+                '/private-root/checkout',
+                '/private-root/checkout/.git',
+                '/private-root/checkout/.git',
+                'private-mount-identity',
+                'private-object-identity',
+                false,
+                ['/private-root/other'],
+                ['/unapproved-root/private'],
+                [['name' => 'origin', 'kind' => 'url', 'locator' => 'https://example.test/private-remote']],
+                'branch'
+            ));
+        $this->checkoutObserver = $observer;
+        $body = ['host_id' => $host->toString(), 'root_locator' => 'root:sample', 'relative_path' => 'checkout'];
+        $before = $this->counts();
+        $this->assertResponse($this->request('POST', $suffix, $body, null, false), 401, 'checkout');
+        $this->assertResponse($this->request('POST', $suffix, $body, WorkspaceId::generate()), 403, 'checkout');
+        $missing = $this->request('POST', '/'.ProjectId::generate().'/checkout-preview', $body);
+        $this->assertResponse($missing, 404, 'checkout');
+        $invalid = $this->request('POST', $suffix, [...$body, 'confirmation' => true]);
+        $this->assertResponse($invalid, 400, 'checkout');
+        $badId = $this->request('POST', $suffix, [...$body, 'host_id' => 'not-an-id']);
+        $this->assertResponse($badId, 422, 'checkout');
+        $badPath = $this->request('POST', $suffix, [...$body, 'relative_path' => '../private-root']);
+        $unavailable = $this->assertResponse($badPath, 200, 'checkout');
+        self::assertSame('invalid_location', $unavailable['data']['reason']);
+        self::assertNull($unavailable['data']['worktree']);
+        $response = $this->request('POST', $suffix, $body);
+        $advisory = $this->assertResponse($response, 200, 'checkout');
+        self::assertSame([
+            'reason'                       => 'no_approved_source_match',
+            'root'                         => 'root:sample',
+            'worktree'                     => 'checkout',
+            'common_directory'             => 'checkout/.git',
+            'available_linked_worktrees'   => 1,
+            'unavailable_linked_worktrees' => 1,
+            'head_kind'                    => 'branch'
+        ], $advisory['data']);
+        $this->assertSecretObservability($response, $this->connection, $this->logs, [
+            '/private-root', '/unapproved-root', 'private-remote', 'private-mount-identity', 'private-object-identity'
+        ]);
+        $this->revokeOperation('PREVIEW_PROJECT_CHECKOUTS', custom: false);
+        $this->assertResponse($this->request('POST', $suffix, $body), 403, 'checkout');
+        $this->assertResponse($this->request('GET', '/'.$id), 200, 'get');
+        self::assertSame($before, $this->counts());
+    }
+
+    /**
      * Refuses absent authentication, revoked sessions and unknown Workspace scope before effects
      */
     public function testAuthenticationAndWorkspaceRefusals(): void
@@ -869,6 +939,7 @@ JSON);
         [$path, $method] = match ($operation) {
             'register' => ['/projects', 'post'], 'get' => ['/projects/{project_id}', 'get'],
             'list' => ['/projects', 'get'], 'preview' => ['/projects/conflict-preview', 'post'],
+            'checkout' => ['/projects/{project_id}/checkout-preview', 'post'],
             'reference' => ['/references', 'post'], default => throw new \LogicException('Unknown operation')
         };
         (new ValidatorBuilder())->fromJson($json)->getResponseValidator()->validate(
@@ -902,6 +973,10 @@ JSON);
     {
         $this->app = WorkspaceTestClock::application($this->time, $connection);
         $this->container = $this->app->getContainer();
+        if ($this->checkoutObserver !== null) {
+            $observer = $this->checkoutObserver;
+            $this->container->set(CheckoutObserver::class, static fn(): CheckoutObserver => $observer);
+        }
         $this->container->get('http.failure.logger')->setHandlers([$this->logs]);
         $this->container->get(EventDispatcher::class)->addHandler(
             ClassName::underscore(ProjectRegistered::class),
@@ -922,13 +997,13 @@ JSON);
     /**
      * Commits current permission revocation through the real owning writer
      */
-    private function revokeOperation(string $name): void
+    private function revokeOperation(string $name, bool $custom = true): void
     {
         $this->freshApplication();
         $roles = $this->container->get(RoleRepository::class);
         $expected = $roles->getById($this->operationRole->getId());
         $permission = $this->container->get(PermissionRepository::class)->getByName(PermissionName::fromString($name));
-        $replacement = $expected->revokePermissionFromCustom($permission->getId(), $this->time);
+        $replacement = $custom ? $expected->revokePermissionFromCustom($permission->getId(), $this->time) : null;
         // The approved complete-catalog default now grants this through Super Admin too.
         // Revoke every fixture grant to exercise actual operation denial, not just custom-role removal.
         $super = $roles->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
@@ -942,7 +1017,9 @@ JSON);
         );
         $this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
             function () use ($roles, $expected, $replacement, $super, $superReplacement): void {
-                self::assertTrue($roles->replace($expected, $replacement));
+                if ($replacement !== null) {
+                    self::assertTrue($roles->replace($expected, $replacement));
+                }
                 self::assertTrue($roles->replace($super, $superReplacement));
             }
         );

@@ -105,6 +105,8 @@ services:
     build:
       context: .
       dockerfile: etc/docker/fpm/Dockerfile
+      additional_contexts:
+        trusted_git: service:web
     environment: *application-environment
     secrets:
       - source: application
@@ -119,7 +121,7 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
-    # HTTP receives application code, not checkout-local secrets, Git, tools or task history.
+    # HTTP receives application code, not installation Git metadata, tooling mounts or task history.
     volumes:
       - ./bootstrap:/app/bootstrap:ro
       - ./config:/app/config:ro

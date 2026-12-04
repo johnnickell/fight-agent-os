@@ -29,12 +29,13 @@ ordinary defaults while applying EPIC-00025's complete-Super-Admin amendment:
   `READ_OWN_SESSIONS` and `DELETE_OWN_SESSIONS`; these definitions are `ADMIN_SAFE`.
 - Managed `ROLE_SUPER_ADMIN` (`01a132ed-a1d6-48d4-8ab3-ee366b77ee3c`) uses `"permissions": "*"`, expanded to
   every current/future managed Permission during validation and applied by the existing reconciler. The current
-  catalog has 29 definitions; 23 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER` and the four log capabilities.
+  catalog has 30 definitions; 24 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER`, `PREVIEW_PROJECT_CHECKOUTS`
+  and the four log capabilities.
   Package/repository invariants reject custom Role membership and direct Agent grants of protected definitions.
 - Role lists otherwise contain exact Permission names. The wildcard is accepted only for Super Admin, and its
   manually expanded list is rejected. User membership must remain exactly the approved three; both stable managed
   Role identities are required. Additional managed Roles need explicit lists, never inferred tier-based membership.
-- The 25 current live application checks remain independent required references. Omitting a referenced definition
+- The 26 current live application checks remain independent required references. Omitting a referenced definition
   fails admission, rather than permitting removal. Future unreferenced definitions do not fabricate application
   references. No role-name authorization or new entry path is implied by membership.
 
@@ -57,8 +58,10 @@ Super Admin through the approved continuing rule; User/custom/Agent memberships 
 The pre-log complete typed policy SHA-256 was
 `6ca2bfcf0eb36dd5f089153df489a1e4af480802f34010ba78fa4a0a1369681d`.
 TASK-00462 adds four protected definitions without changing those 25 identities or either Role identity.
-The current complete typed policy SHA-256 is
-`9265a3f7f27293968e58b781b2aaa0c2632218c84a9e83992b6b7f1a87c3d021`.
+The 29-definition policy SHA-256 was `9265a3f7f27293968e58b781b2aaa0c2632218c84a9e83992b6b7f1a87c3d021`.
+TASK-00079 adds `PREVIEW_PROJECT_CHECKOUTS` as a protected, live application reference for read-only filesystem
+observation, separate from registration reads and link authority. The current complete typed policy SHA-256 is
+`5bf6474dc6e3805003ce653d231d20c2df6d56d914ea6a2541e74924979259a3`.
 See [registration setup and access limits](REPOSITORY_REGISTRATION.md) before attempting these operations.
 Preserve existing identities when extending the complete catalog. Before removing a definition or reference,
 inspect every consumer check and persisted assignment; do not submit a one-permission replacement policy.
@@ -68,7 +71,7 @@ inspect every consumer check and persisted assignment; do not submit a one-permi
 The four additive definitions are all `SUPER_ADMIN_ONLY`; explicit reconciliation includes them in managed
 Super Admin authority, never ordinary User, custom Role or direct Agent grants. No User is promoted and no
 permission is created at application boot. Existing current-authority resolution fails closed when an exact
-permission is missing or unreconciled. The 25 existing live references remain independent; no log endpoint
+permission is missing or unreconciled. Live references remain independent; no log endpoint
 exists yet, so these definitions do not invent live application references or certify operation enforcement.
 
 | Intended operation | Exact capabilities and scope |

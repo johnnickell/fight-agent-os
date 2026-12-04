@@ -8,7 +8,6 @@ use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Host\HostId;
 use FilesystemIterator;
-use SplFileInfo;
 use UnexpectedValueException;
 
 /**
@@ -155,11 +154,9 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
         $directory = $common.'/worktrees';
         if ($root->kind($directory) !== null) {
             $root->directory($directory);
-            foreach (new FilesystemIterator($directory) as $entry) {
-                if (!$entry instanceof SplFileInfo) {
-                    throw new UnexpectedValueException();
-                }
-                $admin = $entry->getPathname();
+            $entries = new FilesystemIterator($directory);
+            for (; $entries->valid(); $entries->next()) {
+                $admin = $entries->getPathname();
                 if (count($objects) >= 32 || !preg_match('/\A[A-Za-z0-9._-]{1,128}\z/', basename($admin))) {
                     throw new UnexpectedValueException();
                 }

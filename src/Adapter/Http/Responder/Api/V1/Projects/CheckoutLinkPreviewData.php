@@ -1,0 +1,67 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Adapter\Http\Responder\Api\V1\Projects;
+
+use App\Application\Workspace\Checkout\CheckoutLinkPreview;
+use Fight\Common\Domain\Type\Arrayable;
+use OpenApi\Attributes as OA;
+
+/**
+ * Class CheckoutLinkPreviewData
+ */
+#[OA\Schema(
+    schema: 'CheckoutLinkPreviewSuccess',
+    type: 'object',
+    additionalProperties: false,
+    required: ['status', 'data'],
+    properties: [
+        new OA\Property(property: 'status', type: 'string', enum: ['success']),
+        new OA\Property(
+            property: 'data',
+            type: 'object',
+            additionalProperties: false,
+            required: ['reason', 'root', 'worktree', 'common_directory', 'available_linked_worktrees',
+                'unavailable_linked_worktrees', 'head_kind'],
+            properties: [
+                new OA\Property(property: 'reason', type: 'string', enum: [
+                    'host_unavailable', 'invalid_location', 'unsupported_evidence', 'observation_unavailable',
+                    'existing_marker_requires_reconciliation', 'selected_project_source_match',
+                    'no_approved_source_match', 'other_project_source_requires_resolution'
+                ]),
+                new OA\Property(property: 'root', type: 'string', nullable: true),
+                new OA\Property(property: 'worktree', type: 'string', nullable: true),
+                new OA\Property(property: 'common_directory', type: 'string', nullable: true),
+                new OA\Property(property: 'available_linked_worktrees', type: 'integer', minimum: 0),
+                new OA\Property(property: 'unavailable_linked_worktrees', type: 'integer', minimum: 0),
+                new OA\Property(property: 'head_kind', type: 'string', enum: ['branch', 'detached'], nullable: true)
+            ]
+        )
+    ]
+)]
+final readonly class CheckoutLinkPreviewData implements Arrayable
+{
+    /**
+     * Constructs CheckoutLinkPreviewData
+     */
+    public function __construct(private CheckoutLinkPreview $preview)
+    {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function toArray(): array
+    {
+        return [
+            'reason'                       => $this->preview->reason,
+            'root'                         => $this->preview->root,
+            'worktree'                     => $this->preview->worktree,
+            'common_directory'             => $this->preview->commonDirectory,
+            'available_linked_worktrees'   => $this->preview->availableLinkedWorktrees,
+            'unavailable_linked_worktrees' => $this->preview->unavailableLinkedWorktrees,
+            'head_kind'                    => $this->preview->headKind
+        ];
+    }
+}

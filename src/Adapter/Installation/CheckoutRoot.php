@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Installation;
 
+use Closure;
 use UnexpectedValueException;
 
 /**
@@ -15,12 +16,20 @@ final readonly class CheckoutRoot
 {
     private int $device;
     private int $owner;
+    /** @var Closure(string): (resource|false) */
+    private Closure $openMetadata;
 
     /**
      * Constructs CheckoutRoot
+     *
+     * @phpstan-param (Closure(string): (resource|false))|null $openMetadata
      */
-    public function __construct(public string $target, private string $hostPath)
-    {
+    public function __construct(
+        public string $target,
+        private string $hostPath,
+        ?Closure $openMetadata = null
+    ) {
+        $this->openMetadata = $openMetadata ?? static fn (string $path) => @fopen($path, 'rb');
         if (!self::absolute($hostPath) || !self::absolute($target)) {
             throw new UnexpectedValueException();
         }
@@ -104,7 +113,7 @@ final readonly class CheckoutRoot
         if ($stat['size'] > $limit || $stat['nlink'] !== 1) {
             throw new UnexpectedValueException();
         }
-        $handle = @fopen($path, 'rb');
+        $handle = ($this->openMetadata)($path);
         if ($handle === false) {
             throw new UnexpectedValueException();
         }

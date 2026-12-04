@@ -15,14 +15,21 @@ use UnexpectedValueException;
  */
 final readonly class ReadOnlyGitConfig
 {
-    private const string GIT = '/usr/local/bin/git';
+    /**
+     * Constructs ReadOnlyGitConfig
+     *
+     * Selects the trusted decoder at composition, never from observed configuration or a request
+     */
+    public function __construct(private string $decoder = '/usr/local/bin/git')
+    {
+    }
 
     /**
      * Checks for the fixed Git binary in the trusted runtime image
      */
     public function available(): bool
     {
-        return is_executable(self::GIT);
+        return is_file($this->decoder) && is_executable($this->decoder);
     }
 
     /**
@@ -38,7 +45,7 @@ final readonly class ReadOnlyGitConfig
         }
         // -i strips ambient Git settings; stdin gives Git no repository or config filename to resolve.
         $process = new Process(
-            ['/usr/bin/env', '-i', 'LC_ALL=C', self::GIT, '--git-dir=/dev/null', '--no-pager',
+            ['/usr/bin/env', '-i', 'LC_ALL=C', $this->decoder, '--git-dir=/dev/null', '--no-pager',
                 'config', '--no-includes', '--file', '-', '--null', '--list'],
             '/',
             input: $contents,

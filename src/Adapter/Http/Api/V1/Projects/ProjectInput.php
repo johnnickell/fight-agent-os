@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\Projects;
 
+use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectSources;
@@ -52,6 +53,14 @@ final readonly class ProjectInput
     }
 
     /**
+     * Maps a canonical non-nil enrolled Host identity
+     */
+    public static function host(string $id): HostId
+    {
+        return HostId::fromString(self::canonicalId($id));
+    }
+
+    /**
      * Maps explicit bounded source evidence
      *
      * @param array<string, mixed> $input
@@ -82,7 +91,14 @@ final readonly class ProjectInput
      */
     private static function identity(ServerRequestInterface $request, string $name): string
     {
-        $id = (string) RouteContext::fromRequest($request)->getRoute()?->getArgument($name);
+        return self::canonicalId((string) RouteContext::fromRequest($request)->getRoute()?->getArgument($name));
+    }
+
+    /**
+     * Validates exact identifier bytes before typed construction
+     */
+    private static function canonicalId(string $id): string
+    {
         if (!preg_match('/\A[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/D', $id)) {
             throw new ProjectInputRejected();
         }
