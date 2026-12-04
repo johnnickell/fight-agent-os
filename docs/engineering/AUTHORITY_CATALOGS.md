@@ -38,11 +38,22 @@ entities are not serialized. TASK-00125 adds the opaque authoritative Role `revi
 can retain exact displayed intent for [custom-role mutations](CUSTOM_ROLES.md). `managed` truthfully describes version-controlled policy ownership: managed roles
 are not custom-role mutation targets. Permission tiers and managed markers never confer CRUD authority.
 TASK-00124 added no mutations; TASK-00125 supplies separately authorized definition mutations, not a Role UI.
-The Roles table's Manage permissions panel shows available definitions alongside server-confirmed assignments.
-It offers individual confirmed changes only for eligible custom-role permissions and actors with the required
-access. After each attempt it reads membership again where authorized, without replaying the write. Managed
-roles can be inspected, not edited. The [original role membership flow](authority-catalogs/README.md)
-traces the underlying read and successful-write continuation at its recorded revision.
+The Roles table's Manage permissions panel shows grantable, unassigned permissions beside the role's
+assignments, six per page. Available choices come from verified catalog pages: the panel initially requests
+one 25-record page and only requests another when the operator chooses **Load more permissions**. It shows
+how many catalog pages have loaded and does not report an empty catalog when more pages remain. A failed,
+short, or inconsistent page stops loading without adding unverified rows or disabling already verified choices.
+The server accepts page numbers up to 1,000; the panel reports when that prevents reading the whole catalog.
+Eligible removals can still be staged from verified membership, even if no catalog page loads. Managed roles
+can be inspected, not edited.
+
+Operators stage changes locally and confirm once. The client sends existing, individually authorized writes
+in order and stops on the first unconfirmed result, when authorization changes, or when the originating Roles
+visit ends. This is not an atomic batch: a dispatched write may still commit. The client reports confirmed and
+unattempted changes and rereads membership in the current visit where authorized. It never rolls back or
+replays a dispatched write. The [current Apply flow](CUSTOM_ROLES.md#staged-permission-changes)
+shows the staged batch. The [historical role membership flow](authority-catalogs/README.md) traces the
+underlying read and successful single-write continuation at its recorded revision.
 
 Responses use `application/json`, JSend and `Cache-Control: no-store`, with safe correlation headers.
 Anonymous/stale authentication is refused, forbidden callers cannot probe target existence, and only an
