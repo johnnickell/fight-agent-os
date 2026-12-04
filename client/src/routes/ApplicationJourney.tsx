@@ -131,23 +131,68 @@ export function ApplicationView({
       currentRoleVisit.current = null;
     };
   }, [roleVisit]);
+  type RoleApply = { visit: NonNullable<typeof roleVisit>; current: () => boolean };
+  const activeApply = useRef<RoleApply>(undefined);
+  const [roleApply, setRoleApply] = useState<RoleApply>();
   const [adminOutcome, setAdminOutcome] = useState<{
     pathname: string;
     actorId: string;
     notice: AdministrationNotice;
     roleVisit?: NonNullable<typeof roleVisit>;
-    role?: CatalogRole | undefined;
+    reinspection?: { role: CatalogRole; search: string } | undefined;
+    currentApply?: (() => boolean) | undefined;
   }>();
+  const canSeeApply =
+    evaluateAccess(dispatch, [{ kind: 'permissions', all: ['READ_ROLES', 'READ_PERMISSIONS'] }]) ===
+    'allowed';
+  const currentApply = adminOutcome?.currentApply;
   useEffect(() => {
     if (
       !adminOutcome ||
-      (adminOutcome.pathname === pathname && credential.status === 'authenticated')
+      (adminOutcome.pathname === pathname &&
+        credential.status === 'authenticated' &&
+        (!currentApply || (currentApply() && (dispatch.status !== 'authenticated' || canSeeApply))))
     )
       return;
     queueMicrotask(() => {
       setAdminOutcome((saved) => (saved === adminOutcome ? undefined : saved));
     });
-  }, [adminOutcome, pathname, credential.status]);
+  }, [adminOutcome, pathname, credential.status, currentApply, dispatch, canSeeApply]);
+  const roleSearch = route?.destination === 'roles' ? route.normalizeSearch : undefined;
+  useLayoutEffect(() => {
+    if (!roleSearch) return;
+    const retireReinspection = () => {
+      const search = roleSearch(window.location.search).search;
+      setAdminOutcome((saved) =>
+        saved?.reinspection && saved.reinspection.search !== search
+          ? { ...saved, reinspection: undefined }
+          : saved
+      );
+    };
+    retireReinspection();
+    window.addEventListener('popstate', retireReinspection);
+    return () => window.removeEventListener('popstate', retireReinspection);
+  }, [roleSearch, tableRestoration]);
+  const roleOutcome =
+    adminOutcome?.roleVisit === roleVisit &&
+    authority.status === 'authenticated' &&
+    adminOutcome.actorId === authority.principal.userId &&
+    (!currentApply || (canSeeApply && currentApply()))
+      ? adminOutcome
+      : undefined;
+  useLayoutEffect(() => {
+    if (!roleApply || activeApply.current !== roleApply) return;
+    const retired = roleApply.visit !== roleVisit || !roleApply.current();
+    // Keep the slot until fresh access rejects the result or the current page takes the reread.
+    const reconciled =
+      adminOutcome?.currentApply === roleApply.current &&
+      dispatch.status === 'authenticated' &&
+      (!canSeeApply || (roleOutcome && !roleOutcome.reinspection));
+    if (retired || reconciled) {
+      activeApply.current = undefined;
+      queueMicrotask(() => setRoleApply((saved) => (saved === roleApply ? undefined : saved)));
+    }
+  }, [adminOutcome, canSeeApply, dispatch, roleApply, roleOutcome, roleVisit]);
   const passwordChanged = credential.passwordChanged === true || session.passwordChange.completed();
   useEffect(() => {
     if (credential.status === 'authenticated') session.passwordChange.clearCompletion();
@@ -386,31 +431,53 @@ export function ApplicationView({
                 mutations={session.customRoles}
                 cache={session.authority}
                 locationRestoration={tableRestoration}
-                notice={
-                  adminOutcome?.roleVisit === roleVisit &&
-                  adminOutcome.actorId === authority.principal.userId
-                    ? adminOutcome.notice
-                    : undefined
-                }
-                reinspectRole={
-                  adminOutcome?.roleVisit === roleVisit &&
-                  adminOutcome.actorId === authority.principal.userId
-                    ? adminOutcome.role
-                    : undefined
-                }
-                onReinspect={() => {
-                  setAdminOutcome((saved) =>
-                    saved && saved === adminOutcome ? { ...saved, role: undefined } : saved
-                  );
-                }}
-                onOutcome={(notice, role) => {
-                  if (roleVisit && currentRoleVisit.current === roleVisit)
+                notice={roleOutcome?.notice}
+                applyPending={roleApply?.visit === roleVisit && roleApply.current()}
+                beginPermissionApply={(current) => {
+                  const active = activeApply.current;
+                  if (
+                    !roleVisit ||
+                    currentRoleVisit.current !== roleVisit ||
+                    (active?.visit === roleVisit && active.current())
+                  )
+                    return undefined;
+                  const apply = { visit: roleVisit, current };
+                  activeApply.current = apply;
+                  setRoleApply(apply);
+                  return (notice, role) => {
+                    if (activeApply.current !== apply || currentRoleVisit.current !== roleVisit)
+                      return;
+                    if (!notice) {
+                      activeApply.current = undefined;
+                      setRoleApply(undefined);
+                      return;
+                    }
                     setAdminOutcome({
                       pathname,
                       actorId: authority.principal.userId,
                       notice,
                       roleVisit,
-                      role
+                      currentApply: current,
+                      reinspection:
+                        role && roleSearch
+                          ? { role, search: roleSearch(window.location.search).search }
+                          : undefined
+                    });
+                  };
+                }}
+                reinspectRole={roleOutcome?.reinspection?.role}
+                onReinspect={() => {
+                  setAdminOutcome((saved) =>
+                    saved && saved === roleOutcome ? { ...saved, reinspection: undefined } : saved
+                  );
+                }}
+                onOutcome={(notice) => {
+                  if (roleVisit && currentRoleVisit.current === roleVisit && !activeApply.current)
+                    setAdminOutcome({
+                      pathname,
+                      actorId: authority.principal.userId,
+                      notice,
+                      roleVisit
                     });
                 }}
               />

@@ -108,6 +108,49 @@ describe('UserAdministration with stub read and change ports', () => {
     expect(d.retryRead).toHaveBeenCalledExactlyOnceWith();
   });
 
+  it('wraps admin revocation Tab at the enabled endpoints and restores the opener on dismissal', async () => {
+    const d = await setup();
+    d.sessions.mockResolvedValue(page([session]));
+    d.mount();
+    const opener = await screen.findByRole('button', { name: /^Revoke desktop · Chrome/ });
+    opener.focus();
+    fireEvent.click(opener);
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    const reason = screen.getByLabelText('Reason (required)');
+    const confirm = screen.getByRole('button', { name: 'Confirm revocation' });
+    const tab = (control: HTMLElement, shiftKey = false) =>
+      fireEvent.keyDown(control, { key: 'Tab', shiftKey });
+
+    expect(cancel).toHaveFocus();
+    expect(confirm).toBeDisabled();
+    expect(tab(cancel)).toBe(false);
+    expect(reason).toHaveFocus();
+    expect(tab(reason, true)).toBe(false);
+    expect(cancel).toHaveFocus();
+
+    fireEvent.change(reason, { target: { value: 'Routine rotation' } });
+    expect(confirm).toBeEnabled();
+    reason.focus();
+    expect(tab(reason)).toBe(true);
+    cancel.focus();
+    expect(tab(cancel)).toBe(true);
+    expect(tab(cancel, true)).toBe(true);
+    confirm.focus();
+    expect(tab(confirm)).toBe(false);
+    expect(reason).toHaveFocus();
+    expect(tab(reason, true)).toBe(false);
+    expect(confirm).toHaveFocus();
+
+    fireEvent.keyDown(confirm, { key: 'Escape', keyCode: 27 });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    fireEvent.click(opener);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(d.change).not.toHaveBeenCalled();
+  });
+
   it('holds a revocation pending until settlement and forwards the exact safe reason', async () => {
     const d = await setup();
     d.sessions.mockResolvedValue(page([session]));
