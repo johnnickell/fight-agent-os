@@ -726,5 +726,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-agent-os/pull/359) |
 | — | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | — (standalone bug) | done | — | [PR #381](https://github.com/johnnickell/fight-agent-os/pull/381) |
 | — | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-agent-os/pull/383) |
-| — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | — |
+| — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-agent-os/pull/393) |
 <!-- /planning:board -->
