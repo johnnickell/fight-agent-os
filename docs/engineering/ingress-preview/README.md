@@ -3,7 +3,7 @@
 ![HTTPS passes through shared ingress and the TLS gateway; only the private relay connects to the backend](preview-flow.png)
 
 [Editable diagram](preview-flow.py). The diagram shows the implementation at
-`ec1f946ebbe8348f585f42d80729c310a1b70a79`, not startup or certificate provisioning. The front-door supplier
+`116dd6f494f6fedcd98dd86e75d0a4e2e019333e`, not startup or certificate provisioning. The front-door supplier
 is compressed into step 1. Local curl and Docker inspections exercised this path with OrbStack Docker 29.8.2,
 Compose 5.5.0 and Nginx 1.30.7; other suppliers and frameworks were not qualified here.
 

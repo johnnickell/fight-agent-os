@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "ec1f946ebbe8348f585f42d80729c310a1b70a79"
+REVISION = "116dd6f494f6fedcd98dd86e75d0a4e2e019333e"
 
 with Diagram(
     "Framework HTTPS preview | existing implementation\n"
