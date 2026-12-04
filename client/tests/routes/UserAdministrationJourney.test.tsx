@@ -23,12 +23,14 @@ function mount({
   permissions = () => allowed,
   roles = () => Promise.resolve(directoryResponse(directoryPage([]))),
   sessions = () => Promise.resolve(directoryResponse(directoryPage([]))),
-  disable = () => Promise.resolve(directoryResponse(null))
+  disable = () => Promise.resolve(directoryResponse(null)),
+  list = false
 }: {
   permissions?: (operator: string) => string[] | Promise<Response>;
   roles?: () => Promise<Response>;
   sessions?: () => Promise<Response>;
   disable?: () => Promise<Response>;
+  list?: boolean;
 } = {}) {
   const operator = crypto.randomUUID();
   const target = directoryUser({ state: 'active' });
@@ -59,10 +61,12 @@ function mount({
     if (url.startsWith(`${apiDetail}/sessions?`)) return sessions();
     if (url.startsWith('/api/v1/roles?')) return roles();
     if (url === apiDetail) return directoryResponse({ ...target, state });
+    if (url.startsWith('/api/v1/users?'))
+      return directoryResponse(directoryPage([{ ...target, state }]));
     return directoryResponse(null, 404);
   });
   vi.stubGlobal('fetch', fetch);
-  const pathname = `/admin/users/${target.user_id}`;
+  const pathname = list ? '/admin/users' : `/admin/users/${target.user_id}`;
   window.history.replaceState(null, '', pathname);
   render(<ShellApplication configuration={configuration} pathname={pathname} />);
   return {
@@ -121,13 +125,21 @@ describe('production user administration journey', () => {
       );
       records.mockReturnValueOnce(first.promise);
       const { apiDetail, count, target } = mount({
+        list: status === 403,
         permissions: (operator) => {
           operatorId = operator;
           return ++projection === 1 ? allowed : recovered.promise;
         },
         ...(status === 401 ? { sessions: records } : { roles: records })
       });
-      expect(await screen.findByRole('button', { name: 'Disable user' })).toBeVisible();
+      if (status === 403) {
+        await userEvent.click(
+          await screen.findByRole('button', { name: `Manage roles for ${target.email}` })
+        );
+        expect(screen.getByRole('dialog')).toBeVisible();
+      } else {
+        expect(await screen.findByRole('button', { name: 'Disable user' })).toBeVisible();
+      }
       await waitFor(() => expect(records).toHaveBeenCalledOnce());
       await act(() => {
         first.resolve(directoryResponse(null, status));
@@ -135,6 +147,8 @@ describe('production user administration journey', () => {
       });
       expect(screen.queryByText(target.email)).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Disable user' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /manage roles/i })).not.toBeInTheDocument();
       await waitFor(() => expect(projection).toBe(2));
       await act(() => {
         recovered.resolve(
