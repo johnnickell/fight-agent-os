@@ -44,7 +44,8 @@ final readonly class CheckoutEvidence
         public bool $hasMarker,
         array $linkedPaths,
         array $unavailablePaths,
-        array $remotes
+        array $remotes,
+        public ?string $headKind = null
     ) {
         if (
             !preg_match('/\Aroot:[a-z][a-z0-9-]{0,31}\z/', $rootLocator) || !self::canonicalPath($rootPath)

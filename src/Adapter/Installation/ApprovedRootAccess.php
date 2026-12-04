@@ -29,6 +29,43 @@ final readonly class ApprovedRootAccess
      */
     public function observe(): array
     {
+        $observations = $this->observations();
+
+        return [
+            'roots'  => array_column($observations['roots'], 'view'),
+            'reason' => $observations['reason']
+        ];
+    }
+
+    /**
+     * Resolves a private read-only bind for checkout observation, not for presentation or writing
+     *
+     * @return array{target: string, hostPath: string, mountId: string}|null
+     */
+    public function checkoutRoot(string $locator): ?array
+    {
+        foreach ($this->observations()['roots'] as $root) {
+            $view = $root['view'];
+            if (
+                $view->locator === $locator && $view->readable && !$view->writeGranted && $root['hostPath'] !== null
+            ) {
+                return ['target' => $root['target'], 'hostPath' => $root['hostPath'], 'mountId' => $root['mountId']];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns private bind metadata and public observations from the same snapshot
+     *
+     * @return array{
+     *     roots: list<array{view: ApprovedRootView, target: string, hostPath: ?string, mountId: string}>,
+     *     reason: ?string
+     * }
+     */
+    private function observations(): array
+    {
         if (!$this->filesystem->hasConfigurationDirectory(dirname($this->configuration))) {
             return ['roots' => [], 'reason' => 'no_configuration_mount'];
         }
@@ -63,7 +100,13 @@ final readonly class ApprovedRootAccess
             ) {
                 return ['roots' => [], 'reason' => 'configuration_unavailable'];
             }
-            $views[] = $this->observeRoot('root:'.$name, $target, $access, $mounts);
+            $hostPath = $root['path'] ?? null;
+            $views[] = [
+                'view'     => $this->observeRoot('root:'.$name, $target, $access, $mounts),
+                'target'   => $target,
+                'hostPath' => is_string($hostPath) ? $hostPath : null,
+                'mountId'  => $mounts[$target][0]['id'] ?? ''
+            ];
         }
 
         return ['roots' => $views, 'reason' => $mounts === null ? 'mount_table_unavailable' : null];
@@ -72,7 +115,7 @@ final readonly class ApprovedRootAccess
     /**
      * Returns bounded kernel mount metadata for the reserved root namespace
      *
-     * @return array<string, list<string>>|null
+     * @return array<string, list<array{id: string, access: string}>>|null
      */
     private function mounts(): ?array
     {
@@ -83,12 +126,12 @@ final readonly class ApprovedRootAccess
         $mounts = [];
         foreach (explode("\n", rtrim($table, "\n")) as $line) {
             $fields = explode(' ', $line, 7);
-            if (count($fields) < 7 || !str_contains($fields[6], '- ')) {
+            if (count($fields) < 7 || !ctype_digit($fields[0]) || !str_contains($fields[6], '- ')) {
                 return null;
             }
             $target = stripcslashes($fields[4]);
             if (str_starts_with($target, $this->rootDirectory.'/')) {
-                $mounts[$target][] = strtok($fields[5], ',') ?: '';
+                $mounts[$target][] = ['id' => $fields[0], 'access' => strtok($fields[5], ',') ?: ''];
             }
         }
 
@@ -101,7 +144,7 @@ final readonly class ApprovedRootAccess
      * @param string                           $locator
      * @param string                           $target
      * @param string                           $access
-     * @param array<string, list<string>>|null $mounts
+     * @param array<string, list<array{id: string, access: string}>>|null $mounts
      */
     private function observeRoot(string $locator, string $target, string $access, ?array $mounts): ApprovedRootView
     {
@@ -115,7 +158,7 @@ final readonly class ApprovedRootAccess
             $reason = 'mount_table_unavailable';
         } elseif (!$mounted) {
             $reason = 'exact_mount_not_observed';
-        } elseif ($observed !== [$access] || $this->hasNestedMount($target, $mounts)) {
+        } elseif (array_column($observed, 'access') !== [$access] || $this->hasNestedMount($target, $mounts)) {
             $reason = 'unexpected_mount';
         } else {
             $permissions = $this->filesystem->permissions($target, $writeGranted);
@@ -133,7 +176,7 @@ final readonly class ApprovedRootAccess
      * Checks for unexpected filesystem boundaries inside the exact root
      *
      * @param string                      $target
-     * @param array<string, list<string>> $mounts
+     * @param array<string, list<array{id: string, access: string}>> $mounts
      */
     private function hasNestedMount(string $target, array $mounts): bool
     {

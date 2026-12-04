@@ -89,7 +89,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             'worktree'                   => self::PATH,
             'commonDirectory'            => 'checkout/.git',
             'availableLinkedWorktrees'   => 1,
-            'unavailableLinkedWorktrees' => 1
+            'unavailableLinkedWorktrees' => 1,
+            'headKind'                   => 'branch'
         ], get_object_vars($view));
     }
 
@@ -409,7 +410,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             $marker,
             ['/approved/linked'],
             ['/not-opened/linked'],
-            $remotes
+            $remotes,
+            'branch'
         );
     }
 }

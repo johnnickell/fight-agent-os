@@ -62,7 +62,8 @@ final readonly class InspectCheckoutLink
             $evidence->worktree,
             $evidence->commonDirectory,
             $evidence->availableLinkedWorktrees,
-            $evidence->unavailableLinkedWorktrees
+            $evidence->unavailableLinkedWorktrees,
+            $evidence->headKind
         );
     }
 

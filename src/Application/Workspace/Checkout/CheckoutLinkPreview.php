@@ -20,7 +20,8 @@ final readonly class CheckoutLinkPreview
         public ?string $worktree = null,
         public ?string $commonDirectory = null,
         public int $availableLinkedWorktrees = 0,
-        public int $unavailableLinkedWorktrees = 0
+        public int $unavailableLinkedWorktrees = 0,
+        public ?string $headKind = null
     ) {
     }
 }

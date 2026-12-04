@@ -69,6 +69,38 @@ final class ApprovedRootAccessTest extends TestCase
     }
 
     /**
+     * Supplies private bind locations only from a matching readable read-only root
+     *
+     * @param string                         $access
+     * @param string                         $mount
+     * @param boolean                        $permitted
+     * @param array{bool, bool, bool, ?string} $expected
+     */
+    #[DataProvider('observations')]
+    public function testCheckoutRoot(string $access, string $mount, bool $permitted, array $expected): void
+    {
+        $target = self::TARGET;
+        $filesystem = $this->createStub(ApprovedRootFilesystem::class);
+        $filesystem->method('hasConfigurationDirectory')->willReturn(true);
+        $mode = $mount === $access ? $access : 'missing';
+        $other = str_replace('example', 'no-path', $target);
+        $table = "2 1 0:1 / {$target} {$mode} - tmpfs tmpfs rw\n3 1 0:2 / {$other} ro - tmpfs tmpfs rw\n";
+        $filesystem->method('read')->willReturnMap([
+            ['/settings/roots.json', 65537, $this->configuration([
+                'example' => ['access' => $access, 'target' => $target, 'path' => '/private/example'],
+                'no-path' => ['access' => 'ro', 'target' => $other]
+            ])],
+            ['/kernel/mountinfo', 262145, $table]
+        ]);
+        $filesystem->method('permissions')->willReturn(['readable' => $permitted, 'writable' => $permitted]);
+        $probe = $this->probe($filesystem);
+        $readOnlyBind = ['target' => $target, 'hostPath' => '/private/example', 'mountId' => '2'];
+        self::assertSame($access === 'ro' && $expected[1] ? $readOnlyBind : null, $probe->checkoutRoot('root:example'));
+        self::assertNull($probe->checkoutRoot('root:no-path'));
+        self::assertNull($probe->checkoutRoot('root:unknown'));
+    }
+
+    /**
      * Supplies ordinary and unavailable observation states
      *
      * @return iterable<string, array{string, string, bool, array{bool, bool, bool, ?string}}>
