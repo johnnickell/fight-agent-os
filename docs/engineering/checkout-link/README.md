@@ -42,8 +42,14 @@ bus without opening Git. Both physical phases always return `held` after admissi
 unauthorized requests refuse without exposing details or reaching a writer. A lost response is not proof of
 rollback or of another process stopping.
 
-The installed Console is not connected to the native publisher. The Console runs in the tooling container; it
-cannot read the actual FPM mount as though it were native evidence. Keep publication and transaction B disabled
-until native and FPM pinned-object correspondence, retained preimage and replacement identity, and lock lifetime
-through acknowledged or proven-quiescent B are qualified. Bounded pending discovery, linked availability and
-designation are also unfinished.
+The installed Console is not connected to the native publisher. It runs in the tooling container, not the
+FPM container that observes the read-only bind. The FPM observer binds its common-config identity and the
+SHA-256 digest of the exact bytes into the private evidence. An in-place edit now changes that evidence even
+when Git reports the same fields. No config contents or digest are added to the public preview.
+
+In the scoped macOS/OrbStack probe, the native descriptors and the live FPM mount agreed on common-config
+bytes, but reported different device and inode numbers for the root, checkout, common directory and config.
+Equal bytes do not establish object identity. Keep publication and transaction B disabled until cross-boundary
+object identity, the native preimage and intended atomic replacement, and lock lifetime through acknowledged
+or proven-stopped B are qualified. Bounded pending discovery, linked availability and designation are also
+unfinished.

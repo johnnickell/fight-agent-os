@@ -117,6 +117,33 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
     }
 
     /**
+     * Binds the exact common-config preimage without retaining config contents
+     */
+    public function testCommonConfigEditOnSameInodeInvalidatesEvidence(): void
+    {
+        $this->ordinary();
+        $this->decoder('exit 0');
+        $observer = $this->observer();
+        $host = HostId::generate();
+        $before = $observer->observe($host, 'root:sample', 'original');
+        self::assertNotNull($before);
+        self::assertSame($before->canonical(), $observer->observe($host, 'root:sample', 'original')?->canonical());
+
+        // Neither version projects any Git identity fields.
+        $config = $this->target.'/'.self::COMMON.'/config';
+        $inode = fileinode($config);
+        $size = filesize($config);
+        $this->put(self::COMMON.'/config', "edited\n");
+        clearstatcache(true, $config);
+        self::assertSame($inode, fileinode($config));
+        self::assertSame($size, filesize($config));
+        $after = $this->observer()->observe($host, 'root:sample', 'original');
+        self::assertNotNull($after);
+        self::assertNotSame($before->canonical(), $after->canonical());
+        self::assertStringNotContainsString('edited', $after->canonical());
+    }
+
+    /**
      * Refuses malformed or conflicting evidence instead of guessing checkout identity
      *
      * @phpstan-param list<array{string, string}> $files

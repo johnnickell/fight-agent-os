@@ -91,7 +91,7 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
                 $admin,
                 $mount['mountId'].':'.$rootIdentity,
                 serialize([$worktreeIdentity, $root->directory($admin), $root->directory($common),
-                    $pointerIdentity, $configIdentity, $fields['worktreeConfig'], $links]),
+                    $pointerIdentity, $configIdentity, hash('sha256', $config), $fields['worktreeConfig'], $links]),
                 $fields['markers'] !== 0,
                 array_values(array_diff($linked, [$worktree])),
                 $unavailable,
