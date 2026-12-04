@@ -22,8 +22,11 @@ a target, sends a report anywhere, or authorizes changes. See the private v1 Ope
 | `persistence` | Persistence and recovery are not verified by this query. Use the operator tools. |
 
 The handler requests one new observation per capability; reports are not cached. Each database, root, and
-HTTP attempt is limited to 1.5 seconds; HTTP also sets a 1.25-second transfer limit and a 32 KiB response-body
-limit. There are no retries, redirects, caller-selected URLs, authentication forwarding, or remote writes.
+HTTP worker attempt is limited to 1.5 seconds. HTTP also has a 1.25-second transfer limit. The reader stops
+when a response body would exceed 32 KiB, even when the supplier does not declare its length. It reports
+`malformed_response` without using the partial body. Only the private S3 check retains body bytes, to recognize
+an anonymous refusal; the other checks discard them as they arrive. There are no retries, redirects,
+caller-selected URLs, authentication forwarding, or remote writes.
 `observed_at` records when the check began. `freshness: stale` means the observation was already at least 15
 seconds old when the report was assembled, or the clock moved backward. A negative result may still be fresh.
 Only verified numeric PHP and PostgreSQL versions are returned; other version fields are `null`.

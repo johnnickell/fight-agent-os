@@ -35,7 +35,7 @@ final class PlanningInstallationProbeTest extends TestCase
         $factory = static function (array $command, float $timeout) use ($process, $target): Process {
             self::assertSame(1.5, $timeout);
             self::assertSame($target, end($command));
-            self::assertNotContains('--location', $command);
+            self::assertContains('/private/worker.php', $command);
 
             return $process;
         };
@@ -56,9 +56,9 @@ final class PlanningInstallationProbeTest extends TestCase
         $bad = CapabilityReason::MALFORMED_RESPONSE;
         $internal = CapabilityReason::INTERNAL_UNAVAILABLE;
         $pg = Capability::POSTGRESQL;
-        $mailpit = 'http://mailcatcher:8025/readyz';
-        $s3 = 'http://seaweedfs:8333/';
-        $origin = 'https://demo.example.test/';
+        $mailpit = Capability::MAILPIT->value;
+        $s3 = Capability::PLANNING_STORAGE->value;
+        $origin = Capability::HTTPS_INGRESS->value;
         yield [$pg, 'postgresql', 0, '17.12', CapabilityReason::AVAILABLE, '17.12'];
         yield [$pg, 'postgresql', 0, 'available', $bad];
         yield [$pg, 'postgresql', 0, 'not_configured', CapabilityReason::NOT_CONFIGURED];

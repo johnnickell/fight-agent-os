@@ -51,8 +51,8 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
                 Capability::POSTGRESQL, Capability::MIGRATIONS => $this->database($capability),
                 Capability::HTTPS_INGRESS => $this->ingress(),
                 Capability::APPROVED_ROOTS => $this->approvedRoots(),
-                Capability::PLANNING_STORAGE => $this->http('http://seaweedfs:8333/', 403, 'application/xml'),
-                Capability::MAILPIT => $this->http('http://mailcatcher:8025/readyz', 200),
+                Capability::PLANNING_STORAGE => $this->http(Capability::PLANNING_STORAGE, 403, 'application/xml'),
+                Capability::MAILPIT => $this->http(Capability::MAILPIT, 200),
                 Capability::PERSISTENCE => new CapabilityReading(CapabilityReason::PERSISTENCE_NOT_VERIFIED),
             };
         } catch (ProcessTimedOutException) {
@@ -98,21 +98,16 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
             return new CapabilityReading(CapabilityReason::UNSUPPORTED);
         }
 
-        return $this->http($this->httpsOrigin.'/', 200, 'text/html');
+        return $this->http(Capability::HTTPS_INGRESS, 200, 'text/html');
     }
 
     /**
      * Reads limited HTTP facts, retaining a body only to verify the anonymous S3 refusal
      */
-    private function http(string $url, int $expected, ?string $mediaType = null): CapabilityReading
+    private function http(Capability $capability, int $expected, ?string $mediaType = null): CapabilityReading
     {
-        $storage = $expected === 403;
-        $process = ($this->processFactory)([
-            'curl', '-q', '--silent', '--noproxy', '*', '--proto', '=http,https', '--max-time', '1.25',
-            '--max-filesize', '32768', '--output', $storage ? '-' : '/dev/null',
-            '--write-out', ($storage ? "\n" : '').'%{http_code} %{content_type}',
-            '--url', $url
-        ], self::TIMEOUT_SECONDS);
+        $storage = $capability === Capability::PLANNING_STORAGE;
+        $process = $this->workerProcess($capability);
         $exit = $process->run();
         if ($exit !== 0) {
             return new CapabilityReading(match ($exit) {
@@ -127,7 +122,7 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
         $body = '';
         if ($storage) {
             $footer = strrpos($status, "\n");
-            if ($footer === false || $footer > 32768) {
+            if ($footer === false || $footer > BoundedHttpBody::LIMIT) {
                 return new CapabilityReading(CapabilityReason::MALFORMED_RESPONSE);
             }
             $body = substr($status, 0, $footer);
@@ -226,14 +221,22 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
     }
 
     /**
-     * Bounds local filesystem and database calls, including connection and statement waits
+     * Reads the isolated filesystem or database result
      */
     private function runWorker(Capability $capability): ?string
     {
-        $process = ($this->processFactory)([
-            PHP_BINDIR.'/php', '-d', 'display_errors=0', '-d', 'log_errors=0', $this->worker, $capability->value
-        ], self::TIMEOUT_SECONDS);
+        $process = $this->workerProcess($capability);
 
         return $process->run() === 0 ? $process->getOutput() : null;
+    }
+
+    /**
+     * Bounds worker calls, including connection and transfer waits
+     */
+    private function workerProcess(Capability $capability): Process
+    {
+        return ($this->processFactory)([
+            PHP_BINDIR.'/php', '-d', 'display_errors=0', '-d', 'log_errors=0', $this->worker, $capability->value
+        ], self::TIMEOUT_SECONDS);
     }
 }
