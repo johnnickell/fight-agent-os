@@ -3,8 +3,9 @@
 `bin/qa` has independent Review acceptance and behavioral QA PASS on TASK-00556's recorded candidate; publication and merge remain separate. See the [accepted checkpoint](../../planning/tasks/00556-TASK.md#accepted-implementation-checkpoint--2026-11-05).
 Work qualified default published and explicit revisions, isolated stacks, host Chrome activation/login and scoped
 cleanup on the existing macOS/Herd supplier. This is bounded host evidence, not other-platform certification.
-It is an operator convenience over Worktrunk, the existing isolated Compose project and shared HTTPS ingress.
-It never accepts a TASK, publishes, merges, delays Land cleanup or keeps an original engineering checkout alive.
+It uses the [pinned host PHP CLI](RESOURCE_LIFECYCLE.md#host-php-bootstrap) and the shared Worktrunk,
+Compose and HTTPS lifecycle. It does not require Python or accept a TASK, publish, merge, delay Land cleanup
+or keep an original engineering checkout alive.
 
 ## Select a fixed revision
 
@@ -58,12 +59,11 @@ retain held leaves without retaining disposable runtime/source merely for the pr
 
 Supported revisions must retain the operator checkout's qualified host-executed wrappers, runtime preparation,
 Compose and Docker templates plus documented bootstrap/catcher setup and lockfiles. This includes the
-pinned PHP bootstrap and all files under `scripts/Runtime/`. Changed host setup or creation hooks are refused
-before allocation. The fixed setup commands also require unchanged Python import
-namespaces at `scripts/` and `scripts/resource_lifecycle/`: new package initializers, module/package shadows,
-bytecode and extension-module names are refused before they can run on the host. Other existing scripts are
-not implicitly authorized for host execution. Effective Worktrunk startup hooks must be absent in both contexts;
-Git post-checkout hooks and relative hooksPath are refused. No hooks are hidden/skipped or persistently approved.
+pinned PHP bootstrap and all files under `scripts/Runtime/`. Changed host setup or project hook configuration
+is refused before allocation. The host setup files are checked again in the allocated checkout before setup.
+The fixed setup commands no longer load Python modules from the selected revision. Other application files
+are not implicitly authorized for host execution. Effective Worktrunk startup hooks must be absent in both
+contexts; Git post-checkout hooks and relative hooksPath are refused. No hooks are hidden/skipped or persistently approved.
 This is trusted local tooling, **not a hostile-code sandbox**: the selected application code executes in the
 existing containers. Deliberately qualify a changed setup boundary before adding support; `--ref` is not approval.
 
@@ -104,9 +104,9 @@ New allocations use only `<repo_path>/.runs/worktrees/`. Both layouts require th
 slug and a nonaliased path; arbitrary moved paths do not gain ownership through their ref name.
 
 Closing a terminal/browser does **not** stop QA. Run the printed `bin/qa down /absolute/qa/checkout` at the end
-of the session. It calls the SAME public `bin/down --worktree` first, removing that project's disposable data,
-services and route, then retires known installed dependency output and invokes the SAME guarded Worktrunk
-remover as Land. QA-purpose full-OID refs use exact-revision proof instead of fabricated publication proof;
+of the session. It uses the same PHP teardown as `bin/down --worktree` first, removing that project's disposable data,
+services and route, then retires known dependency installs and any matching native QA checkout domain binding.
+It invokes the same guarded Worktrunk remover as Land. QA-purpose full-OID refs use exact-revision proof instead of fabricated publication proof;
 Land's publication checks and ordinary fixture ancestry checks are unchanged. Worktrunk retains non-force ref
 policy: an exact unmerged ref may survive with source/registration/runtime/config gone. Do not force-delete it.
 
