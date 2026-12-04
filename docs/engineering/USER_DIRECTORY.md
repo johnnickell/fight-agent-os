@@ -157,6 +157,24 @@ read-recovery path, endpoint inventory, bus/transaction internals and invitation
 A transport failure is not proof that the server rejected the write. The browser does not automatically
 retry it. This diagram is a source trace, not live or accessibility evidence.
 
+## Apply staged roles from the Users list
+
+![Users-list role Apply and reconciliation runtime flow](shared-react/user-role-apply-flow.png)
+
+Existing implementation at `0cab8f0a4d45f5c309a081366c3340f0cfbd1797`.
+[Editable Python](shared-react/user-role-apply-flow.py). Read the numbered dotted arrows as runtime steps, not dependencies.
+
+| Step | Source trace |
+|---|---|
+| 1 | [`UsersPage`](../../packages/react/src/pages/UsersPage.tsx) opens [`ManageUserRoles`](../../packages/react/src/features/users/ManageUserRoles.tsx) for an eligible row. The dialog reads fresh assignments and pages through roles. Staging, undo and dismissal do not write. Assigning Super Admin requires a separate explicit confirmation. |
+| 2–4 | [`UserAdministrationService.applyRoles`](../../packages/react/src/features/users/UserAdministrationService.ts) resolves removal IDs before dispatch, checks current authority before each write and calls [`ApiClient.mutate`](../../packages/react/src/api/ApiClient.ts) once per role. The [existing routes](../../config/routes/01-api-v1.php) use [`AssignUserRoleAction`](../../src/Adapter/Http/Action/Api/V1/Users/AssignUserRoleAction.php) and [`RemoveUserRoleAction`](../../src/Adapter/Http/Action/Api/V1/Users/RemoveUserRoleAction.php). Count acknowledgements; stop on refusal, uncertainty or lost access. Do not replay or assume membership. |
+| 5–6 | `applyRoles` calls the page's result callback under the submitting authentication before asking [`createAccountSession`](../../packages/react/src/features/auth/AccountSession.ts) to invalidate the directory and reconcile. [`ApplicationView`](../../client/src/routes/ApplicationJourney.tsx) keeps only the notice for this Users visit. A 401 asks [`SessionCoordinator.restore`](../../packages/react/src/features/auth/SessionCoordinator.ts) to restore credentials before the [authority cache](../../packages/react/src/features/authority/AuthorityCache.ts) verifies the principal. |
+| 7a–c | The guarded Users route rereads authorized rows via [`UserDirectoryService.load`](../../packages/react/src/features/users/UserDirectoryService.ts). A failed read does not change the number of writes confirmed. The host reveals the saved notice only to the same verified operator on the same visit, and discards it on logout, operator change or navigation. |
+
+Use `git show 0cab8f0a4d45f5c309a081366c3340f0cfbd1797:<path>` to retrieve the cited source.
+The view omits internal session coordination, server dispatch and transactions, exact error mappings,
+role-catalog internals and unrelated account actions. It is a source trace, not live behavior or acceptance evidence.
+
 ## Responsive and verification boundaries
 
 One captioned table has scoped headers and keyboard-accessible horizontal scrolling when it is wider than
