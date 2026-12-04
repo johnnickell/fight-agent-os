@@ -41,7 +41,17 @@ async function mount(
 }
 
 describe('UserDetail', () => {
-  it.each(['assign', 'remove', 'denied', 'unconfirmed', 'reload failed'] as const)(
+  it.each([
+    'assign',
+    'remove',
+    'denied',
+    'unconfirmed',
+    'reload failed',
+    'refresh during write',
+    'refresh before denial',
+    'refresh before unconfirmed response',
+    'reply during refresh'
+  ] as const)(
     'reconciles a single role operation (%s) without optimistic changes or replay',
     async (scenario) => {
       const role = { name: 'ROLE_CUSTOM', managed: false };
@@ -67,11 +77,19 @@ describe('UserDetail', () => {
           })
         );
       });
-      const { api, cache, service } = directoryDependencies(fetch, [
-        'READ_USERS',
-        'READ_ROLES',
-        'MANAGE_USER_ROLES'
-      ]);
+      const { api, service } = directoryDependencies(fetch);
+      const verified = {
+        status: 'principal',
+        principal: { ...principal, permissions: ['READ_USERS', 'READ_ROLES', 'MANAGE_USER_ROLES'] }
+      } as const;
+      const checking = deferred<typeof verified>();
+      const cache = new AuthorityCache(
+        vi
+          .fn()
+          .mockResolvedValue(verified)
+          .mockResolvedValueOnce(verified)
+          .mockReturnValueOnce(checking.promise)
+      );
       caches.push(cache);
       await cache.load();
       const administration = new UserAdministrationService(api, cache, () => {
@@ -115,18 +133,33 @@ describe('UserDetail', () => {
       expect(writes()[0]?.[0]).toBe(`${detail}/roles/${entry.role_id}`);
       expect(within(assigned).queryByText('ROLE_CUSTOM (Custom)') !== null).toBe(removing);
       expect(reads).toBe(1);
-      const status = scenario === 'denied' ? 403 : scenario === 'unconfirmed' ? 500 : 200;
+      if (scenario.includes('refresh')) {
+        await act(async () => {
+          cache.resume();
+          if (scenario !== 'reply during refresh') {
+            checking.resolve(verified);
+            await cache.load();
+          }
+        });
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(screen.getByText('Waiting for the server to finish the role change.')).toBeVisible();
+        expect(reads).toBe(1);
+      } else checking.resolve(verified);
+      const denied = scenario.includes('denial') || scenario === 'denied';
+      const status = denied ? 403 : scenario.includes('unconfirmed') ? 500 : 200;
       await act(async () => {
         write.resolve(directoryResponse(null, status));
         await write.promise;
       });
       expect(
         await screen.findByText(
-          scenario === 'denied'
+          denied
             ? 'The server denied the change: assign ROLE_CUSTOM.'
-            : scenario === 'unconfirmed'
+            : status === 500
               ? /The result is unconfirmed: assign ROLE_CUSTOM/
-              : `${removing ? 'Removed' : 'Assigned'} ROLE_CUSTOM.`
+              : scenario === 'reply during refresh'
+                ? /The role change result is unconfirmed. Check current assignments/
+                : `${removing ? 'Removed' : 'Assigned'} ROLE_CUSTOM.`
         )
       ).toBeVisible();
       expect(reads).toBe(2);
@@ -134,7 +167,7 @@ describe('UserDetail', () => {
         reread.resolve(
           scenario === 'reload failed'
             ? directoryResponse(null, 500)
-            : directoryResponse({ ...user, roles: removing || scenario === 'denied' ? [] : [role] })
+            : directoryResponse({ ...user, roles: removing || denied ? [] : [role] })
         );
         await reread.promise;
       });
@@ -144,7 +177,7 @@ describe('UserDetail', () => {
       } else {
         const refreshed = await screen.findByRole('region', { name: 'Assigned roles' });
         expect(within(refreshed).queryByText('ROLE_CUSTOM (Custom)') !== null).toBe(
-          !removing && scenario !== 'denied'
+          !removing && !denied
         );
       }
       expect(screen.getByRole('heading', { name: 'User detail' })).toHaveFocus();

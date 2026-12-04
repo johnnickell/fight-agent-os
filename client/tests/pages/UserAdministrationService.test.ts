@@ -1,4 +1,4 @@
-import { UserAdministrationService } from '@fight/react/account';
+import { AuthorityCache, UserAdministrationService } from '@fight/react/account';
 import {
   directoryDependencies,
   directoryPage,
@@ -38,13 +38,15 @@ const permissions = [
 
 async function setup(
   reply: () => Response | Promise<Response> = () => directoryResponse(null),
-  grants = permissions
+  grants = permissions,
+  authority?: AuthorityCache
 ) {
   const fetch = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(() =>
     Promise.resolve(reply())
   );
   const refresh = vi.fn();
-  const { api, cache } = directoryDependencies(fetch, grants);
+  const { api, cache: fallback } = directoryDependencies(fetch, grants);
+  const cache = authority ?? fallback;
   await cache.load();
   return { fetch, cache, refresh, service: new UserAdministrationService(api, cache, refresh) };
 }
@@ -280,6 +282,48 @@ it.each([
     expect(pending).toEqual([true, false]);
     expect(refresh).toHaveBeenCalledExactlyOnceWith(user.userId, outcome);
     expect(fetch).toHaveBeenCalledTimes(1);
+  }
+);
+
+it.each(['logout', 'different operator'] as const)(
+  'does not publish a submitted role change after %s',
+  async (retirement) => {
+    const response = deferred<Response>();
+    const operator = () => ({
+      status: 'principal' as const,
+      principal: {
+        userId: crypto.randomUUID(),
+        email: 'admin@example.test',
+        roles: ['ROLE_SUPER_ADMIN'],
+        permissions
+      }
+    });
+    const first = operator();
+    const second = operator();
+    const authority = new AuthorityCache(
+      vi.fn().mockResolvedValue(second).mockResolvedValueOnce(first)
+    );
+    const { service, cache, fetch, refresh } = await setup(
+      () => response.promise,
+      permissions,
+      authority
+    );
+    const onSettled = vi.fn();
+    const change = service.change(user, { kind: 'assign', role: custom }, '', onSettled);
+    if (retirement === 'logout') await cache.signal('logout');
+    else {
+      await cache.signal('authority-changed');
+      expect(cache.getSnapshot()).toMatchObject({
+        status: 'authenticated',
+        principal: { userId: second.principal.userId }
+      });
+    }
+    response.resolve(directoryResponse(null));
+    expect(await change).toMatchObject({ error: { kind: 'cancelled' } });
+    expect(onSettled).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(user.userId, 'unconfirmed');
+    expect(fetch).toHaveBeenCalledTimes(1);
+    cache.dispose();
   }
 );
 

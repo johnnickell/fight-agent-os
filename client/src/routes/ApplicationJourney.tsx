@@ -119,35 +119,36 @@ export function ApplicationView({
     session.coordinator.getSnapshot
   );
   const route = matchApplicationRoute(pathname);
-  // A visit outlives authority refreshes, but not navigation away from Roles.
-  const roleVisit = useMemo(
-    () => (route?.destination === 'roles' ? { pathname, session } : null),
-    [pathname, route?.destination, session]
+  // A visit outlives authority refreshes, but not navigation to a different page.
+  const adminPage = route?.destination === 'roles' || route?.destination === 'users';
+  const adminVisit = useMemo(
+    () => (adminPage ? { pathname, session } : null),
+    [adminPage, pathname, session]
   );
-  const currentRoleVisit = useRef<typeof roleVisit>(null);
+  const currentAdminVisit = useRef<typeof adminVisit>(null);
   useLayoutEffect(() => {
-    currentRoleVisit.current = roleVisit;
+    currentAdminVisit.current = adminVisit;
     return () => {
-      currentRoleVisit.current = null;
+      currentAdminVisit.current = null;
     };
-  }, [roleVisit]);
+  }, [adminVisit]);
   const [adminOutcome, setAdminOutcome] = useState<{
-    pathname: string;
+    visit: NonNullable<typeof adminVisit>;
     actorId: string;
     notice: AdministrationNotice;
-    roleVisit?: NonNullable<typeof roleVisit>;
+    authenticationIsCurrent?: () => boolean;
     role?: CatalogRole | undefined;
   }>();
   useEffect(() => {
     if (
       !adminOutcome ||
-      (adminOutcome.pathname === pathname && credential.status === 'authenticated')
+      (adminOutcome.visit === adminVisit && credential.status === 'authenticated')
     )
       return;
     queueMicrotask(() => {
       setAdminOutcome((saved) => (saved === adminOutcome ? undefined : saved));
     });
-  }, [adminOutcome, pathname, credential.status]);
+  }, [adminOutcome, adminVisit, credential.status]);
   const passwordChanged = credential.passwordChanged === true || session.passwordChange.completed();
   useEffect(() => {
     if (credential.status === 'authenticated') session.passwordChange.clearCompletion();
@@ -371,14 +372,21 @@ export function ApplicationView({
                 detailHref={(id) => `/admin/users/${id}${window.location.search}`}
                 backHref={`/admin/users${window.location.search}`}
                 notice={
-                  adminOutcome?.pathname === pathname &&
-                  adminOutcome.actorId === authority.principal.userId
+                  adminOutcome?.visit === adminVisit &&
+                  adminOutcome.actorId === authority.principal.userId &&
+                  adminOutcome.authenticationIsCurrent?.()
                     ? adminOutcome.notice
                     : undefined
                 }
-                onOutcome={(notice) =>
-                  setAdminOutcome({ pathname, actorId: authority.principal.userId, notice })
-                }
+                onOutcome={(notice) => {
+                  if (adminVisit && currentAdminVisit.current === adminVisit)
+                    setAdminOutcome({
+                      visit: adminVisit,
+                      actorId: authority.principal.userId,
+                      authenticationIsCurrent: session.authority.captureAuthenticationContext(),
+                      notice
+                    });
+                }}
               />
             ) : route.destination === 'roles' ? (
               <RolesPage
@@ -387,13 +395,13 @@ export function ApplicationView({
                 cache={session.authority}
                 locationRestoration={tableRestoration}
                 notice={
-                  adminOutcome?.roleVisit === roleVisit &&
+                  adminOutcome?.visit === adminVisit &&
                   adminOutcome.actorId === authority.principal.userId
                     ? adminOutcome.notice
                     : undefined
                 }
                 reinspectRole={
-                  adminOutcome?.roleVisit === roleVisit &&
+                  adminOutcome?.visit === adminVisit &&
                   adminOutcome.actorId === authority.principal.userId
                     ? adminOutcome.role
                     : undefined
@@ -404,12 +412,11 @@ export function ApplicationView({
                   );
                 }}
                 onOutcome={(notice, role) => {
-                  if (roleVisit && currentRoleVisit.current === roleVisit)
+                  if (adminVisit && currentAdminVisit.current === adminVisit)
                     setAdminOutcome({
-                      pathname,
                       actorId: authority.principal.userId,
                       notice,
-                      roleVisit,
+                      visit: adminVisit,
                       role
                     });
                 }}

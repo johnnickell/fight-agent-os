@@ -415,7 +415,19 @@ export function UserRoleManager({
             const result = await service.change(user, action, '', (result) => {
               reported = true;
               select(undefined);
-              onOutcome(roleNotice(action, result));
+              const verified = cache.getSnapshot();
+              const mayNameRole =
+                adminAccess(verified, 'READ_ROLES', 'MANAGE_USER_ROLES') &&
+                (role.name !== 'ROLE_SUPER_ADMIN' || adminAccess(verified, 'ASSIGN_SUPER_ADMIN'));
+              onOutcome(
+                mayNameRole
+                  ? roleNotice(action, result)
+                  : {
+                      message:
+                        'The role change result is unconfirmed. Check current assignments before trying again.',
+                      error: true
+                    }
+              );
             });
             if (!reported && scope.isCurrent()) {
               select(undefined);

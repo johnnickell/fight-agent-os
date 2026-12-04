@@ -217,12 +217,14 @@ export class UserAdministrationService {
       const result = await this.api.mutate(method, path, body, (value) =>
         value === null ? (true as const) : null
       );
-      const visible = scope.isCurrent();
+      // A submitted role write can report its outcome across a routine principal check.
+      const visible =
+        scope.isCurrent() ||
+        ((action.kind === 'assign' || action.kind === 'remove') && sameAuthentication());
       try {
         if (visible) onSettled?.(result);
       } finally {
-        // A dispatched write can settle after navigation or principal refresh. Do not
-        // adopt its response into another scope; retire affected views instead.
+        // Never adopt membership from a mutation response. Retire affected views for a fresh read.
         this.refresh(
           user.userId,
           result.ok && sameAuthentication()
