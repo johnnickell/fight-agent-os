@@ -11,7 +11,8 @@ import type { UserAdministrationService } from '../../src/features/users/UserAdm
 import type { DirectoryUser } from '../../src/features/users/UserDirectoryService.js';
 
 vi.mock('../../src/features/users/UserAdministration.js', () => ({
-  UserAdministration: ({ user }: { user: DirectoryUser }) => <p>Actions for {user.email}</p>
+  UserAdministration: ({ user }: { user: DirectoryUser }) => <p>Actions for {user.email}</p>,
+  UserRoleManager: () => null
 }));
 
 const user: DirectoryUser = {
@@ -22,7 +23,11 @@ const user: DirectoryUser = {
   createdAt: '2026-01-01T00:00:00+00:00',
   updatedAt: '2026-01-01T00:00:00+00:00'
 };
-const ok = <T,>(value: T) => ({ ok: true as const, value, correlationId: null });
+const ok = <T,>(value: T) => ({
+  ok: true as const,
+  value,
+  correlationId: null
+});
 const caches: AuthorityCache[] = [];
 
 afterEach(() => {
@@ -32,7 +37,10 @@ afterEach(() => {
 
 async function setup(permissions = ['READ_USERS']) {
   const cache = new AuthorityCache(() =>
-    Promise.resolve({ status: 'principal', principal: { ...principal, permissions } })
+    Promise.resolve({
+      status: 'principal',
+      principal: { ...principal, permissions }
+    })
   );
   caches.push(cache);
   await cache.load();
@@ -55,7 +63,11 @@ describe('Users detail interactions with a stub directory', () => {
       <UsersPage cache={cache} service={service} detailId={detailId} {...callbacks} />
     );
     const { rerender } = render(view());
-    fireEvent.click(await screen.findByRole('button', { name: `View details for ${user.email}` }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `View details for ${user.email}`
+      })
+    );
     if (host) {
       expect(onOpenDetail).toHaveBeenCalledExactlyOnceWith(user.userId);
       expect(service.detail).not.toHaveBeenCalled();

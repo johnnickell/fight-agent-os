@@ -6,7 +6,7 @@ import { PresentationIcon } from '../components/PresentationIcon.js';
 import { readUsers } from '../features/auth/AccountLinks.js';
 import { evaluateAccess } from '../features/authority/evaluateAccess.js';
 import { useAuthority, useAuthorityPresentation } from '../features/authority/useAuthority.js';
-import { UserAdministration } from '../features/users/UserAdministration.js';
+import { UserAdministration, UserRoleManager } from '../features/users/UserAdministration.js';
 
 import type { AuthorityCache } from '../features/authority/AuthorityCache.js';
 import type { AdministrationNotice } from '../features/users/UserAdministration.js';
@@ -67,9 +67,10 @@ export default function UserDetail({
   const state: State = display ? retained : { kind: 'retired' };
   const inFlight = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [roleOutcomes, setRoleOutcomes] = useState(0);
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
-  }, [attempt, userId]);
+    heading.current?.focus();
+  }, [attempt, userId, roleOutcomes]);
   useEffect(() => {
     if (
       state.kind !== 'loading' ||
@@ -177,42 +178,50 @@ export default function UserDetail({
               <dd className="mb-0">{state.user.userId}</dd>
             </dl>
           </section>
-          <div className="user-detail-grid">
-            <section className="user-detail-panel" aria-labelledby="user-role-heading">
-              <h2 id="user-role-heading">Roles</h2>
-              {state.user.roles.length === 0 ? (
-                <p>No roles assigned</p>
-              ) : (
-                <ul className="user-roles">
-                  {state.user.roles.map((role) => (
-                    <li key={role.name}>
-                      {role.name} ({role.managed ? 'Managed' : 'Custom'})
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <section className="user-detail-panel" aria-labelledby="user-history-heading">
-              <h2 id="user-history-heading">Account history</h2>
-              <dl className="mb-0">
-                {(
-                  [
-                    ['Created', state.user.createdAt],
-                    ['Updated', state.user.updatedAt]
-                  ] as const
-                ).map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label} (UTC)</dt>
-                    <dd>
-                      <time dateTime={value}>
-                        {value.replace('T', ' ').replace('+00:00', ' UTC')}
-                      </time>
-                    </dd>
-                  </div>
+          <section className="user-detail-panel" aria-labelledby="user-role-heading">
+            <h2 id="user-role-heading">Roles</h2>
+            {administration && onOutcome ? (
+              <UserRoleManager
+                user={state.user}
+                service={administration}
+                cache={cache}
+                onOutcome={(result) => {
+                  onOutcome(result);
+                  setRoleOutcomes((count) => count + 1);
+                }}
+              />
+            ) : state.user.roles.length === 0 ? (
+              <p>No roles assigned</p>
+            ) : (
+              <ul className="user-roles">
+                {state.user.roles.map((role) => (
+                  <li key={role.name}>
+                    {role.name} ({role.managed ? 'Managed' : 'Custom'})
+                  </li>
                 ))}
-              </dl>
-            </section>
-          </div>
+              </ul>
+            )}
+          </section>
+          <section className="user-detail-panel" aria-labelledby="user-history-heading">
+            <h2 id="user-history-heading">Account history</h2>
+            <dl className="mb-0">
+              {(
+                [
+                  ['Created', state.user.createdAt],
+                  ['Updated', state.user.updatedAt]
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label} (UTC)</dt>
+                  <dd>
+                    <time dateTime={value}>
+                      {value.replace('T', ' ').replace('+00:00', ' UTC')}
+                    </time>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </>
       )}
       {state.kind === 'ready' && administration && onOutcome && (

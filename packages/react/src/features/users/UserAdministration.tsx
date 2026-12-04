@@ -9,11 +9,18 @@ import { actionAllowed, adminAccess, safeAdminReason } from './UserAdministratio
 
 import type { ApiResult } from '../../api/ApiResult.js';
 import type { AuthorityCache, AuthorityScope } from '../authority/AuthorityCache.js';
-import type { AdminAction, UserAdministrationService } from './UserAdministrationService.js';
-import type { DirectoryUser } from './UserDirectoryService.js';
+import type {
+  AdminAction,
+  AdminRole,
+  UserAdministrationService
+} from './UserAdministrationService.js';
+import type { DirectoryRole, DirectoryUser } from './UserDirectoryService.js';
 
 type Selection = { action: AdminAction; label: string; target?: string };
-export type AdministrationNotice = Readonly<{ message: string; error: boolean }>;
+export type AdministrationNotice = Readonly<{
+  message: string;
+  error: boolean;
+}>;
 
 function AdminRecords<T>({
   title,
@@ -34,6 +41,7 @@ function AdminRecords<T>({
   children: (rows: readonly T[]) => React.ReactNode;
 }) {
   const id = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [request, setRequest] = useState({ page: 1 });
   const [response, setResponse] = useState<{
     request: typeof request;
@@ -61,11 +69,15 @@ function AdminRecords<T>({
     };
   }, [request, load, result, allowed, scope]);
   const move = (page: number) => {
-    if (scope.isCurrent()) setRequest({ page });
+    if (!scope.isCurrent()) return;
+    heading.current?.focus();
+    setRequest({ page });
   };
   return (
     <section className="border rounded p-3 my-3" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <h3 className="h5" id={id} ref={heading} tabIndex={-1}>
+        {title}
+      </h3>
       {!result ? (
         <p role="status">Loading {title.toLowerCase()}.</p>
       ) : result.ok ? (
@@ -132,20 +144,22 @@ export function UserAdministration({
   const [selectionScope, setSelectionScope] = useState(scope);
   if (selected && selectionScope !== scope) select(null);
   const pending = useSyncExternalStore(service.subscribe, () => service.isPending(user.userId));
-  const roles = useCallback(
-    (page: number, signal: AbortSignal) => service.roles(page, signal),
-    [service]
-  );
   const sessions = useCallback(
     (page: number, signal: AbortSignal) => service.sessions(user.userId, page, signal),
     [service, user.userId]
   );
   const other =
     presentation.status === 'authenticated' && presentation.principal.userId !== user.userId;
-  const disable: Selection = { action: { kind: 'disable' }, label: 'Disable user' };
+  const disable: Selection = {
+    action: { kind: 'disable' },
+    label: 'Disable user'
+  };
   const lifecycle: Selection[] = [
     { action: { kind: 'enable' }, label: 'Enable user' },
-    { action: { kind: 'restore', state: 'active' }, label: 'Restore as active' },
+    {
+      action: { kind: 'restore', state: 'active' },
+      label: 'Restore as active'
+    },
     {
       action: { kind: 'restore', state: 'pending_activation' },
       label: 'Restore as pending activation'
@@ -181,33 +195,6 @@ export function UserAdministration({
           ))}
         </div>
       )}
-      {user.state === 'active' && adminAccess(presentation, 'READ_ROLES', 'MANAGE_USER_ROLES') && (
-        <AdminRecords
-          title="Role catalog"
-          load={roles}
-          retry={() => service.retryRead()}
-          allowed={adminAccess(authority, 'READ_ROLES', 'MANAGE_USER_ROLES')}
-          scope={scope}
-        >
-          {(rows) =>
-            rows.length === 0 ? (
-              <p>No roles in this catalog.</p>
-            ) : (
-              <ul className="list-unstyled text-break">
-                {rows.map((role) => (
-                  <li key={role.id} className="my-2 d-flex flex-wrap align-items-center gap-2">
-                    <span>
-                      {role.name} ({role.managed ? 'Managed' : 'Custom'})
-                    </span>
-                    {offer({ action: { kind: 'assign', role }, label: `Assign ${role.name}` })}
-                    {offer({ action: { kind: 'remove', role }, label: `Remove ${role.name}` })}
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </AdminRecords>
-      )}
       {adminAccess(presentation, 'READ_SESSIONS') && (
         <AdminRecords
           title="Admin sessions"
@@ -231,7 +218,10 @@ export function UserAdministration({
                     >
                       <span>{label}</span>
                       {offer({
-                        action: { kind: 'revoke', sessionId: session.sessionId },
+                        action: {
+                          kind: 'revoke',
+                          sessionId: session.sessionId
+                        },
                         label: `Revoke ${label}`,
                         target: label
                       })}
@@ -258,7 +248,10 @@ export function UserAdministration({
               select(null);
               onOutcome(
                 result.ok
-                  ? { message: 'The server confirmed the change.', error: false }
+                  ? {
+                      message: 'The server confirmed the change.',
+                      error: false
+                    }
                   : {
                       message:
                         result.error.kind === 'conflict'
@@ -278,16 +271,229 @@ export function UserAdministration({
   );
 }
 
+type RoleSelection = { kind: 'assign'; role: AdminRole } | { kind: 'remove'; role: DirectoryRole };
+
+async function findAssignedRole(
+  service: UserAdministrationService,
+  role: DirectoryRole,
+  signal: AbortSignal
+): Promise<AdminRole | undefined> {
+  // User detail exposes names, not catalog IDs. Bind the ID before confirming removal.
+  for (let page = 1; !signal.aborted; page++) {
+    const result = await service.roles(page, signal);
+    if (!result.ok) return;
+    const match = result.value.rows.find((entry) => entry.name === role.name);
+    if (match) return match.managed === role.managed ? match : undefined;
+    if (page >= result.value.totalPages) return;
+  }
+}
+
+export function UserRoleManager({
+  user,
+  service,
+  cache,
+  onOutcome
+}: {
+  user: DirectoryUser;
+  service: UserAdministrationService;
+  cache: AuthorityCache;
+  onOutcome: (notice: AdministrationNotice) => void;
+}) {
+  const authority = useAuthority(cache);
+  const presentation = useAuthorityPresentation(cache);
+  const scope = cache.captureScope();
+  const pending = useSyncExternalStore(service.subscribe, () => service.isPending(user.userId));
+  const [selection, select] = useState<{
+    change: RoleSelection;
+    scope: AuthorityScope;
+  }>();
+  const active = selection?.scope === scope ? selection : undefined;
+  const seesCatalog =
+    user.state === 'active' &&
+    presentation.status === 'authenticated' &&
+    presentation.principal.userId !== user.userId &&
+    adminAccess(presentation, 'READ_ROLES', 'MANAGE_USER_ROLES');
+  const canRead = seesCatalog && adminAccess(authority, 'READ_ROLES', 'MANAGE_USER_ROLES');
+  const roles = useCallback(
+    (page: number, signal: AbortSignal) => service.roles(page, signal),
+    [service]
+  );
+  const [resolved, setResolved] = useState<{
+    selection: NonNullable<typeof active>;
+    role?: AdminRole;
+  }>();
+  const removal = resolved?.selection === active ? resolved : undefined;
+  useEffect(() => {
+    if (active?.change.kind !== 'remove') return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, active.scope.signal]);
+    void findAssignedRole(service, active.change.role, signal).then((role) => {
+      if (!signal.aborted) setResolved(role ? { selection: active, role } : { selection: active });
+    });
+    return () => controller.abort();
+  }, [active, service]);
+
+  const offer = (change: RoleSelection) => {
+    if (!actionAllowed(authority, user, change)) return null;
+    const verb = change.kind === 'assign' ? 'Assign' : 'Remove';
+    return (
+      <Button
+        aria-label={`${verb} ${change.role.name}`}
+        disabled={pending}
+        onClick={() => {
+          if (
+            active ||
+            service.isPending(user.userId) ||
+            !scope.isCurrent() ||
+            !actionAllowed(cache.getSnapshot(), user, change)
+          )
+            return;
+          select({ change, scope });
+        }}
+      >
+        {verb}
+      </Button>
+    );
+  };
+  return (
+    <>
+      <div className="row g-3">
+        {seesCatalog && (
+          <div className="col-md-6">
+            <AdminRecords
+              title="Available roles"
+              load={roles}
+              retry={() => service.retryRead()}
+              allowed={canRead}
+              scope={scope}
+            >
+              {(rows) => {
+                const available = rows.filter(
+                  (role) => !user.roles.some(({ name }) => name === role.name)
+                );
+                return available.length ? (
+                  <RoleList rows={available} action={(role) => offer({ kind: 'assign', role })} />
+                ) : (
+                  <p>No unassigned roles on this page.</p>
+                );
+              }}
+            </AdminRecords>
+          </div>
+        )}
+        <section className={seesCatalog ? 'col-md-6' : 'col-12'} aria-label="Assigned roles">
+          <h3 className="h5">Assigned roles</h3>
+          {user.roles.length ? (
+            <RoleList rows={user.roles} action={(role) => offer({ kind: 'remove', role })} />
+          ) : (
+            <p>No roles assigned</p>
+          )}
+        </section>
+      </div>
+      {pending && !active && <p role="status">Waiting for the server to finish the role change.</p>}
+      {active && canRead && (
+        <Confirmation
+          selection={{
+            action: active.change,
+            label: `${active.change.kind === 'assign' ? 'Assign' : 'Remove'} ${active.change.role.name}`
+          }}
+          user={user}
+          onClose={() => select(undefined)}
+          preparation={
+            active.change.kind === 'remove' && !removal?.role
+              ? removal
+                ? 'unavailable'
+                : 'loading'
+              : undefined
+          }
+          onConfirm={async () => {
+            const { change } = active;
+            const role = change.kind === 'assign' ? change.role : removal?.role;
+            if (!role || !scope.isCurrent() || !actionAllowed(cache.getSnapshot(), user, change))
+              return;
+            const action = { kind: change.kind, role };
+            let reported = false;
+            const result = await service.change(user, action, '', (result) => {
+              reported = true;
+              select(undefined);
+              onOutcome(roleNotice(action, result));
+            });
+            if (!reported && scope.isCurrent()) {
+              select(undefined);
+              onOutcome(roleNotice(action, result));
+            }
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function RoleList<T extends DirectoryRole>({
+  rows,
+  action
+}: {
+  rows: readonly T[];
+  action: (role: T) => React.ReactNode;
+}) {
+  return (
+    <ul className="list-group">
+      {rows.map((role) => (
+        <li
+          key={role.name}
+          className="list-group-item d-flex flex-wrap align-items-center justify-content-between gap-2 text-break"
+        >
+          <span>
+            {role.name} ({role.managed ? 'Managed' : 'Custom'})
+          </span>
+          {action(role)}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function roleNotice(
+  { kind, role }: { kind: RoleSelection['kind']; role: AdminRole },
+  result: ApiResult<true>
+): AdministrationNotice {
+  const verb = kind === 'assign' ? 'assign' : 'remove';
+  if (result.ok)
+    return {
+      message: `${kind === 'assign' ? 'Assigned' : 'Removed'} ${role.name}.`,
+      error: false
+    };
+  const rejected = [
+    'authentication',
+    'authorization',
+    'conflict',
+    'not-found',
+    'rule-violation',
+    'validation'
+  ].includes(result.error.kind);
+  return {
+    message: rejected
+      ? `The server denied the change: ${verb} ${role.name}.`
+      : `The result is unconfirmed: ${verb} ${role.name}. Check current assignments before trying again.`,
+    error: true
+  };
+}
+
 function Confirmation({
   selection,
   user,
   onClose,
-  onConfirm
+  onConfirm,
+  preparation
 }: {
-  selection: Selection;
+  selection: {
+    action: AdminAction<DirectoryRole>;
+    label: string;
+    target?: string;
+  };
   user: DirectoryUser;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
+  preparation?: 'loading' | 'unavailable' | undefined;
 }) {
   const title = useId();
   const description = useId();
@@ -353,6 +559,12 @@ function Confirmation({
             </small>
           </div>
         )}
+        {preparation === 'loading' && <p role="status">Finding this role in the catalog.</p>}
+        {preparation === 'unavailable' && (
+          <p role="alert">
+            This role could not be found in the current role catalog. No change was sent.
+          </p>
+        )}
         {pending && <p role="status">Waiting for the server.</p>}
       </Modal.Body>
       <Modal.Footer>
@@ -368,7 +580,7 @@ function Confirmation({
         <Button
           busy={pending}
           busyLabel="Waiting for the server"
-          disabled={revoke && !safeAdminReason(reason)}
+          disabled={!!preparation || (revoke && !safeAdminReason(reason))}
           onClick={() => {
             if (busy.current || (revoke && !safeAdminReason(reason))) return;
             busy.current = true;

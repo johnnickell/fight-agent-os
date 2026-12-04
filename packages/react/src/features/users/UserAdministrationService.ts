@@ -7,18 +7,22 @@ import { decodeSessionsPage } from '../sessions/OwnedSessionsService.js';
 import type { ApiClient } from '../../api/ApiClient.js';
 import type { ApiResult } from '../../api/ApiResult.js';
 import type { AuthorityCache, AuthorityState } from '../authority/AuthorityCache.js';
-import type { DirectoryUser } from './UserDirectoryService.js';
+import type { DirectoryRole, DirectoryUser } from './UserDirectoryService.js';
 
 const idPattern =
   /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}(?![\s\S])/;
 const superAdmin = 'ROLE_SUPER_ADMIN';
 const pageSize = 25;
 const lastAdminPage = 1000;
-export type AdminRole = Readonly<{ id: string; name: string; managed: boolean }>;
-export type AdminAction =
+export type AdminRole = Readonly<{
+  id: string;
+  name: string;
+  managed: boolean;
+}>;
+export type AdminAction<Role extends DirectoryRole = AdminRole> =
   | { kind: 'disable' | 'enable' }
   | { kind: 'restore'; state: 'active' | 'pending_activation' }
-  | { kind: 'assign' | 'remove'; role: AdminRole }
+  | { kind: 'assign' | 'remove'; role: Role }
   | { kind: 'revoke'; sessionId: string };
 
 export function adminAccess(authority: AuthorityState, ...all: string[]): boolean {
@@ -28,7 +32,11 @@ export function adminAccess(authority: AuthorityState, ...all: string[]): boolea
   );
 }
 
-export function actionAllowed(authority: AuthorityState, user: DirectoryUser, action: AdminAction) {
+export function actionAllowed(
+  authority: AuthorityState,
+  user: DirectoryUser,
+  action: AdminAction<DirectoryRole>
+) {
   if (authority.status !== 'authenticated' || authority.principal.userId === user.userId)
     return false;
   switch (action.kind) {

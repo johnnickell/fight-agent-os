@@ -5,7 +5,7 @@ import {
   directoryResponse,
   directoryUser
 } from '@fixtures/userDirectoryFixtures';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,7 +70,7 @@ async function mount({
     />
   );
   await screen.findByText(user.email);
-  return { catalog, user, fetch, refresh, onOutcome };
+  return { catalog, user, fetch, refresh, onOutcome, cache };
 }
 
 describe('browser user administration', () => {
@@ -105,8 +105,11 @@ describe('browser user administration', () => {
     await operator.click(action);
     const dialog = screen.getByRole('dialog', { name: 'Assign ROLE_SUPER_ADMIN?' });
     expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    expect(dialog).toHaveTextContent(user.email);
+    expect(dialog).toHaveTextContent('across the entire installation');
     await operator.keyboard('{Escape}');
     expect(dialog).not.toBeInTheDocument();
+    expect(action).toHaveFocus();
     expect(fetch.mock.calls.some(([, options]) => options.method === 'PUT')).toBe(false);
     await operator.click(action);
     await operator.click(screen.getByRole('button', { name: 'Confirm Super Admin assignment' }));
@@ -114,10 +117,21 @@ describe('browser user administration', () => {
     expect(path).toBe(`/api/v1/users/${user.user_id}/roles/${catalog[1]?.role_id}`);
     expect(options?.body).toBe(JSON.stringify({ confirm: true, confirm_super_admin: true }));
     expect(onOutcome).toHaveBeenCalledWith({
-      message: 'The server denied the change.',
+      message: 'The server denied the change: assign ROLE_SUPER_ADMIN.',
       error: true
     });
     expect(refresh).toHaveBeenCalledWith(user.user_id, 'unconfirmed');
+  });
+
+  it('discards an open role confirmation after authority is checked again', async () => {
+    const { cache, fetch } = await mount();
+    const operator = userEvent.setup();
+    await operator.click(await screen.findByRole('button', { name: 'Assign ROLE_CUSTOM' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await act(() => cache.signal('authority-changed'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await operator.keyboard('{Enter}');
+    expect(fetch.mock.calls.some(([, options]) => options.method === 'PUT')).toBe(false);
   });
 
   it('does not offer elevation without the distinct permission even when the role is available', async () => {
@@ -254,21 +268,21 @@ describe('browser user administration', () => {
       />
     );
     const operator = userEvent.setup();
-    const next = await screen.findByRole('button', { name: 'Next role catalog page' });
-    expect(screen.getByRole('button', { name: 'Previous role catalog page' })).toBeDisabled();
+    const next = await screen.findByRole('button', { name: 'Next available roles page' });
+    expect(screen.getByRole('button', { name: 'Previous available roles page' })).toBeDisabled();
     await operator.click(next);
     await screen.findByRole('button', { name: 'Assign ROLE_SECOND' });
-    await operator.click(screen.getByRole('button', { name: 'Previous role catalog page' }));
+    await operator.click(screen.getByRole('button', { name: 'Previous available roles page' }));
     await screen.findByRole('button', { name: 'Assign ROLE_FIRST' });
-    await operator.click(screen.getByRole('button', { name: 'Next role catalog page' }));
+    await operator.click(screen.getByRole('button', { name: 'Next available roles page' }));
     await screen.findByRole('button', { name: 'Assign ROLE_SECOND' });
 
     shrunk = true;
-    await operator.click(screen.getByRole('button', { name: 'Reload role catalog' }));
+    await operator.click(screen.getByRole('button', { name: 'Reload available roles' }));
     await screen.findByRole('button', { name: 'Assign ROLE_FIRST' });
     expect(screen.queryByRole('button', { name: 'Assign ROLE_SECOND' })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Next role catalog page' })
+      screen.queryByRole('button', { name: 'Next available roles page' })
     ).not.toBeInTheDocument();
   });
 

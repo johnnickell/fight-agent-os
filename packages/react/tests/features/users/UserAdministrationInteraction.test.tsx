@@ -2,7 +2,6 @@ import { principal } from '@fixtures/authorityFixtures';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { apiFailure } from '../../../src/api/ApiResult.js';
 import { AuthorityCache } from '../../../src/features/authority/AuthorityCache.js';
 import { UserAdministration } from '../../../src/features/users/UserAdministration.js';
 
@@ -31,9 +30,11 @@ const session: OwnedSession = {
   remembered: false,
   current: false
 };
-const role = { id: crypto.randomUUID(), name: 'ROLE_USER', managed: true };
-const elevatedRole = { id: crypto.randomUUID(), name: 'ROLE_SUPER_ADMIN', managed: true };
-const ok = <T,>(value: T): ApiResult<T> => ({ ok: true, value, correlationId: null });
+const ok = <T,>(value: T): ApiResult<T> => ({
+  ok: true,
+  value,
+  correlationId: null
+});
 const page = <T,>(rows: T[], totalPages = 1) => ok({ rows, totalPages });
 const permissions = [
   'READ_USERS',
@@ -50,7 +51,10 @@ afterEach(() => caches.splice(0).forEach((cache) => cache.dispose()));
 
 async function setup(user = target) {
   const cache = new AuthorityCache(() =>
-    Promise.resolve({ status: 'principal', principal: { ...principal, permissions } })
+    Promise.resolve({
+      status: 'principal',
+      principal: { ...principal, permissions }
+    })
   );
   caches.push(cache);
   await cache.load();
@@ -80,34 +84,6 @@ async function setup(user = target) {
 }
 
 describe('UserAdministration with stub read and change ports', () => {
-  it('returns a shrunken role catalog to page one and retries an unavailable read explicitly', async () => {
-    const d = await setup();
-    d.roles
-      .mockResolvedValueOnce(page([role, elevatedRole], 2))
-      .mockResolvedValueOnce(page([elevatedRole], 2))
-      .mockResolvedValueOnce(page([role], 2))
-      .mockResolvedValueOnce(page([], 1))
-      .mockResolvedValueOnce(apiFailure('authorization'));
-    d.mount();
-    expect(await screen.findByRole('button', { name: 'Remove ROLE_USER' })).toBeVisible();
-    const assign = screen.getByRole('button', { name: 'Assign ROLE_SUPER_ADMIN' });
-    fireEvent.click(assign);
-    expect(screen.getByText(/grants Super Admin authority/)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', keyCode: 27 });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(d.change).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Next role catalog page' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Previous role catalog page' }));
-    expect(await screen.findByRole('button', { name: 'Remove ROLE_USER' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Next role catalog page' }));
-    expect(await screen.findByText('Access forbidden.')).toBeVisible();
-    expect(d.roles.mock.calls.map(([number]) => number)).toEqual([1, 2, 1, 2, 1]);
-    fireEvent.click(screen.getByRole('button', { name: 'Reload role catalog' }));
-    expect(await screen.findByText('No roles in this catalog.')).toBeVisible();
-    expect(d.retryRead).toHaveBeenCalledExactlyOnceWith();
-  });
-
   it('holds a revocation pending until settlement and forwards the exact safe reason', async () => {
     const d = await setup();
     d.sessions.mockResolvedValue(page([session]));

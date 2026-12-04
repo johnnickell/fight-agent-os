@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 import { apiFailure } from '@fight/react/account';
 import { AuthorityCache, UserAdministrationService, UserDetail } from '@fight/react/account';
 import { deferred } from '@fixtures/apiFixtures';
@@ -8,7 +10,7 @@ import {
   directoryResponse,
   directoryUser
 } from '@fixtures/userDirectoryFixtures';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,6 +41,117 @@ async function mount(
 }
 
 describe('UserDetail', () => {
+  it.each(['assign', 'remove', 'denied', 'unconfirmed', 'reload failed'] as const)(
+    'reconciles a single role operation (%s) without optimistic changes or replay',
+    async (scenario) => {
+      const role = { name: 'ROLE_CUSTOM', managed: false };
+      const entry = { ...role, role_id: crypto.randomUUID(), revision: `${crypto.randomUUID()}:1` };
+      const removing = scenario === 'remove';
+      const user = directoryUser({ state: 'active', roles: removing ? [role] : [] });
+      const detail = `/api/v1/users/${user.user_id}`;
+      const write = deferred<Response>();
+      const reread = deferred<Response>();
+      let reads = 0;
+      const fetch = vi.fn((url: string, init: RequestInit) => {
+        if (init.method === 'PUT' || init.method === 'DELETE') return write.promise;
+        if (url === detail)
+          return ++reads === 1 ? Promise.resolve(directoryResponse(user)) : reread.promise;
+        const page = url.includes('page=2&') ? 2 : 1;
+        return Promise.resolve(
+          directoryResponse({
+            page,
+            per_page: 25,
+            total_pages: 2,
+            total_records: 26,
+            records: removing && page === 1 ? [] : [entry]
+          })
+        );
+      });
+      const { api, cache, service } = directoryDependencies(fetch, [
+        'READ_USERS',
+        'READ_ROLES',
+        'MANAGE_USER_ROLES'
+      ]);
+      caches.push(cache);
+      await cache.load();
+      const administration = new UserAdministrationService(api, cache, () => {
+        service.invalidate();
+        void cache.signal('authority-changed');
+      });
+      function Detail() {
+        const [notice, setNotice] = useState<{ error: boolean; message: string }>();
+        return (
+          <UserDetail
+            userId={user.user_id}
+            cache={cache}
+            service={service}
+            onBack={() => {}}
+            administration={administration}
+            notice={notice}
+            onOutcome={setNotice}
+          />
+        );
+      }
+      render(<Detail />);
+      const assigned = await screen.findByRole('region', { name: 'Assigned roles' });
+      const operator = userEvent.setup();
+      const label = removing ? 'Remove ROLE_CUSTOM' : 'Assign ROLE_CUSTOM';
+      const action = await screen.findByRole('button', { name: label });
+      expect(
+        removing ? assigned : screen.getByRole('region', { name: 'Available roles' })
+      ).toContainElement(action);
+      const mutation = removing ? 'DELETE' : 'PUT';
+      const writes = () => fetch.mock.calls.filter(([, init]) => init.method === mutation);
+      action.focus();
+      await operator.keyboard('{Enter}{Enter}');
+      expect(writes()).toHaveLength(0);
+      expect(action).toHaveFocus();
+      await operator.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Confirm change' })).toBeEnabled()
+      );
+      await operator.keyboard('{Tab}{Enter}');
+      expect(writes()).toHaveLength(1);
+      expect(writes()[0]?.[0]).toBe(`${detail}/roles/${entry.role_id}`);
+      expect(within(assigned).queryByText('ROLE_CUSTOM (Custom)') !== null).toBe(removing);
+      expect(reads).toBe(1);
+      const status = scenario === 'denied' ? 403 : scenario === 'unconfirmed' ? 500 : 200;
+      await act(async () => {
+        write.resolve(directoryResponse(null, status));
+        await write.promise;
+      });
+      expect(
+        await screen.findByText(
+          scenario === 'denied'
+            ? 'The server denied the change: assign ROLE_CUSTOM.'
+            : scenario === 'unconfirmed'
+              ? /The result is unconfirmed: assign ROLE_CUSTOM/
+              : `${removing ? 'Removed' : 'Assigned'} ROLE_CUSTOM.`
+        )
+      ).toBeVisible();
+      expect(reads).toBe(2);
+      await act(async () => {
+        reread.resolve(
+          scenario === 'reload failed'
+            ? directoryResponse(null, 500)
+            : directoryResponse({ ...user, roles: removing || scenario === 'denied' ? [] : [role] })
+        );
+        await reread.promise;
+      });
+      if (scenario === 'reload failed') {
+        expect(await screen.findByText('User detail unavailable')).toBeVisible();
+        expect(screen.getByText('Assigned ROLE_CUSTOM.')).toBeVisible();
+      } else {
+        const refreshed = await screen.findByRole('region', { name: 'Assigned roles' });
+        expect(within(refreshed).queryByText('ROLE_CUSTOM (Custom)') !== null).toBe(
+          !removing && scenario !== 'denied'
+        );
+      }
+      expect(screen.getByRole('heading', { name: 'User detail' })).toHaveFocus();
+      expect(writes()).toHaveLength(1);
+    }
+  );
+
   it('retains verified detail through an unchanged access check without reading it again', async () => {
     const user = directoryUser();
     const fetch = vi.fn((url: string) =>
