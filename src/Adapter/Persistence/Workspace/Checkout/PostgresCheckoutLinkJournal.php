@@ -18,10 +18,12 @@ use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
 use App\Domain\Workspace\Checkout\RetainedCheckoutLink;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectId;
+use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\WorktreeId;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use LogicException;
 
 /**
@@ -46,49 +48,23 @@ final readonly class PostgresCheckoutLinkJournal implements CheckoutLinkJournal,
      */
     public function find(CheckoutLinkRequest $request): ?RetainedCheckoutLink
     {
-        $row = $this->connection->fetchAssociative(<<<'SQL'
-SELECT p.request, p.binding, p.request_digest, p.issued_at, p.expires_at, i.operation_id,
-       i.checkout_id, i.worktree_id, i.common_directory, i.worktree_path, i.generation, i.intended_marker,
-       r.operation_id AS result_id, r.project_id AS result_project, r.host_id AS result_host,
-       r.checkout_id AS result_checkout, r.worktree_id AS result_worktree, r.generation AS result_generation
-FROM checkout_link_proposals p LEFT JOIN checkout_link_intents i ON i.proposal_id = p.id
-LEFT JOIN checkout_link_results r ON r.operation_id = i.operation_id
-WHERE p.workspace_id = ? AND p.actor_id = ? AND p.idempotency_key = ?
-SQL, [$request->workspaceId->toString(), $request->actorId->toString(), $request->idempotencyKey]);
-        if ($row === false) {
-            return null;
-        }
-        $issuedAt = new DateTimeImmutable($row['issued_at']);
-        $expiresAt = new DateTimeImmutable($row['expires_at']);
-        $binding = base64_decode($row['binding'], true);
-        if ($binding === false || $row['request_digest'] !== self::digest($row['request'], $binding, $expiresAt)) {
-            throw new LogicException('Invalid retained checkout proposal.');
-        }
-
-        return new RetainedCheckoutLink(
-            CheckoutLinkRequest::fromArray(json_decode($row['request'], true, 16, JSON_THROW_ON_ERROR)),
-            $issuedAt,
-            $expiresAt,
-            $binding,
-            $row['operation_id'] !== null && $row['result_id'] === null,
-            $row['operation_id'] === null ? null : new CheckoutLinkReservation(
-                CheckoutLinkOperationId::fromString($row['operation_id']),
-                CheckoutId::fromString($row['checkout_id']),
-                WorktreeId::fromString($row['worktree_id']),
-                $row['common_directory'],
-                $row['worktree_path'],
-                (int) $row['generation'],
-                $row['intended_marker']
-            ),
-            $row['result_id'] === null ? null : new CheckoutLinkResult(
-                CheckoutLinkOperationId::fromString($row['result_id']),
-                ProjectId::fromString($row['result_project']),
-                HostId::fromString($row['result_host']),
-                CheckoutId::fromString($row['result_checkout']),
-                WorktreeId::fromString($row['result_worktree']),
-                (int) $row['result_generation']
-            )
+        return $this->read(
+            'p.idempotency_key = ?',
+            $request->workspaceId,
+            $request->actorId,
+            $request->idempotencyKey
         );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findAdmittedOperation(
+        WorkspaceId $workspaceId,
+        UserId $actorId,
+        CheckoutLinkOperationId $operationId
+    ): ?RetainedCheckoutLink {
+        return $this->read('i.operation_id = ?', $workspaceId, $actorId, $operationId->toString());
     }
 
     /**
@@ -208,6 +184,63 @@ SQL, [$workspace]) >= self::MAX_OPEN_PROPOSALS
     private static function digest(string $request, string $binding, DateTimeImmutable $expiry): string
     {
         return hash('sha256', serialize(['human', 'link_checkout', 1, $request, $binding, $expiry->format('U.u')]));
+    }
+
+    /**
+     * Reads an exact subject using one of the fixed internal predicates above
+     */
+    private function read(
+        string $predicate,
+        WorkspaceId $workspaceId,
+        UserId $actorId,
+        string $selector
+    ): ?RetainedCheckoutLink {
+        $sql = <<<'SQL'
+SELECT p.request, p.binding, p.request_digest, p.issued_at, p.expires_at, i.operation_id,
+       i.checkout_id, i.worktree_id, i.common_directory, i.worktree_path, i.generation, i.intended_marker,
+       r.operation_id AS result_id, r.project_id AS result_project, r.host_id AS result_host,
+       r.checkout_id AS result_checkout, r.worktree_id AS result_worktree, r.generation AS result_generation
+FROM checkout_link_proposals p LEFT JOIN checkout_link_intents i ON i.proposal_id = p.id
+LEFT JOIN checkout_link_results r ON r.operation_id = i.operation_id
+WHERE p.workspace_id = ? AND p.actor_id = ?
+SQL;
+        $row = $this->connection->fetchAssociative($sql.' AND '.$predicate, [
+            $workspaceId->toString(), $actorId->toString(), $selector
+        ]);
+        if ($row === false) {
+            return null;
+        }
+        $issuedAt = new DateTimeImmutable($row['issued_at']);
+        $expiresAt = new DateTimeImmutable($row['expires_at']);
+        $binding = base64_decode($row['binding'], true);
+        if ($binding === false || $row['request_digest'] !== self::digest($row['request'], $binding, $expiresAt)) {
+            throw new LogicException('Invalid retained checkout proposal.');
+        }
+
+        return new RetainedCheckoutLink(
+            CheckoutLinkRequest::fromArray(json_decode($row['request'], true, 16, JSON_THROW_ON_ERROR)),
+            $issuedAt,
+            $expiresAt,
+            $binding,
+            $row['operation_id'] !== null && $row['result_id'] === null,
+            $row['operation_id'] === null ? null : new CheckoutLinkReservation(
+                CheckoutLinkOperationId::fromString($row['operation_id']),
+                CheckoutId::fromString($row['checkout_id']),
+                WorktreeId::fromString($row['worktree_id']),
+                $row['common_directory'],
+                $row['worktree_path'],
+                (int) $row['generation'],
+                $row['intended_marker']
+            ),
+            $row['result_id'] === null ? null : new CheckoutLinkResult(
+                CheckoutLinkOperationId::fromString($row['result_id']),
+                ProjectId::fromString($row['result_project']),
+                HostId::fromString($row['result_host']),
+                CheckoutId::fromString($row['result_checkout']),
+                WorktreeId::fromString($row['result_worktree']),
+                (int) $row['result_generation']
+            )
+        );
     }
 
     /**

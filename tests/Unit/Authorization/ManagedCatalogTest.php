@@ -32,10 +32,10 @@ final class ManagedCatalogTest extends TestCase
         ];
         $policy = InstallationManagedPolicy::create($permissions, $roles);
         self::assertCount(3, $policy->getRoles()[0]->getPermissionIds());
-        self::assertCount(32, $policy->getRoles()[1]->getPermissionIds());
-        self::assertSame($future, $policy->getRoles()[1]->getPermissionIds()[31]->toString());
+        self::assertCount(33, $policy->getRoles()[1]->getPermissionIds());
+        self::assertSame($future, $policy->getRoles()[1]->getPermissionIds()[32]->toString());
         self::assertSame([], $policy->getRoles()[2]->getPermissionIds());
-        self::assertCount(27, $policy->getReferencedPermissionIds());
+        self::assertCount(28, $policy->getReferencedPermissionIds());
     }
 
     /**

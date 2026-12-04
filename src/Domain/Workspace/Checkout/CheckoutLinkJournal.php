@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Workspace\Checkout;
 
+use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 
 /**
  * Interface CheckoutLinkJournal
@@ -17,6 +19,15 @@ interface CheckoutLinkJournal
      * Finds the original proposal or pending result under its verified human and key
      */
     public function find(CheckoutLinkRequest $request): ?RetainedCheckoutLink;
+
+    /**
+     * Resolves an admitted operation only within the original human's Workspace
+     */
+    public function findAdmittedOperation(
+        WorkspaceId $workspaceId,
+        UserId $actorId,
+        CheckoutLinkOperationId $operationId
+    ): ?RetainedCheckoutLink;
 
     /**
      * Acquires the Workspace fence and locks the participating Host and Project

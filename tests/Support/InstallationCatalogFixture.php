@@ -44,7 +44,7 @@ final class InstallationCatalogFixture implements ManagedPolicyCatalog
             'UPDATE_ROLES', 'DELETE_ROLES', 'READ_PERMISSIONS', 'MANAGE_ROLE_PERMISSIONS', 'READ_SWAGGER',
             'READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS', 'READ_LOGS', 'EXPORT_LOGS',
             'RESTORE_LOG_ARCHIVES', 'DOWNLOAD_LOG_ARCHIVES', 'READ_INSTALLATION_INFORMATION',
-            'PREVIEW_PROJECT_CHECKOUTS'
+            'PREVIEW_PROJECT_CHECKOUTS', 'LINK_PROJECT_CHECKOUTS'
         ]);
 
         return $catalogs = [$permissions, [

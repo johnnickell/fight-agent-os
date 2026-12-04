@@ -153,7 +153,7 @@ final class PostgresCheckoutLinkJournalTest extends TestCase
             'result_worktree'   => $request->worktreeId->toString(),
             'result_generation' => '1'
         ]);
-        $complete = $journal->find($request);
+        $complete = $journal->findAdmittedOperation($request->workspaceId, $request->actorId, $request->operationId);
         self::assertFalse($complete?->pending);
         self::assertTrue($complete->admitted());
         self::assertEquals($request->checkoutId, $complete->result?->checkoutId);

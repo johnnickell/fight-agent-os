@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Console\CheckoutExecutorAdmission;
+use App\Adapter\Console\CheckoutLinkPhaseCommand;
+use App\Adapter\Console\CheckoutLinkPhaseExchange;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewCheckoutLinkResponder;
@@ -11,6 +14,8 @@ use App\Adapter\Installation\ReadOnlyGitConfig;
 use App\Adapter\Installation\UnavailableCheckoutLinkWriter;
 use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutLinkJournal;
 use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutLinks;
+use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
+use App\Application\Authorization\PermissionGuard;
 use App\Application\Workspace\Checkout\CheckoutLinkCompletionAudit;
 use App\Application\Workspace\Checkout\CheckoutLinkIntentAudit;
 use App\Application\Workspace\Checkout\CheckoutLinkWriterBoundary;
@@ -32,6 +37,7 @@ use App\Domain\Workspace\Host\HostRepository;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Worktree\WorktreeRepository;
 use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -52,7 +58,7 @@ return static function (Container $container): void {
             $container->get(HostRepository::class),
             $container->get(CheckoutObserver::class)
         ));
-    // Private phases have no external entry and today's read-only observer cannot admit them.
+    // Today's read-only observer cannot admit physical intent or finalization.
     $container->set(PostgresCheckoutLinkJournal::class, static fn(Container $c): PostgresCheckoutLinkJournal =>
         new PostgresCheckoutLinkJournal($c->get(Connection::class)));
     $container->set(CheckoutLinkJournal::class, static fn(Container $c): CheckoutLinkJournal =>
@@ -109,6 +115,20 @@ return static function (Container $container): void {
         PreviewCheckoutLink::class   => PreviewCheckoutLinkHandler::class,
         GetCheckoutLinkResult::class => GetCheckoutLinkResultHandler::class
     ]);
+    $container->set(CheckoutExecutorAdmission::class, static fn(): CheckoutExecutorAdmission =>
+        new CheckoutExecutorAdmission());
+    $container->set(CheckoutLinkPhaseExchange::class, static fn(Container $c): CheckoutLinkPhaseExchange =>
+        new CheckoutLinkPhaseExchange(
+            $c->get(CheckoutExecutorAdmission::class),
+            $c->get(AuthenticateAccessToken::class),
+            $c->get(AuthoritativePrincipalResolver::class),
+            $c->get(PermissionGuard::class),
+            $c->get(ProjectWorkspaceAdmission::class),
+            $c->get(CheckoutLinkJournal::class),
+            $c->get(QueryBus::class)
+        ));
+    $container->set(CheckoutLinkPhaseCommand::class, static fn(Container $c): CheckoutLinkPhaseCommand =>
+        new CheckoutLinkPhaseCommand($c->get(CheckoutLinkPhaseExchange::class)));
     $container->set(PreviewCheckoutLinkResponder::class, static fn(Container $c): PreviewCheckoutLinkResponder =>
         new PreviewCheckoutLinkResponder($c->get(JSendResponseFactory::class)));
     $container->set(PreviewCheckoutLinkAction::class, static fn(Container $container): PreviewCheckoutLinkAction =>

@@ -14,8 +14,36 @@ later one ran.
 | 3 | [Finalization](../../../src/Application/Workspace/Checkout/CommandHandler/FinalizeCheckoutLinkHandler.php), [writer boundary](../../../src/Application/Workspace/Checkout/CheckoutLinkWriterBoundary.php) and [linked persistence](../../../src/Adapter/Persistence/Workspace/Checkout/PostgresCheckoutLinks.php) | Accept readback only under current admission and Host exclusion. Recheck exact evidence and reservation under the database fence; commit both links, original result and initial locator history before emitting events. |
 | 4 | [Status query](../../../src/Application/Workspace/Checkout/QueryHandler/GetCheckoutLinkResultHandler.php) | On a separately admitted read, recover the original typed result or pending state without reopening Git. |
 
-The [composition](../../../config/application/checkout-link.php) gives these commands and the status query no
-external entry. PostgreSQL tests inject qualified observations; the installed writer adapter refuses. Public
-preview is read-only and is not shown. Native marker publication, bounded discovery of pending operations,
-linked availability reads and designation are not implemented here. See the
+The diagram shows only the database interactions; the Console entry below is separate. PostgreSQL tests inject
+qualified observations. Public preview is read-only. See the
 [registration runbook](../REPOSITORY_REGISTRATION.md#private-first-link-preparation-intent-and-finalization).
+
+## Private Console exchange
+
+The foreground `./bin/console checkout-link:phase` writes one random challenge as a JSON line. It reads one
+newline-terminated JSON array, up to 8,192 bytes including the newline, from protected stdin:
+
+```text
+[phase, workspace_id, project_id, host_id, operation_id, generation, root_locator, grant_revision, access_token, signature_hex]
+```
+
+Sign the compact JSON encoding of `["fight-checkout-link-console-v1", challenge, first_eight_fields,
+hex_sha256_of_access_token]` with Ed25519. The private key stays on the native side; the access token and proof
+are never arguments or a retained command payload. The private tooling configuration expects
+`APP_CHECKOUT_LINK_EXECUTOR` as a JSON string encoding `[host_id, root_locator, grant_revision, public_key_hex]`.
+It reads the mounted configuration, not an environment override. No installed enrollment or rotation procedure
+provisions this record yet. Missing enrollment refuses; removal or revision change invalidates the old proof on
+the next request. Configuration matching is not proof that the approved root still exists or is the same object.
+
+Every phase checks the signature, current access token/session, `READ_PROJECTS`, initial Workspace administrator
+scope, original human and exact retained operation. `publish` and `finalize` also require the separate
+`LINK_PROJECT_CHECKOUTS` permission. `status` reads `pending` or the original `complete` result through the query
+bus without opening Git. Both physical phases always return `held` after admission. Invalid, interrupted or
+unauthorized requests refuse without exposing details or reaching a writer. A lost response is not proof of
+rollback or of another process stopping.
+
+The installed Console is not connected to the native publisher. The Console runs in the tooling container; it
+cannot read the actual FPM mount as though it were native evidence. Keep publication and transaction B disabled
+until native and FPM pinned-object correspondence, retained preimage and replacement identity, and lock lifetime
+through acknowledged or proven-quiescent B are qualified. Bounded pending discovery, linked availability and
+designation are also unfinished.

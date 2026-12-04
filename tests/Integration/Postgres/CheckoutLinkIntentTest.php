@@ -115,6 +115,11 @@ final class CheckoutLinkIntentTest extends TestCase
         $proposal = $journal->find($request);
         self::assertNotNull($proposal);
         self::assertFalse($proposal->pending);
+        self::assertNull($journal->findAdmittedOperation(
+            $request->workspaceId,
+            $request->actorId,
+            $request->operationId
+        ));
         self::assertEquals($this->clock->now()->modify('+10 minutes'), $proposal->expiresAt);
         self::assertSame([], $this->connection->fetchAllAssociative('SELECT * FROM checkout_link_intents'));
         self::assertSame([], $this->connection->fetchAllAssociative('SELECT * FROM checkout_link_intent_audit'));
@@ -145,7 +150,18 @@ final class CheckoutLinkIntentTest extends TestCase
         $second = $this->connection();
         try {
             $this->bus($second, beforeObservation: self::fail(...))->execute(new LinkCheckout($request));
-            $pending = (new PostgresCheckoutLinkJournal($second))->find($request);
+            $journal = new PostgresCheckoutLinkJournal($second);
+            $pending = $journal->findAdmittedOperation($request->workspaceId, $request->actorId, $request->operationId);
+            self::assertNull($journal->findAdmittedOperation(
+                $request->workspaceId,
+                UserId::generate(),
+                $request->operationId
+            ));
+            self::assertNull($journal->findAdmittedOperation(
+                WorkspaceId::generate(),
+                $request->actorId,
+                $request->operationId
+            ));
             self::assertTrue($pending?->pending);
             self::assertSame($request->toArray(), $pending->request->toArray());
         } finally {
@@ -278,7 +294,11 @@ final class CheckoutLinkIntentTest extends TestCase
             $unusedWriter = $this->createMock(CheckoutLinkWriterBoundary::class);
             $unusedWriter->expects(self::never())->method('withReadback');
             $this->finalizer($second, $unusedWriter, $events)->execute($command);
-            $original = (new PostgresCheckoutLinkJournal($second))->find($request);
+            $original = (new PostgresCheckoutLinkJournal($second))->findAdmittedOperation(
+                $request->workspaceId,
+                $request->actorId,
+                $request->operationId
+            );
             self::assertFalse($original?->pending);
             self::assertEquals($request->operationId, $original->result?->operationId);
             self::assertEquals($request->checkoutId, $original->result?->checkoutId);

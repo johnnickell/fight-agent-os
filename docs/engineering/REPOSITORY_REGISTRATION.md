@@ -162,11 +162,13 @@ If finalization fails before commit, pending reservations remain. If the respons
 `GetCheckoutLinkResult` query recovers the original typed result without another write, Git read or event. Any entry
 exposing that query must first enforce current, independent view admission.
 
-The [source-linked diagram](checkout-link/README.md) separates the implemented database transactions from the
-unqualified native boundary. The installed observer is read-only, and the installed writer boundary refuses
-finalization. There are no public prepare, confirm or status routes. Enabling them requires an approved native
-write grant limited to the same root, authenticated phase transport that holds the Host lock through transaction B,
-and supported native Linux qualification. Linked availability reads and designation are not yet implemented.
+The private foreground [Console exchange](checkout-link/README.md#private-console-exchange) can read exact
+operation status with current authorization from both the executor and the original human. It cannot prepare or
+admit intent. Its `publish` and `finalize` phases refuse physical work even when both identities are admitted.
+The installed observer is read-only, and the installed writer still refuses finalization. There are no public
+prepare, confirm or status routes. Still required: qualified native-to-FPM evidence, a publisher that holds the
+Host lock through acknowledged or proven-quiescent transaction B, native Linux qualification, linked availability
+reads and designation.
 
 ## Source facts, claims and recovery
 
