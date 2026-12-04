@@ -14,8 +14,11 @@ Compose 5.5.0 and Nginx 1.30.7; other suppliers and frameworks were not qualifie
 | 4 | Same method, `relay.conf` and `compose.json` templates | The relay joins only the validated Compose bridge and resolves the selected container's Docker ID alias. Unresolved names have no working external resolver, and there is no alternate upstream. |
 
 Before writing preview files, [`IngressPreview::up()`](../../../scripts/Runtime/IngressPreview.php) rejects
-consumer Compose keys reserved by the preview. It checks the merged Compose model before recreating either
-proxy: the gateway must join only `fight-local-ingress` and the relay only the selected checkout's private bridge.
+reserved service keys (including inactive profiles) and any `fight-ingress` key visible in the base Compose
+model. Compose can omit unused networks from that model. Before recreating either proxy, the generator
+checks that the merged shared network has no inherited settings: it must be exactly the external
+`fight-local-ingress` network. The gateway must join only that network and the relay only the selected
+checkout's private bridge. This check does not change the request path pictured above.
 
 The Docker operator, the verified checkout's private bridge and its members remain trusted. The ID alias is not
 an authentication mechanism within that bridge. This isolates the preview from names advertised by other

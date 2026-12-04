@@ -195,13 +195,11 @@ final class IngressPreview
         ], JSON_PRETTY_PRINT)."\n");
         $preview = [...$command, '--file', $overlay];
         $effective = Native::query([...$preview, 'config', '--format=json'], $checkout);
-        $ingress = $effective['networks'][self::INGRESS_NETWORK] ?? [];
+        self::checkIngressNetwork($effective['networks'][self::INGRESS_NETWORK] ?? []);
         $private = $effective['networks'][$network] ?? [];
         Native::require(
             array_keys($effective['services'][self::GATEWAY]['networks'] ?? []) === [self::INGRESS_NETWORK]
             && array_keys($effective['services'][self::RELAY]['networks'] ?? []) === [$network]
-            && ($ingress['name'] ?? null) === Ingress::PROJECT
-            && ($ingress['external'] ?? false) === true
             && ($private['name'] ?? null) === $privateNetwork
             && ($private['external'] ?? false) === false,
             'Preview requires the gateway on shared ingress and the relay on the selected private bridge only'
@@ -212,5 +210,21 @@ final class IngressPreview
         );
         Ingress::live($supplier, $host, preview: true);
         echo 'Project preview ready: https://'.$host."\n";
+    }
+
+    /**
+     * Rejects any extra settings in the effective shared ingress network
+     *
+     * @param array<mixed> $network
+     */
+    private static function checkIngressNetwork(array $network): void
+    {
+        // Compose can prune unused declarations from the base model and merge them back into the overlay.
+        $network += ['ipam' => []];
+        ksort($network);
+        Native::require(
+            $network === ['external' => true, 'ipam' => [], 'name' => Ingress::PROJECT],
+            'Preview requires the unmodified external '.Ingress::PROJECT.' network'
+        );
     }
 }
