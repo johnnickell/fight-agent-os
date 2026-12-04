@@ -27,13 +27,15 @@ report or `work` invocation alone does not.
 ## Bind the publication target
 
 Before reconciliation or publication, resolve the target's exact origin and **live** GitHub default branch.
-Use `python3` with the owning provider's `.pi/skills/land/scripts/bind-target.py`, supplying `--root` as the
-selected target checkout and `--policy` as that target's actual accepted integration branch. When a subject PR
-exists also supply its exact `--pr` URL and intended `--head` branch. The helper performs one repository read
-and at most one PR read, each bounded to 15 seconds and 16 KiB; it writes nothing and never fetches. Record its
-JSON observation in the ignored delivery receipt. Missing tooling/authentication, malformed identity, a policy/
-default conflict or an existing PR targeting another base holds publication for an explicit owner disposition;
-never retarget an existing PR silently. Stale local `origin/HEAD` is not authority.
+Run `bin/bind-land-target` from the owning provider's checkout, or invoke it by absolute path. Supply `--root`
+as the selected target's Git checkout root and `--policy` as its actual accepted integration branch. When a
+subject PR exists also supply its exact `--pr` URL and intended `--head` branch. The command uses the provider's
+[host PHP bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap) and runs Git and GitHub CLI on the host. It makes
+one GitHub repository read and at most one PR read, each with a 15-second timeout and a 16 KiB response limit.
+Binding writes no target state and never fetches. Record the JSON observation in the ignored delivery receipt.
+Missing tooling or authentication, a checkout or identity mismatch, a policy/default conflict or a PR targeting
+another base holds publication for an explicit owner decision. Keep the existing PR target until that decision.
+Stale local `origin/HEAD` is not authority.
 
 Bind all following base/ref/fetch, ancestry, push/PR creation and final verification operations to that observed
 branch. References to `develop` below are Agent OS's current policy/examples, not a provider-wide literal.

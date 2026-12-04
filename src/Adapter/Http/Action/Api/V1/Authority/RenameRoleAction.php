@@ -83,8 +83,13 @@ final readonly class RenameRoleAction
             new OA\Response(ref: '#/components/responses/Unauthorized', response: 401),
             new OA\Response(ref: '#/components/responses/Forbidden', response: 403),
             new OA\Response(
+                response: 404,
+                description: 'Authorized role not found',
+                content: new OA\JsonContent(ref: '#/components/schemas/NotFoundError')
+            ),
+            new OA\Response(
                 response: 409,
-                description: 'Stale, managed, missing, conflicting or concurrently changed target',
+                description: 'Stale revision, managed role, name conflict or concurrent change',
                 content: new OA\JsonContent(ref: '#/components/schemas/Error')
             ),
             new OA\Response(ref: '#/components/responses/InternalError', response: 500)
