@@ -76,7 +76,7 @@
 | [TASK-00071](00071-TASK.md) | Prepare develop documentation for public visibility | done | — |
 | [TASK-00072](00072-TASK.md) | Establish the installation-owned Planning runtime | done | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00073](00073-TASK.md) | Establish contained approved-root access | done | [TICKET-00023](../tickets/00023-TICKET.md) |
-| [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | ready-for-agent | [TICKET-00023](../tickets/00023-TICKET.md) |
+| [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | done | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00075](00075-TASK.md) | Deliver the guided Planning installation journey | ready-for-agent | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00076](00076-TASK.md) | Qualify supported local Planning operation | ready-for-human | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00077](00077-TASK.md) | Accept the repository identity and link-consistency ADR | done | [TICKET-00024](../tickets/00024-TICKET.md) |
@@ -626,7 +626,7 @@
 | [TASK-00621](00621-TASK.md) | Require the four checks and retire the old hosted gate | done | [TICKET-00149](../tickets/00149-TICKET.md) |
 | [TASK-00622](00622-TASK.md) | Move local runtime and resource lifecycle to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00623](00623-TASK.md) | Move local domains DNS ingress and HTTPS to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
-| [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | ready-for-agent | [TICKET-00150](../tickets/00150-TICKET.md) |
+| [TASK-00624](00624-TASK.md) | Move human QA setup and cleanup to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00625](00625-TASK.md) | Move Land target binding to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00626](00626-TASK.md) | Move Planning archive maintenance to PHP | done | [TICKET-00150](../tickets/00150-TICKET.md) |
 | [TASK-00627](00627-TASK.md) | Remove Python from the remaining Harness custody helper | done | [TICKET-00150](../tickets/00150-TICKET.md) |

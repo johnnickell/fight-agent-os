@@ -134,7 +134,7 @@ ordering neither changes other TASKs nor permits advancement from a negative or 
 - QA: current canonical PASS or justified criterion-specific N/A → authorized Land. FAIL → Engineer;
   INCOMPLETE → exact prerequisite. No UI does not mean no QA. For UI/TUI carry the owning capture procedure,
   terminal authority and bridge prerequisites; inspect comparable real captures, never fabricate missing images.
-- Land: verify actual exact ready PR, required checks/capture access/current closeout, then eligible cleanup.
+- Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge checks and complete eligible cleanup in the same run.
 
 Match TASK/branch/base/head/status, independence, findings and limitations before advancement. Never select an
 older PASS over newer failure. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse):

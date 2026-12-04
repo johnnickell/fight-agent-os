@@ -10,8 +10,7 @@ Required package-endpoint scenarios remain required even if release preparation 
 The local [qa skill](../../.pi/skills/qa/SKILL.md) runs in an explicitly assigned independent session after
 technical acceptance and before ordinary landing. Default flow: `work → review → qa → land → human merge`.
 The planned managed QA Engineer consumes the same boundaries; a local report is not an implemented runtime gate.
-An authorized [draft PR for hosted evidence](LANDING.md#draft-publication-to-obtain-hosted-evidence) may precede
-QA while disclosing that QA remains pending. The skill also accepts an already-open PR for pre-merge QA or reruns.
+The skill also accepts an already-open PR for pre-merge QA or reruns.
 
 QA does not change implementation, tests, requirements, Planning status or technical review reports. It may run
 owned isolated services, exercise application writes against disposable data and write ignored QA artifacts within
