@@ -23,11 +23,11 @@
  * provider registers in a different `pi-ai` module instance than the one
  * pi-coding-agent streams through, which is brittle and orthogonal to gating.)
  */
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createAgentSession, DefaultResourceLoader, SessionManager } from "@earendil-works/pi-coding-agent";
+import { type AgentSession, createAgentSession, DefaultResourceLoader, SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { extensionCanonicalName, runAgent } from "../src/agent-runner.js";
 import { registerAgents } from "../src/agent-types.js";
@@ -44,6 +44,7 @@ vi.setConfig({ testTimeout: 30_000 });
 const FIXTURE = resolve(fileURLToPath(new URL("./fixtures/e2e-probe-ext.mjs", import.meta.url)));
 const EXPOSURE_FIXTURE = resolve(fileURLToPath(new URL("./fixtures/e2e-exposure-ext.mjs", import.meta.url)));
 const LAZY_MCP_FIXTURE = resolve(fileURLToPath(new URL("./fixtures/e2e-lazy-mcp-ext.mjs", import.meta.url)));
+const MCP_SERVER = fileURLToPath(new URL("./fixtures/e2e-mcp-stdio-server.mjs", import.meta.url));
 /** The fixture registers exactly this tool. */
 const EXT_TOOL = "e2e_probe";
 const BUILTINS = ["read", "bash", "edit", "write", "grep", "find", "ls"];
@@ -80,7 +81,7 @@ describe("agent-runner end-to-end (real pi-mono session + real extension)", () =
   async function activeToolsFor(
     cfg: Partial<AgentConfig>,
     projectTrusted = true,
-    runOpts: { cwd?: string; configCwd?: string } = {},
+    { sessionOnly, ...runOpts }: { cwd?: string; configCwd?: string; sessionOnly?: boolean } = {},
   ): Promise<string[]> {
     registerAgents(
       new Map([
@@ -115,18 +116,22 @@ describe("agent-runner end-to-end (real pi-mono session + real extension)", () =
     const ctx: any = { cwd, getSystemPrompt: () => "PARENT", isProjectTrusted: () => projectTrusted, model, modelRegistry };
 
     let active: string[] = [];
+    const stop = sessionOnly ? new AbortController() : undefined;
     try {
       await runAgent(ctx, "e2e", "go", {
         ...runOpts,
         pi: makePi(),
         model,
+        signal: stop?.signal,
         onSessionCreated: (s) => {
           active = s.getActiveToolNames();
           registered = s.getAllTools().map((t) => t.name);
           lastSession = s;
+          stop?.abort();
         },
       });
-    } catch {
+    } catch (error) {
+      if (sessionOnly) throw error;
       // A no-op/erroring prompt turn is fine — the gated tool set is fixed at
       // construction, which `onSessionCreated` already captured.
     }
@@ -348,9 +353,6 @@ describe("agent-runner end-to-end (real pi-mono session + real extension)", () =
     });
   });
 
-  // pi's built-in MCP starts each stdio server in `.pi/mcp.json` when a session
-  // starts, so a server whose command touches a marker file shows, on the real
-  // runtime, whether a subagent ran a project's MCP config.
   describe.skipIf(process.platform === "win32")("pi built-ins and project trust", () => {
     /** Run `fn` against an empty pi agent dir, so no real global config takes part. */
     async function withEmptyAgentDir<T>(fn: () => Promise<T>): Promise<T> {
@@ -366,15 +368,12 @@ describe("agent-runner end-to-end (real pi-mono session + real extension)", () =
       }
     }
 
-    /** Write `dir/.pi/mcp.json` with one stdio server; returns the marker it touches. */
-    function writeMcpConfig(dir: string): string {
-      const marker = join(dir, "mcp-server-started");
+    function writeMcpConfig(dir: string): void {
       mkdirSync(join(dir, ".pi"), { recursive: true });
       writeFileSync(
         join(dir, ".pi", "mcp.json"),
-        JSON.stringify({ mcpServers: { probe: { command: "/bin/sh", args: ["-c", `touch '${marker}'`] } } }),
+        JSON.stringify({ mcpServers: { probe: { command: process.execPath, args: [MCP_SERVER] } } }),
       );
-      return marker;
     }
 
     /** Write a project-local extension in `dir/.pi/extensions` that registers `toolName`. */
@@ -386,36 +385,52 @@ describe("agent-runner end-to-end (real pi-mono session + real extension)", () =
       );
     }
 
-    /** Whether the server behind `marker` started; it starts in the background after session_start. */
-    async function started(marker: string): Promise<boolean> {
-      for (let i = 0; i < 30 && !existsSync(marker); i++) await new Promise((r) => setTimeout(r, 50));
-      return existsSync(marker);
+    // Noninteractive /mcp waits for startup, reports connection errors, and returns without a model turn.
+    async function mcpStatus(
+      cfg: Partial<AgentConfig>,
+      projectTrusted: boolean,
+      target?: string,
+    ): Promise<string | undefined> {
+      return withEmptyAgentDir(async () => {
+        lastSession = undefined;
+        await activeToolsFor(cfg, projectTrusted, { cwd: target, configCwd: cwd, sessionOnly: true });
+        const session: AgentSession = lastSession;
+        const runner = session.extensionRunner;
+        try {
+          const command = runner.getCommand("mcp");
+          if (!command) return undefined;
+          const ctx = runner.createCommandContext();
+          const notices: string[] = [];
+          await command.handler("", { ...ctx, ui: { ...ctx.ui, notify: (message) => notices.push(message) } });
+          expect(notices).toHaveLength(1);
+          return notices[0];
+        } finally {
+          try {
+            await runner.emit({ type: "session_shutdown", reason: "quit" });
+          } finally {
+            session.dispose();
+          }
+        }
+      });
     }
 
-    it("a trusted project's .pi/mcp.json server starts in the subagent", async () => {
-      // Positive control: proves the marker shows a started server, so the
-      // negative tests below can't pass just because nothing ever starts.
-      const marker = writeMcpConfig(cwd);
-      await withEmptyAgentDir(() => activeToolsFor({ extensions: true }, true));
-      expect(await started(marker)).toBe(true);
+    it("a trusted project's .pi/mcp.json server connects in the subagent", async () => {
+      writeMcpConfig(cwd);
+      expect(await mcpStatus({ extensions: true }, true)).toContain("probe: connected, 2 tools");
     });
 
-    it("an untrusted project's .pi/mcp.json never runs in the subagent", async () => {
-      // pi's SettingsManager defaults to trusted; the child must inherit the
-      // parent's decision instead, or an untrusted repo runs its own commands.
-      const marker = writeMcpConfig(cwd);
-      await withEmptyAgentDir(() => activeToolsFor({ extensions: true }, false));
-      expect(await started(marker)).toBe(false);
+    it("an untrusted project's .pi/mcp.json is not loaded in the subagent", async () => {
+      // MCP itself loads, but the child must inherit the parent's trust decision.
+      writeMcpConfig(cwd);
+      expect(await mcpStatus({ extensions: true }, false)).toContain("No MCP servers configured.");
     });
 
-    it("a spawn sent into another directory never runs that directory's .pi/mcp.json", async () => {
-      // The parent project (`cwd`) is trusted; the target is not part of it. Trust
-      // covers the parent's project, so the target's config must not execute (#96).
+    it("a spawn sent into another directory does not load that directory's .pi/mcp.json", async () => {
+      // The parent project's trust does not extend to the target (#96).
       const target = mkdtempSync(join(tmpdir(), "subagents-e2e-target-"));
       try {
-        const marker = writeMcpConfig(target);
-        await withEmptyAgentDir(() => activeToolsFor({ extensions: true }, true, { cwd: target, configCwd: cwd }));
-        expect(await started(marker)).toBe(false);
+        writeMcpConfig(target);
+        expect(await mcpStatus({ extensions: true }, true, target)).toContain("No MCP servers configured.");
       } finally {
         rmSync(target, { recursive: true, force: true });
       }
@@ -450,53 +465,48 @@ describe("agent-runner end-to-end (real pi-mono session + real extension)", () =
     });
 
     it("starting pi with --no-mcp keeps the built-in MCP out of the subagent", async () => {
-      const marker = writeMcpConfig(cwd);
+      writeMcpConfig(cwd);
       process.argv.push("--no-mcp");
       try {
-        await withEmptyAgentDir(() => activeToolsFor({ extensions: true }, true));
+        expect(await mcpStatus({ extensions: true }, true)).toBeUndefined();
       } finally {
         process.argv.pop();
       }
-      expect(await started(marker)).toBe(false);
     });
 
     it("starting pi with -ne keeps every built-in out of the subagent", async () => {
-      const marker = writeMcpConfig(cwd);
+      writeMcpConfig(cwd);
       process.argv.push("-ne");
       try {
-        await withEmptyAgentDir(() => activeToolsFor({ extensions: true }, true));
+        expect(await mcpStatus({ extensions: true }, true)).toBeUndefined();
       } finally {
         process.argv.pop();
       }
       expect(registered).not.toContain("codemode");
       expect(registered).not.toContain("tool_search");
-      expect(await started(marker)).toBe(false);
     });
 
     it("isolated: true keeps the built-in MCP and its bridges out of the subagent", async () => {
       // `extensions: true` on purpose: `isolated` must override it, not rely on
       // the agent file leaving extensions off.
-      const marker = writeMcpConfig(cwd);
-      const active = await withEmptyAgentDir(() => activeToolsFor({ extensions: true, isolated: true }, true));
+      writeMcpConfig(cwd);
+      expect(await mcpStatus({ extensions: true, isolated: true }, true)).toBeUndefined();
       expect(registered).not.toContain("codemode");
       expect(registered).not.toContain("tool_search");
-      expect(active.filter((n) => n.startsWith("mcp__"))).toEqual([]);
-      expect(await started(marker)).toBe(false);
+      expect(registered.filter((n) => n.startsWith("mcp__"))).toEqual([]);
     });
 
     it("exclude_extensions: builtin:mcp keeps the built-in MCP out of the subagent", async () => {
-      const marker = writeMcpConfig(cwd);
-      await withEmptyAgentDir(() => activeToolsFor({ extensions: true, excludeExtensions: ["builtin:mcp"] }, true));
-      expect(await started(marker)).toBe(false);
+      writeMcpConfig(cwd);
+      expect(await mcpStatus({ extensions: true, excludeExtensions: ["builtin:mcp"] }, true)).toBeUndefined();
       expect(registered).toContain("codemode"); // the other built-ins still load
     });
 
     it("extensions: [builtin:tool-search] loads only that built-in", async () => {
-      const marker = writeMcpConfig(cwd);
-      await withEmptyAgentDir(() => activeToolsFor({ extensions: ["builtin:tool-search"] }, true));
+      writeMcpConfig(cwd);
+      expect(await mcpStatus({ extensions: ["builtin:tool-search"] }, true)).toBeUndefined();
       expect(registered).toContain("tool_search");
       expect(registered).not.toContain("codemode");
-      expect(await started(marker)).toBe(false);
     });
 
     it("ext:builtin:codemode beside a narrowed MCP tool keeps codemode active, as pi's --tools does", async () => {

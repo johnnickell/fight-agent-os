@@ -71,7 +71,7 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 Prioritize the [Board’s ordered reliability fixes](tasks/BOARD.md#ready-frontier). Begin with the remaining session consistency and browser deadline work. Follow with build evidence reuse and Project page query cost. Measure fresh local full builds against the ten-minute goal and assess the [hosted verification pilot](tasks/00620-TASK.md) separately.
 
-Keep the [Symfony starter](tasks/00598-TASK.md) moving alongside that work. Demonstrate sign-in, authorized administration and a host-owned page from the same packed frontend used by Agent OS. [First publication](tasks/00599-TASK.md) requires the qualified candidate and the owner's registry, namespace, visibility and publisher decision. Select subsequent framework adoptions according to consumer need.
+Agent OS and the [Symfony starter](tasks/00598-TASK.md) qualified the same packed frontend for sign-in, authorized administration and a host-owned page. [First publication](tasks/00599-TASK.md) still requires the owner's registry, namespace, visibility and publisher decision. Select subsequent framework adoptions according to consumer need.
 
 The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
@@ -82,8 +82,8 @@ React/TypeScript/Bootstrap direction, white-label library, stateful nested table
 contract. EPIC/TICKET/TASK planning is complete for this first-release/adoption scope. Existing correction
 and human-administration TASKs are reprioritized, with TASK-00596–00603 supplying package/branding, table,
 Symfony integration, publication and four independent skeleton adoptions. The Board owns executable order.
-Actual Access Control released capabilities still need consumer qualification; TASK-00599 retains registry/
-namespace/publisher selection. Later Agent provisioning with one-time HMAC display awaits separate supplier
+Later receiving skeletons still need their own Access Control qualification; TASK-00599 retains registry,
+namespace, visibility and publisher selection. Later Agent provisioning with one-time HMAC display awaits separate supplier
 qualification/decomposition and does not block the first package. EPIC-00018's comprehensive reference handoff
 remains separate; a qualified human-account release may reach the initial applications earlier.
 
