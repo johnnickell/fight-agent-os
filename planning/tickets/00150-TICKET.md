@@ -2,7 +2,7 @@
 id: TICKET-00150
 epic: EPIC-00028
 title: Remove the remaining repository-owned Python tooling
-status: ready-for-agent
+status: done
 ---
 
 # Remove the remaining repository-owned Python tooling
@@ -40,7 +40,7 @@ Identify surviving callers and verify each supported replacement through its own
 | [TASK-00625](../tasks/00625-TASK.md) | Move Land target binding to PHP | done |
 | [TASK-00626](../tasks/00626-TASK.md) | Move Planning archive maintenance to PHP | done |
 | [TASK-00627](../tasks/00627-TASK.md) | Remove Python from the remaining Harness custody helper | done |
-| [TASK-00628](../tasks/00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | ready-for-agent |
+| [TASK-00628](../tasks/00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
