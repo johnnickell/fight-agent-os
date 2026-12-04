@@ -186,8 +186,12 @@ Preview checks the exact-name HTTPS root through the selected front door before 
 
 The preview adds a TLS gateway and a private relay to the selected Compose project. Shared ingress
 verifies TLS to the gateway. The gateway sends HTTP through a Unix socket to the relay, which connects
-only through the selected checkout's private Compose bridge. The preview recovers when the same backend
-container restarts; after Compose replaces that container, rerun the preview command to select the new one.
+only through the selected checkout's private Compose bridge. The preview reserves the `fight-https-preview`
+and `fight-preview-relay` service keys and the `fight-ingress` network key. It refuses collisions, including
+services in inactive profiles, before writing preview files. Before recreating either proxy, it checks that
+Compose assigns the gateway only to shared ingress and the relay only to the selected private bridge.
+The preview recovers when the same backend container restarts; after Compose replaces that container, rerun
+the preview command to select the new one.
 See the [request path and source traces](ingress-preview/README.md). The project's own
 `bin/down --worktree "$checkout"` stops the gateway, relay and runtime together. An unsuccessful readiness
 check can leave the selected preview running for diagnosis. Stop it through that same command. The supplier, shared network and certificate trust have their own lifecycle.

@@ -3,7 +3,7 @@
 ![HTTPS passes through shared ingress and the TLS gateway; only the private relay connects to the backend](preview-flow.png)
 
 [Editable diagram](preview-flow.py). The diagram shows the implementation at
-`116dd6f494f6fedcd98dd86e75d0a4e2e019333e`, not startup or certificate provisioning. The front-door supplier
+`7d01545c1bca3f1fe258e650b36f6a0e78448aa6`, not startup or certificate provisioning. The front-door supplier
 is compressed into step 1. Local curl and Docker inspections exercised this path with OrbStack Docker 29.8.2,
 Compose 5.5.0 and Nginx 1.30.7; other suppliers and frameworks were not qualified here.
 
@@ -12,6 +12,10 @@ Compose 5.5.0 and Nginx 1.30.7; other suppliers and frameworks were not qualifie
 | 1–2 | [Shared ingress runbook](../LOCAL_INGRESS.md#start-applications-not-infrastructure), [`Ingress`](../../../scripts/Runtime/Ingress.php) | Routes the exact hostname and verifies TLS to the selected gateway. |
 | 3 | [`IngressPreview::up()`](../../../scripts/Runtime/IngressPreview.php), `nginx.conf` and `compose.json` templates | Checks TLS server name and HTTP Host. The only HTTP upstream is a checkout-local Unix socket, mounted read-only in the shared gateway. |
 | 4 | Same method, `relay.conf` and `compose.json` templates | The relay joins only the validated Compose bridge and resolves the selected container's Docker ID alias. Unresolved names have no working external resolver, and there is no alternate upstream. |
+
+Before writing preview files, [`IngressPreview::up()`](../../../scripts/Runtime/IngressPreview.php) rejects
+consumer Compose keys reserved by the preview. It checks the merged Compose model before recreating either
+proxy: the gateway must join only `fight-local-ingress` and the relay only the selected checkout's private bridge.
 
 The Docker operator, the verified checkout's private bridge and its members remain trusted. The ID alias is not
 an authentication mechanism within that bridge. This isolates the preview from names advertised by other
