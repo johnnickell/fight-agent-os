@@ -111,7 +111,10 @@ describe('Users detail interactions with a stub directory', () => {
         service={directory}
         onBack={vi.fn()}
         administration={
-          { isPending: () => false, subscribe: () => () => {} } as UserAdministrationService
+          {
+            isPending: () => false,
+            subscribe: () => () => {}
+          } as unknown as UserAdministrationService
         }
         notice={{ message: 'Change confirmed', error: false }}
         onOutcome={vi.fn()}
