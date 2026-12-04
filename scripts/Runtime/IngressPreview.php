@@ -36,16 +36,33 @@ final class IngressPreview
         $command = [$runtime, 'docker', ...($target->isolated ? ['--worktree', $checkout] : []), 'compose'];
         $model = Native::query([...$command, 'config', '--format=json'], $checkout);
         $backend = $model['services'][$service] ?? [];
+        $privateNetwork = $project.'_'.$network;
         Native::require(
             ($backend['labels']['io.fight.checkout'] ?? null) === $checkout
             && array_key_exists($network, $backend['networks'] ?? [])
-            && ($model['networks'][$network]['name'] ?? null) === $project.'_'.$network
+            && ($model['networks'][$network]['name'] ?? null) === $privateNetwork
+            && strlen($privateNetwork) <= 63
+            && !($model['networks'][$network]['external'] ?? false)
             && in_array($port, array_column($backend['ports'] ?? [], 'target'), true),
             'Preview profile must select the checkout-owned HTTP service, private network and port'
         );
-        Native::require(in_array($service, Native::lines(Native::text([
-            ...$command, 'ps', '--status', 'running', '--services'
-        ], $checkout)), true), 'Start the selected checkout with its repository bin/up before preview');
+        $ids = Native::lines(Native::text([...$command, 'ps', '--status', 'running', '--quiet', $service], $checkout));
+        Native::require($ids !== [], 'Start the selected checkout with its repository bin/up before preview');
+        Native::require(count($ids) === 1, 'Preview requires exactly one running container for the selected service');
+        [$container] = Native::query([$runtime, 'docker', 'inspect', '--type', 'container', $ids[0]], $checkout);
+        $labels = $container['Config']['Labels'] ?? [];
+        $name = $container['Name'] ?? '';
+        Native::require(
+            ($container['State']['Running'] ?? false) === true
+            && ($labels['io.fight.checkout'] ?? null) === $checkout
+            && ($labels['com.docker.compose.project'] ?? null) === $project
+            && ($labels['com.docker.compose.service'] ?? null) === $service
+            && !empty($container['NetworkSettings']['Networks'][$privateNetwork]['IPAddress'])
+            && is_string($name) && preg_match('~^/[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$~D', $name) === 1,
+            'Preview backend requires a DNS-compatible name, checkout ownership and a private network address'
+        );
+        // A bare service alias can resolve on the shared ingress network instead.
+        $upstream = substr($name, 1).'.'.$privateNetwork;
         $state = $root.'/var/worktrees/'.$project;
         Native::require(is_dir($state) && Native::canonical($state) === $state, 'Missing or aliased consumer state');
         $gateway = $state.'/ingress-preview';
@@ -71,13 +88,13 @@ final class IngressPreview
                     if ($ssl_server_name != "@HOST@") { return 421; }
                     location / {
                         resolver 127.0.0.11 valid=5s ipv6=off;
-                        set $backend http://@SERVICE@:@PORT@;
+                        set $backend http://@UPSTREAM@:@PORT@;
                         proxy_pass $backend;
                         proxy_set_header Host $http_host;
                     }
                 }
             }
-            NGINX, ['@HOST@' => $host, '@SERVICE@' => $service, '@PORT@' => (string) $port])."\n");
+            NGINX, ['@HOST@' => $host, '@UPSTREAM@' => $upstream, '@PORT@' => (string) $port])."\n");
         $overlay = $gateway.'/compose.json';
         Native::writePrivate($overlay, Native::json([
             'services' => ['fight-https-preview' => [
