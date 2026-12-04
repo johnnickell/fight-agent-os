@@ -12,12 +12,11 @@ use App\Adapter\Persistence\AccessControl\Role\PostgresRoleRepository;
 use App\Adapter\Persistence\AccessControl\User\PostgresUserRepository;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
+use App\Adapter\Persistence\PostgresConnection;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Adapter\Persistence\Repository\PostgresRefreshSessionRepository;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
@@ -33,12 +32,8 @@ use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
 
 return static function (Container $container): void {
-    $container->set(Connection::class, static function (Container $container): Connection {
-        return DriverManager::getConnection(new DsnParser([
-            'postgres'   => 'pdo_pgsql',
-            'postgresql' => 'pdo_pgsql'
-        ])->parse($container['app.database_url']));
-    });
+    $container->set(Connection::class, static fn(Container $container): Connection =>
+        PostgresConnection::fromUrl($container['app.database_url']));
     $container->set(AuthorizationReferenceFences::class, static function (
         Container $container
     ): AuthorizationReferenceFences {

@@ -87,6 +87,10 @@ or authorize Agent execution.
 
 ## Status, stop and restart
 
+An authorized user can read [installation diagnostics](../api/INSTALLATION_CAPABILITIES.md) through the
+application. That view measures what the application can reach; use the operator tools below for host,
+front-door, volume and recovery checks that the application cannot verify.
+
 Run inside the selected checkout; wrappers select its existing deterministic project. From main, prefix
 Docker operations with `./bin/runtime --worktree /absolute/registered/checkout docker compose ...`.
 
