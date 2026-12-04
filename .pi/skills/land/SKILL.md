@@ -1,6 +1,6 @@
 ---
 name: land
-description: Publish an accepted TASK, obtain required hosted evidence, resume an ended handoff, and automatically finish eligible owned cleanup; cleanup-only never republishes.
+description: Publish an accepted TASK, mark it done and open a ready PR, resume an ended handoff, and automatically finish eligible owned cleanup; cleanup-only never republishes.
 ---
 
 # Land
@@ -12,8 +12,7 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
 1. **Choose the route.** Explicit `cleanup-only` enters
    [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. An ended PR
    enters [ended-handoff recovery](../../../docs/engineering/LANDING.md#resume-an-ended-delivery-handoff).
-   Missing explicitly required hosted acceptance proof uses the authorized draft-evidence path, not invented
-   acceptance or implementation edits. Otherwise require current independent Review ACCEPT and applicable QA
+   Check current independent Review and applicable QA
    PASS/criterion-specific N/A. A current FAIL/INCOMPLETE cannot be replaced by an older pass.
 2. **Bind the subject.** Verify target origin/live default/policy/base, exact checkout/ref/OIDs, canonical reports,
    independence and actual live PR. An advancing base follows the standards' behavior-preserving integration
@@ -32,7 +31,10 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
    fresh, reused and unaffected checks. Genuinely new implementation
    needs renewed verification/independence; integration-only changes follow advancing-base policy. Commit only
    owned files, non-force push, create/update the exact PR using its template and `TASK-NNNNN — <title>`. Verify
-   current base/head/remote OID, required checks and audience-accessible applicable captures. Verify final published
+   current base/head/remote OID and audience-accessible applicable captures. Once local verification, independent
+   acceptance and applicable QA pass, mark the TASK `done`, refresh planning and publish a non-draft PR.
+   Convert an existing subject draft to ready and verify its published head and ready state. Report merge checks at their
+   observed state and continue to eligible cleanup even while CI is pending. Verify final published
    diagrams under [PR diagram guidance](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions),
    including the rendered Mermaid body and linked source when present. Follow the standards'
    upload/partial-publication recovery and the [native attachment method](#github-native-artifact-attachments) below;

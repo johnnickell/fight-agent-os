@@ -91,7 +91,7 @@ ownership before acquiring/resuming. Keep task execution scratch under `.runs/ta
    [Land](../land/SKILL.md), with the same context, original reports, exact existing PR and integration handoff.
    No second manual invocation/approval prompt and no routine Review/QA child. Land validates the integration-only
    scope/evidence under its normal policy, not another full semantic review. It updates only that existing OPEN PR
-   by non-force push, verifies actual base/head/remote OID and required hosted/final-head evidence, applies relevant
+   by non-force push, verifies actual base/head/remote OID and ready state, reports pending merge checks, and applies relevant
    current-record closeout and ordinary eligible cleanup. Missing or changed identity holds the affected effect.
 4. Inspect actual publication and cleanup postconditions. Reuse the target's
    [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md), protecting main data, foreign/shared

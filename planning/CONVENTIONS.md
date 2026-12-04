@@ -130,15 +130,7 @@ only for deterministic display. `pr` is an optional full PR URL, not an assertio
 
 Blocking is derived, not a stored status. `done` does not assert merge or deployment: record those effects and
 evidence explicitly. Mark a TASK done once implementation acceptance and all required acceptance verification are
-complete. The canonical local gate is mandatory; hosted checks are optional unless an accepted repository or TASK
-requirement explicitly makes them an acceptance gate. A workflow file or repository visibility alone does not
-create that requirement. When required hosted acceptance proof needs a PR, publish an authorized draft under
-[landing standards](../docs/engineering/LANDING.md#draft-publication-to-obtain-hosted-evidence) while the TASK
-remains incomplete. For subsequent completion metadata, follow the
-[acceptance-candidate and administrative-closeout contract](../docs/engineering/LANDING.md#acceptance-candidate-and-administrative-closeout):
-`done` records the already-accepted implementation candidate; final-head delivery checks can remain pending only
-when the accepted policy permits that split. A literal-final-head acceptance prerequisite needs an authorized
-owner amendment, not a silent exemption. Record independent review, delivery, merge, release, and deployment
+complete. Land marks the TASK `done`, refreshes planning, and publishes the subject PR ready for human review. Convert an existing draft to ready. Verify the published head and ready state, report hosted CI as observed, and remove eligible task resources and the worktree in the same session. Required hosted checks gate merge. Record independent review, delivery, merge, release, and deployment
 separately; done does not grant approval for those actions.
 
 ### Needs-info hold categories
@@ -320,5 +312,5 @@ Before a commit or PR, record verified acceptance and outstanding review honestl
 and refresh views. Use focused owning checks during iteration and one complete final `./bin/build` for changed
 implementation. Apply [gate evidence reuse](../docs/engineering/EXECUTION.md#gate-evidence-reuse) across roles,
 commits and administrative-only planning/PR updates; validate their exact diff, planning and applicable live
-provenance rather than repeating the full suite. Required hosted/literal-final-head contracts still bind.
+provenance rather than repeating the full suite. Report hosted results against the revision actually tested.
 Surface warnings, notices and deprecations. Release certification, deployment, and runtime enrollment remain separate operations.
