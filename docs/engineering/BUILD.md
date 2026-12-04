@@ -173,8 +173,9 @@ The small JSON file stores the input fingerprint, opaque component digests, exit
 ignored cache pointer, not another acceptance report. Old receipts without these fields require a fresh run.
 
 The fingerprint covers sorted project paths, file bytes, permissions and symlink targets plus their resolved
-contents, including `vendor/` and `client/node_modules/`. It excludes `.git/`, `.runs/`, `var/`, IDE state,
-`.DS_Store`, legacy `client/dist/` and `public/build/`, and the two legacy frontend cache directories
+contents, including `vendor/` and `client/node_modules/`. It excludes `.git/`, `.runs/`, `var/`, the generated
+`graphify-out/` navigation index, IDE state, `.DS_Store`, legacy `client/dist/` and `public/build/`, and the two
+legacy frontend cache directories
 (`client/node_modules/.cache/` and `.vite-temp/`) left by earlier tooling. Current OpenAPI and validation exports
 under `var/` are fingerprinted explicitly. The checked client bundle used by smoke and `packages/react/dist/`
 are validated as outputs, not as gate inputs. The package output exclusion also applies through the local npm
@@ -358,11 +359,15 @@ PHP-owned phases in order:
 2. On an application cache miss, Composer version and strict manifest/lock validation, with network access disabled for Composer.
 3. PHP syntax/namespace checks, locked Fight Common PHPCS, PHPStan level 7, Deptrac and Rector dry-run.
 4. OpenAPI and public-validation artifact freshness through their owning PHP scripts.
-5. The [backend coverage phase](BACKEND_TESTS.md): guarded PostgreSQL identity/version check, test schema reset,
-   migrations, one PHPUnit invocation per suite, Unit-only coverage policy, guarded test-schema cleanup.
-6. Installed frontend lock/runtime validation and versions, then shared React compilation and packed-consumer checks.
+5. The [backend coverage phase](BACKEND_TESTS.md): Unit tests and the Unit-only coverage check run before any
+   database setup. If both pass, the guarded test-schema reset verifies the configured and connected PostgreSQL
+   target, then migrations run. Integration, Functional and Postgres run once each without coverage. After a
+   successful setup reset, guarded cleanup runs even if a later step fails.
+6. Installed frontend lock/runtime validation and versions, then non-mutating formatting, shared React compilation
+   and packed-consumer checks.
 7. Both strict TypeScript projects (catalog-only `skipLibCheck`; application declarations still checked),
-   zero-warning lint, non-mutating formatting, one V8-instrumented Vitest execution.
+   zero-warning lint, and one V8-instrumented Vitest execution. TypeScript and type-aware lint use the shared
+   React declarations generated in step 6.
 8. Scratch production build/artifact inspection, static Storybook build/artifact inspection, Chromium story/a11y
    checks, and static catalog captures/resource checks. Only the capture phase overlaps work: the two widths
    of one story use separate contexts in one browser, then both close before the next story. No backend,

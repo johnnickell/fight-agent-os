@@ -1,24 +1,30 @@
-#!/usr/bin/env python3
-"""Delegate local registration to this machine's explicitly configured Fight supplier."""
-import json
-import os
-from pathlib import Path
-import subprocess
-import sys
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 
-try:
-    value = os.environ.get('FIGHT_INGRESS_SUPPLIER')
-    if value is None:
-        base = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config')))
-        config = base / 'fight/local-ingress.json'
-        if not base.is_absolute() or config != config.resolve():
-            raise ValueError('Invalid local ingress configuration path')
-        value = json.loads(config.read_text())['supplier']
-    supplier = Path(value)
-    if not supplier.is_absolute() or supplier != supplier.resolve() or not (supplier / 'bin/local-domain').is_file():
-        raise ValueError('Local ingress supplier unavailable')
-    result = subprocess.run([str(supplier / 'bin/local-domain'), *sys.argv[1:]])
-    sys.exit(result.returncode)
-except (OSError, ValueError, KeyError) as error:
-    print('fight-local: ' + str(error) + '\nConfigure the reviewed local supplier with its bin/local-domain install first.', file=sys.stderr)
-    sys.exit(1)
+function canonical(path) {
+  return typeof path === 'string' && isAbsolute(path) && !path.split(sep).includes('..') &&
+    realpathSync(path) === resolve(path);
+}
+
+try {
+  let supplier = process.env.FIGHT_INGRESS_SUPPLIER;
+  if (supplier === undefined) {
+    const base = process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config');
+    const pointer = `${base}/fight/local-ingress.json`;
+    if (!isAbsolute(base) || !canonical(pointer)) throw new Error('Invalid local ingress configuration path');
+    supplier = JSON.parse(readFileSync(pointer, 'utf8')).supplier;
+  }
+  if (!canonical(supplier)) throw new Error('Local ingress supplier unavailable');
+  const command = join(supplier, 'bin/local-domain');
+  if (!statSync(command).isFile()) throw new Error('Local ingress supplier unavailable');
+  const result = spawnSync(command, process.argv.slice(2), { stdio: 'inherit' });
+  if (result.error) throw result.error;
+  if (result.signal) process.kill(process.pid, result.signal);
+  process.exitCode = result.status ?? 1;
+} catch {
+  console.error('fight-local: Local ingress supplier unavailable. Configure the reviewed local supplier with its bin/local-domain install first.');
+  process.exitCode = 1;
+}

@@ -14,12 +14,11 @@ use App\Adapter\Http\Middleware\Api\Auth\BrowserMutationGuard;
 use App\Adapter\Http\Responder\Api\V1\Auth\SessionLifecycleResponder;
 use App\Adapter\Http\Responder\Api\V1\Auth\SessionResponder;
 use App\Adapter\Persistence\Authentication\PostgresAuthAttempts;
+use App\Adapter\Persistence\PostgresConnection;
 use App\Adapter\Security\Activation\RandomRefreshCredentials;
 use App\Adapter\Security\Authentication\AuthAdmission;
 use App\Adapter\Security\Authentication\AuthenticationEvents;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\DriverManager;
-use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\RefreshCredentialGenerator;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\Service\SessionRevocationService;
 use Fight\AccessControl\Application\AccessControl\RefreshSession\SessionLifecycle;
@@ -122,9 +121,7 @@ return static function (Container $container): void {
         new BrowserSessionCookies($container->get(Clock::class)));
     // A dedicated connection prevents a package login transaction from rolling back consumed attempts.
     $container->set('auth.admission.connection', static fn(Container $container): Connection =>
-        DriverManager::getConnection(new DsnParser([
-            'postgres' => 'pdo_pgsql', 'postgresql' => 'pdo_pgsql'
-        ])->parse($container['app.database_url'])));
+        PostgresConnection::fromUrl($container['app.database_url']));
     $container->set(PostgresAuthAttempts::class, static fn(Container $container): PostgresAuthAttempts =>
         new PostgresAuthAttempts($container->get('auth.admission.connection'), $container->get(Clock::class)));
     $container->set(AuthAdmission::class, static function (Container $container): AuthAdmission {

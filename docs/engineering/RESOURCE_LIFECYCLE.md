@@ -103,8 +103,10 @@ Later invocations use the cached executable without downloading it. Docker, Git,
 tools remain prerequisites of the operations that call them. The CLI runs on the host so it sees native
 Git registration, filesystem ownership, ACLs and active source consumers.
 
-The separate `bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` tools still use
-Python. Their supplier and QA ports own retirement of their remaining Python imports.
+`bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` use that same pinned PHP CLI.
+[Human QA](HUMAN_QA.md) uses the shared installation, ingress, teardown and source removal code. Unlike the
+bootstrap-on-first-use wrappers, `bin/qa` requires the CLI to be prepared. Run `sh scripts/runtime-php --version`
+from the operator checkout to prepare it explicitly.
 
 ## Configuration and readiness
 
@@ -243,8 +245,8 @@ an active lifecycle or compatibility system.
 `.config/wt.toml` supplies a pre-remove hook that invokes this same command from the canonical main checkout,
 before source/config disappears. Routine owned cleanup includes unattended execution of this exact reviewed
 project hook; do not manufacture a human-approval hold. Land uses [`WorktreeRemoval::remove`](../../scripts/Runtime/WorktreeRemoval.php).
-It runs the same teardown used by `bin/down` before qualifying source/ref removal. The remaining Python QA
-and legacy lifecycle qualification tools still use their existing `resource_lifecycle.worktrunk.remove` callable. Immediately before native removal it inventories complete effective pre/post-remove
+It runs the same teardown used by `bin/down` before qualifying source/ref removal. Immediately before native removal the
+guarded remover inventories complete effective pre/post-remove
 hooks in canonical AND target contexts, including accumulated system/user/project sources. Only absent hooks or
 project `pre-remove.runtime` with the exact template
 `{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}` are admitted. User hooks (even identical),
@@ -300,25 +302,17 @@ protections before removing each eligible install directory.
 Finish runs one native `rm -rf` per verified root, with filesystem crossing disabled, and checks that the root
 is gone. PHP does not remove the entries one by one; native removal does not follow symlinks to their targets.
 These checks are snapshots, not locks. A hold stops the remaining removals and reports how many install roots
-were removed and whether the current root may be partially removed. Other ignored files are untouched and
-can hold final worktree removal separately. Inspect the reported hold and actual effects before deciding
-whether to resume. Do not run a separate `rm` or bypass the guard.
+were removed and whether the current root may be partially removed. After those installs retire, the guarded worktree removal also disposes of all other
+ignored contents in the delivered checkout. This applies to published task branches including release
+branches. Save durable evidence outside the disposable checkout before invoking finish. Uncommitted
+tracked changes, ordinary untracked files, nested checkouts, mounts and active consumers hold removal.
 
-Finish repeats task down, checks the exact live publication/ref and clean source/private data, then delegates
-non-force Git removal to the shared guarded callable's `wt remove --foreground --format=json --yes` with closed
-stdin, after the effective-hook checks above. Known-hook cleanup does not prompt or persist trust; unqualified
-hooks need their owner's separate decision, never blanket consent. Clean owned qualification fixtures use the
-same callable with exact OID/ancestor proof instead of fabricated PR proof. Genuine parent mount use and
-host readers/writers hold source; parent-only exposure and cached read-only Docker file-sharing handles require
-positive native consumer qualification, not shared-service/VM shutdown. Never force/reap, bypass hooks, delete
-refs/config by custom fallback, remove the main checkout or stop shared VMs. The remover accepts only an exact
-structured foreground `deleted` or `retained_unmerged` result plus native postconditions. For the latter, source
-and registration must be absent, the ref must still equal the expected OID and no registered owner may hold it,
-including a missing physical owner. Report eligible runtime/source/registration/config retirement separately
-from the intentionally retained ref pending integration; this is not a generic failure, a claim of ref deletion
-or a reason to retry unchanged cleanup. Other kinds, unknown/checked-out/raced/failed outcomes and metadata
-holds remain incomplete. Worktrunk retains non-force ref policy ownership; the user's ordinary post-merge
-branch cleanup remains separate.
+Finish checks publication, the exact local ref and source cleanliness. An open PR qualifies once it is ready for review and its exact head is published. Check status
+does not affect cleanup. A verified merged PR also qualifies. Worktrunk removes the delivered local branch
+with `--force-delete` while its ordinary clean-worktree and approved-hook checks remain active.
+The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
+Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
+
 If source is already gone but configuration remains, repeat down through its locator, then let Worktrunk handle
 the exact surviving branch under Land's source/delivery qualification. An explicitly owned fixture with absent source/registration can
 instead resume with its exact unchanged expected ref OID and canonical HEAD ancestry proof, just like a present
@@ -341,7 +335,7 @@ existing coordinator ledger/handoff carries remaining effects and native locator
 
 A generated local Git fixture with no application runtime must not acquire a fake `bin/down` just to retire
 its linked checkout. Its owning caller may explicitly use the same guarded remover with
-`runtimeFreeFixture: true` (Python callers use `runtime_free_fixture=True`), its canonical
+`runtimeFreeFixture: true`, its canonical
 fixture primary, exact linked path and expected OID. This is not delivery or QA-purpose removal and is never
 selected automatically because a command is missing. Caller provenance/ownership remains required.
 
@@ -363,8 +357,8 @@ never a branch-based redirect. Preserve unknown/changed/active fixture data and 
 
 [Human QA operations](HUMAN_QA.md) describes TASK-00556's `bin/qa up/list/down` convenience layer.
 Independent Review and behavioral QA accepted the recorded candidate; publication and merge remain separate. Native `qa/task-NNNNN/FULL_OID` refs supply the
-small QA-purpose annotation; existing locators cover interruption. It uses this SAME project preparation,
-public down and guarded remover. Exact QA ref/OID proof substitutes only for owned QA removal's fixture ancestry
+small QA-purpose annotation; existing locators cover interruption. It uses the same PHP installation,
+Docker teardown and guarded remover. Exact QA ref/OID proof substitutes only for owned QA removal's fixture ancestry
 proof, not Land delivery verification. Native non-force retained-ref policy, source guards and shared-resource
 protection remain unchanged. Original task cleanup does not wait for future QA; each QA session needs explicit down.
 
@@ -372,7 +366,7 @@ protection remain unchanged. Original task cleanup does not wait for future QA; 
 
 Exercise the PHP lifecycle through `bin/runtime`, `bin/up` and `bin/down` on the exact disposable worktree.
 Verify its project, resources and locator before and after teardown; check that held source and foreign consumers
-stay in place. Record exact commands, postconditions and any incomplete effects. The older
-`python3 -B scripts/check_resource_lifecycle.py --evidence .runs/tasks/TASK-00543/runs/NEW_RUN` also covers legacy
-Python fixture preparation/removal still used by human QA; it is not proof of PHP `finish` or full-stack HTTPS.
-Validate infrastructure directly, not with product tests of wrappers, Docker or quality tools.
+stay in place. Record exact commands, postconditions and any incomplete effects. The removed legacy fixture
+probe covered the retired implementation, not PHP human QA, `finish` or full-stack HTTPS. Its historical
+results remain in [TASK-00543](../../planning/tasks/00543-TASK.md). Validate infrastructure directly, not with
+product tests of wrappers, Docker or quality tools.

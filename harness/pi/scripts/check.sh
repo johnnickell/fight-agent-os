@@ -11,7 +11,6 @@ export PI_E2E_LIVE=0 npm_config_cache="$scratch/npm" npm_config_update_notifier=
 node --version
 npm --version
 git --version
-python3 --version
 php --version
 node scripts/dependencies.mjs check
 npm test

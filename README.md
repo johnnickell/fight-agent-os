@@ -41,6 +41,72 @@ See the [capability inventory](planning/FOUNDATION.md), [roadmap](planning/ROADM
 Use Git and Docker with Compose. Application tooling runs through the repository's `bin/` wrappers.
 Local HTTPS also requires [mkcert and explicit trust enrollment](docs/engineering/LOCAL_HTTPS.md).
 
+### Fresh OrbStack install with DockerProxy
+
+Use this sequence when moving an existing Fight installation to a fresh OrbStack engine on the
+same Mac. It assumes the main checkout has its configured `.env`, the hostname
+`local.fight-agent.dev` is already enrolled in local DNS, and its trusted HTTPS certificate is
+still on disk. For a new checkout or first-time certificate enrollment, follow the setup sections below.
+
+Start OrbStack and check that `docker context show` prints `orbstack` before continuing.
+Run these commands in order, stopping if a command fails:
+
+```sh
+cd ~/Projects/Fight/fight-agent-os
+export FIGHT_INGRESS_OPENSSL=/opt/homebrew/opt/openssl@3/bin/openssl
+
+# Prepare the runtime, PHP dependencies, and client assets before starting the app.
+./bin/runtime setup
+./bin/up --build-only
+./bin/composer install --no-interaction --prefer-dist --no-progress
+./bin/client setup
+./bin/client build
+
+# Prepare the database schema before serving requests.
+./bin/database start
+./bin/database migrate
+
+# Create the shared network and start DNS for the enrolled hostname.
+./bin/ingress setup --front-door external
+./bin/local-dns up
+
+# Start Fight ingress, then DockerProxy on loopback ports 80 and 443.
+./bin/ingress up --bind-ports
+(cd ~/Projects/Infrastructure/DockerProxy && ./bin/proxy up)
+
+# Start the application and verify its HTTPS URL.
+./bin/up --shared-ingress
+```
+
+The final command should print `https://local.fight-agent.dev`. On a fresh engine, client setup
+pulls the pinned Node image used by the build. Database migrations recreate the schema after
+a volume wipe. Recover any needed records from backup.
+
+#### Bootstrap the first Super Admin
+
+After startup, run this once if the selected database has no Super Admin. One trusted operator
+should perform the bootstrap. Use your existing operator UUID if you have one. Otherwise generate
+one below and keep a private record of which operator it identifies.
+
+```sh
+OPERATOR="$(./bin/exec php -r 'require "vendor/autoload.php"; echo Fight\AccessControl\Domain\AccessControl\User\UserId::generate()->toString();')"
+```
+
+From the main checkout, enter the intended administrator's email when prompted:
+
+```sh
+printf 'First Super Admin email: '
+read -r ADMIN_EMAIL
+./bin/console user:bootstrap-super-admin --internal --confirm-bootstrap --operator="$OPERATOR" --email="$ADMIN_EMAIL"
+```
+
+Look for `bootstrap_complete` in the output. The invited user now holds `ROLE_SUPER_ADMIN` and
+must complete activation before signing in. If the command reports partial completion, inspect
+the retained state before retrying. See the [bootstrap runbook](docs/engineering/SUPER_ADMIN_BOOTSTRAP.md)
+and [local invitation delivery guide](docs/engineering/INVITATION_EMAIL.md).
+
+### Prepare a new checkout
+
 Create an ignored local configuration:
 
 ```sh

@@ -13,9 +13,11 @@ use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\PgSQL\Exception as PgSqlException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
@@ -83,8 +85,21 @@ final class PostgresProjectRepositoryTest extends TestCase
             static fn (string $sql): bool => str_contains($sql, 'WHERE workspace_id = :workspace ')
                 && preg_match('/ORDER BY created_at(?: ASC)?, id(?: ASC)? LIMIT 2 OFFSET 3\z/', $sql) === 1
         ), ['workspace' => $workspace->toString()])->willReturn($result);
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['source_role' => 'primary', 'source_key' => $this->source('primary')->key()]
+        $connection->expects(self::once())->method('fetchAllAssociative')->with(
+            self::anything(),
+            [$workspace->toString(), [$first->toString(), $second->toString()]],
+            [ParameterType::STRING, ArrayParameterType::STRING]
+        )->willReturn([
+            [
+                'project_id'  => $second->toString(),
+                'source_role' => 'primary',
+                'source_key'  => $this->source('b')->key()
+            ],
+            [
+                'project_id'  => $second->toString(),
+                'source_role' => 'equivalent',
+                'source_key'  => $this->source('c')->key()
+            ]
         ]);
 
         $page = new PostgresProjectRepository($connection)->slice($workspace, 3, 2);
@@ -92,6 +107,24 @@ final class PostgresProjectRepositoryTest extends TestCase
             static fn (Project $project): string => $project->id->toString(),
             $page
         ));
+        self::assertSame([], $page[0]->sources->all());
+        self::assertEquals([$this->source('b'), $this->source('c')], $page[1]->sources->all());
+    }
+
+    /**
+     * Returns an empty page without fetching sources
+     */
+    public function testEmptyPageDoesNotReadSources(): void
+    {
+        $result = $this->createStub(Result::class);
+        $result->method('fetchAllAssociative')->willReturn([]);
+        $connection = $this->createMock(Connection::class);
+        $connection->method('createQueryBuilder')->willReturn(new QueryBuilder($connection));
+        $connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
+        $connection->method('executeQuery')->willReturn($result);
+        $connection->expects(self::never())->method('fetchAllAssociative');
+
+        self::assertSame([], (new PostgresProjectRepository($connection))->slice(WorkspaceId::generate(), 0, 2));
     }
 
     /**

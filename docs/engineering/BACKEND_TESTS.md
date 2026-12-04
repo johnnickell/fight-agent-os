@@ -5,14 +5,17 @@ install Xdebug **3.5.0**. Locked Composer dependencies and a current private pub
 be present (`./bin/validations check`; use `./bin/validations export` to prepare it). The phase does not
 install packages or contact providers. Xdebug is off for ordinary application execution.
 
-The phase requires the running Compose `web` service and explicit test mode. It rejects unsafe PostgreSQL
-targets before connection, verifies the connected identity, resets only the guarded test schema, and runs its
-migrations. It runs each of the disjoint suites in `phpunit.xml` once, with coverage enabled only for Unit:
+The phase requires the running Compose `web` service and explicit test mode. It runs each of the disjoint
+suites in `phpunit.xml` once on a successful run, in this order:
 
-- **Unit:** isolated application and adapter behavior.
-- **Integration:** runtime filesystem/HTTP adapter contracts, excluding PostgreSQL.
-- **Functional:** real HTTP interactions.
-- **Postgres:** real persistence, rollback, constraints, locking and competing writes.
+1. **Unit:** isolated application and adapter behavior, with coverage enabled only for this suite. The
+   coverage check runs immediately afterward. Neither step needs PostgreSQL. If either fails, the phase
+   stops without resetting or migrating the database.
+2. **Database setup:** the reset rejects unsafe PostgreSQL targets before connection, verifies the connected
+   identity and resets only the guarded test schema. Migrations then prepare that schema.
+3. **Integration:** runtime filesystem/HTTP adapter contracts, excluding PostgreSQL.
+4. **Functional:** real HTTP interactions.
+5. **Postgres:** real persistence, rollback, constraints, locking and competing writes.
 
 A shared local phase lock rejects overlapping runs. Do not run focused Postgres tests or reset the same test
 database concurrently with this phase. Completion or failure after a successful reset performs a fresh

@@ -168,7 +168,7 @@ final class WorktreeRemoval
         if (!$present && $refOid() === '') {
             return $complete('already_absent');
         }
-        $sourceState = static function (bool $allowIgnored = false) use (
+        $sourceState = static function () use (
             $main,
             $checkout,
             $entry,
@@ -202,7 +202,7 @@ final class WorktreeRemoval
                     '--porcelain',
                     '--untracked-files=all'
                 ], $checkout) === '', 'Dirty/unique source retained');
-                if (!$allowIgnored) {
+                if ($delivery === null) {
                     $ignored = Native::ignoredFiles($checkout);
                     Native::require(
                         $ignored === [],
@@ -234,7 +234,7 @@ final class WorktreeRemoval
                 Native::run(['git', 'merge-base', '--is-ancestor', $oid, 'HEAD'], $main);
             }
         };
-        $sourceState($retireDependencies);
+        $sourceState();
         if ($delivery !== null) {
             $delivery($main, $checkout, $ref);
         }
@@ -247,8 +247,8 @@ final class WorktreeRemoval
         }
         if ($retireDependencies && $present) {
             self::hooks($main, $checkout, false);
-            $sourceState(true);
-            DependencyRetirement::retire($installation, static fn () => $sourceState(true));
+            $sourceState();
+            DependencyRetirement::retire($installation, static fn () => $sourceState());
             $sourceState();
         }
         $targets = $present ? SourceProtection::check($installation, !$runtimeFreeFixture) : [];
@@ -256,6 +256,9 @@ final class WorktreeRemoval
         self::hooks($main, $present ? $checkout : $main, $runtimeFreeFixture);
         if ($runtimeFreeFixture) {
             $teardown();
+        }
+        if ($delivery !== null) {
+            $delivery($main, $checkout, $ref);
         }
         $sourceState();
         SourceProtection::release($installation, $targets);
@@ -267,6 +270,7 @@ final class WorktreeRemoval
         ] = Native::process([
             'wt',
             'remove',
+            ...($delivery === null ? [] : ['--force-delete']),
             '--foreground',
             '--format=json',
             '--yes',
@@ -289,7 +293,11 @@ final class WorktreeRemoval
             && array_key_exists('branch_checked_out_at', $actual) && $actual['branch_checked_out_at'] === null
             && ($present ? ($actual['path'] ?? null) === $checkout : array_key_exists('detached_worktree', $actual)
                 && $actual['detached_worktree'] === null && is_bool($actual['pruned'] ?? null))
-            && in_array($actual['branch_outcome'] ?? null, ['deleted', 'retained_unmerged'], true),
+            && in_array(
+                $actual['branch_outcome'] ?? null,
+                $delivery === null ? ['deleted', 'retained_unmerged'] : ['deleted'],
+                true
+            ),
             'Unqualified Worktrunk removal outcome; inspect actual source/ref/registration, never force'
         );
 

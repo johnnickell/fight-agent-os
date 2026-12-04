@@ -11,7 +11,7 @@ import {
 
 import { evaluateAccess } from '@fight/react/account';
 import { useAuthority, useAuthorityPresentation } from '@fight/react/account';
-import { LoginPage } from '@fight/react/account';
+import { LoginPage, refreshDeadlineMessage } from '@fight/react/account';
 import {
   AuthorityStatus,
   BrandProvider,
@@ -27,6 +27,7 @@ import { useApplicationSession } from '@/features/auth/useApplicationSession';
 import { ApplicationFrame } from '@/layouts/ApplicationFrame';
 import { applicationRoutes, matchApplicationRoute } from '@/routes/applicationRoutes';
 import { GuardedRoute } from '@/routes/GuardedRoute';
+import { DestinationHeadingFocus } from '@/routes/useApplicationNavigation';
 
 import type { ApplicationSession } from '@/features/auth/useApplicationSession';
 import type { ApplicationNavigation } from '@/routes/useApplicationNavigation';
@@ -71,6 +72,7 @@ export function ApplicationJourney({
   tableRestoration?: Readonly<{ invalid: boolean }> | undefined;
   theme?: ThemePreferenceStore | undefined;
   navigate: ApplicationNavigation;
+  focusDestination?: ((pathname: string) => void) | undefined;
   onAuthenticated?: (() => void) | undefined;
 }) {
   const { session, retired } = useApplicationSession(runtime);
@@ -97,6 +99,7 @@ export function ApplicationView({
   navigate,
   tableRestoration,
   theme,
+  focusDestination,
   onAuthenticated
 }: {
   session: ApplicationSession;
@@ -104,6 +107,7 @@ export function ApplicationView({
   navigate: ApplicationNavigation;
   tableRestoration?: Readonly<{ invalid: boolean }> | undefined;
   theme?: ThemePreferenceStore | undefined;
+  focusDestination?: ((pathname: string) => void) | undefined;
   onAuthenticated?: (() => void) | undefined;
 }) {
   const brand = useBrand(agentOsBrand);
@@ -279,6 +283,7 @@ export function ApplicationView({
     authority.status === 'authenticated' &&
     !['terminal', 'logout', 'anonymous'].includes(credential.status);
   const busy = !retained && ['unknown', 'restoring', 'conflict'].includes(credential.status);
+  const deadlineMessage = refreshDeadlineMessage(credential.refreshDeadline);
   const denied =
     authority.status === 'authenticated' &&
     route?.access === 'protected' &&
@@ -286,7 +291,9 @@ export function ApplicationView({
   const title = busy
     ? 'Restoring your session'
     : credential.status === 'terminal'
-      ? 'Session ended'
+      ? deadlineMessage
+        ? 'Session refresh not confirmed'
+        : 'Session ended'
       : credential.status === 'logout' || credential.signOutUnconfirmed !== undefined
         ? 'Signed out'
         : credential.status === 'network-degraded' && !retained
@@ -300,10 +307,7 @@ export function ApplicationView({
                 : (route?.title ?? 'Application');
   useEffect(() => {
     document.title = `${title} — ${productName}`;
-    // Announce the destination without scrolling a tall main past the utility header.
-    if (pathname !== '/login' && title !== 'Sign in')
-      document.getElementById('main-content')?.focus({ preventScroll: true });
-  }, [pathname, productName, title]);
+  }, [productName, title]);
   let content;
   if (busy)
     content = (
@@ -319,7 +323,7 @@ export function ApplicationView({
         <ContentState
           kind="error"
           title="Session connection unavailable"
-          message="Access is cleared. Server revocation is not confirmed."
+          message={deadlineMessage ?? 'Access is cleared. Server revocation is not confirmed.'}
           onRetry={() => {
             void session.coordinator.restore();
           }}
@@ -340,7 +344,9 @@ export function ApplicationView({
             passwordChanged
               ? 'Password changed — sign in again'
               : credential.status === 'terminal'
-                ? 'Your session has expired or ended'
+                ? deadlineMessage
+                  ? 'Session refresh not confirmed'
+                  : 'Your session has expired or ended'
                 : 'Signed out of this page'
           }
           message={
@@ -348,7 +354,8 @@ export function ApplicationView({
               ? 'All sessions have ended. Password fields and local access are cleared. Sign in with your new password; no replacement session was created.'
               : credential.signOutUnconfirmed
                 ? 'Local access is cleared. Server sign-out is unconfirmed. Close this page on a shared device.'
-                : 'This page no longer has access. Sign in explicitly to begin a new session.'
+                : (deadlineMessage ??
+                  'This page no longer has access. Sign in explicitly to begin a new session.')
           }
         />
         {credential.status !== 'logout' && (
@@ -365,11 +372,16 @@ export function ApplicationView({
     );
   else if (credential.status === 'anonymous') {
     content = (
-      <LoginPage
-        service={session.coordinator}
-        schemas={session.schemas}
-        onAuthenticated={onAuthenticated}
-      />
+      <>
+        {route?.destination === 'login' && (
+          <DestinationHeadingFocus pathname={pathname} focusDestination={focusDestination} />
+        )}
+        <LoginPage
+          service={session.coordinator}
+          schemas={session.schemas}
+          onAuthenticated={onAuthenticated}
+        />
+      </>
     );
   } else if (route && authority.status === 'authenticated') {
     if (route.destination === 'login') {
@@ -388,6 +400,7 @@ export function ApplicationView({
       content = (
         <GuardedRoute cache={session.authority} route={route}>
           <Suspense fallback={<LoadingPage />}>
+            <DestinationHeadingFocus pathname={pathname} focusDestination={focusDestination} />
             {route.destination === 'swagger' ? (
               <SwaggerPage service={session.swagger} cache={session.authority} />
             ) : route.destination === 'password-change' ? (
@@ -551,13 +564,10 @@ export function ApplicationView({
           void session.coordinator.logout();
         }}
       >
-        {dispatch.status !== 'authenticated' && (
+        {(dispatch.status === 'error' || credential.status === 'network-degraded') && (
           <div className="application-verification" role="status" aria-live="polite">
-            {dispatch.status === 'loading' ||
-            credential.status === 'restoring' ||
-            credential.status === 'conflict'
-              ? 'Checking current access in the background. Protected actions are paused.'
-              : 'Current access could not be verified. Protected actions are unavailable.'}
+            {deadlineMessage ??
+              'Current access could not be verified. Protected actions are unavailable.'}
             {session.authority.canRetry() && (
               <Button
                 onClick={(event) => {

@@ -17,8 +17,10 @@
 - `land/SKILL.md`
 - `learn/SKILL.md`
 - `next/SKILL.md`
+- `php-backend-engineering/SKILL.md`
 - `prototype/SKILL.md`
 - `qa/SKILL.md`
+- `react-ui-engineering/SKILL.md`
 - `release/SKILL.md`
 - `research/SKILL.md`
 - `review/SKILL.md`

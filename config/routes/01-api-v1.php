@@ -18,6 +18,7 @@ use App\Adapter\Http\Action\Api\V1\Authority\ListPermissionsAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListRolesAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RemoveRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RenameRoleAction;
+use App\Adapter\Http\Action\Api\V1\Installation\GetInstallationCapabilitiesAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\CorrectInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
@@ -144,6 +145,8 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         '/users/{userId}/roles/{roleId}',
         \App\Adapter\Http\Action\Api\V1\Users\RemoveUserRoleAction::class.':handle'
     )->setName('api.v1.users.roles.remove');
+    $api->get('/installation/capabilities', GetInstallationCapabilitiesAction::class.':handle')
+        ->setName('api.v1.installation.capabilities');
     $api->get('/users/{userId}', GetUserAction::class.':handle')->setName('api.v1.users.get');
     $api->delete('/users/{userId}', DeleteUserAction::class.':handle')->setName('api.v1.users.delete');
     $api->post('/users/{userId}/restore', RestoreUserAction::class.':handle')->setName('api.v1.users.restore');

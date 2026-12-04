@@ -16,8 +16,8 @@ esac
 common=$(env -i PATH="$PATH" git -C "$(dirname "$0")" rev-parse --path-format=absolute --git-common-dir)
 cache="$common/fight-runtime-php"
 if [ -L "$cache" ]; then echo 'Aliased PHP bootstrap cache refused.' >&2; exit 1; fi
-mkdir -p "$cache"
-if [ ! -O "$cache" ] || [ "$(cd "$cache" && pwd -P)" != "$cache" ]; then
+if [ "${FIGHT_RUNTIME_PHP_PREPARED_ONLY:-}" != 1 ]; then mkdir -p "$cache"; fi
+if [ -e "$cache" ] && { [ ! -d "$cache" ] || [ ! -O "$cache" ] || [ "$(cd "$cache" && pwd -P)" != "$cache" ]; }; then
     echo 'PHP bootstrap requires an owned canonical cache.' >&2; exit 1
 fi
 binary="$cache/$digest"
@@ -25,6 +25,10 @@ if [ -L "$binary" ] || { [ -e "$binary" ] && { [ ! -f "$binary" ] || [ ! -O "$bi
     echo 'Unqualified PHP bootstrap executable refused.' >&2; exit 1
 fi
 if [ ! -x "$binary" ]; then
+    if [ "${FIGHT_RUNTIME_PHP_PREPARED_ONLY:-}" = 1 ]; then
+        echo 'Pinned host PHP is not prepared. From this checkout, run: sh scripts/runtime-php --version' >&2
+        exit 1
+    fi
     temporary=$(mktemp -d "$cache/install.XXXXXXXX")
     trap 'rm -rf -- "$temporary"' EXIT
     trap 'exit 1' HUP INT TERM

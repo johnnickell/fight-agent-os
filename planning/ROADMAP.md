@@ -69,11 +69,11 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ## Near-term delivery sequence
 
-Prioritize the [Board’s ordered reliability fixes](tasks/BOARD.md#ready-frontier). Begin with session consistency, browser deadlines, invitations and password resets. Follow with planning write safety, Build and Sync reliability, cold startup, build evidence reuse and Project page query cost. Measure fresh local full builds against the ten-minute goal and assess the [hosted verification pilot](tasks/00620-TASK.md) separately.
+Prioritize the [Board’s ordered reliability fixes](tasks/BOARD.md#ready-frontier). Begin with the remaining session consistency and browser deadline work. Follow with build evidence reuse and Project page query cost. Measure fresh local full builds against the ten-minute goal and assess the [hosted verification pilot](tasks/00620-TASK.md) separately.
 
 Keep the [Symfony starter](tasks/00598-TASK.md) moving alongside that work. Demonstrate sign-in, authorized administration and a host-owned page from the same packed frontend used by Agent OS. [First publication](tasks/00599-TASK.md) requires the qualified candidate and the owner's registry, namespace, visibility and publisher decision. Select subsequent framework adoptions according to consumer need.
 
-After the immediate debt pass, use [one synthetic Build audit](tasks/00654-TASK.md) to decide whether an auditor can explain a retry from retained evidence. If the pilot succeeds, consider a separately scoped live consumer of the [private evidence operations](tickets/00094-TICKET.md). Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). Live access, retention and deletion across backups require a later decision. The operator selects each task for execution.
+The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
 ## Current planning handoff
 
@@ -476,8 +476,8 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00025](epics/00025-EPIC.md) | Serve the browser application from root URLs with managed access defaults | root-browser-urls | done |
 | [EPIC-00026](epics/00026-EPIC.md) | Compare related projects and recommend evidence-backed alignment work | local-project-comparison | done |
 | [EPIC-00027](epics/00027-EPIC.md) | Release a shared React and Bootstrap frontend for the application suite | shared-frontend-first-release | ready-for-agent |
-| [EPIC-00028](epics/00028-EPIC.md) | Run four independently cached verification passes with PHP-native tooling | php-native-verification | ready-for-agent |
-| [EPIC-00029](epics/00029-EPIC.md) | Agent OS audit fixes | unassigned | ready-for-agent |
+| [EPIC-00028](epics/00028-EPIC.md) | Run four independently cached verification passes with PHP-native tooling | php-native-verification | done |
+| [EPIC-00029](epics/00029-EPIC.md) | Agent OS audit fixes | unassigned | done |
 <!-- /planning:epics -->
 
 ## Planning Frontier

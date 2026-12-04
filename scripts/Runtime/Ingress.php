@@ -7,13 +7,14 @@ namespace Fight\Runtime;
 /**
  * Class Ingress
  *
- * Consumes the existing supplier without managing its trust, DNS or lifecycle
+ * Qualifies the shared supplier and its explicit application integration
  */
 final class Ingress
 {
-    private const PROJECT = 'fight-local-ingress';
+    public const PROJECT = 'fight-local-ingress';
+    public const NGINX = 'nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598';
+
     private const OWNER = 'io.fight.ingress.owner';
-    private const NGINX = 'nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598';
     private const GENERATOR_DIGEST = 'dec247f03aedb22b968e5a1d092bef09d78b85998dc08706f723e4210d553e5d';
     private const GENERATOR = 'nginxproxy/docker-gen:0.15.0@sha256:'.self::GENERATOR_DIGEST;
 
@@ -45,7 +46,7 @@ final class Ingress
     /**
      * Qualifies the exact name under the existing supplier CA
      */
-    public static function checkLeaf(string $main, string $host): string
+    public static function certificates(string $main, string $host): string
     {
         $zone = DomainBinding::namespace($host);
         Native::require($zone !== null || preg_match(
@@ -55,21 +56,30 @@ final class Ingress
         $state = self::state($main);
         $directory = $state.'/certs/'.($zone ?? $host);
         Native::require(Native::canonical($directory) === $directory, 'Aliased certificate directory refused');
+
+        return $directory;
+    }
+
+    /**
+     * Validates installed or staged TLS material against the shared CA and host
+     */
+    public static function checkLeaf(string $main, string $host, ?string $directory = null): string
+    {
+        $installed = self::certificates($main, $host);
+        $directory ??= $installed;
+        Native::require(
+            Native::canonical($directory) === $directory && !is_link($directory),
+            'Aliased certificate directory refused'
+        );
+        $zone = DomainBinding::namespace($host);
         $cert = $directory.'/localhost.pem';
         $key = $directory.'/localhost-key.pem';
-        $ca = $state.'/certs/rootCA.pem';
+        $ca = self::state($main).'/certs/rootCA.pem';
         Native::require(
             is_file($ca) && !is_link($ca) && filesize($ca) > 0,
             'Missing regular actual-name CA; explicitly run ./bin/https setup --ingress'
         );
-        $openssl = getenv('FIGHT_INGRESS_OPENSSL') ?: 'openssl';
-        foreach (['x509' => '-checkhost', 'verify' => '-verify_hostname'] as $command => $capability) {
-            [, $out, $err] = Native::process([$openssl, $command, '-help'], $main, capture: true);
-            Native::require(str_contains(
-                $out.$err,
-                $capability
-            ), 'OpenSSL hostname-verification capability missing; explicitly set FIGHT_INGRESS_OPENSSL');
-        }
+        $openssl = self::openssl($main);
         self::verifyKey($main, $openssl, $cert, $key);
         $san = Native::lines(Native::text([$openssl, 'x509', '-in', $cert, '-noout', '-ext', 'subjectAltName'], $main));
         $observed = explode(', ', trim(implode('', array_slice($san, 1))));
@@ -92,6 +102,23 @@ final class Ingress
         Native::text([$openssl, 'verify', '-CAfile', $ca, '-verify_hostname', $host, $cert], $main);
 
         return $directory;
+    }
+
+    /**
+     * Qualifies the explicitly selected OpenSSL executable before certificate changes
+     */
+    public static function openssl(string $main): string
+    {
+        $openssl = getenv('FIGHT_INGRESS_OPENSSL') ?: 'openssl';
+        foreach (['x509' => '-checkhost', 'verify' => '-verify_hostname'] as $command => $capability) {
+            [, $out, $err] = Native::process([$openssl, $command, '-help'], $main, capture: true);
+            Native::require(
+                str_contains($out.$err, $capability),
+                'OpenSSL hostname-verification capability missing; explicitly set FIGHT_INGRESS_OPENSSL'
+            );
+        }
+
+        return $openssl;
     }
 
     /**
@@ -156,17 +183,18 @@ final class Ingress
     /**
      * Verifies actual supplier transport and the canonical HTTPS front door
      */
-    public static function live(string $main, string $host): void
+    public static function live(string $main, string $host, bool $preview = false, bool $retry = true): void
     {
         self::checkLeaf($main, $host);
         [$front, $port] = self::listeners(self::model($main));
         if ($front === 'herd') {
-            self::probe($main, 'https://'.$host, ['--connect-to', $host.':443:127.0.0.1:'.$port], true);
+            $connection = ['--connect-to', $host.':443:127.0.0.1:'.$port];
+            self::probe($main, 'https://'.$host, $connection, true, $preview, $retry);
         }
         self::probe($main, 'https://'.$host, DomainBinding::namespace($host) === null ? [
             '--resolve',
             $host.':443:127.0.0.1'
-        ] : [], true);
+        ] : [], true, $preview, $retry);
     }
 
     /**
@@ -174,9 +202,15 @@ final class Ingress
      *
      * @phpstan-param list<string> $connection
      */
-    public static function probe(string $root, string $origin, array $connection, bool $noProxy): void
-    {
-        foreach (['/', '/api/v1/auth/csrf'] as $path) {
+    public static function probe(
+        string $root,
+        string $origin,
+        array $connection,
+        bool $noProxy,
+        bool $preview = false,
+        bool $retry = true
+    ): void {
+        foreach ($preview ? ['/'] : ['/', '/api/v1/auth/csrf'] as $path) {
             Native::run([
                 'curl',
                 ...($noProxy ? [
@@ -186,15 +220,11 @@ final class Ingress
                 '--fail',
                 '--silent',
                 '--show-error',
-                '--retry',
-                '5',
-                '--retry-all-errors',
+                ...($retry ? ['--retry', '5', '--retry-all-errors', '--retry-max-time', '60'] : []),
                 '--connect-timeout',
                 '3',
                 '--max-time',
                 '10',
-                '--retry-max-time',
-                '60',
                 ...$connection,
                 '--output',
                 '/dev/null',
@@ -206,7 +236,7 @@ final class Ingress
     /**
      * Resolves the owned supplier state path without accepting aliases
      */
-    private static function state(string $main): string
+    public static function state(string $main): string
     {
         $state = $main.'/var/local-ingress';
         Native::require(Native::canonical($state) === $state, 'Aliased ingress state refused');
@@ -219,7 +249,7 @@ final class Ingress
      *
      * @return list<string>
      */
-    private static function publishedPorts(mixed $front, mixed $port): array
+    public static function publishedPorts(mixed $front, mixed $port): array
     {
         return match (true) {
             $front === 'external' && $port === null => [],
@@ -236,7 +266,7 @@ final class Ingress
      *
      * @return array<string,mixed>
      */
-    private static function model(string $main): array
+    public static function model(string $main): array
     {
         $file = self::state($main).'/compose.json';
         Native::require(is_file($file) && !is_link($file), 'Run explicit ./bin/ingress setup first');
@@ -250,7 +280,7 @@ final class Ingress
      * @phpstan-param array<string,mixed> $model
      * @return array{mixed,mixed,list<string>}
      */
-    private static function listeners(array $model): array
+    public static function listeners(array $model): array
     {
         $front = $model['x-fight-front-door'] ?? 'independent';
         $port = array_key_exists('x-fight-https-port', $model) ? $model['x-fight-https-port'] : 443;
@@ -259,17 +289,32 @@ final class Ingress
     }
 
     /**
-     * Qualifies the native supplier configuration, ownership and health
+     * Qualifies the effective local Docker endpoint
      */
-    private static function ready(string $main): void
+    public static function dockerSocket(string $main): string
     {
-        $state = self::state($main);
-        $model = self::model($main);
-        [$front, $port, $published] = self::listeners($model);
         $context = Native::query(['docker', 'context', 'inspect'], $main)[0]['Endpoints']['docker']['Host'] ?? '';
-        Native::require(str_starts_with($context, 'unix://'), 'Only an explicit local Unix Docker socket is supported');
+        $effective = getenv('DOCKER_HOST') ?: $context;
+        Native::require(
+            str_starts_with($context, 'unix://') && $effective === $context,
+            'Only an explicit local Unix Docker socket is supported'
+        );
         $socket = substr($context, strlen('unix://'));
         Native::require(@filetype($socket) === 'socket', 'Local Docker socket unavailable');
+
+        return $socket;
+    }
+
+    /**
+     * Builds the only supported supplier Compose model
+     *
+     * @return array<string,mixed>
+     */
+    public static function configuration(string $main, mixed $front, mixed $port): array
+    {
+        $state = self::state($main);
+        $published = self::publishedPorts($front, $port);
+        $socket = self::dockerSocket($main);
         $limits = [
             'read_only'    => true,
             'tmpfs'        => ['/tmp:rw,nosuid,noexec,size=32m'],
@@ -281,7 +326,8 @@ final class Ingress
             'restart'      => 'unless-stopped',
             'labels'       => [self::OWNER => $main]
         ];
-        $expected = [
+
+        return [
             'x-fight-owner'      => $main,
             'x-fight-front-door' => $front,
             'x-fight-https-port' => $port,
@@ -347,8 +393,18 @@ final class Ingress
             ],
             'networks'           => ['ingress' => ['external' => true, 'name' => self::PROJECT]]
         ];
+    }
+
+    /**
+     * Verifies existing configuration before allowing supplier operations
+     */
+    public static function validate(string $main): void
+    {
+        $state = self::state($main);
+        $model = self::model($main);
+        [$front, $port] = self::listeners($model);
         Native::require(
-            self::ordered($model) === self::ordered($expected),
+            self::ordered($model) === self::ordered(self::configuration($main, $front, $port)),
             'Unknown/changed ingress configuration or Docker context; inspect privately, then explicitly setup'
         );
         foreach (['nginx.conf', 'routes.tmpl', 'proxy-headers.conf'] as $name) {
@@ -361,6 +417,16 @@ final class Ingress
                 'Ingress source/configuration changed; run explicit setup and up before app startup'
             );
         }
+    }
+
+    /**
+     * Checks only the reserved native names and refuses foreign ownership
+     *
+     * @return array{array<mixed>|null,array<mixed>}
+     */
+    public static function owned(string $main): array
+    {
+        self::dockerSocket($main);
         $networks = Native::lines(Native::text([
             'docker',
             'network',
@@ -369,17 +435,34 @@ final class Ingress
             '--filter',
             'name=^'.self::PROJECT.'$'
         ], $main));
-        Native::require(count($networks) === 1, 'Shared ingress absent; explicitly operate ./bin/ingress');
-        $network = Native::query(['docker', 'network', 'inspect', $networks[0]], $main)[0];
-        Native::require(($network['Labels'][self::OWNER] ?? null) === $main, 'Foreign ingress network; preserve it');
+        Native::require(count($networks) <= 1, 'Ambiguous ingress network; preserve it');
+        $network = $networks === [] ? null : Native::query(['docker', 'network', 'inspect', $networks[0]], $main)[0];
+        Native::require(
+            $network === null || ($network['Labels'][self::OWNER] ?? null) === $main,
+            'Foreign ingress network; preserve it'
+        );
         $ids = Native::ids($main, 'containers', self::PROJECT);
         $items = $ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $main);
-        $services = [];
         foreach ($items as $item) {
             Native::require(
                 ($item['Config']['Labels'][self::OWNER] ?? null) === $main,
                 'Foreign ingress project; preserve it'
             );
+        }
+
+        return [$network, $items];
+    }
+
+    /**
+     * Verifies native supplier ownership, health and loaded configuration syntax
+     */
+    public static function ready(string $main): void
+    {
+        self::validate($main);
+        [$network, $items] = self::owned($main);
+        Native::require($network !== null, 'Shared ingress absent; explicitly operate ./bin/ingress');
+        $services = [];
+        foreach ($items as $item) {
             Native::require(
                 $item['State']['Running'] === true && ($item['State']['Health']['Status'] ?? 'healthy') === 'healthy',
                 'Shared ingress services are not healthy'
@@ -391,23 +474,45 @@ final class Ingress
             'docker-gen',
             'nginx'
         ], 'Shared ingress services not running; operate ./bin/ingress explicitly');
-        Native::text([
-            'docker',
-            'compose',
-            '--project-directory',
-            $state,
-            '--project-name',
-            self::PROJECT,
-            '--env-file',
-            '/dev/null',
-            '--file',
-            $state.'/compose.json',
-            'exec',
-            '-T',
-            'nginx',
-            'nginx',
-            '-t'
-        ], $main);
+        self::compose($main, ['exec', '-T', 'nginx', 'nginx', '-t']);
+    }
+
+    /**
+     * Runs Compose using only the explicit supplier model and directory
+     *
+     * @phpstan-param list<string> $arguments
+     */
+    public static function compose(string $main, array $arguments, bool $capture = true): string
+    {
+        $state = self::state($main);
+
+        return Native::run(
+            ['docker', 'compose', '--project-directory', $state, '--project-name', self::PROJECT,
+            '--env-file', '/dev/null', '--file', $state.'/compose.json', ...$arguments],
+            $main,
+            Installation::environment(),
+            capture: $capture
+        );
+    }
+
+    /**
+     * Builds an explicit mount against an existing supplier path
+     *
+     * @return array{
+     *     type: string, source: string, target: string, read_only: bool, bind: array{create_host_path: false}
+     * }
+     */
+    public static function mount(string $source, string $target, bool $readOnly = true): array
+    {
+        return [
+            'type'      => 'bind',
+            'source'    => $source,
+            'target'    => $target,
+            'read_only' => $readOnly,
+            'bind'      => [
+                'create_host_path' => false
+            ]
+        ];
     }
 
     /**
@@ -423,25 +528,5 @@ final class Ingress
         }
 
         return array_map(static fn (mixed $value): mixed => is_array($value) ? self::ordered($value) : $value, $map);
-    }
-
-    /**
-     * Builds an explicit mount against an existing supplier path
-     *
-     * @return array{
-     *     type: string, source: string, target: string, read_only: bool, bind: array{create_host_path: false}
-     * }
-     */
-    private static function mount(string $source, string $target, bool $readOnly = true): array
-    {
-        return [
-            'type'      => 'bind',
-            'source'    => $source,
-            'target'    => $target,
-            'read_only' => $readOnly,
-            'bind'      => [
-                'create_host_path' => false
-            ]
-        ];
     }
 }

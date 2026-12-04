@@ -114,7 +114,7 @@ invented token/cost metrics.
 
 #### Compact ordinary process-stage rows
 
-On hosts supporting `registerToolRenderer`, simple ordinary Python stage launches show a compact `● Agent`
+On hosts supporting `registerToolRenderer`, simple ordinary PHP stage launches show a compact `● Agent`
 role/TASK/attempt row and one tool-lifecycle line in Pi's native tool shell. The renderer does not replace bash,
 change its output/model context, register a child or infer observation health from shell output. Working means
 that the process tool is running; finished is not independent acceptance. Native tool expansion reveals the
@@ -498,7 +498,7 @@ closed rather than holding up stage progress. Workspace rendering drops obsolete
 is backpressured and redraws the latest state on drain, rather than accumulating a frame queue. Each connection begins with the current snapshot; earlier progress
 is not replayed. Each of at most eight simultaneous readers retains 100 progress entries / 32 Ki UTF-16 units with omission counts (at most 256 Ki retained progress units in total), admits
 records up to 32 Ki units, and rejects malformed records, stale sequences or subscription generations.
-Progress/identity field limits use Unicode code points consistently with the Python monitor (600/1100 maximum
+Progress/identity field limits use Unicode code points consistently with the PHP monitor (600/1100 maximum
 accepted points); the monitor truncates progress at 480 points plus an ellipsis and identity at its field-specific
 limit plus an ellipsis. It encodes JSON as UTF-8 rather than expanding supplementary characters into surrogate
 escapes. Framing and retained-memory caps still use UTF-16 units and are unchanged. Identity
@@ -640,11 +640,11 @@ Native registration closes at supported `session_shutdown` (new/resume/fork/relo
 cancellable `session_before_switch`/`session_before_fork` proposals. Cancellation or target-validation failure
 leaves the actual session, route generation and original context-start stamp intact. Successful teardown
 invalidates queued observation callbacks; the replacement's `session_start` creates a fresh generation.
-No timer recovery, extra restart, command wrapper or child replay is involved. The owning
-[`native-lifecycle.py`](tests/native/native-lifecycle.py) check exercises genuine native routes; its explicit
-`--with-provider` option adds one harmless parent turn for persisted fork/resume. The companion
-[`session-lifecycle.mjs`](tests/native/session-lifecycle.mjs) qualifies public SDK validation/stale-context behavior
-without provider calls. These are Engineer diagnostics, not independent QA or a Pi version guarantee.
+No timer recovery, extra restart, command wrapper or child replay is involved.
+[`session-lifecycle.mjs`](tests/native/session-lifecycle.mjs) qualifies public SDK validation and stale-context
+behavior without provider calls. It does not exercise the interactive TUI cancellation, terminal restoration,
+or persisted fork/resume scenarios of the retired manual lifecycle probe. Engineer diagnostics are not
+independent QA or a Pi version guarantee.
 
 The ordinary monitor starts its Pi child exactly as before. A best-effort background observer then discovers a
 route for its **exact live native ancestor**, across at most 32 registered worktree roots and eight route entries
@@ -655,10 +655,11 @@ rechecks that witness, fixed monitor path, actual ancestry (at most 32 levels), 
 freshness and token replay. Qualified shared raw-clock monitor/context stamps plus public macOS `proc_pidinfo`
 lineage and `proc_pid_rusage` immutable mach birth ticks reject a delayed monitor or surviving old executor from a
 later context in the same Pi process. The direct native child in that lineage must unambiguously postdate the
-context (20 ms safety band). Kernel and Python raw clocks must share their domain; missing/ambiguous births,
-changed process lifetime or unsupported clocks mean unavailable association, never a guessed session. Ordinary
-wall-clock slewing during a long-lived session is not executor identity: birth admission does not translate through
-the mutable wall/raw offset. Fresh witness timestamps remain separately bounded. Task/cwd/command text/process proximity/model-written IDs alone grant no membership.
+context (20 ms safety band). The PHP helper checks that `mach_absolute_time()`, converted to nanoseconds,
+falls between two readings of macOS `CLOCK_MONOTONIC_RAW`. If the clocks do not agree, a birth is missing
+or ambiguous, a process lifetime changes, or the clocks are unsupported, the association is unavailable;
+the daemon never guesses a session. Ordinary wall-clock slewing during a long-lived session is not executor
+identity: birth admission does not translate through the mutable wall/raw offset. Fresh witness timestamps remain separately bounded. Task/cwd/command text/process proximity/model-written IDs alone grant no membership.
 This bootstrap still trusts local provider processes; it is not independent origin attestation (R1 below).
 
 The monitor's separate nonblocking stream contains only existing safe progress. No command or cancellation
@@ -726,16 +727,10 @@ nor execution changes. Unretained disconnected entries can also be pruned after 
 Monitor-stream sequence gaps are reported separately from retained-history eviction; an older custodian
 without that field says unknown rather than inventing zero loss.
 
-The owning [`sequential-observation.py`](tests/native/sequential-observation.py) check runs twelve fixed monitors
-through genuine offline native Pi `!!` execution against an explicitly selected installed-layout package, including
-one nonzero child. It invokes that package's fixed `src/observation/run-stage.php` directly; only its JSON child
-is controlled. This monitor EOF/history fixture does not exercise independent role dispatch or the provider's
-real native inventory/registration preflights. Do not route the controlled `pi` through those preflights or make
-it impersonate inventory. Real stages still use the provider dispatcher above, with all safeguards intact.
-The check covers admission, terminal EOF and bounded history without provider prompts or retained pane/transcript
-streams. A pending native file remains pending: it does not qualify signed session-file reader admission,
-independent stages, actual Herdr interaction/captures or runtime logs. TASK-00544's current
-[scope](../../planning/tasks/00544-TASK.md#scope) owns its explicit demonstration deferrals and remaining acceptance. Each workspace inspects at most **eight custodians / nineteen directory entries**
+The retired twelve-monitor TUI fixture and its limits are historical evidence in
+[TASK-00544](../../planning/tasks/00544-TASK.md). The current Harness checks cover retention policy and packaged
+session-file observation separately, not the combined interactive Pi `!!` monitor sequence. Real stages still
+use the provider dispatcher above. Each workspace inspects at most **eight custodians / nineteen directory entries**
 and retains at most **eight children**, preserving its selected/pinned entry under overflow. One refresh is in
 flight per current session; ticks skip while it runs. Each custodian challenge has an absolute **one-second
 elapsed transport deadline** and **2 MiB** response cap; trickling bytes do not extend it. Challenges are

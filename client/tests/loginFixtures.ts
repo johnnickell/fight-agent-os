@@ -2,6 +2,7 @@ import { CsrfProofService } from '@fight/react/account';
 import { LoginService } from '@fight/react/account';
 import { MemoryAccessToken } from '@fight/react/account';
 import { PublicSchemaService } from '@fight/react/account';
+import { SessionService } from '@fight/react/account';
 import { ApiClient } from '@fixtures/transport';
 
 import { jsonResponse } from './activationFixtures';
@@ -69,8 +70,10 @@ export function loginDependencies(
       accessTokens: tokens
     }
   );
+  const csrf = new CsrfProofService(api);
   return {
-    service: new LoginService(api, new CsrfProofService(api), tokens),
+    service: new LoginService(api, csrf, tokens),
+    sessionService: new SessionService(api, csrf, tokens),
     schemas: new PublicSchemaService(api),
     tokens,
     csrfCalls

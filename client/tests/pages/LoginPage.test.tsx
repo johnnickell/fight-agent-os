@@ -1,4 +1,4 @@
-import { LoginPage } from '@fight/react/account';
+import { LoginPage, SessionCoordinator } from '@fight/react/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { authenticatedCache, reportRoute } from '@fixtures/authorityFixtures';
@@ -42,6 +42,119 @@ const structuralFailure = () =>
   );
 
 describe('schema-backed production login', () => {
+  it.each(['success', 'gateway timeout'] as const)(
+    'keeps sign-in pending until a slow %s response arrives',
+    async (outcome) => {
+      const response = deferred<Response>();
+      const post = vi.fn(() => response.promise);
+      vi.useFakeTimers();
+      const { service: login, sessionService: session, schemas, tokens } = loginDependencies(post);
+      const coordinator = new SessionCoordinator({ login, session, tokens });
+      const onAuthenticated = vi.fn();
+      try {
+        render(
+          <LoginPage schemas={schemas} service={coordinator} onAuthenticated={onAuthenticated} />
+        );
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        fill();
+        submit();
+        await act(() => vi.advanceTimersByTimeAsync(0));
+        expect(post).toHaveBeenCalledOnce();
+        await act(() => vi.advanceTimersByTimeAsync(8_001));
+        expect(screen.getByRole('button', { name: 'Signing in…' })).toHaveAttribute(
+          'aria-busy',
+          'true'
+        );
+        expect(screen.queryByText('Sign-in status')).not.toBeInTheDocument();
+        expect(onAuthenticated).not.toHaveBeenCalled();
+
+        await act(async () => {
+          response.resolve(
+            outcome === 'success'
+              ? loginSuccess()
+              : jsonResponse({ status: 'error', message: 'Gateway timeout.' }, 504, false)
+          );
+          await response.promise;
+        });
+        if (outcome === 'success') {
+          expect(screen.getByRole('heading', { name: 'You’re signed in' })).toBeVisible();
+          expect(onAuthenticated).toHaveBeenCalledOnce();
+          expect(tokens.getAccessToken()).not.toBeNull();
+        } else {
+          expect(screen.getByText('Sign-in is unavailable. Please try again.')).toBeVisible();
+          expect(screen.getByRole('button', { name: 'Sign in' })).toHaveAttribute(
+            'aria-busy',
+            'false'
+          );
+          expect(onAuthenticated).not.toHaveBeenCalled();
+          expect(tokens.getAccessToken()).toBeNull();
+        }
+        expect(post).toHaveBeenCalledOnce();
+      } finally {
+        coordinator.dispose();
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it('keeps the shared session result without notifying a sign-in form that has left', async () => {
+    const response = deferred<Response>();
+    const post = vi.fn(() => response.promise);
+    const { service: login, sessionService: session, schemas, tokens } = loginDependencies(post);
+    const coordinator = new SessionCoordinator({ login, session, tokens });
+    const onAuthenticated = vi.fn();
+    function SessionOwner({ showLogin }: { showLogin: boolean }) {
+      return showLogin ? (
+        <LoginPage schemas={schemas} service={coordinator} onAuthenticated={onAuthenticated} />
+      ) : null;
+    }
+    const { rerender } = render(<SessionOwner showLogin />);
+    try {
+      await screen.findByLabelText('Password (required)');
+      fill();
+      submit();
+      await waitFor(() => expect(post).toHaveBeenCalledOnce());
+      rerender(<SessionOwner showLogin={false} />);
+      expect(screen.queryByLabelText('Password (required)')).not.toBeInTheDocument();
+      await act(async () => {
+        response.resolve(loginSuccess());
+        await response.promise;
+      });
+      expect(tokens.getAccessToken()).not.toBeNull();
+      expect(post).toHaveBeenCalledOnce();
+      expect(onAuthenticated).not.toHaveBeenCalled();
+    } finally {
+      coordinator.dispose();
+    }
+  });
+
+  it('does not notify or restore credentials when the sign-in context has been left', async () => {
+    const response = deferred<Response>();
+    const post = vi.fn(() => response.promise);
+    const { service: login, sessionService: session, schemas, tokens } = loginDependencies(post);
+    const coordinator = new SessionCoordinator({ login, session, tokens });
+    const onAuthenticated = vi.fn();
+    const { unmount } = render(
+      <LoginPage schemas={schemas} service={coordinator} onAuthenticated={onAuthenticated} />
+    );
+    try {
+      await screen.findByLabelText('Password (required)');
+      fill();
+      submit();
+      await waitFor(() => expect(post).toHaveBeenCalledOnce());
+      unmount();
+      coordinator.dispose();
+      await act(async () => {
+        response.resolve(loginSuccess());
+        await response.promise;
+      });
+      expect(onAuthenticated).not.toHaveBeenCalled();
+      expect(tokens.getAccessToken()).toBeNull();
+      expect(post).toHaveBeenCalledOnce();
+    } finally {
+      coordinator.dispose();
+    }
+  });
   it('distinguishes failed request protection from invalid credentials without retrying automatically', async () => {
     const post = vi
       .fn()
@@ -137,7 +250,7 @@ describe('schema-backed production login', () => {
       pending.resolve(loginRejected());
       await pending.promise;
     });
-    expect(screen.queryByText('Sign-in not completed')).not.toBeInTheDocument();
+    expect(screen.queryByText('Sign-in status')).not.toBeInTheDocument();
     submit();
     const success = await screen.findByRole('heading', { name: 'You’re signed in' });
     await waitFor(() => expect(success).toHaveFocus());
@@ -149,7 +262,8 @@ describe('schema-backed production login', () => {
     const pending = deferred<Response>();
     const post = vi.fn().mockImplementation(() => pending.promise);
     const deps = loginDependencies(post);
-    render(<LoginPage {...deps} />);
+    const onAuthenticated = vi.fn();
+    render(<LoginPage {...deps} onAuthenticated={onAuthenticated} />);
     await screen.findByLabelText('Email (required)');
     fill();
     submit();
@@ -166,6 +280,7 @@ describe('schema-backed production login', () => {
     expect(screen.queryByLabelText('Password (required)')).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledOnce();
     expect(deps.tokens.getAccessToken()).not.toBeNull();
+    expect(onAuthenticated).toHaveBeenCalledExactlyOnceWith();
     deps.service.dispose();
   });
 

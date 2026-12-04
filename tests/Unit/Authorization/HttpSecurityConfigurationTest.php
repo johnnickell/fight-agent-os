@@ -83,6 +83,18 @@ final class HttpSecurityConfigurationTest extends TestCase
         yield 'wrong reset completion path' => [
             ['APP_PASSWORD_RESET_PATH' => '/reset-password'], 'Invalid canonical credential link configuration.'
         ];
+        yield 'local catcher uses a different reset origin' => [
+            [
+                'APP_ENV'                         => 'test',
+                'APP_CREDENTIAL_DELIVERY_ADAPTER' => 'catcher',
+                'APP_PASSWORD_RESET_ORIGIN'       => 'https://other.example.test'
+            ],
+            'Invalid canonical credential link configuration.'
+        ];
+        yield 'missing browser and reset origins' => [
+            ['APP_PASSWORD_RESET_ORIGIN' => false, 'APP_ACTIVATION_ORIGIN' => false, 'APP_BROWSER_ORIGIN' => false],
+            'Invalid canonical credential link configuration.'
+        ];
         yield 'local catcher uses a different activation origin' => [
             [
                 'APP_ENV'                         => 'test',

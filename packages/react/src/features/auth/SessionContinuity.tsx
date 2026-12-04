@@ -4,8 +4,17 @@ import { Button } from '../../components/Button.js';
 import { ContentState } from '../../components/ContentState.js';
 import { Notice } from '../../components/Notice.js';
 
-import type { SessionCoordinator } from './SessionCoordinator.js';
+import type { SessionCoordinator, SessionState } from './SessionCoordinator.js';
 import type { ReactNode } from 'react';
+
+export function refreshDeadlineMessage(
+  deadline: SessionState['refreshDeadline']
+): string | undefined {
+  if (deadline === 'deadline-unsent')
+    return 'This page stopped waiting before it sent the session refresh request.';
+  if (deadline === 'deadline-sent')
+    return 'The session refresh request was sent and may have completed. This page could not confirm the result.';
+}
 
 /** Credential readiness is not a principal, dashboard grant or server authorization. */
 export function SessionContinuity({
@@ -26,6 +35,7 @@ export function SessionContinuity({
   }, [state]);
   if (state.status === 'anonymous' && state.signOutUnconfirmed === undefined) return children;
   const busy = ['unknown', 'restoring', 'conflict'].includes(state.status);
+  const deadlineMessage = refreshDeadlineMessage(state.refreshDeadline);
   const title = busy
     ? 'Restoring your session'
     : state.status === 'authenticated'
@@ -33,7 +43,9 @@ export function SessionContinuity({
       : state.status === 'network-degraded'
         ? 'Session connection unavailable'
         : state.status === 'terminal'
-          ? 'Your session has expired or ended'
+          ? deadlineMessage
+            ? 'Session refresh not confirmed'
+            : 'Your session has expired or ended'
           : 'Signed out of this page';
   return (
     <section className="activation-page" aria-labelledby="continuity-heading" aria-busy={busy}>
@@ -63,8 +75,8 @@ export function SessionContinuity({
       ) : state.status === 'network-degraded' ? (
         <>
           <Notice title="Access cleared" tone="warning">
-            The session could not be checked. This is not confirmation of revocation. Retry once
-            when your connection is ready, or sign in explicitly.
+            {deadlineMessage ??
+              'The session could not be checked. This is not confirmation of revocation. Retry once when your connection is ready, or sign in explicitly.'}
           </Notice>
           <Button
             onClick={() => {
@@ -83,7 +95,8 @@ export function SessionContinuity({
           >
             {state.signOutUnconfirmed
               ? 'Local access is cleared, but server revocation could not be confirmed. Close this page on a shared device.'
-              : 'This page no longer has access. Sign in explicitly to begin a new session.'}
+              : (deadlineMessage ??
+                'This page no longer has access. Sign in explicitly to begin a new session.')}
           </Notice>
           {state.status !== 'logout' && (
             <Button onClick={coordinator.showLogin}>Sign in again</Button>

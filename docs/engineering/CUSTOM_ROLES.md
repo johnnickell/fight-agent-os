@@ -26,10 +26,13 @@ commit. A stale same-name request also conflicts; a current same-name rename val
 timestamps/revision, auditing a mutation or publishing success. Role membership writers and managed reconciliation
 advance real changes too. Retired incarnations remain reserved so a recreated ID cannot reuse old intent.
 
-Managed, reserved, duplicate, missing, stale or referenced mutation targets return a safe 409. Invalid sources,
-unknown fields, IDs, names, tokens or unconfirmed removal return sanitized 400. No operation silently retries a stale
-revision. Refresh state, display it and obtain fresh confirmation. Every response is no-store JSend; current OpenAPI
-is exported from the Actions/Responders using `./bin/openapi export`, then checked without rewriting.
+For an authorized rename or removal with valid input, a missing role returns `404 Not Found` with
+`{"status":"fail","data":{"message":"Resource not found."}}`. A stale revision on an existing role returns
+`409 Conflict`. Managed roles, reserved or duplicate names, referenced roles and concurrent changes can also
+cause a conflict. Invalid sources, unknown fields, IDs, names, tokens or unconfirmed removal return sanitized
+`400 Bad Request`. No operation silently retries a stale revision. Refresh state, display it and obtain fresh
+confirmation. Every response is no-store JSend; current OpenAPI is exported from the Actions/Responders using
+`./bin/openapi export`, then checked without rewriting.
 
 The Access Control create, rename and remove handlers append required audit inside their mutation transaction.
 The Role and audit repositories share the same PostgreSQL connection and generic DBAL transaction boundary.

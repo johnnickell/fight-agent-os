@@ -19,7 +19,8 @@ not a main-startup dependency. Task down remains available without ingress.
 
 ## Enroll and start
 
-Requirements: Docker Compose, host Python 3/OpenSSL/curl, and **mkcert v1.4.4**. The local gateway pins
+Requirements: Docker Compose, OpenSSL, curl, and **mkcert v1.4.4**. The command uses the repository's
+[pinned PHP bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap); no system PHP or Python is needed. The local gateway pins
 Nginx 1.30.6 Alpine and the PHP runtime pins PHP 8.5.12 FPM Bookworm, both by digest. These are development
 images, not a production deployment certification. The October security candidate resolves the catalog-typing
 blocker with the authorized catalog-only `skipLibCheck` exception and passes the local gate; independent

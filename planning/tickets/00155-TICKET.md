@@ -2,7 +2,7 @@
 id: TICKET-00155
 epic: EPIC-00029
 title: Make Build and Sync reliable during local delivery
-status: ready-for-agent
+status: done
 ---
 
 # Make Build and Sync reliable during local delivery
@@ -36,9 +36,9 @@ Exercise a documented TICKET entry with one eligible TASK, a registered linked w
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00639](../tasks/00639-TASK.md) | Keep Sync timeouts working when progress output stalls | ready-for-agent |
-| [TASK-00640](../tasks/00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | ready-for-agent |
-| [TASK-00641](../tasks/00641-TASK.md) | Require the canonical base for Build reports | ready-for-agent |
+| [TASK-00639](../tasks/00639-TASK.md) | Keep Sync timeouts working when progress output stalls | done |
+| [TASK-00640](../tasks/00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | done |
+| [TASK-00641](../tasks/00641-TASK.md) | Require the canonical base for Build reports | done |
 <!-- /planning:children -->
 
 ## Decisions and progress

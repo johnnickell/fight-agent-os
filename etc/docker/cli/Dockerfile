@@ -20,11 +20,11 @@ RUN apt-get update \
         NO_RUST=YesPlease NO_GETTEXT=YesPlease NO_TCLTK=YesPlease USE_LIBPCRE2=YesPlease \
         DESTDIR=/opt/git install
 
-# Standalone Harness verification needs Node, Git, PHP CLI with FFI and Python, not the application image.
+# Standalone Harness verification needs Node, Git and PHP CLI with FFI, not the application image.
 FROM node AS pi-harness
 COPY --from=git-build /opt/git/usr/local/ /usr/local/
 RUN apt-get update \
-    && apt-get install --no-install-recommends --yes libcurl4 libexpat1 libpcre2-8-0 perl php-cli python3 \
+    && apt-get install --no-install-recommends --yes libcurl4 libexpat1 libpcre2-8-0 perl php-cli \
     && rm -rf /var/lib/apt/lists/*
 
 FROM php:8.5.12-cli-bookworm@sha256:d4f6e10eb393de7e3a7a88e8b88e139072dd3ae297f6a5dada8257e6fe32c585
@@ -39,7 +39,7 @@ COPY --from=browser /ms-playwright/chromium-1228 /ms-playwright/chromium-1228
 COPY --from=browser /ms-playwright/chromium_headless_shell-1228 /ms-playwright/chromium_headless_shell-1228
 RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get update \
-    && apt-get install --no-install-recommends --yes ca-certificates curl libexpat1 libpcre2-8-0 openssh-client perl zlib1g libpq-dev python3 unzip \
+    && apt-get install --no-install-recommends --yes ca-certificates curl libexpat1 libpcre2-8-0 openssh-client perl zlib1g libpq-dev unzip \
         libnss3 libnss3-tools openssl libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libdbus-1-3 \
         libx11-6 libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 \
         libgbm1 libxcb1 libxkbcommon0 libasound2 libpango-1.0-0 libcairo2 \

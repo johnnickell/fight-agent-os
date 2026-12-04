@@ -120,15 +120,18 @@ function LoginForm({
   onSuccess: () => void;
 }) {
   const [remember, setRemember] = useState(false);
+  const formElement = useRef<HTMLFormElement>(null);
   const form = usePublicForm({
     schema,
     initialValues: { email: '', password: '' },
     submit: (values) => service.submit(values, remember),
-    onSuccess,
+    onSuccess: () => {
+      if (formElement.current) onSuccess();
+    },
     failureMessage
   });
   return (
-    <form noValidate onSubmit={form.handleSubmit} aria-busy={form.busy}>
+    <form ref={formElement} noValidate onSubmit={form.handleSubmit} aria-busy={form.busy}>
       <h2>Sign in</h2>
       <p>Welcome back. Use your invited email address.</p>
       <TextField
@@ -166,7 +169,7 @@ function LoginForm({
       <div aria-live="polite" aria-atomic="true">
         {Object.keys(form.errors).length > 0 && <p>Check the highlighted fields.</p>}
         {form.formError && (
-          <Notice tone="danger" title="Sign-in not completed" announce="assertive">
+          <Notice tone="danger" title="Sign-in status" announce="assertive">
             {form.formError}
           </Notice>
         )}

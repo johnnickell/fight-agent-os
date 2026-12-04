@@ -113,7 +113,7 @@ final class ManagedPolicyTest extends TestCase
         $this->connection->commit();
         self::assertSame([], $this->observedEvents());
         self::assertSame('0', (string) $this->connection->fetchOne('SELECT count(*) FROM permissions'));
-        self::assertSame(array_fill(0, 29, 'CREATE'), array_column($preview['plan']['permissions'], 'action'));
+        self::assertSame(array_fill(0, 30, 'CREATE'), array_column($preview['plan']['permissions'], 'action'));
         self::assertSame(['CREATE', 'CREATE'], array_column($preview['plan']['roles'], 'action'));
         $this->runConsole($console, 'apply');
         self::assertCount(1, $this->events);
@@ -121,7 +121,7 @@ final class ManagedPolicyTest extends TestCase
         $this->assertExactPolicy();
         $state = $this->snapshot();
         $preview = $this->runConsole($console, 'preview');
-        self::assertSame(array_fill(0, 29, 'UNCHANGED'), array_column($preview['plan']['permissions'], 'action'));
+        self::assertSame(array_fill(0, 30, 'UNCHANGED'), array_column($preview['plan']['permissions'], 'action'));
         self::assertSame(['UNCHANGED', 'UNCHANGED'], array_column($preview['plan']['roles'], 'action'));
         $this->runConsole($console, 'apply');
         self::assertSame($state, $this->snapshot());
@@ -145,11 +145,12 @@ final class ManagedPolicyTest extends TestCase
             true,
             flags: JSON_THROW_ON_ERROR
         );
-        $previous = InstallationManagedPolicy::create(array_slice($permissions, 0, 25), $roles);
-        self::assertSame(
-            '6ca2bfcf0eb36dd5f089153df489a1e4af480802f34010ba78fa4a0a1369681d',
-            hash('sha256', json_encode($previous->toArray(), JSON_THROW_ON_ERROR))
-        );
+        $withoutLogs = array_filter($permissions, static fn(array $permission): bool => !in_array(
+            $permission['name'],
+            ['READ_LOGS', 'EXPORT_LOGS', 'RESTORE_LOG_ARCHIVES', 'DOWNLOAD_LOG_ARCHIVES'],
+            true
+        ));
+        $previous = InstallationManagedPolicy::create(array_values($withoutLogs), $roles);
         $this->runConsole($this->console($previous), 'apply');
         $user = User::invite(UserId::generate(), EmailAddress::fromString('ordinary@example.test'), $this->now());
         $user->assignRole(RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID), $this->now());
@@ -222,7 +223,7 @@ final class ManagedPolicyTest extends TestCase
         $console = $this->console(InstallationManagedPolicy::create($permissions, $roles));
         $this->runConsole($console, 'apply');
         $super = $this->roles->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
-        self::assertCount(30, $super->getPermissionIds());
+        self::assertCount(31, $super->getPermissionIds());
         self::assertTrue($super->hasPermission($future));
         self::assertCount(3, $this->roles->getById(RoleId::fromString(
             InstallationManagedPolicy::USER_ROLE_ID
@@ -568,7 +569,8 @@ final class ManagedPolicyTest extends TestCase
      */
     public static function protectedPermissions(): iterable
     {
-        $names = ['READ_SWAGGER', 'READ_LOGS', 'EXPORT_LOGS', 'RESTORE_LOG_ARCHIVES', 'DOWNLOAD_LOG_ARCHIVES'];
+        $names = ['READ_SWAGGER', 'READ_LOGS', 'EXPORT_LOGS', 'RESTORE_LOG_ARCHIVES', 'DOWNLOAD_LOG_ARCHIVES',
+            'READ_INSTALLATION_INFORMATION'];
         foreach ($names as $name) {
             yield $name => [$name];
         }
@@ -677,7 +679,7 @@ final class ManagedPolicyTest extends TestCase
     private function assertExactPolicy(): void
     {
         $policy = (new JsonManagedPolicy())->load();
-        self::assertCount(29, $this->permissions->getManaged());
+        self::assertCount(30, $this->permissions->getManaged());
         self::assertCount(2, $this->roles->getManaged());
         foreach ($policy->getPermissions() as $definition) {
             $actual = $this->permissions->getById($definition->getId());

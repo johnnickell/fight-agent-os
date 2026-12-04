@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ShellApplication } from '@/ShellApplication';
 
 import { jsonResponse } from './activationFixtures';
+import { deferred } from './apiFixtures';
 import { loginSchemaSource, loginSuccess } from './loginFixtures';
 import { resetSchemaSource } from './resetRequestFixtures';
 
@@ -83,6 +84,39 @@ describe('foundation shell', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Fight Agent OS' }), { ctrlKey: true });
     expect(intercepted).toBe(false);
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('focuses the sign-in heading after keyboard navigation from password recovery', async () => {
+    const user = userEvent.setup();
+    const refresh = deferred<Response>();
+    vi.stubGlobal('fetch', (url: string) => {
+      if (url.endsWith('/validations/password_reset_request'))
+        return Promise.resolve(jsonResponse(resetSchemaSource));
+      if (url.endsWith('/validations/login'))
+        return Promise.resolve(jsonResponse(loginSchemaSource));
+      if (url.endsWith('/auth/csrf')) {
+        const expiry = Math.floor(Date.now() / 1000) + 900;
+        return Promise.resolve(
+          jsonResponse({ proof: `${expiry}.${'c'.repeat(64)}`, expires_at: expiry })
+        );
+      }
+      if (url.endsWith('/auth/refresh')) return refresh.promise;
+      throw new Error('Unexpected request');
+    });
+    window.history.replaceState(null, '', '/reset-password');
+    render(<ShellApplication configuration={configuration} pathname="/reset-password" />);
+    const link = await screen.findByRole('link', { name: 'Return to sign in' });
+    link.focus();
+    await act(() => user.keyboard('{Enter}'));
+    expect(await screen.findByText('Restoring your session')).toBeVisible();
+    expect(document.body).toHaveFocus();
+    await act(async () => {
+      refresh.resolve(
+        jsonResponse({ status: 'fail', data: { message: 'Authentication required.' } }, 401, false)
+      );
+      await refresh.promise;
+    });
+    expect(screen.getByRole('heading', { name: 'Good work starts here.', level: 1 })).toHaveFocus();
   });
 
   it('preserves one classified direct destination through cold 401 and explicit Login, then keeps one owner across history', async () => {

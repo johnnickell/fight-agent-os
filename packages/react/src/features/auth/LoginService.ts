@@ -30,8 +30,8 @@ export class LoginService {
     try {
       const current = this.#csrf.current();
       const proof = current ? { ok: true as const, value: current } : await this.#csrf.bootstrap();
+      if (!this.#active || generation !== this.#tokens.generation) return apiFailure('cancelled');
       if (!proof.ok) return proof;
-      if (!this.#active) return apiFailure('cancelled');
       const startedAt = performance.now();
       const result = await this.#api.post(
         '/auth/login',
@@ -44,9 +44,9 @@ export class LoginService {
         proof.value.proof,
         decodeSessionAccess
       );
+      if (!this.#active || generation !== this.#tokens.generation) return apiFailure('cancelled');
       if (result.ok) {
         this.#csrf.clear();
-        if (!this.#active) return apiFailure('cancelled');
         if (!this.#tokens.accept(result.value.accessToken, startedAt, generation))
           return apiFailure('cancelled');
         return { ok: true, value: true, correlationId: result.correlationId };

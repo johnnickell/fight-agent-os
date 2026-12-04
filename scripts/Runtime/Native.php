@@ -218,7 +218,8 @@ final class Native
     {
         self::require(!is_link($path), 'Refusing aliased runtime configuration: '.$path);
         self::mkdir(dirname($path));
-        $tmp = $path.'.tmp';
+        // Leave interrupted writes untouched; each attempt owns a different sibling file.
+        $tmp = $path.'.tmp.'.bin2hex(random_bytes(16));
         $stream = @fopen($tmp, 'xb');
         self::require(is_resource($stream), 'Cannot exclusively create runtime configuration: '.$tmp);
         try {
@@ -312,6 +313,24 @@ final class Native
         self::require($result !== [], 'No registered Git worktrees');
 
         return $result;
+    }
+
+    /**
+     * Reads a UUID from the host's native generator
+     */
+    public static function uuid(): string
+    {
+        $value = match (PHP_OS_FAMILY) {
+            'Darwin' => self::text(['/usr/bin/uuidgen'], '/'),
+            default  => self::read('/proc/sys/kernel/random/uuid')
+        };
+        $id = strtolower(trim($value));
+        self::require(
+            preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) === 1,
+            'Native UUID generation unavailable'
+        );
+
+        return $id;
     }
 
     /**

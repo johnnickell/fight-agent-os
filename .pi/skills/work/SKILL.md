@@ -39,7 +39,7 @@ Ordinary new implementation and repairs retain the complete sequence below.
    Qualify genuinely missing capability/privilege and hold readiness honestly. On teardown remove the app route first;
    retain referenced leaves until verified scoped unload/reload. Report exact created/removed/held names and
    include digests independently of Docker/source cleanup.
-4. Implement only accepted behavior. For Agent OS PHP work, apply the shared
+4. Implement only accepted behavior. Use [PHP backend engineering](../php-backend-engineering/SKILL.md) for PHP use cases and entry adapters. Use [React UI engineering](../react-ui-engineering/SKILL.md) for production React work. Apply each within the target's conventions. For Agent OS PHP work, apply the shared
    [architecture contract](../../../docs/engineering/STANDARDS.md#architecture) and explicit ADR amendments,
    distinguishing approved target, current source and qualified supplier capabilities. Do not copy a conflicting
    source pattern or silently weaken policy; name the scoped correction/supplier owner when blocked.

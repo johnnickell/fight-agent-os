@@ -21,9 +21,10 @@ automatically invoke the next skill.
 Installing Pi, providers, third-party skills, and terminal extensions is a separate setup step. No account
 configuration or global skill installation is changed by this scaffold.
 
-[Build](build/SKILL.md) is the explicitly invoked local Team Lead coordinator: `/skill:build TASK-NNNNN`, or
-`/skill:build TICKET-NNNNN` when one eligible child is unambiguous. It dispatches fresh Pi role sessions for
-Engineer → independent Review → QA → Release Manager, including authorized non-force push, an open PR and
+[Build](build/SKILL.md) is the local Team Lead coordinator: invoke `/skill:build TASK-NNNNN` for the exact TASK.
+If you start from a TICKET, follow the [Build entry instructions](build/SKILL.md#bound-one-delivery) to identify
+a recommended TASK. A TICKET reference alone cannot start stage setup or dispatch. Build dispatches fresh Pi
+role sessions for Engineer → independent Review → QA → Release Manager, including authorized non-force push, an open PR and
 applicable screenshot uploads without another approval prompt. Five shared repair cycles cover review and QA;
 QA failures do not reset the allowance. The successful handoff is human review/merge on GitHub. Run `/reload`
 in an existing Pi session to discover the new skill. No subagent extension is required with the qualified Pi
@@ -56,6 +57,8 @@ native-journey evidence; independent Review/QA of Sync itself remains required.
 [Graphify](graphify/SKILL.md) queries derived source relationships and scopes explicit maintenance; installing this
 skill does not install its CLI or refresh a graph. The [skill assessment](../../docs/engineering/SKILL_GAPS.md)
 tracks remaining capabilities. Future managed identities and phase order follow [Team roles](../../docs/engineering/TEAM.md).
+
+During Work, [PHP backend engineering](php-backend-engineering/SKILL.md) guides use-case and adapter decisions. [React UI engineering](react-ui-engineering/SKILL.md) guides production component design, performance and accessibility. Both use the current assignment's authority.
 
 Read-only engineering skills are available locally: [audit](audit/SKILL.md) for scoped conformance,
 [architecture](architecture/SKILL.md) for design options, [security-audit](security-audit/SKILL.md) for trust

@@ -35,9 +35,9 @@ or private files. Remote links are optional navigation only; nothing loads until
 
 Keep the document script-free and self-contained. No remote fonts, CSS imports, images, iframes, forms,
 embedded documents or active SVG. Preserve the restrictive Content Security Policy and referrer policy.
-Escape **every** repository/configuration-derived string using a standard HTML escaper (for example Python
-`html.escape(value, quote=True)`) before inserting it into text or quoted attributes. Never insert raw Markdown
-or source as HTML, including code blocks. Attribute escaping alone does not make a URL safe: derive optional
+Escape **every** repository/configuration-derived string using a standard HTML escaper (for example PHP's
+`htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')`) before inserting it into text or quoted
+attributes. Never insert raw Markdown or source as HTML, including code blocks. Attribute escaping alone does not make a URL safe: derive optional
 source URLs only from verified source components, allow only credential-free HTTPS GitHub blob links, and
 percent-encode path segments. Use generated internal IDs, not source text, for anchors. Show rejected links as
 escaped text. No `javascript:`, `data:`, protocol-relative or source-supplied executable links.
@@ -64,8 +64,8 @@ authorized OS capability or an explicitly supplied destination; `~/Desktop` is n
 resolution/access is unavailable or denied, ask for the destination or report the hold, without bypassing it.
 Check the canonical destination and authorization, including symlinks. Do not create a missing Desktop or follow
 an unexpected redirection without its owner's decision. Choose a unique name containing the run ID and use
-atomic exclusive creation, not an existence check followed by ordinary copy (`open(destination, 'xb')` is one
-local Python option). On collision choose another unique name; never overwrite. Copy bytes only, verify size
+atomic exclusive creation, not an existence check followed by ordinary copy (for example, open the destination
+with Node's `wx` flag). On collision choose another unique name; never overwrite. Copy bytes only, verify size
 and SHA-256 against the source, then report the actual destination. A partial failed owned copy is not delivery;
 remove only that newly created partial file when safe, leaving originals and pre-existing files intact.
 

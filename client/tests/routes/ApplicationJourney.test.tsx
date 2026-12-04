@@ -215,6 +215,25 @@ describe('authoritative frame transitions', () => {
     expect(window.location.pathname + window.location.search).toBe(list);
   });
 
+  it('leaves page focus alone on load and pointer navigation, and focuses the keyboard destination', async () => {
+    const owner = session(['VIEW_DASHBOARD', 'READ_PERMISSIONS', 'READ_ROLES']);
+    render(<Navigable owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
+    const coldFocus = document.activeElement;
+    const roles = screen.getByRole('link', { name: 'Roles' });
+    roles.focus();
+    fireEvent.click(roles, { detail: 1 });
+    await screen.findByRole('heading', { name: 'Roles', level: 1 });
+    const pointerFocus = document.activeElement;
+    const permissions = screen.getByRole('link', { name: 'Permissions' });
+    permissions.focus();
+    fireEvent.click(permissions, { detail: 0 });
+    expect(await screen.findByRole('heading', { name: 'Permissions', level: 1 })).toHaveFocus();
+    expect(coldFocus).toBe(document.body);
+    expect(pointerFocus).toBe(document.body);
+  });
+
   it('leaves focus alone on initial login and still lets the keyboard reach the form', async () => {
     window.history.replaceState(null, '', '/login');
     const owner = session(undefined, undefined, true);
@@ -612,6 +631,9 @@ describe('authoritative frame transitions', () => {
     act(() => owner.authority.resume());
     expect(screen.getByRole('rowheader', { name: 'READ_USERS' })).toBe(row);
     expect(sort).toHaveFocus();
+    expect(
+      screen.queryByText(/checking current access in the background/i)
+    ).not.toBeInTheDocument();
     fireEvent.click(sort);
     expect(sort.closest('th')).toHaveAttribute('aria-sort', 'descending');
     expect(window.location.pathname + window.location.search).toBe(destination);
@@ -621,6 +643,7 @@ describe('authoritative frame transitions', () => {
     });
     expect(screen.getByRole('rowheader', { name: 'READ_USERS' })).toBe(row);
     expect(sort).toHaveFocus();
+    expect(screen.queryByText(/current access could not be verified/i)).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(1);
     owner.load.mockResolvedValueOnce({
       status: 'principal',
@@ -663,6 +686,44 @@ describe('authoritative frame transitions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
     expect(await screen.findByLabelText('Password (required)')).toBeVisible();
     expect(owner.intent.capture('/account')).toBe(true);
+  });
+
+  it.each([
+    ['deadline-unsent', 'This page stopped waiting before it sent the session refresh request.'],
+    [
+      'deadline-sent',
+      'The session refresh request was sent and may have completed. This page could not confirm the result.'
+    ]
+  ] as const)('shows the %s outcome in the refresh notice', async (kind, message) => {
+    const owner = session();
+    owner.refresh.mockResolvedValueOnce(apiFailure(kind));
+    render(<Mounted owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    expect(screen.getByText(message)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(owner.refresh).toHaveBeenCalledOnce();
+  });
+
+  it('shows an unconfirmed refresh after conflict recovery without opening another retry', async () => {
+    vi.useFakeTimers();
+    try {
+      const owner = session();
+      owner.refresh
+        .mockResolvedValueOnce(apiFailure('conflict'))
+        .mockResolvedValueOnce(apiFailure('deadline-sent'));
+      render(<Mounted owner={owner} />);
+      await act(async () => {
+        const restore = owner.coordinator.restore();
+        await vi.advanceTimersByTimeAsync(250);
+        await restore;
+      });
+      expect(screen.getByText(/refresh request was sent and may have completed/)).toBeVisible();
+      expect(screen.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      expect(owner.refresh).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps network recovery explicit and bounded, never displaying retained principal data', async () => {

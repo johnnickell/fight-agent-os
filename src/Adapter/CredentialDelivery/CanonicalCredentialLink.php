@@ -20,7 +20,7 @@ final readonly class CanonicalCredentialLink
     /**
      * Constructs CanonicalCredentialLink
      */
-    public function __construct(string $origin, string $path)
+    public function __construct(#[SensitiveParameter] string $origin, #[SensitiveParameter] string $path)
     {
         // Deliberately accept a small canonical grammar, not every URL a browser can interpret.
         $valid = preg_match(
@@ -35,6 +35,21 @@ final readonly class CanonicalCredentialLink
             throw new InvalidArgumentException('Invalid canonical credential URL configuration.');
         }
         $this->base = $origin.$path;
+    }
+
+    /**
+     * Builds the reset link only for the trusted browser origin and exact completion route
+     */
+    public static function fromPasswordResetConfiguration(
+        #[SensitiveParameter] string|false $browserOrigin,
+        #[SensitiveParameter] string|false $resetOrigin,
+        #[SensitiveParameter] string|false $resetPath
+    ): self {
+        if ($resetOrigin === false || $resetOrigin !== $browserOrigin || $resetPath !== '/reset-password/complete') {
+            throw new InvalidArgumentException('Invalid canonical credential link configuration.');
+        }
+
+        return new self($resetOrigin, $resetPath);
     }
 
     /**
