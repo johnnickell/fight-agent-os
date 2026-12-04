@@ -9,7 +9,7 @@ use RuntimeException;
 /**
  * Class ApprovedRoots
  *
- * @phpstan-type Root array{path:string,access:string,identity:array{int,int,int}}
+ * @phpstan-type Root array{path:string,access:string,identity:array{int,int,int},marker_revision?:string}
  */
 final readonly class ApprovedRoots
 {
@@ -19,6 +19,8 @@ final readonly class ApprovedRoots
     private const KEY = 'x-fight-approved-roots';
     private const LIMIT = 16;
     private const NAME = '/^[a-z][a-z0-9-]{0,31}$/D';
+    private const MARKER_ACCESS = 'native-marker';
+    private const ACCESS_MODES = ['ro', 'rw', self::MARKER_ACCESS];
 
     private string $config;
     /** @var array<string,Root> */
@@ -52,7 +54,7 @@ final readonly class ApprovedRoots
         $self = new self($installation);
         $operation = array_shift($args);
         $access = $options['--access'] ?? 'ro';
-        Native::require(in_array($access, ['ro', 'rw'], true), 'Root access must be ro or rw');
+        Native::require(in_array($access, self::ACCESS_MODES, true), 'Root access must be ro, rw or native-marker');
         Native::require(match ($operation) {
             'status' => $args === [] && $options === [],
             'remove' => count($args) === 1 && !isset($options['--access']),
@@ -96,7 +98,10 @@ final readonly class ApprovedRoots
                 true    => './bin/up --worktree '.$installation->checkout,
                 default => './bin/up (preserve your existing ingress mode)'
             },
-            'expected'      => 'Only settings change; explicit startup revalidates roots and checks Docker mounts',
+            'expected'      => match ($after['access'] ?? null) {
+                self::MARKER_ACCESS => 'Only settings change; FPM binds read-only at startup; no writer is enabled',
+                default => 'Only settings change; explicit startup revalidates roots and checks Docker mounts'
+            },
             'required'      => 'Approve only paths whose parent directories untrusted users cannot modify',
             'recovery'      => implode(' ', [
                 'Preview and apply the inverse change;',
@@ -111,13 +116,17 @@ final readonly class ApprovedRoots
             $options['--apply'] === $digest,
             'Preview no longer matches; review a new preview before applying'
         );
-        $self->locked(function () use ($self, $after, $proposed): void {
+        $self->locked(function () use ($self, $after, $proposed, $name): void {
             Native::require(
                 $self->load() === $self->roots,
                 'Configuration changed since preview; review a new preview before applying'
             );
             if ($after !== null) {
                 $self->qualify($proposed);
+                if ($after['access'] === self::MARKER_ACCESS) {
+                    // A fresh approval must not repeat an earlier grant's mount identity.
+                    $proposed[$name] = $after + ['marker_revision' => bin2hex(random_bytes(16))];
+                }
             }
             $self->revoke($self->observation());
             Native::writePrivate($self->config, $self->model($proposed));
@@ -215,10 +224,11 @@ final readonly class ApprovedRoots
     private static function row(string $name, array $root): array
     {
         return [
-            'locator'        => 'root:'.$name,
-            'canonical_path' => $root['path'],
-            'configured'     => true,
-            'write_granted'  => $root['access'] === 'rw'
+            'locator'               => 'root:'.$name,
+            'canonical_path'        => $root['path'],
+            'configured'            => true,
+            'write_granted'         => $root['access'] === 'rw',
+            'native_marker_granted' => $root['access'] === self::MARKER_ACCESS
         ];
     }
 
@@ -241,7 +251,7 @@ final readonly class ApprovedRoots
         foreach ($roots as $name => $root) {
             $target = self::target($name, $root);
             $entries[$name] = $root + ['target' => $target];
-            $mounts[] = $bind($root['path'], $target, $root['access'] === 'ro');
+            $mounts[] = $bind($root['path'], $target, $root['access'] !== 'rw');
         }
         $model = [
             self::KEY  => [
@@ -309,11 +319,9 @@ final readonly class ApprovedRoots
             Native::require(is_string($name) && preg_match(
                 self::NAME,
                 $name
-            ) === 1 && is_array($root) && count($root) === 4
-                && in_array($root['access'] ?? null, [
-                    'ro',
-                    'rw'
-                ], true) && preg_match(HostRoots::PATH, $root['path'] ?? '') === 1
+            ) === 1 && is_array($root)
+                && in_array($root['access'] ?? null, self::ACCESS_MODES, true)
+                && preg_match(HostRoots::PATH, $root['path'] ?? '') === 1
                 && is_array($root['identity'] ?? null) && array_is_list($root['identity'])
                 && count($root['identity']) === 3
                 && array_filter(
@@ -325,6 +333,14 @@ final readonly class ApprovedRoots
                 'access'   => $root['access'],
                 'identity' => [(int) $root['identity'][0], (int) $root['identity'][1], (int) $root['identity'][2]]
             ];
+            if ($root['access'] === self::MARKER_ACCESS) {
+                $revision = $root['marker_revision'] ?? null;
+                Native::require(
+                    is_string($revision) && preg_match('/\A[a-f0-9]{32}\z/', $revision) === 1,
+                    'Invalid native marker grant revision'
+                );
+                $roots[$name]['marker_revision'] = $revision;
+            }
         }
         Native::require(
             $raw === $this->model($roots),
@@ -343,7 +359,12 @@ final readonly class ApprovedRoots
     {
         Native::require(count($roots) <= self::LIMIT, 'At most '.self::LIMIT.' roots may be approved');
         $selected = $ancestors = [];
+        $nativeMarker = false;
         foreach ($roots as $root) {
+            if ($root['access'] === self::MARKER_ACCESS) {
+                Native::require(!$nativeMarker, 'Only one root can have a native marker grant');
+                $nativeMarker = true;
+            }
             Native::require(
                 HostRoots::qualify($root['path'], $root['access'], $this->protected) === $root['identity'],
                 'Approved root identity changed; preview an explicit change or remove it'

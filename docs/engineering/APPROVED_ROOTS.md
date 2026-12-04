@@ -11,6 +11,15 @@ contains data the application should not see. Approval covers the whole selected
 files. Read-only is the default; `--access rw` gives the application process physical write access to the tree.
 No operation here writes to a project, grants Project or Agent authority, or provides a browser mount editor.
 
+For the first checkout link, `--access native-marker` records an explicit grant for one root in the
+selected installation. Use the same add/change preview and digest-confirmed apply as for other modes.
+The root must be owned by, and writable to, the non-root installation operator. FPM mounts it **read-only**;
+`--access rw` instead grants FPM write access and is not a native marker grant. Status reports
+`native_marker_granted` separately from FPM `write_granted` and `writable`. Reapproval changes the grant
+and mount identity even if the path is unchanged. Switch back to `--access ro` or remove the root to
+withdraw the grant. The installed application does not yet consume the grant to write markers. It does
+not authenticate a native executor, confirm a link, or permit any Git write by itself.
+
 ## Preview, apply and verify
 
 ```sh
@@ -20,8 +29,8 @@ No operation here writes to a project, grants Project or Agent authority, or pro
 ./bin/runtime roots status
 ```
 
-Use the digest from the immediately preceding preview. `change NAME PATH [--access ro|rw]` replaces that
-approval; repeat `--access rw` to retain an existing write grant. `remove NAME` withdraws exposure; it never
+Use the digest from the immediately preceding preview. `change NAME PATH [--access ro|rw|native-marker]` replaces that
+approval. Repeat the desired access mode; omitting it selects `ro`. `remove NAME` withdraws exposure; it never
 removes source. Both commands use the same preview-then-apply sequence. A stale preview or changed root is
 refused. Approval stores configuration only. Apply the new binds with `./bin/up --worktree /absolute/registered/checkout`
 for a linked checkout or `./bin/up` with the existing main ingress mode. Startup refuses detected drift or

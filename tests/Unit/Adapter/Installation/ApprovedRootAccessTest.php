@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 final class ApprovedRootAccessTest extends TestCase
 {
     private const string TARGET = '/roots/example-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+    private const string GRANT_REVISION = '0123456789abcdef0123456789abcdef';
 
     /**
      * Distinguishes configured access from exact mount and permission observations
@@ -47,11 +48,12 @@ final class ApprovedRootAccessTest extends TestCase
         $filesystem->method('hasConfigurationDirectory')->with('/settings')->willReturn(true);
         $filesystem->method('read')->willReturnMap([
             ['/settings/roots.json', 65537, $this->configuration([
-                'example' => ['access' => $access, 'target' => $target, 'path' => '/private/example']
+                'example' => $this->rootConfiguration($access)
             ])],
             ['/kernel/mountinfo', 262145, $table]
         ]);
-        if ($mount === $access) {
+        $expectedMount = $access === 'rw' ? 'rw' : 'ro';
+        if ($mount === $expectedMount) {
             $filesystem->expects($this->once())->method('permissions')->with($target, $access === 'rw')
                 ->willReturn(['readable' => $permitted, 'writable' => $permitted]);
         } else {
@@ -82,12 +84,18 @@ final class ApprovedRootAccessTest extends TestCase
         $target = self::TARGET;
         $filesystem = $this->createStub(ApprovedRootFilesystem::class);
         $filesystem->method('hasConfigurationDirectory')->willReturn(true);
-        $mode = $mount === $access ? $access : 'missing';
+        $mode = in_array($mount, ['ro', 'rw'], true) ? $mount : 'missing';
         $other = str_replace('example', 'no-path', $target);
-        $table = "2 1 0:1 / {$target} {$mode} - tmpfs tmpfs rw\n3 1 0:2 / {$other} ro - tmpfs tmpfs rw\n";
+        $line = "2 1 0:1 / {$target} {$mode} - tmpfs tmpfs rw\n";
+        $table = match ($mount) {
+            'nested' => $line.str_replace($target, $target.'/nested', $line),
+            'duplicate' => $line.$line,
+            default => $line
+        };
+        $table .= "3 1 0:2 / {$other} ro - tmpfs tmpfs rw\n";
         $filesystem->method('read')->willReturnMap([
             ['/settings/roots.json', 65537, $this->configuration([
-                'example' => ['access' => $access, 'target' => $target, 'path' => '/private/example'],
+                'example' => $this->rootConfiguration($access),
                 'no-path' => ['access' => 'ro', 'target' => $other]
             ])],
             ['/kernel/mountinfo', 262145, $table]
@@ -95,7 +103,7 @@ final class ApprovedRootAccessTest extends TestCase
         $filesystem->method('permissions')->willReturn(['readable' => $permitted, 'writable' => $permitted]);
         $probe = $this->probe($filesystem);
         $readOnlyBind = ['target' => $target, 'hostPath' => '/private/example', 'mountId' => '2'];
-        self::assertSame($access === 'ro' && $expected[1] ? $readOnlyBind : null, $probe->checkoutRoot('root:example'));
+        self::assertSame($access !== 'rw' && $expected[1] ? $readOnlyBind : null, $probe->checkoutRoot('root:example'));
         self::assertNull($probe->checkoutRoot('root:no-path'));
         self::assertNull($probe->checkoutRoot('root:unknown'));
     }
@@ -109,6 +117,10 @@ final class ApprovedRootAccessTest extends TestCase
     {
         yield 'read-only' => ['ro', 'ro', true, [true, true, false, null]];
         yield 'write granted' => ['rw', 'rw', true, [true, true, true, null]];
+        yield 'native marker grant uses a read-only mount' => ['native-marker', 'ro', true, [true, true, false, null]];
+        yield 'native marker grant refuses a writable mount' => [
+            'native-marker', 'rw', true, [true, false, false, 'unexpected_mount']
+        ];
         yield 'old generation only' => ['ro', 'missing', true, [false, false, false, 'exact_mount_not_observed']];
         yield 'permissions denied' => ['rw', 'rw', false, [true, false, false, 'access_unavailable']];
         yield 'unexpected mode' => ['ro', 'rw', true, [true, false, false, 'unexpected_mount']];
@@ -168,7 +180,22 @@ final class ApprovedRootAccessTest extends TestCase
         yield 'invalid target' => [
             ['example' => ['access' => 'ro', 'target' => '/private/example']], 'configuration_unavailable'
         ];
+        yield 'unversioned native marker grant' => [
+            ['example' => ['access' => 'native-marker', 'target' => self::TARGET]], 'configuration_unavailable'
+        ];
         yield 'empty' => [[], null];
+    }
+
+    /**
+     * Supplies the exact access mode and a revision for a native grant
+     *
+     * @return array<string, string>
+     */
+    private function rootConfiguration(string $access): array
+    {
+        $root = ['access' => $access, 'target' => self::TARGET, 'path' => '/private/example'];
+
+        return $access === 'native-marker' ? $root + ['marker_revision' => self::GRANT_REVISION] : $root;
     }
 
     /**
