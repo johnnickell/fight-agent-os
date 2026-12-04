@@ -51,23 +51,43 @@ final class IngressPreview
         Native::require(count($ids) === 1, 'Preview requires exactly one running container for the selected service');
         [$container] = Native::query([$runtime, 'docker', 'inspect', '--type', 'container', $ids[0]], $checkout);
         $labels = $container['Config']['Labels'] ?? [];
-        $name = $container['Name'] ?? '';
+        $endpoint = $container['NetworkSettings']['Networks'][$privateNetwork] ?? [];
+        $id = $container['Id'] ?? '';
+        Native::require(
+            is_string($id) && preg_match('/^[a-f0-9]{64}$/D', $id) === 1,
+            'Invalid preview backend identity'
+        );
+        $backendName = substr($id, 0, 12);
+        [$bridge] = Native::query([$runtime, 'docker', 'network', 'inspect', $privateNetwork], $checkout);
         Native::require(
             ($container['State']['Running'] ?? false) === true
             && ($labels['io.fight.checkout'] ?? null) === $checkout
             && ($labels['com.docker.compose.project'] ?? null) === $project
             && ($labels['com.docker.compose.service'] ?? null) === $service
-            && !empty($container['NetworkSettings']['Networks'][$privateNetwork]['IPAddress'])
-            && is_string($name) && preg_match('~^/[a-zA-Z0-9][a-zA-Z0-9_-]{0,62}$~D', $name) === 1,
-            'Preview backend requires a DNS-compatible name, checkout ownership and a private network address'
+            && !empty($endpoint['IPAddress'])
+            && in_array($backendName, $endpoint['DNSNames'] ?? [], true)
+            && ($endpoint['NetworkID'] ?? '') === ($bridge['Id'] ?? null)
+            && ($bridge['Name'] ?? null) === $privateNetwork
+            && ($bridge['Driver'] ?? null) === 'bridge'
+            && ($bridge['Scope'] ?? null) === 'local'
+            && ($bridge['Labels']['com.docker.compose.project'] ?? null) === $project
+            && ($bridge['Labels']['com.docker.compose.network'] ?? null) === $network,
+            'Preview backend requires a checkout-owned Compose bridge and Docker endpoint identity'
         );
-        // A bare service alias can resolve on the shared ingress network instead.
-        $upstream = substr($name, 1).'.'.$privateNetwork;
         $state = $root.'/var/worktrees/'.$project;
         Native::require(is_dir($state) && Native::canonical($state) === $state, 'Missing or aliased consumer state');
         $gateway = $state.'/ingress-preview';
         $config = $gateway.'/config';
-        Native::require(Native::canonical($config) === $config, 'Aliased preview gateway configuration');
+        $socket = $gateway.'/socket';
+        Native::require(
+            Native::canonical($config) === $config && Native::canonical($socket) === $socket,
+            'Aliased preview gateway configuration or socket directory'
+        );
+        Native::mkdir($socket);
+        Native::require(
+            fileowner($socket) === posix_getuid() && (fileperms($socket) & 0077) === 0,
+            'Preview socket directory must be private to the runtime owner'
+        );
         Native::writePrivate($config.'/nginx.conf', strtr(<<<'NGINX'
             pid /tmp/nginx.pid;
             error_log stderr;
@@ -87,46 +107,80 @@ final class IngressPreview
                     if ($http_host != "@HOST@") { return 421; }
                     if ($ssl_server_name != "@HOST@") { return 421; }
                     location / {
-                        resolver 127.0.0.11 valid=5s ipv6=off;
-                        set $backend http://@UPSTREAM@:@PORT@;
-                        proxy_pass $backend;
+                        proxy_pass http://unix:/run/fight-preview/backend.sock;
                         proxy_set_header Host $http_host;
                     }
                 }
             }
-            NGINX, ['@HOST@' => $host, '@UPSTREAM@' => $upstream, '@PORT@' => (string) $port])."\n");
+            NGINX, ['@HOST@' => $host])."\n");
+        // Resolve the backend only inside the checkout bridge; the shared gateway has no backend DNS path.
+        Native::writePrivate($config.'/relay.conf', strtr(<<<'NGINX'
+            pid /tmp/nginx.pid;
+            error_log stderr;
+            events {}
+            stream {
+                server {
+                    listen unix:/run/fight-preview/backend.sock;
+                    resolver 127.0.0.11 valid=1s ipv6=off;
+                    resolver_timeout 2s;
+                    proxy_connect_timeout 5s;
+                    proxy_next_upstream off;
+                    set $backend @BACKEND@:@PORT@;
+                    proxy_pass $backend;
+                }
+            }
+            NGINX, ['@BACKEND@' => $backendName, '@PORT@' => (string) $port])."\n");
         $overlay = $gateway.'/compose.json';
+        $common = [
+            'restart'      => 'unless-stopped',
+            'image'        => Ingress::NGINX,
+            'user'         => posix_getuid().':'.posix_getgid(),
+            'read_only'    => true,
+            'tmpfs'        => ['/tmp:rw,nosuid,noexec,size=32m'],
+            'cap_drop'     => ['ALL'],
+            'security_opt' => ['no-new-privileges:true'],
+            'mem_limit'    => '128m',
+            'cpus'         => 0.5,
+            'pids_limit'   => 64,
+            'labels'       => ['io.fight.checkout' => $checkout]
+        ];
         Native::writePrivate($overlay, Native::json([
-            'services' => ['fight-https-preview' => [
-                'restart'      => 'unless-stopped',
-                'image'        => Ingress::NGINX,
-                'user'         => posix_getuid().':'.posix_getgid(),
-                'entrypoint'   => ['nginx'],
-                'command'      => ['-c', '/etc/fight-preview/nginx.conf', '-g', 'daemon off;'],
-                'read_only'    => true,
-                'tmpfs'        => ['/tmp:rw,nosuid,noexec,size=32m'],
-                'cap_drop'     => ['ALL'],
-                'security_opt' => ['no-new-privileges:true'],
-                'mem_limit'    => '128m',
-                'cpus'         => 0.5,
-                'pids_limit'   => 64,
-                'labels'       => ['io.fight.checkout' => $checkout],
-                'environment'  => [
-                    'FIGHT_LOCAL_INGRESS' => '1',
-                    'VIRTUAL_HOST'        => $host,
-                    'VIRTUAL_PROTO'       => 'https',
-                    'VIRTUAL_PORT'        => '8443'
+            'services' => [
+                'fight-https-preview' => $common + [
+                    'entrypoint'  => ['nginx'],
+                    'command'     => ['-c', '/etc/fight-preview/nginx.conf', '-g', 'daemon off;'],
+                    'environment' => [
+                        'FIGHT_LOCAL_INGRESS' => '1',
+                        'VIRTUAL_HOST'        => $host,
+                        'VIRTUAL_PROTO'       => 'https',
+                        'VIRTUAL_PORT'        => '8443'
+                    ],
+                    'networks'    => ['fight-ingress'],
+                    'volumes'     => [
+                        Ingress::mount($config, '/etc/fight-preview'),
+                        Ingress::mount($certs, '/etc/nginx/certs'),
+                        Ingress::mount($socket, '/run/fight-preview')
+                    ]
                 ],
-                'networks'     => [$network, 'fight-ingress'],
-                'volumes'      => [
-                    Ingress::mount($config, '/etc/fight-preview'),
-                    Ingress::mount($certs, '/etc/nginx/certs')
+                'fight-preview-relay' => $common + [
+                    'entrypoint' => ['sh', '-ec'],
+                    'command'    => [
+                        'rm -f /run/fight-preview/backend.sock; '
+                        .'exec nginx -c /etc/fight-preview/relay.conf -g "daemon off;"'
+                    ],
+                    'networks'   => [$network],
+                    // The only external DNS target is this relay's loopback, with no listener on port 53.
+                    'dns'        => ['127.0.0.1'],
+                    'volumes'    => [
+                        Ingress::mount($config, '/etc/fight-preview'),
+                        Ingress::mount($socket, '/run/fight-preview', readOnly: false)
+                    ]
                 ]
-            ]],
+            ],
             'networks' => ['fight-ingress' => ['external' => true, 'name' => Ingress::PROJECT]]
         ], JSON_PRETTY_PRINT)."\n");
         Native::run([...$command, '--file', $overlay, 'up', '--detach', '--no-deps', '--force-recreate',
-            'fight-https-preview'], $checkout);
+            'fight-preview-relay', 'fight-https-preview'], $checkout);
         Ingress::live($supplier, $host, preview: true);
         echo 'Project preview ready: https://'.$host."\n";
     }
