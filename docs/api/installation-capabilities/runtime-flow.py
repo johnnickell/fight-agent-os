@@ -19,14 +19,14 @@ with Diagram(
         handler = Node('GetInstallationCapabilitiesHandler', nodeid='handler')
     with Cluster('Installation adapter · read-only observations'):
         probe = Node('PlanningInstallationProbe\n1.5 s per external attempt', nodeid='probe')
-        worker = Node('installation_capability_probe.php\nPostgreSQL + approved-root facts', nodeid='worker')
-        curl = Node('curl · fixed service targets\nHTTPS, private S3 and Mailpit', nodeid='curl')
+        worker = Node('installation_capability_probe.php\nPostgreSQL, approved roots and HTTP', nodeid='worker')
+        curl = Node('PHP cURL · fixed service targets\nHTTPS, private S3 and Mailpit\n1.25 s transfer · 32 KiB body cap', nodeid='curl')
         mounts = Node('FPM read-only binds\nWorker script + shipped migrations', nodeid='mounts')
     responder = Node('HTTP output · InstallationCapabilitiesResponder\nSafe JSend JSON or text', nodeid='respond')
     action >> Edge(label='1. Admit and dispatch') >> bus
     bus >> Edge(label='2. Resolve handler') >> handler
     handler >> Edge(label='3. Observe via\nInstallationProbe') >> probe
     probe >> Edge(label='4a. Bounded subprocess') >> worker
-    probe >> Edge(label='4b. Bounded HTTP read') >> curl
+    worker >> Edge(label='4b. Read HTTP in chunks') >> curl
     mounts >> Edge(label='Read-only files') >> worker
     handler >> Edge(label='5. Safe View (indirect:\nbus and Action)') >> responder
