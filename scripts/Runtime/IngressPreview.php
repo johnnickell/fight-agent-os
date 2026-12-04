@@ -11,6 +11,10 @@ namespace Fight\Runtime;
  */
 final class IngressPreview
 {
+    private const string GATEWAY = 'fight-https-preview';
+    private const string RELAY = 'fight-preview-relay';
+    private const string INGRESS_NETWORK = 'fight-ingress';
+
     /**
      * Qualifies the private backend and runs the exact-name preview
      */
@@ -34,8 +38,17 @@ final class IngressPreview
         $runtime = $checkout.'/bin/runtime';
         Native::require(is_file($runtime) && !is_link($runtime), 'Selected checkout has no regular runtime wrapper');
         $command = [$runtime, 'docker', ...($target->isolated ? ['--worktree', $checkout] : []), 'compose'];
-        $model = Native::query([...$command, 'config', '--format=json'], $checkout);
-        $backend = $model['services'][$service] ?? [];
+        // Include inactive services: Compose can merge their keys before applying profiles.
+        $model = Native::query([...$command, '--profile', '*', 'config', '--format=json'], $checkout);
+        $services = $model['services'] ?? [];
+        foreach ([self::GATEWAY, self::RELAY] as $key) {
+            Native::require(!array_key_exists($key, $services), 'Preview service key is already in use: '.$key);
+        }
+        Native::require(
+            !array_key_exists(self::INGRESS_NETWORK, $model['networks'] ?? []),
+            'Preview network key is already in use: '.self::INGRESS_NETWORK
+        );
+        $backend = $services[$service] ?? [];
         $privateNetwork = $project.'_'.$network;
         Native::require(
             ($backend['labels']['io.fight.checkout'] ?? null) === $checkout
@@ -150,7 +163,7 @@ final class IngressPreview
             SH;
         Native::writePrivate($overlay, Native::json([
             'services' => [
-                'fight-https-preview' => $common + [
+                self::GATEWAY => $common + [
                     'entrypoint'  => ['nginx'],
                     'command'     => ['-c', '/etc/fight-preview/nginx.conf', '-g', 'daemon off;'],
                     'environment' => [
@@ -159,14 +172,14 @@ final class IngressPreview
                         'VIRTUAL_PROTO'       => 'https',
                         'VIRTUAL_PORT'        => '8443'
                     ],
-                    'networks'    => ['fight-ingress'],
+                    'networks'    => [self::INGRESS_NETWORK],
                     'volumes'     => [
                         Ingress::mount($config, '/etc/fight-preview'),
                         Ingress::mount($certs, '/etc/nginx/certs'),
                         Ingress::mount($socket, '/run/fight-preview')
                     ]
                 ],
-                'fight-preview-relay' => $common + [
+                self::RELAY   => $common + [
                     'entrypoint' => ['sh', '-ec'],
                     'command'    => [$relayCommand],
                     'networks'   => [$network],
@@ -178,10 +191,25 @@ final class IngressPreview
                     ]
                 ]
             ],
-            'networks' => ['fight-ingress' => ['external' => true, 'name' => Ingress::PROJECT]]
+            'networks' => [self::INGRESS_NETWORK => ['external' => true, 'name' => Ingress::PROJECT]]
         ], JSON_PRETTY_PRINT)."\n");
-        Native::run([...$command, '--file', $overlay, 'up', '--detach', '--no-deps', '--force-recreate',
-            'fight-preview-relay', 'fight-https-preview'], $checkout);
+        $preview = [...$command, '--file', $overlay];
+        $effective = Native::query([...$preview, 'config', '--format=json'], $checkout);
+        $ingress = $effective['networks'][self::INGRESS_NETWORK] ?? [];
+        $private = $effective['networks'][$network] ?? [];
+        Native::require(
+            array_keys($effective['services'][self::GATEWAY]['networks'] ?? []) === [self::INGRESS_NETWORK]
+            && array_keys($effective['services'][self::RELAY]['networks'] ?? []) === [$network]
+            && ($ingress['name'] ?? null) === Ingress::PROJECT
+            && ($ingress['external'] ?? false) === true
+            && ($private['name'] ?? null) === $privateNetwork
+            && ($private['external'] ?? false) === false,
+            'Preview requires the gateway on shared ingress and the relay on the selected private bridge only'
+        );
+        Native::run(
+            [...$preview, 'up', '--detach', '--no-deps', '--force-recreate', self::RELAY, self::GATEWAY],
+            $checkout
+        );
         Ingress::live($supplier, $host, preview: true);
         echo 'Project preview ready: https://'.$host."\n";
     }
