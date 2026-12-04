@@ -211,9 +211,14 @@ node harness/pi/tests/native/harness-selection.mjs "$process_evidence"
 ```
 
 The selection probe checks the process dispatcher's native Pi inventory and refusals using disposable settings.
-It does not start assigned stages or qualify portable interactive startup. Earlier portable startup, installed
-observation and owned shutdown diagnostics remain historical evidence in
-[TASK-00617](../../planning/tasks/00617-TASK.md); the routine Harness pass does not replace those cases.
+It does not start assigned stages or qualify portable interactive startup.
+
+For changes to the Sync monitor's startup or early cancellation, run
+`node harness/pi/tests/native/stage-shutdown.mjs` with Node and 64-bit PHP 8.2+ CLI (`pcntl` and `posix`) on
+`PATH`. It checks missing Pi, a missing interpreter, a genuine exit 127 from an inert executable, and
+cancellation before Pi can execute. It starts no Pi session or provider turn. The routine Harness pass does
+not replace this diagnostic or the other historical process, portable startup and installed observation checks
+recorded in [TASK-00617](../../planning/tasks/00617-TASK.md).
 
 The module-loading probe leaves private/project subagent settings absent and checks the emitted defaults against
 those shipped in the copied package; no settings pre-seeding may hide missing composition injection. The wrapper
