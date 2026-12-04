@@ -151,8 +151,8 @@ Timeout, caller cancellation, settings change and parent shutdown/reload request
 seconds for the original promise **and** actual streaming session to settle. Monotonic grace measurement avoids
 wall-clock jumps. Missing/replaced records, unsettled execution or possibly-started exceptions remain uncertain;
 old terminal status alone is not quiescence. Reload restores the unresolved-attempt hold. Inspect the original
-execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or switch
-to Python to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
+execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or
+switch execution routes to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
 Reader closure remains passive; upstream runtime shutdown/reload can abort/dispose workers.
 
 ### Opt-in Build Engineer
@@ -207,8 +207,13 @@ Run with new canonical task-private evidence and an explicit private copied pack
 node --test harness/pi/tests/build-stages.test.mjs harness/pi/tests/subagents.test.mjs harness/pi/tests/registered-children.test.mjs
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$stage_evidence" "$installed_harness"
 FIGHT_QUALIFICATION_HARNESS="$installed_harness" node harness/pi/tests/native/module-loading.mjs "$PI_SDK_MODULES" "$loading_evidence"
-python3 -B harness/pi/tests/native/portable-stages.py "$process_evidence" "$installed_harness" "$read_only_consumer"
+node harness/pi/tests/native/harness-selection.mjs "$process_evidence"
 ```
+
+The selection probe checks the process dispatcher's native Pi inventory and refusals using disposable settings.
+It does not start assigned stages or qualify portable interactive startup. Earlier portable startup, installed
+observation and owned shutdown diagnostics remain historical evidence in
+[TASK-00617](../../planning/tasks/00617-TASK.md); the routine Harness pass does not replace those cases.
 
 The module-loading probe leaves private/project subagent settings absent and checks the emitted defaults against
 those shipped in the copied package; no settings pre-seeding may hide missing composition injection. The wrapper

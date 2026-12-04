@@ -245,8 +245,7 @@ an active lifecycle or compatibility system.
 `.config/wt.toml` supplies a pre-remove hook that invokes this same command from the canonical main checkout,
 before source/config disappears. Routine owned cleanup includes unattended execution of this exact reviewed
 project hook; do not manufacture a human-approval hold. Land uses [`WorktreeRemoval::remove`](../../scripts/Runtime/WorktreeRemoval.php).
-It runs the same teardown used by `bin/down` before qualifying source/ref removal. The legacy lifecycle
-qualification probe still uses `resource_lifecycle.worktrunk.remove`. Immediately before native removal the
+It runs the same teardown used by `bin/down` before qualifying source/ref removal. Immediately before native removal the
 guarded remover inventories complete effective pre/post-remove
 hooks in canonical AND target contexts, including accumulated system/user/project sources. Only absent hooks or
 project `pre-remove.runtime` with the exact template
@@ -336,7 +335,7 @@ existing coordinator ledger/handoff carries remaining effects and native locator
 
 A generated local Git fixture with no application runtime must not acquire a fake `bin/down` just to retire
 its linked checkout. Its owning caller may explicitly use the same guarded remover with
-`runtimeFreeFixture: true` (Python callers use `runtime_free_fixture=True`), its canonical
+`runtimeFreeFixture: true`, its canonical
 fixture primary, exact linked path and expected OID. This is not delivery or QA-purpose removal and is never
 selected automatically because a command is missing. Caller provenance/ownership remains required.
 
@@ -367,7 +366,7 @@ protection remain unchanged. Original task cleanup does not wait for future QA; 
 
 Exercise the PHP lifecycle through `bin/runtime`, `bin/up` and `bin/down` on the exact disposable worktree.
 Verify its project, resources and locator before and after teardown; check that held source and foreign consumers
-stay in place. Record exact commands, postconditions and any incomplete effects. The older
-`python3 -B scripts/check_resource_lifecycle.py --evidence .runs/tasks/TASK-00543/runs/NEW_RUN` exercises
-legacy Python fixture preparation/removal. It is not evidence for PHP human QA, `finish` or full-stack HTTPS.
-Validate infrastructure directly, not with product tests of wrappers, Docker or quality tools.
+stay in place. Record exact commands, postconditions and any incomplete effects. The removed legacy fixture
+probe covered the retired implementation, not PHP human QA, `finish` or full-stack HTTPS. Its historical
+results remain in [TASK-00543](../../planning/tasks/00543-TASK.md). Validate infrastructure directly, not with
+product tests of wrappers, Docker or quality tools.

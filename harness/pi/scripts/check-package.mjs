@@ -34,9 +34,7 @@ try {
   }
   assert.ok(!files.some((path) => /(^|\/)(node_modules|tests?|scripts)\//.test(path)),
     'Packaged development files');
-  for (const path of ['run-stage.py', 'observation.py', 'automatic_observation.py', 'process-birth.py']) {
-    assert.ok(!files.includes(`src/observation/${path}`), `Packaged superseded process tool: ${path}`);
-  }
+  assert.ok(!files.some((path) => path.endsWith('.py')), 'Packaged Python source');
   for (const path of ['LICENSE', `${engine}/LICENSE`]) {
     assert.deepEqual(extract(path), readFileSync(join(root, path)), `Changed packaged license: ${path}`);
   }

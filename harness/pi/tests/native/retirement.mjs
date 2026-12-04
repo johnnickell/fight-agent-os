@@ -24,7 +24,7 @@ for (const mode of ['fresh', 'enrolled', 'corrupt-held']) {
   const base = join(fixture, mode), root = join(base, 'project'), home = join(base, 'home'), agentDir = join(home, '.pi/agent');
   for (const path of [root, home, agentDir]) mkdirSync(path, { recursive: true, mode: 0o700 });
   const env = { HOME: home, PATH: process.env.PATH, TERM: 'dumb', NO_COLOR: '1', PI_OFFLINE: '1',
-    PI_CODING_AGENT_DIR: agentDir, PYTHONDONTWRITEBYTECODE: '1' };
+    PI_CODING_AGENT_DIR: agentDir };
   // No inherited evaluator/provider keys, stage variables, account settings or trust.
   assert.equal(spawnSync('git', ['init', '--initial-branch=develop'], { cwd: root, env }).status, 0);
   const legacy = join(home, 'Library/Application Support/Fight Agent OS/jev');
