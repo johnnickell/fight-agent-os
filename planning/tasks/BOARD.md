@@ -45,7 +45,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00659](00659-TASK.md) | Make User role changes work like Role permission changes | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -727,4 +726,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-agent-os/pull/359) |
 | — | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | — (standalone bug) | done | — | [PR #381](https://github.com/johnnickell/fight-agent-os/pull/381) |
 | — | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-agent-os/pull/383) |
+| — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | — |
 <!-- /planning:board -->

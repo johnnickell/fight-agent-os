@@ -662,5 +662,5 @@
 | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | done | — |
 | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | done | — |
 | [TASK-00659](00659-TASK.md) | Make User role changes work like Role permission changes | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | ready-for-agent | — |
+| [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
 <!-- /planning:records -->
