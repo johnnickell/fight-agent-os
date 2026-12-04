@@ -104,7 +104,9 @@ tools remain prerequisites of the operations that call them. The CLI runs on the
 Git registration, filesystem ownership, ACLs and active source consumers.
 
 `bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` use that same pinned PHP CLI.
-[Human QA](HUMAN_QA.md) uses the shared installation, ingress, teardown and source removal code.
+[Human QA](HUMAN_QA.md) uses the shared installation, ingress, teardown and source removal code. Unlike the
+bootstrap-on-first-use wrappers, `bin/qa` requires the CLI to be prepared. Run `sh scripts/runtime-php --version`
+from the operator checkout to prepare it explicitly.
 
 ## Configuration and readiness
 
@@ -243,8 +245,9 @@ an active lifecycle or compatibility system.
 `.config/wt.toml` supplies a pre-remove hook that invokes this same command from the canonical main checkout,
 before source/config disappears. Routine owned cleanup includes unattended execution of this exact reviewed
 project hook; do not manufacture a human-approval hold. Land uses [`WorktreeRemoval::remove`](../../scripts/Runtime/WorktreeRemoval.php).
-It runs the same teardown used by `bin/down` before qualifying source/ref removal. The remaining Python QA
-and legacy lifecycle qualification tools still use their existing `resource_lifecycle.worktrunk.remove` callable. Immediately before native removal it inventories complete effective pre/post-remove
+It runs the same teardown used by `bin/down` before qualifying source/ref removal. The legacy lifecycle
+qualification probe still uses `resource_lifecycle.worktrunk.remove`. Immediately before native removal the
+guarded remover inventories complete effective pre/post-remove
 hooks in canonical AND target contexts, including accumulated system/user/project sources. Only absent hooks or
 project `pre-remove.runtime` with the exact template
 `{{ primary_worktree_path }}/bin/down --worktree {{ worktree_path }}` are admitted. User hooks (even identical),

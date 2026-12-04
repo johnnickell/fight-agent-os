@@ -336,7 +336,10 @@ final class Command
             return false;
         }
         $installation = $this->installation($entry);
-        if (Native::exists($entry['path']) || Native::exists($installation->state())) {
+        if (
+            Native::exists($entry['path']) || Native::exists($installation->state())
+            || Native::exists($this->cache($installation->project))
+        ) {
             return false;
         }
         foreach (Native::registrations($this->main) as $native) {
@@ -507,11 +510,16 @@ final class Command
     {
         $installation = $this->installation($entry);
         $checkout = $installation->checkout;
-        Native::require($installation->registration !== null || (!Native::exists($checkout)
-            && !Native::exists($installation->state())
-            && $this->runtimeAbsent($installation)), 'Unowned QA path or resources; refusing teardown');
+        $cache = $this->cache($installation->project);
+        if ($installation->registration === null) {
+            Native::require(!Native::exists($cache), 'Unowned QA execution cache retained; refusing teardown');
+            Native::require(!Native::exists($checkout) && !Native::exists($installation->state())
+                && $this->runtimeAbsent($installation), 'Unowned QA path or resources; refusing teardown');
+
+            return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
+        }
+        Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
         if (Native::exists($checkout)) {
-            Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
             $this->checkSource($entry);
             DependencyRetirement::retire($installation, fn () => $this->checkSource($entry));
             DomainBinding::locked($this->main, function () use ($installation, $entry): void {
@@ -528,14 +536,13 @@ final class Command
                 }
             });
         }
-        $result = WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
-        $cache = $this->cache($installation->project);
-        if ($result === 0 && Native::exists($cache)) {
+        // Retire the cache before removal discards its ownership and retry locator.
+        if (Native::exists($cache)) {
             Native::require(!Teardown::hasBindConsumer($this->main, $cache), 'QA execution cache still has a consumer');
             Native::removeDirectory($cache);
         }
 
-        return $result;
+        return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
     }
 
     /**

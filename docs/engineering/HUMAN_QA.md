@@ -37,8 +37,10 @@ allocation; do not force-delete refs or repeat completed cleanup merely to switc
 
 ## Prepare external prerequisites explicitly
 
-Docker, Worktrunk, locked dependency access and the [shared ingress prerequisites](LOCAL_INGRESS.md) must exist.
-Up never installs tools, starts/enrolls shared ingress, generates certificates, edits Herd or changes trust/DNS.
+Prepare the pinned host PHP CLI explicitly if it is missing: run `sh scripts/runtime-php --version` from the
+operator checkout. QA commands use the prepared CLI and never install it. Docker, Worktrunk, locked dependency
+access and the [shared ingress prerequisites](LOCAL_INGRESS.md) must exist. Up never installs tools,
+starts/enrolls shared ingress, generates certificates, edits Herd or changes trust/DNS.
 Its preallocation output identifies the exact OID, source, future checkout and project, **not a ready URL**.
 Missing leaf preparation prints a copyable explicit `bin/https setup --ingress --worktree /absolute/future/path`
 command. The supplier now accepts an absent exact future absolute path for explicit leaf setup, and an exact
@@ -113,6 +115,8 @@ policy: an exact unmerged ref may survive with source/registration/runtime/confi
 Dirty/unique source, unknown ignored private files, consumers and unqualified removal hooks retain source;
 they do not block independent Docker teardown. Resolve the specific hold and rerun the exact down command.
 Only known disposable dependency installations are automatically removed; do not store unique work in them.
+Down retains a cache without a matching registration or validated teardown locator. An exact path with no
+remaining resources is harmless to retry.
 Failed startup attempts cleanup of that attempt's allocations and prints an exact retry command for any hold.
 SIGKILL/engine loss can interrupt effects: list and retry exact down. After locator retirement, only the original
 absolute path is a repeatable cleanup selector. Main, another QA environment, shared ingress, certificates/trust,
