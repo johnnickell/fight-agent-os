@@ -118,8 +118,11 @@ export default function UsersPage({
       : undefined;
   if (roleIntent && !manage) setRoleIntent(undefined);
   const previousRoleDialog = useRef<typeof manage>(undefined);
-  const roleNotice =
-    roleOutcome?.authenticationIsCurrent() && display ? roleOutcome.notice : undefined;
+  const roleNotice = display
+    ? roleOutcome?.authenticationIsCurrent()
+      ? roleOutcome.notice
+      : notice
+    : undefined;
   const roleBusy = applying?.() ?? false;
   useEffect(() => {
     if (roleNotice) heading.current?.focus({ preventScroll: true });
@@ -148,8 +151,12 @@ export default function UsersPage({
     setApplying(() => authenticationIsCurrent);
     try {
       const result = await administration.applyRoles(target, changes, elevated);
-      if (authenticationIsCurrent())
-        setRoleOutcome({ authenticationIsCurrent, notice: roleApplyNotice(result) });
+      if (authenticationIsCurrent()) {
+        const notice = roleApplyNotice(result);
+        // Keep feedback through a host's ordinary authority recheck and outlet remount.
+        onOutcome?.(notice);
+        setRoleOutcome({ authenticationIsCurrent, notice });
+      }
     } finally {
       applyingNow.current = false;
       setApplying(null);

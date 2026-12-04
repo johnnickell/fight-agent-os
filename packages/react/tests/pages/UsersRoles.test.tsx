@@ -169,6 +169,34 @@ it('applies staged additions and removals, then reflects the refreshed directory
   ]);
 });
 
+it('hands the outcome to the host when an authority check remounts the directory', async () => {
+  const operator = userEvent.setup();
+  const { directory, administration, open, cache, refresh, mutate } = await setup();
+  const onOutcome = vi.fn();
+  const page = (visit: number) => (
+    <UsersPage
+      key={visit}
+      cache={cache}
+      service={directory}
+      administration={administration}
+      onOutcome={onOutcome}
+    />
+  );
+  const { rerender } = render(page(1));
+  refresh.mockImplementation(() => {
+    void cache.signal('authority-changed');
+    rerender(page(2));
+  });
+  const dialog = await open();
+  await operator.click(await dialog.findByRole('button', { name: 'Add ROLE_CUSTOM' }));
+  await operator.click(dialog.getByRole('button', { name: 'Apply' }));
+  expect(mutate).toHaveBeenCalledTimes(1);
+  expect(onOutcome).toHaveBeenCalledExactlyOnceWith({
+    message: '1 role change confirmed.',
+    error: false
+  });
+});
+
 it.each([
   { ...target, state: 'disabled' as const },
   { ...target, userId: principal.userId }
