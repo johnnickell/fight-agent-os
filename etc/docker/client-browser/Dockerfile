@@ -23,9 +23,10 @@ RUN apt-get update \
 FROM ${BROWSER_IMAGE}
 # Use the installation/build runtime with the pinned browser and its system libraries.
 COPY --from=node /usr/local/ /usr/local/
-# Refresh OS trust and replace the inherited distribution Git during explicit setup.
+# Keep the pinned Node above, not Playwright's distro Node and its Python dependency.
+# Replace the inherited Git as well; the browser binaries and libraries stay in place.
 RUN apt-get update \
-    && apt-get purge --yes git git-man \
+    && apt-get purge --yes git git-man nodejs python3-minimal libpython3-stdlib libpython3.12-minimal libpython3.12-stdlib \
     && apt-get install --no-install-recommends --yes \
         ca-certificates curl libexpat1 libpcre2-8-0 openssh-client perl zlib1g \
     && rm -rf /var/lib/apt/lists/*

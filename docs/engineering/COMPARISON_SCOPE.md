@@ -91,11 +91,12 @@ or an OS sandbox. Configuration cannot grant the capability.
 ### Current host transport
 
 Run `./bin/env PROJECT_BASE` from the invoking checkout (or a subdirectory, using that checkout's command path).
-The command uses the invoking Git root, **not its own installation path**, and requires only Python 3 and Git
-on the host. It does not boot the application, use Composer, contact a service or require Docker. Success is
-exit 0, stdout containing only the value and one terminating newline, and empty stderr. Failure has empty
-stdout, a fixed safe diagnostic on stderr and exit 2. A missing Python/Git executable is an unavailable
-transport; do not use an alternative shell resolver. No options, default-name request or multiple names exist.
+The command uses the invoking Git root, **not its own installation path**, and runs on the
+[pinned host PHP bootstrap](RESOURCE_LIFECYCLE.md#host-php-bootstrap). It does not boot the application,
+use Composer or require Docker. Success is exit 0, stdout containing only the value and one terminating
+newline, and empty stderr. A rejected request has empty stdout, a fixed safe diagnostic on stderr and exit 2.
+Missing Git or an unavailable PHP bootstrap means the transport is unavailable; do not use an alternative
+shell resolver. No options, default-name request or multiple names exist.
 
 Resolution order:
 
