@@ -90,7 +90,7 @@ export function monitorWitness(message, native, { inspect = processIdentity, bir
       !Number.isSafeInteger(witness.created) || Math.abs(Date.now() - witness.created) > 5000) throw new Error('Monitor witness refused');
   const registered = registrations(worktree);
   if (!registered.split('\0').includes(`worktree ${worktree}`)) throw new Error('Unregistered monitor worktree');
-  const lineage = births ?? JSON.parse(execFileSync('python3', [fileURLToPath(new URL('./process-birth.py', import.meta.url)), String(message.pid), String(native.pid)], { encoding: 'utf8', timeout: 500, maxBuffer: 8192 }));
+  const lineage = births ?? JSON.parse(execFileSync('php', [fileURLToPath(new URL('./process-birth.php', import.meta.url)), String(message.pid), String(native.pid)], { encoding: 'utf8', timeout: 500, maxBuffer: 8192 }));
   // Kernel mach births share the qualified raw monotonic clock with context/monitor
   // stamps. Wall time may slew during a long-lived native session; never translate
   // an executor birth through that mutable offset to establish context membership.

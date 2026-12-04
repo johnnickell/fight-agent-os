@@ -655,10 +655,11 @@ rechecks that witness, fixed monitor path, actual ancestry (at most 32 levels), 
 freshness and token replay. Qualified shared raw-clock monitor/context stamps plus public macOS `proc_pidinfo`
 lineage and `proc_pid_rusage` immutable mach birth ticks reject a delayed monitor or surviving old executor from a
 later context in the same Pi process. The direct native child in that lineage must unambiguously postdate the
-context (20 ms safety band). Kernel and Python raw clocks must share their domain; missing/ambiguous births,
-changed process lifetime or unsupported clocks mean unavailable association, never a guessed session. Ordinary
-wall-clock slewing during a long-lived session is not executor identity: birth admission does not translate through
-the mutable wall/raw offset. Fresh witness timestamps remain separately bounded. Task/cwd/command text/process proximity/model-written IDs alone grant no membership.
+context (20 ms safety band). The PHP helper checks that `mach_absolute_time()`, converted to nanoseconds,
+falls between two readings of macOS `CLOCK_MONOTONIC_RAW`. If the clocks do not agree, a birth is missing
+or ambiguous, a process lifetime changes, or the clocks are unsupported, the association is unavailable;
+the daemon never guesses a session. Ordinary wall-clock slewing during a long-lived session is not executor
+identity: birth admission does not translate through the mutable wall/raw offset. Fresh witness timestamps remain separately bounded. Task/cwd/command text/process proximity/model-written IDs alone grant no membership.
 This bootstrap still trusts local provider processes; it is not independent origin attestation (R1 below).
 
 The monitor's separate nonblocking stream contains only existing safe progress. No command or cancellation

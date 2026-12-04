@@ -39,7 +39,7 @@ Identify surviving callers and verify each supported replacement through its own
 | [TASK-00624](../tasks/00624-TASK.md) | Move human QA setup and cleanup to PHP | done |
 | [TASK-00625](../tasks/00625-TASK.md) | Move Land target binding to PHP | done |
 | [TASK-00626](../tasks/00626-TASK.md) | Move Planning archive maintenance to PHP | done |
-| [TASK-00627](../tasks/00627-TASK.md) | Remove Python from the remaining Harness custody helper | ready-for-agent |
+| [TASK-00627](../tasks/00627-TASK.md) | Remove Python from the remaining Harness custody helper | done |
 | [TASK-00628](../tasks/00628-TASK.md) | Retire the remaining Python prerequisites outside diagram authoring | ready-for-agent |
 <!-- /planning:children -->
 
