@@ -42,6 +42,7 @@ function firstRow(lines: string[]): string | undefined {
 describe("regular conversation viewer", () => {
   it("retains its floating frame, height cap, and keyboard-only navigation", () => {
     const { viewer, render, terminal, mouse, steer } = setup(30, 90, undefined, "always", "regular");
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
     try {
       const before = render();
       expect(before).toHaveLength(21);
@@ -65,6 +66,7 @@ describe("regular conversation viewer", () => {
       expect(render()).toHaveLength(28);
       expect(viewer.render(5)).toEqual([]);
     } finally {
+      clock.mockRestore();
       viewer.dispose();
     }
   });
