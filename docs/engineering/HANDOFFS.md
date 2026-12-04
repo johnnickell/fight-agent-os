@@ -45,18 +45,15 @@ planning and human-prerequisite handoffs remain specific to the actual state; `n
 | QA confirms a defect | `/skill:work TASK-NNNNN`; material repair then returns through review and affected QA |
 | QA is incomplete | Name the actual missing prerequisite, then `/skill:qa TASK-NNNNN` to resume; missing technical acceptance first routes to independent review |
 | QA passes or establishes justified N/A, with current technical acceptance | `/skill:land TASK-NNNNN` within publication authority |
-| Initial independent acceptance lacks only explicitly required hosted evidence | Authorized `/skill:land TASK-NNNNN` draft-evidence path; then `/skill:review TASK-NNNNN` once that evidence is available |
 | Explicitly requested synchronization of an accepted TASK with an existing open PR | `/skill:sync TASK-NNNNN` coordinates fresh Engineer integration and automatic fresh Land; reuse original Review/QA only under advancing-base policy, never for new behavior |
-| Accepted candidate A has administrative closeout B, with final delivery proof pending or newly available | `/skill:land TASK-NNNNN` verifies closeout and required checks; no additional independent review or canonical review update solely for delivery |
+| Accepted candidate A has administrative closeout B, ready for publication | `/skill:land TASK-NNNNN` verifies closeout and ready publication, reports pending merge checks and finishes eligible cleanup; no additional independent review or canonical review update solely for delivery |
 | TASK closes | Close eligible TICKET/EPIC ancestors and refresh views in the same operation under [automatic parent completion](../../planning/CONVENTIONS.md#automatic-parent-completion); no separate parent-closeout handoff |
 | Explicit Land resume observes an ended original merge handoff | Use [ended-handoff recovery](LANDING.md#resume-an-ended-delivery-handoff) for that exact TASK/PR within authority; no automatic invocation or replacement delivery |
 | Ended-handoff reconciliation finishes | Name the actual corrective PR's human action, the closed-unmerged maintainer decision, or no remaining subject action for a no-op; never repeat merge of the ended original PR |
 | Land publishes successfully | Human review/merge of the actual PR link; do not imply automatic merge or start another TASK |
 
 Failed required implementation checks keep work incomplete; recommend the same work skill only when continuing
-it can resolve the issue, otherwise name the prerequisite. A draft PR or pending final-head delivery proof is
-not successful landing. Distinguish missing initial acceptance from land-owned delivery verification after
-acceptance using the routes above; retain required evidence gates without a completion or repair loop.
+it can resolve the issue, otherwise name the prerequisite. Land verifies ready publication and completes eligible cleanup while hosted checks run.
 For an open-PR QA invocation, the observed PR URL can be the resume target; resolve its TASK for work/review/land.
 
 Land owns accepted TASK/current-doc closeout during publication. Keep live delivery results in the durable
