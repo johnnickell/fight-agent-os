@@ -137,7 +137,7 @@ export function ManageUserRoles({
         {busy && <p role="status">Waiting for the server to finish applying role changes.</p>}
         {user === undefined ? (
           <p role="status">Loading current assignments.</p>
-        ) : !canEdit || !user ? (
+        ) : !canEdit ? (
           <p role="alert">
             Current assignments cannot be managed. Close and check the user and your access.
           </p>

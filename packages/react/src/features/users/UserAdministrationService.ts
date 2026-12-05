@@ -238,14 +238,14 @@ export class UserAdministrationService {
           }
           if (page >= result.value.totalPages) break;
         }
-        const writes = changes.map((action) => ({
-          action,
-          id: action.kind === 'assign' ? action.role.id : resolved.get(action.role.name)?.id
-        }));
-        if (writes.some(({ id }) => !id || !idPattern.test(id)))
-          return { confirmed, stop: 'unavailable' };
+        const writes: { action: RoleChange; id: string }[] = [];
+        for (const action of changes) {
+          const id = action.kind === 'assign' ? action.role.id : resolved.get(action.role.name)?.id;
+          if (!id || !idPattern.test(id)) return { confirmed, stop: 'unavailable' };
+          writes.push({ action, id });
+        }
         for (const { action, id } of writes) {
-          if (!id || !allowed(action)) return { confirmed, stop: 'interrupted' };
+          if (!allowed(action)) return { confirmed, stop: 'interrupted' };
           refresh = 'unconfirmed';
           const result = await this.writeRole(user.userId, id, action);
           if (!result.ok) {
