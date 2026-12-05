@@ -4,7 +4,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "0cab8f0a4d45f5c309a081366c3340f0cfbd1797"
+REVISION = "b5eb7ca380d384846581d25c8d693fd75615251f"
 
 
 def flow(label):
@@ -25,7 +25,8 @@ with Diagram(
         draft = Node("UsersPage → ManageUserRoles\nRead fresh assignments and paged roles; stage only", nodeid="draft")
         writes = Node("UserAdministrationService.applyRoles\nResolve removal IDs; check access for each write", nodeid="writes")
         settle = Node("Stop or finish; count confirmed writes\nNever replay or infer membership", nodeid="settle")
-        recovery = Node("AccountSession / SessionCoordinator\nInvalidate Users; restore session on HTTP 401", nodeid="recovery")
+        renew = Node("Routine renewal can finish before the write\nRetire write scope; verify operator and access again", nodeid="renew")
+        recovery = Node("AccountSession\nCurrent auth: invalidate and reconcile\nRenewed auth: invalidate Users only", nodeid="recovery")
         reread = Node("UsersPage → UserDirectoryService\nFresh authorized rows or separate read error", nodeid="reread")
 
     with Cluster("Agent OS"):
@@ -36,9 +37,11 @@ with Diagram(
     draft >> flow("1 Apply; confirm Super Admin separately") >> writes
     writes >> flow("2 PUT or DELETE for one role") >> server
     server >> flow("3 Reply (if received)") >> writes
+    writes >> flow("3a Renewal may overlap a pending write") >> renew
+    renew >> flow("3b An early read may miss the write") >> reread
+    renew >> flow("4 Stop before sending another write") >> settle
     writes >> flow("4 All confirmed or first stop") >> settle
-    settle >> flow("5 Report under the submitting authentication") >> notice
-    settle >> flow("6 Then request reconciliation separately") >> recovery
-    notice >> flow("7c Release notice after verification") >> visible
-    recovery >> flow("7a Verify access before reread") >> reread
-    recovery >> flow("7b Verify the current operator") >> visible
+    settle >> flow("5 Keep result if operator continuity survives") >> notice
+    settle >> flow("6 Invalidate after the write settles") >> recovery
+    notice >> flow("7b Show only after verification") >> visible
+    recovery >> flow("7a Verify access; read again after settlement") >> reread
