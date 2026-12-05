@@ -5,6 +5,8 @@ import {
 } from '@fight/react/account';
 import { readTableQuery, writeTableQuery } from '@fight/react/controls';
 
+import { installationPermission } from '@/features/installation/capabilities';
+
 import type { RegisteredRoute } from '@/routes/GuardedRoute';
 import type { ResolveAccountLink } from '@fight/react/account';
 import type { PresentationIconName } from '@fight/react/controls';
@@ -19,6 +21,7 @@ export type ApplicationRoute = RegisteredRoute &
       | 'reset-completion'
       | 'activation'
       | 'dashboard'
+      | 'installation-guide'
       | 'password-change'
       | 'sessions'
       | 'users'
@@ -95,6 +98,18 @@ export const applicationRoutes: readonly ApplicationRoute[] = [
     destination: 'dashboard',
     group: 'Workspace',
     intendedRoute: {}
+  },
+  {
+    pathname: '/installation-guide',
+    title: 'Planning installation guide',
+    icon: 'details',
+    access: 'protected',
+    requirements: permission(installationPermission),
+    destination: 'installation-guide',
+    group: 'Workspace',
+    intendedRoute: {},
+    availability:
+      'Follow installation tasks and check current capabilities without changing settings.'
   },
   {
     pathname: '/swagger',

@@ -1,0 +1,29 @@
+.installation-guide {
+  max-inline-size: 78ch;
+  overflow-wrap: anywhere;
+
+  > section {
+    margin-block: 2rem;
+  }
+
+  pre {
+    padding: 0.75rem;
+    margin-block: 0.5rem;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    background: var(--ui-surface);
+    color: var(--ui-text);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+}
+
+.installation-tasks > li {
+  padding-block: 1rem;
+  border-block-end: 1px solid var(--ui-border);
+}
+
+.installation-readings > div {
+  padding-block: 0.5rem;
+  border-block-end: 1px solid var(--ui-border);
+}

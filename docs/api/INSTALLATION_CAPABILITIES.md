@@ -38,5 +38,11 @@ The result can be `healthy`, `degraded`, `unavailable`, `stale`, `unsupported`, 
 `internal_unavailable`. An unexpected application fault uses the existing correlated, redacted internal error.
 A negative or stale observation never triggers repair and cannot be used as operational authority.
 
-See the [request flow and source traces](installation-capabilities/README.md). For independent checks and explicit
-operator actions, use the [Planning runtime guide](../engineering/PLANNING_RUNTIME.md).
+The Dashboard’s **Planning installation guide** uses this same JSON View, fetched only on explicit request.
+It holds no persistent copy, labels aging or disconnected results stale, and removes the report when the
+current permission scope ends. Its copy control projects fixed labels, states, timestamps and numeric versions;
+it does not copy the operator-chosen root aliases or supplier prose.
+
+See the [request flow and source traces](installation-capabilities/README.md). For pre-application checks,
+use `./bin/planning-preflight`; for explicit runtime operations, use the
+[Planning runtime runbook](../engineering/PLANNING_RUNTIME.md).

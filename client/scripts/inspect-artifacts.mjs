@@ -57,7 +57,12 @@ function embeddedImport(entry) {
   return entry.kind === 'url-token' && (embeddedSvg(entry.path) || embeddedRaster(entry.path));
 }
 
-function inspectJavascript(text, path, qualifiedLiterals = new Set()) {
+const guidePath = 'src/features/installation/guide.ts';
+// Only static primary-source links authored in the guide; no credentials, query, port or dynamic destination.
+const guideLink =
+  /^https:\/\/(?:github\.com\/(?:johnnickell\/fight-agent-os\/blob\/develop\/|cli\/cli(?:#|$)|FiloSottile\/mkcert$|seaweedfs\/seaweedfs$)|(?:learn\.omacom\.io|wiki\.archlinux\.org|git-scm\.com|docs\.docker\.com|www\.debian\.org|docs\.fedoraproject\.org|support\.apple\.com|docs\.brew\.sh|cli\.github\.com|pi\.dev|www\.postgresql\.org)\/)[\w./#-]*$/;
+
+function inspectJavascript(text, path, qualifiedLiterals = new Set(), guideLinks = new Set()) {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
   function visit(node) {
     if (ts.isStringLiteralLike(node)) {
@@ -72,10 +77,12 @@ function inspectJavascript(text, path, qualifiedLiterals = new Set()) {
       ) {
         reject(`embedded identity in ${path}`);
       }
+      if (path === guidePath && guideLink.test(value)) guideLinks.add(value);
       if (
         /(?:https?:)?\/\//i.test(value) &&
         !namespaceUrls.has(value) &&
         !qualifiedLiterals.has(value) &&
+        !guideLinks.has(value) &&
         !value.startsWith('https://react.dev/errors/') &&
         // Formik's locked runtime hoisting dependency retains this static PropTypes diagnostic.
         // Exact text only: it is not a resource URL or permission for arbitrary documentation links.
@@ -147,6 +154,7 @@ export async function inspectArtifacts(metafile, files, styleInputs) {
     };
     visit(source);
   }
+  const guideLinks = new Set();
   for (const path of inputs) {
     if (prohibitedPath.test(path)) reject(`development/private input ${path}`);
     if (path.startsWith('node_modules/')) {
@@ -163,7 +171,12 @@ export async function inspectArtifacts(metafile, files, styleInputs) {
     }
     // An upstream literal exception cannot be reused by authored code to embed a URL or identity.
     if (/^(?:src\/.*\.(?:ts|tsx)|node_modules\/@fight\/react\/dist\/.*\.js)$/.test(path))
-      inspectJavascript(await readFile(path, 'utf8'), path);
+      inspectJavascript(
+        await readFile(path, 'utf8'),
+        path,
+        new Set(),
+        path === guidePath ? guideLinks : undefined
+      );
   }
   for (const input of Object.values(metafile.inputs)) {
     if (input.imports.some((entry) => entry.external && !embeddedImport(entry)))
@@ -193,7 +206,7 @@ export async function inspectArtifacts(metafile, files, styleInputs) {
     if (/sourceMappingURL|sourceURL/.test(text)) reject(`source map/reference in ${name}`);
     if (credential.test(text) || privateConfiguration.test(text))
       reject(`private content in ${name}`);
-    if (name.endsWith('.js')) inspectJavascript(text, name, qualifiedLiterals);
+    if (name.endsWith('.js')) inspectJavascript(text, name, qualifiedLiterals, guideLinks);
     if (name.endsWith('.css')) {
       if (/@import\b/i.test(text)) reject(`unbundled stylesheet import in ${name}`);
       for (const match of text.matchAll(/url\(\s*(['"]?)(.*?)\1\s*\)/gi)) {

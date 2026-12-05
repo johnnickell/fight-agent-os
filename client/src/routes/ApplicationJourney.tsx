@@ -37,6 +37,7 @@ import type { ThemePreferenceStore } from '@fight/react/controls';
 
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
+const InstallationGuidePage = lazy(() => import('@/pages/InstallationGuidePage'));
 const SwaggerPage = lazy(() => import('@/pages/SwaggerPage'));
 const PasswordChangePage = lazy(() =>
   import('@fight/react/account').then((module) => ({ default: module.PasswordChangePage }))
@@ -509,6 +510,8 @@ export function ApplicationView({
                   void session.coordinator.logout();
                 }}
               />
+            ) : route.destination === 'installation-guide' ? (
+              <InstallationGuidePage cache={session.authority} read={session.readInstallation} />
             ) : route.destination === 'dashboard' ? (
               <DashboardPage cache={session.authority} />
             ) : (
