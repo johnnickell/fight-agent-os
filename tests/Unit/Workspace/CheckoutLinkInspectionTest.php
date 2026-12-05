@@ -4,15 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Workspace;
 
+use App\Application\Workspace\Checkout\CheckoutLinkConfirmation;
 use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
 use App\Application\Workspace\Checkout\QueryHandler\PreviewCheckoutLinkHandler;
+use App\Domain\Workspace\Checkout\Checkout;
+use App\Domain\Workspace\Checkout\CheckoutContinuity;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Checkout\Command\LinkCheckout;
 use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Host\HostRepository;
 use App\Domain\Workspace\Project\Project;
+use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectMetadata;
@@ -21,6 +27,8 @@ use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\Query\GetProjectById;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\Worktree;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -28,6 +36,7 @@ use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AccessClock;
 
 /**
  * Exercises scoped first-link decisions with no filesystem or database mutation
@@ -97,7 +106,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             'commonDirectory'            => 'checkout/.git',
             'availableLinkedWorktrees'   => 1,
             'unavailableLinkedWorktrees' => 1,
-            'headKind'                   => 'branch'
+            'headKind'                   => 'branch',
+            'confirmation'               => null
         ], get_object_vars($view));
     }
 
@@ -258,6 +268,128 @@ final class CheckoutLinkInspectionTest extends TestCase
     }
 
     /**
+     * Checks exact re-observation and refuses a different actor, remount, replacement or expiry
+     */
+    #[DataProvider('confirmationChanges')]
+    public function testConfirmationBindsFreshEvidence(string $change): void
+    {
+        $clock = new AccessClock();
+        $clock->time = $this->now;
+        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
+        $continuity = self::continuity();
+        $original = self::evidence([self::REMOTE], continuity: $continuity);
+        $after = match ($change) {
+            'remount' => self::evidence([self::REMOTE], rootObservation: 'another mount', continuity: $continuity),
+            'marker' => self::evidence([self::REMOTE], marker: true, continuity: $continuity),
+            'replacement' => self::evidence(
+                [self::REMOTE],
+                objectObservation: 'different objects',
+                continuity: $continuity
+            ),
+            'source' => self::evidence([], continuity: $continuity),
+            'unverified' => self::evidence([self::REMOTE]),
+            default => $original
+        };
+        $observer = $this->createStub(CheckoutObserver::class);
+        $observer->method('observe')->willReturnOnConsecutiveCalls($original, $after);
+        $reader = new InspectCheckoutLink($this->projectRepository(), $this->hostRepository(), $observer, $proofs);
+        $proposal = $reader->preview(
+            $this->host->workspaceId,
+            $this->project->id,
+            $this->host->id,
+            self::ROOT,
+            self::PATH,
+            $this->actorId
+        );
+        self::assertIsString($proposal->confirmation);
+        $actor = $change === 'actor' ? UserId::generate() : $this->actorId;
+        if ($change === 'expiry') {
+            $clock->time = $this->now->modify('+10 minutes');
+        }
+        $command = new LinkCheckout(
+            $this->host->workspaceId,
+            $this->project->id,
+            $this->host->id,
+            CheckoutId::generate(),
+            WorktreeId::generate(),
+            $actor,
+            self::ROOT,
+            self::PATH,
+            $proposal->confirmation
+        );
+        self::assertEquals($command, LinkCheckout::fromArray($command->toArray()));
+        if ($change !== 'same') {
+            $this->expectException(ProjectConflict::class);
+        }
+        self::assertSame([$this->project, $this->host, $original], $reader->confirm($command));
+    }
+
+    /**
+     * Supplies exact consent comparison scenarios
+     *
+     * @return iterable<array{string}>
+     */
+    public static function confirmationChanges(): iterable
+    {
+        foreach (['same', 'actor', 'remount', 'replacement', 'marker', 'source', 'unverified', 'expiry'] as $change) {
+            yield $change => [$change];
+        }
+    }
+
+    /**
+     * Checks continuity independently of branch observations and rejects a replaced mount or Worktree
+     */
+    public function testWorktreeAvailabilityRequiresBothMountAndObject(): void
+    {
+        $continuity = self::continuity();
+        $first = self::evidence([self::REMOTE], continuity: $continuity);
+        $checkout = new Checkout(
+            CheckoutId::generate(),
+            $this->host->workspaceId,
+            $this->project->id,
+            $this->host->id,
+            $continuity->commonPath,
+            $continuity->commonIdentity
+        );
+        $worktree = new Worktree(
+            WorktreeId::generate(),
+            $checkout,
+            self::ROOT,
+            self::PATH,
+            $continuity->worktreePath,
+            $continuity->worktreeIdentity,
+            $first->approvalIdentity
+        );
+        self::assertNotNull($this->reader($first)->available($worktree));
+        $anotherMount = self::evidence([self::REMOTE], rootObservation: 'different mount', continuity: $continuity);
+        self::assertNull($this->reader($anotherMount)->available($worktree));
+        $replacement = new CheckoutContinuity(
+            $continuity->commonPath,
+            $continuity->worktreePath,
+            $continuity->commonIdentity,
+            str_repeat('d', 64)
+        );
+        self::assertNull($this->reader(self::evidence([self::REMOTE], continuity: $replacement))->available($worktree));
+        self::assertNull($this->reader(null)->available($worktree));
+        $checkout->requireMatches($this->project->id, $replacement);
+        $this->expectException(ProjectConflict::class);
+        $checkout->requireMatches(ProjectId::generate(), $replacement);
+    }
+
+    /**
+     * Supplies approved object identities without trusting paths as identity
+     */
+    private static function continuity(): CheckoutContinuity
+    {
+        return new CheckoutContinuity(
+            '/host/checkout/.git',
+            '/host/checkout',
+            str_repeat('b', 64),
+            str_repeat('c', 64)
+        );
+    }
+
+    /**
      * Supplies a scoped Project repository with unexpected writes forbidden
      */
     private function projectRepository(bool $foreignClaim = false): ProjectRepository
@@ -303,7 +435,8 @@ final class CheckoutLinkInspectionTest extends TestCase
         bool $marker = false,
         string $path = '/approved/checkout',
         string $rootObservation = 'approved mount revision 1, readonly',
-        string $objectObservation = 'observed objects and owners'
+        string $objectObservation = 'observed objects and owners',
+        ?CheckoutContinuity $continuity = null
     ): CheckoutEvidence {
         return new CheckoutEvidence(
             self::ROOT,
@@ -317,7 +450,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             ['/approved/linked'],
             ['/not-opened/linked'],
             $remotes,
-            'branch'
+            'branch',
+            $continuity
         );
     }
 }

@@ -321,7 +321,8 @@ final class ProjectActionsTest extends TestCase
                 'project_id'    => $this->project->toString(),
                 'host_id'       => $host->toString(),
                 'root_locator'  => 'root:fixtures',
-                'relative_path' => ''
+                'relative_path' => '',
+                'actor_id'      => $this->actor->getId()->toString()
             ], $query->toArray());
 
             return new CheckoutLinkPreview('no_approved_source_match', 'root:fixtures', '', '.git', 1, 2, 'branch');
@@ -341,7 +342,8 @@ final class ProjectActionsTest extends TestCase
             'common_directory'             => '.git',
             'available_linked_worktrees'   => 1,
             'unavailable_linked_worktrees' => 2,
-            'head_kind'                    => 'branch'
+            'head_kind'                    => 'branch',
+            'confirmation'                 => null
         ], $this->data($response));
     }
 

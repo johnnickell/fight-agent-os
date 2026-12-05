@@ -7,7 +7,7 @@ namespace App\Application\Workspace\Checkout;
 /**
  * Class CheckoutLinkPreview
  *
- * Presents advisory checkout evidence without raw remotes, absolute paths, markers or confirmation authority
+ * Presents safe checkout evidence and, when qualified, a short-lived proposal for explicit confirmation
  */
 final readonly class CheckoutLinkPreview
 {
@@ -21,7 +21,8 @@ final readonly class CheckoutLinkPreview
         public ?string $commonDirectory = null,
         public int $availableLinkedWorktrees = 0,
         public int $unavailableLinkedWorktrees = 0,
-        public ?string $headKind = null
+        public ?string $headKind = null,
+        public ?string $confirmation = null
     ) {
     }
 }

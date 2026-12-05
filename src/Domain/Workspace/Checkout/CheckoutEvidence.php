@@ -22,6 +22,7 @@ final readonly class CheckoutEvidence
     public int $unavailableLinkedWorktrees;
     public string $canonicalWorktree;
     public string $canonicalCommonDirectory;
+    public string $approvalIdentity;
 
     /** @var array<mixed> */
     private array $facts;
@@ -48,7 +49,8 @@ final readonly class CheckoutEvidence
         array $linkedPaths,
         array $unavailablePaths,
         array $remotes,
-        public ?string $headKind = null
+        public ?string $headKind = null,
+        public ?CheckoutContinuity $continuity = null
     ) {
         if (
             !preg_match('/\Aroot:[a-z][a-z0-9-]{0,31}\z/', $rootLocator) || !self::canonicalPath($rootPath)
@@ -92,8 +94,9 @@ final readonly class CheckoutEvidence
         $this->facts = [
             $rootLocator, $rootPath, $worktreePath, $commonDirectory, $adminDirectory,
             $rootObservation, $objectObservation, $hasMarker, $linkedPaths, $unavailablePaths, $remoteFacts,
-            array_keys($sources)
+            array_keys($sources), $headKind, $continuity
         ];
+        $this->approvalIdentity = hash('sha256', serialize([$rootLocator, $rootPath, $rootObservation]));
         $this->canonicalWorktree = $worktreePath;
         $this->canonicalCommonDirectory = $commonDirectory;
         $this->worktree = substr($worktreePath, strlen($rootPath) + 1);

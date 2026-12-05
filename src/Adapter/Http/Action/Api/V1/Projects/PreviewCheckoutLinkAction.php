@@ -34,7 +34,7 @@ final readonly class PreviewCheckoutLinkAction
     }
 
     /**
-     * Returns advisory evidence for the selected Project and approved location
+     * Returns evidence for the selected Project and offers a proposal only when the mount proves object identity
      */
     #[OA\Post(
         path: '/api/v1/workspaces/{workspace_id}/projects/{project_id}/checkout-preview',
@@ -77,7 +77,7 @@ final readonly class PreviewCheckoutLinkAction
         responses: [
             new OA\Response(
                 response: 200,
-                description: 'Advisory evidence or a safe refusal; a first link would need separate confirmation',
+                description: 'Safe evidence and, when qualified, an expiring proposal for explicit confirmation',
                 content: new OA\JsonContent(ref: '#/components/schemas/CheckoutLinkPreviewSuccess')
             ),
             new OA\Response(ref: '#/components/responses/PublicValidationBadRequest', response: 400),
@@ -112,7 +112,8 @@ final readonly class PreviewCheckoutLinkAction
             ProjectInput::project($request),
             ProjectInput::host($input['host_id']),
             $input['root_locator'],
-            $input['relative_path'] ?? ''
+            $input['relative_path'] ?? '',
+            $authentication->getUserId()
         )));
     }
 }

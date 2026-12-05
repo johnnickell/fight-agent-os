@@ -46,7 +46,8 @@ final readonly class PreviewCheckoutLinkHandler implements QueryHandler
             $query->projectId,
             $query->hostId,
             $query->rootLocator,
-            $query->relativePath
+            $query->relativePath,
+            $query->actorId
         );
     }
 }

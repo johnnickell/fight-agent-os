@@ -83,6 +83,7 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
                 return null;
             }
 
+            // Checked mount access and stat facts support preview, not durable object continuity.
             return new CheckoutEvidence(
                 $rootLocator,
                 $root->target,

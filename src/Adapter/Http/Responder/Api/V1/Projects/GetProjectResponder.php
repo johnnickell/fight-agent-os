@@ -26,10 +26,16 @@ final readonly class GetProjectResponder
      */
     public function respond(ProjectView $projectView): ResponseInterface
     {
+        $checkoutCollection = sprintf(
+            '/api/v1/workspaces/%s/projects/%s/checkouts',
+            $projectView->workspaceId->toString(),
+            $projectView->projectId->toString()
+        );
+
         return $this->responses->fromEnvelope(
             JSendEnvelope::success(new ProjectData($projectView)),
             200,
-            ['Cache-Control' => 'no-store']
+            ['Cache-Control' => 'no-store', 'Link' => '<'.$checkoutCollection.'>; rel="related"']
         );
     }
 }

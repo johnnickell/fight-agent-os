@@ -1,0 +1,37 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Workspace\Worktree;
+
+use App\Domain\Workspace\Project\ProjectId;
+
+/**
+ * Interface WorktreeRepository
+ *
+ * Collects Worktree roots without owning transactions
+ */
+interface WorktreeRepository
+{
+    /**
+     * Finds the exact linked Worktree for the Project
+     */
+    public function get(ProjectId $projectId, WorktreeId $worktreeId): ?Worktree;
+
+    /**
+     * Lists the Project's linked Worktrees and their parent Checkouts
+     *
+     * @return list<Worktree>
+     */
+    public function forProject(ProjectId $projectId): array;
+
+    /**
+     * Adds a Worktree in the caller's transaction
+     */
+    public function add(Worktree $worktree): void;
+
+    /**
+     * Updates the designated Worktree, replacing any prior choice in the same transaction
+     */
+    public function designate(Worktree $worktree): void;
+}

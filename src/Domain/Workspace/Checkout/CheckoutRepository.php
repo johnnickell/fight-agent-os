@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Workspace\Checkout;
+
+use App\Domain\Workspace\Host\HostId;
+use App\Domain\Workspace\Project\Project;
+
+/**
+ * Interface CheckoutRepository
+ *
+ * Collects Checkout roots and guards concurrent changes to a Project's physical links
+ */
+interface CheckoutRepository
+{
+    /**
+     * Finds the current claim at a Host common-directory locator
+     */
+    public function at(HostId $hostId, string $commonPath): ?Checkout;
+
+    /**
+     * Adds a Checkout in the caller's transaction
+     */
+    public function add(Checkout $checkout): void;
+
+    /**
+     * Advances the physical revision only for the exact current active Project
+     */
+    public function advanceProjectRevision(Project $project): void;
+}

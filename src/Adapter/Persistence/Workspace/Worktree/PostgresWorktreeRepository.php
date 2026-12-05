@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Adapter\Persistence\Workspace\Worktree;
+
+use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutRepository;
+use App\Domain\Workspace\Project\ProjectConflict;
+use App\Domain\Workspace\Project\ProjectId;
+use App\Domain\Workspace\Worktree\Worktree;
+use App\Domain\Workspace\Worktree\WorktreeId;
+use App\Domain\Workspace\Worktree\WorktreeRepository;
+use Doctrine\DBAL\Connection;
+
+/**
+ * Class PostgresWorktreeRepository
+ *
+ * Persists Worktree claims and the one ordinary Dashboard designation
+ */
+final readonly class PostgresWorktreeRepository implements WorktreeRepository
+{
+    private const SELECT = <<<'SQL'
+SELECT c.*, w.id AS worktree_id, w.root_locator, w.relative_path, w.worktree_path, w.worktree_identity,
+       w.approval_identity, w.designated
+FROM worktrees w JOIN checkouts c ON c.id = w.checkout_id WHERE w.project_id = ?
+SQL;
+
+    /**
+     * Constructs PostgresWorktreeRepository
+     *
+     * Receives the shared connection
+     */
+    public function __construct(private Connection $connection)
+    {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function get(ProjectId $projectId, WorktreeId $worktreeId): ?Worktree
+    {
+        $row = $this->connection->fetchAssociative(self::SELECT.' AND w.id = ?', [
+            $projectId->toString(), $worktreeId->toString()
+        ]);
+
+        return $row === false ? null : self::restore($row);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function forProject(ProjectId $projectId): array
+    {
+        return array_map(self::restore(...), $this->connection->fetchAllAssociative(
+            self::SELECT.' ORDER BY w.id',
+            [$projectId->toString()]
+        ));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function add(Worktree $worktree): void
+    {
+        $inserted = $this->connection->executeStatement(<<<'SQL'
+INSERT INTO worktrees (id, project_id, host_id, checkout_id, root_locator, relative_path,
+                       worktree_path, worktree_path_key, worktree_identity, approval_identity)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_worktree_host_location DO NOTHING
+SQL, [
+            $worktree->id->toString(),
+            $worktree->checkout->projectId->toString(),
+            $worktree->checkout->hostId->toString(),
+            $worktree->checkout->id->toString(),
+            $worktree->rootLocator,
+            $worktree->relativePath,
+            $worktree->worktreePath,
+            hash('sha256', $worktree->worktreePath),
+            $worktree->worktreeIdentity,
+            $worktree->approvalIdentity
+        ]);
+        if ($inserted !== 1) {
+            throw new ProjectConflict('worktree_claim');
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function designate(Worktree $worktree): void
+    {
+        $projectId = $worktree->checkout->projectId->toString();
+        $this->connection->executeStatement(
+            'UPDATE worktrees SET designated = FALSE WHERE project_id = ? AND designated',
+            [$projectId]
+        );
+        $selected = $this->connection->executeStatement(
+            'UPDATE worktrees SET designated = TRUE WHERE project_id = ? AND id = ?',
+            [$projectId, $worktree->id->toString()]
+        );
+        if ($selected !== 1) {
+            throw new ProjectConflict('worktree_unavailable');
+        }
+    }
+
+    /**
+     * Restores a linked Worktree and the Checkout it shares
+     *
+     * @param array<string, mixed> $row
+     */
+    private static function restore(array $row): Worktree
+    {
+        return new Worktree(
+            WorktreeId::fromString($row['worktree_id']),
+            PostgresCheckoutRepository::restore($row),
+            $row['root_locator'],
+            $row['relative_path'],
+            $row['worktree_path'],
+            $row['worktree_identity'],
+            $row['approval_identity'],
+            (bool) $row['designated']
+        );
+    }
+}

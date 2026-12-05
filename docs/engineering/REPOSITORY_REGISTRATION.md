@@ -129,11 +129,11 @@ filesystem observation reveals more than registration metadata. Installation ope
 using the [managed policy runbook](MANAGED_POLICY.md); it does not expand ordinary User, custom Role or Agent
 access. The selected Project must exist in that Workspace and the enrolled Host must match before observation.
 
-A successful observation gives an advisory source or marker reason, the approved root locator, paths relative
-to it, counts of available and unavailable linked worktrees, and `branch` or `detached` only. It never returns
-raw remotes, config, marker bytes, branch names, other Project IDs or paths outside the root. A refusal still
-uses a no-store JSend success envelope with a reason and no paths. This reports what could be observed, not a
-link or an approval. A first link would need a separate confirmation; this endpoint does not issue one.
+Preview returns the approved root locator, root-relative paths, linked-worktree counts and whether HEAD is on a
+branch or detached. It does not return raw remotes, config, marker bytes, branch names, other Project IDs or
+paths outside the root. When the Project source matches and the mount can prove object identity, preview also
+returns an opaque ten-minute `confirmation`. This creates no link and does not authorize anything by itself.
+`identity_unverified` means the observation is advisory and confirmation is unavailable.
 
 The runtime needs an [actually mounted, readable, read-only approved root](APPROVED_ROOTS.md). The FPM image
 copies only the verified Git executable from the tooling build. The observer decodes bounded local config
@@ -141,10 +141,31 @@ bytes on stdin with a cleared environment and without includes, hooks, helpers o
 makes no Git, Project or audit writes. A legacy marker is refusal evidence, never identity or authority, and
 is not changed by the observer.
 
+## Confirm, list and designate physical links
+
+Reconcile the new protected Permissions explicitly using the [managed policy runbook](MANAGED_POLICY.md).
+These paths are relative to `/api/v1/workspaces/{workspace_id}/projects/{project_id}`. All require initial
+Workspace administrator scope and current bearer authentication. Project detail links to the collection
+without disclosing whether links exist or granting permission to read them.
+
+- `POST /checkouts` requires `LINK_PROJECT_CHECKOUTS`. Send the exact preview inputs, `confirmation` and
+  `confirm: true`. The server rechecks actor, expiry, current revisions and observations before committing the
+  Checkout, selected Worktree and history together. To link a sibling, preview and confirm that Worktree
+  separately; a verified sibling shares the existing Checkout ID. An uncertain reply calls for a fresh list,
+  not a retry expecting replay.
+- `GET /checkouts` requires `READ_PROJECTS` and `READ_PROJECT_CHECKOUTS`. It returns the current physical-link
+  revision, root-relative location, Host/Checkout/Worktree IDs, availability and designation. An unavailable
+  designated Worktree is still the explicit selection; there is no fallback to another path.
+- `PUT /designated-worktree` requires `DESIGNATE_PROJECT_WORKTREES`. Send `worktree_id` and `expected_revision`
+  from the list. The server rechecks current access before changing the one ordinary Dashboard selection.
+  A stale proposal, stale revision or unproved availability returns `409`.
+
 [Amended ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079)
-replaces native executor enrollment, Git marker publication, and private operation recovery with PostgreSQL-only
-links and explicit Dashboard designation. Those earlier paths are removed. Preview remains advisory while
-exact confirmation, link persistence, safe availability reads and designation are unfinished.
+uses PostgreSQL only, with no native writer, marker changes or recovery journal. The installed read-only observer
+can preview but does not yet supply qualified continuity. To enable confirmation or live availability, the
+supplier must prove through the actual approved FPM mount that it distinguishes an unchanged directory from a
+same-path replacement of the Worktree, Git admin directory or common directory. A matching path, remote,
+config digest or virtual inode alone does not meet that requirement. Current unsupported mounts fail closed.
 
 ## Source facts, claims and recovery
 
@@ -188,6 +209,6 @@ Use `./bin/database test-reset` only for the guarded dedicated test database, th
 uses Doctrine/PostgreSQL rather than product tests of schema/tooling. Use `./bin/architecture`, generated-contract
 checks and normal `./bin/build`. Passing tests are not independent Review/QA or deployment acceptance.
 
-The registration cutover itself does not enroll a Host, link or designate a checkout, write a marker, manage Project
-access, import Planning or grant Agent/Runner/Workflow execution or Git publication. The checkout preview above adds
-read-only evidence only. Physical linking and reconciliation remain separate. Markdown remains authoritative.
+Checkout linking and designation do not change branches, remotes, Git files or working files, manage Project
+access, import Planning or grant Agent/Runner/Workflow execution or Git publication. Manual relink is separate.
+Markdown remains authoritative.

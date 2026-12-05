@@ -11,6 +11,7 @@ use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
 use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\Event\CheckoutLinked;
 use App\Domain\Workspace\Host\Command\EnrollInitialHost;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Event\ProjectRegistered;
@@ -64,6 +65,7 @@ use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Tester\CommandTester;
 use Tests\Support\AccessTokens;
+use Tests\Support\QualifiedCheckoutObservation;
 use Tests\Support\WorkspaceTestClock;
 use Tooling\OpenApi\Document;
 
@@ -90,6 +92,7 @@ final class ProjectRegistrationTest extends TestCase
     private TestHandler $logs;
     private bool $dispatchThrows = false;
     private ?CheckoutObserver $checkoutObserver = null;
+    private bool $checkoutReplyLost = false;
     private DateTimeImmutable $time;
 
     /**
@@ -613,7 +616,8 @@ SQL);
             'common_directory'             => 'checkout/.git',
             'available_linked_worktrees'   => 1,
             'unavailable_linked_worktrees' => 1,
-            'head_kind'                    => 'branch'
+            'head_kind'                    => 'branch',
+            'confirmation'                 => null
         ], $advisory['data']);
         $this->assertSecretObservability($response, $this->connection, $this->logs, [
             '/private-root', '/unapproved-root', 'private-remote', 'private-mount-identity', 'private-object-identity'
@@ -622,6 +626,191 @@ SQL);
         $this->assertResponse($this->request('POST', $suffix, $body), 403, 'checkout');
         $this->assertResponse($this->request('GET', '/'.$id), 200, 'get');
         self::assertSame($before, $this->counts());
+    }
+
+    /**
+     * Confirms exact proposals, shares a Checkout and withholds designation after a same-path replacement
+     */
+    public function testConfirmedCheckoutFlow(): void
+    {
+        [$project, $host, $observer] = $this->checkoutFixture();
+        $first = $this->checkoutBody($project, $host, 'checkout');
+        $sibling = $this->checkoutBody($project, $host, 'sibling');
+        $collection = '/'.$project.'/checkouts';
+        $designation = '/'.$project.'/designated-worktree';
+        $this->assertResponse($this->request('GET', $collection, authenticated: false), 401, 'links');
+        $this->assertResponse($this->request('POST', $collection, $first, WorkspaceId::generate()), 403, 'link');
+        $this->assertResponse($this->request('POST', $collection, ['host_id' => $host->toString()]), 400, 'link');
+        $this->assertResponse($this->request('POST', $collection, [...$first, 'confirm' => false]), 422, 'link');
+        $changed = $this->request('POST', $collection, [...$first, 'relative_path' => 'sibling']);
+        $this->assertResponse($changed, 409, 'link');
+        $this->assertResponse($this->request('POST', $collection, $first), 200, 'link');
+        $this->assertResponse($this->request('POST', $collection, $first), 409, 'link');
+        $this->assertResponse($this->request('POST', $collection, $sibling), 409, 'link');
+        $fresh = $this->checkoutBody($project, $host, 'sibling');
+        $this->assertResponse($this->request('POST', $collection, $fresh), 200, 'link');
+        $response = $this->request('GET', $collection);
+        self::assertStringNotContainsString('/private-', (string) $response->getBody());
+        self::assertStringNotContainsString('sample.git', (string) $response->getBody());
+        $linked = $this->assertResponse($response, 200, 'links')['data'];
+        self::assertSame(3, $linked['revision']);
+        self::assertCount(2, $linked['worktrees']);
+        $worktrees = array_column($linked['worktrees'], null, 'relative_path');
+        self::assertSame($worktrees['checkout']['checkout_id'], $worktrees['sibling']['checkout_id']);
+        self::assertNotSame($worktrees['checkout']['worktree_id'], $worktrees['sibling']['worktree_id']);
+        self::assertSame(['available', 'available'], array_column($linked['worktrees'], 'availability'));
+        self::assertSame(['checkout_linked', 'worktree_linked', 'worktree_linked'], $this->history());
+        $choose = ['worktree_id' => $worktrees['checkout']['worktree_id'], 'expected_revision' => 3];
+        $this->assertResponse($this->request('PUT', $designation, $choose), 200, 'designate');
+        $next = ['worktree_id' => $worktrees['sibling']['worktree_id'], 'expected_revision' => 3];
+        $this->assertResponse($this->request('PUT', $designation, $next), 409, 'designate');
+        $changed = $this->request('PUT', $designation, [...$next, 'expected_revision' => 4]);
+        $this->assertResponse($changed, 200, 'designate');
+        $observer->replacePrimary = true;
+        $unavailable = $this->request('PUT', $designation, [...$choose, 'expected_revision' => 5]);
+        $this->assertResponse($unavailable, 409, 'designate');
+        $current = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        self::assertSame(5, $current['revision']);
+        $current = array_column($current['worktrees'], null, 'relative_path');
+        self::assertSame('unavailable', $current['checkout']['availability']);
+        self::assertFalse($current['checkout']['designated']);
+        self::assertTrue($current['sibling']['designated']);
+        self::assertCount(5, $this->history());
+        $this->revokeOperation('READ_PROJECT_CHECKOUTS', custom: false);
+        $this->assertResponse($this->request('GET', $collection), 403, 'links');
+        $detail = $this->request('GET', '/'.$project);
+        $this->assertResponse($detail, 200, 'get');
+        self::assertSame(
+            '</api/v1/workspaces/'.$this->workspace->toString().'/projects'.$collection.'>; rel="related"',
+            $detail->getHeaderLine('Link')
+        );
+        $this->revokeOperation('LINK_PROJECT_CHECKOUTS', custom: false);
+        $this->assertResponse($this->request('POST', $collection, $first), 403, 'link');
+        $this->revokeOperation('DESIGNATE_PROJECT_WORKTREES', custom: false);
+        $denied = $this->request('PUT', $designation, [...$next, 'expected_revision' => 5]);
+        $this->assertResponse($denied, 403, 'designate');
+    }
+
+    /**
+     * Competing links and competing designations observe the same revision but each produce one winner
+     */
+    public function testCompetingCheckoutChanges(): void
+    {
+        [$project, $host] = $this->checkoutFixture();
+        $first = $this->checkoutBody($project, $host, 'checkout');
+        $sibling = $this->checkoutBody($project, $host, 'sibling');
+        $links = $this->compete([
+            [...$this->workerInput($first), 'mode' => 'link', 'project' => $project],
+            [...$this->workerInput($sibling), 'mode' => 'link', 'project' => $project]
+        ]);
+        $statuses = array_column($links, 'status');
+        sort($statuses);
+        self::assertSame([200, 409], $statuses);
+        self::assertSame(['checkout_linked', 'worktree_linked'], $this->history());
+        $collection = '/'.$project.'/checkouts';
+        $current = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        self::assertSame(2, $current['revision']);
+        self::assertCount(1, $current['worktrees']);
+        $remaining = $current['worktrees'][0]['relative_path'] === 'sibling' ? 'checkout' : 'sibling';
+        $fresh = $this->checkoutBody($project, $host, $remaining);
+        $this->assertResponse($this->request('POST', $collection, $fresh), 200, 'link');
+        $current = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        $results = $this->compete(array_values(array_map(fn(array $worktree): array => [
+            ...$this->workerInput([
+                'worktree_id'       => $worktree['worktree_id'],
+                'expected_revision' => $current['revision']
+            ]),
+            'mode' => 'designate', 'project' => $project
+        ], $current['worktrees'])));
+        $statuses = array_column($results, 'status');
+        sort($statuses);
+        self::assertSame([200, 409], $statuses);
+        $current = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        self::assertSame(4, $current['revision']);
+        self::assertCount(1, array_filter(array_column($current['worktrees'], 'designated')));
+        self::assertSame(
+            ['checkout_linked', 'worktree_linked', 'worktree_linked', 'worktree_designated'],
+            $this->history()
+        );
+    }
+
+    /**
+     * Rolls back link, revision and history together and recovers a committed reply through a fresh read
+     */
+    public function testCheckoutRollbackAndUncertainReply(): void
+    {
+        [$project, $host] = $this->checkoutFixture();
+        $body = $this->checkoutBody($project, $host, 'checkout');
+        $collection = '/'.$project.'/checkouts';
+        $this->connection->executeStatement(
+            "ALTER TABLE checkout_link_history ADD CONSTRAINT fixture_audit_failure CHECK (action <> 'worktree_linked')"
+        );
+        try {
+            $this->assertResponse($this->request('POST', $collection, $body), 500, 'link');
+            self::assertSame(
+                ['revision' => 1, 'worktrees' => []],
+                $this->assertResponse($this->request('GET', $collection), 200, 'links')['data']
+            );
+            self::assertSame([], $this->history());
+            self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM checkouts'));
+        } finally {
+            $this->connection->executeStatement(
+                'ALTER TABLE checkout_link_history DROP CONSTRAINT fixture_audit_failure'
+            );
+        }
+        $this->checkoutReplyLost = true;
+        $this->assertResponse($this->request('POST', $collection, $body), 500, 'link');
+        self::assertSame(['checkout_linked', 'worktree_linked'], $this->history());
+        $read = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        self::assertSame(2, $read['revision']);
+        self::assertCount(1, $read['worktrees']);
+        $this->assertResponse($this->request('POST', $collection, $body), 409, 'link');
+    }
+
+    /**
+     * Registers a Project and Host with injected continuity, not live supplier qualification
+     *
+     * @return array{string, HostId, QualifiedCheckoutObservation}
+     */
+    private function checkoutFixture(): array
+    {
+        $project = $this->assertResponse($this->request('POST', '', [...$this->input('alpha'),
+            'primary_source' => ['type' => 'git_network_v1', 'locator' => 'https://example.test/sample.git']
+        ]), 201, 'register')['data']['project_id'];
+        $host = HostId::generate();
+        $this->container->get(CommandBus::class)->execute(new EnrollInitialHost(
+            $host,
+            $this->workspace,
+            $this->actor->getId()
+        ));
+        $this->checkoutObserver = $observer = new QualifiedCheckoutObservation();
+
+        return [$project, $host, $observer];
+    }
+
+    /**
+     * Obtains fresh consent for the exact selected location
+     *
+     * @return array{host_id: string, root_locator: string, relative_path: string, confirmation: string, confirm: bool}
+     */
+    private function checkoutBody(string $project, HostId $host, string $path): array
+    {
+        $location = ['host_id' => $host->toString(), 'root_locator' => 'root:sample', 'relative_path' => $path];
+        $response = $this->request('POST', '/'.$project.'/checkout-preview', $location);
+        $proposal = $this->assertResponse($response, 200, 'checkout')['data'];
+        self::assertIsString($proposal['confirmation']);
+
+        return [...$location, 'confirmation' => $proposal['confirmation'], 'confirm' => true];
+    }
+
+    /**
+     * Reads retained link history from the independent test connection
+     *
+     * @return list<string>
+     */
+    private function history(): array
+    {
+        return $this->connection->fetchFirstColumn('SELECT action FROM checkout_link_history ORDER BY revision_id');
     }
 
     /**
@@ -940,6 +1129,9 @@ JSON);
             'register' => ['/projects', 'post'], 'get' => ['/projects/{project_id}', 'get'],
             'list' => ['/projects', 'get'], 'preview' => ['/projects/conflict-preview', 'post'],
             'checkout' => ['/projects/{project_id}/checkout-preview', 'post'],
+            'links' => ['/projects/{project_id}/checkouts', 'get'],
+            'link' => ['/projects/{project_id}/checkouts', 'post'],
+            'designate' => ['/projects/{project_id}/designated-worktree', 'put'],
             'reference' => ['/references', 'post'], default => throw new \LogicException('Unknown operation')
         };
         (new ValidatorBuilder())->fromJson($json)->getResponseValidator()->validate(
@@ -978,6 +1170,16 @@ JSON);
             $this->container->set(CheckoutObserver::class, static fn(): CheckoutObserver => $observer);
         }
         $this->container->get('http.failure.logger')->setHandlers([$this->logs]);
+        if ($this->checkoutReplyLost) {
+            $this->container->get(EventDispatcher::class)->addHandler(
+                ClassName::underscore(CheckoutLinked::class),
+                function (): never {
+                    self::assertFalse($this->container->get(Connection::class)->isTransactionActive());
+                    self::assertSame(['checkout_linked', 'worktree_linked'], $this->history());
+                    throw new RuntimeException('secret-marker');
+                }
+            );
+        }
         $this->container->get(EventDispatcher::class)->addHandler(
             ClassName::underscore(ProjectRegistered::class),
             function (): void {

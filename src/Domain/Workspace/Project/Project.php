@@ -30,9 +30,10 @@ final readonly class Project
         public DateTimeImmutable $updatedAt,
         public int $metadataRevision,
         public int $sourceRevision,
-        public int $lifecycleRevision
+        public int $lifecycleRevision,
+        public int $checkoutRevision = 1
     ) {
-        if (min($metadataRevision, $sourceRevision, $lifecycleRevision) < 1) {
+        if (min($metadataRevision, $sourceRevision, $lifecycleRevision, $checkoutRevision) < 1) {
             throw new LogicException('Invalid persisted Project revisions.');
         }
     }
@@ -65,7 +66,8 @@ final readonly class Project
         DateTimeImmutable $updatedAt,
         int $metadataRevision,
         int $sourceRevision,
-        int $lifecycleRevision
+        int $lifecycleRevision,
+        int $checkoutRevision = 1
     ): self {
         return new self(
             $projectId,
@@ -78,7 +80,8 @@ final readonly class Project
             $updatedAt,
             $metadataRevision,
             $sourceRevision,
-            $lifecycleRevision
+            $lifecycleRevision,
+            $checkoutRevision
         );
     }
 }

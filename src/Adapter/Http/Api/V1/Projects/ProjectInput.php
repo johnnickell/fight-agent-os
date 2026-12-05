@@ -10,6 +10,7 @@ use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Psr\Http\Message\ServerRequestInterface;
@@ -58,6 +59,14 @@ final readonly class ProjectInput
     public static function host(string $id): HostId
     {
         return HostId::fromString(self::canonicalId($id));
+    }
+
+    /**
+     * Maps a canonical Worktree identifier
+     */
+    public static function worktree(string $id): WorktreeId
+    {
+        return WorktreeId::fromString(self::canonicalId($id));
     }
 
     /**
