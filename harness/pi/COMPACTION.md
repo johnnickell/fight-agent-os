@@ -40,17 +40,27 @@ After an exact resume or compaction, first follow the [continuation checks](WORK
 For a missing fact or changed ordinary source, `fight_resume_repair` takes one question and up to three
 exact files in the selected checkout. For each file, ask for at most 80 lines, or a literal search of that
 file (up to eight matches) when the exact line is unknown and native `grep` is available. Only regular files
-up to 64 KiB each are eligible. The pass accepts at most 12 KiB of returned source text and gives nested tools
-a shared ten-second deadline. Pi's native tool permissions still apply. Neither traversal nor an alternate
-reader is a fallback for denied access. Treat limited search results as leads, not proof of absence.
+up to 64 KiB each are eligible. The visible evidence result is limited to 12 KiB, including its metadata.
+The whole pass shares a ten-second deadline. When the event loop can run, the tool returns a hold at expiry
+without waiting for an outstanding native hook. It sends an abort signal, discards late evidence, and starts
+no further reads. Pi can still finish an already-dispatched hook; this is not a process kill or a hard real-time
+bound on synchronous storage calls or a blocked event loop. Pi's native tool permissions still apply. Neither
+traversal nor an alternate reader is a fallback for denial. Limited search results do not prove absence.
 
-An evidence result names the path and selection and includes the SHA-256 of the returned text, including any
-native range notice. This identifies the observed excerpt, not a digest of the entire file or a Git commit.
-Reconcile a changed excerpt against the assignment and its owning revision before using it. A material change
-in governing instructions or policy requires a linked continuation; the pass does not update the pinned context.
+An evidence result identifies the requested path, resolved path and range or search, with two fingerprints.
+`evidenceSha256` hashes the returned text, including any range notice. `sourceVersion` hashes the observed
+file metadata (`dev:ino:size:mtimeNs:ctimeNs`, in decimal). The pass checks every path and version again before
+returning anything. These checks are not an atomic snapshot or a Git commit identifier. Validate the evidence
+against the current source and its owner before use; retain the pause if its revision cannot be established.
+Material instruction or policy drift requires a linked continuation, not an update to pinned context.
 
-Pi records the spent allowance in the exact native session before reading. Native reload, tree navigation,
-compaction, denial or interruption do not reset it. A fork cannot reuse the original pass. After a spent
+Pi records the spent allowance in the original private session before reading. Fight checks that the native
+file size matches Pi's already-loaded JSON Lines entries and reads back just the new allowance record. It never
+reloads transcript text for repair. Noncanonical, unreadable, inconsistent or over-4-MiB native session files
+hold when persistence cannot be confirmed; the extension does not rewrite them. This check is for Pi's normal
+single-writer append format, not tamper detection, recovery of a replaced file, or crash-durable storage.
+Native reload, tree navigation, compaction, denial or interruption do not reset a confirmed allowance.
+A fork cannot reuse the original pass. After a spent
 pass, only explicit operator input `/fight-retry-repair <what changed>` in the native TUI opens another pass;
 a headless or independent child cannot do that. The owner must supply new grounds, not just repeat an old
 request. The entry stores only session identity, the allowance state and a hash of retry grounds, not a copy
