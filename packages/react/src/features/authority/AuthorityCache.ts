@@ -46,6 +46,7 @@ export class AuthorityCache {
   #barrier = false;
   #canLoad = true;
   #identity: string | null = null;
+  #identityEpoch = 0;
   // A reference to the sole verified projection, never dispatch authority.
   #presentation: AuthorityState | null = null;
   #foreground = true;
@@ -145,6 +146,13 @@ export class AuthorityCache {
     return () => !this.#disposed && !this.#barrier && this.#canLoad && context === this.#context;
   }
 
+  /** Retains result provenance through renewal, never authority to dispatch or show results */
+  capturePrincipalContinuity(): () => boolean {
+    const verified = this.getSnapshot().status === 'authenticated';
+    const epoch = this.#identityEpoch;
+    return () => verified && epoch === this.#identityEpoch;
+  }
+
   /**
    * Coalesces demand; failures require an explicit subsequent call, never a retry loop
    */
@@ -203,6 +211,7 @@ export class AuthorityCache {
       this.#barrier = true;
       this.#canLoad = false;
       this.#identity = null;
+      this.#identityEpoch++;
       const current = this.#retire();
       // Cleanup is an effect of explicit logout, not a transient authority snapshot.
       // Deliver even if retirement was superseded; cleanup callbacks may supersede it too.
@@ -235,6 +244,7 @@ export class AuthorityCache {
       this.#barrier = true;
       this.#canLoad = false;
       this.#identity = null;
+      this.#identityEpoch++;
       if (this.#retire()) this.#publish({ status: 'unknown' });
     }
     let completed = false;
@@ -270,6 +280,7 @@ export class AuthorityCache {
     if (this.#disposed) return;
     this.#disposed = true;
     this.#context++;
+    this.#identityEpoch++;
     this.#barrier = true;
     this.#retire();
     this.#publish({ status: 'terminal' });
@@ -290,6 +301,7 @@ export class AuthorityCache {
           return;
         }
         if (this.#identity !== null && this.#identity !== principal.userId) {
+          this.#identityEpoch++;
           const context = ++this.#context;
           const generation = this.#generation;
           this.#renewScope();
@@ -312,6 +324,7 @@ export class AuthorityCache {
         this.#canLoad = false;
         this.#context++;
         this.#identity = null;
+        this.#identityEpoch++;
         if (this.#retire()) this.#publish({ status: 'anonymous', reason: 'absent' });
         return;
       case 'terminal':

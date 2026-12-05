@@ -25,13 +25,48 @@ This is model guidance, not a deterministic operation gate or an OS sandbox.
 - On cancellation or failure, inspect the last saved compaction and original operation status. A failed attempt
   is not a new checkpoint. Correct the concrete provider/storage issue before an explicit retry; do not disable
   auto-compaction or blindly replay tools to escape failure. Unknown outcomes, unavailable evidence or current
-  authority hold dependent actions. TASK-00166 owns bounded selective repair, not automatic bulk re-ingestion.
+  authority hold dependent actions. Use selective source repair only for a named missing fact or changed
+  supporting source, not to recover authority or replay a tool.
 
 Compaction settings resolve global/project configuration and exact provider/model overrides. The native rule is
 `contextTokens > contextWindow - reserveTokens`; `keepRecentTokens` controls the retained-history cut. Native
 usage-backed context and character estimates can differ. Do not implement timing from the displayed estimate.
 TASK-00168 owns Fight's configurable timing tiers. No settings file, model limit or active installation is changed
 by this implementation.
+
+## Selective source repair
+
+After an exact resume or compaction, first follow the [continuation checks](WORKFLOW_RULE.md#compaction-and-verified-continuation).
+For a missing fact or changed ordinary source, `fight_resume_repair` takes one question and up to three
+exact files in the selected checkout. For each file, ask for at most 80 lines, or a literal search of that
+file (up to eight matches) when the exact line is unknown and native `grep` is available. Only regular files
+up to 64 KiB each are eligible. The visible evidence result is limited to 12 KiB, including its metadata.
+The whole pass shares a ten-second deadline. When the event loop can run, the tool returns a hold at expiry
+without waiting for an outstanding native hook. It sends an abort signal, discards late evidence, and starts
+no further reads. Pi can still finish an already-dispatched hook; this is not a process kill or a hard real-time
+bound on synchronous storage calls or a blocked event loop. Pi's native tool permissions still apply. Neither
+traversal nor an alternate reader is a fallback for denial. Limited search results do not prove absence.
+
+An evidence result identifies the requested path, resolved path and range or search, with two fingerprints.
+`evidenceSha256` hashes the returned text, including any range notice. `sourceVersion` hashes the observed
+file metadata (`dev:ino:size:mtimeNs:ctimeNs`, in decimal). The pass checks every path and version again before
+returning anything. These checks are not an atomic snapshot or a Git commit identifier. Validate the evidence
+against the current source and its owner before use; retain the pause if its revision cannot be established.
+Material instruction or policy drift requires a linked continuation, not an update to pinned context.
+
+Pi records the spent allowance in the original private session before reading. Fight checks that the native
+file size matches Pi's already-loaded JSON Lines entries and reads back just the new allowance record. It never
+reloads transcript text for repair. Noncanonical, unreadable, inconsistent or over-4-MiB native session files
+hold when persistence cannot be confirmed; the extension does not rewrite them. This check is for Pi's normal
+single-writer append format, not tamper detection, recovery of a replaced file, or crash-durable storage.
+Native reload, tree navigation, compaction, denial or interruption do not reset a confirmed allowance.
+A fork cannot reuse the original pass. After a spent
+pass, only explicit operator input `/fight-retry-repair <what changed>` in the native TUI opens another pass;
+a headless or independent child cannot do that. The owner must supply new grounds, not just repeat an old
+request. The entry stores only session identity, the allowance state and a hash of retry grounds, not a copy
+of the recovered facts. Results stay subject to normal private Pi session history. This does not make Pi JSONL
+a tamper-proof journal. Repair is not an operating-system sandbox or a guarantee of semantic recall. Current
+approvals, exact unanswered questions and uncertain effects still belong to their original owners.
 
 ## Qualification — TASK-00164, 2026-11-10
 

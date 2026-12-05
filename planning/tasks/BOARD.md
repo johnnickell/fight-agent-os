@@ -33,7 +33,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 72 | [TASK-00075](00075-TASK.md) | Deliver the guided Planning installation journey | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00166](00166-TASK.md) | Recover missing context through selective source reads | [TICKET-00040 — Preserve context through verified compaction and resume](../tickets/00040-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00168](00168-TASK.md) | Enforce staged compaction at safe session boundaries | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00273](00273-TASK.md) | Qualify supported atomic notice coordination | [TICKET-00066 — Durably notify the old mailbox of email-change request and completion](../tickets/00066-TICKET.md) | ready-for-agent | — | — |
@@ -43,7 +42,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00659](00659-TASK.md) | Make User role changes work like Role permission changes | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -619,6 +617,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00162](00162-TASK.md) | Screen individual files and require selective reads | [TICKET-00039 — Require relevance screening before loading file contents](../tickets/00039-TICKET.md) | done | — | [PR #93](https://github.com/johnnickell/fight-agent-os/pull/93) |
 | — | [TASK-00163](00163-TASK.md) | Screen file sets with bounded discovery and cached judgments | [TICKET-00039 — Require relevance screening before loading file contents](../tickets/00039-TICKET.md) | done | — | [PR #96](https://github.com/johnnickell/fight-agent-os/pull/96) |
 | — | [TASK-00164](00164-TASK.md) | Preserve required context through compaction and validated resume | [TICKET-00040 — Preserve context through verified compaction and resume](../tickets/00040-TICKET.md) | done | — | [PR #258](https://github.com/johnnickell/fight-agent-os/pull/258) |
+| — | [TASK-00166](00166-TASK.md) | Recover missing context through selective source reads | [TICKET-00040 — Preserve context through verified compaction and resume](../tickets/00040-TICKET.md) | done | — | [PR #394](https://github.com/johnnickell/fight-agent-os/pull/394) |
 | — | [TASK-00184](00184-TASK.md) | Configure protected Jev access and verify Pi readiness | [TICKET-00037 — Configure and qualify Jev access for the Harness](../tickets/00037-TICKET.md) | done | — | [PR #89](https://github.com/johnnickell/fight-agent-os/pull/89) |
 | — | [TASK-00199](00199-TASK.md) | Keep expected HTTP-failure logs out of PHPUnit console | — (standalone bug) | done | — | [PR #77](https://github.com/johnnickell/fight-agent-os/pull/77) |
 | — | [TASK-00226](00226-TASK.md) | Describe Fight Agent OS as software to build software | — (standalone chore) | done | — | [PR #84](https://github.com/johnnickell/fight-agent-os/pull/84) |
@@ -726,5 +725,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-agent-os/pull/359) |
 | — | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | — (standalone bug) | done | — | [PR #381](https://github.com/johnnickell/fight-agent-os/pull/381) |
 | — | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-agent-os/pull/383) |
+| — | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #392](https://github.com/johnnickell/fight-agent-os/pull/392) |
 | — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-agent-os/pull/393) |
 <!-- /planning:board -->

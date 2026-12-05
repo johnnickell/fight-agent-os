@@ -168,7 +168,7 @@
 | [TASK-00163](00163-TASK.md) | Screen file sets with bounded discovery and cached judgments | done | [TICKET-00039](../tickets/00039-TICKET.md) |
 | [TASK-00164](00164-TASK.md) | Preserve required context through compaction and validated resume | done | [TICKET-00040](../tickets/00040-TICKET.md) |
 | [TASK-00165](00165-TASK.md) | Select optional retained context with Jev | needs-info | [TICKET-00040](../tickets/00040-TICKET.md) |
-| [TASK-00166](00166-TASK.md) | Recover missing context through selective source reads | ready-for-agent | [TICKET-00040](../tickets/00040-TICKET.md) |
+| [TASK-00166](00166-TASK.md) | Recover missing context through selective source reads | done | [TICKET-00040](../tickets/00040-TICKET.md) |
 | [TASK-00167](00167-TASK.md) | Enforce checkpoint retention and recovery holds | needs-info | [TICKET-00040](../tickets/00040-TICKET.md) |
 | [TASK-00168](00168-TASK.md) | Enforce staged compaction at safe session boundaries | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00169](00169-TASK.md) | Evaluate compaction timing with Jev after each eligible turn | needs-info | [TICKET-00041](../tickets/00041-TICKET.md) |
@@ -661,6 +661,6 @@
 | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | done | — |
 | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | done | — |
 | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | done | — |
-| [TASK-00659](00659-TASK.md) | Make User role changes work like Role permission changes | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
+| [TASK-00659](00659-TASK.md) | Manage roles from the Users list | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
 <!-- /planning:records -->
