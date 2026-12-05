@@ -371,7 +371,7 @@ export default function UsersPage({
           )}
           {administration && canManageRoles(authority, user) && (
             <Button
-              className="account-action-icon"
+              className="account-action-icon users-manage-roles"
               aria-label={`Manage roles for ${user.email}`}
               title="Manage roles"
               disabled={roleBusy}
