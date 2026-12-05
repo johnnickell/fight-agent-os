@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { closeSync, fstatSync, openSync, readSync, statSync } from 'node:fs';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -8,6 +9,7 @@ const entryType = 'fight-resume-repair-v1';
 const maxFiles = 3;
 const maxFileBytes = 64 * 1024;
 const maxEvidenceBytes = 12 * 1024;
+const maxSessionBytes = 4 * 1024 * 1024;
 const timeoutMs = 10_000;
 const pathname = Type.String({ minLength: 1, maxLength: 512 });
 const parameters = Type.Object({
@@ -23,13 +25,16 @@ const digest = (text: string) => createHash('sha256').update(text, 'utf8').diges
 function repairHistory(ctx: ExtensionContext) {
   const manager = ctx.sessionManager;
   const session = manager.getSessionId();
-  const entries = manager.getEntries();
-  // Pi skips unparseable JSONL records. A broken parent link is not a fresh allowance.
+  const stored = sessionFileInfo(ctx);
+  if (!stored) return {};
   const seen = new Set<string>();
   let last: 'spent' | 'retry' | undefined;
   const grounds = new Set<string>();
-  for (const entry of entries) {
-    if (typeof entry.id !== 'string' || seen.has(entry.id) || (entry.parentId !== null && !seen.has(entry.parentId))) return { corrupt: true };
+  // Pi skips malformed lines. Account for every stored byte using only its already-loaded entries.
+  let bytes = lineBytes(manager.getHeader());
+  for (const entry of manager.getEntries()) {
+    bytes += lineBytes(entry);
+    if (bytes > maxSessionBytes || typeof entry.id !== 'string' || seen.has(entry.id) || (entry.parentId !== null && !seen.has(entry.parentId))) return { corrupt: true };
     seen.add(entry.id);
     if (entry.type !== 'custom' || entry.customType !== entryType) continue;
     const data = entry.data;
@@ -40,7 +45,19 @@ function repairHistory(ctx: ExtensionContext) {
     } else if (last === 'spent') return { corrupt: true };
     last = data.state;
   }
-  return { last, grounds };
+  if (bytes !== stored.size) return { corrupt: true };
+  return { last, grounds, stored };
+}
+
+const lineBytes = (entry: unknown) => Buffer.byteLength(JSON.stringify(entry)) + 1;
+
+function sessionFileInfo(ctx: ExtensionContext) {
+  try {
+    const path = ctx.sessionManager.getSessionFile();
+    if (!path || !ctx.sessionManager.getHeader()) return;
+    const info = statSync(path);
+    if (info.isFile() && info.size <= maxSessionBytes) return info;
+  } catch { /* Native persistence cannot be established. */ }
 }
 
 function requireWithin(root: string, path: string) {
@@ -77,9 +94,24 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
     if (!admission(ctx)) return 'workflow-unavailable';
     if (appendFailed) return 'repair-persistence-failed';
   };
-  const append = (ctx: ExtensionContext, state: 'spent' | 'retry', grounds?: string) => {
-    try { pi.appendEntry(entryType, { session: ctx.sessionManager.getSessionId(), state, ...(grounds ? { grounds } : {}) }); }
-    catch { appendFailed = true; throw new Error('repair-persistence-failed'); }
+  const append = (ctx: ExtensionContext, stored: NonNullable<ReturnType<typeof sessionFileInfo>>, state: 'spent' | 'retry', grounds?: string) => {
+    try {
+      pi.appendEntry(entryType, { session: ctx.sessionManager.getSessionId(), state, ...(grounds ? { grounds } : {}) });
+      const entry = ctx.sessionManager.getEntry(ctx.sessionManager.getLeafId() ?? '');
+      if (entry?.type === 'custom' && entry.customType === entryType && entry.data?.state === state) {
+        const expected = Buffer.from(`${JSON.stringify(entry)}\n`);
+        const fd = openSync(ctx.sessionManager.getSessionFile()!, 'r');
+        try {
+          const after = fstatSync(fd);
+          const tail = Buffer.alloc(expected.length);
+          if (after.dev === stored.dev && after.ino === stored.ino && after.size <= maxSessionBytes
+            && after.size === stored.size + expected.length
+            && readSync(fd, tail, 0, tail.length, stored.size) === tail.length && tail.equals(expected)) return true;
+        } finally { closeSync(fd); }
+      }
+    } catch { /* Keep the session held after any uncertain append. */ }
+    appendFailed = true;
+    return false;
   };
 
   pi.registerCommand('fight-retry-repair', {
@@ -90,12 +122,14 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
       if (unavailable) { ctx.ui.notify(`Resume repair held: ${unavailable}`, 'warning'); return; }
       const prior = repairHistory(ctx);
       const reason = args.trim();
-      if (prior.corrupt || prior.last !== 'spent' || !reason || reason.length > 400 || prior.grounds?.has(digest(reason))) {
+      if (!prior.stored || prior.last !== 'spent' || !reason || reason.length > 400 || prior.grounds?.has(digest(reason))) {
         ctx.ui.notify('No pass opened. A spent pass and new grounds from its owner are required; corrupt history cannot be retried.', 'warning');
         return;
       }
-      try { append(ctx, 'retry', digest(reason)); }
-      catch { ctx.ui.notify('Resume repair held: repair-persistence-failed', 'warning'); return; }
+      if (!append(ctx, prior.stored, 'retry', digest(reason))) {
+        ctx.ui.notify('Resume repair held: repair-persistence-failed', 'warning');
+        return;
+      }
       ctx.ui.notify('One pass available. Tell the agent what changed. No workflow authority changed.', 'info');
     },
   });
@@ -109,37 +143,40 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
         content: [{ type: 'text' as const, text: `Resume repair held: ${reason}. Keep dependent work paused.` }],
         details: { state: 'held', reason, filesAttempted },
       });
+      const deadline = performance.now() + timeoutMs;
       const unavailable = hold(ctx);
       if (unavailable) return held(unavailable);
       if (!continuation) return held('resume-or-compaction-required');
       if (!question.trim()) return held('required-fact-not-identified');
       const prior = repairHistory(ctx);
-      if (prior.corrupt) return held('repair-history-corrupt');
+      if (!prior.stored) return held(prior.corrupt ? 'repair-history-corrupt' : 'repair-persistence-unavailable');
       if (prior.last === 'spent') return held('repair-pass-spent');
       if (signal?.aborted) return held('repair-interrupted');
       if (typeof ctx.executeTool !== 'function') return held('native-nested-tools-unavailable');
       const selected = admission(ctx)!;
-      try { append(ctx, 'spent'); } catch { return held('repair-persistence-failed'); }
+      if (!append(ctx, prior.stored, 'spent')) return held('repair-persistence-failed');
 
-      const timeout = AbortSignal.timeout(timeoutMs);
-      const bounded = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      const timeout = new AbortController();
+      const timer = setTimeout(() => timeout.abort(), Math.max(0, Math.ceil(deadline - performance.now())));
+      const bounded = signal ? AbortSignal.any([signal, timeout.signal]) : timeout.signal;
+      const abortReason = () => timeout.signal.aborted || performance.now() >= deadline ? 'repair-time-limit' : 'repair-interrupted';
       const check = () => {
-        if (bounded.aborted) throw new Error(timeout.aborted ? 'repair-time-limit' : 'repair-interrupted');
+        if (bounded.aborted || performance.now() >= deadline) throw new Error(abortReason());
         if (admission(ctx) !== selected) throw new Error('workflow-changed');
       };
       let filesAttempted = 0;
       let bytes = 0;
-      const evidence = [];
-      const paths = new Set<string>();
-      try {
+      const repair = async () => {
+        const observed = new Map<string, Awaited<ReturnType<typeof locate>>>();
+        const evidence = [];
         check();
         const root = await realpath(selected);
         for (const source of sources) {
           check();
           const before = await locate(root, source.path);
           check();
-          if (paths.has(before.absolute)) return held('duplicate-source', filesAttempted);
-          paths.add(before.absolute);
+          if ([...observed.values()].some(item => item.absolute === before.absolute)) return held('duplicate-source', filesAttempted);
+          observed.set(source.path, before);
           const path = before.absolute;
           filesAttempted++;
           const result = 'literal' in source
@@ -157,18 +194,35 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
           const after = await locate(root, source.path);
           if (after.absolute !== before.absolute || after.identity !== before.identity) return held('source-changed-during-read', filesAttempted);
           check();
-          evidence.push({ ...source, path: relative(root, path), evidenceSha256: digest(block.text), text: block.text });
+          evidence.push({ ...source, resolvedPath: relative(root, path), sourceVersion: digest(before.identity),
+            evidenceSha256: digest(block.text), text: block.text });
         }
+        const currentRoot = await realpath(selected);
+        const stable = currentRoot === root && (await Promise.all([...observed].map(async ([path, before]) => {
+          const current = await locate(root, path);
+          return current.absolute === before.absolute && current.identity === before.identity;
+        }))).every(Boolean);
+        check();
+        if (!stable) return held('source-changed-during-pass', filesAttempted);
+        const text = JSON.stringify({ state: 'evidence-only', evidence,
+          next: 'Revalidate current scope, authority, exact pending questions, operation owners and evidence before dependent work.' });
+        if (Buffer.byteLength(text) > maxEvidenceBytes) return held('evidence-byte-limit', filesAttempted);
+        check();
+        return { content: [{ type: 'text' as const, text }], details: { state: 'evidence-only', filesAttempted, bytes } };
+      };
+      const onAbort = Promise.withResolvers<ReturnType<typeof held>>();
+      const stop = () => onAbort.resolve(held(abortReason(), filesAttempted));
+      bounded.addEventListener('abort', stop, { once: true });
+      try {
+        return await Promise.race([repair(), onAbort.promise]);
       } catch (error) {
         const code = error instanceof Error ? error.message : '';
         return held(['outside-checkout', 'not-a-regular-file', 'source-byte-limit', 'repair-time-limit', 'repair-interrupted', 'workflow-changed'].includes(code)
           ? code : 'source-inaccessible-or-missing', filesAttempted);
+      } finally {
+        clearTimeout(timer);
+        bounded.removeEventListener('abort', stop);
       }
-      return {
-        content: [{ type: 'text' as const, text: JSON.stringify({ state: 'evidence-only', evidence,
-          next: 'Revalidate current scope, authority, exact pending questions, operation owners and evidence before dependent work.' }) }],
-        details: { state: 'evidence-only', filesAttempted, bytes },
-      };
     },
   });
 }
