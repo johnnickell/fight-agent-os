@@ -1,4 +1,8 @@
-import { captureReset, discardResetFragment, takeReset } from '@fight/react/account';
+import {
+  captureReset,
+  discardResetFragment,
+  takeReset
+} from '@fight-systems/react-foundation/account';
 import { describe, expect, it, vi } from 'vitest';
 
 const path = '/reset-password/complete';

@@ -3,7 +3,7 @@ import {
   browserSessionPlatform,
   decodeSessionMessage,
   sessionChannelName
-} from '@fight/react/account';
+} from '@fight-systems/react-foundation/account';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(() => vi.unstubAllGlobals());

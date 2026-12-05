@@ -1,4 +1,8 @@
-import { captureActivation, discardActivationFragment, takeActivation } from '@fight/react/account';
+import {
+  captureActivation,
+  discardActivationFragment,
+  takeActivation
+} from '@fight-systems/react-foundation/account';
 import { describe, expect, it, vi } from 'vitest';
 
 const credential = 'a'.repeat(64);

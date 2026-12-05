@@ -9,9 +9,9 @@ import {
   useSyncExternalStore
 } from 'react';
 
-import { evaluateAccess } from '@fight/react/account';
-import { useAuthority, useAuthorityPresentation } from '@fight/react/account';
-import { LoginPage, refreshDeadlineMessage } from '@fight/react/account';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
+import { useAuthority, useAuthorityPresentation } from '@fight-systems/react-foundation/account';
+import { LoginPage, refreshDeadlineMessage } from '@fight-systems/react-foundation/account';
 import {
   AuthorityStatus,
   BrandProvider,
@@ -20,7 +20,7 @@ import {
   LoadingPage,
   ShellLayout,
   useBrand
-} from '@fight/react/controls';
+} from '@fight-systems/react-foundation/controls';
 
 import { agentOsBrand } from '@/agentOsBrand';
 import { useApplicationSession } from '@/features/auth/useApplicationSession';
@@ -32,35 +32,51 @@ import { DestinationHeadingFocus } from '@/routes/useApplicationNavigation';
 import type { ApplicationSession } from '@/features/auth/useApplicationSession';
 import type { ApplicationNavigation } from '@/routes/useApplicationNavigation';
 import type { RuntimeConfiguration } from '@/runtimeConfiguration';
-import type { AdministrationNotice, CatalogRole } from '@fight/react/account';
-import type { ThemePreferenceStore } from '@fight/react/controls';
+import type { AdministrationNotice, CatalogRole } from '@fight-systems/react-foundation/account';
+import type { ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
 
 const LandingPage = lazy(() => import('@/pages/LandingPage'));
 const DashboardPage = lazy(() => import('@/pages/DashboardPage'));
 const SwaggerPage = lazy(() => import('@/pages/SwaggerPage'));
 const PasswordChangePage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.PasswordChangePage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.PasswordChangePage
+  }))
 );
 const OwnedSessionsPage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.OwnedSessionsPage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.OwnedSessionsPage
+  }))
 );
 const UsersPage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.UsersPage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.UsersPage
+  }))
 );
 const RolesPage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.RolesPage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.RolesPage
+  }))
 );
 const PermissionsPage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.PermissionsPage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.PermissionsPage
+  }))
 );
 const InvitationPage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.InvitationPage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.InvitationPage
+  }))
 );
 const InviteUserPage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.InviteUserPage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.InviteUserPage
+  }))
 );
 const InviteSuperAdminPage = lazy(() =>
-  import('@fight/react/account').then((module) => ({ default: module.InviteSuperAdminPage }))
+  import('@fight-systems/react-foundation/account').then((module) => ({
+    default: module.InviteSuperAdminPage
+  }))
 );
 
 export function ApplicationJourney({

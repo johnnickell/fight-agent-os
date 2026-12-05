@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { AuthorityCache } from '@fight/react/account';
-import { Button } from '@fight/react/controls';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { Button } from '@fight-systems/react-foundation/controls';
 import { ApiClient } from '@fixtures/transport';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 

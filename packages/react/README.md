@@ -1,19 +1,21 @@
-# @fight/react
+# @fight-systems/react-foundation
 
-`@fight/react` is an ES module library for React and React DOM 19. It uses Bootstrap 5 and React-Bootstrap. Install both React peers in the host; the library does not bundle them. The first candidate is `0.1.0`; this name and version have not been published.
+Shared controls, branding, and human-account screens for Fight applications. The ES module package uses React and React DOM 19, Bootstrap 5, React-Bootstrap, and strict TypeScript. The host supplies one copy of each React peer. Do not bring in Tailwind or a second styling system.
+
+The first candidate is `0.1.0`. Once that exact version is available on the public npm registry, install it with `npm install --save-exact @fight-systems/react-foundation@0.1.0`. For an approved pre-publication archive, pass the reviewed `.tgz` path to npm instead. Commit the host manifest and lockfile together. Installing the library does not install account endpoints or provision users.
 
 ## Use the public entry points
 
-- `@fight/react/controls`: controls, public and error layouts, theme preference, and branding.
-- `@fight/react/account`: account screens, account links, and the session and current-principal owner.
-- `@fight/react/styles.css`: compiled Bootstrap and shared defaults. Import it once, then import the host's override stylesheet. Consumers do not need Sass.
+- `@fight-systems/react-foundation/controls`: controls, public and error layouts, theme preference, and branding.
+- `@fight-systems/react-foundation/account`: account screens, account links, and the session and current-principal owner.
+- `@fight-systems/react-foundation/styles.css`: compiled Bootstrap and shared defaults. Import it once, then import the host's override stylesheet. Consumers do not need Sass.
 
 Use a browser bundler that supports ESM, React JSX, and CSS imports. The library does not require the Agent OS router or Storybook. Render public screens outside the authenticated tree where a credential link must remain inert until the user submits it. For routes with a continuing session, call `useAccountSession` once at the host boundary and pass the resulting services into the screens. Use `LoginJourney` only when that standalone screen is the session owner; otherwise compose `LoginPage` with the existing owner.
 
 ```tsx
-import { createAccountSession, LoginPage, useAccountSession } from '@fight/react/account';
-import { BrandProvider, ShellLayout } from '@fight/react/controls';
-import '@fight/react/styles.css';
+import { createAccountSession, LoginPage, useAccountSession } from '@fight-systems/react-foundation/account';
+import { BrandProvider, ShellLayout } from '@fight-systems/react-foundation/controls';
+import '@fight-systems/react-foundation/styles.css';
 import './brand.css';
 
 function SignIn() {
@@ -38,6 +40,31 @@ The hook creates the session after mount and returns `null` before setup and aft
 An intent owner can clear a host's pending destination at session retirement. Supply `AccountLinksProvider` to map semantic destinations such as `signIn`, `account`, and `invitation` to trusted same-origin paths and applicable display requirements. A destination can be omitted. The host still owns routing, outlet admission, and navigation. The credential readers follow the existing `/activate` and `/reset-password/complete` link and fragment contract.
 
 The server still authorizes requests and supplies the current principal. The library expects the Fight browser HTTP v1 transport at same-origin `/api/v1`, including public validation schemas, CSRF proofs, cookie-backed continuity and protected JSON. It neither installs endpoints nor grants any role or permission. The session factory uses the qualified browser transport, not a consumer-provided URL, headers, or fetch override. It owns memory-only credentials, a single authority cache, and terminal retirement. Do not persist credentials or the principal projection.
+
+## Backend and local setup
+
+Use the same-origin Fight browser HTTP API v1 at `/api/v1` and boot schema version `2` (not an npm or Composer version). Both TASK-00598 reference hosts used Fight Access Control `v0.11.0` and Fight Common `v1.5.1` in this integration; these are the backend baseline for `0.1.0`, not a supported range of untested releases. The reference frontend used React/React DOM `19.3.0`, TypeScript `6.0.3`, and esbuild `0.28.2`. The package declares React peers `^19.0.0`; other tool or backend versions need their own compatibility check.
+
+1. Use your host's tooling to install its locked dependencies, create independent ignored secrets and session keys, and migrate a disposable local database. Use HTTPS and matching origin/cookie settings before using credentials. Never copy secrets or production data from another installation.
+2. Use the host's trusted first-admin bootstrap once. Complete activation with a synthetic local mailbox and the host's captured-mail worker or transport. Verify readiness before sign-in. Captured mail does not establish real inbox delivery or production readiness.
+3. Implement public form schemas and CSRF bootstrap, Origin/CSRF admission for browser mutations, scoped secure HTTP-only session cookies, and the protected JSON responses the account library consumes. Verify current session and exact permission server-side before dispatch; use a safe `/me` projection. Hidden links, client permissions, and cookies on their own never grant access. Return safe errors, keep required server audit, and re-read state after an uncertain mutation instead of automatically replaying it.
+
+Agent OS owns its OpenAPI description in its HTTP Actions and Responders; its source-backed generator is `./bin/openapi export`. Symfony owns its routes and account wire description through `scripts/account-openapi.php` in the [TASK-00598 reference integration](https://github.com/johnnickell/project-symfony/pull/40). Follow the host's setup and keep generated specs private. Public form-validation metadata is not OpenAPI publication. No private specification or credentials ship here.
+
+### Human-account capability matrix
+
+This summarizes the two reference integrations qualified under TASK-00598, not certification of every host or a claim that the earlier tested archive is identical to this one. Host-specific exposure and permissions still apply.
+
+| Area | Reference integration | Critical boundary |
+| --- | --- | --- |
+| Sign-in, activation, password reset and change | Shared sign-in and forms with local captured activation/reset links | Acknowledgment does not prove delivery; keep one-time credentials out of logs and storage; retire sessions on reset/change |
+| Current principal and sessions | Cookie-backed refresh and logout, own-session reads/revocation, separately authorized other-user session reads/revocation | Recheck current authority; keep self-service and administration separate; require an audited reason where contracted |
+| Invitations and recovery | Ordinary and confirmed elevated issuance; read, retry, resend or correct allowed delivery work | Elevated issuance needs separate admission; recover the retained record, never blindly reissue an account |
+| Users and role membership | Paged safe reads, lifecycle actions, role assignment/removal | Managed role and self/last-admin rules remain on the server; the qualified Symfony host does not expose user delete |
+| Roles and permissions | Paged catalogs, custom Role maintenance, eligible Permission grants/revocations, read-only Permission catalog | Separate read/write admission; no managed-role editor or Permission-definition writes |
+| Host integration | Branded public and authenticated layouts, host navigation and business pages, restorable tables | The host owns routes, backend policy, and application data; no Access Control search |
+
+Symfony's account endpoints were qualified in local `dev` mode. This handoff does not cover self-registration, MFA, email-address change, Agent provisioning or HMAC secrets, real mail, production, or the unqualified Slim, Laravel, Yii, and CodeIgniter skeletons. Agent OS is a separate Slim-based application.
 
 ## Role and permission catalogs
 
@@ -72,7 +99,7 @@ Set `data-bs-theme="light"` or `"dark"` on the document or host scope. As normal
 }
 ```
 
-`--ui-background`, `--ui-surface`, `--ui-rail`, `--ui-raised`, `--ui-text`, `--ui-muted`, `--ui-border`, `--ui-action`, `--ui-action-hover`, `--ui-on-action`, `--ui-focus`, and the semantic status colors are defined in [the default tokens](styles/base/_tokens.scss). Update Bootstrap RGB companions for the corresponding semantic color when using Bootstrap utilities. Verify contrast, visible focus, layout, and reduced motion after overriding tokens. Do not inject runtime CSS or arbitrary HTML.
+`--ui-background`, `--ui-surface`, `--ui-rail`, `--ui-raised`, `--ui-text`, `--ui-muted`, `--ui-border`, `--ui-action`, `--ui-action-hover`, `--ui-on-action`, `--ui-focus`, and the semantic status colors are defined in `packages/react/styles/base/_tokens.scss` in the source repository. Update Bootstrap RGB companions for the corresponding semantic color when using Bootstrap utilities. Verify contrast, visible focus, layout, and reduced motion after overriding tokens. Do not inject runtime CSS or arbitrary HTML.
 
 ## Stateful tables
 
@@ -80,14 +107,14 @@ Set `data-bs-theme="light"` or `"dark"` on the document or host scope. As normal
 
 For browser-only hosts, `useTableLocation(policy)` handles canonical URLs and Back/Forward. Link a custom router to the same contract with `readTableQuery(location.search, policy)`, `writeTableQuery`, and an explicit restoration revision. Pass the raw search string to the reader so it can distinguish malformed UTF-8 from valid Unicode. Only table-owned fields spend the decoding budget; unrelated host parameters remain in the address. Access Control reads support `ID` and `Created` ordering and no search or filters. The defaults are `page=1&per_page=25&sort=Created&order=asc`. Both Users and the Role/Permission catalog read services use server-side ordering and counts, not sorting of the displayed page.
 
-For example, a library catalog can enable search for its own `readBooks` query. It filters and orders the authorized matching set before returning a page and its matching total. `readBooks` in this example belongs to the host, not `@fight/react`:
+For example, a library catalog can enable search for its own `readBooks` query. It filters and orders the authorized matching set before returning a page and its matching total. `readBooks` in this example belongs to the host, not the library:
 
 ```tsx
 import { useEffect, useState } from 'react';
 import {
   DataTable, TablePagination, TablePageSize, TablePageSummary, TableSearch, useTableLocation
-} from '@fight/react/controls';
-import type { TableData, TablePolicy, TableQuery } from '@fight/react/controls';
+} from '@fight-systems/react-foundation/controls';
+import type { TableData, TablePolicy, TableQuery } from '@fight-systems/react-foundation/controls';
 
 type Filters = Record<string, never>;
 type Query = TableQuery<'Title', Filters>;
@@ -128,6 +155,6 @@ function Books({ readBooks }: {
 
 The example assumes one authorized context; a protected host must also fence by principal/authority identity and drop old rows on retirement. Use `location.notice` to explain invalid URL options and `restoreQuery` to replace an out-of-range page after a count change. Search commits on submission and replaces history. Filters are page-owned, typed, allowlisted scalar values or lists of scalars; use `decodeFilters` and supply a typed `filterControls` component to build a filter control. The URL uses unpadded base64url JSON for filters. It is readable, not encrypted: keep credentials and other private input out of search, filters, callbacks, and history.
 
-## Build and qualify a candidate
+## Upgrade deliberately
 
-From the repository root, use `./bin/client setup` for the locked dependency installation, then `./bin/client package-build` to compile JavaScript, declarations, and CSS. `./bin/client pack-check` packs the result with npm and compiles a clean consumer against the extracted artifact, not the Agent OS dependency link. The package inventory and integrity are recorded in `.runs/build/reports/client/fight-react-pack.json`. Neither command publishes. The ordinary `./bin/build` gate runs these checks with the normal frontend build.
+Check the bundled `CHANGELOG.md`, supported API/backend baseline, and any migration notes before installing a new exact version. Keep imports on public entry points. Commit the updated lockfile and run the host's affected type/build and browser/API checks. Validate changes to sessions, authority, and table behavior on a real host when those contracts change. No automated upgrade or fleet-wide gate is required.

@@ -1,7 +1,15 @@
-import { captureActivation, discardActivationFragment, takeActivation } from '@fight/react/account';
-import { clearLoginLocation } from '@fight/react/account';
-import { captureReset, discardResetFragment, takeReset } from '@fight/react/account';
-import { browserThemeEnvironment, prepaintTheme } from '@fight/react/controls';
+import {
+  captureActivation,
+  discardActivationFragment,
+  takeActivation
+} from '@fight-systems/react-foundation/account';
+import { clearLoginLocation } from '@fight-systems/react-foundation/account';
+import {
+  captureReset,
+  discardResetFragment,
+  takeReset
+} from '@fight-systems/react-foundation/account';
+import { browserThemeEnvironment, prepaintTheme } from '@fight-systems/react-foundation/controls';
 
 if (!captureReset(window, window.location, window.history))
   window.location.replace('/reset-password/complete');

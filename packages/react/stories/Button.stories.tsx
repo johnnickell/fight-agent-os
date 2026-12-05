@@ -1,4 +1,4 @@
-import { Button } from '@fight/react/controls';
+import { Button } from '@fight-systems/react-foundation/controls';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';

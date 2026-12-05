@@ -1,19 +1,19 @@
-import { CsrfProofService } from '@fight/react/account';
-import { LoginService } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { SessionCoordinator } from '@fight/react/account';
-import { SessionService } from '@fight/react/account';
-import { AuthorityCache } from '@fight/react/account';
-import { CurrentPrincipalService } from '@fight/react/account';
-import { evaluateAccess } from '@fight/react/account';
+import { CsrfProofService } from '@fight-systems/react-foundation/account';
+import { LoginService } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { SessionCoordinator } from '@fight-systems/react-foundation/account';
+import { SessionService } from '@fight-systems/react-foundation/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { CurrentPrincipalService } from '@fight-systems/react-foundation/account';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { loginSuccess } from '@fixtures/loginFixtures';
 import { ApiClient } from '@fixtures/transport';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApiTransport } from '@fight/react/account';
-import type { SessionChannel } from '@fight/react/account';
+import type { ApiTransport } from '@fight-systems/react-foundation/account';
+import type { SessionChannel } from '@fight-systems/react-foundation/account';
 
 const view = {
   user_id: crypto.randomUUID(),

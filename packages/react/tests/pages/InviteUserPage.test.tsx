@@ -1,12 +1,12 @@
-import { AccountLinksProvider, InviteUserPage } from '@fight/react/account';
+import { AccountLinksProvider, InviteUserPage } from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { authenticatedCache, principal } from '@fixtures/authorityFixtures';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AuthorityCache, ResolveAccountLink } from '@fight/react/account';
-import type { InvitationIssuanceOutcome as OrdinaryInvitationOutcome } from '@fight/react/account';
+import type { AuthorityCache, ResolveAccountLink } from '@fight-systems/react-foundation/account';
+import type { InvitationIssuanceOutcome as OrdinaryInvitationOutcome } from '@fight-systems/react-foundation/account';
 
 const caches: AuthorityCache[] = [];
 afterEach(() => {

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { ActivationPage } from '@fight/react/account';
+import { ActivationPage } from '@fight-systems/react-foundation/account';
 import {
   activationDependencies,
   jsonResponse,

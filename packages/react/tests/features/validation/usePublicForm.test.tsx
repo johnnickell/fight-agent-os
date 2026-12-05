@@ -1,8 +1,8 @@
-import { apiFailure, type ApiResult } from '@fight/react/account';
-import { decodeResponse } from '@fight/react/account';
-import { decodePublicSchema } from '@fight/react/account';
-import { usePublicForm } from '@fight/react/account';
-import { TextField } from '@fight/react/controls';
+import { apiFailure, type ApiResult } from '@fight-systems/react-foundation/account';
+import { decodeResponse } from '@fight-systems/react-foundation/account';
+import { decodePublicSchema } from '@fight-systems/react-foundation/account';
+import { usePublicForm } from '@fight-systems/react-foundation/account';
+import { TextField } from '@fight-systems/react-foundation/controls';
 import { deferred } from '@fixtures/apiFixtures';
 import { fixture } from '@fixtures/features/validation/fixtures';
 import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';

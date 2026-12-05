@@ -21,10 +21,10 @@ export default defineConfig({
       '@fixtures/transport': fileURLToPath(
         new URL('../packages/react/src/api/ApiClient.ts', import.meta.url)
       ),
-      '@fight/react/account': fileURLToPath(
+      '@fight-systems/react-foundation/account': fileURLToPath(
         new URL('../packages/react/src/account.ts', import.meta.url)
       ),
-      '@fight/react/controls': fileURLToPath(
+      '@fight-systems/react-foundation/controls': fileURLToPath(
         new URL('../packages/react/src/controls.ts', import.meta.url)
       )
     }
@@ -32,7 +32,10 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
-    include: ['tests/**/*.test.{ts,tsx}', 'node_modules/@fight/react/tests/**/*.test.{ts,tsx}'],
+    include: [
+      'tests/**/*.test.{ts,tsx}',
+      'node_modules/@fight-systems/react-foundation/tests/**/*.test.{ts,tsx}'
+    ],
     exclude: [],
     restoreMocks: true,
     coverage: {

@@ -1,4 +1,9 @@
-import { BrandProvider, defineBrand, PageHeading, ShellLayout } from '@fight/react/controls';
+import {
+  BrandProvider,
+  defineBrand,
+  PageHeading,
+  ShellLayout
+} from '@fight-systems/react-foundation/controls';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

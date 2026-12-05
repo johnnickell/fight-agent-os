@@ -1,14 +1,14 @@
-import { MemoryAccessToken } from '@fight/react/account';
-import { PasswordChangeService } from '@fight/react/account';
-import { AuthorityCache } from '@fight/react/account';
-import { PublicSchemaService } from '@fight/react/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { PasswordChangeService } from '@fight-systems/react-foundation/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { PublicSchemaService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 import { activationSchemaSource, jsonResponse } from './activationFixtures';
 import { principal } from './authorityFixtures';
 
-import type { ApiTransport } from '@fight/react/account';
-import type { PrincipalLoader } from '@fight/react/account';
+import type { ApiTransport } from '@fight-systems/react-foundation/account';
+import type { PrincipalLoader } from '@fight-systems/react-foundation/account';
 
 export const passwordChangeSchema = {
   ...activationSchemaSource,

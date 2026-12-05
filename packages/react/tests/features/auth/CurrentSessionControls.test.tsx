@@ -1,9 +1,9 @@
 import { StrictMode } from 'react';
 
-import { CsrfProofService } from '@fight/react/account';
-import { CurrentSessionControls } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { SessionService } from '@fight/react/account';
+import { CsrfProofService } from '@fight-systems/react-foundation/account';
+import { CurrentSessionControls } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { SessionService } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { ApiClient } from '@fixtures/transport';

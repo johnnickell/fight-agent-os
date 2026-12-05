@@ -1,14 +1,14 @@
-import { apiFailure, AuthorityCache } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { decodeSessionMessage } from '@fight/react/account';
-import { SessionCoordinator } from '@fight/react/account';
+import { apiFailure, AuthorityCache } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { decodeSessionMessage } from '@fight-systems/react-foundation/account';
+import { SessionCoordinator } from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApiResult } from '@fight/react/account';
-import type { SessionChannel } from '@fight/react/account';
-import type { SessionLocks } from '@fight/react/account';
+import type { ApiResult } from '@fight-systems/react-foundation/account';
+import type { SessionChannel } from '@fight-systems/react-foundation/account';
+import type { SessionLocks } from '@fight-systems/react-foundation/account';
 
 let sequence = 0;
 const id = () => (++sequence).toString(16).padStart(32, '0');

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { ResetRequestPage } from '@fight/react/account';
+import { ResetRequestPage } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { resetAccepted, resetDependencies } from '@fixtures/resetRequestFixtures';
 import { expect, userEvent, waitFor, within } from 'storybook/test';

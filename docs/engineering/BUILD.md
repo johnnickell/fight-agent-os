@@ -72,7 +72,7 @@ and no receipt was claimed. A selected failure exits nonzero; a Frontend failure
 owning command logs and the runner lock live in `.runs/build/local-verification/` in that checkout. Inputs
 include relevant files and permissions, locked and installed dependencies, generated inputs, and the prepared
 tool image or live service identity. Planning also checks whether local Markdown link endpoints still exist.
-Frontend test and story inputs belong to client checks, not to smoke, even through the local `@fight/react`
+Frontend test and story inputs belong to client checks, not to smoke, even through the local `@fight-systems/react-foundation`
 install link. Reuse verifies the
 successful receipt, its log and required reports and outputs, including the checked bundle and compiled React
 package. A fresh attempt invalidates old success before running and publishes only after success and stable inputs.

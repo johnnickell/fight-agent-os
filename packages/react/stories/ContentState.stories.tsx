@@ -1,4 +1,4 @@
-import { ContentState } from '@fight/react/controls';
+import { ContentState } from '@fight-systems/react-foundation/controls';
 import { expect, fn, userEvent, within } from 'storybook/test';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';

@@ -41,7 +41,7 @@ independent acceptance.
 - `src/Domain/`: business state, invariants, value objects, and capability interfaces as introduced
 - `src/Application/`: command/query handlers and application coordination as introduced
 - `src/Adapter/`: HTTP Actions/Responders, persistence, external services, and runtime integrations
-- `packages/react/`: independently versioned [`@fight/react`](packages/react/README.md) owns shared controls,
+- `packages/react/`: independently versioned [`@fight-systems/react-foundation`](packages/react/README.md) owns shared controls,
   account screens, branding, styles, and the sole volatile session/current-principal graph. The library uses
   the same-origin `/api/v1` contract; it never grants server authority. See the [ownership map](docs/engineering/shared-react/README.md).
 - `client/`: the package consumer, retaining Agent OS routes, branding configuration, navigation, Dashboard,

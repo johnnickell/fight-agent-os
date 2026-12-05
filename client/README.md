@@ -16,9 +16,9 @@ MCP is not implemented. There are no legacy redirects or aliases, including `/da
 ## Shared React package
 
 Agent OS gets the existing human account screens, shared controls, styles, and sole session/principal owner from
-[`@fight/react`](../packages/react/README.md). This application retains route and outlet admission, navigation,
+[`@fight-systems/react-foundation`](../packages/react/README.md). This application retains route and outlet admission, navigation,
 Dashboard and Swagger. The backend still authorizes every protected operation. Shared behavior tests and stories
-live with the package; host route and real backend checks stay here.
+live with the package; host route and real backend checks stay here. Maintainers use the [release procedure](../docs/engineering/shared-react/RELEASE.md) for exact-archive qualification and authorized publishing.
 
 ## Toolchain and commands
 
@@ -199,7 +199,7 @@ still needs its own interaction qualification, especially overlay focus and tran
 
 ### Styles and customization boundary
 
-Production and Storybook import `@fight/react/styles.css` before the host's `styles/app.scss`. The package
+Production and Storybook import `@fight-systems/react-foundation/styles.css` before the host's `styles/app.scss`. The package
 compiles Bootstrap 5.3.8, semantic tokens, layout and component defaults, then focus and reduced-motion rules.
 Its `settings/_bootstrap.scss` is the only legacy Sass import. Host styles add the local fonts and product
 screens; no consumer Sass recompilation or Bootstrap JavaScript plugin is required.

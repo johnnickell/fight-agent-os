@@ -1,8 +1,8 @@
-import { apiFailure, type ApiResult } from '@fight/react/account';
-import { hasExactKeys } from '@fight/react/account';
-import { CatalogService, decodeCatalogRole } from '@fight/react/account';
-import { decodePrincipalResponse } from '@fight/react/account';
-import { evaluateAccess } from '@fight/react/account';
+import { apiFailure, type ApiResult } from '@fight-systems/react-foundation/account';
+import { hasExactKeys } from '@fight-systems/react-foundation/account';
+import { CatalogService, decodeCatalogRole } from '@fight-systems/react-foundation/account';
+import { decodePrincipalResponse } from '@fight-systems/react-foundation/account';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
 
 import {
   decodeSwaggerDocument,
@@ -12,8 +12,8 @@ import {
 import type { SwaggerDocument } from '@/features/swagger/SwaggerDocument';
 import type { SwaggerRequest, SwaggerResponse } from '@/features/swagger/SwaggerSystem';
 import type { safeDiagnostics } from '@/SafeDiagnostics';
-import type { ApiClient } from '@fight/react/account';
-import type { AuthorityCache, AuthorityScope } from '@fight/react/account';
+import type { ApiClient } from '@fight-systems/react-foundation/account';
+import type { AuthorityCache, AuthorityScope } from '@fight-systems/react-foundation/account';
 
 const documentPath = '/documentation/openapi';
 const requirements = [{ kind: 'permissions', all: ['READ_SWAGGER'] }] as const;

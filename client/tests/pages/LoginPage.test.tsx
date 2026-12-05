@@ -1,4 +1,4 @@
-import { LoginPage, SessionCoordinator } from '@fight/react/account';
+import { LoginPage, SessionCoordinator } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { authenticatedCache, reportRoute } from '@fixtures/authorityFixtures';

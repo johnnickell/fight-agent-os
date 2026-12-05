@@ -1,4 +1,4 @@
-import { LoginJourney } from '@fight/react/account';
+import { LoginJourney } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { loginSchemaSource, loginSuccess } from '@fixtures/loginFixtures';
 import { act, fireEvent, render, screen } from '@testing-library/react';

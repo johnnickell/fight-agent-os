@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { InviteSuperAdminPage } from '@fight/react/account';
+import { InviteSuperAdminPage } from '@fight-systems/react-foundation/account';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { ApplicationFrame } from '@/layouts/ApplicationFrame';

@@ -5,7 +5,7 @@ import { supportsSwaggerOperation } from '@/features/swagger/SwaggerDocument';
 import type { SwaggerDocument } from '@/features/swagger/SwaggerDocument';
 import type { SwaggerService } from '@/features/swagger/SwaggerService';
 import type { SwaggerRequest, SwaggerSystem } from '@/features/swagger/SwaggerSystem';
-import type { AuthorityScope } from '@fight/react/account';
+import type { AuthorityScope } from '@fight-systems/react-foundation/account';
 
 type Action = (...arguments_: unknown[]) => unknown;
 

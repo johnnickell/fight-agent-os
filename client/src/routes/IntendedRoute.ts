@@ -1,7 +1,7 @@
-import { evaluateAccess } from '@fight/react/account';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
 
 import type { RegisteredRoute } from '@/routes/GuardedRoute';
-import type { AuthorityCache } from '@fight/react/account';
+import type { AuthorityCache } from '@fight-systems/react-foundation/account';
 
 /**
  * Retains at most one classified navigation target in memory, never form or history state

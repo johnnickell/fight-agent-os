@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 
-import { decodePublicSchema } from '@fight/react/account';
-import { usePublicForm } from '@fight/react/account';
-import { Button } from '@fight/react/controls';
-import { TextField } from '@fight/react/controls';
-import { Notice } from '@fight/react/controls';
+import { decodePublicSchema } from '@fight-systems/react-foundation/account';
+import { usePublicForm } from '@fight-systems/react-foundation/account';
+import { Button } from '@fight-systems/react-foundation/controls';
+import { TextField } from '@fight-systems/react-foundation/controls';
+import { Notice } from '@fight-systems/react-foundation/controls';
 import { expect, userEvent, within } from 'storybook/test';
 
-import type { ApiResult } from '@fight/react/account';
+import type { ApiResult } from '@fight-systems/react-foundation/account';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 const meta = {

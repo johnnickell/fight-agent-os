@@ -1,4 +1,4 @@
-import { ActivationPage, apiFailure } from '@fight/react/account';
+import { ActivationPage, apiFailure } from '@fight-systems/react-foundation/account';
 import {
   activationDependencies,
   activationSchemaSource,

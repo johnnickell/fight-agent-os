@@ -1,4 +1,4 @@
-import { AuthorityCache } from '@fight/react/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';

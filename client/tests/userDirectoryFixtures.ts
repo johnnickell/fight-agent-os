@@ -1,5 +1,5 @@
-import { AuthorityCache } from '@fight/react/account';
-import { UserDirectoryService } from '@fight/react/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { UserDirectoryService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 export function directoryUser(overrides: Record<string, unknown> = {}) {

@@ -1,4 +1,4 @@
-import { ActivationCredential } from '@fight/react/account';
+import { ActivationCredential } from '@fight-systems/react-foundation/account';
 import { activationSchemaSource, jsonResponse } from '@fixtures/activationFixtures';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';

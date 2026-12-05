@@ -3,7 +3,7 @@
   "compilerOptions": { "types": ["node"], "skipLibCheck": true },
   "include": [
     "stories",
-    "node_modules/@fight/react/stories",
+    "node_modules/@fight-systems/react-foundation/stories",
     ".storybook/**/*.ts",
     ".storybook/**/*.tsx",
     "vitest.storybook.config.ts",

@@ -6,7 +6,7 @@ import { ApplicationView } from '@/routes/ApplicationJourney';
 import { authenticatedCache, principal } from '../authorityFixtures';
 
 import type { ApplicationSession } from '@/features/auth/useApplicationSession';
-import type { UsersPage } from '@fight/react/account';
+import type { UsersPage } from '@fight-systems/react-foundation/account';
 import type { ComponentProps, ReactNode } from 'react';
 
 vi.mock('@/layouts/ApplicationFrame', () => ({
@@ -14,7 +14,7 @@ vi.mock('@/layouts/ApplicationFrame', () => ({
 }));
 const pending = vi.hoisted(() => ({ settle: undefined as (() => void) | undefined }));
 
-vi.mock(import('@fight/react/account'), async (original) => ({
+vi.mock(import('@fight-systems/react-foundation/account'), async (original) => ({
   ...(await original()),
   UsersPage: ({ detailHref, backHref, onOutcome, notice }: ComponentProps<typeof UsersPage>) => (
     <>

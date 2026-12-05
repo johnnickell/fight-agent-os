@@ -1,4 +1,4 @@
-import { AuthorityCache, UserAdministrationService } from '@fight/react/account';
+import { AuthorityCache, UserAdministrationService } from '@fight-systems/react-foundation/account';
 import {
   directoryDependencies,
   directoryPage,
@@ -8,7 +8,7 @@ import { expect, it, vi } from 'vitest';
 
 import { deferred } from '../apiFixtures';
 
-import type { DirectoryUser } from '@fight/react/account';
+import type { DirectoryUser } from '@fight-systems/react-foundation/account';
 
 type AdminAction = Parameters<UserAdministrationService['change']>[1];
 

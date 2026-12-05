@@ -2,17 +2,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import Dropdown from 'react-bootstrap/Dropdown';
 import Offcanvas from 'react-bootstrap/Offcanvas';
 
-import { evaluateAccess } from '@fight/react/account';
-import { useAuthority, useAuthorityPresentation } from '@fight/react/account';
-import { BrandLink, Button, useBrand } from '@fight/react/controls';
-import { PresentationIcon } from '@fight/react/controls';
-import { ThemeSelector } from '@fight/react/controls';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
+import { useAuthority, useAuthorityPresentation } from '@fight-systems/react-foundation/account';
+import { BrandLink, Button, useBrand } from '@fight-systems/react-foundation/controls';
+import { PresentationIcon } from '@fight-systems/react-foundation/controls';
+import { ThemeSelector } from '@fight-systems/react-foundation/controls';
 
 import { agentOsBrand } from '@/agentOsBrand';
 import { applicationRoutes } from '@/routes/applicationRoutes';
 
-import type { AuthorityCache } from '@fight/react/account';
-import type { ThemePreferenceStore } from '@fight/react/controls';
+import type { AuthorityCache } from '@fight-systems/react-foundation/account';
+import type { ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
 import type { KeyboardEvent as ReactKeyboardEvent, ReactNode, RefObject } from 'react';
 
 function useFrameNavigation(frame: RefObject<HTMLDivElement | null>) {

@@ -1,4 +1,4 @@
-import { ResetRequestPage } from '@fight/react/account';
+import { ResetRequestPage } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import {

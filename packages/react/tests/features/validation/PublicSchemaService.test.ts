@@ -1,4 +1,4 @@
-import { PublicSchemaService } from '@fight/react/account';
+import { PublicSchemaService } from '@fight-systems/react-foundation/account';
 import { configuration, deferred, jsonResponse } from '@fixtures/apiFixtures';
 import { fixture } from '@fixtures/features/validation/fixtures';
 import { ApiClient, type ApiTransport } from '@fixtures/transport';

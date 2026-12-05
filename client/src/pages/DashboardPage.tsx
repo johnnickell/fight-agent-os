@@ -1,12 +1,12 @@
-import { evaluateAccess } from '@fight/react/account';
-import { useAuthority, useAuthorityPresentation } from '@fight/react/account';
-import { ContentPanel } from '@fight/react/controls';
-import { PageHeading } from '@fight/react/controls';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
+import { useAuthority, useAuthorityPresentation } from '@fight-systems/react-foundation/account';
+import { ContentPanel } from '@fight-systems/react-foundation/controls';
+import { PageHeading } from '@fight-systems/react-foundation/controls';
 
 import { applicationRoutes } from '@/routes/applicationRoutes';
 
 import type { ApplicationRoute } from '@/routes/applicationRoutes';
-import type { AuthorityCache } from '@fight/react/account';
+import type { AuthorityCache } from '@fight-systems/react-foundation/account';
 
 function DestinationLinks({
   routes,

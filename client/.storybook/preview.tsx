@@ -1,4 +1,4 @@
-import '@fight/react/styles.css';
+import '@fight-systems/react-foundation/styles.css';
 import '../styles/app.scss';
 import './preview.scss';
 import './harbor.scss';

@@ -1,5 +1,5 @@
-import { AuthorityCache } from '@fight/react/account';
-import { CustomRoleService } from '@fight/react/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { CustomRoleService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 import { describe, expect, it, vi } from 'vitest';
 

@@ -1,5 +1,9 @@
-import { apiFailure, type ApiResult } from '@fight/react/account';
-import { type CsrfProof, CsrfProofService, decodeCsrfProof } from '@fight/react/account';
+import { apiFailure, type ApiResult } from '@fight-systems/react-foundation/account';
+import {
+  type CsrfProof,
+  CsrfProofService,
+  decodeCsrfProof
+} from '@fight-systems/react-foundation/account';
 import {
   configuration,
   correlationId,

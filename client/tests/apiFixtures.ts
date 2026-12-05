@@ -1,4 +1,4 @@
-import type { ApiConfiguration } from '@fight/react/account';
+import type { ApiConfiguration } from '@fight-systems/react-foundation/account';
 
 export const configuration: ApiConfiguration = Object.freeze({
   schemaVersion: 2,

@@ -1,4 +1,4 @@
-import { InvitationIssuanceService } from '@fight/react/account';
+import { InvitationIssuanceService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 import { configuration, jsonResponse } from './apiFixtures';

@@ -1,12 +1,12 @@
 import { useState, useSyncExternalStore } from 'react';
 
-import { Button } from '@fight/react/controls';
-import { ContentPanel } from '@fight/react/controls';
-import { ContentState } from '@fight/react/controls';
-import { TextField } from '@fight/react/controls';
-import { Notice } from '@fight/react/controls';
-import { ThemePreferenceStore } from '@fight/react/controls';
-import { ThemeSelector } from '@fight/react/controls';
+import { Button } from '@fight-systems/react-foundation/controls';
+import { ContentPanel } from '@fight-systems/react-foundation/controls';
+import { ContentState } from '@fight-systems/react-foundation/controls';
+import { TextField } from '@fight-systems/react-foundation/controls';
+import { Notice } from '@fight-systems/react-foundation/controls';
+import { ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
+import { ThemeSelector } from '@fight-systems/react-foundation/controls';
 import { expect, userEvent, within } from 'storybook/test';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';

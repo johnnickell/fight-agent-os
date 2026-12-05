@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { OwnedSessionsPage } from '@fight/react/account';
-import { Button } from '@fight/react/controls';
+import { OwnedSessionsPage } from '@fight-systems/react-foundation/account';
+import { Button } from '@fight-systems/react-foundation/controls';
 import {
   sessionDependencies,
   sessionPage,

@@ -1,4 +1,4 @@
-import { PasswordChangeService } from '@fight/react/account';
+import { PasswordChangeService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
