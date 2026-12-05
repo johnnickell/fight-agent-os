@@ -102,7 +102,8 @@ export class UserAdministrationService {
     private readonly cache: AuthorityCache,
     private readonly refresh: (
       userId: string | undefined,
-      outcome: 'committed' | 'access-rejected' | 'authority-rejected' | 'unconfirmed'
+      outcome:
+        'committed' | 'access-rejected' | 'authority-rejected' | 'unconfirmed' | 'directory-changed'
     ) => void
   ) {
     this.catalog = new CatalogService(api);
@@ -200,6 +201,7 @@ export class UserAdministrationService {
   ): Promise<RoleApplyResult> {
     const scope = this.cache.captureScope();
     const sameAuthentication = this.cache.captureAuthenticationContext();
+    const samePrincipal = this.cache.capturePrincipalContinuity();
     const allowed = (action: RoleChange) =>
       scope.isCurrent() && actionAllowed(this.cache.getSnapshot(), user, action);
     if (
@@ -276,12 +278,13 @@ export class UserAdministrationService {
     this.listeners.forEach((notify) => notify());
     try {
       const result = await writeChanges();
-      // Report under the submitting authentication before reconciliation can retire it.
-      if (sameAuthentication()) onSettled?.(result);
+      // The host can retain an outcome across renewal, but only verified access can show it.
+      if (sameAuthentication() || (refresh && samePrincipal())) onSettled?.(result);
       return result;
     } finally {
       try {
         if (refresh && sameAuthentication()) this.refresh(user.userId, refresh);
+        else if (refresh && samePrincipal()) this.refresh(undefined, 'directory-changed');
       } finally {
         this.pending.delete(user.userId);
         this.listeners.forEach((notify) => notify());

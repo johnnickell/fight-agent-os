@@ -225,6 +225,119 @@ describe('production user administration journey', () => {
     }
   );
 
+  it.each(['same operator', 'different operator', 'new visit', 'logout'])(
+    'settles a pending role write after independent renewal: %s',
+    async (scenario) => {
+      const catalog = ['ROLE_FIRST', 'ROLE_SECOND'].map((name) => ({
+        role_id: crypto.randomUUID(),
+        name,
+        managed: false,
+        revision: `${crypto.randomUUID()}:1`
+      }));
+      const reply = deferred<Response>();
+      let completed = false;
+      let projections = 0;
+      const replacement = crypto.randomUUID();
+      const writeRole = vi.fn(() => reply.promise);
+      const directory = vi.fn((target: ReturnType<typeof directoryUser>) =>
+        Promise.resolve(
+          directoryResponse(
+            directoryPage([
+              completed
+                ? { ...target, roles: [{ name: 'ROLE_FIRST', managed: false }, ...target.roles] }
+                : target
+            ])
+          )
+        )
+      );
+      const { apiDetail, target, fetch, count } = mount({
+        list: true,
+        roles: () =>
+          Promise.resolve(
+            directoryResponse(
+              directoryPage([], {
+                records: catalog,
+                total_records: catalog.length
+              })
+            )
+          ),
+        permissions: () => {
+          if (++projections === 1) return allowed;
+          if (scenario !== 'different operator') return [...allowed, 'VIEW_DASHBOARD'];
+          return Promise.resolve(
+            directoryResponse({
+              user_id: replacement,
+              email: 'replacement@example.test',
+              roles: ['ROLE_USER'],
+              permissions: allowed
+            })
+          );
+        },
+        writeRole,
+        directory
+      });
+      const operator = userEvent.setup();
+      const manage = `Manage roles for ${target.email}`;
+      await operator.click(await screen.findByRole('button', { name: manage }));
+      for (const role of catalog)
+        await operator.click(await screen.findByRole('button', { name: `Add ${role.name}` }));
+      await operator.click(screen.getByRole('button', { name: 'Apply' }));
+      expect(writeRole).toHaveBeenCalledOnce();
+      expect(directory).toHaveBeenCalledOnce();
+
+      // Model a foreground return after the access token expired while this write was pending.
+      const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+      const clock = vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 901_000);
+      try {
+        act(() => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          hidden.mockReturnValue(false);
+          document.dispatchEvent(new Event('visibilitychange'));
+        });
+        await screen.findByRole('button', { name: manage });
+        expect(count((url) => url.endsWith('/auth/refresh'))).toBe(2);
+        await waitFor(() => expect(directory).toHaveBeenCalledTimes(2));
+        expect(screen.queryByText('ROLE_FIRST')).not.toBeInTheDocument();
+        if (scenario === 'new visit') {
+          await operator.click(
+            screen.getByRole('link', { name: `View details for ${target.email}` })
+          );
+          await operator.click(await screen.findByRole('link', { name: 'Back to Users' }));
+          await screen.findByRole('button', { name: manage });
+        }
+        if (scenario === 'logout') {
+          await operator.click(screen.getByRole('button', { name: 'User Menu' }));
+          await operator.click(screen.getByRole('button', { name: 'Sign Out' }));
+          expect(await screen.findByText('Signed out of this page')).toBeVisible();
+        }
+        const readsBeforeWrite = directory.mock.calls.length;
+        await act(() => {
+          completed = true;
+          reply.resolve(directoryResponse(null));
+          return reply.promise;
+        });
+        const notice = /1 role change confirmed.*apply stopped because current access/i;
+        if (scenario === 'same operator') {
+          expect(await screen.findByText(notice)).toHaveAttribute('role', 'alert');
+          expect(await screen.findByText('ROLE_FIRST')).toBeVisible();
+          expect(directory).toHaveBeenCalledTimes(readsBeforeWrite + 1);
+          const reads = fetch.mock.calls.filter(([url]) => url.startsWith('/api/v1/users?'));
+          expect(new Headers(reads.at(-1)?.[1]?.headers).get('Authorization')).toMatch(/^Bearer /);
+        } else {
+          expect(screen.queryByText(notice)).not.toBeInTheDocument();
+          if (scenario !== 'new visit') expect(directory).toHaveBeenCalledTimes(readsBeforeWrite);
+        }
+        const writes = fetch.mock.calls.filter(([url]) => url.startsWith(`${apiDetail}/roles/`));
+        expect(writes.map(([url, init]) => [url, init?.method])).toEqual([
+          [`${apiDetail}/roles/${catalog[0]?.role_id}`, 'PUT']
+        ]);
+      } finally {
+        clock.mockRestore();
+        hidden.mockRestore();
+      }
+    }
+  );
+
   it.each([401, 403])(
     'retires the old view and does not replay a %i read during recovery',
     async (status) => {

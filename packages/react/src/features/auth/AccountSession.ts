@@ -108,6 +108,8 @@ export function createAccountSession<T extends { clear(): void; dispose(): void 
     }),
     userAdministration: new UserAdministrationService(api, authority, (userId, outcome) => {
       users.invalidate();
+      // The retired write's response must not restart recovery for renewed credentials.
+      if (outcome === 'directory-changed') return;
       if (userId) invitations.invalidate(userId);
       if (outcome === 'access-rejected') void coordinator.restore();
       else if (outcome === 'committed' || outcome === 'authority-rejected')

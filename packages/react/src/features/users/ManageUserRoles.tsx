@@ -26,7 +26,7 @@ export function ManageUserRoles({
 }: {
   target: DirectoryUser;
   directory: Pick<UserDirectoryService, 'detail'>;
-  administration: UserAdministrationService;
+  administration: Pick<UserAdministrationService, 'roles' | 'retryRead'>;
   cache: AuthorityCache;
   scope: AuthorityScope;
   busy: boolean;

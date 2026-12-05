@@ -397,6 +397,24 @@ it.each(['authority-changed', 'logout'] as const)(
   }
 );
 
+it.each(['refresh-started', 'credentials-changed'] as const)(
+  'reports an acknowledged role write and requests only a directory reread after %s',
+  async (renewal) => {
+    const reply = deferred<Response>();
+    const { service, cache, fetch, refresh } = await setup(() => reply.promise);
+    const onSettled = vi.fn();
+    const apply = service.applyRoles(user, [assign(custom), assign(other)], false, onSettled);
+    await cache.signal('refresh-started');
+    if (renewal === 'credentials-changed') await cache.signal(renewal);
+    reply.resolve(directoryResponse(null));
+    const result = { confirmed: 1, stop: 'interrupted' };
+    expect(await apply).toEqual(result);
+    expect(onSettled).toHaveBeenCalledExactlyOnceWith(result);
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(undefined, 'directory-changed');
+    expect(fetch).toHaveBeenCalledOnce();
+  }
+);
+
 it.each(['unavailable', 'missing', 'wrong kind'])(
   'sends no writes if a removal ID is %s',
   async (scenario) => {
