@@ -9,13 +9,18 @@ use RuntimeException;
 /**
  * Class ApprovedRoots
  *
- * @phpstan-type Root array{path:string,access:string,identity:array{int,int,int},marker_revision?:string}
+ * @phpstan-type Root array{
+ *     path:string,access:string,identity:array{int,int,int},marker_revision?:string,executor?:array{string,string,string}
+ * }
  */
 final readonly class ApprovedRoots
 {
     private const SERVICE = 'https_php';
     private const PREFIX = '/run/fight-approved-roots';
     private const MANIFEST = '/run/fight-root-configuration';
+    private const EXECUTOR_SETTINGS = '/run/fight-native-root-grants';
+    private const HOST_ID = '/\A[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\z/';
+    private const PUBLIC_KEY = '/\A[a-f0-9]{64}\z/';
     private const KEY = 'x-fight-approved-roots';
     private const LIMIT = 16;
     private const NAME = '/^[a-z][a-z0-9-]{0,31}$/D';
@@ -57,10 +62,11 @@ final readonly class ApprovedRoots
         Native::require(in_array($access, self::ACCESS_MODES, true), 'Root access must be ro, rw or native-marker');
         Native::require(match ($operation) {
             'status' => $args === [] && $options === [],
-            'remove' => count($args) === 1 && !isset($options['--access']),
+            'remove', 'withdraw-executor' => count($args) === 1 && !isset($options['--access']),
             'add', 'change' => count($args) === 2,
+            'enroll-executor' => count($args) === 3 && !isset($options['--access']),
             default => false,
-        }, 'Use roots status, add NAME PATH, change NAME PATH, or remove NAME');
+        }, 'Use roots status, add, change, remove, enroll-executor, or withdraw-executor with the required arguments');
         if ($operation === 'status') {
             $self->status();
 
@@ -71,6 +77,11 @@ final readonly class ApprovedRoots
             self::NAME,
             $name
         ) === 1, 'Use a short lowercase root name (letters, digits and hyphens)');
+        if ($operation === 'enroll-executor' || $operation === 'withdraw-executor') {
+            $self->configureExecutor($name, array_slice($args, 1), $options['--apply'] ?? null);
+
+            return;
+        }
         $before = $self->roots[$name] ?? null;
         Native::require(($before === null) === ($operation === 'add'), 'Root name already exists or is not configured');
         $after = $operation === 'remove' ? null : [
@@ -155,6 +166,19 @@ final readonly class ApprovedRoots
             $model = $this->roots === [] ? null : $this->model($this->roots, $directory);
             $this->qualify($this->roots);
             $start($model, function () use ($directory, $model): void {
+                if (in_array(self::MARKER_ACCESS, array_column($this->roots, 'access'), true)) {
+                    [$tooling, $toolingMounts] = $this->runningMounts('web');
+                    $settings = array_values(array_filter(
+                        $toolingMounts,
+                        static fn (array $mount): bool => $mount['Destination'] === self::EXECUTOR_SETTINGS
+                    ));
+                    Native::require(
+                        $tooling !== null && count($settings) === 1 && ($settings[0]['Type'] ?? null) === 'bind'
+                        && ($settings[0]['Source'] ?? null) === dirname($this->config)
+                        && ($settings[0]['RW'] ?? null) === false,
+                        'Docker did not report the exact read-only native grant settings mount'
+                    );
+                }
                 if ($model === null && !is_dir($directory)) {
                     return;
                 }
@@ -206,12 +230,26 @@ final readonly class ApprovedRoots
     }
 
     /**
+     * Validates only public enrollment fields
+     *
+     * @phpstan-assert-if-true array{string,string} $fields
+     */
+    private static function validExecutor(mixed $fields): bool
+    {
+        return is_array($fields) && array_is_list($fields) && count($fields) === 2
+            && is_string($fields[0]) && preg_match(self::HOST_ID, $fields[0]) === 1
+            && is_string($fields[1]) && preg_match(self::PUBLIC_KEY, $fields[1]) === 1;
+    }
+
+    /**
      * Derives the exact mount destination from an approved root
      *
      * @phpstan-param Root $root
      */
     private static function target(string $name, array $root): string
     {
+        unset($root['executor']);
+
         return self::PREFIX.'/'.$name.'-'.self::fingerprint($root);
     }
 
@@ -228,7 +266,10 @@ final readonly class ApprovedRoots
             'canonical_path'        => $root['path'],
             'configured'            => true,
             'write_granted'         => $root['access'] === 'rw',
-            'native_marker_granted' => $root['access'] === self::MARKER_ACCESS
+            'native_marker_granted' => $root['access'] === self::MARKER_ACCESS,
+            'grant_revision'        => $root['marker_revision'] ?? null,
+            'executor_host_id'      => $root['executor'][0] ?? null,
+            'executor_revision'     => $root['executor'][2] ?? null
         ];
     }
 
@@ -250,6 +291,9 @@ final readonly class ApprovedRoots
         $mounts = [$bind($directory ?? dirname($this->config), self::MANIFEST, true)];
         foreach ($roots as $name => $root) {
             $target = self::target($name, $root);
+            if ($directory !== null) {
+                unset($root['executor']);
+            }
             $entries[$name] = $root + ['target' => $target];
             $mounts[] = $bind($root['path'], $target, $root['access'] !== 'rw');
         }
@@ -264,6 +308,10 @@ final readonly class ApprovedRoots
                 ]
             ]
         ];
+
+        if ($directory !== null && in_array(self::MARKER_ACCESS, array_column($roots, 'access'), true)) {
+            $model['services']['web']['volumes'] = [$bind(dirname($this->config), self::EXECUTOR_SETTINGS, true)];
+        }
 
         return preg_replace_callback(
             '/^ +/m',
@@ -340,6 +388,16 @@ final readonly class ApprovedRoots
                     'Invalid native marker grant revision'
                 );
                 $roots[$name]['marker_revision'] = $revision;
+                if (array_key_exists('executor', $root)) {
+                    $fields = $root['executor'];
+                    Native::require(
+                        is_array($fields) && array_is_list($fields) && count($fields) === 3
+                        && self::validExecutor(array_slice($fields, 0, 2))
+                        && is_string($fields[2]) && preg_match('/\A[a-f0-9]{32}\z/', $fields[2]) === 1,
+                        'Invalid native executor enrollment'
+                    );
+                    $roots[$name]['executor'] = [(string) $fields[0], (string) $fields[1], $fields[2]];
+                }
             }
         }
         Native::require(
@@ -348,6 +406,56 @@ final readonly class ApprovedRoots
         );
 
         return $roots;
+    }
+
+    /**
+     * Changes the single public enrollment atomically with its exact root approval
+     *
+     * @phpstan-param list<string> $identity
+     */
+    private function configureExecutor(string $name, array $identity, string|true|null $apply): void
+    {
+        $operator = posix_geteuid();
+        Native::require($operator !== 0 && $operator === posix_getuid(), 'Use the non-root installation operator');
+        $root = $this->roots[$name] ?? null;
+        Native::require($root !== null && isset($root['marker_revision']), 'Select the active native marker grant');
+        $enroll = $identity !== [];
+        Native::require(isset($root['executor']) !== $enroll, 'Withdraw an existing enrollment before replacing it');
+        if ($enroll) {
+            Native::require(self::validExecutor($identity), 'Provide the installation Host ID and public Ed25519 key');
+            $this->qualify($this->roots);
+            $host = Native::query(
+                ['./bin/console', 'host:initial', '--internal'],
+                $this->installation->checkout
+            );
+            Native::require(($host['host_id'] ?? null) === $identity[0], 'Use the current installation Host ID');
+        }
+        $digest = self::fingerprint([$this->config, (object) $this->roots, $name, $identity]);
+        echo Native::json([
+            'operation'             => $enroll ? 'enroll-executor' : 'withdraw-executor',
+            'locator'               => 'root:'.$name,
+            'grant_revision'        => $root['marker_revision'],
+            'host_id'               => $identity[0] ?? $root['executor'][0] ?? null,
+            'public_key_sha256_hex' => hash('sha256', (string) hex2bin($identity[1] ?? $root['executor'][1] ?? '')),
+            'apply_digest'          => $digest
+        ], JSON_PRETTY_PRINT)."\n";
+        if ($apply === null) {
+            return;
+        }
+        Native::require($apply === $digest, 'Enrollment preview no longer matches; review a new preview');
+        $this->locked(function () use ($name, $identity, $enroll, $root): void {
+            Native::require($this->load() === $this->roots, 'Root grant or enrollment changed; review a new preview');
+            if ($enroll) {
+                $this->qualify($this->roots);
+                $root['executor'] = [$identity[0], $identity[1], bin2hex(random_bytes(16))];
+            } else {
+                unset($root['executor']);
+            }
+            $roots = $this->roots;
+            $roots[$name] = $root;
+            Native::writePrivate($this->config, $this->model($roots));
+        });
+        echo "Executor settings saved. No checkout or Git changes made.\n";
     }
 
     /**
@@ -465,7 +573,7 @@ final readonly class ApprovedRoots
      *
      * @return array{string|null,list<array<string,mixed>>}
      */
-    private function runningMounts(): array
+    private function runningMounts(string $service = self::SERVICE): array
     {
         $this->localDocker();
         $checkout = $this->installation->checkout;
@@ -476,7 +584,7 @@ final readonly class ApprovedRoots
             '--filter',
             'label=com.docker.compose.project='.$this->installation->project,
             '--filter',
-            'label=com.docker.compose.service='.self::SERVICE,
+            'label=com.docker.compose.service='.$service,
             '--filter',
             'label=com.docker.compose.oneoff=False'
         ], $checkout));

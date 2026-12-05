@@ -57,11 +57,13 @@ to make a selected directory pass. If the service runs as a different owner, OS 
 
 - Settings are versioned, owner-only and ignored: `var/runtime/approved-roots/roots.json` for main;
   `var/worktrees/<project>/approved-roots/roots.json` in the canonical checkout for a worktree. Startup does
-  not give Compose the mutable settings file. It sends an in-memory override, then publishes a separate
-  runtime snapshot only after checking Docker's reported mounts. Settings changes clear that snapshot
-  until startup checks the mounts again; existing physical binds may still be present.
-  No approved-root binds go to the gateway, database, storage, mail, tooling or Runner. Do not mount the installation's
-  private state or copy this file to tickets; it contains host paths, not credentials.
+  sends Compose an in-memory override, then publishes a separate FPM snapshot only after checking Docker's
+  reported mounts. Root changes clear that snapshot until startup checks the mounts again; existing physical
+  binds may still be present. No approved-root contents are mounted in the gateway, database, storage, mail,
+  tooling or Runner. With a native marker grant, startup separately binds only the approved-root **settings**
+  directory read-only into tooling. The [private Console](checkout-link/README.md#enroll-or-withdraw-the-executor)
+  reads the public executor enrollment there. FPM's snapshot omits the enrollment. Do not copy private
+  settings to tickets; they contain host paths, not private keys or access tokens.
 - Only the selected local Unix Docker context is supported. Host policy admits fixed internal APFS on macOS
   and ext4/XFS on direct fixed PCI NVMe or ATA storage on Linux; Linux requires separate platform qualification. Network, removable,
   virtual/stacked Linux filesystems and roots with nested host mounts are rejected. Use canonical names made of
@@ -97,3 +99,4 @@ not later browser permissions, descendant access, or Runner isolation.
 | 2–3. Validate and apply | [`ApprovedRoots::reconfigure`](../../scripts/Runtime/ApprovedRoots.php) rechecks identity; [`Startup::up`](../../scripts/Runtime/Startup.php) streams the admitted override |
 | 4. Check Docker binds | [`ApprovedRoots::reconfigure`](../../scripts/Runtime/ApprovedRoots.php) publishes the snapshot only after matching the reported mounts |
 | 5. Observe access | [`ApprovedRootAccess::observe`](../../src/Adapter/Installation/ApprovedRootAccess.php) reports safe facts from the snapshot and runtime mount metadata |
+| 6. Read current enrollment | [`CheckoutExecutorAdmission::require`](../../src/Adapter/Console/CheckoutExecutorAdmission.php) reads root settings on each private phase; this does not open a checkout or grant a writer |

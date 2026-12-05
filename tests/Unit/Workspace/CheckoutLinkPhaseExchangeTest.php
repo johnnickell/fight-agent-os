@@ -65,10 +65,12 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
     /** @var non-empty-string */
     private string $secretKey;
     private string $revision;
+    private string $enrollmentRevision;
     private string $challenge;
     private string $token;
     private CheckoutLinkRequest $request;
     private CheckoutLinkPhaseExchange $exchange;
+    private string $publicKey;
     private bool $link = true;
     private bool $revoked = false;
     private ?CheckoutLinkResult $result = null;
@@ -83,6 +85,7 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
         $now = $fixture->clock->now();
         $this->challenge = bin2hex(random_bytes(32));
         $this->revision = bin2hex(random_bytes(16));
+        $this->enrollmentRevision = bin2hex(random_bytes(16));
         $this->request = $request = new CheckoutLinkRequest(
             WorkspaceId::generate(),
             ProjectId::generate(),
@@ -102,10 +105,8 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
         $this->file = $file;
         $keys = sodium_crypto_sign_keypair();
         $this->secretKey = sodium_crypto_sign_secretkey($keys);
-        file_put_contents($file, json_encode(['APP_CHECKOUT_LINK_EXECUTOR' => json_encode([
-            $request->hostId->toString(), $request->rootLocator, $this->revision,
-            bin2hex(sodium_crypto_sign_publickey($keys))
-        ], JSON_THROW_ON_ERROR)], JSON_THROW_ON_ERROR));
+        $this->publicKey = bin2hex(sodium_crypto_sign_publickey($keys));
+        $this->storeGrant();
 
         $roleId = RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID);
         $user = User::invite($request->actorId, EmailAddress::fromString('phase@example.test'), $now);
@@ -273,11 +274,21 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
             'revision' => $this->frame('finalize', [7 => bin2hex(random_bytes(16))]),
             'actor' => $this->frame('finalize', [8 => 'substituted-human-token']),
             'extra-evidence' => '["finalize",{"marker":"claim"}]',
+            'bad-signature' => substr($this->frame('finalize'), 0, -4).'q"]',
             default => $this->frame('finalize')
         };
         match ($case) {
             'challenge' => $this->challenge = bin2hex(random_bytes(32)),
             'enrollment' => unlink($this->file),
+            'withdrawn' => $this->storeGrant('withdrawn'),
+            'reapproved' => $this->storeGrant('reapproved'),
+            'reenrolled' => $this->storeGrant('reenrolled'),
+            'legacy-config' => $this->storeGrant('legacy-config'),
+            'ambiguous' => $this->storeGrant('ambiguous'),
+            'bad-key' => $this->storeGrant('bad-key'),
+            'wrong-key' => $this->storeGrant('wrong-key'),
+            'oversized-grants' => file_put_contents($this->file, str_repeat('x', 65537)),
+            'bad-signature' => null,
             'session' => $this->revoked = true,
             'permission' => $this->link = false,
             default => null
@@ -298,7 +309,12 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
      */
     public static function refusals(): iterable
     {
-        foreach (['phase', 'challenge', 'enrollment', 'generation', 'root', 'revision', 'extra-evidence'] as $case) {
+        $conflicts = [
+            'phase', 'challenge', 'enrollment', 'withdrawn', 'reapproved', 'reenrolled', 'legacy-config', 'ambiguous',
+            'bad-key', 'wrong-key', 'oversized-grants', 'bad-signature', 'generation', 'root', 'revision',
+            'extra-evidence'
+        ];
+        foreach ($conflicts as $case) {
             yield $case => [$case, CheckoutLinkConflict::class, 1];
         }
         foreach (['project', 'operation'] as $case) {
@@ -327,6 +343,33 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
     }
 
     /**
+     * Replaces the public grant settings used for the next invocation
+     */
+    private function storeGrant(string $case = 'active'): void
+    {
+        $revision = $case === 'reapproved' ? bin2hex(random_bytes(16)) : $this->revision;
+        $key = match ($case) {
+            'bad-key' => 'invalid',
+            'wrong-key' => bin2hex(sodium_crypto_sign_publickey(sodium_crypto_sign_keypair())),
+            default => $this->publicKey
+        };
+        $host = $this->request->hostId->toString();
+        $root = ['access' => 'native-marker', 'marker_revision' => $revision];
+        if ($case !== 'withdrawn') {
+            $root['executor'] = [$host, $key,
+                $case === 'reenrolled' ? bin2hex(random_bytes(16)) : $this->enrollmentRevision];
+        }
+        $roots = ['fixtures' => $root, 'advisory' => ['access' => 'ro']];
+        if ($case === 'ambiguous') {
+            $roots['other'] = $root;
+        }
+        file_put_contents($this->file, json_encode([
+            'APP_CHECKOUT_LINK_EXECUTOR' => json_encode([$host, 'root:fixtures', $this->revision, $this->publicKey]),
+            'x-fight-approved-roots'     => ['version' => 1, 'roots' => $case === 'legacy-config' ? [] : $roots]
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    /**
      * Signs one foreground frame for this challenge with a disposable key kept in memory
      *
      * @param string $phase
@@ -338,8 +381,12 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
         $fields = array_replace([$phase, $request->workspaceId->toString(), $request->projectId->toString(),
             $request->hostId->toString(), $request->operationId->toString(), 1, $request->rootLocator,
             $this->revision, $this->token], $changes);
-        $signature = sodium_crypto_sign_detached(json_encode(['fight-checkout-link-console-v1', $this->challenge,
-            array_slice($fields, 0, 8), hash('sha256', (string) $fields[8])], JSON_THROW_ON_ERROR), $this->secretKey);
+        $message = json_encode(
+            ['fight-checkout-link-console-v2', $this->challenge, array_slice($fields, 0, 8),
+                hash('sha256', (string) $fields[8]), $this->enrollmentRevision],
+            JSON_THROW_ON_ERROR
+        );
+        $signature = sodium_crypto_sign_detached($message, $this->secretKey);
 
         return json_encode([...$fields, bin2hex($signature)], JSON_THROW_ON_ERROR);
     }

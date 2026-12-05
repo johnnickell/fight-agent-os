@@ -27,13 +27,40 @@ newline-terminated JSON array, up to 8,192 bytes including the newline, from pro
 [phase, workspace_id, project_id, host_id, operation_id, generation, root_locator, grant_revision, access_token, signature_hex]
 ```
 
-Sign the compact JSON encoding of `["fight-checkout-link-console-v1", challenge, first_eight_fields,
-hex_sha256_of_access_token]` with Ed25519. The private key stays on the native side; the access token and proof
-are never arguments or a retained command payload. The private tooling configuration expects
-`APP_CHECKOUT_LINK_EXECUTOR` as a JSON string encoding `[host_id, root_locator, grant_revision, public_key_hex]`.
-It reads the mounted configuration, not an environment override. No installed enrollment or rotation procedure
-provisions this record yet. Missing enrollment refuses; removal or revision change invalidates the old proof on
-the next request. Configuration matching is not proof that the approved root still exists or is the same object.
+Sign the compact JSON encoding of `["fight-checkout-link-console-v2", challenge, first_eight_fields,
+hex_sha256_of_access_token, executor_revision]` with Ed25519. The private key stays on the native side; the
+access token and proof are never arguments or a retained command payload. `roots status` reports the two
+revisions to the operator. The Console reads the selected installation's current grant and public enrollment
+through a read-only directory bind. It does not read the former tooling secret setting or an environment
+override. Withdrawal, root reapproval and same-key re-enrollment invalidate an old proof on the next request.
+Configuration matching is not proof that the approved root still exists or is the same object.
+
+### Enroll or withdraw the executor
+
+Use the existing non-root installation operator on the native Host. Bootstrap the initial Workspace and
+explicitly enroll the database Host first. Prepare exactly one `native-marker` root using the
+[approved-root runbook](../APPROVED_ROOTS.md). Generate an Ed25519 key under the operator's control, outside
+any approved root and container mount. Only the raw 32-byte public key encoded as 64 lowercase hexadecimal
+characters belongs in these commands; do not pass a private key or an access token.
+
+```sh
+./bin/console host:initial --internal
+./bin/runtime roots enroll-executor NAME HOST_ID PUBLIC_KEY_HEX
+./bin/runtime roots enroll-executor NAME HOST_ID PUBLIC_KEY_HEX --apply PREVIEW_DIGEST
+./bin/runtime roots status
+./bin/runtime roots withdraw-executor NAME
+./bin/runtime roots withdraw-executor NAME --apply PREVIEW_DIGEST
+```
+
+Use the digest from the exact preceding preview. Enrollment verifies the current initial Host and requalifies
+the approved native root. An existing key is never replaced in place. Withdraw it explicitly, then enroll
+with a fresh preview. Changing or removing the root also removes the enrollment; a fresh root grant does not
+pick up an old key. Withdrawal needs neither a running database nor a surviving root directory. It does not
+cancel an admitted operation or prove a process stopped. If the grant was just added, run the selected
+installation's explicit `up` to mount settings. Enrollment changes need no service restart once that directory
+is mounted. No Git or database link mutation occurs during enrollment or withdrawal.
+
+### Admitted phases
 
 Every phase checks the signature, current access token/session, `READ_PROJECTS`, initial Workspace administrator
 scope, original human and exact retained operation. `publish` and `finalize` also require the separate
@@ -49,4 +76,4 @@ when Git reports the same fields. No config contents or digest are added to the 
 
 In the scoped macOS/OrbStack probe, the native descriptors and the live FPM mount agreed on common-config
 bytes, but reported different device and inode numbers for the root, checkout, common directory and config.
-Equal bytes do not establish object identity. Under the [approved authority split](../REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment), native first linking no longer depends on that correspondence. The [native library](../../../scripts/native-checkout-link/README.md) can observe an absent-marker config preimage from pinned APFS objects without writing. That result is not an authenticated complete link observation. Keep publication and transaction B disabled until enrollment, active-grant admission, complete native evidence, HTTPS confirmation and the foreground exchange through acknowledged or proven-stopped B are qualified. Direct native Linux remains unqualified. Bounded pending discovery, linked availability and designation are also unfinished; designation still needs proof of FPM access to the correct linked Worktree.
+Equal bytes do not establish object identity. Under the [approved authority split](../REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment), native first linking no longer depends on that correspondence. The [native library](../../../scripts/native-checkout-link/README.md) can observe an absent-marker config preimage from pinned APFS objects without writing. That result is not an authenticated complete link observation. Keep publication and transaction B disabled until complete signed native evidence proves current grant/root and checkout objects, an authenticated HTTPS confirmation can be consumed, and the foreground exchange holds the lock through acknowledged or proven-stopped B. Direct native Linux remains unqualified. Bounded pending discovery, linked availability and designation are also unfinished; designation still needs proof of FPM access to the correct linked Worktree.

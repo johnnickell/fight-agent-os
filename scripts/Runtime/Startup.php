@@ -63,33 +63,34 @@ final class Startup
             Native::mkdir($checkout.'/'.$path);
         }
         Native::run([...$args, '--profile', 'https', 'build'], $checkout, $env);
-        Native::run([
-            ...$args,
-            'up',
-            '--detach',
-            '--no-build',
-            '--wait',
-            '--wait-timeout',
-            '120',
-            'web',
-            'postgres',
-            'postgres_test',
-            'seaweedfs'
-        ], $checkout, $env);
-        Native::run([
-            ...$args,
-            'exec',
-            '-T',
-            'web',
-            'php',
-            'vendor/bin/doctrine-migrations',
-            'up-to-date',
-            '--no-interaction'
-        ], $checkout, $env);
         $roots->reconfigure(static function (?string $model, callable $observe) use ($args, $checkout, $env): void {
             $started = false;
             try {
                 $approved = $model === null ? [] : ['--file', '-'];
+                Native::run([
+                    ...$args,
+                    ...$approved,
+                    'up',
+                    '--detach',
+                    '--no-build',
+                    '--wait',
+                    '--wait-timeout',
+                    '120',
+                    'web',
+                    'postgres',
+                    'postgres_test',
+                    'seaweedfs'
+                ], $checkout, $env, input: $model);
+                Native::run([
+                    ...$args,
+                    'exec',
+                    '-T',
+                    'web',
+                    'php',
+                    'vendor/bin/doctrine-migrations',
+                    'up-to-date',
+                    '--no-interaction'
+                ], $checkout, $env);
                 Native::run([
                     ...$args,
                     ...$approved,
