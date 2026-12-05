@@ -480,6 +480,203 @@ bool fight_observe_marker_preimage(struct fight_marker_target *target)
     return ok;
 }
 
+static bool canonical_directory(int fd, const char *path, struct stat *st, struct statfs *fs)
+{
+    char actual[PATH_MAX];
+    return owned_directory(fd, st, fs) && fcntl(fd, F_GETPATH, actual) == 0 && !strcmp(path, actual);
+}
+
+/* Match HostRoots' existing Darwin grant representation; the precise birth components are still
+ * retained in private native evidence so rounding does not weaken comparison between observations. */
+static uint64_t grant_birth(struct timespec stamp)
+{
+    char decimal[48];
+    snprintf(decimal, sizeof(decimal), "%lld.%09ld", (long long)stamp.tv_sec, stamp.tv_nsec);
+    return (uint64_t)(strtod(decimal, NULL) * 1e9);
+}
+
+static void hex_digest(const unsigned char *digest, char output[65])
+{
+    for (size_t i = 0; i < CC_SHA256_DIGEST_LENGTH; ++i) {
+        snprintf(output + 2 * i, 3, "%02x", (unsigned)digest[i]);
+    }
+}
+
+static bool primary_config(const char *output, ssize_t size, char *source_bytes, unsigned capacity, unsigned *used)
+{
+    bool nonbare = false, format_zero = false;
+    unsigned remotes = 0;
+    if (!exact_keys(output, size, NULL)) {
+        return false;
+    }
+    for (const char *entry = output; entry < output + size; entry += strlen(entry) + 1) {
+        size_t key = strcspn(entry, "\n");
+        if (key == sizeof("core.bare") - 1 && !strncmp(entry, "core.bare", key)) {
+            if (nonbare || strcmp(entry, "core.bare\nfalse")) {
+                return false;
+            }
+            nonbare = true;
+        } else if (key == sizeof("core.repositoryformatversion") - 1 &&
+                !strncmp(entry, "core.repositoryformatversion", key)) {
+            if (format_zero || strcmp(entry, "core.repositoryformatversion\n0")) {
+                return false;
+            }
+            format_zero = true;
+        } else if (key == sizeof("core.worktree") - 1 && !strncmp(entry, "core.worktree", key)) {
+            return false;
+        }
+        if (key <= sizeof("remote.") - 1 || strncmp(entry, "remote.", sizeof("remote.") - 1)) {
+            continue;
+        }
+        const char *name = entry + sizeof("remote.") - 1;
+        const char *property = entry + key;
+        while (property > name && *property != '.') {
+            --property;
+        }
+        size_t kind = (size_t)(entry + key - property);
+        if (!((kind == 4 && !strncmp(property, ".url", kind)) ||
+                (kind == 8 && !strncmp(property, ".pushurl", kind)))) {
+            continue;
+        }
+        size_t name_size = (size_t)(property - name);
+        size_t value_size = entry[key] == '\n' ? strlen(entry + key + 1) : 0;
+        size_t required = name_size + kind + value_size + 2;
+        if (++remotes > 32 || !name_size || name_size > 128 || !value_size ||
+                required > capacity - *used) {
+            return false;
+        }
+        char *destination = source_bytes + *used;
+        memcpy(destination, name, name_size);
+        destination[name_size] = '\0';
+        destination += name_size + 1;
+        memcpy(destination, property + 1, kind - 1);
+        destination[kind - 1] = '\0';
+        memcpy(destination + kind, entry + key + 1, value_size + 1);
+        *used += (unsigned)required;
+    }
+    return nonbare && format_zero;
+}
+
+/* Refuse profile overrides and layouts we cannot qualify without following additional Git metadata. */
+static bool primary_layout(int dir)
+{
+    int info = walk(dir, "objects/info");
+    if (info < 0) {
+        return false;
+    }
+    bool ok = missing(info, "alternates") && missing(info, "http-alternates") &&
+        missing(dir, "worktrees") && missing(dir, "commondir") && missing(dir, "gitdir") &&
+        missing(dir, "config.worktree");
+    close(info);
+    return ok;
+}
+
+static bool primary_head(int dir, struct admin_file *head, bool *detached)
+{
+    int fd = openat(dir, "HEAD", FILE_FLAGS | O_RDONLY);
+    if (fd < 0) {
+        return false;
+    }
+    struct stat st;
+    char bytes[PATH_MAX];
+    ssize_t size;
+    static const char symbolic[] = "ref: refs/heads/";
+    bool ok = plain_file(fd, &st) && (size = read_bounded(fd, bytes, sizeof(bytes))) > 1 &&
+        bytes[size - 1] == '\n' && named(dir, "HEAD", fd);
+    if (ok) {
+        bytes[size - 1] = '\0';
+        *detached = size == 41 && strspn(bytes, "0123456789abcdef") == 40;
+        ok = *detached || ((size_t)size > sizeof(symbolic) && !strncmp(bytes, symbolic, sizeof(symbolic) - 1) &&
+            strspn(bytes + sizeof(symbolic) - 1, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/_.-")
+                == (size_t)size - sizeof(symbolic));
+        head->id = identity(st);
+        bytes[size - 1] = '\n';
+        CC_SHA256(bytes, (CC_LONG)size, head->digest);
+    }
+    close(fd);
+    return ok;
+}
+
+bool fight_observe_primary_checkout(const char *root, const char *relative,
+    struct fight_primary_observation *observation, char *remotes, unsigned capacity)
+{
+    struct fight_marker_target target = {.root = root, .common_relative = relative};
+    char worktree[PATH_MAX], common[PATH_MAX];
+    if (!native_target(&target) || !observation || !remotes ||
+        snprintf(worktree, sizeof(worktree), "%s/%s", root, relative) >= (int)sizeof(worktree) ||
+        snprintf(common, sizeof(common), "%s/.git", worktree) >= (int)sizeof(common)) {
+        return false;
+    }
+    int volume = open("/", DIR_FLAGS);
+    int approved = volume >= 0 ? walk(volume, root + 1) : -1;
+    int selected = approved >= 0 ? walk(approved, relative) : -1;
+    int dir = selected >= 0 ? openat(selected, ".git", DIR_FLAGS) : -1;
+    int config = dir >= 0 ? openat(dir, "config", FILE_FLAGS | O_RDONLY) : -1;
+    struct stat grant, tree, admin, before;
+    struct statfs volume_info, tree_fs, admin_fs;
+    char bytes[CONFIG_LIMIT + 1], decoded[DECODED_LIMIT], attribute[128];
+    ssize_t size, attribute_size;
+    struct admin_file head = {0}, head_again = {0};
+    bool ignored;
+    struct fight_primary_observation observed = {0};
+    bool ok = config >= 0 && canonical_directory(approved, root, &grant, &volume_info) &&
+        canonical_directory(selected, worktree, &tree, &tree_fs) &&
+        canonical_directory(dir, common, &admin, &admin_fs) &&
+        !memcmp(&volume_info.f_fsid, &tree_fs.f_fsid, sizeof(volume_info.f_fsid)) &&
+        !memcmp(&volume_info.f_fsid, &admin_fs.f_fsid, sizeof(volume_info.f_fsid)) &&
+        grant.st_birthtimespec.tv_sec > 0 && primary_layout(dir) && primary_head(dir, &head, &observed.detached) &&
+        plain_file(config, &before) && (size = read_config(config, bytes)) >= 0 &&
+        (attribute_size = provenance(config, attribute, sizeof(attribute))) >= 0 &&
+        primary_config(decoded, decode(config, decoded), remotes, capacity, &observed.remote_bytes) &&
+        unchanged(dir, config, &before, bytes, size) &&
+        primary_layout(dir) && primary_head(dir, &head_again, &ignored) && !memcmp(&head, &head_again, sizeof(head));
+    if (ok) {
+        int root_again = walk(volume, root + 1);
+        int reopened = root_again >= 0 ? walk(root_again, relative) : -1;
+        struct stat current;
+        ok = reopened >= 0 && canonical_directory(root_again, root, &current, &volume_info) &&
+            has_id(current, identity(grant)) && current.st_birthtimespec.tv_sec == grant.st_birthtimespec.tv_sec &&
+            current.st_birthtimespec.tv_nsec == grant.st_birthtimespec.tv_nsec &&
+            canonical_directory(reopened, worktree, &current, &tree_fs) && has_id(current, identity(tree)) &&
+            named(reopened, ".git", dir);
+        if (reopened >= 0) close(reopened);
+        if (root_again >= 0) close(root_again);
+    }
+    if (ok) {
+        unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+        uint64_t filesystem[] = {(uint64_t)grant.st_dev, grant.st_ino, (uint64_t)grant.st_birthtimespec.tv_sec,
+            (uint64_t)grant.st_birthtimespec.tv_nsec, grant.st_mode, grant.st_uid, grant.st_gid,
+            tree.st_ino, (uint64_t)tree.st_birthtimespec.tv_sec, (uint64_t)tree.st_birthtimespec.tv_nsec,
+            tree.st_mode, tree.st_uid, tree.st_gid,
+            admin.st_ino, (uint64_t)admin.st_birthtimespec.tv_sec, (uint64_t)admin.st_birthtimespec.tv_nsec,
+            admin.st_mode, admin.st_uid, admin.st_gid,
+            before.st_ino, (uint64_t)before.st_birthtimespec.tv_sec, (uint64_t)before.st_birthtimespec.tv_nsec,
+            before.st_mode, before.st_uid, before.st_gid};
+        struct {
+            uint64_t identity[sizeof(filesystem) / sizeof(*filesystem)];
+            struct admin_file head;
+            unsigned char provenance[CC_SHA256_DIGEST_LENGTH];
+        } facts = {0};
+        memcpy(facts.identity, filesystem, sizeof(filesystem));
+        facts.head = head;
+        CC_SHA256(attribute, (CC_LONG)attribute_size, facts.provenance);
+        CC_SHA256(&facts, sizeof(facts), digest);
+        hex_digest(digest, observed.objects);
+        CC_SHA256(bytes, (CC_LONG)size, digest);
+        hex_digest(digest, observed.preimage);
+        observed.device = filesystem[0];
+        observed.inode = filesystem[1];
+        observed.birth = grant_birth(grant.st_birthtimespec);
+        *observation = observed;
+    }
+    if (config >= 0) close(config);
+    if (dir >= 0) close(dir);
+    if (selected >= 0) close(selected);
+    if (approved >= 0) close(approved);
+    if (volume >= 0) close(volume);
+    return ok;
+}
+
 enum fight_marker_result fight_publish_marker(const struct fight_marker_target *target,
     bool (*admit)(void *session),
     bool (*finalize)(void *session, struct fight_file_id config_after), void *session)

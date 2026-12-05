@@ -99,9 +99,39 @@ static enum fight_marker_result run(struct fixture *f)
     return fight_publish_marker(&f->target, admit, finalize, f);
 }
 
+static void observe_primary(const char *root)
+{
+    struct fight_primary_observation before, after;
+    char remotes[512];
+    static const char source[] = "origin\0url\0https://example.invalid/project.git";
+    assert(fight_observe_primary_checkout(root, "repo", &before, remotes, sizeof(remotes)));
+    assert(!before.detached && before.inode == id(".").inode && before.device == id(".").device);
+    assert(before.remote_bytes == sizeof(source) && !memcmp(remotes, source, sizeof(source)));
+    assert(!fight_observe_primary_checkout(root, "Repo", &after, remotes, sizeof(remotes)));
+    assert(symlink("repo", "alias") == 0 &&
+        !fight_observe_primary_checkout(root, "alias", &after, remotes, sizeof(remotes)) && unlink("alias") == 0);
+    size_t size = (size_t)read_bytes(CONFIG, (char[16384]){0});
+    add(CONFIG, "\n[core]\nworktree = /outside\n");
+    assert(!fight_observe_primary_checkout(root, "repo", &after, remotes, sizeof(remotes)) &&
+        truncate(CONFIG, (off_t)size) == 0);
+    add(CONFIG, "\n# in-place change\n");
+    assert(fight_observe_primary_checkout(root, "repo", &after, remotes, sizeof(remotes)) &&
+        !strcmp(before.objects, after.objects) && strcmp(before.preimage, after.preimage) &&
+        truncate(CONFIG, (off_t)size) == 0);
+    assert(access(GIT_LOCK, F_OK) == -1 && errno == ENOENT && access(HOST_LOCK, F_OK) == -1 && errno == ENOENT);
+    puts("primary observation retains the pinned facts and safe source; aliases and layout overrides are refused");
+}
+
 int main(int argc, char **argv)
 {
     assert((argc == 2 || argc == 3) && chdir(argv[1]) == 0);
+    if (argc == 3 && !strcmp(argv[2], "observe-primary")) {
+        observe_primary(argv[1]);
+        return 0;
+    }
+    struct fight_primary_observation primary;
+    char remotes[512];
+    assert(!fight_observe_primary_checkout(argv[1], argc == 2 ? "copy" : "repo", &primary, remotes, sizeof(remotes)));
     struct fight_marker_target observed = {.root = argv[1], .common_relative = argc == 2 ? "copy/.git" : COMMON,
         .root_id = id(".")};
     if (argc == 2) {

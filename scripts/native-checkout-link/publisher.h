@@ -25,6 +25,19 @@ struct fight_marker_target {
  * discover working trees, open backlink targets, or admit a grant. Raw config stays here. */
 bool fight_observe_marker_preimage(struct fight_marker_target *target);
 
+/* First supported client profile: a primary checkout with no registered linked worktrees.
+ * The caller supplies a canonical approved root and a nonempty root-relative checkout path.
+ * Source tuples are NUL-terminated name/kind/locator strings, never full config contents. */
+struct fight_primary_observation {
+    uint64_t device, inode, birth;
+    char objects[65], preimage[65];
+    bool detached;
+    unsigned remote_bytes;
+};
+
+bool fight_observe_primary_checkout(const char *root, const char *relative,
+    struct fight_primary_observation *observation, char *remotes, unsigned capacity);
+
 enum fight_marker_result {
     FIGHT_MARKER_HELD,
     FIGHT_MARKER_BUSY,

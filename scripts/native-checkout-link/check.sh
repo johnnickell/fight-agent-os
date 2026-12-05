@@ -21,6 +21,7 @@ fixture_git() {
 fixture_git init -q --template= "$scratch/repo"
 fixture_git -C "$scratch/repo" -c user.name=Fixture -c user.email=fixture@example.invalid commit -q --allow-empty -m fixture
 fixture_git -C "$scratch/repo" remote add origin https://example.invalid/project.git
+"$scratch/check" "$scratch" observe-primary
 fixture_git -C "$scratch/repo" worktree add -q -b fixture-linked "$scratch/linked"
 chmod 0644 "$scratch/repo/.git/config"
 printf '\n# Preserve spacing and quoting\n[user]\n\tname = "Fixture Name" # comment\n' >> "$scratch/repo/.git/config"

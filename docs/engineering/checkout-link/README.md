@@ -74,10 +74,11 @@ an absent common marker and no worktree-local marker override. Do not submit suc
  [[remote_name, url_or_pushurl, safe_locator], ...]]
 ```
 
-The native client must qualify object ownership, pinned identities, Git administrative shape and config bytes.
-The server compares the signed root facts to the active grant and rejects malformed paths and unsupported remotes.
-A client that collects only path strings or inode metadata is a test client, not a qualified native observer.
-No installed native client yet produces this complete observation from pinned objects.
+The [Mac observation client](../../../scripts/native-checkout-link/README.md#prepare-a-proposal-on-macos) signs
+facts from pinned native objects for the supported primary-checkout profile. It refuses linked worktrees and
+repositories with registered linked worktrees, rather than presenting an incomplete proposal. The server
+compares the signed root facts to the active grant and rejects malformed paths and unsupported remotes. A
+client that collects only path strings or inode metadata is not a qualified native observer.
 
 `prepared` means the journal retained the exact private proposal for ten minutes, with no reservations or intent.
 To inspect it, the original human uses a separate authenticated HTTPS request:
@@ -107,4 +108,4 @@ when Git reports the same fields. No config contents or digest are added to the 
 
 In the scoped macOS/OrbStack probe, the native descriptors and the live FPM mount agreed on common-config
 bytes, but reported different device and inode numbers for the root, checkout, common directory and config.
-Equal bytes do not establish object identity. Under the [approved authority split](../REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment), native first linking no longer depends on that correspondence. The [native library](../../../scripts/native-checkout-link/README.md) can observe an absent-marker config preimage from pinned APFS objects without writing. That result is not an authenticated complete link observation. Keep publication and transaction B disabled until the native client supplies complete pinned observations, consumes the exact current confirmation under writer exclusion in transaction A and keeps the lock through acknowledged or proven-stopped B. Direct native Linux remains unqualified. Bounded pending discovery, linked availability and designation are also unfinished; designation still needs proof of FPM access to the correct linked Worktree.
+Equal bytes do not establish object identity. Under the [approved authority split](../REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment), native first linking no longer depends on that correspondence. The [native library](../../../scripts/native-checkout-link/README.md) supplies pinned facts to the preparation client, but has no connection to the confirmed operation's physical phases. Keep publication disabled until the native client re-observes under writer exclusion, consumes the exact confirmation in transaction A, then keeps the lock through acknowledged or proven-stopped B. Direct native Linux remains unqualified. Bounded pending discovery, linked availability and designation are also unfinished; designation still needs proof of FPM access to the correct linked Worktree.

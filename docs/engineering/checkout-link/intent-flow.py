@@ -13,6 +13,7 @@ with Diagram(
                'width': '1.8', 'height': '0.6', 'margin': '0.15,0.1'},
     edge_attr={'fontname': 'DejaVu Sans', 'style': 'dotted'},
 ):
+    native = Node('Mac observation client\nPinned primary checkout and config', nodeid='native')
     with Cluster('Installed entries'):
         console = Node('Protected Console\nSigned native observation', nodeid='console')
         http = Node('Authenticated HTTPS\nOriginal human reads and confirms', nodeid='http')
@@ -21,6 +22,7 @@ with Diagram(
         consent = Node('Confirmation query and command\nRecheck registration and fingerprint', nodeid='consent')
         held = Node('Publish remains held\nNo reservation, Git write or link', nodeid='held')
     journal = Node('PostgreSQL proposal journal\nPrivate evidence and human consent', nodeid='journal')
+    native >> Edge(label='Challenge-bound facts') >> console
     console >> Edge(label='Observe') >> prepare
     http >> Edge(label='Retrieve or confirm') >> consent
     prepare >> Edge(label='Retain') >> journal
