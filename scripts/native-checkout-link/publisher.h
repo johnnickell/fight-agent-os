@@ -15,14 +15,14 @@ struct fight_marker_target {
     const char *common_relative;
     struct fight_file_id root_id, common_id, config_before;
     unsigned config_mode, config_group;
-    unsigned char config_sha256[32], provenance_sha256[32];
+    unsigned char config_sha256[32], provenance_sha256[32], worktree_admin_sha256[32];
     const char *marker;
 };
 
 /* Reads the absent-marker preimage without creating a lock or changing Git. The trusted caller
  * supplies the approved root path/ID and contained common-directory locator; success fills the
- * common/config identities and preimage fields. This is not grant admission, checkout discovery,
- * source or worktree evidence. Raw config stays inside this library. */
+ * common/config identities, config preimage and Git worktree-admin fingerprint. This does not
+ * discover working trees, open backlink targets, or admit a grant. Raw config stays here. */
 bool fight_observe_marker_preimage(struct fight_marker_target *target);
 
 enum fight_marker_result {

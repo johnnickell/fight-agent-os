@@ -21,6 +21,7 @@ struct fixture {
     struct fight_marker_target target;
     unsigned admitted, finalized;
     bool allow, acknowledge, move;
+    const char *change_admin_file;
     struct fight_file_id after;
 };
 
@@ -75,6 +76,9 @@ static bool admit(void *session)
     if (f->move) {
         assert(rename(COMMON, "repo/.git-moved") == 0);
         assert(mkdir(COMMON, 0700) == 0);
+    }
+    if (f->change_admin_file) {
+        add(f->change_admin_file, "changed-after-admission\n");
     }
     return f->allow;
 }
@@ -148,6 +152,19 @@ int main(int argc, char **argv)
     assert(run(&f) == FIGHT_MARKER_HELD);
     assert(rmdir(COMMON) == 0 && rename("repo/.git-moved", COMMON) == 0);
     f.move = false;
+    puts("main and linked HEAD or backlink drift during admission must not publish");
+    const char *admin_paths[] = {COMMON "/HEAD", COMMON "/worktrees/linked/HEAD",
+        COMMON "/worktrees/linked/gitdir", COMMON "/worktrees/linked/commondir"};
+    for (unsigned i = 0; i < sizeof(admin_paths) / sizeof(admin_paths[0]); ++i) {
+        f.change_admin_file = admin_paths[i];
+        struct stat before, after;
+        assert(lstat(f.change_admin_file, &before) == 0);
+        assert(run(&f) == FIGHT_MARKER_HELD && f.finalized == 0);
+        assert(id(CONFIG).inode == original.config_before.inode && access(GIT_LOCK, F_OK) == -1 && errno == ENOENT);
+        assert(lstat(f.change_admin_file, &after) == 0 && after.st_ino == before.st_ino && after.st_size > before.st_size);
+        assert(truncate(f.change_admin_file, before.st_size) == 0);
+    }
+    f.change_admin_file = NULL;
     assert(rename(CONFIG, SAVED) == 0 && symlink("config.saved", CONFIG) == 0);
     observed = original;
     assert(!fight_observe_marker_preimage(&observed));

@@ -12,6 +12,7 @@
 #include <regex.h>
 #include <spawn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/acl.h>
 #include <sys/file.h>
@@ -171,51 +172,11 @@ static bool missing(int dir, const char *name)
     return fstatat(dir, name, &st, AT_SYMLINK_NOFOLLOW) < 0 && errno == ENOENT;
 }
 
-/* The first native profile does not support worktree-specific config, even when dormant. */
-static bool no_worktree_config(int dir)
-{
-    if (!missing(dir, "config.worktree")) {
-        return false;
-    }
-    int fd = openat(dir, "worktrees", DIR_FLAGS);
-    if (fd < 0) {
-        return errno == ENOENT;
-    }
-    DIR *entries = fdopendir(fd);
-    if (!entries) {
-        close(fd);
-        return false;
-    }
-    bool ok = false;
-    for (unsigned seen = 0; seen <= 128; ++seen) {
-        errno = 0;
-        struct dirent *entry = readdir(entries);
-        if (!entry) {
-            ok = errno == 0 && named(dir, "worktrees", fd);
-            break;
-        }
-        if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
-            continue;
-        }
-        int worktree = openat(fd, entry->d_name, DIR_FLAGS);
-        if (worktree < 0) {
-            break;
-        }
-        bool absent = missing(worktree, "config.worktree") && named(fd, entry->d_name, worktree);
-        close(worktree);
-        if (!absent) {
-            break;
-        }
-    }
-    closedir(entries);
-    return ok;
-}
-
-static ssize_t read_config(int fd, char *bytes)
+static ssize_t read_bounded(int fd, char *bytes, size_t capacity)
 {
     size_t size = 0;
-    while (size <= CONFIG_LIMIT) {
-        ssize_t n = pread(fd, bytes + size, CONFIG_LIMIT + 1 - size, (off_t)size);
+    while (size < capacity) {
+        ssize_t n = pread(fd, bytes + size, capacity - size, (off_t)size);
         if (n < 0 && errno == EINTR) {
             continue;
         }
@@ -225,6 +186,111 @@ static ssize_t read_config(int fd, char *bytes)
         size += (size_t)n;
     }
     return -1;
+}
+
+static ssize_t read_config(int fd, char *bytes)
+{
+    return read_bounded(fd, bytes, CONFIG_LIMIT + 1);
+}
+
+struct admin_file {
+    struct fight_file_id id;
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+};
+
+static bool admin_file(int dir, const char *name, struct admin_file *fact)
+{
+    int fd = openat(dir, name, FILE_FLAGS | O_RDONLY);
+    if (fd < 0) {
+        return false;
+    }
+    char bytes[PATH_MAX + 1];
+    struct stat st;
+    ssize_t size;
+    bool ok = plain_file(fd, &st) && (size = read_bounded(fd, bytes, sizeof(bytes))) > 0 &&
+        bytes[size - 1] == '\n' && named(dir, name, fd);
+    if (ok) {
+        fact->id = identity(st);
+        CC_SHA256(bytes, (CC_LONG)size, fact->digest);
+    }
+    close(fd);
+    return ok;
+}
+
+static int compare_digest(const void *left, const void *right)
+{
+    return memcmp(left, right, CC_SHA256_DIGEST_LENGTH);
+}
+
+/* Record Git's administrative facts, without following any registered backlink. */
+static bool observe_worktree_admin(int dir, unsigned char *digest)
+{
+    struct {
+        struct admin_file head;
+        struct fight_file_id list_id;
+        unsigned char entries[32][CC_SHA256_DIGEST_LENGTH];
+    } snapshot = {0};
+    if (!missing(dir, "config.worktree") || !admin_file(dir, "HEAD", &snapshot.head)) {
+        return false;
+    }
+    int fd = openat(dir, "worktrees", DIR_FLAGS);
+    if (fd < 0) {
+        return errno == ENOENT && CC_SHA256(&snapshot, sizeof(snapshot), digest);
+    }
+    DIR *entries = fdopendir(fd);
+    if (!entries) {
+        close(fd);
+        return false;
+    }
+    struct stat st;
+    struct statfs fs;
+    bool ok = false;
+    size_t count = 0;
+    if (owned_directory(fd, &st, &fs)) {
+        snapshot.list_id = identity(st);
+        for (;;) {
+            errno = 0;
+            struct dirent *entry = readdir(entries);
+            if (!entry) {
+                ok = errno == 0 && named(dir, "worktrees", fd);
+                break;
+            }
+            if (!strcmp(entry->d_name, ".") || !strcmp(entry->d_name, "..")) {
+                continue;
+            }
+            if (count == sizeof(snapshot.entries) / sizeof(*snapshot.entries) || entry->d_namlen > NAME_MAX) {
+                break;
+            }
+            int admin = openat(fd, entry->d_name, DIR_FLAGS);
+            if (admin < 0) {
+                break;
+            }
+            struct {
+                struct fight_file_id id;
+                struct admin_file head, backlink, common;
+                char name[NAME_MAX + 1];
+            } link = {0};
+            bool observed = owned_directory(admin, &st, &fs) && missing(admin, "config.worktree") &&
+                admin_file(admin, "HEAD", &link.head) && admin_file(admin, "gitdir", &link.backlink) &&
+                admin_file(admin, "commondir", &link.common) && named(fd, entry->d_name, admin);
+            close(admin);
+            if (!observed) {
+                break;
+            }
+            link.id = identity(st);
+            memcpy(link.name, entry->d_name, (size_t)entry->d_namlen + 1);
+            CC_SHA256(&link, sizeof(link), snapshot.entries[count++]);
+        }
+    }
+    closedir(entries);
+    qsort(snapshot.entries, count, sizeof(*snapshot.entries), compare_digest);
+    return ok && CC_SHA256(&snapshot, sizeof(snapshot), digest);
+}
+
+static bool same_worktree_admin(int dir, const struct fight_marker_target *target)
+{
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    return observe_worktree_admin(dir, digest) && !memcmp(digest, target->worktree_admin_sha256, sizeof(digest));
 }
 
 /* Use Git's grammar, but give the decoder only the pinned file on stdin and no repository context. */
@@ -388,7 +454,7 @@ bool fight_observe_marker_preimage(struct fight_marker_target *target)
     bool ok = config >= 0 && plain_file(config, &st) &&
         (size = read_config(config, bytes)) >= 0 &&
         (attribute_size = provenance(config, attribute, sizeof(attribute))) >= 0 &&
-        exact_keys(decoded, decode(config, decoded), NULL) && no_worktree_config(dir) &&
+        exact_keys(decoded, decode(config, decoded), NULL) && observe_worktree_admin(dir, observed.worktree_admin_sha256) &&
         unchanged(dir, config, &st, bytes, size);
     if (ok) {
         observed.config_before = identity(st);
@@ -397,7 +463,8 @@ bool fight_observe_marker_preimage(struct fight_marker_target *target)
         CC_SHA256(bytes, (CC_LONG)size, observed.config_sha256);
         CC_SHA256(attribute, (CC_LONG)attribute_size, observed.provenance_sha256);
         int reopened = open_common(&observed, NULL, NULL);
-        ok = reopened >= 0 && observed_provenance(config, &observed) && named(dir, "config", config);
+        ok = reopened >= 0 && observed_provenance(config, &observed) && named(dir, "config", config) &&
+            same_worktree_admin(reopened, &observed);
         if (reopened >= 0) {
             close(reopened);
         }
@@ -439,7 +506,8 @@ enum fight_marker_result fight_publish_marker(const struct fight_marker_target *
         result = errno == EWOULDBLOCK ? FIGHT_MARKER_BUSY : FIGHT_MARKER_HELD;
         goto done;
     }
-    if (!current_location(target, dir, host) || !admit(session) || !current_location(target, dir, host)) {
+    if (!current_location(target, dir, host) || !same_worktree_admin(dir, target) ||
+        !admit(session) || !current_location(target, dir, host) || !same_worktree_admin(dir, target)) {
         goto done;
     }
     lock = openat(dir, GIT_LOCK, FILE_FLAGS | O_RDWR | O_CREAT | O_EXCL, 0600);
@@ -449,7 +517,7 @@ enum fight_marker_result fight_publish_marker(const struct fight_marker_target *
     }
     config = openat(dir, "config", FILE_FLAGS | O_RDONLY);
     if (config < 0 || !plain_file(config, &before) || (before.st_mode & 0777) != target->config_mode ||
-        before.st_gid != target->config_group || !observed_provenance(config, target) || !no_worktree_config(dir)) {
+        before.st_gid != target->config_group || !observed_provenance(config, target)) {
         goto done;
     }
     char bytes[CONFIG_LIMIT + 1], prior[DECODED_LIMIT], decoded[DECODED_LIMIT];
@@ -480,7 +548,7 @@ enum fight_marker_result fight_publish_marker(const struct fight_marker_target *
         if (decoded_size <= prior_size || memcmp(prior, decoded, (size_t)prior_size) ||
             !exact_keys(decoded + prior_size, decoded_size - prior_size, target->marker) ||
             (size_t)(decoded_size - prior_size) != sizeof(MARKER_KEY) + 1 + strlen(target->marker) ||
-            fcntl(lock, F_FULLFSYNC) || !current_location(target, dir, host) || !no_worktree_config(dir) ||
+            fcntl(lock, F_FULLFSYNC) || !current_location(target, dir, host) || !same_worktree_admin(dir, target) ||
             !named(dir, GIT_LOCK, lock) || !unchanged(dir, config, &before, bytes, size) ||
             !observed_provenance(config, target) || !observed_provenance(lock, target) ||
             renameat(dir, GIT_LOCK, dir, "config")) {
@@ -497,7 +565,7 @@ enum fight_marker_result fight_publish_marker(const struct fight_marker_target *
     struct stat after;
     if (readback >= 0 && fstat(expected, &st) == 0 && fstat(readback, &after) == 0 &&
         has_id(after, identity(st)) && sync_config(dir, readback) && current_location(target, dir, host) &&
-        no_worktree_config(dir) && unchanged(dir, readback, &before, bytes, size) &&
+        same_worktree_admin(dir, target) && unchanged(dir, readback, &before, bytes, size) &&
         observed_provenance(readback, target) &&
         finalize(session, identity(after))) {
         result = FIGHT_MARKER_ACKNOWLEDGED;
