@@ -72,17 +72,18 @@ static int walk(int base, const char *relative)
     return -1;
 }
 
-static bool owned_directory(int fd, struct fight_file_id expected, struct statfs *fs)
+static bool owned_directory(int fd, struct stat *st, struct statfs *fs)
 {
-    struct stat st;
-    return fstat(fd, &st) == 0 && has_id(st, expected) && st.st_uid == geteuid() &&
-        !(st.st_mode & 0022) && fstatfs(fd, fs) == 0 && !strcmp(fs->f_fstypename, "apfs") &&
-        (fs->f_flags & MNT_LOCAL) && !(fs->f_flags & MNT_RDONLY);
+    return fstat(fd, st) == 0 && st->st_uid == geteuid() && !(st->st_mode & 0022) &&
+        fstatfs(fd, fs) == 0 && !strcmp(fs->f_fstypename, "apfs") && (fs->f_flags & MNT_LOCAL) &&
+        !(fs->f_flags & MNT_RDONLY);
 }
 
-static int open_common(const struct fight_marker_target *target, int *pinned_root)
+/* Only preimage observation may discover a common-directory identity. Writers compare a retained one. */
+static int open_common(const struct fight_marker_target *target, int *pinned_root, struct fight_file_id *observed)
 {
     struct statfs root_fs, common_fs;
+    struct stat st;
     int volume = open("/", DIR_FLAGS);
     if (volume < 0) {
         return -1;
@@ -92,11 +93,16 @@ static int open_common(const struct fight_marker_target *target, int *pinned_roo
     if (root < 0) {
         return -1;
     }
-    int common = owned_directory(root, target->root_id, &root_fs) ? walk(root, target->common_relative) : -1;
-    if (common >= 0 && (!owned_directory(common, target->common_id, &common_fs) ||
-        memcmp(&root_fs.f_fsid, &common_fs.f_fsid, sizeof(root_fs.f_fsid)))) {
-        close(common);
-        common = -1;
+    int common = owned_directory(root, &st, &root_fs) && has_id(st, target->root_id)
+        ? walk(root, target->common_relative) : -1;
+    if (common >= 0) {
+        if (!owned_directory(common, &st, &common_fs) || (!observed && !has_id(st, target->common_id)) ||
+            memcmp(&root_fs.f_fsid, &common_fs.f_fsid, sizeof(root_fs.f_fsid))) {
+            close(common);
+            common = -1;
+        } else if (observed) {
+            *observed = identity(st);
+        }
     }
     if (common >= 0 && pinned_root) {
         *pinned_root = root;
@@ -108,7 +114,7 @@ static int open_common(const struct fight_marker_target *target, int *pinned_roo
 
 static bool current_location(const struct fight_marker_target *target, int dir, int lock)
 {
-    int reopened = open_common(target, NULL);
+    int reopened = open_common(target, NULL, NULL);
     if (reopened < 0) {
         return false;
     }
@@ -358,18 +364,66 @@ static bool unchanged(int dir, int config, const struct stat *before, const char
         !memcmp(actual, bytes, (size_t)size);
 }
 
+static bool native_target(const struct fight_marker_target *target)
+{
+    return geteuid() != 0 && geteuid() == getuid() && getegid() == getgid() && target &&
+        target->root && target->root[0] == '/' && target->common_relative;
+}
+
+bool fight_observe_marker_preimage(struct fight_marker_target *target)
+{
+    if (!native_target(target)) {
+        return false;
+    }
+    struct fight_marker_target observed = *target;
+    int root = -1;
+    int dir = open_common(&observed, &root, &observed.common_id);
+    if (dir < 0) {
+        return false;
+    }
+    int config = openat(dir, "config", FILE_FLAGS | O_RDONLY);
+    char bytes[CONFIG_LIMIT + 1], decoded[DECODED_LIMIT], attribute[128];
+    struct stat st;
+    ssize_t size, attribute_size;
+    bool ok = config >= 0 && plain_file(config, &st) &&
+        (size = read_config(config, bytes)) >= 0 &&
+        (attribute_size = provenance(config, attribute, sizeof(attribute))) >= 0 &&
+        exact_keys(decoded, decode(config, decoded), NULL) && no_worktree_config(dir) &&
+        unchanged(dir, config, &st, bytes, size);
+    if (ok) {
+        observed.config_before = identity(st);
+        observed.config_mode = st.st_mode & 0777;
+        observed.config_group = st.st_gid;
+        CC_SHA256(bytes, (CC_LONG)size, observed.config_sha256);
+        CC_SHA256(attribute, (CC_LONG)attribute_size, observed.provenance_sha256);
+        int reopened = open_common(&observed, NULL, NULL);
+        ok = reopened >= 0 && observed_provenance(config, &observed) && named(dir, "config", config);
+        if (reopened >= 0) {
+            close(reopened);
+        }
+    }
+    if (config >= 0) {
+        close(config);
+    }
+    close(dir);
+    close(root);
+    if (ok) {
+        *target = observed;
+    }
+    return ok;
+}
+
 enum fight_marker_result fight_publish_marker(const struct fight_marker_target *target,
     bool (*admit)(void *session),
     bool (*finalize)(void *session, struct fight_file_id config_after), void *session)
 {
     char suffix[704];
-    if (geteuid() == 0 || geteuid() != getuid() || getegid() != getgid() || !target || !admit || !finalize ||
-        !target->root || target->root[0] != '/' || !target->common_relative) {
+    if (!native_target(target) || !admit || !finalize) {
         return FIGHT_MARKER_HELD;
     }
     size_t extra = marker_suffix(target->marker, suffix, sizeof(suffix));
     int root = -1;
-    int dir = extra ? open_common(target, &root) : -1;
+    int dir = extra ? open_common(target, &root, NULL) : -1;
     if (dir < 0) {
         return FIGHT_MARKER_HELD;
     }

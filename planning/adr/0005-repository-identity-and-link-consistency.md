@@ -142,6 +142,12 @@ ordinary-create result/replay requirements as described above, while preserving 
 The other identity, source, uniqueness and business consistency rules remain.
 The original acceptance below remains historical evidence for the original subjects, not for this amendment.
 
+## Approved native authority amendment — TASK-00079
+
+The maintainer replied exactly **“approved”** to making one enrolled native observer authoritative for first physical linking and requiring separately verified Docker access for Dashboard designation. This amends decisions 4 and 6 and the [supporting contract](../../docs/engineering/REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment) only where they conflate those capabilities. The existing non-root installation operator and exact active root grant govern the native observer; pinned native objects and authenticated evidence govern the physical confirmation. The human sees fresh operation-bound evidence and confirms over authenticated HTTPS. Neither a caller-supplied actor nor a caller-supplied path establishes authority.
+
+Browser and CLI refer to the same database CheckoutId. The existing marker only correlates that ID and can be copied; there is no second marker or sentinel. Native linking does not require proving that the Docker bind exposes the same descendant. Dashboard access does: require the actual approved FPM read-only bind and proof of access to the correct linked Worktree, or report unavailable and withhold designation. Neither equal paths, equal bytes nor virtual inode metadata suffice. Do not reinterpret prior FPM confirmations or intents. Existing admission, reservations, exclusion, rollback and retry rules remain binding. Approval is not deployment qualification and does not waive direct native Linux verification.
+
 ## Human acceptance
 
 John replied exactly **“approved”** on 2026-10-19 after reading the shortened ADR and linked technical note

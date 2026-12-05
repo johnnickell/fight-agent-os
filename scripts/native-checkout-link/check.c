@@ -97,10 +97,35 @@ static enum fight_marker_result run(struct fixture *f)
 
 int main(int argc, char **argv)
 {
-    assert(argc == 3 && chdir(argv[1]) == 0);
+    assert((argc == 2 || argc == 3) && chdir(argv[1]) == 0);
+    struct fight_marker_target observed = {.root = argv[1], .common_relative = argc == 2 ? "copy/.git" : COMMON,
+        .root_id = id(".")};
+    if (argc == 2) {
+        assert(!fight_observe_marker_preimage(&observed));
+        assert(access("copy/.git/config.lock", F_OK) == -1 && errno == ENOENT);
+        assert(access("copy/.git/fightagentos-checkoutlink.lock", F_OK) == -1 && errno == ENOENT);
+        puts("copied marker refuses native preimage without creating locks");
+        return 0;
+    }
+    puts("read-only native preimage and grant/target identity checks");
     struct fixture f = {.target = {.root = argv[1], .common_relative = COMMON, .root_id = id("."),
         .common_id = id(COMMON), .marker = argv[2]}};
     read_baseline(&f);
+    assert(fight_observe_marker_preimage(&observed));
+    assert(observed.common_id.inode == f.target.common_id.inode && observed.common_id.device == f.target.common_id.device);
+    assert(observed.config_before.inode == f.target.config_before.inode &&
+        observed.config_before.device == f.target.config_before.device && observed.config_group == f.target.config_group &&
+        observed.config_mode == f.target.config_mode);
+    assert(!memcmp(observed.config_sha256, f.target.config_sha256, sizeof(observed.config_sha256)) &&
+        !memcmp(observed.provenance_sha256, f.target.provenance_sha256, sizeof(observed.provenance_sha256)));
+    assert(access(GIT_LOCK, F_OK) == -1 && errno == ENOENT && access(HOST_LOCK, F_OK) == -1 && errno == ENOENT);
+    observed.marker = argv[2];
+    f.target = observed;
+    ++observed.root_id.inode;
+    assert(!fight_observe_marker_preimage(&observed));
+    observed = f.target;
+    observed.common_relative = "repo/../repo/.git";
+    assert(!fight_observe_marker_preimage(&observed));
     struct fight_marker_target original = f.target;
     assert(run(&f) == FIGHT_MARKER_HELD && f.admitted == 1 && f.finalized == 0);
     assert(id(CONFIG).inode == original.config_before.inode);
@@ -124,10 +149,17 @@ int main(int argc, char **argv)
     assert(rmdir(COMMON) == 0 && rename("repo/.git-moved", COMMON) == 0);
     f.move = false;
     assert(rename(CONFIG, SAVED) == 0 && symlink("config.saved", CONFIG) == 0);
-    assert(run(&f) == FIGHT_MARKER_HELD && unlink(CONFIG) == 0 && rename(SAVED, CONFIG) == 0);
-    ++f.target.config_before.inode;
-    assert(run(&f) == FIGHT_MARKER_HELD);
-    f.target = original;
+    observed = original;
+    assert(!fight_observe_marker_preimage(&observed));
+    assert(run(&f) == FIGHT_MARKER_HELD && unlink(CONFIG) == 0);
+    char replacement[16385];
+    replacement[read_bytes(SAVED, replacement)] = '\0';
+    add(CONFIG, replacement);
+    assert(chmod(CONFIG, original.config_mode) == 0 && fight_observe_marker_preimage(&observed));
+    assert(observed.config_before.inode != original.config_before.inode &&
+        !memcmp(observed.config_sha256, original.config_sha256, sizeof(observed.config_sha256)));
+    assert(run(&f) == FIGHT_MARKER_HELD && f.finalized == 0);
+    assert(unlink(CONFIG) == 0 && rename(SAVED, CONFIG) == 0);
     assert(chmod(CONFIG, 0664) == 0 && run(&f) == FIGHT_MARKER_HELD);
     assert(chmod(CONFIG, original.config_mode) == 0);
     add(COMMON "/worktrees/linked/config.worktree", "[fightagentos]\ncheckoutlink=unknown\n");
@@ -145,6 +177,7 @@ int main(int argc, char **argv)
     for (unsigned i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
         add(CONFIG, cases[i]);
         if (i != 0) {
+            assert(!fight_observe_marker_preimage(&observed));
             read_baseline(&f);
         }
         assert(run(&f) == FIGHT_MARKER_HELD && truncate(CONFIG, baseline_size) == 0);

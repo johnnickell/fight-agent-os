@@ -37,6 +37,16 @@ results, reservations, generation fences or writer exclusion. Those results desc
 work, not an ordinary create guarantee. Every actual entry and physical phase owns its stated admission;
 no blanket Application recheck or ordinary permission-revocation/commit lock follows from this protocol.
 
+## TASK-00079 native authority amendment
+
+The maintainer replied exactly **“approved”** to the [ADR amendment](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-native-authority-amendment--task-00079). In sections 4–8, apply the following split to first physical links and Dashboard designation. Other physical mutation, admission, reservation, exclusion and recovery rules remain unchanged.
+
+- **Physical evidence:** one authenticated native observer enrolled for the installation Host, existing non-root operator and exact active root/grant revision supplies canonical native paths, pinned object identities, exact raw config preimage and Git/source/worktree facts. It proves native containment, access and ownership. Neither FPM preview nor caller-provided claims confer this authority. Browser confirmation over authenticated HTTPS presents fresh evidence bound to the exact operation and requires explicit action by the original authorized human. Do not adapt an old FPM-based confirmation or intent into this flow.
+- **Publication and finalization:** transaction A commits before writing. Under the same native Host lock, revalidate authority and the exact pinned preimage, conditionally publish and verify the intended replacement, and keep exclusion through transaction B acknowledgement or proof its original execution stopped. A lost response requires reconciliation of the original operation. A matching Docker path or config digest cannot supply any of those facts, and linking does not wait on Docker correspondence.
+- **Dashboard availability:** verify actual approved FPM read-only mount and readability separately, and prove access to the correct linked descendant before designation or filesystem use. Equal path strings, matching bytes or virtual inode metadata do not prove that correspondence. Unproved access means unavailable, not a fallback or designation. Both clients refer to the same database CheckoutId; the one shared Git marker remains copyable evidence only. No second marker or sentinel.
+
+Direct native Linux qualification remains required; a macOS VM bind is not native Linux evidence. An unqualified writer remains held.
+
 ## Context and decision boundary
 
 [WF-008](../../planning/wayfinder/tickets/WF-008-establish-repository-identity-and-registration-boundaries.md)
@@ -236,7 +246,8 @@ reference and immutable canonical digest to all of:
 - verified human actor/type, Workspace, Repository, enrolled Host and intended command;
 - internally reserved Checkout/Worktree IDs (if new), intended link generation and operation ID;
 - exact canonical approved working-tree path, common directory, Git administrative directory, observed object
-  identities, root IDs/revisions and actual mount/read/write/ownership capability;
+  identities, root IDs/revisions and actual native read/write/ownership capability for first links; FPM mount
+  and descendant access are a separate Dashboard requirement;
 - raw common-config marker cardinality/bytes, recognized marker fields, relevant config shape and worktree facts;
 - the complete sorted remote-name/raw-locator observations and normalized supported source set (secret-bearing
   observations cause rejection rather than being persisted), plus source relationship/claim decisions;

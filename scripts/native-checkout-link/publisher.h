@@ -19,6 +19,12 @@ struct fight_marker_target {
     const char *marker;
 };
 
+/* Reads the absent-marker preimage without creating a lock or changing Git. The trusted caller
+ * supplies the approved root path/ID and contained common-directory locator; success fills the
+ * common/config identities and preimage fields. This is not grant admission, checkout discovery,
+ * source or worktree evidence. Raw config stays inside this library. */
+bool fight_observe_marker_preimage(struct fight_marker_target *target);
+
 enum fight_marker_result {
     FIGHT_MARKER_HELD,
     FIGHT_MARKER_BUSY,
@@ -27,7 +33,7 @@ enum fight_marker_result {
 };
 
 /* No executable or application binding is provided. The owner must authenticate both parties,
- * prove the actual grant/mount and current phase authority in admit, and keep finalize synchronous
+ * prove the active native grant and current phase authority in admit, and keep finalize synchronous
  * until B is acknowledged or known quiescent. A lost transport is not proof of quiescence. */
 enum fight_marker_result fight_publish_marker(const struct fight_marker_target *target,
     bool (*admit)(void *session),

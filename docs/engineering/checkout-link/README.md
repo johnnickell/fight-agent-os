@@ -49,7 +49,4 @@ when Git reports the same fields. No config contents or digest are added to the 
 
 In the scoped macOS/OrbStack probe, the native descriptors and the live FPM mount agreed on common-config
 bytes, but reported different device and inode numbers for the root, checkout, common directory and config.
-Equal bytes do not establish object identity. Keep publication and transaction B disabled until cross-boundary
-object identity, the native preimage and intended atomic replacement, and lock lifetime through acknowledged
-or proven-stopped B are qualified. Bounded pending discovery, linked availability and designation are also
-unfinished.
+Equal bytes do not establish object identity. Under the [approved authority split](../REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment), native first linking no longer depends on that correspondence. The [native library](../../../scripts/native-checkout-link/README.md) can observe an absent-marker config preimage from pinned APFS objects without writing. That result is not an authenticated complete link observation. Keep publication and transaction B disabled until enrollment, active-grant admission, complete native evidence, HTTPS confirmation and the foreground exchange through acknowledged or proven-stopped B are qualified. Direct native Linux remains unqualified. Bounded pending discovery, linked availability and designation are also unfinished; designation still needs proof of FPM access to the correct linked Worktree.

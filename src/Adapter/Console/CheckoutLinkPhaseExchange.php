@@ -89,7 +89,7 @@ final readonly class CheckoutLinkPhaseExchange
             throw new CheckoutLinkConflict();
         }
         if ($phase !== 'status') {
-            // Identity admission does not prove the retained native objects and actual FPM objects correspond.
+            // A signed phase alone does not establish complete native observations or a qualified writer.
             return ['status' => 'held', 'reason' => 'physical_boundary_unqualified'];
         }
         $status = $this->queries->fetch(new GetCheckoutLinkResult($retained->request));

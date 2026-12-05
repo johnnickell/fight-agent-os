@@ -44,6 +44,11 @@ for tree in repo linked; do
 done
 observations > "$scratch/after"
 cmp "$scratch/before" "$scratch/after"
+cp -R "$scratch/repo" "$scratch/copy"
+rm -- "$scratch/copy/.git/fightagentos-checkoutlink.lock"
+cmp "$scratch/repo/.git/config" "$scratch/copy/.git/config"
+"$scratch/check" "$scratch"
+cmp "$scratch/repo/.git/config" "$scratch/copy/.git/config"
 clean
 trap - EXIT
-printf '%s\n' 'One real repository and one linked worktree checked and removed; marker visible in both before removal.'
+printf '%s\n' 'Original, linked worktree and copied repository removed; copied marker was refused.'
