@@ -3,9 +3,9 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
-  useState,
-  useSyncExternalStore
+  useState
 } from 'react';
 import BootstrapButton from 'react-bootstrap/Button';
 import Modal from 'react-bootstrap/Modal';
@@ -21,9 +21,12 @@ import type { AdminAction, UserAdministrationService } from './UserAdministratio
 import type { DirectoryUser } from './UserDirectoryService.js';
 
 type Selection = { action: AdminAction; label: string; target?: string };
-export type AdministrationNotice = Readonly<{ message: string; error: boolean }>;
+export type AdministrationNotice = Readonly<{
+  message: string;
+  error: boolean;
+}>;
 
-function AdminRecords<T>({
+export function AdminRecords<T>({
   title,
   load,
   retry,
@@ -42,6 +45,7 @@ function AdminRecords<T>({
   children: (rows: readonly T[]) => React.ReactNode;
 }) {
   const id = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [request, setRequest] = useState({ page: 1 });
   const [response, setResponse] = useState<{
     request: typeof request;
@@ -69,11 +73,15 @@ function AdminRecords<T>({
     };
   }, [request, load, result, allowed, scope]);
   const move = (page: number) => {
-    if (scope.isCurrent()) setRequest({ page });
+    if (!scope.isCurrent()) return;
+    heading.current?.focus();
+    setRequest({ page });
   };
   return (
     <section className="border rounded p-3 my-3" aria-labelledby={id}>
-      <h2 id={id}>{title}</h2>
+      <h3 className="h5" id={id} ref={heading} tabIndex={-1}>
+        {title}
+      </h3>
       {!result ? (
         <p role="status">Loading {title.toLowerCase()}.</p>
       ) : result.ok ? (
@@ -126,11 +134,15 @@ export function UserAdministration({
   user,
   service,
   cache,
+  pending,
+  onWaitingChange,
   onOutcome
 }: {
   user: DirectoryUser;
   service: UserAdministrationService;
   cache: AuthorityCache;
+  pending: boolean;
+  onWaitingChange?: ((waiting: boolean) => void) | undefined;
   onOutcome: (notice: AdministrationNotice) => void;
 }) {
   const authority = useAuthority(cache);
@@ -139,21 +151,22 @@ export function UserAdministration({
   const [selected, select] = useState<Selection | null>(null);
   const [selectionScope, setSelectionScope] = useState(scope);
   if (selected && selectionScope !== scope) select(null);
-  const pending = useSyncExternalStore(service.subscribe, () => service.isPending(user.userId));
-  const roles = useCallback(
-    (page: number, signal: AbortSignal) => service.roles(page, signal),
-    [service]
-  );
   const sessions = useCallback(
     (page: number, signal: AbortSignal) => service.sessions(user.userId, page, signal),
     [service, user.userId]
   );
   const other =
     presentation.status === 'authenticated' && presentation.principal.userId !== user.userId;
-  const disable: Selection = { action: { kind: 'disable' }, label: 'Disable user' };
+  const disable: Selection = {
+    action: { kind: 'disable' },
+    label: 'Disable user'
+  };
   const lifecycle: Selection[] = [
     { action: { kind: 'enable' }, label: 'Enable user' },
-    { action: { kind: 'restore', state: 'active' }, label: 'Restore as active' },
+    {
+      action: { kind: 'restore', state: 'active' },
+      label: 'Restore as active'
+    },
     {
       action: { kind: 'restore', state: 'pending_activation' },
       label: 'Restore as pending activation'
@@ -181,40 +194,12 @@ export function UserAdministration({
     return <p>To review your own sign-ins, open Active Sessions in Account &amp; Security.</p>;
   return (
     <>
-      {pending && !selected && <p role="status">Waiting for the server to finish the change.</p>}
       {!pending && lifecycle.some(({ action }) => actionAllowed(authority, user, action)) && (
         <div className="d-flex flex-wrap gap-2" aria-label="Lifecycle actions" role="group">
           {lifecycle.map((item) => (
             <span key={item.label}>{offer(item)}</span>
           ))}
         </div>
-      )}
-      {user.state === 'active' && adminAccess(presentation, 'READ_ROLES', 'MANAGE_USER_ROLES') && (
-        <AdminRecords
-          title="Role catalog"
-          load={roles}
-          retry={() => service.retryRead()}
-          allowed={adminAccess(authority, 'READ_ROLES', 'MANAGE_USER_ROLES')}
-          scope={scope}
-        >
-          {(rows) =>
-            rows.length === 0 ? (
-              <p>No roles in this catalog.</p>
-            ) : (
-              <ul className="list-unstyled text-break">
-                {rows.map((role) => (
-                  <li key={role.id} className="my-2 d-flex flex-wrap align-items-center gap-2">
-                    <span>
-                      {role.name} ({role.managed ? 'Managed' : 'Custom'})
-                    </span>
-                    {offer({ action: { kind: 'assign', role }, label: `Assign ${role.name}` })}
-                    {offer({ action: { kind: 'remove', role }, label: `Remove ${role.name}` })}
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </AdminRecords>
       )}
       {adminAccess(presentation, 'READ_SESSIONS') && (
         <AdminRecords
@@ -239,7 +224,10 @@ export function UserAdministration({
                     >
                       <span>{label}</span>
                       {offer({
-                        action: { kind: 'revoke', sessionId: session.sessionId },
+                        action: {
+                          kind: 'revoke',
+                          sessionId: session.sessionId
+                        },
                         label: `Revoke ${label}`,
                         target: label
                       })}
@@ -261,12 +249,16 @@ export function UserAdministration({
           selection={selected}
           user={user}
           onClose={() => select(null)}
+          onWaitingChange={onWaitingChange}
           onConfirm={async (reason) => {
             await service.change(user, selected.action, reason, (result) => {
               select(null);
               onOutcome(
                 result.ok
-                  ? { message: 'The server confirmed the change.', error: false }
+                  ? {
+                      message: 'The server confirmed the change.',
+                      error: false
+                    }
                   : {
                       message:
                         result.error.kind === 'conflict'
@@ -290,12 +282,14 @@ function Confirmation({
   selection,
   user,
   onClose,
-  onConfirm
+  onConfirm,
+  onWaitingChange
 }: {
   selection: Selection;
   user: DirectoryUser;
   onClose: () => void;
   onConfirm: (reason: string) => Promise<void>;
+  onWaitingChange?: ((waiting: boolean) => void) | undefined;
 }) {
   const title = useId();
   const description = useId();
@@ -303,10 +297,15 @@ function Confirmation({
   const [reason, setReason] = useState('');
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  // If an authority recheck closes a pending dialog, the detail view takes over the status.
+  useLayoutEffect(
+    () => () => {
+      if (busy.current) onWaitingChange?.(false);
+    },
+    [onWaitingChange]
+  );
   const cancel = useRef<HTMLButtonElement>(null);
   const revoke = selection.action.kind === 'revoke';
-  const elevated =
-    selection.action.kind === 'assign' && selection.action.role.name === 'ROLE_SUPER_ADMIN';
   return (
     <Modal
       show
@@ -349,7 +348,6 @@ function Confirmation({
           {selection.action.kind === 'enable' && (
             <p>This enables the account without restoring its previous sign-ins.</p>
           )}
-          {elevated && <p>This grants Super Admin authority across the entire installation.</p>}
         </div>
         {revoke && (
           <div>
@@ -393,10 +391,11 @@ function Confirmation({
             if (busy.current || (revoke && !safeAdminReason(reason))) return;
             busy.current = true;
             setPending(true);
+            onWaitingChange?.(true);
             void onConfirm(reason);
           }}
         >
-          Confirm {elevated ? 'Super Admin assignment' : revoke ? 'revocation' : 'change'}
+          Confirm {revoke ? 'revocation' : 'change'}
         </Button>
       </Modal.Footer>
     </Modal>

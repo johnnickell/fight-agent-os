@@ -12,6 +12,8 @@ import type { ComponentProps, ReactNode } from 'react';
 vi.mock('@/layouts/ApplicationFrame', () => ({
   ApplicationFrame: ({ children }: { children: ReactNode }) => <main>{children}</main>
 }));
+const pending = vi.hoisted(() => ({ settle: undefined as (() => void) | undefined }));
+
 vi.mock(import('@fight/react/account'), async (original) => ({
   ...(await original()),
   UsersPage: ({ detailHref, backHref, onOutcome, notice }: ComponentProps<typeof UsersPage>) => (
@@ -24,6 +26,14 @@ vi.mock(import('@fight/react/account'), async (original) => ({
       >
         Report outcome
       </button>
+      <button
+        type="button"
+        onClick={() => {
+          pending.settle = () => onOutcome?.({ message: 'Late change confirmed', error: false });
+        }}
+      >
+        Start pending change
+      </button>
       {notice && <p>{notice.message}</p>}
     </>
   )
@@ -34,7 +44,10 @@ const listPath = '/admin/users';
 const detailPath = `${listPath}/${targetId}`;
 const query = '?page=2&per_page=25&sort=Created&order=asc';
 
-afterEach(() => window.history.replaceState(null, '', '/'));
+afterEach(() => {
+  window.history.replaceState(null, '', '/');
+  pending.settle = undefined;
+});
 
 describe('ApplicationView Users host callbacks', () => {
   it('keeps list options in both directions and discards a detail notice after leaving', async () => {
@@ -67,6 +80,7 @@ describe('ApplicationView Users host callbacks', () => {
         'href',
         listPath + query
       );
+      fireEvent.click(screen.getByRole('button', { name: 'Start pending change' }));
       window.history.replaceState(null, '', listPath + query);
       await act(() => {
         rerender(view(listPath));
@@ -75,6 +89,8 @@ describe('ApplicationView Users host callbacks', () => {
       expect(screen.queryByText('Change confirmed')).not.toBeInTheDocument();
       rerender(view(detailPath));
       expect(screen.queryByText('Change confirmed')).not.toBeInTheDocument();
+      act(() => pending.settle?.());
+      expect(screen.queryByText('Late change confirmed')).not.toBeInTheDocument();
     } finally {
       unmount();
       authority.dispose();

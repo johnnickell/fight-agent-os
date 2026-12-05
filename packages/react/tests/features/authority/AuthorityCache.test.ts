@@ -41,6 +41,39 @@ describe('principal ownership and transitions', () => {
     expect(result.current.display).toEqual({ status: 'anonymous', reason: 'logout' });
     unmount();
   });
+  it.each(['logout', 'terminal', 'explicit sign-in', 'replacement', 'absent', 'disposal'])(
+    'ends principal continuity on %s, but not on renewal',
+    async (retirement) => {
+      const loader = vi.fn<PrincipalLoader>().mockResolvedValue(success);
+      const cache = cacheWith(loader);
+      const unverified = cache.capturePrincipalContinuity();
+      await cache.load();
+      const continuity = cache.capturePrincipalContinuity();
+      const dispatch = cache.captureScope();
+      const authentication = cache.captureAuthenticationContext();
+      expect(unverified()).toBe(false);
+      await cache.signal('refresh-started');
+      expect(dispatch.isCurrent()).toBe(false);
+      expect(continuity()).toBe(true);
+      await cache.signal('credentials-changed');
+      expect(authentication()).toBe(false);
+      expect(continuity()).toBe(true);
+      if (retirement === 'logout' || retirement === 'terminal') await cache.signal(retirement);
+      else if (retirement === 'explicit sign-in')
+        await cache.beginAuthentication().acceptCredentials();
+      else if (retirement === 'disposal') cache.dispose();
+      else {
+        loader.mockResolvedValueOnce(
+          retirement === 'absent'
+            ? { status: 'anonymous' }
+            : { status: 'principal', principal: { ...principal, userId: crypto.randomUUID() } }
+        );
+        await cache.signal('credentials-changed');
+      }
+      expect(continuity()).toBe(false);
+    }
+  );
+
   it('does not dispatch a queued request retired before the loader starts', async () => {
     const loader = vi.fn<PrincipalLoader>().mockResolvedValue(success);
     const cache = cacheWith(loader);
