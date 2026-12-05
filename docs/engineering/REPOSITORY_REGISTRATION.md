@@ -95,8 +95,6 @@ Private Swagger consumes the attribute-owned contract: explicitly run `./bin/ope
 | `GET /projects` | Optional offset 0–100000, limit 1–100; defaults 0/25 | `200` items, has_more, offset, limit |
 | `POST /projects/conflict-preview` | Same metadata/source shape as creation | `200` advisory `slug`/`source` kinds only |
 | `POST /projects/{project_id}/checkout-preview` | Enrolled `host_id`, approved `root_locator`, optional `relative_path` | `200` advisory checkout evidence or safe refusal reason |
-| `GET /projects/{project_id}/checkout-confirmations/{operation_id}` | Original human, no body | `200` safe native proposal and confirmation state |
-| `POST /projects/{project_id}/checkout-confirmations/{operation_id}` | Exact `fingerprint` shown to the original human | `204` consent recorded; physical link still held |
 | `POST /references` | No body, Content-Type or query | `200` COMB UUID reference, reserved: false |
 
 ```json
@@ -140,39 +138,13 @@ link or an approval. A first link would need a separate confirmation; this endpo
 The runtime needs an [actually mounted, readable, read-only approved root](APPROVED_ROOTS.md). The FPM image
 copies only the verified Git executable from the tooling build. The observer decodes bounded local config
 bytes on stdin with a cleared environment and without includes, hooks, helpers or repository execution. It
-makes no Git, Project or audit writes. This reader does not qualify a marker writer or accept a write grant.
+makes no Git, Project or audit writes. A legacy marker is refusal evidence, never identity or authority, and
+is not changed by the observer.
 
-## Private first-link preparation, intent and finalization
-
-Public preview still writes nothing. The internal `PrepareCheckoutLink` handler retains a private proposal only
-when the observer reports qualified native write access. It binds the human and exact request to the original
-server-issued time, observed Git and root facts, and registered revisions. An unused proposal expires after ten
-minutes. Preparation neither reserves paths nor writes audit or Git state.
-
-The internal `LinkCheckout` handler compares the retained proposal with fresh evidence outside the database
-transaction. Under the Workspace lock, it checks the expiry, Project and Host revisions and source claims again.
-One transaction records an operation, reserves the exact common directory and selected worktree paths on the Host,
-consumes the proposal, and records the required audit. Those reservations do not expire with the proposal.
-An identical admitted retry refers to the original operation; a different request under the same key conflicts.
-Pending is not linked: no link rows or success events are produced.
-
-The private `FinalizeCheckoutLink` command does not publish a marker. It needs a fresh, exact marker readback
-from an authenticated writer boundary holding the Host lock. A second database transaction checks the reserved
-operation, generation, paths, identities and current registration. It commits the Checkout, selected Worktree,
-original result and initial locator history together. Only then can it emit `CheckoutLinked` and `WorktreeLinked`.
-If finalization fails before commit, pending reservations remain. If the response is lost after commit, the internal
-`GetCheckoutLinkResult` query recovers the original typed result without another write, Git read or event. Any entry
-exposing that query must first enforce current, independent view admission.
-
-The private foreground [Console exchange](checkout-link/README.md#private-console-exchange) can retain signed
-native observations and read an exact physical operation's status after current executor and human admission.
-The HTTPS confirmation routes require `READ_PROJECTS`, `LINK_PROJECT_CHECKOUTS`, current initial Workspace
-administrator scope and the original human. They record consent without admitting intent. `publish` checks that
-consent and current enrollment, but `publish` and `finalize` still refuse physical work. An enrolled native
-client must next qualify the exact pinned observations, commit A before the marker, and hold the Host lock
-through acknowledgement or positive evidence that the original execution of B stopped. Native Linux qualification,
-linked availability reads and designation remain open. Native linking does not require FPM correspondence;
-Dashboard designation does.
+[Amended ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079)
+replaces native executor enrollment, Git marker publication, and private operation recovery with PostgreSQL-only
+links and explicit Dashboard designation. Those earlier paths are removed. Preview remains advisory while
+exact confirmation, link persistence, safe availability reads and designation are unfinished.
 
 ## Source facts, claims and recovery
 

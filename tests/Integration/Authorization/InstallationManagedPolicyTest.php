@@ -36,10 +36,10 @@ final class InstallationManagedPolicyTest extends TestCase
             ...$expected, 'READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS',
             'READ_INSTALLATION_INFORMATION'
         ];
-        $references = [...$baseReferences, 'PREVIEW_PROJECT_CHECKOUTS', 'LINK_PROJECT_CHECKOUTS'];
+        $references = [...$baseReferences, 'PREVIEW_PROJECT_CHECKOUTS'];
         $catalog = [
             ...$baseReferences, 'READ_LOGS', 'EXPORT_LOGS', 'RESTORE_LOG_ARCHIVES', 'DOWNLOAD_LOG_ARCHIVES',
-            'PREVIEW_PROJECT_CHECKOUTS', 'LINK_PROJECT_CHECKOUTS'
+            'PREVIEW_PROJECT_CHECKOUTS'
         ];
         self::assertSame($catalog, array_values($names));
         $safe = [
@@ -63,7 +63,7 @@ final class InstallationManagedPolicyTest extends TestCase
         self::assertSame($policy->toArray(), (new JsonManagedPolicy())->load()->toArray());
         // Freeze the once-generated identity mapping as well as the separately asserted authority rules.
         self::assertSame(
-            '8f3afd933b12d8946304e3fe6c08d42add4632385c248fd5ea0f8b676cbb6f34',
+            '8794630e2d853d986c8dd85d2b5dadedb96a92a0ed84910e985b7d3acad14e9d',
             hash('sha256', json_encode($policy->toArray(), JSON_THROW_ON_ERROR))
         );
     }

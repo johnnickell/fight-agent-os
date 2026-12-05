@@ -24,9 +24,7 @@ descriptors; Checkout and Worktree links remain distinct physical records. Use `
 another aggregate or Store. Registered handlers coordinate collection-like repositories and required owned audit
 through generic `TransactionalUnitOfWork` on the exact shared connection; success events follow commit.
 
-Resolve local Git locations conservatively from existing links, Git common-directory evidence, an Agent-OS-owned
-uncommitted Git configuration marker, and normalized source evidence. Require human confirmation before the first
-durable link or any ambiguous relink. Let an authorized user select one linked Worktree as the designated local
+Resolve local Git locations conservatively from confirmed PostgreSQL links, live approved-root and Git common-directory observations, and normalized source evidence. Require human confirmation before the first durable link and future manual relinks. Do not write a Git marker. Let an authorized user select one linked Worktree as the designated local
 checkout for ordinary Dashboard filesystem operations.
 
 The approved [TASK-00498](../tasks/00498-TASK.md) adds explicit User/Agent Project access grant/revoke as a
@@ -39,9 +37,9 @@ needed by configuration and execution without introducing multi-workspace assign
 | Use case | Commands | Queries | Events | Expected side effects |
 |---|---|---|---|---|
 | Register a Project | `RegisterProject` carrying adapter-generated `ProjectId` | Preview Workspace slug/source conflicts and matching evidence | `ProjectRegistered` | Void dispatch creates one Project and required audit; the adapter already knows its ID; no checkout, access or Planning mutation is implied |
-| Link the first checkout | `LinkCheckout` | Inspect Host, canonical path, Git common directory, marker, worktrees, and normalized remotes | `CheckoutLinked`, `WorktreeLinked` | Confirmed Checkout/Worktree identities and a non-committed Agent OS Git marker are recorded without changing branches or source files |
+| Link the first checkout | `LinkCheckout` | Inspect Host, approved mount, canonical path, Git common directory, worktrees, and normalized remotes | `CheckoutLinked`, `WorktreeLinked` | PostgreSQL records confirmed Checkout/Worktree identities and audit without changing Git or source files |
 | Select the Dashboard checkout | `DesignateWorktree` | List linked available Worktrees with branch, path, Host, and availability | `WorktreeDesignated` | Exactly one linked Worktree becomes the Project's ordinary Dashboard filesystem target |
-| Reconcile a moved, copied, or recloned checkout | `RelinkCheckout` or explicit conflict resolution | Explain existing marker, common-directory, source, and path evidence | `CheckoutRelinked` or conflict/refusal outcome | A confirmed link changes while Project identity and history remain stable; copied/conflicting evidence never resolves silently |
+| Reconcile a moved, copied, or recloned checkout | `RelinkCheckout` or explicit conflict resolution | Explain recorded and currently observed common-directory, source, and path evidence | `CheckoutRelinked` or conflict/refusal outcome | A confirmed link changes while Project identity and history remain stable; copied/conflicting evidence never resolves silently |
 | Change source descriptors | `ChangeProjectSource` | Preview provider-native and normalized source conflicts | `ProjectSourceChanged` | Primary/equivalent source evidence changes explicitly without changing Project identity |
 | Archive or restore a Project | `ArchiveProject`, `RestoreProject` | Query lifecycle, active Planning/execution links, and retained checkout history | `ProjectArchived`, `ProjectRestored` | New Planning/Execution is disabled or restored while identity, links, and history remain durable |
 | Inspect Project availability | N/A — read-only interaction | `GetProjectById`-style safe detail, `ListProjectCheckouts`, `ExplainCheckoutMatch` | N/A — availability is an observation | Users see exact identity, source, designated checkout, matching evidence, ambiguity, and next action |
@@ -51,7 +49,7 @@ needed by configuration and execution without introducing multi-workspace assign
 
 Do not accept arbitrary untrusted client IDs. Ordinary creation has no original-response replay guarantee: after
 commit/response loss a new attempt may conflict; a fresh authorized list/detail query reveals state and ID. Keep
-required audit independently. Physical link/relink retains ADR 0005's exact-operation results and recovery.
+required audit independently. The [database-only amendment](../adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079) applies ordinary PostgreSQL creation and fresh-read recovery to first linking. Future manual relink is separate.
 Enforce one active Project per approved source identity within the Workspace, unique active slugs, valid lifecycle transitions,
 and explicit source/fork/equivalence relationships. Directory name and slug similarity provide no matching
 authority.
@@ -63,7 +61,7 @@ worktrees share common-directory evidence but keep separate Worktree identities.
 
 Each entry adapter authenticates, validates and checks the independently justified operation Permission and
 Workspace/Project scope before configured bus dispatch. Ordinary admitted requests may finish after revocation;
-the next request checks fresh authority. Exact physical confirmation and current phase admission remain required. Registration alone never migrates
+the next request checks fresh authority. Exact first-link confirmation and current entry admission remain required. Registration alone never migrates
 Planning, changes branches, rewrites instructions, grants Agent/Workflow authority, or authorizes commit, push,
 PR, or merge.
 
@@ -109,8 +107,7 @@ independent. Existing human Role vocabulary `ROLE_REPOSITORY_ADMIN` and `ROLE_DE
 
 TASK-00566 applies the accepted standards and ADR amendments to unfinished requirements. Names here are targets,
 not current executable APIs. TASK-00574/00575 own bootstrap/registration source and needed-data migration;
-TASK-00498 owns access naming/consumers/catalog together. Existing Role names and exact `repository_id` marker
-bytes remain until their explicitly owned cutovers. Completed TASK-00077/00078 and their approvals stay historical.
+TASK-00498 owns access naming/consumers/catalog together. Existing Role names remain until their explicitly owned cutover. Completed TASK-00077/00078 and their approvals stay historical.
 
 Implements [WF-008 — Establish repository identity and registration boundaries](../wayfinder/tickets/WF-008-establish-repository-identity-and-registration-boundaries.md).
 It depends on TICKET-00023 approved-root availability and supplies Project/Checkout/Worktree identities to

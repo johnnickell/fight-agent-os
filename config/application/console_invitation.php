@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Adapter\Console\AddUserRoleCommand;
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\BootstrapWorkspaceCommand;
-use App\Adapter\Console\CheckoutLinkPhaseCommand;
 use App\Adapter\Console\CredentialDeliveryCommand;
 use App\Adapter\Console\InitialHostCommand;
 use App\Adapter\Console\InviteUserCommand;
@@ -103,7 +102,6 @@ return static function (Container $container): void {
         $application->addCommand($container->get(BootstrapSuperAdminCommand::class));
         $application->addCommand($container->get(BootstrapWorkspaceCommand::class));
         $application->addCommand($container->get(InitialHostCommand::class));
-        $application->addCommand($container->get(CheckoutLinkPhaseCommand::class));
         $application->addCommand($container->get(PruneSessionPresentationCommand::class));
         $application->addCommand($container->get(CredentialDeliveryCommand::class));
         $application->setAutoExit(false);

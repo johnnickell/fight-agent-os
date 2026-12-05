@@ -17,6 +17,15 @@ guarantees: deterministic equivalence, exact expiring confirmation, conditional 
 reservations and proved writer exclusion. Any amendment must be explicit in the same ADR decision;
 an implementation cannot silently weaken these guarantees or substitute different details.
 
+## TASK-00079 database-only linking amendment
+
+The maintainer's **“amend and continue”** approval is recorded in [ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079). Where they conflict, this amendment supersedes the original marker encoding, operation journal, A/B transaction, reservation, fencing, recovery, native enrollment and publication provisions below. Those provisions describe the previous decision, not a second implementation path.
+
+- **Observation and consent:** Use server-observed canonical approved-root, mount, ownership, checkout, common-directory, Worktree and normalized source facts through actual read-only access. Capture sufficient object identity to refuse replacements, not just equal paths or config bytes. Bind short-lived consent to those exact observations, the authorized human, Project, Host and current revisions. Require explicit confirmation and fresh matching evidence before linking. Unknown prior marker state is not usable authority and is never rewritten or removed.
+- **Persistence and uncertain replies:** Generate stable typed IDs at the entry. One short shared PostgreSQL transaction owns uniqueness, confirmed Checkout/Worktree state, initial locator history and audit. Emit success events after commit. Authorization and a fresh query reveal current state after an uncertain reply. Do not translate old intents, recreate original results or maintain a cross-resource recovery record.
+- **Availability and designation:** Verify current access to the same recorded Worktree through the approved read-only mount. Unavailable, moved, replaced or unverifiable means unavailable; neither a similar path, source, marker nor another Worktree is a substitute. An independently admitted designation requires expected revision and picks at most one Worktree per Project atomically. Future reconciliation requires manual reconfirmation; no automatic recovery or relink is specified for TASK-00079.
+- **Qualification:** Keep the approved-root, ownership, containment, isolation and Linux/macOS boundaries. Verify real read-only Git and unchanged fixture files plus PostgreSQL concurrency and rollback. Native marker-writing qualifications are removed with the writer, not declared passed.
+
 ## EPIC-00023 binding amendments — TASK-00564
 
 The approved [EPIC-00023](../../planning/epics/00023-EPIC.md) and

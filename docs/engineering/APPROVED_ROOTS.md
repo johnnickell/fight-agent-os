@@ -11,16 +11,7 @@ contains data the application should not see. Approval covers the whole selected
 files. Read-only is the default; `--access rw` gives the application process physical write access to the tree.
 No operation here writes to a project, grants Project or Agent authority, or provides a browser mount editor.
 
-For the first checkout link, `--access native-marker` records an explicit grant for one root in the
-selected installation. Use the same add/change preview and digest-confirmed apply as for other modes.
-The root must be owned by, and writable to, the non-root installation operator. FPM mounts it **read-only**;
-`--access rw` instead grants FPM write access and is not a native marker grant. Status reports
-`native_marker_granted` separately from FPM `write_granted` and `writable`. Reapproval changes the grant
-and mount identity even if the path is unchanged. Switch back to `--access ro` or remove the root to
-withdraw the grant. The installed application does not yet consume the grant to write markers. It does
-not authenticate a native executor, confirm a link, or permit any Git write by itself. The
-[unwired macOS publisher](../../scripts/native-checkout-link/README.md) can only be checked on its disposable
-fixtures; it does not establish that the native directory and the FPM mount refer to the same object.
+Checkout observation requires a read-only bind. The superseded `native-marker` approval is not accepted or converted. If a previous development installation still has one, stop the affected service and ask that installation's operator to inspect the exact saved settings and mounts before approving a fresh read-only root. Do not remove or edit Git metadata to repair root approval.
 
 ## Preview, apply and verify
 
@@ -31,7 +22,7 @@ fixtures; it does not establish that the native directory and the FPM mount refe
 ./bin/runtime roots status
 ```
 
-Use the digest from the immediately preceding preview. `change NAME PATH [--access ro|rw|native-marker]` replaces that
+Use the digest from the immediately preceding preview. `change NAME PATH [--access ro|rw]` replaces that
 approval. Repeat the desired access mode; omitting it selects `ro`. `remove NAME` withdraws exposure; it never
 removes source. Both commands use the same preview-then-apply sequence. A stale preview or changed root is
 refused. Approval stores configuration only. Apply the new binds with `./bin/up --worktree /absolute/registered/checkout`
@@ -56,14 +47,11 @@ to make a selected directory pass. If the service runs as a different owner, OS 
 ## Boundaries and observations
 
 - Settings are versioned, owner-only and ignored: `var/runtime/approved-roots/roots.json` for main;
-  `var/worktrees/<project>/approved-roots/roots.json` in the canonical checkout for a worktree. Startup does
-  sends Compose an in-memory override, then publishes a separate FPM snapshot only after checking Docker's
-  reported mounts. Root changes clear that snapshot until startup checks the mounts again; existing physical
-  binds may still be present. No approved-root contents are mounted in the gateway, database, storage, mail,
-  tooling or Runner. With a native marker grant, startup separately binds only the approved-root **settings**
-  directory read-only into tooling. The [private Console](checkout-link/README.md#enroll-or-withdraw-the-executor)
-  reads the public executor enrollment there. FPM's snapshot omits the enrollment. Do not copy private
-  settings to tickets; they contain host paths, not private keys or access tokens.
+  `var/worktrees/<project>/approved-roots/roots.json` in the canonical checkout for a worktree. Startup sends
+  Compose an in-memory override and publishes a separate FPM snapshot only after checking Docker's reported
+  mounts. Root changes clear that snapshot until startup checks the mounts again; physical binds may still be
+  present. No approved-root contents or approval settings are mounted in the gateway, database, storage, mail,
+  tooling or Runner. Do not copy private settings to tickets; they contain host paths.
 - Only the selected local Unix Docker context is supported. Host policy admits fixed internal APFS on macOS
   and ext4/XFS on direct fixed PCI NVMe or ATA storage on Linux; Linux requires separate platform qualification. Network, removable,
   virtual/stacked Linux filesystems and roots with nested host mounts are rejected. Use canonical names made of
@@ -99,4 +87,3 @@ not later browser permissions, descendant access, or Runner isolation.
 | 2–3. Validate and apply | [`ApprovedRoots::reconfigure`](../../scripts/Runtime/ApprovedRoots.php) rechecks identity; [`Startup::up`](../../scripts/Runtime/Startup.php) streams the admitted override |
 | 4. Check Docker binds | [`ApprovedRoots::reconfigure`](../../scripts/Runtime/ApprovedRoots.php) publishes the snapshot only after matching the reported mounts |
 | 5. Observe access | [`ApprovedRootAccess::observe`](../../src/Adapter/Installation/ApprovedRootAccess.php) reports safe facts from the snapshot and runtime mount metadata |
-| 6. Read current enrollment | [`CheckoutExecutorAdmission::require`](../../src/Adapter/Console/CheckoutExecutorAdmission.php) reads root settings on each private phase; this does not open a checkout or grant a writer |

@@ -144,6 +144,26 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
     }
 
     /**
+     * Distinguishes different branch names without putting them in safe evidence
+     */
+    public function testHeadChangeWithinTheSameKindInvalidatesEvidence(): void
+    {
+        $this->ordinary();
+        $this->decoder('exit 0');
+        $observer = $this->observer();
+        $host = HostId::generate();
+        $before = $observer->observe($host, 'root:sample', 'original');
+        self::assertNotNull($before);
+
+        $this->put(self::COMMON.'/HEAD', "ref: refs/heads/private-other\n");
+        $after = $observer->observe($host, 'root:sample', 'original');
+        self::assertNotNull($after);
+        self::assertSame($before->headKind, $after->headKind);
+        self::assertNotSame($before->canonical(), $after->canonical());
+        self::assertStringNotContainsString('private-other', $after->canonical());
+    }
+
+    /**
      * Refuses malformed or conflicting evidence instead of guessing checkout identity
      *
      * @phpstan-param list<array{string, string}> $files

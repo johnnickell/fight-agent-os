@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
-use App\Adapter\Http\Action\Api\V1\Projects\ConfirmCheckoutLinkAction;
-use App\Adapter\Http\Action\Api\V1\Projects\GetCheckoutLinkConfirmationAction;
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
@@ -15,7 +13,6 @@ use App\Adapter\Http\Action\Api\V1\References\GenerateExceptionalReferenceAction
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
-use App\Adapter\Http\Responder\Api\V1\Projects\CheckoutLinkConfirmationResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\GetProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\ListProjectsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewCheckoutLinkResponder;
@@ -24,22 +21,16 @@ use App\Adapter\Http\Responder\Api\V1\Projects\RegisterProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\References\GenerateExceptionalReferenceResponder;
 use App\Adapter\Reference\ExceptionalReferences;
 use App\Application\Workspace\Checkout\CheckoutLinkPreview;
-use App\Application\Workspace\Checkout\View\CheckoutLinkConfirmationView;
 use App\Application\Workspace\Project\View\ProjectConflicts;
 use App\Application\Workspace\Project\View\ProjectPage;
 use App\Application\Workspace\Project\View\ProjectView;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
-use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
-use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
-use App\Domain\Workspace\Checkout\Command\ConfirmCheckoutLink;
-use App\Domain\Workspace\Checkout\Query\GetCheckoutLinkConfirmation;
 use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Command\RegisterProject;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
-use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\Query\GetProjectById;
@@ -355,77 +346,6 @@ final class ProjectActionsTest extends TestCase
     }
 
     /**
-     * Returns only the exact safe confirmation View to the authenticated proposal owner
-     */
-    public function testReadCheckoutConfirmation(): void
-    {
-        $operation = CheckoutLinkOperationId::generate();
-        $host = HostId::generate();
-        $fingerprint = str_repeat('a', 64);
-        $show = function (Query $query) use ($operation, $host, $fingerprint): CheckoutLinkConfirmationView {
-            self::assertInstanceOf(GetCheckoutLinkConfirmation::class, $query);
-            self::assertEquals($this->actor->getId(), $query->subject->actor);
-            self::assertEquals($this->project, $query->subject->project);
-            self::assertEquals($operation, $query->subject->operation);
-
-            return new CheckoutLinkConfirmationView(
-                $operation,
-                $host,
-                $fingerprint,
-                $this->at->modify('+10 minutes'),
-                $this->at,
-                'root:fixtures',
-                'app',
-                'app/.git',
-                'branch',
-                CheckoutSourceMatch::SELECTED_PROJECT,
-                2,
-                1
-            );
-        };
-        $queries = $this->queries($show);
-        $action = new GetCheckoutLinkConfirmationAction(
-            $queries,
-            $this->admission($queries),
-            new CheckoutLinkConfirmationResponder($this->responses, new ResponseFactory())
-        );
-        $data = $this->data($action->handle($this->request(operation: $operation)));
-        self::assertSame($fingerprint, $data['fingerprint']);
-        self::assertSame('held', $data['physical_link']);
-        self::assertSame($this->at->format(DATE_ATOM), $data['confirmed_at']);
-        self::assertSame(2, $data['available_linked_worktrees']);
-    }
-
-    /**
-     * Dispatches only a canonical exact fingerprint and acknowledges consent without a linked result
-     */
-    public function testConfirmCheckoutDispatchesOnlyValidFingerprint(): void
-    {
-        $operation = CheckoutLinkOperationId::generate();
-        $valid = str_repeat('a', 64);
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')->willReturnCallback(
-            function (ConfirmCheckoutLink $command) use ($operation, $valid): void {
-                self::assertSame($valid, $command->fingerprint);
-                self::assertEquals($operation, $command->subject->operation);
-                self::assertEquals($this->actor->getId(), $command->subject->actor);
-            }
-        );
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
-        $responder = new CheckoutLinkConfirmationResponder($this->responses, new ResponseFactory());
-        $request = $this->request(operation: $operation);
-        $action = new ConfirmCheckoutLinkAction($commands, $this->admission($queries), $responder);
-        $response = $action->handle($request->withAttribute(JsonBody::class, ['fingerprint' => $valid]));
-        self::assertSame(204, $response->getStatusCode());
-        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        self::assertSame('', (string) $response->getBody());
-
-        $this->expectException(ProjectInputRejected::class);
-        $other = new ConfirmCheckoutLinkAction($commands, $this->admission($queries), $responder);
-        $other->handle($request->withAttribute(JsonBody::class, ['fingerprint' => strtoupper($valid)]));
-    }
-
-    /**
      * Supplies the initial scope and substitutes the queried application boundary
      *
      * @param callable(Query): mixed $projectQuery
@@ -461,15 +381,12 @@ final class ProjectActionsTest extends TestCase
     /**
      * Builds an already authenticated request with separate route identities
      */
-    private function request(
-        ?WorkspaceId $workspace = null,
-        ?CheckoutLinkOperationId $operation = null
-    ): ServerRequestInterface {
+    private function request(?WorkspaceId $workspace = null): ServerRequestInterface
+    {
         $route = $this->createStub(RouteInterface::class);
         $route->method('getArgument')->willReturnMap([
             ['workspace_id', null, ($workspace ?? $this->workspace)->toString()],
-            ['project_id', null, $this->project->toString()],
-            ['operation_id', null, $operation?->toString()]
+            ['project_id', null, $this->project->toString()]
         ]);
         $authentication = new AuthenticationContext(
             $this->actor->getId(),

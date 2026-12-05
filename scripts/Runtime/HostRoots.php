@@ -88,7 +88,7 @@ final class HostRoots
             is_dir($path) && is_readable($path) && is_executable($path),
             'Root is not a readable, searchable directory'
         );
-        Native::require($access === 'ro' || is_writable($path), 'Root does not permit the requested write access');
+        Native::require($access !== 'rw' || is_writable($path), 'Root does not permit the requested write access');
         $handle = @fopen($path, 'rb');
         Native::require(
             is_resource($handle),
@@ -97,13 +97,6 @@ final class HostRoots
         try {
             $before = fstat($handle);
             Native::require(is_array($before) && ($before['mode'] & 0170000) === 0040000, 'Root is not a directory');
-            if ($access === 'native-marker') {
-                $operator = posix_geteuid();
-                Native::require(
-                    $operator !== 0 && $operator === posix_getuid() && $operator === $before['uid'],
-                    'The native marker root must be owned by the non-root installation operator'
-                );
-            }
             if (PHP_OS_FAMILY === 'Darwin') {
                 self::darwin($path);
                 $stamp = Native::text(['/usr/bin/stat', '-f', '%FB', $path], $path);

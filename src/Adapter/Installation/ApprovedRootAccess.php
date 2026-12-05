@@ -93,13 +93,6 @@ final readonly class ApprovedRootAccess
             }
             $access = $root['access'] ?? null;
             $target = $root['target'] ?? null;
-            $markerRevision = $root['marker_revision'] ?? null;
-            if (
-                $access === 'native-marker' && is_string($markerRevision)
-                && preg_match('/\A[a-f0-9]{32}\z/', $markerRevision) === 1
-            ) {
-                $access = 'ro';
-            }
             $prefix = $this->rootDirectory.'/'.$name.'-';
             if (
                 ($access !== 'ro' && $access !== 'rw') || !is_string($target) || !str_starts_with($target, $prefix)

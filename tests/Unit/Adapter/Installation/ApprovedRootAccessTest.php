@@ -16,7 +16,6 @@ use PHPUnit\Framework\TestCase;
 final class ApprovedRootAccessTest extends TestCase
 {
     private const string TARGET = '/roots/example-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-    private const string GRANT_REVISION = '0123456789abcdef0123456789abcdef';
 
     /**
      * Distinguishes configured access from exact mount and permission observations
@@ -52,8 +51,7 @@ final class ApprovedRootAccessTest extends TestCase
             ])],
             ['/kernel/mountinfo', 262145, $table]
         ]);
-        $expectedMount = $access === 'rw' ? 'rw' : 'ro';
-        if ($mount === $expectedMount) {
+        if ($mount === $access) {
             $filesystem->expects($this->once())->method('permissions')->with($target, $access === 'rw')
                 ->willReturn(['readable' => $permitted, 'writable' => $permitted]);
         } else {
@@ -117,10 +115,6 @@ final class ApprovedRootAccessTest extends TestCase
     {
         yield 'read-only' => ['ro', 'ro', true, [true, true, false, null]];
         yield 'write granted' => ['rw', 'rw', true, [true, true, true, null]];
-        yield 'native marker grant uses a read-only mount' => ['native-marker', 'ro', true, [true, true, false, null]];
-        yield 'native marker grant refuses a writable mount' => [
-            'native-marker', 'rw', true, [true, false, false, 'unexpected_mount']
-        ];
         yield 'old generation only' => ['ro', 'missing', true, [false, false, false, 'exact_mount_not_observed']];
         yield 'permissions denied' => ['rw', 'rw', false, [true, false, false, 'access_unavailable']];
         yield 'unexpected mode' => ['ro', 'rw', true, [true, false, false, 'unexpected_mount']];
@@ -180,22 +174,25 @@ final class ApprovedRootAccessTest extends TestCase
         yield 'invalid target' => [
             ['example' => ['access' => 'ro', 'target' => '/private/example']], 'configuration_unavailable'
         ];
-        yield 'unversioned native marker grant' => [
-            ['example' => ['access' => 'native-marker', 'target' => self::TARGET]], 'configuration_unavailable'
+        yield 'superseded native grant' => [
+            ['example' => [
+                'access'          => 'native-marker',
+                'target'          => self::TARGET,
+                'marker_revision' => str_repeat('a', 32)
+            ]],
+            'configuration_unavailable'
         ];
         yield 'empty' => [[], null];
     }
 
     /**
-     * Supplies the exact access mode and a revision for a native grant
+     * Supplies the exact access mode and private host locator
      *
      * @return array<string, string>
      */
     private function rootConfiguration(string $access): array
     {
-        $root = ['access' => $access, 'target' => self::TARGET, 'path' => '/private/example'];
-
-        return $access === 'native-marker' ? $root + ['marker_revision' => self::GRANT_REVISION] : $root;
+        return ['access' => $access, 'target' => self::TARGET, 'path' => '/private/example'];
     }
 
     /**

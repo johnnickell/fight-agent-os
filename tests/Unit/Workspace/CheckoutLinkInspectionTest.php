@@ -8,10 +8,6 @@ use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
 use App\Application\Workspace\Checkout\QueryHandler\PreviewCheckoutLinkHandler;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
-use App\Domain\Workspace\Checkout\CheckoutId;
-use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
-use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
-use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
 use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
@@ -25,7 +21,6 @@ use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\Query\GetProjectById;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
-use App\Domain\Workspace\Worktree\WorktreeId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -175,7 +170,6 @@ final class CheckoutLinkInspectionTest extends TestCase
 
         self::assertSame('unsupported_evidence', $view->reason);
         self::assertNull($view->root);
-        self::assertNull($this->prepare($reader));
     }
 
     /**
@@ -198,13 +192,13 @@ final class CheckoutLinkInspectionTest extends TestCase
     {
         $otherRemote = ['name' => 'upstream', 'kind' => 'url', 'locator' => 'https://example.test/fork'];
         $cases = [
-            [null, false, 'observation_unavailable', false],
-            [self::evidence(path: '/approved/other'), false, 'observation_unavailable', false],
-            [self::evidence([self::REMOTE], marker: true), false, 'existing_marker_requires_reconciliation', false],
-            [self::evidence(), false, 'no_approved_source_match', true],
-            [self::evidence([self::REMOTE, $otherRemote]), true, 'other_project_source_requires_resolution', false]
+            [null, false, 'observation_unavailable'],
+            [self::evidence(path: '/approved/other'), false, 'observation_unavailable'],
+            [self::evidence([self::REMOTE], marker: true), false, 'existing_marker_requires_reconciliation'],
+            [self::evidence(), false, 'no_approved_source_match'],
+            [self::evidence([self::REMOTE, $otherRemote]), true, 'other_project_source_requires_resolution']
         ];
-        foreach ($cases as [$evidence, $foreignClaim, $reason, $canBind]) {
+        foreach ($cases as [$evidence, $foreignClaim, $reason]) {
             $reader = $this->reader($evidence, $foreignClaim);
             $view = $reader->preview(
                 $this->host->workspaceId,
@@ -214,102 +208,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 self::PATH
             );
             self::assertSame($reason, $view->reason);
-            self::assertSame($canBind, $this->prepare($reader) !== null);
         }
-    }
-
-    /**
-     * Re-observes the same checkout and refuses drift, a changed actor, expiry and a changed retry key
-     */
-    public function testExactBindingAndFreshObservation(): void
-    {
-        $otherRemote = ['name' => 'upstream', 'kind' => 'url', 'locator' => 'https://example.test/fork'];
-        $operationId = CheckoutLinkOperationId::generate();
-        $checkoutId = CheckoutId::generate();
-        $worktreeId = WorktreeId::generate();
-        $confirmation = $this->reader(self::evidence([self::REMOTE, $otherRemote]))->prepareBinding(
-            $this->host->workspaceId,
-            $this->project->id,
-            $this->host->id,
-            self::ROOT,
-            self::PATH,
-            $this->actorId,
-            $operationId,
-            $checkoutId,
-            $worktreeId,
-            'one-request',
-            $this->now
-        );
-        self::assertNotNull($confirmation);
-        self::assertSame($operationId, $confirmation->operationId);
-        self::assertSame($checkoutId, $confirmation->checkoutId);
-        self::assertSame($worktreeId, $confirmation->worktreeId);
-        self::assertSame('13:10:00', $confirmation->expiresAt->format('H:i:s'));
-        $remotes = [$otherRemote, self::REMOTE];
-        $sameFacts = self::evidence($remotes);
-        $driftedEvidence = [
-            self::evidence($remotes, marker: true),
-            self::evidence($remotes, rootObservation: 'mount drift'),
-            self::evidence($remotes, objectObservation: 'object drift')
-        ];
-        $cases = [
-            [$sameFacts, $this->actorId, 'one-request', '+599 seconds', false, true],
-            [$sameFacts, $this->actorId, 'one-request', '+600 seconds', false, false],
-            [$sameFacts, $this->actorId, 'one-request', '-1 second', false, false],
-            [$sameFacts, $this->actorId, 'different-request', '+1 second', false, false],
-            [$sameFacts, UserId::generate(), 'one-request', '+1 second', false, false],
-            [$sameFacts, $this->actorId, 'one-request', '+1 second', true, false],
-            [self::evidence([self::REMOTE]), $this->actorId, 'one-request', '+1 second', false, false],
-            [null, $this->actorId, 'one-request', '+1 second', false, false]
-        ];
-        foreach ($driftedEvidence as $drifted) {
-            $cases[] = [$drifted, $this->actorId, 'one-request', '+1 second', false, false];
-        }
-        foreach ($cases as [$evidence, $actor, $key, $time, $foreignClaim, $matches]) {
-            self::assertSame($matches, $this->reader($evidence, $foreignClaim)->matchesBinding(
-                $confirmation,
-                $this->host->workspaceId,
-                $this->project->id,
-                $this->host->id,
-                self::ROOT,
-                self::PATH,
-                $actor,
-                $key,
-                $this->now->modify($time)
-            ));
-        }
-        $project = $this->project;
-        $revised = Project::reconstitute(
-            $project->id,
-            $project->workspaceId,
-            $project->metadata,
-            $project->sources,
-            $project->createdBy,
-            $project->updatedBy,
-            $project->createdAt,
-            $project->updatedAt,
-            $project->metadataRevision,
-            $project->sourceRevision + 1,
-            $project->lifecycleRevision
-        );
-        self::assertFalse($confirmation->matches(
-            $this->actorId,
-            $revised,
-            $this->host,
-            $sameFacts,
-            CheckoutSourceMatch::SELECTED_PROJECT,
-            'one-request',
-            $this->now
-        ));
-    }
-
-    /**
-     * Refuses binding for an invalid private operation subject
-     */
-    public function testInvalidIdempotencyKeyRefusesBinding(): void
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $this->prepare($this->reader(self::evidence()), '');
     }
 
     /**
@@ -356,26 +255,6 @@ final class CheckoutLinkInspectionTest extends TestCase
             'duplicate'       => ['/approved/checkout', '/approved/.git', 'mount facts', ['/approved/checkout']],
             'invalid locator' => ['/approved/checkout', '/approved/.git', 'mount facts', [], ['relative']]
         ];
-    }
-
-    /**
-     * Prepares a private comparison under trusted in-process admission for this test
-     */
-    private function prepare(InspectCheckoutLink $reader, string $key = 'one-request'): ?FirstLinkConfirmation
-    {
-        return $reader->prepareBinding(
-            $this->host->workspaceId,
-            $this->project->id,
-            $this->host->id,
-            self::ROOT,
-            self::PATH,
-            $this->actorId,
-            CheckoutLinkOperationId::generate(),
-            CheckoutId::generate(),
-            WorktreeId::generate(),
-            $key,
-            $this->now
-        );
     }
 
     /**
