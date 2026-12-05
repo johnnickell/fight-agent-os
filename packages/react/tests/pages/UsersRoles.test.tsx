@@ -98,6 +98,25 @@ async function setup(
   };
 }
 
+it('opens the compact role action by keyboard and keeps the dialog buttons labeled', async () => {
+  const operator = userEvent.setup();
+  const { view } = await setup();
+  view();
+
+  const trigger = await screen.findByRole('button', { name: `Manage roles for ${target.email}` });
+  expect(trigger).toHaveAttribute('title', 'Manage roles');
+  expect(trigger).toHaveTextContent(/^$/);
+  trigger.focus();
+  await operator.keyboard('{Enter}');
+
+  const dialog = within(screen.getByRole('dialog'));
+  const cancel = dialog.getByRole('button', { name: 'Cancel' });
+  expect(cancel).toHaveTextContent('Cancel');
+  expect(dialog.getByRole('button', { name: 'Apply' })).toHaveTextContent('Apply');
+  await operator.keyboard('{Escape}');
+  expect(trigger).toHaveFocus();
+});
+
 it.each(['escape', 'cancel', 'close'])(
   'discards the draft with %s and restores the opener',
   async (method) => {

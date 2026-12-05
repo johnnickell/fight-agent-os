@@ -371,7 +371,9 @@ export default function UsersPage({
           )}
           {administration && canManageRoles(authority, user) && (
             <Button
+              className="account-action-icon"
               aria-label={`Manage roles for ${user.email}`}
+              title="Manage roles"
               disabled={roleBusy}
               onClick={() => {
                 if (
@@ -385,7 +387,7 @@ export default function UsersPage({
                 setRoleIntent({ target: user, scope, query });
               }}
             >
-              Manage roles
+              <PresentationIcon name="roles" />
             </Button>
           )}
           {user.state === 'pending_activation' && (
