@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '../components/Button.js';
 import { ContentState } from '../components/ContentState.js';
@@ -19,6 +19,8 @@ type State =
   | { kind: 'retired'; authenticationIsCurrent?: () => boolean }
   | { kind: 'ready'; user: DirectoryUser }
   | { kind: 'error'; reason: 'forbidden' | 'missing' | 'unavailable' };
+
+const subscribeNone = () => () => {};
 
 /** Owns one freshly read detail, fenced by the sole authority scope and never navigation history. */
 export default function UserDetail({
@@ -67,8 +69,13 @@ export default function UserDetail({
   const state: State = display ? retained : { kind: 'retired' };
   const inFlight = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
+  const [dialogAnnouncesPending, setDialogAnnouncesPending] = useState(false);
+  const administrationPending = useSyncExternalStore(
+    administration?.subscribe ?? subscribeNone,
+    () => administration?.isPending(userId) ?? false
+  );
   useEffect(() => {
-    heading.current?.focus({ preventScroll: true });
+    heading.current?.focus();
   }, [attempt, userId]);
   useEffect(() => {
     if (
@@ -141,6 +148,9 @@ export default function UserDetail({
         </h1>
       </header>
       {notice && <p role={notice.error ? 'alert' : 'status'}>{notice.message}</p>}
+      {state.kind === 'ready' && onOutcome && administrationPending && !dialogAnnouncesPending && (
+        <p role="status">Waiting for the server to finish the change.</p>
+      )}
       {state.kind === 'loading' ? (
         <ContentState
           kind="loading"
@@ -177,42 +187,40 @@ export default function UserDetail({
               <dd className="mb-0">{state.user.userId}</dd>
             </dl>
           </section>
-          <div className="user-detail-grid">
-            <section className="user-detail-panel" aria-labelledby="user-role-heading">
-              <h2 id="user-role-heading">Roles</h2>
-              {state.user.roles.length === 0 ? (
-                <p>No roles assigned</p>
-              ) : (
-                <ul className="user-roles">
-                  {state.user.roles.map((role) => (
-                    <li key={role.name}>
-                      {role.name} ({role.managed ? 'Managed' : 'Custom'})
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <section className="user-detail-panel" aria-labelledby="user-history-heading">
-              <h2 id="user-history-heading">Account history</h2>
-              <dl className="mb-0">
-                {(
-                  [
-                    ['Created', state.user.createdAt],
-                    ['Updated', state.user.updatedAt]
-                  ] as const
-                ).map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label} (UTC)</dt>
-                    <dd>
-                      <time dateTime={value}>
-                        {value.replace('T', ' ').replace('+00:00', ' UTC')}
-                      </time>
-                    </dd>
-                  </div>
+          <section className="user-detail-panel" aria-labelledby="user-role-heading">
+            <h2 id="user-role-heading">Roles</h2>
+            {state.user.roles.length === 0 ? (
+              <p>No roles assigned</p>
+            ) : (
+              <ul className="user-roles">
+                {state.user.roles.map((role) => (
+                  <li key={role.name}>
+                    {role.name} ({role.managed ? 'Managed' : 'Custom'})
+                  </li>
                 ))}
-              </dl>
-            </section>
-          </div>
+              </ul>
+            )}
+          </section>
+          <section className="user-detail-panel" aria-labelledby="user-history-heading">
+            <h2 id="user-history-heading">Account history</h2>
+            <dl className="mb-0">
+              {(
+                [
+                  ['Created', state.user.createdAt],
+                  ['Updated', state.user.updatedAt]
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label} (UTC)</dt>
+                  <dd>
+                    <time dateTime={value}>
+                      {value.replace('T', ' ').replace('+00:00', ' UTC')}
+                    </time>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
         </>
       )}
       {state.kind === 'ready' && administration && onOutcome && (
@@ -222,6 +230,8 @@ export default function UserDetail({
             user={state.user}
             service={administration}
             cache={cache}
+            pending={administrationPending}
+            onWaitingChange={setDialogAnnouncesPending}
             onOutcome={onOutcome}
           />
         </section>

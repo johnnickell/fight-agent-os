@@ -193,6 +193,40 @@ export function ApplicationView({
       queueMicrotask(() => setRoleApply((saved) => (saved === roleApply ? undefined : saved)));
     }
   }, [adminOutcome, canSeeApply, dispatch, roleApply, roleOutcome, roleVisit]);
+  // A Users visit survives authority renewal but not navigation to or from detail.
+  const usersVisit = useMemo(
+    () => (route?.destination === 'users' ? { pathname, session } : null),
+    [pathname, route?.destination, session]
+  );
+  const currentUsersVisit = useRef<typeof usersVisit>(null);
+  useLayoutEffect(() => {
+    currentUsersVisit.current = usersVisit;
+    return () => {
+      currentUsersVisit.current = null;
+    };
+  }, [usersVisit]);
+  const [usersOutcome, setUsersOutcome] = useState<{
+    visit: NonNullable<typeof usersVisit>;
+    actorId: string;
+    notice: AdministrationNotice;
+    authenticationIsCurrent?: () => boolean;
+    roleApply?: true;
+  }>();
+  useEffect(() => {
+    if (!usersOutcome) return;
+    const currentActor = dispatch.status === 'authenticated' ? dispatch.principal.userId : null;
+    const canRetain =
+      usersOutcome.visit === usersVisit &&
+      (credential.status === 'authenticated' ||
+        (usersOutcome.roleApply &&
+          ['restoring', 'conflict', 'network-degraded'].includes(credential.status))) &&
+      credential.signOutUnconfirmed === undefined &&
+      (!currentActor || currentActor === usersOutcome.actorId);
+    if (!canRetain)
+      queueMicrotask(() => {
+        setUsersOutcome((saved) => (saved === usersOutcome ? undefined : saved));
+      });
+  }, [usersOutcome, usersVisit, credential, dispatch]);
   const passwordChanged = credential.passwordChanged === true || session.passwordChange.completed();
   useEffect(() => {
     if (credential.status === 'authenticated') session.passwordChange.clearCompletion();
@@ -416,14 +450,30 @@ export function ApplicationView({
                 detailHref={(id) => `/admin/users/${id}${window.location.search}`}
                 backHref={`/admin/users${window.location.search}`}
                 notice={
-                  adminOutcome?.pathname === pathname &&
-                  adminOutcome.actorId === authority.principal.userId
-                    ? adminOutcome.notice
+                  usersOutcome?.visit === usersVisit &&
+                  usersOutcome.actorId === authority.principal.userId &&
+                  (usersOutcome.roleApply
+                    ? credential.status === 'authenticated' && dispatch.status === 'authenticated'
+                    : usersOutcome.authenticationIsCurrent?.())
+                    ? usersOutcome.notice
                     : undefined
                 }
-                onOutcome={(notice) =>
-                  setAdminOutcome({ pathname, actorId: authority.principal.userId, notice })
-                }
+                onOutcome={(notice) => {
+                  if (usersVisit && currentUsersVisit.current === usersVisit)
+                    setUsersOutcome({
+                      visit: usersVisit,
+                      actorId: authority.principal.userId,
+                      // Directory Apply settles before reconciliation. Keep only its notice,
+                      // and reveal it only to the verified operator on this visit.
+                      ...(route.targetUserId
+                        ? {
+                            authenticationIsCurrent:
+                              session.authority.captureAuthenticationContext()
+                          }
+                        : { roleApply: true }),
+                      notice
+                    });
+                }}
               />
             ) : route.destination === 'roles' ? (
               <RolesPage
