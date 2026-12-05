@@ -32,7 +32,7 @@ function observationMessage(
 ) {
   if (!allowed) return 'Current access is unverified. Previous observations are hidden.';
   if (!online)
-    return 'Offline. Live checks are unavailable. Any retained report is stale and read-only.';
+    return 'Offline. Live checks are unavailable. Any retained report is stale and read-only. See the offline limits in the operator tasks before continuing.';
   if (denied)
     return 'The server denied this check. Confirm your installation permission before retrying.';
   switch (reading?.status) {
@@ -191,8 +191,7 @@ function InstallationObservations({
               <div key={row.key}>
                 <dt>{row.label}</dt>
                 <dd>
-                  <strong>{row.status}.</strong> {row.note}{' '}
-                  {row.version && `Version ${row.version}.`}{' '}
+                  <strong>{row.status}.</strong> {row.note} {row.release && `${row.release}.`}{' '}
                   <span>
                     Observed <time dateTime={row.observedAt}>{row.observedAt}</time>.
                   </span>
@@ -270,11 +269,24 @@ export default function InstallationGuidePage({
               <p>
                 <strong>What to do:</strong> {task.action}
               </p>
+              {task.offline && (
+                <p>
+                  <strong>Offline limits:</strong> {task.offline}
+                </p>
+              )}
               {task.command && (
                 <pre aria-label={`Shell commands: ${task.title}`}>
                   <code className="language-sh">{task.command}</code>
                 </pre>
               )}
+              {task.sequences?.map(({ label, command }) => (
+                <div key={label}>
+                  <h4>{label}</h4>
+                  <pre aria-label={`Shell commands: ${label}`}>
+                    <code className="language-sh">{command}</code>
+                  </pre>
+                </div>
+              ))}
               <p>
                 <strong>Expected result:</strong> {task.expected}
               </p>

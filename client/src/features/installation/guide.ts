@@ -4,6 +4,8 @@ type Task = Readonly<{
   purpose: string;
   action: string;
   command?: string;
+  sequences?: readonly { label: string; command: string }[];
+  offline?: string;
   expected: string;
   verify: string;
   recovery: string;
@@ -30,7 +32,13 @@ const github: Source = ['GitHub CLI installation', 'https://github.com/cli/cli#i
 const docker: Source = ['Docker Engine', 'https://docs.docker.com/engine/install/'];
 const compose: Source = ['Docker Compose', 'https://docs.docker.com/compose/install/'];
 
-export const guideRevision = '1';
+const checkoutPath = 'checkout=$(git rev-parse --show-toplevel)';
+const prepareAssets =
+  './bin/composer install --no-interaction --prefer-dist --no-progress\n./bin/client setup\n./bin/client build';
+const prepareDatabase =
+  './bin/database start\n./bin/database status\n./bin/database migrate\n./bin/managed-policy preview --internal\n./bin/managed-policy apply --internal';
+
+export const guideRevision = '2';
 export const guideSource = 'client/src/features/installation/guide.ts';
 export const guideSourceUrl =
   'https://github.com/johnnickell/fight-agent-os/blob/develop/client/src/features/installation/guide.ts';
@@ -94,7 +102,6 @@ export const profiles = {
 export type Platform = keyof typeof profiles;
 
 export function guideTasks(platform: Platform): readonly Task[] {
-  const profile = profiles[platform];
   const identify: Task = {
     title: 'Identify your host and support level',
     purpose:
@@ -108,7 +115,7 @@ export function guideTasks(platform: Platform): readonly Task[] {
     recovery:
       'If the host or CPU does not match, change the selection or stop. Do not override runtime checks.',
     sources: [
-      ...profile.sources,
+      ...profiles[platform].sources,
       [
         'Fight host prerequisites',
         'https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/RESOURCE_LIFECYCLE.md#host-php-bootstrap'
@@ -116,6 +123,7 @@ export function guideTasks(platform: Platform): readonly Task[] {
     ]
   };
   if (platform === 'other') return [identify];
+  const profile = profiles[platform];
   return [
     identify,
     {
@@ -124,6 +132,8 @@ export function guideTasks(platform: Platform): readonly Task[] {
       action:
         'From the selected checkout, run the diagnostic. Add --check-github only if you want a single direct, anonymous HTTPS HEAD request to github.com. You can manually copy the terminal report; it is not uploaded.',
       command: './bin/planning-preflight',
+      offline:
+        'On a host that already has the checkout and tools, review the prerequisites and run the default local checks. Skip the optional GitHub request without access to github.com.',
       expected:
         'A source revision, UTC observation time and pass, warning, failure, unsupported or not-checkable lines. A pass is not installation success.',
       verify:
@@ -145,7 +155,9 @@ export function guideTasks(platform: Platform): readonly Task[] {
       title: 'Install only the missing prerequisites',
       purpose: 'Prepare source-host tooling, Docker and Compose, and the local HTTPS tools.',
       action: profile.action,
-      ...(profile.command ? { command: profile.command } : {}),
+      command: profile.command,
+      offline:
+        'Check what is installed locally. Wait for the relevant package repositories or vendor download service if you lack the required packages or installer. New GitHub CLI sign-in needs access to GitHub.',
       expected:
         'The package manager changes the host only with your approval. Source-host authentication, Docker startup and certificate trust are separate decisions.',
       verify:
@@ -167,9 +179,19 @@ export function guideTasks(platform: Platform): readonly Task[] {
       purpose:
         'Build the repository-pinned service images and browser assets without admitting application traffic.',
       action:
-        'From the main checkout only, create an owner-only .env from .env.example if absent and configure its independent keys privately before setup. In a registered worktree use its separate, disposable settings instead: select its exact path with --worktree on up, including for --build-only. Run each reviewed command yourself and stop on the first failure.',
-      command:
-        './bin/runtime setup\n./bin/up --build-only\n./bin/composer install --no-interaction --prefer-dist --no-progress\n./bin/client setup\n./bin/client build',
+        'Choose one sequence and run it from the root of that checkout. In main only, create an owner-only .env from .env.example if absent and configure its keys privately. In a registered linked worktree, confirm the path with git worktree list and use its separate disposable settings. Run one reviewed command at a time and stop on the first failure.',
+      offline:
+        'Review the pinned versions and reuse only complete local inputs for this revision. Missing images or locked dependencies require the relevant image or package registries. Wait for those services rather than substituting versions.',
+      sequences: [
+        {
+          label: 'Prepare main',
+          command: `./bin/runtime setup\n./bin/up --build-only\n${prepareAssets}`
+        },
+        {
+          label: 'Prepare a registered linked worktree',
+          command: `${checkoutPath}\n./bin/runtime setup\n./bin/up --worktree "$checkout" --build-only\n${prepareAssets}`
+        }
+      ],
       expected:
         'Setup prepares ignored secret files and locked Pi tooling; image/dependency setup can download pinned inputs. Browser output is built for this installation only.',
       verify:
@@ -178,6 +200,10 @@ export function guideTasks(platform: Platform): readonly Task[] {
         'On a partial secret set or dependency failure, stop and inspect privately. Do not overwrite or rotate secrets blindly. Pi tooling preparation does not configure a Harness, Runner, provider account or Agent.',
       sources: [
         runtime,
+        [
+          'Fight isolated checkout procedure',
+          'https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout'
+        ],
         ['Pi project documentation', 'https://pi.dev/'],
         [
           'Access token configuration',
@@ -189,9 +215,23 @@ export function guideTasks(platform: Platform): readonly Task[] {
       title: 'Prepare HTTPS, migrate, and start Planning',
       purpose: 'Expose only the selected application, with a current schema and verified HTTPS.',
       action:
-        'Follow the linked HTTPS runbooks to choose your existing front door. Trust enrollment (mkcert -install), DNS/domain changes, the shared network and listeners, and leaf issuance are explicit operator actions. Reuse an existing trusted supplier; never restart it to add a task. For a first shared supplier, select independent or external mode, then explicitly prepare ingress, issue the leaf and start the supplier as documented. For local invitation activation, explicitly choose the private catcher and configure the exact browser, activation and reset origins before startup; the default provider does not send mail. Back up existing data before migrations or policy changes. Inspect the managed-policy preview before applying it; do not reconcile a policy you did not approve. These commands show main with shared ingress; for an unenrolled direct main install use the direct HTTPS runbook and ./bin/up, or for a worktree use the exact --worktree PATH for both leaf setup and startup.',
-      command:
-        './bin/https setup --ingress\n./bin/database start\n./bin/database status\n./bin/database migrate\n./bin/managed-policy preview --internal\n./bin/managed-policy apply --internal\n./bin/up --shared-ingress',
+        'Choose exactly one HTTPS mode before running commands. Main direct uses localhost:18443 and no shared supplier. Main shared and registered linked worktrees require a separately prepared shared supplier and the exact registered name. Follow the linked runbook before starting: trust enrollment, DNS/domain changes, shared listeners and leaf issuance are explicit. For a first shared supplier, choose independent or external mode and prepare it as documented; never restart an existing supplier to add a task. Run the chosen sequence in the same checkout as preparation, one command at a time. Back up existing data before migration or policy changes. Review database status before migrating and approve the managed-policy preview before applying it. For local invitation activation, choose the private catcher and set the exact browser, activation and reset origins before startup; the default provider does not send mail.',
+      offline:
+        'Retained instructions do not verify readiness. Startup needs the local Docker engine, pinned inputs and working HTTPS for the selected mode; migrations and policy changes need the selected database and a verified backup of existing data. Wait if a required service is unreachable, even if the browser reports a connection.',
+      sequences: [
+        {
+          label: 'Start main with direct HTTPS',
+          command: `./bin/https setup\n${prepareDatabase}\n./bin/up\n./bin/https status`
+        },
+        {
+          label: 'Start main with shared HTTPS',
+          command: `./bin/https setup --ingress\n${prepareDatabase}\n./bin/up --shared-ingress\n./bin/https status --ingress`
+        },
+        {
+          label: 'Start a registered linked worktree with shared HTTPS',
+          command: `${checkoutPath}\n./bin/https setup --ingress --worktree "$checkout"\n${prepareDatabase}\n./bin/up --worktree "$checkout"\n./bin/https status --ingress --worktree "$checkout"`
+        }
+      ],
       expected:
         'Only the operator applies reviewed migrations and reconciles the managed permission catalog. Policy reconciliation changes managed definitions and Role membership, not User assignments. Startup prints the verified HTTPS URL only after readiness checks.',
       verify:
@@ -267,6 +307,8 @@ export function guideTasks(platform: Platform): readonly Task[] {
       action:
         'Record pinned images, source revision and schema. Plan downtime, stop this installation’s gateway first and select a reviewed source revision. Repeat preparation against its pins. Review database status before explicitly migrating. If managed authority changed, inspect its preview and reconcile the approved policy explicitly. Restart with the same ingress mode. For failure recovery use the Fight runbook’s restore commands only on an approved empty target; never overwrite live volumes.',
       command: './bin/runtime docker compose stop https\n./bin/database status',
+      offline:
+        'Review a retained, already approved source revision and matching backups locally. Obtaining a new revision needs the source host; missing images and dependencies need their registries. Do not stop a working installation for an update you cannot obtain. Recovery still needs the compatible inputs and reachable local services.',
       expected:
         'Readiness is restored only after the chosen revision, schema, storage and HTTPS checks agree. Normal main stop retains storage; worktree down destroys its disposable database and storage.',
       verify:
@@ -284,6 +326,8 @@ export function guideTasks(platform: Platform): readonly Task[] {
       purpose: 'Move from installation setup to the separate, authorized Project workflow.',
       action:
         'When the installation and approved root are available, follow the Project registration runbook for an existing Project and designated checkout. This guide makes no registration request.',
+      offline:
+        'Review the handoff and local checkout, but wait to register until the installation is reachable, current authentication and permission are confirmed, and the approved root is accessible.',
       expected:
         'The authorized operator follows the separate registration contract. No Planning cutover or Harness/Runner setup follows automatically.',
       verify:

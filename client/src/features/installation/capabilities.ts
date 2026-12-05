@@ -140,7 +140,10 @@ export function capabilityRows(report: CapabilityReport, now: number, retained: 
       state,
       status: states[state],
       note: stale || state === 'stale' ? reasons.stale : reasons[row.reason],
-      version: stale || state !== 'healthy' ? null : row.version,
+      release:
+        !stale && state === 'healthy' && row.version
+          ? `${row.key === 'application' ? 'PHP runtime release' : 'PostgreSQL server release'} ${row.version}`
+          : null,
       observedAt: new Date(row.observedAt).toISOString()
     };
   });
@@ -152,8 +155,8 @@ export function diagnosticText(report: CapabilityReport, now: number, retained: 
     `Source: GET /api/v1${capabilityPath} | schema 1`,
     `Reported: ${new Date(report.reportedAt).toISOString()}`,
     ...capabilityRows(report, now, retained).map(
-      ({ label, status, note, version, observedAt }) =>
-        `${label} | ${status} | ${observedAt} | ${note}${version ? ` | version ${version}` : ''}`
+      ({ label, status, note, release, observedAt }) =>
+        `${label} | ${status} | ${observedAt} | ${note}${release ? ` | ${release}` : ''}`
     )
   ].join('\n');
 }

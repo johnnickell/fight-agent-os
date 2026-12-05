@@ -1,5 +1,5 @@
 import { apiFailure, AuthorityCache } from '@fight/react/account';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { installationPermission } from '@/features/installation/capabilities';
@@ -62,7 +62,10 @@ it('uses the chosen platform, keeping unsupported hosts out of the mutation inst
   const select = screen.getByRole('combobox', { name: 'Host platform and package manager' });
   fireEvent.change(select, { target: { value: 'mac' } });
   expect(screen.getByText('Pending qualification', { exact: false })).toBeVisible();
-  expect(screen.getByText('brew install git gh mkcert openssl@3')).toBeVisible();
+  expect(select).toHaveDisplayValue('macOS');
+  expect(
+    screen.getByRole('heading', { name: 'Install only the missing prerequisites' })
+  ).toBeVisible();
   fireEvent.change(select, { target: { value: 'other' } });
   expect(screen.getByText('Unsupported by this guide')).toBeVisible();
   expect(
@@ -97,8 +100,9 @@ it('announces pending and partial results, copies once on request, and keeps off
   const copy = screen.getByRole('button', { name: 'Copy application diagnostic' });
   fireEvent.click(copy);
   expect(await screen.findByText('Application diagnostic copied.')).toBeVisible();
+  expect(screen.getByText('PHP runtime release 8.5.12.', { exact: false })).toBeVisible();
   expect(clipboard).toHaveBeenCalledExactlyOnceWith(
-    expect.stringContaining('Application | Check passed')
+    expect.stringContaining('PHP runtime release 8.5.12')
   );
   connection.mockReturnValue(false);
   act(() => {
@@ -114,6 +118,82 @@ it('announces pending and partial results, copies once on request, and keeps off
   expect(screen.getByText('Connection restored.', { exact: false })).toBeVisible();
   expect(read).toHaveBeenCalledOnce();
   expect(screen.getByText('Stale.')).toBeVisible();
+});
+
+it.each(['absent', 'rejected'])(
+  'offers the same manual diagnostic when clipboard is %s',
+  async (mode) => {
+    await fixture();
+    const clipboard = vi
+      .fn<(text: string) => Promise<void>>()
+      .mockRejectedValue(new Error('Denied'));
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: mode === 'rejected' ? { writeText: clipboard } : undefined
+    });
+    fireEvent.click(check());
+    const copy = await screen.findByRole('button', { name: 'Copy application diagnostic' });
+    copy.focus();
+    fireEvent.click(copy);
+    expect(await screen.findByText(/Clipboard unavailable/)).toHaveAttribute('role', 'status');
+    expect(copy).toHaveFocus();
+    const summary = screen.getByText('View diagnostic text for manual copy');
+    fireEvent.click(summary);
+    const diagnostic = summary.parentElement as HTMLDetailsElement;
+    expect(diagnostic.open).toBe(true);
+    const visible = within(diagnostic).getByText(/Source: GET/);
+    expect(visible).toBeVisible();
+    if (mode === 'rejected') expect(visible.textContent).toBe(clipboard.mock.calls[0]?.[0]);
+  }
+);
+
+it('announces an aged report even while connected, without exposing old release values', async () => {
+  const { read, report } = await fixture();
+  read.mockResolvedValueOnce({
+    ok: true,
+    value: {
+      ...report,
+      readings: report.readings.map((row) => ({ ...row, observedAt: row.observedAt - 15_000 }))
+    },
+    correlationId: null
+  });
+  fireEvent.click(check());
+  expect(await screen.findByText(/observations are stale/)).toHaveAttribute('role', 'status');
+  expect(screen.getByText('Stale.')).toBeVisible();
+  expect(screen.queryByText(/PHP runtime release/)).not.toBeInTheDocument();
+});
+
+it('does not equate a complete passing report with installation success', async () => {
+  const { read, report } = await fixture();
+  const keys = [
+    'application',
+    'postgresql',
+    'migrations',
+    'https_ingress',
+    'approved_roots',
+    'planning_storage',
+    'mailpit',
+    'persistence'
+  ] as const;
+  read.mockResolvedValueOnce({
+    ok: true,
+    value: {
+      ...report,
+      readings: keys.map((key) => ({
+        key,
+        state: 'healthy',
+        reason: 'available',
+        observedAt: report.reportedAt,
+        version: null
+      }))
+    },
+    correlationId: null
+  });
+  fireEvent.click(check());
+  expect(await screen.findByText(/not proof of installation success/)).toHaveAttribute(
+    'role',
+    'status'
+  );
 });
 
 it('keeps empty reports, unavailable reads, protocol errors and denied reads honest', async () => {
