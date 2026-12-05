@@ -6,20 +6,28 @@ namespace Tests\Unit\Workspace;
 
 use App\Application\Workspace\Checkout\CheckoutLinkIntentAudit;
 use App\Application\Workspace\Checkout\CheckoutObserver;
+use App\Application\Workspace\Checkout\CommandHandler\ConfirmCheckoutLinkHandler;
 use App\Application\Workspace\Checkout\CommandHandler\LinkCheckoutHandler;
 use App\Application\Workspace\Checkout\CommandHandler\PrepareCheckoutLinkHandler;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
+use App\Application\Workspace\Checkout\QueryHandler\GetCheckoutLinkConfirmationHandler;
+use App\Application\Workspace\Checkout\ReadCheckoutLinkConfirmation;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Checkout\CheckoutLinkConfirmationSubject;
 use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
 use App\Domain\Workspace\Checkout\CheckoutLinkJournal;
 use App\Domain\Workspace\Checkout\CheckoutLinkMarker;
 use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Checkout\CheckoutLinkProposalId;
 use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
+use App\Domain\Workspace\Checkout\Command\ConfirmCheckoutLink;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
 use App\Domain\Workspace\Checkout\Command\PrepareCheckoutLink;
 use App\Domain\Workspace\Checkout\FirstLinkConfirmation;
+use App\Domain\Workspace\Checkout\NativeCheckoutObservation;
+use App\Domain\Workspace\Checkout\Query\GetCheckoutLinkConfirmation;
+use App\Domain\Workspace\Checkout\Query\GetCheckoutLinkResult;
 use App\Domain\Workspace\Checkout\RetainedCheckoutLink;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
@@ -35,6 +43,7 @@ use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -55,6 +64,8 @@ final class CheckoutLinkAdmissionTest extends TestCase
     private AccessClock $clock;
     private PrepareCheckoutLinkHandler $preparation;
     private LinkCheckoutHandler $link;
+    private ConfirmCheckoutLinkHandler $confirm;
+    private GetCheckoutLinkConfirmationHandler $read;
     private Host $host;
     private bool $transaction = false;
     private ?string $nativeWrite = 'native-observation';
@@ -136,6 +147,9 @@ final class CheckoutLinkAdmissionTest extends TestCase
             $unitOfWork,
             $this->clock
         );
+        $nativeConfirmation = new ReadCheckoutLinkConfirmation($this->inspection);
+        $this->confirm = new ConfirmCheckoutLinkHandler($this->journal, $nativeConfirmation, $unitOfWork, $this->clock);
+        $this->read = new GetCheckoutLinkConfirmationHandler($this->journal, $nativeConfirmation, $this->clock);
     }
 
     /**
@@ -276,6 +290,162 @@ final class CheckoutLinkAdmissionTest extends TestCase
         yield ['expired'];
         yield ['read only'];
         yield ['changed'];
+    }
+
+    /**
+     * Records exact human consent once under the fence and leaves physical admission untouched
+     */
+    public function testNativeConfirmation(): void
+    {
+        [$subject, $proposal] = $this->nativeProposal();
+        $this->journal->method('findNativeProposal')->with($subject)->willReturn($proposal);
+        $this->journal->expects(self::once())->method('lockSubjects')->with($proposal->request);
+        $this->journal->expects(self::once())->method('recordConfirmation')->willReturnCallback(function (
+            CheckoutLinkProposalId $id,
+            DateTimeImmutable $now
+        ) use ($proposal): void {
+            self::assertTrue($this->transaction);
+            self::assertSame($proposal->request->proposalId, $id);
+            self::assertSame($this->clock->now(), $now);
+        });
+        $this->journal->expects(self::never())->method('addIntent');
+        $query = new GetCheckoutLinkConfirmation($subject);
+        self::assertSame($query->toArray(), GetCheckoutLinkConfirmation::fromArray($query->toArray())->toArray());
+        $view = $this->read->handle(QueryMessage::create($query));
+        self::assertSame('project/.git', $view->commonDirectory);
+        self::assertNull($view->confirmedAt);
+        $command = new ConfirmCheckoutLink($subject, $view->fingerprint);
+        self::assertSame($command->toArray(), ConfirmCheckoutLink::fromArray($command->toArray())->toArray());
+        $this->confirm->handle(CommandMessage::create($command));
+        $this->expectException(CheckoutLinkConflict::class);
+        $this->link->handle(CommandMessage::create(new LinkCheckout($proposal->request)));
+    }
+
+    /**
+     * Rejects stale or substituted consent without admitting a physical operation
+     */
+    #[DataProvider('confirmationRefusals')]
+    public function testNativeConfirmationRefusesChange(string $change): void
+    {
+        [$subject, $proposal] = $this->nativeProposal();
+        $this->journal->method('findNativeProposal')->willReturnOnConsecutiveCalls(
+            $proposal,
+            $change === 'removed' ? null : $proposal
+        );
+        $this->journal->expects(self::never())->method('recordConfirmation');
+        if ($change === 'host drift') {
+            $this->journal->method('lockSubjects')->willReturnCallback(function (): void {
+                $this->host = new Host($this->host->id, $this->host->workspaceId, $this->host->enrolledAt, 2);
+            });
+        }
+        if ($change === 'expiry') {
+            $this->clock->time = $proposal->expiresAt;
+        }
+        $this->expectException(CheckoutLinkConflict::class);
+        $this->confirm->handle(CommandMessage::create(new ConfirmCheckoutLink(
+            $subject,
+            $change === 'substituted' ? str_repeat('0', 64) : $proposal->fingerprint()
+        )));
+    }
+
+    /**
+     * Lists material drift between preview and approval
+     *
+     * @return iterable<array{string}>
+     */
+    public static function confirmationRefusals(): iterable
+    {
+        yield ['removed'];
+        yield ['host drift'];
+        yield ['expiry'];
+        yield ['substituted'];
+    }
+
+    /**
+     * Rejects malformed, escaping, or credential-bearing native evidence before retention
+     */
+    #[DataProvider('unusableObservations')]
+    public function testUnusableNativeObservation(int $index, mixed $value): void
+    {
+        $this->expectException(CheckoutLinkConflict::class);
+        NativeCheckoutObservation::decode('root:fixtures', array_replace(self::nativeFacts(), [$index => $value]));
+    }
+
+    /**
+     * Lists malformed Git facts an executor proof cannot make acceptable
+     *
+     * @return iterable<string, array{int, mixed}>
+     */
+    public static function unusableObservations(): iterable
+    {
+        yield 'grant' => [0, 'bad'];
+        yield 'remote map' => [12, ['name' => 'origin']];
+        yield 'incomplete remote' => [12, [['origin']]];
+        yield 'unsupported remote kind' => [12, [['origin', 'clone', 'https://example.test/repo']]];
+        yield 'credential-bearing remote' => [12, [['origin', 'url', 'https://user:secret@example.test/repo']]];
+        yield 'linked worktree outside root' => [10, ['/outside/worktree']];
+        yield 'malformed path list' => [10, 'not-a-list'];
+        yield 'non-string path' => [11, [42]];
+    }
+
+    /**
+     * Rejects incomplete observation frames
+     */
+    public function testIncompleteNativeObservation(): void
+    {
+        $this->expectException(CheckoutLinkConflict::class);
+        NativeCheckoutObservation::decode('root:fixtures', []);
+    }
+
+    /**
+     * Reports the registered message subjects and rejects an unexpected command
+     */
+    public function testNativeConfirmationWrongCommand(): void
+    {
+        self::assertSame(ConfirmCheckoutLink::class, ConfirmCheckoutLinkHandler::commandRegistration());
+        self::assertSame(GetCheckoutLinkConfirmation::class, GetCheckoutLinkConfirmationHandler::queryRegistration());
+        $this->expectException(InvalidArgumentException::class);
+        $this->confirm->handle(CommandMessage::create(new LinkCheckout($this->request)));
+    }
+
+    /**
+     * Rejects an unexpected query without trying to open a proposal
+     */
+    public function testNativeConfirmationWrongQuery(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->read->handle(QueryMessage::create(new GetCheckoutLinkResult($this->request)));
+    }
+
+    /**
+     * Builds a retained proposal from signed-evidence-shaped fixture data without opening Git
+     *
+     * @return array{CheckoutLinkConfirmationSubject, RetainedCheckoutLink}
+     */
+    private function nativeProposal(): array
+    {
+        $request = CheckoutLinkRequest::fromArray($this->request->toArray() + ['native' => self::nativeFacts()]);
+        $binding = $this->inspection->observeRequest($request);
+        self::assertNotNull($binding);
+
+        return [new CheckoutLinkConfirmationSubject(
+            $request->workspaceId,
+            $request->projectId,
+            $request->actorId,
+            $request->operationId
+        ), new RetainedCheckoutLink($request, $binding->issuedAt, $binding->expiresAt, $binding->canonical(), false)];
+    }
+
+    /**
+     * Supplies bounded private Git facts that the fixture observer attests
+     *
+     * @return list<mixed>
+     */
+    private static function nativeFacts(): array
+    {
+        return [str_repeat('a', 32), str_repeat('b', 32), '/approved', [1, 2, 3], '/approved/project',
+            '/approved/project/.git', '/approved/project/.git', str_repeat('c', 64), str_repeat('d', 64),
+            'branch', ['/approved/linked'], [], [['origin', 'url', 'https://example.test/project']]];
     }
 
     /**

@@ -95,6 +95,8 @@ Private Swagger consumes the attribute-owned contract: explicitly run `./bin/ope
 | `GET /projects` | Optional offset 0–100000, limit 1–100; defaults 0/25 | `200` items, has_more, offset, limit |
 | `POST /projects/conflict-preview` | Same metadata/source shape as creation | `200` advisory `slug`/`source` kinds only |
 | `POST /projects/{project_id}/checkout-preview` | Enrolled `host_id`, approved `root_locator`, optional `relative_path` | `200` advisory checkout evidence or safe refusal reason |
+| `GET /projects/{project_id}/checkout-confirmations/{operation_id}` | Original human, no body | `200` safe native proposal and confirmation state |
+| `POST /projects/{project_id}/checkout-confirmations/{operation_id}` | Exact `fingerprint` shown to the original human | `204` consent recorded; physical link still held |
 | `POST /references` | No body, Content-Type or query | `200` COMB UUID reference, reserved: false |
 
 ```json
@@ -162,13 +164,15 @@ If finalization fails before commit, pending reservations remain. If the respons
 `GetCheckoutLinkResult` query recovers the original typed result without another write, Git read or event. Any entry
 exposing that query must first enforce current, independent view admission.
 
-The private foreground [Console exchange](checkout-link/README.md#private-console-exchange) can read exact
-operation status with current authorization from both the executor and the original human. It cannot prepare or
-admit intent. Its `publish` and `finalize` phases refuse physical work even when both identities are admitted.
-The installed observer is read-only, and the installed writer still refuses finalization. There are no public
-prepare, confirm or status routes. Still required: qualified native-to-FPM evidence, a publisher that holds the
-Host lock through acknowledged or proven-quiescent transaction B, native Linux qualification, linked availability
-reads and designation.
+The private foreground [Console exchange](checkout-link/README.md#private-console-exchange) can retain signed
+native observations and read an exact physical operation's status after current executor and human admission.
+The HTTPS confirmation routes require `READ_PROJECTS`, `LINK_PROJECT_CHECKOUTS`, current initial Workspace
+administrator scope and the original human. They record consent without admitting intent. `publish` checks that
+consent and current enrollment, but `publish` and `finalize` still refuse physical work. An enrolled native
+client must next qualify the exact pinned observations, commit A before the marker, and hold the Host lock
+through acknowledgement or positive evidence that the original execution of B stopped. Native Linux qualification,
+linked availability reads and designation remain open. Native linking does not require FPM correspondence;
+Dashboard designation does.
 
 ## Source facts, claims and recovery
 

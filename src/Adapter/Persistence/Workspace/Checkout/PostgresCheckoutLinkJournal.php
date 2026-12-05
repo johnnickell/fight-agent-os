@@ -7,10 +7,12 @@ namespace App\Adapter\Persistence\Workspace\Checkout;
 use App\Application\Workspace\Checkout\CheckoutLinkIntentAudit;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Checkout\CheckoutLinkConfirmationSubject;
 use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
 use App\Domain\Workspace\Checkout\CheckoutLinkJournal;
 use App\Domain\Workspace\Checkout\CheckoutLinkMarker;
 use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
+use App\Domain\Workspace\Checkout\CheckoutLinkProposalId;
 use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
 use App\Domain\Workspace\Checkout\CheckoutLinkReservation;
 use App\Domain\Workspace\Checkout\CheckoutLinkResult;
@@ -65,6 +67,38 @@ final readonly class PostgresCheckoutLinkJournal implements CheckoutLinkJournal,
         CheckoutLinkOperationId $operationId
     ): ?RetainedCheckoutLink {
         return $this->read('i.operation_id = ?', $workspaceId, $actorId, $operationId->toString());
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function findNativeProposal(CheckoutLinkConfirmationSubject $subject): ?RetainedCheckoutLink
+    {
+        $proposal = $this->read(
+            'p.idempotency_key = ?',
+            $subject->workspace,
+            $subject->actor,
+            $subject->operation->toString()
+        );
+        if (
+            $proposal?->request->native === null || !$proposal->request->projectId->equals($subject->project)
+            || !$proposal->request->operationId->equals($subject->operation)
+        ) {
+            return null;
+        }
+
+        return $proposal;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function recordConfirmation(CheckoutLinkProposalId $proposalId, DateTimeImmutable $now): void
+    {
+        $this->connection->executeStatement(
+            'UPDATE checkout_link_proposals SET confirmed_at = ? WHERE id = ? AND confirmed_at IS NULL',
+            [$now->format(self::TIMESTAMP), $proposalId->toString()]
+        );
     }
 
     /**
@@ -196,7 +230,7 @@ SQL, [$workspace]) >= self::MAX_OPEN_PROPOSALS
         string $selector
     ): ?RetainedCheckoutLink {
         $sql = <<<'SQL'
-SELECT p.request, p.binding, p.request_digest, p.issued_at, p.expires_at, i.operation_id,
+SELECT p.request, p.binding, p.request_digest, p.issued_at, p.expires_at, p.confirmed_at, i.operation_id,
        i.checkout_id, i.worktree_id, i.common_directory, i.worktree_path, i.generation, i.intended_marker,
        r.operation_id AS result_id, r.project_id AS result_project, r.host_id AS result_host,
        r.checkout_id AS result_checkout, r.worktree_id AS result_worktree, r.generation AS result_generation
@@ -239,7 +273,8 @@ SQL;
                 CheckoutId::fromString($row['result_checkout']),
                 WorktreeId::fromString($row['result_worktree']),
                 (int) $row['result_generation']
-            )
+            ),
+            isset($row['confirmed_at']) ? new DateTimeImmutable($row['confirmed_at']) : null
         );
     }
 

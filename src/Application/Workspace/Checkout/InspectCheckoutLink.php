@@ -86,9 +86,10 @@ final readonly class InspectCheckoutLink
         CheckoutId $checkoutId,
         WorktreeId $worktreeId,
         string $idempotencyKey,
-        DateTimeImmutable $now
+        DateTimeImmutable $now,
+        ?CheckoutEvidence $nativeEvidence = null
     ): ?FirstLinkConfirmation {
-        $observation = $this->inspect($workspaceId, $projectId, $hostId, $rootLocator, $relativePath);
+        $observation = $this->inspect($workspaceId, $projectId, $hostId, $rootLocator, $relativePath, $nativeEvidence);
         if (
             $observation instanceof CheckoutLinkPreview || $observation['evidence']->hasMarker
             || $observation['sourceMatch'] === CheckoutSourceMatch::OTHER_PROJECT
@@ -155,7 +156,8 @@ final readonly class InspectCheckoutLink
             $request->checkoutId,
             $request->worktreeId,
             $request->idempotencyKey,
-            $request->issuedAt
+            $request->issuedAt,
+            $request->native?->evidence
         );
     }
 
@@ -204,7 +206,8 @@ final readonly class InspectCheckoutLink
         ProjectId $projectId,
         HostId $hostId,
         string $rootLocator,
-        string $relativePath
+        string $relativePath,
+        ?CheckoutEvidence $nativeEvidence = null
     ): array|CheckoutLinkPreview {
         $project = $this->projectRepository->getById($workspaceId, $projectId);
         if ($project === null) {
@@ -222,7 +225,7 @@ final readonly class InspectCheckoutLink
             return new CheckoutLinkPreview('invalid_location');
         }
         try {
-            $evidence = $this->checkoutObserver->observe($hostId, $rootLocator, $relativePath);
+            $evidence = $nativeEvidence ?? $this->checkoutObserver->observe($hostId, $rootLocator, $relativePath);
         } catch (ProjectInputRejected) {
             return new CheckoutLinkPreview('unsupported_evidence');
         }

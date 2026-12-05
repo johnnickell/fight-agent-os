@@ -25,6 +25,8 @@ use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ResendInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\RetryInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Me\ReadCurrentPrincipalAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ConfirmCheckoutLinkAction;
+use App\Adapter\Http\Action\Api\V1\Projects\GetCheckoutLinkConfirmationAction;
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
@@ -104,6 +106,10 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         '/workspaces/{workspace_id}/projects/{project_id}/checkout-preview',
         PreviewCheckoutLinkAction::class.':handle'
     )->setName('api.v1.projects.checkout-preview');
+    $api->get(GetCheckoutLinkConfirmationAction::PATH, GetCheckoutLinkConfirmationAction::class.':handle')
+        ->setName('api.v1.projects.checkout-confirmation');
+    $api->post(GetCheckoutLinkConfirmationAction::PATH, ConfirmCheckoutLinkAction::class.':handle')
+        ->setName('api.v1.projects.confirm-checkout');
     $api->get('/workspaces/{workspace_id}/projects/{project_id}', GetProjectAction::class.':handle')
         ->setName('api.v1.projects.get');
     $api->get('/workspaces/{workspace_id}/projects', ListProjectsAction::class.':handle')

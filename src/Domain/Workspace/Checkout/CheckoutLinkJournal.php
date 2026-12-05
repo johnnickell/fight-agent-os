@@ -30,6 +30,16 @@ interface CheckoutLinkJournal
     ): ?RetainedCheckoutLink;
 
     /**
+     * Resolves a native preparation by its original scoped operation, before physical admission
+     */
+    public function findNativeProposal(CheckoutLinkConfirmationSubject $subject): ?RetainedCheckoutLink;
+
+    /**
+     * Records the first explicit human approval without reserving a path or admitting intent
+     */
+    public function recordConfirmation(CheckoutLinkProposalId $proposalId, DateTimeImmutable $now): void;
+
+    /**
      * Acquires the Workspace fence and locks the participating Host and Project
      */
     public function lockSubjects(CheckoutLinkRequest $request): void;

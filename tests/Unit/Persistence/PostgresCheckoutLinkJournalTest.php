@@ -9,6 +9,7 @@ use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutLinks;
 use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Checkout\CheckoutLinkConfirmationSubject;
 use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
 use App\Domain\Workspace\Checkout\CheckoutLinkExecutorId;
 use App\Domain\Workspace\Checkout\CheckoutLinkMarker;
@@ -46,6 +47,8 @@ final class PostgresCheckoutLinkJournalTest extends TestCase
 {
     private CheckoutLinkRequest $request;
     private FirstLinkConfirmation $confirmation;
+    /** @var array<string, mixed>|null */
+    private ?array $nativeRow = null;
 
     /**
      * @inheritDoc
@@ -162,6 +165,56 @@ final class PostgresCheckoutLinkJournalTest extends TestCase
         $row['binding'] = base64_encode('different exact bytes');
         $this->expectException(LogicException::class);
         $journal->find($this->request);
+    }
+
+    /**
+     * Restores exact native proposal and human consent without making a legacy proposal confirmable
+     */
+    public function testNativeConfirmationRoundTrip(): void
+    {
+        $request = CheckoutLinkRequest::fromArray(array_replace($this->request->toArray(), [
+            'idempotency_key' => $this->request->operationId->toString(),
+            'native'          => [str_repeat('a', 32), str_repeat('b', 32), '/fixtures', [1, 2, 3],
+                '/fixtures/worktree', '/fixtures/git', '/fixtures/git', str_repeat('c', 64), str_repeat('d', 64),
+                'detached', [], [], []]
+        ]));
+        $subject = new CheckoutLinkConfirmationSubject(
+            $request->workspaceId,
+            $request->projectId,
+            $request->actorId,
+            $request->operationId
+        );
+        $confirmedAt = $request->issuedAt->modify('+1 minute');
+        $connection = $this->createStub(Connection::class);
+        $connection->method('fetchAssociative')->willReturnCallback(fn(): array|false => $this->nativeRow ?? false);
+        $connection->method('insert')->willReturnCallback(function (string $table, array $values): int {
+            $this->nativeRow = $values + ['operation_id' => null, 'result_id' => null];
+
+            return 1;
+        });
+        $connection->method('executeStatement')->willReturnCallback(function (string $sql, array $params): int {
+            if (str_starts_with($sql, 'UPDATE') && $this->nativeRow !== null && $this->nativeRow['id'] === $params[1]) {
+                $this->nativeRow['confirmed_at'] ??= $params[0];
+            }
+
+            return 1;
+        });
+        $journal = new PostgresCheckoutLinkJournal($connection);
+        self::assertNull($journal->findNativeProposal($subject));
+        $journal->addProposal($this->request, $this->confirmation, $request->issuedAt);
+        self::assertNull($journal->findNativeProposal($subject));
+        $journal->addProposal($request, $this->confirmation, $request->issuedAt);
+        $journal->recordConfirmation($request->proposalId, $confirmedAt);
+        $recovered = $journal->findNativeProposal($subject);
+        self::assertNotNull($recovered);
+        self::assertEquals($confirmedAt, $recovered->confirmedAt);
+        self::assertSame($request->native?->facts(), $recovered->request->native?->facts());
+        self::assertNull($journal->findNativeProposal(new CheckoutLinkConfirmationSubject(
+            $request->workspaceId,
+            ProjectId::generate(),
+            $request->actorId,
+            $request->operationId
+        )));
     }
 
     /**

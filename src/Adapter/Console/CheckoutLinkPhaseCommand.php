@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Console;
 
+use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -33,19 +34,23 @@ final class CheckoutLinkPhaseCommand extends Command
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $challenge = bin2hex(random_bytes(32));
-        $output->writeln(json_encode(['challenge' => $challenge], JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
+        $operation = CheckoutLinkOperationId::generate();
+        $started = hrtime(true);
+        $output->writeln(json_encode([
+            'challenge' => $challenge, 'observation_operation_id' => $operation->toString()
+        ], JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
         try {
             $stream = ($input instanceof StreamableInputInterface ? $input->getStream() : null) ?? STDIN;
-            $line = fgets($stream, 8193);
+            $line = fgets($stream, 32769);
             $response = ['status' => 'refused'];
-            if (is_string($line) && str_ends_with($line, "\n")) {
-                $response = $this->exchange->respond($challenge, $line);
+            if (is_string($line) && str_ends_with($line, "\n") && hrtime(true) - $started < 60_000_000_000) {
+                $response = $this->exchange->respond($challenge, $line, $operation);
             }
         } catch (Throwable) {
             $response = ['status' => 'refused'];
         }
         $output->writeln(json_encode($response, JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
 
-        return in_array($response['status'], ['pending', 'complete'], true) ? self::SUCCESS : self::FAILURE;
+        return in_array($response['status'], ['prepared', 'pending', 'complete'], true) ? self::SUCCESS : self::FAILURE;
     }
 }

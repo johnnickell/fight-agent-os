@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\Projects;
 
+use App\Domain\Workspace\Checkout\CheckoutLinkConfirmationSubject;
+use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
@@ -50,6 +52,23 @@ final readonly class ProjectInput
     public static function project(ServerRequestInterface $request): ProjectId
     {
         return ProjectId::fromString(self::identity($request, 'project_id'));
+    }
+
+    /**
+     * Resolves the native proposal subject from the admitted human and canonical route identifiers
+     */
+    public static function checkoutConfirmation(
+        ServerRequestInterface $request,
+        ProjectWorkspaceAdmission $admission
+    ): CheckoutLinkConfirmationSubject {
+        $workspace = self::workspace($request);
+
+        return new CheckoutLinkConfirmationSubject(
+            $workspace,
+            self::project($request),
+            $admission->require(self::authentication($request), $workspace),
+            CheckoutLinkOperationId::fromString(self::identity($request, 'operation_id'))
+        );
     }
 
     /**

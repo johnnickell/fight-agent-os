@@ -1,11 +1,10 @@
 # Private checkout-link phases
 
-![Internal checkout-link phases: prepare, admit, finalize under a writer boundary, and read the original result.](intent-flow.png)
+![Installed Console observation and HTTPS confirmation feed the proposal journal. Publish remains held.](intent-flow.png)
 
-[Editable diagram](intent-flow.py). Dotted arrows show calls or data, not network access. The trace extends the
-intent flow introduced at `d6122822cde2488e631079224416e1ae1408b983`; finalization is the TASK-00079 Work change
-based on `78b8c0ece0097548f793aca4059d64d5bacce455`. The numbers separate interactions: no earlier step implies a
-later one ran.
+[Editable diagram](intent-flow.py). Dotted arrows show calls or data, not network access. The diagram traces the
+installed confirmation path, not the internal physical steps in the table below. Neither preparation nor consent
+means a later step ran.
 
 | Step | Source | What happens |
 |---|---|---|
@@ -14,14 +13,15 @@ later one ran.
 | 3 | [Finalization](../../../src/Application/Workspace/Checkout/CommandHandler/FinalizeCheckoutLinkHandler.php), [writer boundary](../../../src/Application/Workspace/Checkout/CheckoutLinkWriterBoundary.php) and [linked persistence](../../../src/Adapter/Persistence/Workspace/Checkout/PostgresCheckoutLinks.php) | Accept readback only under current admission and Host exclusion. Recheck exact evidence and reservation under the database fence; commit both links, original result and initial locator history before emitting events. |
 | 4 | [Status query](../../../src/Application/Workspace/Checkout/QueryHandler/GetCheckoutLinkResultHandler.php) | On a separately admitted read, recover the original typed result or pending state without reopening Git. |
 
-The diagram shows only the database interactions; the Console entry below is separate. PostgreSQL tests inject
-qualified observations. Public preview is read-only. See the
+PostgreSQL tests exercise the internal physical path using injected writer evidence. Public preview is still
+read-only. See the
 [registration runbook](../REPOSITORY_REGISTRATION.md#private-first-link-preparation-intent-and-finalization).
 
 ## Private Console exchange
 
-The foreground `./bin/console checkout-link:phase` writes one random challenge as a JSON line. It reads one
-newline-terminated JSON array, up to 8,192 bytes including the newline, from protected stdin:
+The foreground `./bin/console checkout-link:phase` returns a random `challenge` and a server-generated
+`observation_operation_id` in its opening JSON line. It reads one newline-terminated JSON array, up to 32,768
+bytes including the newline, from protected stdin. It refuses a frame received 60 seconds or more after opening:
 
 ```text
 [phase, workspace_id, project_id, host_id, operation_id, generation, root_locator, grant_revision, access_token, signature_hex]
@@ -60,14 +60,45 @@ cancel an admitted operation or prove a process stopped. If the grant was just a
 installation's explicit `up` to mount settings. Enrollment changes need no service restart once that directory
 is mounted. No Git or database link mutation occurs during enrollment or withdrawal.
 
-### Admitted phases
+### Submit and confirm native observations
 
-Every phase checks the signature, current access token/session, `READ_PROJECTS`, initial Workspace administrator
-scope, original human and exact retained operation. `publish` and `finalize` also require the separate
-`LINK_PROJECT_CHECKOUTS` permission. `status` reads `pending` or the original `complete` result through the query
-bus without opening Git. Both physical phases always return `held` after admission. Invalid, interrupted or
-unauthorized requests refuse without exposing details or reaching a writer. A lost response is not proof of
-rollback or of another process stopping.
+For `observe`, use the opening `observation_operation_id` as `operation_id`, use generation `1`, and add an
+11th field for the private facts below. Append the hex SHA-256 of their compact PHP JSON encoding to the
+first eight fields **in the signed subject**, not at the end of the stdin frame. The `observe` proof attests
+an absent common marker and no worktree-local marker override. Do not submit such a proof if either exists.
+
+```text
+[grant_revision, executor_revision, canonical_root, [device, inode, birth], canonical_worktree,
+ canonical_common_directory, canonical_git_admin_directory, object_and_git_facts_sha256,
+ config_preimage_sha256, head_kind, contained_linked_paths, unavailable_registered_paths,
+ [[remote_name, url_or_pushurl, safe_locator], ...]]
+```
+
+The native client must qualify object ownership, pinned identities, Git administrative shape and config bytes.
+The server compares the signed root facts to the active grant and rejects malformed paths and unsupported remotes.
+A client that collects only path strings or inode metadata is a test client, not a qualified native observer.
+No installed native client yet produces this complete observation from pinned objects.
+
+`prepared` means the journal retained the exact private proposal for ten minutes, with no reservations or intent.
+To inspect it, the original human uses a separate authenticated HTTPS request:
+
+1. `GET /api/v1/workspaces/{workspace_id}/projects/{project_id}/checkout-confirmations/{operation_id}` shows
+   safe root-relative evidence, the source match, expiry, confirmation state and exact `fingerprint`.
+2. `POST` to that same path with `{"fingerprint":"<from the GET response>"}` explicitly confirms the displayed
+   evidence. A `204` records consent only. A fresh authorized `GET` recovers that consent before expiry if the
+   reply is lost. The original operation ID from the opening Console frame lets the human look up a lost
+   preparation reply without issuing a new operation. There is no linked result or reserved path before A.
+
+### Physical phases remain held
+
+Every Console phase checks the signature, current access token/session, `READ_PROJECTS`, and initial Workspace
+administrator scope. `observe`, `publish` and `finalize` also check `LINK_PROJECT_CHECKOUTS`. Signed `publish`
+checks the original human, grant, enrollment and current retained consent. HTTP does not read operator settings
+or re-observe a checkout: recorded consent alone cannot authorize an effect when the grant or Git facts drift.
+Before confirmation, `publish` reports `human_confirmation_required`; after confirmation it still reports
+`physical_boundary_unqualified`. Neither phase admits intent. Separately authorized `status` reads a pending or
+completed physical operation's existing result without reopening Git. Preparation and consent are not physical
+results. Invalid or unauthorized input refuses without echoing it. EOF does not prove a phase stopped.
 
 The installed Console is not connected to the native publisher. It runs in the tooling container, not the
 FPM container that observes the read-only bind. The FPM observer binds its common-config identity and the
@@ -76,4 +107,4 @@ when Git reports the same fields. No config contents or digest are added to the 
 
 In the scoped macOS/OrbStack probe, the native descriptors and the live FPM mount agreed on common-config
 bytes, but reported different device and inode numbers for the root, checkout, common directory and config.
-Equal bytes do not establish object identity. Under the [approved authority split](../REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment), native first linking no longer depends on that correspondence. The [native library](../../../scripts/native-checkout-link/README.md) can observe an absent-marker config preimage from pinned APFS objects without writing. That result is not an authenticated complete link observation. Keep publication and transaction B disabled until complete signed native evidence proves current grant/root and checkout objects, an authenticated HTTPS confirmation can be consumed, and the foreground exchange holds the lock through acknowledged or proven-stopped B. Direct native Linux remains unqualified. Bounded pending discovery, linked availability and designation are also unfinished; designation still needs proof of FPM access to the correct linked Worktree.
+Equal bytes do not establish object identity. Under the [approved authority split](../REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment), native first linking no longer depends on that correspondence. The [native library](../../../scripts/native-checkout-link/README.md) can observe an absent-marker config preimage from pinned APFS objects without writing. That result is not an authenticated complete link observation. Keep publication and transaction B disabled until the native client supplies complete pinned observations, consumes the exact current confirmation under writer exclusion in transaction A and keeps the lock through acknowledged or proven-stopped B. Direct native Linux remains unqualified. Bounded pending discovery, linked availability and designation are also unfinished; designation still needs proof of FPM access to the correct linked Worktree.

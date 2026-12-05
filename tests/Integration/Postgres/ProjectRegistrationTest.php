@@ -5,12 +5,20 @@ declare(strict_types=1);
 namespace Tests\Integration\Postgres;
 
 use App\Adapter\Console\BootstrapWorkspaceCommand;
+use App\Adapter\Console\CheckoutExecutorAdmission;
+use App\Adapter\Console\CheckoutLinkPhaseExchange;
+use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
+use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
+use App\Application\Authorization\PermissionGuard;
 use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutLinkConflict;
+use App\Domain\Workspace\Checkout\CheckoutLinkJournal;
+use App\Domain\Workspace\Checkout\CheckoutLinkOperationId;
 use App\Domain\Workspace\Host\Command\EnrollInitialHost;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Event\ProjectRegistered;
@@ -30,6 +38,8 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Logging\Middleware;
 use Doctrine\DBAL\Tools\DsnParser;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
@@ -625,6 +635,132 @@ SQL);
     }
 
     /**
+     * Records separately authenticated approval of the exact signed observation without admitting intent
+     */
+    public function testSignedCheckoutConfirmationDoesNotAdmitIntent(): void
+    {
+        $project = $this->assertResponse($this->request('POST', '', $this->input('alpha')), 201, 'register');
+        $id = $project['data']['project_id'];
+        $host = HostId::generate();
+        $c = $this->container;
+        $c->get(CommandBus::class)->execute(new EnrollInitialHost($host, $this->workspace, $this->actor->getId()));
+        $operation = CheckoutLinkOperationId::generate();
+        $grant = bin2hex(random_bytes(16));
+        $enrollment = bin2hex(random_bytes(16));
+        $keys = sodium_crypto_sign_keypair();
+        $path = tempnam(sys_get_temp_dir(), 'checkout-test-grant-');
+        self::assertIsString($path);
+        $root = '/private-native-root';
+        $identity = [1, 2, 1000];
+        $facts = [$grant, $enrollment, $root, $identity, $root.'/checkout', $root.'/checkout/.git',
+            $root.'/checkout/.git', hash('sha256', 'objects'), hash('sha256', 'config'), 'branch',
+            [$root.'/another-worktree'], ['/private-unavailable-locator'],
+            [['origin', 'url', 'https://example.test/private-native-source']]];
+        $config = ['version' => 1, 'roots' => ['sample' => [
+            'access'          => 'native-marker',
+            'path'            => $root,
+            'identity'        => $identity,
+            'marker_revision' => $grant,
+            'executor'        => [$host->toString(), bin2hex(sodium_crypto_sign_publickey($keys)), $enrollment]
+        ]]];
+        file_put_contents($path, json_encode(['x-fight-approved-roots' => $config], JSON_THROW_ON_ERROR));
+        $phase = new CheckoutLinkPhaseExchange(
+            new CheckoutExecutorAdmission($path),
+            $c->get(AuthenticateAccessToken::class),
+            $c->get(AuthoritativePrincipalResolver::class),
+            $c->get(PermissionGuard::class),
+            $c->get(ProjectWorkspaceAdmission::class),
+            $c->get(CheckoutLinkJournal::class),
+            $c->get(QueryBus::class),
+            $c->get(CommandBus::class),
+            $c->get(Clock::class)
+        );
+        $exchange = function (
+            string $name,
+            ?array $observation = null,
+            ?array $substituted = null
+        ) use (
+            $id,
+            $operation,
+            $host,
+            $grant,
+            $enrollment,
+            $keys,
+            $phase
+        ): array {
+            $challenge = bin2hex(random_bytes(32));
+            $subject = [$name, $this->workspace->toString(), $id, $host->toString(), $operation->toString(), 1,
+                'root:sample', $grant];
+            $signed = $observation === null ? $subject : [...$subject,
+                hash('sha256', json_encode($observation, JSON_THROW_ON_ERROR))];
+            $signature = sodium_crypto_sign_detached(json_encode([
+                'fight-checkout-link-console-v2', $challenge, $signed, hash('sha256', $this->token), $enrollment
+            ], JSON_THROW_ON_ERROR), sodium_crypto_sign_secretkey($keys));
+            $frame = [...$subject, $this->token, bin2hex($signature)];
+            if ($observation !== null) {
+                $frame[] = $substituted ?? $observation;
+            }
+
+            return $phase->respond($challenge, json_encode($frame, JSON_THROW_ON_ERROR), $operation);
+        };
+        $suffix = '/'.$id.'/checkout-confirmations/'.$operation;
+        try {
+            try {
+                $exchange('observe', $facts, array_replace($facts, [9 => 'detached']));
+                self::fail('Changed signed observation admitted.');
+            } catch (CheckoutLinkConflict) {
+                self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM checkout_link_proposals'));
+            }
+            self::assertSame('prepared', $exchange('observe', $facts)['status']);
+            self::assertSame('human_confirmation_required', $exchange('publish')['reason']);
+            $this->assertResponse($this->request('GET', $suffix, authenticated: false), 401, 'confirmation');
+            $wrongScope = $this->request('GET', $suffix, workspace: WorkspaceId::generate());
+            $this->assertResponse($wrongScope, 403, 'confirmation');
+            $this->assertResponse(
+                $this->request('GET', '/'.ProjectId::generate().'/checkout-confirmations/'.$operation),
+                404,
+                'confirmation'
+            );
+            $response = $this->request('GET', $suffix);
+            $view = $this->assertResponse($response, 200, 'confirmation')['data'];
+            self::assertSame('held', $view['physical_link']);
+            self::assertNull($view['confirmed_at']);
+            self::assertSame('checkout/.git', $view['common_directory']);
+            $private = [$root, $grant, $enrollment, 'private-native-source', 'private-unavailable-locator', $facts[8]];
+            foreach ($private as $secret) {
+                self::assertStringNotContainsString($secret, (string) $response->getBody());
+            }
+            $wrongFingerprint = $this->request('POST', $suffix, ['fingerprint' => str_repeat('0', 64)]);
+            $this->assertResponse($wrongFingerprint, 409, 'confirm');
+            $this->assertResponse($this->request('POST', $suffix, ['fingerprint' => 'invalid']), 422, 'confirm');
+            $body = ['fingerprint' => $view['fingerprint']];
+            $this->assertResponse($this->request('POST', $suffix, $body, authenticated: false), 401, 'confirm');
+            $confirmation = $this->request('POST', $suffix, $body);
+            self::assertSame(204, $confirmation->getStatusCode());
+            self::assertSame('no-store', $confirmation->getHeaderLine('Cache-Control'));
+            self::assertSame('', (string) $confirmation->getBody());
+            $originalTime = $this->time;
+            $this->time = $originalTime->modify('+1 second');
+            self::assertSame(204, $this->request('POST', $suffix, $body)->getStatusCode());
+            $recovered = $this->assertResponse($this->request('GET', $suffix), 200, 'confirmation')['data'];
+            self::assertSame($view['fingerprint'], $recovered['fingerprint']);
+            self::assertSame($originalTime->format(DATE_ATOM), $recovered['confirmed_at']);
+            self::assertSame('physical_boundary_unqualified', $exchange('publish')['reason']);
+            $this->time = $originalTime->modify('+10 minutes');
+            $this->assertResponse($this->request('GET', $suffix), 409, 'confirmation');
+            $this->assertResponse($this->request('POST', $suffix, $body), 409, 'confirm');
+            $this->revokeOperation('LINK_PROJECT_CHECKOUTS', custom: false);
+            $this->assertResponse($this->request('POST', $suffix, $body), 403, 'confirm');
+            self::assertSame([0, 0, 0], array_map(
+                fn(string $table): int => (int) $this->connection->fetchOne('SELECT COUNT(*) FROM '.$table),
+                ['checkout_link_intents', 'checkout_link_results', 'checkouts']
+            ));
+        } finally {
+            unlink($path);
+        }
+    }
+
+    /**
      * Refuses absent authentication, revoked sessions and unknown Workspace scope before effects
      */
     public function testAuthenticationAndWorkspaceRefusals(): void
@@ -940,6 +1076,8 @@ JSON);
             'register' => ['/projects', 'post'], 'get' => ['/projects/{project_id}', 'get'],
             'list' => ['/projects', 'get'], 'preview' => ['/projects/conflict-preview', 'post'],
             'checkout' => ['/projects/{project_id}/checkout-preview', 'post'],
+            'confirmation' => ['/projects/{project_id}/checkout-confirmations/{operation_id}', 'get'],
+            'confirm' => ['/projects/{project_id}/checkout-confirmations/{operation_id}', 'post'],
             'reference' => ['/references', 'post'], default => throw new \LogicException('Unknown operation')
         };
         (new ValidatorBuilder())->fromJson($json)->getResponseValidator()->validate(

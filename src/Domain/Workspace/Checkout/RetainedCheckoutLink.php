@@ -25,7 +25,8 @@ final readonly class RetainedCheckoutLink
         private string $binding,
         public bool $pending,
         public ?CheckoutLinkReservation $reservation = null,
-        public ?CheckoutLinkResult $result = null
+        public ?CheckoutLinkResult $result = null,
+        public ?DateTimeImmutable $confirmedAt = null
     ) {
     }
 
@@ -46,6 +47,16 @@ final readonly class RetainedCheckoutLink
     {
         return !$this->admitted() && $now >= $this->issuedAt && $now < $this->expiresAt
             && $this->matchesBinding($observed->canonical());
+    }
+
+    /**
+     * Returns a fingerprint of the operation, actor, expiry and binding without exposing private evidence
+     */
+    public function fingerprint(): string
+    {
+        return hash('sha256', serialize([
+            $this->request->toArray(), $this->expiresAt->format('U.u'), $this->binding
+        ]));
     }
 
     /**

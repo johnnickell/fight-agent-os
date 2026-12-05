@@ -1,10 +1,10 @@
-"""Render the private first-link interaction traced in README.md."""
+"""Render the installed confirmation path and its explicit physical hold."""
 from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
 with Diagram(
-    'First checkout link | Existing internal implementation\nDotted arrows: runtime calls or data',
+    'First checkout link | Dotted arrows: calls or data',
     filename=str(Path(__file__).with_suffix('')),
     show=False,
     direction='TB',
@@ -13,30 +13,16 @@ with Diagram(
                'width': '1.8', 'height': '0.6', 'margin': '0.15,0.1'},
     edge_attr={'fontname': 'DejaVu Sans', 'style': 'dotted'},
 ):
-    with Cluster('Application · no HTTP, Console or MCP entry to these commands'):
-        bus = Node('Configured CommandBus', nodeid='bus')
-        prepare = Node('PrepareCheckoutLinkHandler', nodeid='prepare')
-        link = Node('LinkCheckoutHandler', nodeid='link')
-        inspect = Node('InspectCheckoutLink · injected CheckoutObserver\nInstalled observer cannot submit write evidence', nodeid='inspect')
-        finalize = Node('FinalizeCheckoutLinkHandler', nodeid='finalize')
-        status = Node('GetCheckoutLinkResultHandler · QueryBus', nodeid='status')
-        events = Node('CheckoutLinked · WorktreeLinked', nodeid='events')
-    writer = Node('CheckoutLinkWriterBoundary\nProduction refuses; tests inject readback under simulated exclusion', nodeid='writer')
-    with Cluster('Persistence · shared PostgreSQL connection'):
-        journal = Node('PostgresCheckoutLinkJournal', nodeid='journal')
-        proposal = Node('Private proposal\nExact evidence; ten-minute expiry', nodeid='proposal')
-        intent = Node('Pending intent · path and ID reservations · audit\nNo marker publication or linked result', nodeid='intent')
-        linked = Node('Linked Checkout + selected Worktree\nOriginal result + audit + first locator history', nodeid='linked')
-    bus >> Edge(label='1. Prepare') >> prepare
-    bus >> Edge(label='2. Confirm separately') >> link
-    prepare >> Edge(label='1a. Observe before transaction') >> inspect
-    link >> Edge(label='2a. Re-observe unless already pending') >> inspect
-    prepare >> Edge(label='1b. Fence and prepare') >> journal
-    link >> Edge(label='2b. Fence, compare and admit') >> journal
-    journal >> Edge(label='1c. Store proposal') >> proposal
-    journal >> Edge(label='2c. Write together') >> intent
-    bus >> Edge(label='3. Finalize exact pending operation') >> finalize
-    finalize >> Edge(label='3a. Require admitted marker readback under Host lock') >> writer
-    finalize >> Edge(label='3b. Recheck fence; commit together') >> linked
-    finalize >> Edge(label='3c. Emit only after commit') >> events
-    status >> Edge(label='4. Read committed result without reopening Git') >> journal
+    with Cluster('Installed entries'):
+        console = Node('Protected Console\nSigned native observation', nodeid='console')
+        http = Node('Authenticated HTTPS\nOriginal human reads and confirms', nodeid='http')
+    with Cluster('Application'):
+        prepare = Node('PrepareCheckoutLinkHandler\nBind exact evidence and expiry', nodeid='prepare')
+        consent = Node('Confirmation query and command\nRecheck registration and fingerprint', nodeid='consent')
+        held = Node('Publish remains held\nNo reservation, Git write or link', nodeid='held')
+    journal = Node('PostgreSQL proposal journal\nPrivate evidence and human consent', nodeid='journal')
+    console >> Edge(label='Observe') >> prepare
+    http >> Edge(label='Retrieve or confirm') >> consent
+    prepare >> Edge(label='Retain') >> journal
+    consent >> Edge(label='Read or record consent') >> journal
+    journal >> Edge(label='Check consent on signed publish') >> held

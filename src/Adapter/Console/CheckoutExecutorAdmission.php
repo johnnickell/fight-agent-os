@@ -26,14 +26,16 @@ final readonly class CheckoutExecutorAdmission
     /**
      * Rejects missing enrollment, wrong scope or a substituted or replayed phase frame
      *
-     * @param array{string, string, string, string, string, int, string, string} $subject
+     * @param array{string, string, string, string, string, int, string, string, 8?: string} $subject
+     *
+     * @return array{string, mixed, mixed} Current enrollment revision, root path and root identity
      */
     public function require(
         array $subject,
         string $challenge,
         #[SensitiveParameter] string $tokenDigest,
         #[SensitiveParameter] string $signature
-    ): void {
+    ): array {
         clearstatcache(true, $this->configuration);
         $configured = is_file($this->configuration) ? @file_get_contents($this->configuration, length: 65537) : false;
         $model = is_string($configured) && strlen($configured) <= 65536 ? json_decode($configured, true) : null;
@@ -68,5 +70,7 @@ final readonly class CheckoutExecutorAdmission
         if (!sodium_crypto_sign_verify_detached($proof, $message, $key)) {
             throw new CheckoutLinkConflict();
         }
+
+        return [$enrollment[2], $grant['path'] ?? null, $grant['identity'] ?? null];
     }
 }

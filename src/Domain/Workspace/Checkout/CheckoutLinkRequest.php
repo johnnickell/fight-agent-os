@@ -35,7 +35,8 @@ final readonly class CheckoutLinkRequest
         public CheckoutLinkOperationId $operationId,
         public CheckoutId $checkoutId,
         public WorktreeId $worktreeId,
-        public DateTimeImmutable $issuedAt
+        public DateTimeImmutable $issuedAt,
+        public ?NativeCheckoutObservation $native = null
     ) {
         if (!preg_match('/\A[A-Za-z0-9_-]{1,128}\z/', $idempotencyKey)) {
             throw new CheckoutLinkConflict();
@@ -45,7 +46,7 @@ final readonly class CheckoutLinkRequest
     /**
      * Restores the internal message subject, never an admission decision
      *
-     * @param array<string, string> $data
+     * @param array<string, mixed> $data
      */
     public static function fromArray(array $data): self
     {
@@ -61,14 +62,15 @@ final readonly class CheckoutLinkRequest
             CheckoutLinkOperationId::fromString($data['operation_id']),
             CheckoutId::fromString($data['checkout_id']),
             WorktreeId::fromString($data['worktree_id']),
-            new DateTimeImmutable($data['issued_at'])
+            new DateTimeImmutable($data['issued_at']),
+            isset($data['native']) ? NativeCheckoutObservation::decode($data['root_locator'], $data['native']) : null
         );
     }
 
     /**
      * Encodes the canonical internal request, not a client or audit representation
      *
-     * @return array<string, string>
+     * @return array<string, string|list<mixed>>
      */
     public function toArray(): array
     {
@@ -85,6 +87,6 @@ final readonly class CheckoutLinkRequest
             'checkout_id'     => $this->checkoutId->toString(),
             'worktree_id'     => $this->worktreeId->toString(),
             'issued_at'       => $this->issuedAt->format('Y-m-d\TH:i:s.uP')
-        ];
+        ] + ($this->native === null ? [] : ['native' => $this->native->facts()]);
     }
 }

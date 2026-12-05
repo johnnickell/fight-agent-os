@@ -53,6 +53,10 @@ final readonly class LinkCheckoutHandler implements CommandHandler
             throw new InvalidArgumentException('Unexpected checkout link command.');
         }
         $request = $command->request;
+        if ($request->native !== null) {
+            // Retained native evidence is not a fresh observation under the writer lock.
+            throw new CheckoutLinkConflict();
+        }
         $retained = $this->checkoutLinkJournal->find($request) ?? throw new CheckoutLinkConflict();
         $retained->requireSameRequest($request);
         if ($retained->admitted()) {

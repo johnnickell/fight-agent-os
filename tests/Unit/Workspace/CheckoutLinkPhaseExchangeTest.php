@@ -10,6 +10,7 @@ use App\Adapter\Console\CheckoutLinkPhaseExchange;
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
 use App\Application\Authorization\PermissionGuard;
+use App\Application\Workspace\Checkout\View\CheckoutLinkConfirmationView;
 use App\Application\Workspace\Checkout\View\CheckoutLinkStatus;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
@@ -21,6 +22,9 @@ use App\Domain\Workspace\Checkout\CheckoutLinkProposalId;
 use App\Domain\Workspace\Checkout\CheckoutLinkRequest;
 use App\Domain\Workspace\Checkout\CheckoutLinkReservation;
 use App\Domain\Workspace\Checkout\CheckoutLinkResult;
+use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
+use App\Domain\Workspace\Checkout\Command\PrepareCheckoutLink;
+use App\Domain\Workspace\Checkout\Query\GetCheckoutLinkConfirmation;
 use App\Domain\Workspace\Checkout\Query\GetCheckoutLinkResult;
 use App\Domain\Workspace\Checkout\RetainedCheckoutLink;
 use App\Domain\Workspace\Host\HostId;
@@ -48,6 +52,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -71,6 +76,8 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
     private CheckoutLinkRequest $request;
     private CheckoutLinkPhaseExchange $exchange;
     private string $publicKey;
+    private ?PrepareCheckoutLink $prepared = null;
+    private ?RetainedCheckoutLink $nativeProposal = null;
     private bool $link = true;
     private bool $revoked = false;
     private ?CheckoutLinkResult $result = null;
@@ -160,12 +167,32 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
             if ($query instanceof FindInitialWorkspace) {
                 return new WorkspaceView($request->workspaceId, $now);
             }
+            if ($query instanceof GetCheckoutLinkConfirmation) {
+                self::assertEquals($request->operationId, $query->subject->operation);
+                self::assertNotNull($this->nativeProposal);
+
+                return new CheckoutLinkConfirmationView(
+                    $request->operationId,
+                    $request->hostId,
+                    $this->nativeProposal->fingerprint(),
+                    $this->nativeProposal->expiresAt,
+                    $this->nativeProposal->confirmedAt,
+                    $request->rootLocator,
+                    $request->relativePath,
+                    'private-worktree/.git',
+                    'branch',
+                    CheckoutSourceMatch::NO_MATCH,
+                    0,
+                    0
+                );
+            }
             self::assertInstanceOf(GetCheckoutLinkResult::class, $query);
             self::assertSame($request, $query->request);
 
             return new CheckoutLinkStatus($request->operationId, $this->result);
         });
         $journal = $this->createStub(CheckoutLinkJournal::class);
+        $journal->method('findNativeProposal')->willReturnCallback(fn() => $this->nativeProposal);
         $journal->method('findAdmittedOperation')->willReturnCallback(function (
             WorkspaceId $workspace,
             UserId $actor,
@@ -200,6 +227,10 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
                 $this->result
             );
         });
+        $commands = $this->createStub(CommandBus::class);
+        $commands->method('execute')->willReturnCallback(function (PrepareCheckoutLink $command): void {
+            $this->prepared = $command;
+        });
         $this->exchange = new CheckoutLinkPhaseExchange(
             new CheckoutExecutorAdmission($file),
             new AuthenticateAccessToken($fixture->jwt, $users, $sessions, $fixture->clock),
@@ -207,7 +238,9 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
             new PermissionGuard(),
             new ProjectWorkspaceAdmission($queries, $users, $roles),
             $journal,
-            $queries
+            $queries,
+            $commands,
+            $fixture->clock
         );
     }
 
@@ -326,18 +359,106 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
     }
 
     /**
+     * Prepares one exact operation using independently verified human attribution and signed observations
+     */
+    public function testObserveBindsCurrentRootAndOriginalOperation(): void
+    {
+        $request = $this->request;
+        $facts = $this->nativeFacts();
+        $reply = $this->exchange->respond($this->challenge, $this->frame('observe', [], $facts), $request->operationId);
+        self::assertSame('prepared', $reply['status']);
+        self::assertNotNull($this->prepared);
+        self::assertEquals($request->actorId, $this->prepared->request->actorId);
+        self::assertEquals($request->operationId, $this->prepared->request->operationId);
+        self::assertSame($facts, $this->prepared->request->native?->facts());
+    }
+
+    /**
+     * Requires the operation generated for this observation challenge
+     */
+    public function testObserveRejectsUnissuedOperation(): void
+    {
+        $this->expectException(CheckoutLinkConflict::class);
+        $this->exchange->respond(
+            $this->challenge,
+            $this->frame('observe', [], []),
+            CheckoutLinkOperationId::generate()
+        );
+    }
+
+    /**
+     * Reads current native proposal consent without enabling a writer or accepting a different grant
+     */
+    public function testPublishHoldsEvenAfterNativeConfirmation(): void
+    {
+        $request = $this->request;
+        $facts = $this->nativeFacts();
+        $this->exchange->respond($this->challenge, $this->frame('observe', [], $facts), $request->operationId);
+        self::assertNotNull($this->prepared);
+        $prepared = $this->prepared->request;
+        foreach ([null, $request->issuedAt] as $approved) {
+            $this->nativeProposal = new RetainedCheckoutLink(
+                $prepared,
+                $request->issuedAt,
+                $request->issuedAt->modify('+10 minutes'),
+                'binding',
+                false,
+                confirmedAt: $approved
+            );
+            $reply = $this->exchange->respond($this->challenge, $this->frame('publish'));
+            self::assertSame('held', $reply['status']);
+            self::assertSame(
+                $approved === null ? 'human_confirmation_required' : 'physical_boundary_unqualified',
+                $reply['reason']
+            );
+        }
+        $this->nativeProposal = new RetainedCheckoutLink(
+            CheckoutLinkRequest::fromArray(array_replace($prepared->toArray(), [
+                'native' => array_replace($facts, [3 => [2, 3, 4]])
+            ])),
+            $request->issuedAt,
+            $request->issuedAt->modify('+10 minutes'),
+            'different binding',
+            false
+        );
+        $this->expectException(CheckoutLinkConflict::class);
+        $this->exchange->respond($this->challenge, $this->frame('publish'));
+    }
+
+    /**
+     * Rejects a valid signature over evidence from the wrong physical root
+     */
+    public function testObserveRejectsDifferentRootIdentity(): void
+    {
+        $facts = $this->nativeFacts();
+        $facts[3] = [2, 3, 4];
+        $this->expectException(CheckoutLinkConflict::class);
+        try {
+            $this->exchange->respond(
+                $this->challenge,
+                $this->frame('observe', [], array_values($facts)),
+                $this->request->operationId
+            );
+        } finally {
+            self::assertNull($this->prepared);
+        }
+    }
+
+    /**
      * Treats EOF and a malformed foreground frame as safe refusals without echoing input
      */
     public function testInterruptedOrMalformedStdin(): void
     {
-        foreach ([[], ['["private-value"'], [str_repeat('x', 8194)]] as $lines) {
+        foreach ([[], ['["private-value"'], [str_repeat('x', 32769)]] as $lines) {
             $tester = new CommandTester(new CheckoutLinkPhaseCommand($this->exchange));
             $tester->setInputs($lines);
             self::assertSame(1, $tester->execute([], ['verbosity' => OutputInterface::VERBOSITY_DEBUG]));
+            [$opening, $reply] = explode("\n", $tester->getDisplay(true));
             self::assertMatchesRegularExpression(
-                '/\A\{"challenge":"[a-f0-9]{64}"\}\n\{"status":"refused"\}\n\z/',
-                $tester->getDisplay(true)
+                '/\A\{"challenge":"[a-f0-9]{64}","observation_operation_id":"[a-f0-9-]{36}"\}\z/',
+                $opening
             );
+            self::assertSame('{"status":"refused"}', $reply);
         }
         self::assertSame(0, $this->lookups);
     }
@@ -354,7 +475,12 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
             default => $this->publicKey
         };
         $host = $this->request->hostId->toString();
-        $root = ['access' => 'native-marker', 'marker_revision' => $revision];
+        $root = [
+            'access'          => 'native-marker',
+            'marker_revision' => $revision,
+            'path'            => '/private',
+            'identity'        => [1, 2, 3]
+        ];
         if ($case !== 'withdrawn') {
             $root['executor'] = [$host, $key,
                 $case === 'reenrolled' ? bin2hex(random_bytes(16)) : $this->enrollmentRevision];
@@ -370,24 +496,44 @@ final class CheckoutLinkPhaseExchangeTest extends TestCase
     }
 
     /**
+     * Supplies one observation matching the active fixture grant
+     *
+     * @return list<mixed>
+     */
+    private function nativeFacts(): array
+    {
+        $worktree = '/private/private-worktree';
+
+        return [$this->revision, $this->enrollmentRevision, '/private', [1, 2, 3], $worktree, $worktree.'/.git',
+            $worktree.'/.git', str_repeat('c', 64), str_repeat('d', 64), 'branch', [], [], []];
+    }
+
+    /**
      * Signs one foreground frame for this challenge with a disposable key kept in memory
      *
      * @param string $phase
      * @param array<int, int|string> $changes
+     * @param list<mixed>|null       $facts
      */
-    private function frame(string $phase, array $changes = []): string
+    private function frame(string $phase, array $changes = [], ?array $facts = null): string
     {
         $request = $this->request;
         $fields = array_replace([$phase, $request->workspaceId->toString(), $request->projectId->toString(),
             $request->hostId->toString(), $request->operationId->toString(), 1, $request->rootLocator,
             $this->revision, $this->token], $changes);
+        $subject = array_slice($fields, 0, 8);
+        if ($facts !== null) {
+            $subject[] = hash('sha256', json_encode($facts, JSON_THROW_ON_ERROR));
+        }
         $message = json_encode(
-            ['fight-checkout-link-console-v2', $this->challenge, array_slice($fields, 0, 8),
+            ['fight-checkout-link-console-v2', $this->challenge, $subject,
                 hash('sha256', (string) $fields[8]), $this->enrollmentRevision],
             JSON_THROW_ON_ERROR
         );
         $signature = sodium_crypto_sign_detached($message, $this->secretKey);
 
-        return json_encode([...$fields, bin2hex($signature)], JSON_THROW_ON_ERROR);
+        $frame = [...$fields, bin2hex($signature), ...($facts === null ? [] : [$facts])];
+
+        return json_encode($frame, JSON_THROW_ON_ERROR);
     }
 }

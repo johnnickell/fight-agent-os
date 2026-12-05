@@ -39,7 +39,7 @@ final readonly class FirstLinkConfirmation
         private Project $project,
         private Host $host,
         public CheckoutEvidence $evidence,
-        CheckoutSourceMatch $sourceMatch,
+        public CheckoutSourceMatch $sourceMatch,
         public DateTimeImmutable $issuedAt
     ) {
         if (
