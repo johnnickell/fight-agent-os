@@ -5,6 +5,7 @@ import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, stageBinding } from './build/authority.mjs';
 import { installStatusFooter } from './status-footer.ts';
+import { installResumeRepair } from './workflow/resume-repair.ts';
 
 const rule = readFileSync(new URL('../WORKFLOW_RULE.md', import.meta.url), 'utf8');
 
@@ -93,5 +94,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
       if (ctx.hasUI) ctx.ui.notify(value, failure ? 'warning' : 'info');
       else console.error(`Fight workflow: ${value}`);
     } });
+  installResumeRepair(pi, ctx => {
+    const binding = stageBinding(ctx.sessionManager);
+    if (failure || (binding && !binding.live)) return;
+    return workflow.checkout ?? ctx.cwd;
+  }, ctx => ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager));
   pi.on('session_shutdown', (_event, ctx) => { closeWorkflow(ctx.sessionManager); });
 }
