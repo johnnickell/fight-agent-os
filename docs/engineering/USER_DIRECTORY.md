@@ -157,6 +157,25 @@ read-recovery path, endpoint inventory, bus/transaction internals and invitation
 A transport failure is not proof that the server rejected the write. The browser does not automatically
 retry it. This diagram is a source trace, not live or accessibility evidence.
 
+## Apply staged roles from the Users list
+
+![Users-list role Apply and reconciliation runtime flow](shared-react/user-role-apply-flow.png)
+
+Existing implementation at `b5eb7ca380d384846581d25c8d693fd75615251f`.
+[Editable Python](shared-react/user-role-apply-flow.py). Read the numbered dotted arrows as runtime steps, not dependencies.
+
+| Step | Source trace |
+|---|---|
+| 1 | [`UsersPage`](../../packages/react/src/pages/UsersPage.tsx) opens [`ManageUserRoles`](../../packages/react/src/features/users/ManageUserRoles.tsx) for an eligible row. The dialog reads fresh assignments and pages through roles. Staging, undo and dismissal do not write. Assigning Super Admin requires a separate explicit confirmation. |
+| 2–4 | [`UserAdministrationService.applyRoles`](../../packages/react/src/features/users/UserAdministrationService.ts) resolves removal IDs before dispatch, checks current authority before each write and calls [`ApiClient.mutate`](../../packages/react/src/api/ApiClient.ts) once per role. The [existing routes](../../config/routes/01-api-v1.php) use [`AssignUserRoleAction`](../../src/Adapter/Http/Action/Api/V1/Users/AssignUserRoleAction.php) and [`RemoveUserRoleAction`](../../src/Adapter/Http/Action/Api/V1/Users/RemoveUserRoleAction.php). Count acknowledgements; stop on refusal, uncertainty or lost access. Do not replay or assume membership. |
+| 3a–b | [`SessionCoordinator`](../../packages/react/src/features/auth/SessionCoordinator.ts) can renew the token while a write is pending. The [authority cache](../../packages/react/src/features/authority/AuthorityCache.ts) retires the old write scope. A newly authorized read can finish before the write is confirmed; it does not replace the read after settlement. |
+| 5–6 | `applyRoles` reports the outcome before asking [`createAccountSession`](../../packages/react/src/features/auth/AccountSession.ts) to invalidate the directory. A 401 from the current authentication still starts restoration. If independent renewal already retired that authentication, principal continuity lets the service report the result and invalidate Users only. It does not let old responses restart recovery or let old authority send another write. |
+| 7a–b | The guarded Users route rereads current rows under verified `READ_USERS` via [`UserDirectoryService.load`](../../packages/react/src/features/users/UserDirectoryService.ts). A failed read does not change the number of writes confirmed. [`ApplicationView`](../../client/src/routes/ApplicationJourney.tsx) shows the notice only to the same verified operator on the same Users visit, and discards it on logout, operator change or navigation. |
+
+Use `git show b5eb7ca380d384846581d25c8d693fd75615251f:<path>` to retrieve the cited source.
+The view omits internal session coordination, server dispatch and transactions, exact error mappings,
+role-catalog internals and unrelated account actions. It is a source trace, not live behavior or acceptance evidence.
+
 ## Responsive and verification boundaries
 
 One captioned table has scoped headers and keyboard-accessible horizontal scrolling when it is wider than

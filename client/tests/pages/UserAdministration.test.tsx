@@ -22,112 +22,7 @@ function role(name: string, managed: boolean) {
   return { role_id: crypto.randomUUID(), name, managed, revision: `${crypto.randomUUID()}:1` };
 }
 
-async function mount({
-  state = 'active',
-  self = false,
-  extra = [],
-  assigned = ['ROLE_USER']
-}: {
-  state?: string;
-  self?: boolean;
-  extra?: string[];
-  assigned?: string[];
-} = {}) {
-  const catalog = [
-    role('ROLE_CUSTOM', false),
-    role('ROLE_SUPER_ADMIN', true),
-    role('ROLE_USER', true)
-  ];
-  const user = directoryUser({ state, roles: assigned.map((name) => ({ name, managed: true })) });
-  let targetId: string = user.user_id;
-  const fetch = vi.fn((url: string, options: RequestInit) =>
-    Promise.resolve(
-      url.startsWith('/api/v1/roles?')
-        ? directoryResponse({
-            ...directoryPage([]),
-            total_records: catalog.length,
-            records: catalog
-          })
-        : options.method === 'PUT'
-          ? directoryResponse(null, 403)
-          : directoryResponse({ ...user, user_id: targetId })
-    )
-  );
-  const { api, cache, service } = directoryDependencies(fetch, [...permissions, ...extra]);
-  cleanups.push(() => cache.dispose());
-  await cache.load();
-  const snapshot = cache.getSnapshot();
-  if (self && snapshot.status === 'authenticated') targetId = snapshot.principal.userId;
-  const refresh = vi.fn();
-  const onOutcome = vi.fn();
-  render(
-    <UsersPage
-      service={service}
-      cache={cache}
-      detailId={targetId}
-      administration={new UserAdministrationService(api, cache, refresh)}
-      onOutcome={onOutcome}
-    />
-  );
-  await screen.findByText(user.email);
-  return { catalog, user, fetch, refresh, onOutcome };
-}
-
 describe('browser user administration', () => {
-  it.each([
-    { state: 'pending_activation' },
-    { state: 'disabled' },
-    { state: 'deleted' },
-    { self: true }
-  ])('does not load role choices for %j', async (target) => {
-    const { fetch } = await mount({ ...target, extra: ['ASSIGN_SUPER_ADMIN'] });
-    expect(screen.queryByRole('button', { name: /assign|remove/i })).not.toBeInTheDocument();
-    expect(fetch.mock.calls.some(([url]) => url.startsWith('/api/v1/roles?'))).toBe(false);
-  });
-
-  it('offers only applicable ordinary controls and never offers Super Admin removal', async () => {
-    await mount({ assigned: ['ROLE_SUPER_ADMIN', 'ROLE_USER'] });
-    expect(await screen.findByRole('button', { name: 'Assign ROLE_CUSTOM' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Remove ROLE_USER' })).toBeVisible();
-    expect(
-      screen.queryByRole('button', {
-        name: /remove ROLE_SUPER_ADMIN|delete user|assign ROLE_USER/i
-      })
-    ).not.toBeInTheDocument();
-  });
-
-  it('requires separate elevation permission and an explicit confirmation; a server denial is not success', async () => {
-    const { catalog, fetch, user, onOutcome, refresh } = await mount({
-      extra: ['ASSIGN_SUPER_ADMIN']
-    });
-    const operator = userEvent.setup();
-    const action = await screen.findByRole('button', { name: 'Assign ROLE_SUPER_ADMIN' });
-    await operator.click(action);
-    const dialog = screen.getByRole('dialog', { name: 'Assign ROLE_SUPER_ADMIN?' });
-    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toHaveFocus();
-    await operator.keyboard('{Escape}');
-    expect(dialog).not.toBeInTheDocument();
-    expect(fetch.mock.calls.some(([, options]) => options.method === 'PUT')).toBe(false);
-    await operator.click(action);
-    await operator.click(screen.getByRole('button', { name: 'Confirm Super Admin assignment' }));
-    const [path, options] = fetch.mock.calls.find(([, init]) => init.method === 'PUT') ?? [];
-    expect(path).toBe(`/api/v1/users/${user.user_id}/roles/${catalog[1]?.role_id}`);
-    expect(options?.body).toBe(JSON.stringify({ confirm: true, confirm_super_admin: true }));
-    expect(onOutcome).toHaveBeenCalledWith({
-      message: 'The server denied the change.',
-      error: true
-    });
-    expect(refresh).toHaveBeenCalledWith(user.user_id, 'unconfirmed');
-  });
-
-  it('does not offer elevation without the distinct permission even when the role is available', async () => {
-    await mount();
-    await screen.findByRole('button', { name: 'Assign ROLE_CUSTOM' });
-    expect(
-      screen.queryByRole('button', { name: 'Assign ROLE_SUPER_ADMIN' })
-    ).not.toBeInTheDocument();
-  });
-
   it('keeps the admin session identifier out of the page and submits only a confirmed safe reason', async () => {
     const id = crypto.randomUUID();
     const target = directoryUser({ state: 'active' });
@@ -228,6 +123,8 @@ describe('browser user administration', () => {
     const second = role('ROLE_SECOND', false);
     let shrunk = false;
     const fetch = vi.fn((url: string) => {
+      if (url.startsWith('/api/v1/users?'))
+        return Promise.resolve(directoryResponse(directoryPage([target])));
       if (!url.startsWith('/api/v1/roles?')) return Promise.resolve(directoryResponse(target));
       const page = url.includes('page=2&') ? 2 : 1;
       return Promise.resolve(
@@ -248,27 +145,26 @@ describe('browser user administration', () => {
       <UsersPage
         service={service}
         cache={cache}
-        detailId={target.user_id}
         administration={new UserAdministrationService(api, cache, vi.fn())}
-        onOutcome={vi.fn()}
       />
     );
     const operator = userEvent.setup();
-    const next = await screen.findByRole('button', { name: 'Next role catalog page' });
-    expect(screen.getByRole('button', { name: 'Previous role catalog page' })).toBeDisabled();
+    await operator.click(await screen.findByRole('button', { name: /manage roles/i }));
+    const next = await screen.findByRole('button', { name: 'Next available roles page' });
+    expect(screen.getByRole('button', { name: 'Previous available roles page' })).toBeDisabled();
     await operator.click(next);
-    await screen.findByRole('button', { name: 'Assign ROLE_SECOND' });
-    await operator.click(screen.getByRole('button', { name: 'Previous role catalog page' }));
-    await screen.findByRole('button', { name: 'Assign ROLE_FIRST' });
-    await operator.click(screen.getByRole('button', { name: 'Next role catalog page' }));
-    await screen.findByRole('button', { name: 'Assign ROLE_SECOND' });
+    await operator.click(await screen.findByRole('button', { name: 'Add ROLE_SECOND' }));
+    await operator.click(screen.getByRole('button', { name: 'Previous available roles page' }));
+    await screen.findByRole('button', { name: 'Add ROLE_FIRST' });
+    await operator.click(screen.getByRole('button', { name: 'Next available roles page' }));
+    await screen.findByRole('button', { name: 'Undo addition of ROLE_SECOND' });
 
     shrunk = true;
-    await operator.click(screen.getByRole('button', { name: 'Reload role catalog' }));
-    await screen.findByRole('button', { name: 'Assign ROLE_FIRST' });
-    expect(screen.queryByRole('button', { name: 'Assign ROLE_SECOND' })).not.toBeInTheDocument();
+    await operator.click(screen.getByRole('button', { name: 'Reload available roles' }));
+    await screen.findByRole('button', { name: 'Add ROLE_FIRST' });
+    expect(screen.queryByRole('button', { name: 'Add ROLE_SECOND' })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Next role catalog page' })
+      screen.queryByRole('button', { name: 'Next available roles page' })
     ).not.toBeInTheDocument();
   });
 

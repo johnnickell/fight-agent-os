@@ -22,7 +22,11 @@ const user: DirectoryUser = {
   createdAt: '2026-01-01T00:00:00+00:00',
   updatedAt: '2026-01-01T00:00:00+00:00'
 };
-const ok = <T,>(value: T) => ({ ok: true as const, value, correlationId: null });
+const ok = <T,>(value: T) => ({
+  ok: true as const,
+  value,
+  correlationId: null
+});
 const caches: AuthorityCache[] = [];
 
 afterEach(() => {
@@ -32,7 +36,10 @@ afterEach(() => {
 
 async function setup(permissions = ['READ_USERS']) {
   const cache = new AuthorityCache(() =>
-    Promise.resolve({ status: 'principal', principal: { ...principal, permissions } })
+    Promise.resolve({
+      status: 'principal',
+      principal: { ...principal, permissions }
+    })
   );
   caches.push(cache);
   await cache.load();
@@ -55,7 +62,11 @@ describe('Users detail interactions with a stub directory', () => {
       <UsersPage cache={cache} service={service} detailId={detailId} {...callbacks} />
     );
     const { rerender } = render(view());
-    fireEvent.click(await screen.findByRole('button', { name: `View details for ${user.email}` }));
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `View details for ${user.email}`
+      })
+    );
     if (host) {
       expect(onOpenDetail).toHaveBeenCalledExactlyOnceWith(user.userId);
       expect(service.detail).not.toHaveBeenCalled();
@@ -98,7 +109,12 @@ describe('Users detail interactions with a stub directory', () => {
         cache={cache}
         service={directory}
         onBack={vi.fn()}
-        administration={{} as UserAdministrationService}
+        administration={
+          {
+            isPending: () => false,
+            subscribe: () => () => {}
+          } as unknown as UserAdministrationService
+        }
         notice={{ message: 'Change confirmed', error: false }}
         onOutcome={vi.fn()}
       />

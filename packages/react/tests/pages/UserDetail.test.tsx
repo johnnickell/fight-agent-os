@@ -8,11 +8,12 @@ import {
   directoryResponse,
   directoryUser
 } from '@fixtures/userDirectoryFixtures';
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const caches: AuthorityCache[] = [];
+const waitingForChange = /^Waiting for the server(?: to finish the change)?\.$/;
 afterEach(() => {
   for (const cache of caches.splice(0)) cache.dispose();
 });
@@ -39,6 +40,72 @@ async function mount(
 }
 
 describe('UserDetail', () => {
+  it('announces a pending disable once, without calling it a role change', async () => {
+    const user = directoryUser({
+      state: 'active',
+      roles: [{ name: 'ROLE_CUSTOM', managed: false }]
+    });
+    const detail = `/api/v1/users/${user.user_id}`;
+    const write = deferred<Response>();
+    let current = user;
+    const fetch = vi.fn((_url: string, init: RequestInit) =>
+      init.method === 'POST' ? write.promise : Promise.resolve(directoryResponse(current))
+    );
+    const { api, cache, service } = directoryDependencies(fetch, [
+      'READ_USERS',
+      'READ_ROLES',
+      'MANAGE_USER_ROLES',
+      'DISABLE_USERS'
+    ]);
+    caches.push(cache);
+    await cache.load();
+    const administration = new UserAdministrationService(api, cache, () => {
+      service.invalidate();
+      void cache.signal('authority-changed');
+    });
+    render(
+      <UserDetail
+        userId={user.user_id}
+        service={service}
+        cache={cache}
+        onBack={vi.fn()}
+        administration={administration}
+        onOutcome={vi.fn()}
+      />
+    );
+    const operator = userEvent.setup();
+    expect(await screen.findByText('ROLE_CUSTOM (Custom)')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: /assign|remove|manage roles/i })
+    ).not.toBeInTheDocument();
+    await operator.click(screen.getByRole('button', { name: 'Disable user' }));
+    await operator.click(screen.getByRole('button', { name: 'Confirm change' }));
+    const pendingStatuses = () => screen.getAllByText(/^Waiting for the server.*\.$/);
+    expect(pendingStatuses()).toEqual([within(screen.getByRole('dialog')).getByRole('status')]);
+
+    await act(async () => {
+      cache.resume();
+      await cache.load();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const waiting = screen.getByText(waitingForChange);
+    expect(waiting).toHaveAttribute('role', 'status');
+    expect(pendingStatuses()).toEqual([waiting]);
+    expect(screen.queryByRole('button', { name: 'Disable user' })).not.toBeInTheDocument();
+
+    current = { ...user, state: 'disabled' };
+    await act(async () => {
+      write.resolve(directoryResponse(null));
+      await write.promise;
+    });
+    expect(await screen.findByText('disabled', { exact: true })).toBeVisible();
+    expect(screen.queryByText(waitingForChange)).not.toBeInTheDocument();
+    expect(
+      fetch.mock.calls.filter(([, init]) => init.method === 'POST').map(([url]) => url)
+    ).toEqual([`${detail}/disable`]);
+    expect(fetch.mock.calls.filter(([url]) => url === detail)).toHaveLength(2);
+  });
+
   it('retains verified detail through an unchanged access check without reading it again', async () => {
     const user = directoryUser();
     const fetch = vi.fn((url: string) =>

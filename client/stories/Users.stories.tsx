@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { UsersPage } from '@fight/react/account';
+import { UserAdministrationService, UsersPage } from '@fight/react/account';
 import { Button } from '@fight/react/controls';
 import { expect, userEvent, within } from 'storybook/test';
 
@@ -28,9 +28,15 @@ type Scenario =
   | 'long'
   | 'pagination'
   | 'read-only';
-function Example({ scenario = 'ready' }: { scenario?: Scenario }) {
-  const [d] = useState(() =>
-    directoryDependencies(
+function Example({
+  scenario = 'ready',
+  manageRoles = false
+}: {
+  scenario?: Scenario;
+  manageRoles?: boolean;
+}) {
+  const [d] = useState(() => {
+    const directory = directoryDependencies(
       (url) => {
         if (scenario === 'loading') return new Promise<Response>(() => {});
         if (scenario === 'error') return Promise.resolve(new Response('', { status: 503 }));
@@ -82,9 +88,17 @@ function Example({ scenario = 'ready' }: { scenario?: Scenario }) {
         ? ['INVITE_USERS']
         : scenario === 'read-only'
           ? ['READ_USERS']
-          : directoryPermissions
-    )
-  );
+          : manageRoles
+            ? [...directoryPermissions, 'READ_ROLES', 'MANAGE_USER_ROLES']
+            : directoryPermissions
+    );
+    return {
+      ...directory,
+      administration: manageRoles
+        ? new UserAdministrationService(directory.api, directory.cache, () => {})
+        : undefined
+    };
+  });
   const [ready, setReady] = useState(false);
   useEffect(() => {
     void d.cache.load().then(() => setReady(true));
@@ -101,7 +115,7 @@ function Example({ scenario = 'ready' }: { scenario?: Scenario }) {
       }}
     >
       <GuardedRoute cache={d.cache} route={route}>
-        <UsersPage service={d.service} cache={d.cache} />
+        <UsersPage service={d.service} cache={d.cache} administration={d.administration} />
       </GuardedRoute>
       <Button
         onClick={() => {
@@ -125,6 +139,7 @@ type Story = StoryObj<typeof meta>;
 export const Directory: Story = {};
 export const Dark: Story = { parameters: { mode: 'dark' } };
 export const Narrow: Story = {
+  args: { manageRoles: true },
   globals: { viewport: { value: 'narrow', isRotated: false } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -135,6 +150,12 @@ export const Narrow: Story = {
     );
     await expect(region.scrollWidth).toBeGreaterThan(region.clientWidth);
     await expect(region).toHaveAttribute('tabindex', '0');
+    const manageRoles = await canvas.findByRole('button', {
+      name: 'Manage roles for active@example.test'
+    });
+    const { width, height } = manageRoles.getBoundingClientRect();
+    await expect(width).toBeGreaterThanOrEqual(44);
+    await expect(height).toBeGreaterThanOrEqual(44);
   }
 };
 export const LongEmail: Story = { args: { scenario: 'long' } };
