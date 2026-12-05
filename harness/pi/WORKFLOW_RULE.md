@@ -123,10 +123,19 @@ After compaction or resume, before dependent work:
 3. Reconcile retained facts with current authorized evidence. Keep exact unanswered questions unresolved until an
    authenticated answer is associated with that question; a concurrent or ambiguous answer is not a decision.
    Missing/stale evidence and revoked approval pause dependent work. Name the missing fact and its owner rather
-   than guessing. Use only bounded authorized native reads; do not bulk-load history or another role's context.
-4. An interrupted or timed-out tool call has an uncertain outcome, not permission to replay. Inspect its original
-   operation/result through its owner before any dependent action or retry. If that cannot establish safe
-   continuation, preserve the pause and request the precise missing evidence or authority.
+   than guessing. Do not bulk-load history or another role's context.
+4. If an ordinary source fact is missing or its supporting evidence changed, name the exact fact and identify
+   the smallest authorized set of exact files in the selected checkout. Use `fight_resume_repair` for one pass:
+   give the question and a line range or literal symbol search for each file. Load governing instructions and
+   the selected skill directly, not through this pass. Material instruction or policy drift holds new dependent
+   work and needs [WF-009's linked continuation](../../planning/wayfinder/tickets/WF-009-define-repository-context-and-policy-precedence.md#session-lifetime-and-drift).
+   If repair is unavailable, denied, incomplete, or conflicting, name the missing evidence and its owner and
+   keep dependent work paused. Do not retry through other tools or treat reload as a new allowance.
+5. A repair result is evidence only. Check that its exact source and revision answer the question, recheck live
+   scope and authority, and preserve the exact pending questions. An interrupted or timed-out operation has an
+   uncertain outcome, not permission to replay. Reconcile it with its original owner. If any required check fails,
+   keep dependent work paused. An operator with new grounds can open one more pass with
+   `/fight-retry-repair <what changed>` in the native terminal; this does not renew any approval.
 
 Use native session history and `/compact` or exact-session resume; never copy a coordinator/reviewer transcript
 into a fresh independent worker. Do not add a parallel checkpoint store without a demonstrated missing required
