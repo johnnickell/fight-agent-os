@@ -600,7 +600,7 @@
 | [TASK-00595](00595-TASK.md) | Simplify browser cookie handling and Workspace tests | done | — |
 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | done | [TICKET-00142](../tickets/00142-TICKET.md) |
 | [TASK-00597](00597-TASK.md) | Browse Users through shared stateful tables and URL-backed queries | done | [TICKET-00143](../tickets/00143-TICKET.md) |
-| [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
+| [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | needs-info | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
@@ -662,5 +662,5 @@
 | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | done | — |
 | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | done | — |
 | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | in-progress | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | ready-for-agent | — |
+| [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
 <!-- /planning:records -->

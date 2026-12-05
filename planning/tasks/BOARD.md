@@ -13,8 +13,8 @@ shared-foundation interleaving; it does not override active work, TASK orders, d
 ### Work selection
 
 The [earlier shared frontend release](../epics/00027-EPIC.md#approved-progression) is the current focused
-delivery direction: qualified Access Control adoption, shared branded UI/tables, complete human administration,
-then Symfony and the first package release. TASK metadata below owns priority; supplier holds remain binding.
+delivery direction. The first package release still needs the [registry and publisher decision](00599-TASK.md).
+TASK metadata below owns priority; supplier holds remain binding.
 
 Use the generated sections below to choose the next executable TASK. The three [needs-info hold categories](../CONVENTIONS.md#needs-info-hold-categories)
 separate owner decisions, supplier contracts/releases and engineering qualification; each TASK owns its reason and
@@ -31,7 +31,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 72 | [TASK-00075](00075-TASK.md) | Deliver the guided Planning installation journey | [TICKET-00023 — Operate the local Planning installation](../tickets/00023-TICKET.md) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00166](00166-TASK.md) | Recover missing context through selective source reads | [TICKET-00040 — Preserve context through verified compaction and resume](../tickets/00040-TICKET.md) | ready-for-agent | — | — |
@@ -44,7 +43,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -306,7 +304,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | Needed input or evidence | PR |
 |---|---|---|---|---|---|---|---|
-| 15 | [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | needs-info | [TASK-00598](00598-TASK.md) | Select and verify the package namespace registry visibility and publishing identity for the exact qualified candidate | — |
+| 15 | [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | needs-info | — | Select and verify the package namespace registry visibility and publishing identity for the exact qualified candidate | — |
 | — | [TASK-00165](00165-TASK.md) | Select optional retained context with Jev | [TICKET-00040 — Preserve context through verified compaction and resume](../tickets/00040-TICKET.md) | needs-info | — | Demonstrate a recurring native-retention recall gap and approve a beneficial optional-context evaluator | — |
 | — | [TASK-00167](00167-TASK.md) | Enforce checkpoint retention and recovery holds | [TICKET-00040 — Preserve context through verified compaction and resume](../tickets/00040-TICKET.md) | needs-info | — | Establish a concrete companion-storage need and retention owner after the native compaction slice | — |
 | — | [TASK-00169](00169-TASK.md) | Evaluate compaction timing with Jev after each eligible turn | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | needs-info | [TASK-00168](00168-TASK.md) | Demonstrate a timing gap and evaluator benefit beyond deterministic native compaction scheduling | — |
@@ -528,6 +526,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 13 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | — (standalone chore) | done | — | [PR #344](https://github.com/johnnickell/fight-agent-os/pull/344) |
 | 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-agent-os/pull/377) |
 | 14 | [TASK-00014](00014-TASK.md) | Persist activation grants and replacement races | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #23](https://github.com/johnnickell/fight-agent-os/pull/23) |
+| 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #391](https://github.com/johnnickell/fight-agent-os/pull/391) |
 | 15 | [TASK-00015](00015-TASK.md) | Persist password-reset grants and terminal succession | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #21](https://github.com/johnnickell/fight-agent-os/pull/21) |
 | 16 | [TASK-00016](00016-TASK.md) | Establish atomic audit evidence and package delivery persistence | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #24](https://github.com/johnnickell/fight-agent-os/pull/24) |
 | 17 | [TASK-00017](00017-TASK.md) | Accept the browser-authentication security-profile ADR | [TICKET-00010 — Establish safe versioned HTTP API delivery](../tickets/00010-TICKET.md) | done | — | [PR #26](https://github.com/johnnickell/fight-agent-os/pull/26) |
@@ -726,4 +725,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00656](00656-TASK.md) | Remove the unreliable Herdr selection test that blocks local verification | — (standalone bug) | done | — | [PR #359](https://github.com/johnnickell/fight-agent-os/pull/359) |
 | — | [TASK-00657](00657-TASK.md) | Keep User Detail and Active Sessions steady during access checks | — (standalone bug) | done | — | [PR #381](https://github.com/johnnickell/fight-agent-os/pull/381) |
 | — | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-agent-os/pull/383) |
+| — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-agent-os/pull/393) |
 <!-- /planning:board -->

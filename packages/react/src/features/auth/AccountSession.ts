@@ -100,10 +100,11 @@ export function createAccountSession<T extends { clear(): void; dispose(): void 
     },
     users,
     authorityCatalog: new CatalogService(api),
-    customRoles: new CustomRoleService(api, authority, (result) => {
+    customRoles: new CustomRoleService(api, authority, (result, confirmedBeforeFailure) => {
       users.invalidate();
       if (!result.ok && result.error.kind === 'authentication') void coordinator.restore();
-      else if (result.ok || result.error.kind === 'authorization') coordinator.authorityChanged();
+      else if (result.ok || confirmedBeforeFailure || result.error.kind === 'authorization')
+        coordinator.authorityChanged();
       else void authority.signal('authority-changed');
     }),
     userAdministration: new UserAdministrationService(api, authority, (userId, outcome) => {
