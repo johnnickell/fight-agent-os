@@ -447,7 +447,8 @@ export class SessionCoordinator {
     if (message.kind === 'logout' || message.kind === 'terminal') {
       this.#end(message.kind);
       if (message.kind === 'logout') {
-        this.#state = Object.freeze({ status: 'anonymous', signOutUnconfirmed: false });
+        // The peer notice clears access but carries no server result.
+        this.#state = Object.freeze({ status: 'anonymous', signOutUnconfirmed: true });
         this.#notify();
       }
       return;

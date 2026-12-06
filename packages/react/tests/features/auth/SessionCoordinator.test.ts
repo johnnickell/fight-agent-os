@@ -576,6 +576,39 @@ describe('bounded volatile session continuity', () => {
     expect((await a.coordinator.restore()).ok).toBe(false);
   });
 
+  it.each([false, true])('clears both tabs before logout (confirmed=%s)', async (confirmed) => {
+    const channels = new Channels();
+    const first = setup({ channels });
+    const peer = setup({ channels });
+    await first.coordinator.submit({}, false);
+    await peer.coordinator.submit({}, false);
+    await tick();
+    for (const tab of [first, peer]) {
+      expect(tab.coordinator.getSnapshot().status).toBe('authenticated');
+      expect(tab.tokens.getAccessToken()).not.toBeNull();
+    }
+
+    const response = deferred<ApiResult<true>>();
+    first.session.logout.mockReturnValueOnce(response.promise);
+    const pending = first.coordinator.logout();
+    await tick();
+    expect(first.session.logout).toHaveBeenCalledOnce();
+    expect(peer.session.logout).not.toHaveBeenCalled();
+    for (const tab of [first, peer]) expect(tab.tokens.getAccessToken()).toBeNull();
+    const unconfirmed = { status: 'anonymous', signOutUnconfirmed: true };
+    expect(first.coordinator.getSnapshot().status).toBe('logout');
+    expect(peer.coordinator.getSnapshot()).toEqual(unconfirmed);
+
+    const result = confirmed ? ok() : apiFailure('network');
+    response.resolve(result);
+    await expect(pending).resolves.toEqual(result);
+    expect(first.coordinator.getSnapshot()).toEqual({
+      status: 'anonymous',
+      signOutUnconfirmed: !confirmed
+    });
+    expect(peer.coordinator.getSnapshot()).toEqual(unconfirmed);
+  });
+
   it('propagates credential-free password change, clears peers and fences delayed refresh without issuing logout', async () => {
     const channels = new Channels();
     const delayed = deferred<ApiResult<true>>();
