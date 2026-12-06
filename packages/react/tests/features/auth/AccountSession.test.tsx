@@ -6,9 +6,12 @@ import {
   MemoryAccessToken,
   useAccountSession
 } from '@fight-systems/react-foundation/account';
+import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
+import { loginSuccess } from '@fixtures/loginFixtures';
 import { ApiClient } from '@fixtures/transport';
+import { directoryPage, directoryResponse, directoryUser } from '@fixtures/userDirectoryFixtures';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -117,6 +120,79 @@ describe('shared account refusal and invalidation policy', () => {
       session.coordinator.dispose();
     }
   });
+
+  it.each(['users', 'sessions', 'invitations'] as const)(
+    'allows a replacement account to make a fresh %s read without replaying for the same account',
+    async (feature) => {
+      const first = { user_id: crypto.randomUUID(), email: 'first@example.test' };
+      const second = { user_id: crypto.randomUUID(), email: 'second@example.test' };
+      const target = directoryUser();
+      let current = first;
+      const retired = deferred<Response>();
+      const reads = vi.fn((path: string): Response | Promise<Response> => {
+        if (current === first) return directoryResponse(null, 403);
+        if (path.startsWith('/api/v1/me/sessions?') || path.startsWith('/api/v1/users?'))
+          return jsonResponse(directoryPage([]));
+        if (path === `/api/v1/invitations/${target.user_id}`) return jsonResponse(null);
+        if (path === `/api/v1/users/${target.user_id}`) return jsonResponse(target);
+        throw new Error('Unexpected protected read');
+      });
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        if (input === '/api/v1/auth/csrf') {
+          const expiry = Math.floor(Date.now() / 1000) + 900;
+          return jsonResponse({ proof: `${expiry}.${'a'.repeat(64)}`, expires_at: expiry });
+        }
+        if (input === '/api/v1/auth/login') return loginSuccess();
+        if (input === '/api/v1/auth/logout') return jsonResponse(null);
+        if (input === '/api/v1/me') {
+          return jsonResponse({
+            ...current,
+            roles: principal.roles,
+            permissions: ['READ_USERS', 'READ_OWN_SESSIONS']
+          });
+        }
+        if (typeof input !== 'string') throw new Error('Unexpected request');
+        return reads(input);
+      });
+      const { session } = setup();
+      const read = () =>
+        feature === 'invitations'
+          ? session.invitations.load(target.user_id)
+          : session[feature].load();
+      const signIn = async (account: typeof first) => {
+        current = account;
+        expect(await session.coordinator.submit({ email: account.email }, false)).toMatchObject({
+          ok: true
+        });
+        await session.authority.load();
+        expect(session.authority.getSnapshot()).toMatchObject({
+          status: 'authenticated',
+          principal: { userId: account.user_id }
+        });
+      };
+      try {
+        await signIn(first);
+        reads.mockImplementationOnce(() => retired.promise);
+        const pending = read();
+        expect(await read()).toEqual(apiFailure('authorization'));
+        await session.authority.load();
+        expect(await read()).toEqual(apiFailure('authorization'));
+        expect(reads).toHaveBeenCalledTimes(2);
+
+        expect(await session.coordinator.logout()).toMatchObject({ ok: true });
+        await signIn(second);
+        retired.resolve(directoryResponse(null, 403));
+        expect(await pending).toEqual(apiFailure('cancelled'));
+        expect(reads).toHaveBeenCalledTimes(2);
+        expect(await read()).toMatchObject({ ok: true });
+        expect(reads).toHaveBeenCalledTimes(feature === 'invitations' ? 4 : 3);
+      } finally {
+        retired.resolve(directoryResponse(null, 403));
+        session.coordinator.dispose();
+        session.authority.dispose();
+      }
+    }
+  );
 
   it.each(['authentication', 'authorization'] as const)(
     'routes issuance %s rejection to the matching owner',
