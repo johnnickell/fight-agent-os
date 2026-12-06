@@ -113,6 +113,7 @@ final class InstallationCapabilitiesApiTest extends TestCase
 
                 return match ($capability) {
                     Capability::POSTGRESQL => new CapabilityReading(CapabilityReason::TIMEOUT),
+                    Capability::HTTPS_INGRESS => new CapabilityReading(CapabilityReason::HOST_INGRESS_NOT_CHECKABLE),
                     Capability::APPROVED_ROOTS => new CapabilityReading(CapabilityReason::AVAILABLE, roots: [
                         new ApprovedRootCapability('root:demo', true, true, false, false, CapabilityReason::AVAILABLE)
                     ]),
@@ -174,6 +175,11 @@ final class InstallationCapabilitiesApiTest extends TestCase
         self::assertSame('success', $data['status']);
         self::assertSame('timeout', $data['data']['capabilities'][1]['reason_code']);
         self::assertSame('unavailable', $data['data']['capabilities'][1]['observed_state']);
+        $ingress = $data['data']['capabilities'][3];
+        self::assertSame('https_ingress', $ingress['key']);
+        self::assertSame('not_checkable', $ingress['observed_state']);
+        self::assertSame('host_ingress_not_checkable', $ingress['reason_code']);
+        self::assertStringContainsString('./bin/https check-ingress', $ingress['explanation']);
         $root = [
             'locator'       => 'root:demo',
             'configured'    => true,
@@ -193,6 +199,7 @@ final class InstallationCapabilitiesApiTest extends TestCase
         self::assertSame('no-store', $text->getHeaderLine('Cache-Control'));
         self::assertStringContainsString('root:demo: configured, mounted=yes', (string) $text->getBody());
         self::assertStringContainsString('postgresql: unavailable', (string) $text->getBody());
+        self::assertStringContainsString('./bin/https check-ingress', (string) $text->getBody());
         self::assertStringNotContainsString(self::PRIVATE_MARKER, (string) $text->getBody());
         self::assertSame(16, $probe->attempts);
 
@@ -227,7 +234,6 @@ final class InstallationCapabilitiesApiTest extends TestCase
             self::assertIsString($fixtureUrl);
             $probe = new PlanningInstallationProbe(
                 dirname(__DIR__, 3).'/scripts/installation_capability_probe.php',
-                '',
                 static fn(array $command, float $timeout): Process =>
                     new Process($command, env: ['DATABASE_URL' => $fixtureUrl], timeout: $timeout)
             );

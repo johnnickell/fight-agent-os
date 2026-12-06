@@ -198,6 +198,31 @@ final class Ingress
     }
 
     /**
+     * Checks only the configured origin's static response from the operator host
+     */
+    public static function checkHost(Installation $installation): void
+    {
+        $env = Installation::environment($installation->isolated);
+        unset($env['APP_BROWSER_ORIGIN']);
+        $compose = [...$installation->compose(), '--profile', 'https'];
+        $origin = $installation->isolated ? null : self::mainSharedOrigin($installation->checkout, $compose, $env);
+        if ($origin === null) {
+            $model = Native::query([...$compose, 'config', '--format', 'json'], $installation->checkout, $env);
+            $origin = $model['services']['https_php']['environment']['APP_BROWSER_ORIGIN'] ?? '';
+        }
+        Native::require(
+            is_string($origin) && preg_match('~\Ahttps://[a-z0-9][a-z0-9.-]*(?::[1-9][0-9]{0,4})?\z~i', $origin) === 1,
+            'The selected installation has no valid configured HTTPS origin'
+        );
+        $status = Native::text([
+            'curl', '--disable', '--proto', '=https', '--noproxy', '*', '--max-time', '1.250',
+            '--silent', '--output', '/dev/null', '--write-out', '%{http_code}', $origin.'/_fight/https-ingress'
+        ], $installation->checkout);
+        Native::require($status === '204', 'Expected HTTP 204 from the host ingress check; received '.$status);
+        echo "HTTPS ingress reachable (HTTP 204). Application health and installation readiness were not checked.\n";
+    }
+
+    /**
      * Checks the root and CSRF endpoints with verification and bounded retries
      *
      * @phpstan-param list<string> $connection
@@ -513,6 +538,48 @@ final class Ingress
                 'create_host_path' => false
             ]
         ];
+    }
+
+    /**
+     * Reads main's shared origin from the running gateway, not a retained override
+     *
+     * @phpstan-param list<string> $compose
+     * @phpstan-param array<string,string> $env
+     */
+    private static function mainSharedOrigin(string $checkout, array $compose, array $env): ?string
+    {
+        $ids = Native::lines(Native::run(
+            [...$compose, 'ps', '--status', 'running', '--quiet', 'https'],
+            $checkout,
+            $env,
+            capture: true
+        ));
+        Native::require(count($ids) === 1, 'Start exactly one main HTTPS gateway before checking ingress');
+        $gateway = Native::query(['docker', 'inspect', '--type', 'container', $ids[0]], $checkout, $env)[0] ?? [];
+        $environment = $gateway['Config']['Env'] ?? null;
+        Native::require(
+            ($gateway['State']['Running'] ?? false) === true
+                && ($gateway['Config']['Labels']['com.docker.compose.project.working_dir'] ?? null) === $checkout
+                && is_array($environment),
+            'Cannot identify the running HTTPS gateway for this checkout'
+        );
+        $settings = [];
+        foreach ($environment as $setting) {
+            [$key, $value] = array_pad(explode('=', $setting, 2), 2, '');
+            if ($key === 'FIGHT_LOCAL_INGRESS' || $key === 'VIRTUAL_HOST') {
+                $settings[$key] = $value;
+            }
+        }
+        if ($settings === []) {
+            return null;
+        }
+        $host = $settings['VIRTUAL_HOST'] ?? '';
+        Native::require(
+            ($settings['FIGHT_LOCAL_INGRESS'] ?? null) === '1' && preg_match('/\A[a-z0-9][a-z0-9.-]*\z/', $host) === 1,
+            'Cannot determine the main gateway shared HTTPS origin'
+        );
+
+        return 'https://'.$host;
     }
 
     /**

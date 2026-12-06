@@ -17,7 +17,6 @@ return static function (Container $container): void {
     $container->set(InstallationProbe::class, static fn(Container $container): InstallationProbe =>
         new PlanningInstallationProbe(
             dirname(__DIR__, 2).'/scripts/installation_capability_probe.php',
-            (string) getenv('APP_BROWSER_ORIGIN'),
             static fn(array $command, float $timeout): Process => new Process($command, timeout: $timeout)
         ));
     $container->set(GetInstallationCapabilitiesHandler::class, static fn(Container $container) =>
