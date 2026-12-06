@@ -2,6 +2,14 @@ const terminal = new Set(['cancel', 'cancelled', 'run-aborted', 'profile-changed
   'native-attempted', 'checkpoint-saved', 'native-cancelled', 'native-failed']);
 const nativeTerminal = new Set(['checkpoint-saved', 'native-cancelled', 'native-failed']);
 
+/** Identify a unique new native checkpoint on the original lineage, never by summary content */
+export function newActiveCheckpoint(entries, activeId, start) {
+  if (!start?.leaf) return undefined;
+  const candidates = entries.slice(start.entryCount)
+    .filter(entry => entry.type === 'compaction' && entry.parentId === start.leaf);
+  if (candidates.length === 1 && candidates[0].id === activeId) return activeId;
+}
+
 /** Read attempt transitions in native file order, independent of the selected tree branch */
 export function unresolvedTimingAttempts(entries, session, entryType) {
   const outstanding = new Map();

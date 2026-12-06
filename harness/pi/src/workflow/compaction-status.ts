@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readSync } from 'node:fs';
 import { SettingsManager, VERSION, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import { unresolvedTimingAttempts } from './compaction-attempt.mjs';
+import { newActiveCheckpoint, unresolvedTimingAttempts } from './compaction-attempt.mjs';
 import { decideEarlyRequest, evaluateTiming, resolveTimingProfile, snoozeRecommendation, timingNotice } from './compaction-timing.mjs';
 
 const statusKey = 'fight-compaction';
@@ -35,8 +35,7 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
   let nativeAttempted = false;
   let interrupted = false;
   let persistenceFailed = false;
-  let nativeAttempt: { id: string; mode: Mode; owner?: string } | undefined;
-  let ownedManual: string | undefined;
+  let nativeAttempt: { id: string; mode: Mode; owner?: string; start?: { leaf?: string; entryCount: number } } | undefined;
   let observedTier: string | undefined;
 
   const checkpoint = (ctx: ExtensionContext) => ctx.sessionManager.getBranch().findLast(entry => entry.type === 'compaction')?.id;
@@ -149,7 +148,7 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
       until: Type.Optional(Type.Integer()), reason: Type.Optional(Type.String({ maxLength: 400 })) }, { additionalProperties: false }),
     async execute(_id, args, signal, _update, ctx) {
       const { profile, usage, leaf, timing } = sample(ctx);
-      if (args.action === 'inspect') return result(JSON.stringify({ timing, profile,
+      if (args.action === 'inspect') return result(JSON.stringify({ timing, profile, advice: timingNotice(profile, timing),
         sample: usage ? { source: 'Pi current context estimate', leaf, tokens: usage.tokens } : null,
         checkpoint: checkpoint(ctx), request: request ? { id: request.id, checkpoint: request.checkpoint,
           state: interrupted ? 'interrupted' : request.started ? 'starting' : 'pending' } : null, outcome }));
@@ -198,9 +197,11 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
     }
     request = { ...request, started: true };
     if (!save(ctx, 'starting')) return;
-    const owner = ownedManual = request.id;
+    const owner = request.id;
+    // Pi can report manual preparation failure before the start hook.
+    const invocation = nativeAttempt = { id: randomUUID(), mode: 'manual', owner };
     await new Promise<void>(resolve => ctx.compact({ onComplete: () => resolve(), onError: () => resolve() }));
-    ownedManual = undefined;
+    if (nativeAttempt === invocation) nativeAttempt = undefined;
     if (request?.id === owner && !persistenceFailed) {
       interrupted = true;
       observe(ctx, 'native-outcome-unconfirmed', owner, { mode: 'manual' });
@@ -210,11 +211,14 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
   } });
   pi.on('session_start', (_event, ctx) => {
     persistenceFailed = nativeAttempted = false;
-    displayed = displayedOutcome = outcome = guidance = outcomeGuidance = observedTier = ownedManual = undefined;
+    displayed = displayedOutcome = outcome = guidance = outcomeGuidance = observedTier = undefined;
     nativeAttempt = undefined;
     restore(ctx);
   });
-  pi.on('session_tree', (_event, ctx) => { restore(ctx); });
+  pi.on('session_tree', (_event, ctx) => {
+    if (nativeAttempt) nativeAttempt.start = undefined;
+    restore(ctx);
+  });
   pi.on('model_select', (_event, ctx) => {
     if (request && !interrupted && !request.started) finish(ctx, 'profile-changed');
     display(ctx);
@@ -235,14 +239,18 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
   });
   pi.on('session_before_compact', (event, ctx) => {
     if (request && !interrupted) nativeAttempted = true;
-    nativeAttempt = { id: randomUUID(), mode: event.reason, owner: event.reason === 'manual' ? ownedManual : undefined };
+    if (event.reason !== 'manual' || nativeAttempt?.mode !== 'manual' || !nativeAttempt.owner) {
+      nativeAttempt = { id: randomUUID(), mode: event.reason };
+    }
+    nativeAttempt.start = { leaf: event.branchEntries.at(-1)?.id, entryCount: ctx.sessionManager.getEntries().length };
     observeNative(ctx, 'native-start', event.reason);
   });
   pi.on('session_compact', (event, ctx) => {
-    const saved = event.compactionEntry.id;
-    const persisted = checkpoint(ctx) === saved && !!ctx.sessionManager.getSessionFile();
-    observeNative(ctx, persisted ? 'native-checkpoint' : 'native-checkpoint-unconfirmed', event.reason, saved);
-    if (persisted) {
+    // Pi's manual event can name an older entry when two summaries match.
+    const saved = nativeAttempt?.mode === event.reason && ctx.sessionManager.getSessionFile()
+      ? newActiveCheckpoint(ctx.sessionManager.getEntries(), checkpoint(ctx), nativeAttempt.start) : undefined;
+    observeNative(ctx, saved ? 'native-checkpoint' : 'native-checkpoint-unconfirmed', event.reason, saved);
+    if (saved) {
       outcome = undefined;
       if (request && nativeAttempt?.owner === request.id && event.reason === nativeAttempt.mode) finish(ctx, 'checkpoint-saved');
     }

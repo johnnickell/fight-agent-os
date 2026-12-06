@@ -49,8 +49,13 @@ defaults are 30,000 / 35,000 / 40,000 and the corresponding reserve is `60000`. 
 with `inspect` to verify the effective model, boundary and setting before relying on staged escalation. Fight
 never edits the settings. A mismatch holds all Fight tier actions and leaves native Pi unchanged: use the
 qualified native `/compact` and exact-session recovery above when the model and checkpoint are available.
-Unknown or unsafe limits are not fallback qualification. The native check can run after a tool batch; it does
-not preserve unstarted calls or authorize effect replay. Pi is the only automatic initiator.
+Unknown or unsafe limits are not fallback qualification. An aligned threshold means a native check, not a
+summary. Pi can silently skip automatic compaction when its retained-history setting leaves no eligible cut.
+Fight cannot tell from that check alone whether a summary is ready. If no checkpoint appears, inspect the
+current context and native outcome before relying on fallback. Native `/compact` also needs eligible history;
+if the original outcome or safe headroom cannot be established, hold dependent work and ask the operator.
+The native check can run after a tool batch; it does not preserve unstarted calls or authorize effect replay.
+Pi is the only automatic initiator.
 
 An operator can set `FIGHT_COMPACTION_TARGETS` to a JSON object of absolute token counts, for example
 `{"notice":180000,"recommendation":210000,"request":240000}`. Omitted counts use the scaled defaults;
@@ -61,9 +66,11 @@ a cancelled run, current authority/profile mismatch, unavailable pressure or int
 it. Early requests require an original persisted Pi session or a live bound Build child; a fork alone does not
 qualify. An interrupted request stays visible across same-session tree navigation and exact-file reload. A request
 that never started may be cancelled. Once a request may have started, a different branch or an unrelated
-checkpoint is not proof of its outcome. Fight holds another early request until the original attempt is
-reconciled; if the evidence cannot be recovered, follow the workflow rule's continuation procedure rather than
-clearing or replaying it. Native recovery remains separate. A native summary failure does not prove a pause.
+checkpoint is not proof of its outcome. A known native failure, including failure before summary preparation,
+settles only the owned request. On success Fight checks for one new active native entry on the starting branch;
+matching summary text does not identify a checkpoint. Without a confirmed outcome, Fight holds another early
+request. Follow the workflow rule's continuation procedure rather than clearing or replaying it. Native
+recovery remains separate. A native summary failure does not prove a pause.
 
 In native Pi's TUI, `fight_compaction_question` saves one exact open question and up to eight native history
 references. At idle, **Ctrl+Alt+Y** opens the saved question by ID for the terminal operator to answer. Ordinary

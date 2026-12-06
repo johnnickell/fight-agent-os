@@ -21,7 +21,9 @@ test('notices do not promise that Fight changes a different native threshold', (
   assert.equal(timingNotice(profile, evaluate(179_999)), undefined);
   assert.match(timingNotice(profile, evaluate(180_000)), /Consider compacting/);
   assert.match(timingNotice(profile, evaluate(210_000)), /next idle point/);
-  assert.match(timingNotice(profile, evaluate(240_000)), /native check above 240000/);
+  for (const tokens of [240_000, 240_001]) {
+    assert.match(timingNotice(profile, evaluate(tokens)), /checks above 240000.*requires eligible history.*verify the original outcome/);
+  }
   const different = resolveTimingProfile(model, { ...settings, reserveTokens: 16_384 });
   assert.equal(different.state, 'held');
   assert.equal(different.reason, 'native-boundary-mismatch');

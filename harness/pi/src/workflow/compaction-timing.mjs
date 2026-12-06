@@ -39,7 +39,7 @@ export function timingNotice(profile, timing) {
   if (timing.tier === 'unavailable') return 'Fight timing unavailable; native Pi settings still apply.';
   if (timing.tier === 'notice') return 'Context is getting full. Consider compacting when idle.';
   if (timing.tier === 'recommendation' && timing.recommend) return 'Compact at the next idle point.';
-  if (timing.tier === 'request') return `Pi will attempt automatic compaction at a native check above ${profile.nativeBoundary} tokens.`;
+  if (timing.tier === 'request') return `Pi checks above ${profile.nativeBoundary} tokens. A summary requires eligible history under Pi's retention settings. If no checkpoint appears, verify the original outcome and available context before continuing.`;
 }
 
 /** Classify only usage from the current projection and profile; a snooze never masks request */

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { unresolvedTimingAttempts } from '../src/workflow/compaction-attempt.mjs';
+import * as attempts from '../src/workflow/compaction-attempt.mjs';
+const { unresolvedTimingAttempts } = attempts;
 
 const entryType = 'fight-compaction-timing-v1';
 const session = 'original-session';
@@ -20,6 +21,21 @@ test('a rewind, an unrelated checkpoint and an unconfirmed late result cannot cl
   for (const event of ['native-cancelled', 'native-failed', 'checkpoint-saved']) {
     assert.deepEqual(read([...history, custom('owner-outcome', starting.id, { event, attempt: request.id })]), []);
   }
+});
+
+test('only one newly persisted checkpoint from the starting leaf can be the active result', () => {
+  const older = { id: 'older-checkpoint', type: 'compaction', summary: 'same' };
+  const current = { id: 'actual-checkpoint', type: 'compaction', parentId: starting.id, summary: 'same' };
+  const offBranch = { ...current, id: 'off-branch', parentId: rewind.id };
+  const existing = [older, requested, starting, rewind, offBranch];
+  const start = { leaf: starting.id, entryCount: existing.length };
+  const newActive = (entries, checkpoint, snapshot = start) => attempts.newActiveCheckpoint(entries, checkpoint, snapshot);
+  assert.equal(newActive([...existing, current], current.id), current.id);
+  assert.equal(newActive([...existing, current], older.id), undefined);
+  assert.equal(newActive([...existing, current], offBranch.id), undefined);
+  assert.equal(newActive([...existing, offBranch], offBranch.id), undefined);
+  assert.equal(newActive([...existing, current, { ...current, id: 'ambiguous' }], current.id), undefined);
+  assert.equal(newActive(existing, older.id, {}), undefined);
 });
 
 test('older terminal entries close only their own branch; an interrupted unstarted request can be cancelled', () => {

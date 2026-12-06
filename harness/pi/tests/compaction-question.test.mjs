@@ -87,6 +87,25 @@ test('an unconfirmed append never acknowledges or permits a second write in that
   assert.equal(writes, 1);
 });
 
+test('missing authority or storage holds without disclosing a saved question', t => {
+  const { manager, file } = fixture(t);
+  const wait = journal(manager);
+  assert.equal(wait.open(question, []).state, 'open');
+  assert.deepEqual(journal(manager, () => undefined).read(), { state: 'held', reason: 'question-lineage-or-authority-unavailable' });
+  rmSync(file);
+  assert.deepEqual(wait.read(), { state: 'held', reason: 'private-question-storage-unavailable' });
+});
+
+test('an unowned write during append does not acknowledge the question', t => {
+  const { manager, file } = fixture(t);
+  const wait = journal(manager, () => owner, (type, data) => {
+    manager.appendCustomEntry(type, data);
+    appendFileSync(file, '\n');
+  });
+  assert.equal(wait.open(question, []).reason, 'uncertain-question-append');
+  assert.equal(wait.read().reason, 'uncertain-question-append');
+});
+
 test('non-private storage and skipped native lines hold instead of exposing content or resetting the wait', t => {
   const { manager, file } = fixture(t);
   const wait = journal(manager);
