@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "ed1e054e20981ad1a9571f636e5f65fc541c1067"
+REVISION = "bb664b60d2f13674aa6581b3a3ccf05665d63b9f"
 
 with Diagram(
     "Confirm a checkout link | existing implementation\n"
