@@ -1,6 +1,6 @@
 import { constants, closeSync, fstatSync, ftruncateSync, openSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { candidates, challenge, directory, privateDirectory, privateFile, sessionFileIdentity, sameSessionFile, limits, sdkOutputLimit } from '../observation/custody.mjs';
 import { clean } from './presentation.mjs';
 
@@ -107,7 +107,9 @@ export class RegisteredChildren {
         // Keep a pinned lost source visibly disconnected, but never use invalidated custody for logs.
         const lost = this.sources.get(this.pin);
         if (lost && !next.has(this.pin)) next.set(this.pin, { ...lost, verified: false, state: 'disconnected' });
-        const sorted = [...next.entries()].sort(([a, x], [b, y]) => (b === this.pin || b === this.selected ? 1 : 0) - (a === this.pin || a === this.selected ? 1 : 0) || y.started - x.started || a.localeCompare(b));
+        const preferred = this.preference?.key;
+        const priority = key => key === preferred || key === this.pin || key === this.selected ? 1 : 0;
+        const sorted = [...next.entries()].sort(([a, x], [b, y]) => priority(b) - priority(a) || y.started - x.started || a.localeCompare(b));
         this.sources = new Map(sorted.slice(0, limits.children)); this.recompute();
         this.notice = `${refused ? `${refused} stale/replaced/mismatched custody candidate(s) refused. ` : ''}${next.size > limits.children ? 'Capacity: newest eight plus retained selection/pin only. ' : ''}${next.size ? 'Trusted-local child association verified; pane is human-only' : 'No eligible monitor association; unregistered/unsupported children unavailable, never guessed'}`;
         if (this.removed) this.notice += ` · Observed lost/evicted attempts: ${this.removed}; window is not complete history`;
@@ -136,11 +138,16 @@ export class RegisteredChildren {
       if (!this.open) { for (const item of this.sources.values()) { item.verified = false; item.state = 'disconnected'; } this.recompute(); this.notice = 'Readers closed; children unchanged'; }
       else void this.refresh();
     } else if (type === 'reconnect') { this.open = true; void this.refresh(); }
-    else if (type === 'pin') { this.pin = this.pin === null ? this.selected : null; if (this.pin === null) this.explicit = false; this.recompute(); }
+    else if (type === 'pin' && (this.pin !== null || this.selected !== null)) {
+      this.preference = null; this.pin = this.pin === null ? this.selected : null;
+      if (this.pin === null) this.explicit = false;
+      this.recompute();
+    }
     else if (type === 'next' || type === 'previous') {
       const eligible = this.orderedSources.filter(([key, item]) => this.active(item) || key === this.pin || this.completed(item)).map(([key]) => key);
       if (eligible.length) {
         const current = eligible.indexOf(this.selected), delta = type === 'next' ? 1 : -1;
+        this.preference = null;
         this.selected = eligible[(current + delta + eligible.length) % eligible.length]; this.explicit = true;
         if (this.pin !== null) this.pin = this.selected;
       }
@@ -175,28 +182,46 @@ export class RegisteredChildren {
     } finally { if (fd !== undefined) closeSync(fd); try { privateFile(temporary); unlinkSync(temporary); } catch {} }
   }
   loadPreference() {
+    this.preference = null;
     if (!this.preferences) return;
-    try { const path = join(directory(this.cwd, this.session), 'preference.json'); privateFile(path); this.preference = JSON.parse(readFileSync(path, 'utf8')); } catch {}
+    try {
+      const path = join(directory(this.cwd, this.session), 'preference.json'); privateFile(path);
+      const saved = JSON.parse(readFileSync(path, 'utf8'));
+      const pinned = saved.pin != null;
+      const key = pinned ? saved.pin : saved.explicit === true ? saved.selected : null;
+      if (typeof key === 'string' && /^[a-f0-9-]{36}:[a-f0-9-]{36}$/.test(key)) this.preference = { key, pinned };
+    } catch {}
   }
   restorePreference() {
     const choice = this.preference; if (!choice) return;
-    // An editable preference cannot create membership. Keep it pending only until the first discovery.
+    const item = this.sources.get(choice.key);
+    // Absence is not proof of removal. An editable hint stays pending without admitting a child.
+    if (choice.pinned ? !item?.verified : !(this.active(item) || this.completed(item))) return;
+    if (this.selected !== choice.key) { this.paused = false; this.frozen = null; }
+    this.selected = choice.key;
+    this.pin = choice.pinned ? choice.key : null;
+    this.explicit = !choice.pinned;
     this.preference = null;
-    if (this.sources.get(choice.pin)?.verified) { this.pin = choice.pin; this.selected = choice.pin; }
-    else if (choice.explicit === true && (this.active(this.sources.get(choice.selected)) || this.completed(this.sources.get(choice.selected)))) {
-      this.selected = choice.selected; this.explicit = true;
-    }
   }
   savePreference() {
-    if (!this.preferences || !this.session || this.closed) return;
-    let fd;
+    if (!this.preferences || !this.session || this.closed || this.preference) return;
+    let fd, temporary;
     try {
-      const root = directory(this.cwd, this.session); privateDirectory(root);
-      fd = openSync(join(root, 'preference.json'), constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
-      const info = fstatSync(fd);
-      if (!info.isFile() || info.nlink !== 1 || info.uid !== process.getuid() || info.mode & 0o077) throw new Error();
-      ftruncateSync(fd, 0); writeFileSync(fd, JSON.stringify({ selected: this.selected, pin: this.pin, explicit: this.explicit === true }) + '\n');
-    } catch { this.notice += ' · Preference not saved'; } finally { if (fd !== undefined) closeSync(fd); }
+      const root = directory(this.cwd, this.session), path = join(root, 'preference.json');
+      privateDirectory(root);
+      try { if (privateFile(path).nlink !== 1) throw new Error(); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+      // Stage one level up so concurrent saves never consume a custody scan slot.
+      const staging = dirname(root); privateDirectory(staging);
+      const pending = join(staging, `.preference-${randomUUID()}.pending`);
+      fd = openSync(pending, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+      temporary = pending;
+      writeFileSync(fd, JSON.stringify({ selected: this.selected, pin: this.pin, explicit: this.explicit === true }) + '\n');
+      closeSync(fd); fd = undefined;
+      renameSync(temporary, path); temporary = undefined;
+    } catch { this.notice += ' · Preference not saved'; } finally {
+      if (fd !== undefined) closeSync(fd);
+      if (temporary) try { unlinkSync(temporary); } catch {}
+    }
   }
   view() {
     const item = this.sources.get(this.selected);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import childProcess from 'node:child_process';
-import { fstatSync, mkdtempSync, mkdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import fs, { fstatSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { RegisteredChildren } from '../src/workspace/registered-children.mjs';
 import { directory, sessionFileIdentity } from '../src/observation/custody.mjs';
 import { recycledInode } from './helpers/session-file.mjs';
-import { retainChild } from '../src/observation/custodian.mjs';
+import { retainChild, retainedPreferences } from '../src/observation/custodian.mjs';
 
 function fixture(t, preferences = false) {
   const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'registered-'))), other = join(cwd, 'other'); mkdirSync(other);
@@ -227,6 +227,48 @@ test('same-session resume restores a pin only after fresh admission; forged pref
   const forged = new RegisteredChildren(f.cwd, () => {}, f.options); t.after(() => forged.close());
   await forged.start(f.parent, f.file); assert.equal(forged.pin, null); assert.notEqual(forged.selected, 'forged'); forged.close();
 });
+for (const action of ['pin', 'next']) test(`saved ${action === 'pin' ? 'pin' : 'explicit selection'} waits for fresh verification after failed discovery`, async t => {
+  const f = fixture(t, true);
+  const child = action === 'pin' ? f.values()[0] : f.child({ source: 'pi-subagents', lifecycle: 'completed', upstreamStatus: 'completed' });
+  const key = `${child.generation}:${child.id}`;
+  f.set([child]); await f.observe.start(f.parent, f.file); f.observe.action(action); f.observe.close();
+  const root = directory(f.cwd, f.parent), path = join(root, 'preference.json');
+  const saved = readFileSync(path, 'utf8');
+  const resumed = new RegisteredChildren(f.cwd, () => {}, f.options); t.after(() => resumed.close());
+  f.refuse(true); await resumed.start(f.parent, f.file);
+  assert.equal(resumed.verifiedWorktree, null); assert.equal(resumed.sources.size, 0);
+  assert.doesNotMatch(resumed.view(), /safe progress/);
+  assert.equal(readFileSync(path, 'utf8'), saved);
+  resumed.action('reconnect'); await resumed.refresh();
+  assert.equal(readFileSync(path, 'utf8'), saved);
+  f.refuse(false);
+  const newer = f.child({ started: 2000, order: 2, history: ['other progress'] });
+  f.set([newer]); await resumed.refresh();
+  assert.equal(resumed.sources.get(resumed.selected).id, newer.id);
+  assert.doesNotMatch(resumed.view(), /safe progress/);
+  assert.equal(readFileSync(path, 'utf8'), saved);
+  f.set([newer, child]); await resumed.refresh();
+  assert.equal(resumed.selected, key); assert.equal(resumed.verifiedWorktree, f.other);
+  assert.equal(resumed.pin, action === 'pin' ? key : null);
+  assert.equal(resumed.explicit === true, action === 'next');
+});
+
+test('history retention sees complete preferences during publication', async t => {
+  const f = fixture(t, true), first = f.values()[0], second = f.child({ started: 2000, order: 2 });
+  f.set([first, second]); await f.observe.start(f.parent, f.file); f.observe.action('pin');
+  const root = directory(f.cwd, f.parent), before = f.observe.pin, after = `${first.generation}:${first.id}`;
+  const parentFile = sessionFileIdentity(f.file), observed = [];
+  const write = fs.writeFileSync;
+  const publication = t.mock.method(fs, 'writeFileSync', (...args) => {
+    observed.push(retainedPreferences(root, parentFile));
+    return write(...args);
+  });
+  syncBuiltinESMExports();
+  try { f.observe.action('next'); } finally { publication.mock.restore(); syncBuiltinESMExports(); }
+  assert.deepEqual(observed, [[before, before]]);
+  assert.deepEqual(retainedPreferences(root, parentFile), [after, after]);
+});
+
 for (const recycled of [false, true]) test(`same-ID session replacement refuses the old launch lifetime (${recycled ? 'controlled recycled inode' : 'native stat'})`, async t => {
   const f = fixture(t); if (recycled) recycledInode(t); const original = sessionFileIdentity(f.file); rmSync(f.file); writeFileSync(f.file, 'replacement');
   f.observe.verify = async () => ({ parent: f.parent, parentFile: original, generation: f.generation, at: 100000, children: f.values() });
