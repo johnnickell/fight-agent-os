@@ -92,7 +92,7 @@ Use actual packed/published dependencies rather than symlink-only success or imp
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00598](../tasks/00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | done |
-| [TASK-00599](../tasks/00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | needs-info |
+| [TASK-00599](../tasks/00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | in-progress |
 | [TASK-00600](../tasks/00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | ready-for-agent |
 | [TASK-00601](../tasks/00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | ready-for-agent |
 | [TASK-00602](../tasks/00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | ready-for-agent |

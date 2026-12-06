@@ -601,7 +601,7 @@
 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | done | [TICKET-00142](../tickets/00142-TICKET.md) |
 | [TASK-00597](00597-TASK.md) | Browse Users through shared stateful tables and URL-backed queries | done | [TICKET-00143](../tickets/00143-TICKET.md) |
 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | done | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | needs-info | [TICKET-00144](../tickets/00144-TICKET.md) |
+| [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | in-progress | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00602](00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
