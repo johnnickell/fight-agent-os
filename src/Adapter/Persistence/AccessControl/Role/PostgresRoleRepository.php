@@ -390,33 +390,46 @@ SQL,
     }
 
     /**
-     * Reconstitutes one role from a database result
+     * Reads one role and its ordered membership from the same PostgreSQL statement snapshot
      */
     private function one(string $column, string $value): ?Role
     {
         $row = $this->connection->createQueryBuilder()
-            ->select('*')
+            ->select('roles.*', <<<'SQL'
+                array_to_json(ARRAY(
+                    SELECT permission_id FROM role_permissions
+                    WHERE role_id = roles.id
+                    ORDER BY permission_id
+                )) AS permission_ids
+                SQL)
             ->from('roles')
             ->where($column.' = :value')
             ->setParameter('value', $value)
             ->fetchAssociative();
+        if ($row === false) {
+            return null;
+        }
 
-        return $row === false ? null : $this->hydrate($row);
+        /** @var list<string> $permissionIds */
+        $permissionIds = json_decode((string) $row['permission_ids'], true, flags: JSON_THROW_ON_ERROR);
+
+        return $this->hydrate($row, $permissionIds);
     }
 
     /**
      * Reconstitutes a role and its permissions from a database row
      *
      * @phpstan-param array<string, mixed> $row
+     * @phpstan-param list<mixed>|null $membership
      */
-    private function hydrate(array $row): Role
+    private function hydrate(array $row, ?array $membership = null): Role
     {
         $id = RoleId::fromString((string) $row['id']);
         $name = RoleName::fromString((string) $row['name']);
         $createdAt = new DateTimeImmutable((string) $row['created_at']);
         $permissionIds = array_map(
             static fn(mixed $permissionId): PermissionId => PermissionId::fromString((string) $permissionId),
-            $this->membershipIds((string) $row['id'])
+            $membership ?? $this->membershipIds((string) $row['id'])
         );
 
         return Role::reconstitute(

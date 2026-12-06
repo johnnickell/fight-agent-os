@@ -69,15 +69,12 @@ final class PostgresRoleRepositoryTest extends TestCase
         $reads = [];
         $this->connection->method('executeQuery')->willReturnCallback(
             function (string $sql, array $parameters) use ($missing, &$reads): Result {
-                if (str_contains($sql, 'FROM role_permissions')) {
-                    self::assertSame(['role_id' => $this->role->getId()->toString()], $parameters);
-
-                    return $this->membership(true);
-                }
                 $id = $parameters['value'];
                 $reads[] = $id;
                 $result = $this->createStub(Result::class);
-                $result->method('fetchAssociative')->willReturn($id === $missing->toString() ? false : $this->row());
+                $result->method('fetchAssociative')->willReturn(
+                    $id === $missing->toString() ? false : $this->withMembership($this->row())
+                );
 
                 return $result;
             }
@@ -104,7 +101,7 @@ final class PostgresRoleRepositoryTest extends TestCase
         $seen = [];
         $this->connection->method('executeQuery')->willReturnCallback(
             function (string $sql, array $parameters) use ($role, &$seen): Result {
-                if (str_contains($sql, 'FROM role_permissions')) {
+                if (str_starts_with($sql, 'SELECT permission_id FROM role_permissions')) {
                     return $this->membership(true);
                 }
                 $result = $this->createStub(Result::class);
@@ -112,7 +109,7 @@ final class PostgresRoleRepositoryTest extends TestCase
                 $row['managed'] = 't';
                 if (str_contains($sql, 'WHERE name = :value')) {
                     self::assertSame(['value' => 'ROLE_MANAGED'], $parameters);
-                    $result->method('fetchAssociative')->willReturn($row);
+                    $result->method('fetchAssociative')->willReturn($this->withMembership($row));
                     $seen[] = 'name';
                 } else {
                     if (str_contains($sql, 'rp.permission_id')) {
@@ -475,17 +472,9 @@ final class PostgresRoleRepositoryTest extends TestCase
     {
         $this->allowReferenceWrites();
         $this->connection->method('executeQuery')->willReturnCallback(
-            function (string $sql) use ($current): Result {
-                if (str_contains($sql, 'FROM role_permissions')) {
-                    return $this->membership($current);
-                }
-                $result = $this->createStub(Result::class);
-                if (str_contains($sql, 'FROM roles')) {
-                    $result->method('fetchAssociative')->willReturn($this->row());
-                }
-
-                return $result;
-            }
+            fn(): Result => $this->createConfiguredStub(Result::class, [
+                'fetchAssociative' => $this->withMembership($this->row(), $current)
+            ])
         );
     }
 
@@ -513,6 +502,20 @@ final class PostgresRoleRepositoryTest extends TestCase
             'created_at' => $role->getCreatedAt()->format('Y-m-d H:i:s.uP'),
             'updated_at' => $role->getUpdatedAt()->format('Y-m-d H:i:s.uP'),
             'revision'   => $role->getRevision()->toString()
+        ];
+    }
+
+    /**
+     * Includes the membership selected with one role
+     *
+     * @param array<string, bool|string> $row
+     *
+     * @return array<string, bool|string>
+     */
+    private function withMembership(array $row, bool $current = true): array
+    {
+        return $row + [
+            'permission_ids' => json_encode($current ? [$this->permission->toString()] : [], JSON_THROW_ON_ERROR)
         ];
     }
 
