@@ -1,0 +1,54 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { evaluateTiming, resolveTimingProfile, snoozeRecommendation } from '../src/workflow/compaction-timing.mjs';
+
+const model = { provider: 'fixture', id: 'wide', contextWindow: 500_000, maxTokens: 128_000 };
+const settings = { enabled: true, reserveTokens: 260_000, keepRecentTokens: 20_000 };
+const profile = resolveTimingProfile(model, settings);
+const sample = (tokens, extra = {}) => ({ profile: profile.id, leaf: 'current-projection', kind: 'measured', tokens, ...extra });
+const evaluate = (tokens, snooze) => evaluateTiming(profile, sample(tokens), 'current-projection', snooze);
+
+test('Fight request is inclusive; the native boundary is reported separately', () => {
+  assert.deepEqual([profile.notice, profile.recommendation, profile.request, profile.nativeBoundary,
+    profile.recommendedNativeReserve], [180_000, 210_000, 240_000, 240_000, 260_000]);
+  assert.deepEqual([179_999, 180_000, 209_999, 210_000, 239_999, 240_000, 240_001, 247_649].map(n => evaluate(n).tier),
+    ['below', 'notice', 'notice', 'recommendation', 'recommendation', 'request', 'request', 'request']);
+  assert.equal(evaluate(180_000).earlyRequest, true);
+  assert.equal(evaluate(240_000).earlyRequest, false);
+});
+
+test('smaller windows scale down and unsafe targets or unresolved limits hold', () => {
+  const small = { ...model, contextWindow: 100_000, maxTokens: 60_000 };
+  const native = { ...settings, reserveTokens: 16_384 };
+  const result = resolveTimingProfile(small, native);
+  assert.deepEqual([result.notice, result.recommendation, result.request], [30_000, 35_000, 40_000]);
+  assert.equal(resolveTimingProfile(small, native, { request: 38_000 }).request, 38_000);
+  for (const overrides of [{ request: 40_001 }, { notice: 35_000 }, { recommendation: 1.5 }, { wobble: 1 }, null]) {
+    assert.equal(resolveTimingProfile(small, native, overrides).reason, 'unsafe-targets');
+  }
+  assert.equal(resolveTimingProfile(small, { ...native, reserveTokens: 99_999 }).reason, 'insufficient-headroom');
+  for (const limits of [undefined, { ...native, enabled: false }, { ...native, keepRecentTokens: undefined }, { ...native, reserveTokens: NaN }]) {
+    assert.equal(resolveTimingProfile(small, limits).reason, 'unverified-native-limits');
+  }
+});
+
+test('provenance, current projection and profile are required before classifying pressure', () => {
+  const leaf = 'current-projection';
+  for (const usage of [undefined, sample(null), sample(-1), sample(1, { leaf: 'previous' }), sample(1, { profile: 'old' }),
+    sample(1, { kind: 'unavailable' })]) assert.equal(evaluateTiming(profile, usage, leaf).tier, 'unavailable');
+  const differentRetention = resolveTimingProfile(model, { ...settings, keepRecentTokens: 1000 });
+  assert.equal(differentRetention.request, profile.request);
+  assert.equal(evaluateTiming(differentRetention, sample(249_000), leaf).tier, 'unavailable');
+  assert.equal(evaluateTiming(profile, sample(249_000, { kind: 'estimated' }), leaf).kind, 'estimated');
+});
+
+test('a reasoned recommendation snooze expires at its bound without suppressing accounting or early request', () => {
+  const snooze = (until, actor, reason) => snoozeRecommendation(profile, sample(210_000), 'current-projection', until, actor, reason);
+  for (const invalid of [[210_000, 'agent', 'Finish'], [240_001, 'agent', 'Finish'], [220_000, 'agent', ' '],
+    [220_000, 'unknown', 'Finish']]) assert.equal(snooze(...invalid), undefined);
+  const deferred = snooze(220_000, 'operator', 'Finish this review');
+  assert.deepEqual(evaluate(219_999, deferred), { tier: 'recommendation', kind: 'measured', tokens: 219_999, earlyRequest: true, recommend: false });
+  assert.equal(evaluate(220_000, deferred).recommend, true);
+  assert.equal(evaluate(239_999, { ...deferred, profile: 'old', until: 240_000 }).recommend, true);
+  assert.equal(evaluate(240_000, snooze(240_000, 'agent', 'Finish')).tier, 'request');
+});

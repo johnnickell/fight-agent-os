@@ -31,8 +31,27 @@ This is model guidance, not a deterministic operation gate or an OS sandbox.
 Compaction settings resolve global/project configuration and exact provider/model overrides. The native rule is
 `contextTokens > contextWindow - reserveTokens`; `keepRecentTokens` controls the retained-history cut. Native
 usage-backed context and character estimates can differ. Do not implement timing from the displayed estimate.
-TASK-00168 owns Fight's configurable timing tiers. No settings file, model limit or active installation is changed
-by this implementation.
+TASK-00168's staged policy is **not active**. Normal Pi compaction is unchanged. On the tested Pi 1.8.0 runtime,
+parallel tool calls can start after their preflight has passed and admission has closed. Native threshold
+compaction can also fail and then dispatch the next ordinary model request. Do not use a native reserve or
+an extension notification as a pause.
+
+The unregistered Fight timing code resolves absolute targets and distinguishes a current measured or estimated
+sample from an unavailable one. At a 500,000-token window with the qualified reserve, the defaults are
+180,000, 210,000 and 240,000; Fight's request tier includes equality, while Pi's trigger is strictly above the
+native boundary. Smaller windows cap the default request at 48% of the window and leave at least the largest
+of 16,384 tokens, the model's output limit and the resolved native reserve. The other defaults scale with that
+request target. The retention setting is independent. These budgets are not proof that a summary will fit or
+leave enough headroom to continue.
+
+The unregistered question code verifies an append to the existing native session before returning a question
+ID or reply receipt. It reads the full active lineage, not the summary, and holds on missing storage, forked or
+rewound history, or changed authority. It requires an existing owner-only regular file and considers at most
+16 MiB of native history. A trusted host must authenticate and bind replies. No tool or command exposes
+this code to production sessions, and the code does not pause or resume dispatch. The missing Pi contract is
+an admission check at the actual start of every tool body and before ordinary model dispatch, with a distinct
+paused outcome that drains existing effects without consuming queued work. A staging consumer must also verify
+checkpoint identity, headroom, current authority and effect/question reconciliation before releasing that pause.
 
 ## Selective source repair
 
