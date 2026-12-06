@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateTiming, resolveTimingProfile, snoozeRecommendation } from '../src/workflow/compaction-timing.mjs';
+import { evaluateTiming, resolveTimingProfile, snoozeRecommendation, timingNotice } from '../src/workflow/compaction-timing.mjs';
 
 const model = { provider: 'fixture', id: 'wide', contextWindow: 500_000, maxTokens: 128_000 };
 const settings = { enabled: true, reserveTokens: 260_000, keepRecentTokens: 20_000 };
@@ -15,6 +15,15 @@ test('Fight request is inclusive; the native boundary is reported separately', (
     ['below', 'notice', 'notice', 'recommendation', 'recommendation', 'request', 'request', 'request']);
   assert.equal(evaluate(180_000).earlyRequest, true);
   assert.equal(evaluate(240_000).earlyRequest, false);
+});
+
+test('notices do not promise that Fight changes a different native threshold', () => {
+  assert.equal(timingNotice(profile, evaluate(179_999)), undefined);
+  assert.match(timingNotice(profile, evaluate(180_000)), /Consider compacting/);
+  assert.match(timingNotice(profile, evaluate(210_000)), /next idle point/);
+  assert.match(timingNotice(profile, evaluate(240_000)), /native check above 240000/);
+  const different = resolveTimingProfile(model, { ...settings, reserveTokens: 16_384 });
+  assert.match(timingNotice(different, { tier: 'request' }), /configured automatic boundary is above 483616/);
 });
 
 test('smaller windows scale down and unsafe targets or unresolved limits hold', () => {

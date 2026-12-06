@@ -6,12 +6,14 @@ import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, stageBinding } from './build/authority.mjs';
 import { installStatusFooter } from './status-footer.ts';
 import { installResumeRepair } from './workflow/resume-repair.ts';
+import { installCompactionStatus } from './workflow/compaction-status.ts';
 
 const rule = readFileSync(new URL('../WORKFLOW_RULE.md', import.meta.url), 'utf8');
 
 /** Preserve session-local workflow authority independently of providers and file tools */
 export default function installWorkflow(pi: ExtensionAPI) {
   installStatusFooter(pi);
+  installCompactionStatus(pi);
   const childFactory = inChildSessionContext();
   let workflow = new WorkflowAccess('review');
   let sessionId = '', failure: string | undefined;

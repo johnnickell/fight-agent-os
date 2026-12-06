@@ -31,6 +31,16 @@ export function resolveTimingProfile(model, native, overrides = {}) {
     recommendedNativeReserve: model.contextWindow - request };
 }
 
+/** Describe the native boundary separately from Fight’s advisory tiers */
+export function timingNotice(profile, timing) {
+  if (profile.state !== 'resolved' || timing.tier === 'unavailable') return;
+  if (timing.tier === 'notice') return 'Context is getting full. Consider compacting when idle.';
+  if (timing.tier === 'recommendation' && timing.recommend) return 'Compact at the next idle point.';
+  if (timing.tier === 'request') return profile.nativeBoundary === profile.request
+    ? `Pi will attempt automatic compaction at a native check above ${profile.nativeBoundary} tokens.`
+    : `Fight’s final tier is reached. Pi’s configured automatic boundary is above ${profile.nativeBoundary} tokens.`;
+}
+
 /** Classify only usage from the current projection and profile; a snooze never masks request */
 export function evaluateTiming(profile, usage, leaf, snooze) {
   if (profile.state !== 'resolved' || !leaf || usage?.leaf !== leaf || usage.profile !== profile.id
