@@ -60,23 +60,9 @@ Model-invoked commands do not become trusted operator workflow selections. Nativ
 
 ### Current-session activity in Herdr
 
-The companion reuses the existing passive native-session custody reader. Fresh Build uses the
-[sole all-role SDK route](SUBAGENTS.md#all-role-build-default); explicit Sync keeps its authorized provider monitor
-without per-child socket flags. Neither route needs per-stage pane opening. It never launches, cancels or retries a child, changes the
+The companion reuses the existing passive native-session custody reader. Build and Sync use the [shared SDK stage engine](SUBAGENTS.md#all-role-build-default). Neither route needs per-stage pane opening. It never launches, cancels or retries a child, changes the
 executor/tool/shell settings, reads transcripts, or sends progress to Pi, provider context or Herdr agent metadata.
-Missing association leaves execution unchanged and visibly unavailable. Sync's retained provider monitor entry
-delegates to `src/observation/run-stage.php` inside the selected trusted Harness package. Its passive discovery
-process and the custodian qualify each other's fixed package-owned paths, not source-provider or target-checkout
-siblings. Discovery sends bounded progress only and cannot start or control the stage.
-The provider entry uses the running Pi's native resource resolver offline to select one complete Harness from
-package settings or direct/auto-discovered extensions, or its own checkout package when none is configured.
-An explicit `--harness-package` must match any configured Harness. Multiple owners, filtered/disabled/incomplete
-resources or unavailable inventory hold before monitor dispatch. Project Harness configuration requires established
-native trust; path inspection cannot grant execution authority. Offline native registration also checks the selected
-package injection; diagnostics hold even with Pi exit zero. Inspect native settings without disabling discovery.
-No evaluator or screening preflight is required. No target skill copy, manual socket or per-child registration
-is needed. The package must include the monitor; an older copy requires
-an explicit owned update, never an automatic global mutation. Different package identities remain unavailable.
+Missing association leaves execution unchanged and visibly unavailable. Existing process attempts retain their packaged monitor and passive discovery. The custodian checks the monitor’s fixed package-owned path. Discovery reports bounded progress without controlling execution.
 The three-second best-effort association attempt emits at most one safe reason-only diagnostic on failure;
 no raw process command, host path or daemon error is disclosed. Never relaunch a child for observation.
 The trusted-local-process limitation
@@ -583,11 +569,7 @@ transcripts; sanitize explicitly authorized evidence.
 
 ## Automatic session following and worktree test bindings (TASK-00502 history)
 
-Automatic following is the default when no legacy socket flags are supplied. For current process-stage
-instructions, follow the [explicit Sync protocol](../../.pi/skills/sync/SKILL.md#delegate-integration-then-delivery).
-Sync uses the provider process launcher after admitting an accepted TASK with an existing open PR. Fresh
-[Build](../../.pi/skills/build/SKILL.md) uses only `fight_build_stage` through the SDK; the PHP process launcher
-is not a Build route or fallback. See the [current Sync process flow](../../docs/engineering/sync/README.md#current-php-process-flow).
+Automatic following is the default when no legacy socket flags are supplied. For current stage instructions, follow the [Sync SDK protocol](../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery) or [Build](../../.pi/skills/build/SKILL.md). Both use `fight_build_stage`.
 
 During TASK-00502, Build still used a process launcher. The unshipped `fight-stage JSON` bash replacement and
 human `/fight-stage` command were rejected and removed. `native-launch.mjs` was replaced by the observation-only

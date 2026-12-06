@@ -11,6 +11,21 @@ export const stageDefinitions = Object.freeze(Object.fromEntries(Object.entries(
   qa: { skill: 'qa', agent: 'fight-qa', effects: ['inspect', 'checks', 'qa-report'] },
   land: { skill: 'land', agent: 'fight-land', effects: ['source', 'checks', 'commit', 'authorized-delivery', 'owned-cleanup', 'task-handoff'] },
 }).map(([role, value]) => [role, Object.freeze({ ...value, effects: Object.freeze(value.effects) })])));
+const syncEffects = {
+  integrate: ['accepted-integration', 'checks', 'commit', 'task-handoff'],
+  'verify-integration': ['verify-integration', 'checks', 'task-handoff'],
+  'update-pr': ['checks', 'existing-pr-update', 'owned-cleanup', 'task-handoff'],
+  'verify-published': ['checks', 'verify-publication', 'owned-cleanup', 'task-handoff'],
+};
+
+export function stageDefinition(workflow, role, action) {
+  const definition = stageDefinitions[role];
+  if (workflow === 'build') return definition;
+  if (workflow !== 'sync' || !Object.hasOwn(syncEffects, action) ||
+      (['integrate', 'verify-integration'].includes(action) ? role !== 'engineer' : role !== 'land')) return undefined;
+  return { ...definition, effects: syncEffects[action] };
+}
+
 const fail = code => { throw new Error(code); };
 
 export function rememberSdkSession(manager) { state.sdk.add(manager); }
@@ -26,7 +41,7 @@ export function closeWorkflow(manager) {
 
 /** Bind one actual fresh stage before upstream initializes its extensions */
 export function bindStageSession(session, assignment) {
-  const manager = session.sessionManager, definition = stageDefinitions[assignment.role];
+  const manager = session.sessionManager, definition = stageDefinition(assignment.workflow ?? 'build', assignment.role, assignment.sync?.action);
   if (!manager || state.stages.has(manager) || session.messages?.length !== 0 ||
       manager.getEntries().some(entry => ['message', 'custom_message'].includes(entry.type))) fail('stage-session-not-fresh');
   if (manager.getSessionId() === assignment.parent || !/^TASK-\d{5}$/.test(assignment.task) ||

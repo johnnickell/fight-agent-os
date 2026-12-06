@@ -22,7 +22,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         checkout: workflow.checkout, mode: workflow.mode, launcherRole: workflow.launcher },
       ...(binding ? { stage: { role: binding.role, skill: binding.skill, task: binding.task, attempt: binding.attempt,
         parent: binding.parent, candidate: binding.head, evidenceBase: binding.base, canonicalReport: binding.report,
-        effects: binding.effects, live: binding.live } } : {}) };
+        coordinator: binding.workflow, sync: binding.sync, effects: binding.effects, live: binding.live } } : {}) };
   };
   const persistRole = (role: string) => {
     try { pi.appendEntry('fight-workflow-role-v3', workflow.checkpoint(sessionId, role)); }

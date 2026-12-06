@@ -46,6 +46,15 @@ normal gate receipt and fresh/reused provenance/warnings, clean/merge state and 
 Use the target's existing runtime; main data and shared/foreign resources remain protected. Keep evidence needed
 by Land. Do not push, edit the PR, close your own unaccepted new work or dispatch another role.
 
+On a verified candidate, end the canonical handoff with one line, substituting full observed commit IDs and the exact PR URL:
+
+```text
+Sync verified: <candidate> <baseHead> <pr>
+```
+
+Replace the previous handoff when recording a later result. A blocked or incomplete handoff must end with its
+concrete hold, so Land cannot mistake an earlier pass for verification of this attempt.
+
 Stop with integration VERIFIED or the concrete BLOCKED/INCOMPLETE owner/action. On success return to the owning
 Sync coordinator for automatic fresh Land, not a routine Review/QA recommendation. This is acceptance reuse of
 input work, never self-acceptance of Sync's implementation.

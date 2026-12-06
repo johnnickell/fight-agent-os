@@ -2,7 +2,9 @@
 
 ## Current PHP process flow
 
-**Existing implementation** at `909d9e7bb56663a3555d11f47ee594a3fe76b6d7`. This view covers Sync's process stage
+The current [Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery) supersedes the process route illustrated below.
+
+**Historical implementation** at `909d9e7bb56663a3555d11f47ee594a3fe76b6d7`. This view covers Sync's process stage
 only. Fresh Build dispatches through the SDK's `fight_build_stage` and does not use this launcher.
 
 ![Sync PHP monitor, child and discovery flow](php-stage-flow.png)

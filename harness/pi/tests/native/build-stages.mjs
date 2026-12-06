@@ -1,6 +1,7 @@
 // Real private copied engine/SDK initialization with controlled faux responses.
 // NOT genuine Build authority, independent acceptance, publication or Herdr evidence.
 // Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS
+import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -201,3 +202,21 @@ for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLO
 ({ session } = await create());
 try { await refused(session, fresh('without-build'), /build-authority-required/, 'ordinary unassigned parent cannot dispatch'); }
 finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
+await exerciseSync({
+  fixture, root, git, fresh, refuse: refused,
+  async start() {
+    const { session } = await create();
+    publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: 'TASK-00561', checkout: root }));
+    return session;
+  },
+  async stop(session) { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); },
+  async dispatch(session, request, expectError = false) {
+    const result = await call(session, 'fight_build_stage', request);
+    assert.equal(result.isError, expectError, text(result));
+    return JSON.parse(text(result));
+  },
+  respond: responses => faux.setResponses(responses),
+  shell: command => () => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command })], { stopReason: 'toolUse' }),
+  done: () => () => ai.fauxAssistantMessage('Controlled fixture stage complete.'),
+  interrupted: () => () => ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled acknowledgement loss' }),
+});
