@@ -12,7 +12,7 @@ TASK-00560's real Engineer/Herdr journey has independent acceptance recorded in 
 boundary to all four roles and makes SDK execution the sole fresh Build default after bounded independent
 bootstrap Review/native QA. Final source still requires fresh independent complete-implementation Review/QA;
 actual authorized Land of that same accepted TASK supplies delivery evidence, not a circular precondition.
-Controlled copied-install checks alone are not that journey. Explicit Sync retains its demonstrated process path.
+Controlled copied-install checks alone are not that journey. Sync uses the engine for its accepted-work Engineer and Land roles.
 No global package/settings/trust or active session is changed by this source update.
 
 ## Select the supported profile
@@ -61,8 +61,7 @@ The engine must support trusted stage startup. SDK subordinates cannot dispatch 
 separates bounded bootstrap acceptance, this final source cutover, fresh complete-implementation Review/QA and
 actual authorized same-TASK Land delivery. Bounded ACCEPT/PASS cannot authorize ordinary Land or TASK closure.
 Active copied hosts retain their original loaded implementation until deliberate safe-boundary adoption;
-source changes do not migrate them. Explicit Sync's demonstrated process Engineer/Land path remains under
-[its owning protocol](../../.pi/skills/sync/SKILL.md#process-stage-protocol), not a second Build engine.
+source changes do not migrate them. Sync binds fresh Engineer and Land stages to the accepted TASK and existing PR under its [own protocol](../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery).
 
 ### Prepare a fresh native host
 
@@ -207,13 +206,11 @@ Run with new canonical task-private evidence and an explicit private copied pack
 node --test harness/pi/tests/build-stages.test.mjs harness/pi/tests/subagents.test.mjs harness/pi/tests/registered-children.test.mjs
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$stage_evidence" "$installed_harness"
 FIGHT_QUALIFICATION_HARNESS="$installed_harness" node harness/pi/tests/native/module-loading.mjs "$PI_SDK_MODULES" "$loading_evidence"
-node harness/pi/tests/native/harness-selection.mjs "$process_evidence"
 ```
 
-The selection probe checks the process dispatcher's native Pi inventory and refusals using disposable settings.
-It does not start assigned stages or qualify portable interactive startup.
+The copied SDK probe exercises same-PR publication, a conflicting integration, and recovery after a lost push acknowledgement against a disposable remote.
 
-For changes to the Sync monitor's startup or early cancellation, run
+For changes to the legacy process monitor's startup or early cancellation, run
 `node harness/pi/tests/native/stage-shutdown.mjs` with Node and 64-bit PHP 8.2+ CLI (`pcntl` and `posix`) on
 `PATH`. It checks missing Pi, a missing interpreter, a genuine exit 127 from an inert executable, and
 cancellation before Pi can execute. It starts no Pi session or provider turn. The routine Harness pass does
@@ -237,8 +234,8 @@ changed final defaults/admission need final-source qualification. Missing eviden
 | `src/build-stages-extension.ts`, `src/build/{stages,authority,history}.mjs` | Manifest and sole fresh Build default; one engine, no scheduling/acceptance replacement |
 | Former Engineer-only extension/module and two native probes | Replaced by qualified copied all-role source/probe; removed, without compatibility wrappers |
 | Bootstrap flag, `stageRoutes`, `selectStageRoute` / `stageRouteSelected`, `selected` dispatch option and opt-in checks/docs | Superseded Build-only selector removed; default/unbound/subordinate/capability checks replace it |
-| Provider `.pi/skills/build/scripts/run-stage.php` and `harness-inventory.ts` | Explicit Sync's actual Engineer/Land launcher and native resource inventory; retained in place, no new wrapper or Build fallback |
-| `src/observation/run-stage.php`, `stage-observation.php`, `stage-discovery.php`, process-birth/custodian/stage-presentation and owning checks | Sync's same live process path plus native qualification; role/alias fixtures retain shared vocabulary contracts |
+| Former provider process launcher and its inventory probe | Removed after Sync adopted the shared SDK route. |
+| `src/observation/run-stage.php`, `stage-observation.php`, `stage-discovery.php`, process-birth/custodian/stage-presentation and owning checks | Existing process custody and native qualification; role/alias fixtures retain shared vocabulary contracts |
 | `session-file-birth.php` and native session custody | Shared native parent/session-file witness, not process-only launch code |
 | Native custody/observer and `workspace/registered-children.mjs`, Herdr activity/logs | Shared passive path for both routes, not replaced launchers |
 
@@ -247,4 +244,4 @@ its version-owned dispatcher is unavailable. The TASK-only tool cannot supply re
 JavaScript readers were retired by TASK-00554; its historical 657/657 observation run and later recovery/repair
 receipts remain with that TASK, not fresh all-role qualification. Final complete-implementation assessment and
 actual same-TASK delivery remain separate obligations. Ordinary installation/adoption is always explicit;
-retaining Sync/shared custody does not retain a permanent Build process alternative.
+retaining shared custody does not retain a permanent Build process alternative.

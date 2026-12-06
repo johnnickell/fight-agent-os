@@ -83,10 +83,13 @@ test('an interactive Build can dispatch into its selected sibling worktree witho
 for (const role of Object.keys(stageDefinitions)) {
   test(`${role} requires real Build authority, exact target and a fresh attempt`, t => {
     const f = fixture(t, role);
-    for (const skill of ['work', 'review', 'qa', 'land', 'sync']) {
+    for (const skill of ['work', 'review', 'qa', 'land']) {
       publishWorkflow(f.ctx.sessionManager, new WorkflowAccess(skill, { taskId: f.request.task, checkout: f.root }));
       assert.throws(() => prepareStage(f.ctx, f.request, f.options), /build-authority-required/);
     }
+    publishWorkflow(f.ctx.sessionManager, new WorkflowAccess('sync', { taskId: f.request.task, checkout: f.root }));
+    assert.throws(() => prepareStage(f.ctx, f.request, f.options),
+      ['engineer', 'land'].includes(role) ? /sync-subject-required/ : /stage-workflow-scope-invalid/);
     publishWorkflow(f.ctx.sessionManager, new WorkflowAccess('build', { taskId: f.request.task, checkout: f.root }));
     for (const patch of [{ task: 'TASK-99999' }, { checkout: join(f.root, 'foreign') }])
       assert.throws(() => prepareStage(f.ctx, { ...f.request, ...patch }, f.options), /build-authority-required/);

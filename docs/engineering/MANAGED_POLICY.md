@@ -29,13 +29,13 @@ ordinary defaults while applying EPIC-00025's complete-Super-Admin amendment:
   `READ_OWN_SESSIONS` and `DELETE_OWN_SESSIONS`; these definitions are `ADMIN_SAFE`.
 - Managed `ROLE_SUPER_ADMIN` (`01a132ed-a1d6-48d4-8ab3-ee366b77ee3c`) uses `"permissions": "*"`, expanded to
   every current/future managed Permission during validation and applied by the existing reconciler. The current
-  catalog has 30 definitions; 24 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER`,
-  `READ_INSTALLATION_INFORMATION` and the four log capabilities.
+  catalog has 34 definitions; 28 are `SUPER_ADMIN_ONLY`, including `READ_SWAGGER`,
+  `READ_INSTALLATION_INFORMATION`, the four checkout capabilities and the four log capabilities.
   Package/repository invariants reject custom Role membership and direct Agent grants of protected definitions.
 - Role lists otherwise contain exact Permission names. The wildcard is accepted only for Super Admin, and its
   manually expanded list is rejected. User membership must remain exactly the approved three; both stable managed
   Role identities are required. Additional managed Roles need explicit lists, never inferred tier-based membership.
-- The 26 current live application checks remain independent required references. Omitting a referenced definition
+- The 30 current live application checks remain independent required references. Omitting a referenced definition
   fails admission, rather than permitting removal. Future unreferenced definitions do not fabricate application
   references. No role-name authorization or new entry path is implied by membership.
 
@@ -60,9 +60,11 @@ The pre-log complete typed policy SHA-256 was
 TASK-00462 adds four protected definitions without changing those 25 identities or either Role identity.
 The post-log typed policy SHA-256 `9265a3f7f27293968e58b781b2aaa0c2632218c84a9e83992b6b7f1a87c3d021`
 is historical. TASK-00074 adds the protected, referenced `READ_INSTALLATION_INFORMATION` definition for the
-[installation diagnostics API](../api/INSTALLATION_CAPABILITIES.md) without expanding ordinary User authority.
-The current complete typed policy SHA-256 is
-`3aed505c4fe374bc1d96d57dc4679ffcce4814d7de0ca91a4f923d1b266d64e4`.
+[installation diagnostics API](../api/INSTALLATION_CAPABILITIES.md). TASK-00079 adds the protected,
+referenced `PREVIEW_PROJECT_CHECKOUTS`, `READ_PROJECT_CHECKOUTS`, `LINK_PROJECT_CHECKOUTS` and
+`DESIGNATE_PROJECT_WORKTREES` definitions. Preview does not grant link authority, and neither TASK expands
+ordinary User authority. The current complete typed policy SHA-256 is
+`6ef1b5b94fce54fe8574fe4b44a58b472c9145d8203a9ca93b0ae9c9fe6e5eb3`.
 See [registration setup and access limits](REPOSITORY_REGISTRATION.md) before attempting these operations.
 Preserve existing identities when extending the complete catalog. Before removing a definition or reference,
 inspect every consumer check and persisted assignment; do not submit a one-permission replacement policy.
@@ -72,7 +74,7 @@ inspect every consumer check and persisted assignment; do not submit a one-permi
 The four additive definitions are all `SUPER_ADMIN_ONLY`; explicit reconciliation includes them in managed
 Super Admin authority, never ordinary User, custom Role or direct Agent grants. No User is promoted and no
 permission is created at application boot. Existing current-authority resolution fails closed when an exact
-permission is missing or unreconciled. The 25 existing live references remain independent; no log endpoint
+permission is missing or unreconciled. Live references remain independent; no log endpoint
 exists yet, so these definitions do not invent live application references or certify operation enforcement.
 
 | Intended operation | Exact capabilities and scope |
@@ -132,8 +134,8 @@ migrations explicitly before running policy operations. The command itself never
 Preview dispatches package `PreviewManagedPolicy`; it performs reads only and emits one JSON line with
 `operation`, `policy_sha256`, and `plan`. The plan has `permissions` and `roles`, sorted by canonical name, with
 stable IDs, desired names/tiers/memberships and `CREATE`, `RECONCILE`, `REMOVE` or `UNCHANGED` actions.
-A fresh installation shows 29 Permission creates and two Role creates. An installation with the prior complete
-25-definition catalog shows exactly four Permission creates and Super Admin membership reconciliation; User
+A fresh installation shows 31 Permission creates and two Role creates. An installation with the prior complete
+25-definition catalog shows exactly six Permission creates and Super Admin membership reconciliation; User
 membership and prior identities remain unchanged. After apply, preview should show all 31 definitions unchanged.
 Inspect this plan before authorizing apply; the preview is advisory and is **not** saved as an executable plan.
 

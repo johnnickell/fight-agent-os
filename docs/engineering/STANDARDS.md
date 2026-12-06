@@ -209,9 +209,7 @@ policy remains reusable across entries without becoming transport authentication
 For ordinary requests, admission-time authorization is sufficient: an admitted request may finish after a
 concurrent revocation; the next request checks fresh authority and refuses. Do not require locks or tests solely
 to serialize permission revocation through ordinary commit. Preserve locks for real business consistency.
-Stronger operation-specific requirements need separate justification. Exact physical confirmation, current
-phase admission and writer exclusion in recoverable linking remain required; they do not establish a universal
-revocation/commit serialization rule.
+Stronger operation-specific requirements need separate justification. Database-only checkout linking requires exact confirmation and fresh entry admission under [amended ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079), not an external writer lock or revocation-through-commit serialization.
 
 TASK-00060's [invitation amendment](../../planning/adr/0001-application-ownership-and-orchestration.md#task-00060-invitation-admission-amendment--2026-11-03)
 remains a concrete example: READ_USERS for user/status/page reads; MANAGE_USER_INVITATIONS alone for mutation
@@ -231,11 +229,11 @@ list/detail query reveals authoritative state and the created ID. Remove origina
 journals and generic replay machinery used only for the superseded ordinary-create guarantee; retain required
 audit independently. A post-commit failure is uncertainty, not proof of rollback or permission for blind replay.
 
-Filesystem creation, Git initialization/linking and remote publication can require durable intent, generations,
-partial-outcome records, fencing and reconciliation. Retain those separately justified multi-resource contracts,
-including exact same-operation results where required by
-[ADR 0005's technical contract](REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md). Do not generalize ordinary-create
-recovery to physical effects or build a generic operation engine to replace them.
+Filesystem creation, Git initialization and remote publication can require durable intent, generations,
+partial-outcome records, fencing and reconciliation. Retain separately justified multi-resource contracts when
+an operation actually mutates resources outside PostgreSQL. The database-only checkout link does not; it uses
+ordinary creation with current-state reads after an uncertain response. Do not generalize that recovery to
+physical effects or build a generic operation engine.
 
 ### Safe typed reads and intentional failures
 

@@ -1,4 +1,4 @@
-// Direct owning qualification: actual native CLI + normal provider process-stage entry.
+// Direct owning qualification: actual native CLI and packaged process monitor for legacy custody.
 // All operator/session/provider state is synthetic and isolated. No genuine Build authority.
 // Usage: node retirement.mjs PI_NODE_MODULES TASK_EVIDENCE COPIED_HARNESS
 import assert from 'node:assert/strict';
@@ -6,12 +6,11 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 const modules = resolve(process.argv[2]), evidence = resolve(process.argv[3]), harness = realpathSync(process.argv[4]);
 mkdirSync(evidence, { recursive: true });
 const fixture = realpathSync(mkdtempSync(join(evidence, 'retirement-')));
-const provider = resolve(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const hash = value => createHash('sha256').update(value).digest('hex');
 const snapshot = root => existsSync(root) ? readdirSync(root, { recursive: true, withFileTypes: true })
   .filter(entry => entry.isFile()).map(entry => {
@@ -82,7 +81,7 @@ export default function(pi) {
   const parentRegistration = JSON.parse(readFileSync(join(base, 'registration.json')));
   const attempt = join(base, 'attempt'); mkdirSync(attempt);
   put(join(attempt, 'request.md'), 'Synthetic native process-stage probe only. No real target Work or acceptance.');
-  const child = spawnSync('php', [join(provider, '.pi/skills/build/scripts/run-stage.php'), '--harness-package', harness,
+  const child = spawnSync('php', [join(harness, 'src/observation/run-stage.php'), '--harness-package', harness,
     '--attempt', attempt, '--task', 'TASK-00586', '--role', 'engineer', '--provider', 'retirement-fixture', '--model', 'local', '--thinking', 'high', '--timeout', '60', '--heartbeat', '5'],
     { cwd: root, env, encoding: 'utf8', timeout: 90000, maxBuffer: 8 * 1024 * 1024 });
   put(join(base, 'child.stdout'), child.stdout); put(join(base, 'child.stderr'), child.stderr);

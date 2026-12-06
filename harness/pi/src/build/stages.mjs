@@ -4,9 +4,11 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFile
 import { dirname, isAbsolute, join, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { bindStageSession, isSdkSession, stageDefinitions, stageIdentity, sessionWorkflow } from './authority.mjs';
+import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
 import { stageHistory } from './history.mjs';
 import { stageRole } from '../stage-roles.mjs';
+
+import { syncInstructions, syncScope } from './sync.mjs';
 
 const harness = fileURLToPath(new URL('../..', import.meta.url));
 const terminal = new Set(['completed', 'steered', 'aborted', 'stopped', 'error']);
@@ -23,8 +25,11 @@ const document = path => {
 const digest = value => createHash('sha256').update(value).digest('hex');
 const authorized = (ctx, request) => {
   const workflow = sessionWorkflow(ctx.sessionManager);
-  if (isSdkSession(ctx.sessionManager) || workflow?.skill !== 'build' || workflow.role !== 'qa' || workflow.mode !== 'default' ||
+  if (isSdkSession(ctx.sessionManager) || !['build', 'sync'].includes(workflow?.skill) || workflow.role !== 'qa' || workflow.mode !== 'default' ||
       workflow.taskId !== request.task || (workflow.checkout !== null && workflow.checkout !== request.checkout)) fail('build-authority-required');
+  if (workflow.skill === 'sync' && (!['engineer', 'land'].includes(stageRole(request.role)) || request.repair) ||
+      workflow.skill === 'build' && request.sync !== undefined) fail('stage-workflow-scope-invalid');
+  return workflow.skill;
 };
 const candidate = request => {
   if (git(request.checkout, 'rev-parse', 'HEAD') !== request.head ||
@@ -33,10 +38,10 @@ const candidate = request => {
 
 /** Preflight a fresh stage, never choose the next stage or accept its evidence */
 export function prepareStage(ctx, request, { registry }) {
-  authorized(ctx, request);
-  const role = stageRole(request.role), definition = stageDefinitions[role];
-  if (!/^TASK-\d{5}$/.test(request.task) || !definition) fail('stage-assignment-invalid');
-  request = { ...request, role };
+  const workflow = authorized(ctx, request);
+  const role = stageRole(request.role);
+  if (!/^TASK-\d{5}$/.test(request.task) || !role) fail('stage-assignment-invalid');
+  request = { ...request, role, workflow };
   stageHistory(ctx.sessionManager.getEntries(), request);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
@@ -51,6 +56,9 @@ export function prepareStage(ctx, request, { registry }) {
   if (!canonical(request.attempt) || !inside(request.attempt, join(base, '.runs/build', request.task))) fail('stage-attempt-outside-build');
   if (typeof request.branch !== 'string' || !request.branch || !/^[a-f0-9]{40}$/.test(request.head)) fail('stage-candidate-changed');
   candidate(request);
+  const sync = workflow === 'sync' ? syncScope(request) : undefined;
+  const definition = stageDefinition(workflow, role, sync?.action);
+  if (!definition) fail('stage-assignment-invalid');
   if (typeof request.context !== 'string' || !inside(request.context, join(base, '.runs/build', request.task)) ||
       typeof request.record !== 'string' || !inside(request.record, request.checkout)) fail('stage-target-context-mismatch');
   const context = document(request.context), task = document(request.record);
@@ -76,7 +84,7 @@ export function prepareStage(ctx, request, { registry }) {
   const requiredExtensions = ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => join(harness, 'src', path));
   // Claim before calling the one engine. Uncertainty never releases it for replay.
   mkdirSync(join(request.attempt, 'dispatch.lock'), { mode: 0o700 });
-  return { model, prompt, instructions, requiredExtensions, base, role, definition, report, reportBefore,
+  return { workflow, sync, model, prompt, instructions, requiredExtensions, base, role, definition, report, reportBefore,
     requestDigest: digest(assignment) };
 }
 
@@ -93,12 +101,12 @@ export async function runStage(pi, ctx, request, options) {
   const prepared = prepareStage(ctx, request, options), registry = options.registry;
   request = { ...request, role: prepared.role };
   const controller = new AbortController(), parent = ctx.sessionManager.getSessionId();
-  const assignment = { parent, task: request.task, checkout: request.checkout, attempt: request.attempt,
+  const assignment = { parent, workflow: prepared.workflow, sync: prepared.sync, task: request.task, checkout: request.checkout, attempt: request.attempt,
     head: request.head, base: prepared.base, report: prepared.report, role: prepared.role,
     skill: prepared.definition.skill, effects: prepared.definition.effects, provider: request.provider, model: request.model,
     thinking: request.thinking, instructions: prepared.instructions, requiredExtensions: prepared.requiredExtensions,
     sessionDir: join(request.attempt, 'sessions') };
-  const identity = { route: 'upstream-sdk-stage', parent, task: request.task, attempt: request.attempt,
+  const identity = { workflow: prepared.workflow, sync: prepared.sync, context: request.context, route: 'upstream-sdk-stage', parent, task: request.task, attempt: request.attempt,
     role: prepared.role, checkout: request.checkout, base: prepared.base, head: request.head,
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest };
@@ -133,7 +141,7 @@ export async function runStage(pi, ctx, request, options) {
     options.dispatched?.(identity);
     spawnCalled = true;
     id = registry.spawn(pi, ctx, prepared.definition.agent,
-      `You are assigned the actual Build ${prepared.role}/${prepared.definition.skill} stage. Only the trusted binding grants this stage. Never inherit another worker's conversation or self-accept.\n\n${prepared.prompt}`, {
+      `You are assigned the actual ${prepared.workflow} ${prepared.role}/${prepared.definition.skill} stage. Only the trusted binding grants this stage. Never inherit another worker's conversation or self-accept.\n\n${prepared.prompt}${prepared.sync ? `\n\nBound Sync scope: ${JSON.stringify(prepared.sync)}\n${syncInstructions[prepared.sync.action]}` : ''}`, {
         description: `${request.task} ${prepared.role} — actual ${prepared.definition.skill} stage`, model: prepared.model, thinkingLevel: request.thinking,
         cwd: request.checkout, sessionDir: assignment.sessionDir, inheritContext: false, isBackground: true, signal: controller.signal,
         beforeSessionStart: (child, signal) => {
@@ -141,7 +149,9 @@ export async function runStage(pi, ctx, request, options) {
           const record = registry.getRecord(id);
           if (!record || observedRecord && record !== observedRecord || record.rootSessionId !== parent ||
               record.parentAgentId !== undefined || record.workflowId !== undefined) fail('stage-parent-mismatch');
-          authorized(ctx, request); candidate(request);
+          if (authorized(ctx, request) !== prepared.workflow) fail('stage-workflow-scope-invalid');
+          candidate(request);
+          if (prepared.sync && syncScope(request).action !== prepared.sync.action) fail('sync-pr-subject-changed');
           observedRecord = record;
           if (!watchRun(record)) fail('stage-run-changed');
           binding = bindStageSession(child, assignment); session = child;

@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Adapter\Console\BootstrapWorkspaceCommand;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
+use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Workspace\Project\Command\RegisterProject;
 use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\InitialWorkspaceAlreadyExists;
@@ -134,12 +135,20 @@ final class ProjectRaceWorker
                             $this->commandBus->dispatch($commandMessage);
                         }
                     });
+                } elseif (in_array($input['mode'], ['link', 'designate'], true)) {
+                    $container->set(CheckoutObserver::class, static fn(): CheckoutObserver =>
+                        new QualifiedCheckoutObservation(static fn() => self::barrier('ready')));
                 } else {
                     self::barrier('ready');
                 }
-                $suffix = $input['mode'] === 'reference' ? '/references' : '/projects';
+                $suffix = match ($input['mode']) {
+                    'reference' => '/references',
+                    'link' => '/projects/'.$input['project'].'/checkouts',
+                    'designate' => '/projects/'.$input['project'].'/designated-worktree',
+                    default => '/projects'
+                };
                 $request = (new ServerRequestFactory())->createServerRequest(
-                    'POST',
+                    $input['mode'] === 'designate' ? 'PUT' : 'POST',
                     'https://localhost/api/v1/workspaces/'.$input['workspace'].$suffix
                 )
                     ->withHeader('Authorization', 'Bearer '.$input['token']);

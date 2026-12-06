@@ -38,7 +38,7 @@ final class DomainBinding
      *
      * @return Binding|null
      */
-    public static function current(Installation $installation, ?string $supplier = null): ?array
+    public static function current(Installation $installation, ?string $supplier = null, bool $remove = false): ?array
     {
         $project = self::inventory($supplier ?? $installation->main)['projects'][$installation->main] ?? null;
         if ($project === null) {
@@ -47,7 +47,7 @@ final class DomainBinding
         [$key, , $id] = self::native($installation);
         $binding = $project['bindings'][$key] ?? null;
         Native::require(
-            $binding === null || $binding['id'] === $id,
+            $binding === null || $binding['id'] === $id || ($remove && $installation->isolated),
             'Checkout identity changed; explicitly retire stale registration'
         );
 
@@ -191,7 +191,7 @@ final class DomainBinding
         [$key, $marker, $id] = self::native($installation);
         $root = $installation->main;
         self::qualifyZone($data['projects'], $root, $zone);
-        $current = self::current($installation, $supplier);
+        $current = self::current($installation, $supplier, $next === null);
         if ($current === $next) {
             return;
         }

@@ -198,7 +198,8 @@ SQL,
                 new DateTimeImmutable($row['updated_at']),
                 (int) $row['metadata_revision'],
                 (int) $row['source_revision'],
-                (int) $row['lifecycle_revision']
+                (int) $row['lifecycle_revision'],
+                (int) $row['checkout_revision']
             );
         } catch (ProjectInputRejected) {
             throw new LogicException('Invalid persisted Project facts.');

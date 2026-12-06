@@ -6,6 +6,12 @@ export function stageHistory(entries, request) {
   if (prior.at(-1)?.executionSettled !== true && prior.length) throw new Error('stage-execution-unreconciled');
   const same = prior.filter(entry => entry.task === request.task);
   const previous = same.at(-1);
+  // Keep the original intake across stage retries in this Sync run.
+  const intake = same.find(entry => entry.workflow === 'sync' && entry.context === request.context);
+  if (request.workflow === 'sync' && intake &&
+      ['pr', 'baseBranch', 'baseHead', 'publishedHead'].some(key => intake.sync?.[key] !== request.sync?.[key])) {
+    throw new Error('sync-pr-subject-changed');
+  }
   if (!Number.isSafeInteger(request.repairLimit) || request.repairLimit < 1 || request.repairLimit > 10 ||
       !Number.isSafeInteger(request.repairsUsed) || request.repairsUsed < 0 || request.repairsUsed > request.repairLimit ||
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');

@@ -4,6 +4,8 @@
 - **Date:** 2026-10-19
 - **Owners:** Fight Agent OS maintainers; prepared under [TASK-00077](../tasks/00077-TASK.md)
 
+The [database-only amendment](#approved-database-only-linking-amendment--task-00079) controls first checkout linking. Read earlier marker, writer, intent and recovery provisions as decision history where they conflict.
+
 ## EPIC-00023 identity and coordination amendment — TASK-00564
 
 John's approved [EPIC-00023](../epics/00023-EPIC.md) amends business vocabulary, creation, admission and
@@ -141,6 +143,26 @@ state/audit/original results and idempotency were unchanged. EPIC-00023 now expl
 ordinary-create result/replay requirements as described above, while preserving physical recovery and audit.
 The other identity, source, uniqueness and business consistency rules remain.
 The original acceptance below remains historical evidence for the original subjects, not for this amendment.
+
+## Approved native authority amendment — TASK-00079
+
+The maintainer replied exactly **“approved”** to making one enrolled native observer authoritative for first physical linking and requiring separately verified Docker access for Dashboard designation. This amends decisions 4 and 6 and the [supporting contract](../../docs/engineering/REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-native-authority-amendment) only where they conflate those capabilities. The existing non-root installation operator and exact active root grant govern the native observer; pinned native objects and authenticated evidence govern the physical confirmation. The human sees fresh operation-bound evidence and confirms over authenticated HTTPS. Neither a caller-supplied actor nor a caller-supplied path establishes authority.
+
+Browser and CLI refer to the same database CheckoutId. The existing marker only correlates that ID and can be copied; there is no second marker or sentinel. Native linking does not require proving that the Docker bind exposes the same descendant. Dashboard access does: require the actual approved FPM read-only bind and proof of access to the correct linked Worktree, or report unavailable and withhold designation. Neither equal paths, equal bytes nor virtual inode metadata suffice. Do not reinterpret prior FPM confirmations or intents. Existing admission, reservations, exclusion, rollback and retry rules remain binding. Approval is not deployment qualification and does not waive direct native Linux verification.
+
+## Approved database-only linking amendment — TASK-00079
+
+The maintainer replied **“amend and continue”** to storing confirmed Checkout and Worktree links only in PostgreSQL. This supersedes the marker, native executor and cross-resource protocol in decisions 2–6 and the native-authority amendment above for this link path. The original decisions remain historical evidence.
+
+Observe the selected checkout through the installation's actual approved read-only mount. Bind the authorized human's short-lived confirmation to the Project, Host, current revisions and exact server-observed root, Git source and filesystem evidence. Re-observe before creation and refuse drift or unverifiable identity. Commit typed links, history and required audit together using the ordinary shared PostgreSQL transaction. A fresh authorized read resolves an uncertain reply; there is no separate intent, marker, lease, recovery result or native writer. An existing marker never grants authority; do not write, clear or recover it.
+
+Browser and CLI refer to the same database CheckoutId. Designation is an explicit, revision-checked choice of one linked Worktree after proving fresh access to that same linked object. Moved, replaced or unverifiable links are unavailable, without fallback. Restoring or changing their locators needs manual reconfirmation in future reconciliation work; this TASK does not implement relink. Approved-root, ownership, containment and platform scope are unchanged. Native marker-publication qualification no longer applies because publication was removed, not because it was qualified. See the [binding amendment](../../docs/engineering/REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-database-only-linking-amendment).
+
+## Approved mount drift guard amendment — TASK-00079
+
+The maintainer said **“Take the simple approach”** after comparing mount drift detection with durable object identity. For database-only linking, replace the durable identity proof requirement with a guard against observable drift. Assign a fresh `Uuid::comb()` activation ID when the installation verifies a read-only FPM root bind. Reuse it only while the same approval and actual mount remain verified. Compare the activation and fresh selected Worktree, Git administrative directory and common-directory observations when using a link. Missing or changed evidence, withdrawal, reapproval or remount makes the link unavailable; equal paths, sources or bytes are not a fallback.
+
+Reused filesystem IDs can evade this comparison. The maintainer accepts that limit and that an unchanged checkout becomes unavailable after remount. TASK-00080 owns manual reconfirmation. No permanent object identity system, marker, automatic relink, new platform authority or change to confirmation, PostgreSQL atomicity or operation admission follows. See the [binding comparison rules](../../docs/engineering/REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-mount-drift-guard-amendment).
 
 ## Human acceptance
 

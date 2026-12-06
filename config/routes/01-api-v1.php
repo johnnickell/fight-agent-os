@@ -25,8 +25,12 @@ use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ResendInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\RetryInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Me\ReadCurrentPrincipalAction;
+use App\Adapter\Http\Action\Api\V1\Projects\DesignateWorktreeAction;
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
+use App\Adapter\Http\Action\Api\V1\Projects\LinkCheckoutAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ListProjectCheckoutsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
+use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectConflictsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\RegisterProjectAction;
 use App\Adapter\Http\Action\Api\V1\References\GenerateExceptionalReferenceAction;
@@ -99,6 +103,18 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         ->setName('api.v1.projects.register');
     $api->post('/workspaces/{workspace_id}/projects/conflict-preview', PreviewProjectConflictsAction::class.':handle')
         ->setName('api.v1.projects.preview');
+    $api->post(
+        '/workspaces/{workspace_id}/projects/{project_id}/checkout-preview',
+        PreviewCheckoutLinkAction::class.':handle'
+    )->setName('api.v1.projects.checkout-preview');
+    $api->get('/workspaces/{workspace_id}/projects/{project_id}/checkouts', ListProjectCheckoutsAction::class.':handle')
+        ->setName('api.v1.projects.checkouts.list');
+    $api->post('/workspaces/{workspace_id}/projects/{project_id}/checkouts', LinkCheckoutAction::class.':handle')
+        ->setName('api.v1.projects.checkouts.link');
+    $api->put(
+        '/workspaces/{workspace_id}/projects/{project_id}/designated-worktree',
+        DesignateWorktreeAction::class.':handle'
+    )->setName('api.v1.projects.checkouts.designate');
     $api->get('/workspaces/{workspace_id}/projects/{project_id}', GetProjectAction::class.':handle')
         ->setName('api.v1.projects.get');
     $api->get('/workspaces/{workspace_id}/projects', ListProjectsAction::class.':handle')

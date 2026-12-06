@@ -36,7 +36,10 @@ Plans bind registry digest, native Git identity and HEAD. Apply refuses stale pl
 collisions, overlapping project zones, aliases and changes under a running gateway.
 Checkout UUIDs live in native Git metadata; moving a worktree retains its name.
 TASK labels include ten SHA-256 hexadecimal characters of that canonical UUID.
-Removing/recreating source cannot inherit another checkout's identity. If you prepared a plan before
+If Git reuses a linked worktree's administrative directory, startup refuses the previous binding.
+Run `bin/local-domain plan --remove --worktree /exact/path`. Verify the previous host and apply that exact
+plan to retire only the recorded row. The replacement checkout, its Git marker, commits and peer bindings
+are preserved. Then use normal TASK enrollment to obtain its own hostname. If you prepared a plan before
 switching from the Python tools to PHP, preview it again; the registry itself keeps the existing format.
 
 ## Repository startup and worktree environments
