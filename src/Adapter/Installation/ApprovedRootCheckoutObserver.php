@@ -8,7 +8,6 @@ use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Workspace\Checkout\CheckoutContinuity;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Host\HostId;
-use FilesystemIterator;
 use UnexpectedValueException;
 
 /**
@@ -21,8 +20,11 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
     /**
      * Constructs ApprovedRootCheckoutObserver
      */
-    public function __construct(private ApprovedRootAccess $approvedRootAccess, private ReadOnlyGitConfig $gitConfig)
-    {
+    public function __construct(
+        private ApprovedRootAccess $approvedRootAccess,
+        private ReadOnlyGitConfig $gitConfig,
+        private CheckoutMetadata $metadata = new CheckoutMetadata()
+    ) {
     }
 
     /**
@@ -38,7 +40,7 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
             return null;
         }
         try {
-            $root = new CheckoutRoot($mount['target'], $mount['hostPath']);
+            $root = new CheckoutRoot($mount['target'], $mount['hostPath'], $this->metadata);
             $rootIdentity = $root->directory($root->target);
             $worktree = $root->target.($relativePath === '' ? '' : '/'.$relativePath);
             $worktreeIdentity = $root->directory($worktree);
@@ -75,7 +77,7 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
             }
             [$head] = $root->file($admin.'/HEAD');
             $headKind = match (true) {
-                preg_match('~\Aref: refs/heads/[A-Za-z0-9._/-]{1,255}\n\z~', $head) === 1 => 'branch',
+                preg_match('~\Aref: refs/heads/([A-Za-z0-9._/-]{1,255})\n\z~', $head, $branch) === 1 => 'branch',
                 preg_match('~\A[a-f0-9]{40}\n\z~', $head) === 1 => 'detached',
                 default => throw new UnexpectedValueException()
             };
@@ -107,11 +109,12 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
                 $fields['remotes'],
                 $headKind,
                 new CheckoutContinuity(
-                    $common,
-                    $worktree,
+                    $root->hostLocator($common),
+                    $root->hostLocator($worktree),
                     hash('sha256', serialize([$rootObservation, $commonIdentity])),
                     hash('sha256', serialize([$worktreeIdentity, $admin, $adminIdentity]))
-                )
+                ),
+                $branch[1] ?? null
             );
         } catch (UnexpectedValueException) {
             return null;
@@ -168,10 +171,7 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
         $objects = [];
         $directory = $common.'/worktrees';
         if ($root->kind($directory) !== null) {
-            $root->directory($directory);
-            $entries = new FilesystemIterator($directory);
-            for (; $entries->valid(); $entries->next()) {
-                $admin = $entries->getPathname();
+            foreach ($root->entries($directory) as $admin) {
                 if (count($objects) >= 32 || !preg_match('/\A[A-Za-z0-9._-]{1,128}\z/', basename($admin))) {
                     throw new UnexpectedValueException();
                 }

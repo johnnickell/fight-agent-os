@@ -34,7 +34,7 @@ use Psr\Http\Message\ResponseInterface;
                 type: 'object',
                 additionalProperties: false,
                 required: ['checkout_id', 'worktree_id', 'host_id', 'root_locator', 'relative_path',
-                    'availability', 'designated', 'head_kind'],
+                    'availability', 'designated', 'head_kind', 'branch'],
                 properties: [
                     new OA\Property(property: 'checkout_id', type: 'string', format: 'uuid'),
                     new OA\Property(property: 'worktree_id', type: 'string', format: 'uuid'),
@@ -43,7 +43,20 @@ use Psr\Http\Message\ResponseInterface;
                     new OA\Property(property: 'relative_path', type: 'string'),
                     new OA\Property(property: 'availability', type: 'string', enum: ['available', 'unavailable']),
                     new OA\Property(property: 'designated', type: 'boolean'),
-                    new OA\Property(property: 'head_kind', type: 'string', enum: ['branch', 'detached'], nullable: true)
+                    new OA\Property(
+                        property: 'head_kind',
+                        type: 'string',
+                        enum: ['branch', 'detached'],
+                        nullable: true
+                    ),
+                    new OA\Property(
+                        property: 'branch',
+                        description: 'Observed branch label, null for detached or unavailable worktrees.',
+                        type: 'string',
+                        maxLength: 255,
+                        pattern: '^[A-Za-z0-9._/-]+$',
+                        nullable: true
+                    )
                 ]
             ))
             ]

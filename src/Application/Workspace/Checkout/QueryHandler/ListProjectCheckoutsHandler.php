@@ -64,7 +64,8 @@ final readonly class ListProjectCheckoutsHandler implements QueryHandler
                 'relative_path' => $worktree->relativePath,
                 'availability'  => $evidence === null ? 'unavailable' : 'available',
                 'designated'    => $worktree->designated,
-                'head_kind'     => $evidence?->headKind
+                'head_kind'     => $evidence?->headKind,
+                'branch'        => $evidence?->branch
             ];
         }
         $current = $this->projectRepository->getById($query->workspaceId, $query->projectId);

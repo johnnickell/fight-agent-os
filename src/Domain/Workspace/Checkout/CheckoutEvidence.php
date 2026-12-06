@@ -50,13 +50,15 @@ final readonly class CheckoutEvidence
         array $unavailablePaths,
         array $remotes,
         public ?string $headKind = null,
-        public ?CheckoutContinuity $continuity = null
+        public ?CheckoutContinuity $continuity = null,
+        public ?string $branch = null
     ) {
         if (
             !preg_match('/\Aroot:[a-z][a-z0-9-]{0,31}\z/', $rootLocator) || !self::canonicalPath($rootPath)
             || $rootObservation === '' || strlen($rootObservation) > 4096
             || $objectObservation === '' || strlen($objectObservation) > 16384
             || count($linkedPaths) + count($unavailablePaths) > 32 || count($remotes) > 32
+            || ($branch !== null && ($headKind !== 'branch' || !preg_match('~\A[A-Za-z0-9._/-]{1,255}\z~', $branch)))
         ) {
             throw new ProjectInputRejected();
         }
@@ -94,7 +96,7 @@ final readonly class CheckoutEvidence
         $this->facts = [
             $rootLocator, $rootPath, $worktreePath, $commonDirectory, $adminDirectory,
             $rootObservation, $objectObservation, $hasMarker, $linkedPaths, $unavailablePaths, $remoteFacts,
-            array_keys($sources), $headKind, $continuity
+            array_keys($sources), $headKind, $continuity, $branch === null ? null : hash('sha256', $branch)
         ];
         $this->approvalIdentity = hash('sha256', serialize([$rootLocator, $rootPath, $rootObservation]));
         $this->canonicalWorktree = $worktreePath;

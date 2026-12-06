@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Installation;
 
+use SplFileInfo;
 use Symfony\Component\Process\Exception\RuntimeException;
 use Symfony\Component\Process\Process;
 use UnexpectedValueException;
@@ -15,13 +16,24 @@ use UnexpectedValueException;
  */
 final readonly class ReadOnlyGitConfig
 {
+    private Process $decoderTemplate;
+
     /**
      * Constructs ReadOnlyGitConfig
      *
      * Selects the trusted decoder at composition, never from observed configuration or a request
      */
-    public function __construct(private string $decoder = '/usr/local/bin/git')
-    {
+    public function __construct(
+        private SplFileInfo $decoder = new SplFileInfo('/usr/local/bin/git'),
+        ?Process $decoderTemplate = null
+    ) {
+        // No process is started here. -i removes ambient settings; stdin supplies only raw config bytes.
+        $this->decoderTemplate = $decoderTemplate ?? new Process(
+            ['/usr/bin/env', '-i', 'LC_ALL=C', $decoder->getPathname(), '--git-dir=/dev/null', '--no-pager',
+                'config', '--no-includes', '--file', '-', '--null', '--list'],
+            '/',
+            timeout: 2.0
+        );
     }
 
     /**
@@ -29,7 +41,7 @@ final readonly class ReadOnlyGitConfig
      */
     public function available(): bool
     {
-        return is_file($this->decoder) && is_executable($this->decoder);
+        return $this->decoder->isFile() && $this->decoder->isExecutable();
     }
 
     /**
@@ -43,14 +55,8 @@ final readonly class ReadOnlyGitConfig
         if (strlen($contents) > 16384 || str_contains($contents, "\0")) {
             throw new UnexpectedValueException();
         }
-        // -i strips ambient Git settings; stdin gives Git no repository or config filename to resolve.
-        $process = new Process(
-            ['/usr/bin/env', '-i', 'LC_ALL=C', $this->decoder, '--git-dir=/dev/null', '--no-pager',
-                'config', '--no-includes', '--file', '-', '--null', '--list'],
-            '/',
-            input: $contents,
-            timeout: 2.0
-        );
+        $process = clone $this->decoderTemplate;
+        $process->setInput($contents);
         $bytes = 0;
         try {
             $exit = $process->run(static function (string $type, string $chunk) use (&$bytes): void {

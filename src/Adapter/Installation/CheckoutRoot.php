@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Installation;
 
-use Closure;
+use Generator;
 use UnexpectedValueException;
 
 /**
@@ -16,25 +16,20 @@ final readonly class CheckoutRoot
 {
     private int $device;
     private int $owner;
-    /** @var Closure(string): (resource|false) */
-    private Closure $openMetadata;
 
     /**
      * Constructs CheckoutRoot
-     *
-     * @phpstan-param (Closure(string): (resource|false))|null $openMetadata
      */
     public function __construct(
         public string $target,
         private string $hostPath,
-        ?Closure $openMetadata = null
+        private CheckoutMetadata $metadata = new CheckoutMetadata()
     ) {
-        $this->openMetadata = $openMetadata ?? static fn (string $path) => @fopen($path, 'rb');
         if (!self::absolute($hostPath) || !self::absolute($target)) {
             throw new UnexpectedValueException();
         }
         clearstatcache(true);
-        $stat = @lstat($target);
+        $stat = @($this->metadata->status)($target);
         if ($stat === false || !function_exists('posix_geteuid') || posix_geteuid() === 0) {
             throw new UnexpectedValueException();
         }
@@ -58,6 +53,18 @@ final readonly class CheckoutRoot
     }
 
     /**
+     * Projects a contained bind path into the verified canonical Host root
+     */
+    public function hostLocator(string $path): string
+    {
+        if (!$this->contains($path)) {
+            throw new UnexpectedValueException();
+        }
+
+        return $this->hostPath.substr($path, strlen($this->target));
+    }
+
+    /**
      * Validates each component and returns the identity of a searchable directory
      */
     public function directory(string $path): string
@@ -73,7 +80,7 @@ final readonly class CheckoutRoot
             $stat = $this->inspect($current, 0040000);
         }
 
-        if (realpath($path) !== $path) {
+        if (($this->metadata->canonicalPath)($path) !== $path) {
             throw new UnexpectedValueException();
         }
 
@@ -90,7 +97,7 @@ final readonly class CheckoutRoot
             throw new UnexpectedValueException();
         }
         clearstatcache(true, $path);
-        $stat = @lstat($path);
+        $stat = @($this->metadata->status)($path);
 
         return $stat === false ? null : $stat['mode'] & 0170000;
     }
@@ -113,15 +120,15 @@ final readonly class CheckoutRoot
         if ($stat['size'] > $limit || $stat['nlink'] !== 1) {
             throw new UnexpectedValueException();
         }
-        $handle = ($this->openMetadata)($path);
+        $handle = @($this->metadata->open)($path, 'rb');
         if ($handle === false) {
             throw new UnexpectedValueException();
         }
         try {
-            $opened = fstat($handle);
+            $opened = ($this->metadata->openStatus)($handle);
             if (
                 $opened === false || self::identity($opened) !== self::identity($stat) || $opened['nlink'] !== 1
-                || $parentIdentity !== $this->directory($parent) || realpath($path) !== $path
+                || $parentIdentity !== $this->directory($parent) || ($this->metadata->canonicalPath)($path) !== $path
             ) {
                 throw new UnexpectedValueException();
             }
@@ -133,6 +140,29 @@ final readonly class CheckoutRoot
             return [$contents, self::identity($stat)];
         } finally {
             fclose($handle);
+        }
+    }
+
+    /**
+     * Reads entries incrementally so the observer can refuse excess registrations early
+     *
+     * @return Generator<int, string>
+     */
+    public function entries(string $path): Generator
+    {
+        $this->directory($path);
+        $directory = @($this->metadata->openDirectory)($path);
+        if ($directory === false) {
+            throw new UnexpectedValueException();
+        }
+        try {
+            while (($entry = ($this->metadata->nextEntry)($directory)) !== false) {
+                if ($entry !== '.' && $entry !== '..') {
+                    yield $path.'/'.$entry;
+                }
+            }
+        } finally {
+            ($this->metadata->closeDirectory)($directory);
         }
     }
 
@@ -171,11 +201,11 @@ final readonly class CheckoutRoot
     private function inspect(string $path, int $type): array
     {
         clearstatcache(true, $path);
-        $stat = @lstat($path);
+        $stat = @($this->metadata->status)($path);
         if (
             $stat === false || ($stat['mode'] & 0170000) !== $type || ($stat['mode'] & 0022) !== 0
             || $stat['uid'] !== $this->owner || $stat['dev'] !== $this->device
-            || ($type === 0040000 && (!is_readable($path) || !is_executable($path)))
+            || ($type === 0040000 && (!($this->metadata->readable)($path) || !($this->metadata->searchable)($path)))
         ) {
             throw new UnexpectedValueException();
         }

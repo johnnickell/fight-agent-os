@@ -659,6 +659,9 @@ SQL);
         self::assertSame($worktrees['checkout']['checkout_id'], $worktrees['sibling']['checkout_id']);
         self::assertNotSame($worktrees['checkout']['worktree_id'], $worktrees['sibling']['worktree_id']);
         self::assertSame(['available', 'available'], array_column($linked['worktrees'], 'availability'));
+        self::assertSame('main', $worktrees['checkout']['branch']);
+        self::assertNull($worktrees['sibling']['branch']);
+        self::assertSame('detached', $worktrees['sibling']['head_kind']);
         self::assertSame(['checkout_linked', 'worktree_linked', 'worktree_linked'], $this->history());
         $choose = ['worktree_id' => $worktrees['checkout']['worktree_id'], 'expected_revision' => 3];
         $this->assertResponse($this->request('PUT', $designation, $choose), 200, 'designate');
@@ -673,6 +676,8 @@ SQL);
         self::assertSame(5, $current['revision']);
         $current = array_column($current['worktrees'], null, 'relative_path');
         self::assertSame('unavailable', $current['checkout']['availability']);
+        self::assertNull($current['checkout']['head_kind']);
+        self::assertNull($current['checkout']['branch']);
         self::assertFalse($current['checkout']['designated']);
         self::assertTrue($current['sibling']['designated']);
         self::assertCount(5, $this->history());
@@ -689,6 +694,39 @@ SQL);
         $this->revokeOperation('DESIGNATE_PROJECT_WORKTREES', custom: false);
         $denied = $this->request('PUT', $designation, [...$next, 'expected_revision' => 5]);
         $this->assertResponse($denied, 403, 'designate');
+    }
+
+    /**
+     * Retains Host claims across root approvals while allowing a distinct clone
+     */
+    public function testCheckoutClaimsSurviveRootApprovalChange(): void
+    {
+        [$project, $host, $observer] = $this->checkoutFixture();
+        $collection = '/'.$project.'/checkouts';
+        $first = $this->checkoutBody($project, $host, 'checkout');
+        $this->assertResponse($this->request('POST', $collection, $first), 200, 'link');
+        $before = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        $observer->rootLocator = 'root:renamed';
+        $fresh = $this->checkoutBody($project, $host, 'checkout', $observer->rootLocator);
+        $this->assertResponse($this->request('POST', $collection, $fresh), 409, 'link');
+        $after = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        self::assertSame($before['revision'], $after['revision']);
+        self::assertCount(1, $after['worktrees']);
+        self::assertSame($before['worktrees'][0]['worktree_id'], $after['worktrees'][0]['worktree_id']);
+        self::assertSame($before['worktrees'][0]['checkout_id'], $after['worktrees'][0]['checkout_id']);
+        self::assertSame('unavailable', $after['worktrees'][0]['availability']);
+        self::assertSame(['checkout_linked', 'worktree_linked'], $this->history());
+
+        $clone = $this->checkoutBody($project, $host, 'clone', $observer->rootLocator);
+        $this->assertResponse($this->request('POST', $collection, $clone), 200, 'link');
+        $current = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        $worktrees = array_column($current['worktrees'], null, 'relative_path');
+        self::assertSame('available', $worktrees['clone']['availability']);
+        self::assertNotSame($worktrees['checkout']['checkout_id'], $worktrees['clone']['checkout_id']);
+        self::assertSame(
+            ['/private-host/checkout/.git', '/private-host/clone/.git'],
+            $this->connection->fetchFirstColumn('SELECT common_path FROM checkouts ORDER BY common_path')
+        );
     }
 
     /**
@@ -793,9 +831,9 @@ SQL);
      *
      * @return array{host_id: string, root_locator: string, relative_path: string, confirmation: string, confirm: bool}
      */
-    private function checkoutBody(string $project, HostId $host, string $path): array
+    private function checkoutBody(string $project, HostId $host, string $path, string $root = 'root:sample'): array
     {
-        $location = ['host_id' => $host->toString(), 'root_locator' => 'root:sample', 'relative_path' => $path];
+        $location = ['host_id' => $host->toString(), 'root_locator' => $root, 'relative_path' => $path];
         $response = $this->request('POST', '/'.$project.'/checkout-preview', $location);
         $proposal = $this->assertResponse($response, 200, 'checkout')['data'];
         self::assertIsString($proposal['confirmation']);

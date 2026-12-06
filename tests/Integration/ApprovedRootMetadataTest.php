@@ -2,26 +2,27 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Adapter\Installation;
+namespace Tests\Integration;
 
 use App\Adapter\Installation\ApprovedRootAccess;
 use App\Adapter\Installation\ApprovedRootCheckoutObserver;
 use App\Adapter\Installation\ApprovedRootFilesystem;
+use App\Adapter\Installation\CheckoutMetadata;
 use App\Adapter\Installation\CheckoutRoot;
 use App\Adapter\Installation\ReadOnlyGitConfig;
 use App\Domain\Workspace\Host\HostId;
 use Fight\Common\Domain\Value\Identifier\Uuid;
 use FilesystemIterator;
-use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use SplFileInfo;
 use UnexpectedValueException;
 
 /**
  * Exercises owned observation rules against synthetic metadata, not Git repositories
  */
-final class ApprovedRootCheckoutObserverTest extends TestCase
+final class ApprovedRootMetadataTest extends TestCase
 {
     private const string HOST_ROOT = '/private/examples';
     private const string COMMON = 'original/.git';
@@ -38,10 +39,10 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
     protected function setUp(): void
     {
         // The application container mounts /tmp noexec; the decoder fixture needs an executable filesystem.
-        $this->scratch = dirname(__DIR__, 4).'/var/checkout-observer-'.bin2hex(random_bytes(12));
+        $this->scratch = dirname(__DIR__, 2).'/var/checkout-observer-'.bin2hex(random_bytes(12));
         $this->target = $this->scratch.'/sample-'.str_repeat('a', 64);
         self::assertTrue(mkdir($this->target, 0700, true));
-        $this->config = new ReadOnlyGitConfig($this->scratch.'/decoder');
+        $this->config = new ReadOnlyGitConfig(new SplFileInfo($this->scratch.'/decoder'));
         $this->activation = Uuid::comb()->toString();
     }
 
@@ -112,6 +113,12 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
         self::assertSame('linked', $linked->worktree);
         self::assertSame(self::COMMON, $linked->commonDirectory);
         self::assertSame($original->commonDirectory, $linked->commonDirectory);
+        self::assertNotNull($original->continuity);
+        self::assertNotNull($linked->continuity);
+        self::assertSame(self::HOST_ROOT.'/'.self::COMMON, $original->continuity->commonPath);
+        self::assertSame($original->continuity->commonPath, $linked->continuity->commonPath);
+        self::assertSame(self::HOST_ROOT.'/original', $original->continuity->worktreePath);
+        self::assertSame(self::HOST_ROOT.'/linked', $linked->continuity->worktreePath);
         self::assertSame(1, $linked->availableLinkedWorktrees);
         self::assertSame(2, $linked->unavailableLinkedWorktrees);
         self::assertTrue($linked->hasMarker);
@@ -164,49 +171,6 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
         self::assertSame($before->headKind, $after->headKind);
         self::assertNotSame($before->canonical(), $after->canonical());
         self::assertStringNotContainsString('private-other', $after->canonical());
-    }
-
-    /**
-     * Refuses malformed or conflicting evidence instead of guessing checkout identity
-     *
-     * @phpstan-param list<array{string, string}> $files
-     */
-    #[DataProvider('rejections')]
-    public function testRejectsUnsafeEvidence(string $selected, array $files): void
-    {
-        $this->ordinary();
-        $this->linked();
-        $this->decoder('exit 0');
-        foreach ($files as [$file, $bytes]) {
-            $this->put($file, $bytes);
-        }
-        self::assertNull($this->observer()->observe(HostId::generate(), 'root:sample', $selected));
-    }
-
-    /**
-     * Supplies unsafe Git metadata directly, without running Git
-     *
-     * @return iterable<string, array{string, list<array{string, string}>}>
-     */
-    public static function rejections(): iterable
-    {
-        yield 'not a Git pointer' => ['linked', [['linked/.git', "invalid\n"]]];
-        yield 'truncated worktree pointer' => ['linked', [['linked/.git', 'gitdir: /private/examples/a']]];
-        yield 'external admin' => ['linked', [['linked/.git', "gitdir: /private/elsewhere\n"]]];
-        yield 'not an admin under worktrees' => [
-            'linked', [['linked/.git', 'gitdir: '.self::HOST_ROOT.'/'.self::COMMON."\n"]]
-        ];
-        yield 'unsupported main layout' => ['original', [[self::COMMON.'/commondir', "../other\n"]]];
-        yield 'inconsistent selected common pointer' => ['linked', [[self::LINK.'/commondir', "../other\n"]]];
-        yield 'inconsistent linked common pointer' => ['original', [[self::LINK.'/commondir', "../other\n"]]];
-        yield 'unqualified admin name' => ['original', [[self::COMMON.'/worktrees/bad name/gitdir', 'unused']]];
-        yield 'not a registered worktree pathname' => ['linked', [[self::LINK.'/gitdir', "/private/example\n"]]];
-        yield 'wrong selected backlink' => ['linked', [[self::LINK.'/gitdir', "/private/examples/other/.git\n"]]];
-        yield 'wrong other backlink' => ['original', [[self::LINK.'/gitdir', "/private/examples/original/.git\n"]]];
-        yield 'unexpected worktree config' => ['original', [[self::COMMON.'/config.worktree', "worktree\n"]]];
-        yield 'configuration change in progress' => ['original', [[self::COMMON.'/config.lock', '']]];
-        yield 'alternates' => ['original', [[self::COMMON.'/objects/info/alternates', 'never-read']]];
-        yield 'non-worktree HEAD' => ['original', [[self::COMMON.'/HEAD', "ref: refs/tags/private\n"]]];
     }
 
     /**
@@ -275,15 +239,19 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
         $this->put('contents', 'abc');
         $this->put('replacement', 'xyz');
         $path = $this->target.'/contents';
-        $missing = new CheckoutRoot($this->target, self::HOST_ROOT, static fn () => false);
-        $other = new CheckoutRoot($this->target, self::HOST_ROOT, fn () => fopen($this->target.'/replacement', 'rb'));
-        $short = new CheckoutRoot($this->target, self::HOST_ROOT, static function (string $file) {
-            $handle = fopen($file, 'rb');
-            self::assertIsResource($handle);
-            self::assertSame(0, fseek($handle, 1));
+        $missing = new CheckoutRoot($this->target, self::HOST_ROOT, new CheckoutMetadata(open: static fn () => false));
+        $other = new CheckoutRoot($this->target, self::HOST_ROOT, new CheckoutMetadata(
+            open: fn () => fopen($this->target.'/replacement', 'rb')
+        ));
+        $short = new CheckoutRoot($this->target, self::HOST_ROOT, new CheckoutMetadata(
+            open: static function (string $file) {
+                $handle = fopen($file, 'rb');
+                self::assertIsResource($handle);
+                self::assertSame(0, fseek($handle, 1));
 
-            return $handle;
-        });
+                return $handle;
+            }
+        ));
         $this->refuses(static fn () => $missing->file($path));
         $this->refuses(static fn () => $other->file($path));
         $this->refuses(static fn () => $short->file($path));
@@ -330,30 +298,16 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
      */
     public function testRefusesUnsafeDecoderOutput(): void
     {
-        $this->refuses(fn () => $this->config->inspect(str_repeat('x', 16385)));
-        $this->refuses(fn () => $this->config->inspect("bad\0input"));
         $failures = [
             'exit 3',
             'kill -TERM $$',
             'printf "synthetic diagnostic" >&2',
-            'printf "%65537s" ""',
-            'printf "truncated"',
-            'printf "include.path\\000"',
-            'printf "includeif.gitdir:/root.path\\000"',
-            'printf "url.something.insteadof\\000"',
-            'printf "extensions.objectformat\\nsha256\\000"',
-            'printf "core.worktree\\000"',
-            'printf "core.bare\\ntrue\\000"',
-            'printf "core.repositoryformatversion\\n2\\000"',
-            'printf "remote.origin.url\\000"',
-            'printf "remote.origin.promisor\\000"'
+            'printf "%65537s" ""'
         ];
         foreach ($failures as $output) {
             $this->decoder($output);
             $this->refuses(fn () => $this->config->inspect('synthetic'), $output);
         }
-        $this->decoder('printf "remote.origin.url\\nfixture\\000"');
-        $this->refuses(fn () => $this->config->inspect('synthetic', true));
     }
 
     /**

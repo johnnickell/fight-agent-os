@@ -9,7 +9,7 @@ use App\Domain\Workspace\Project\ProjectInputRejected;
 /**
  * Class CheckoutContinuity
  *
- * Captures directory drift guard facts at exact locators within a verified mount activation
+ * Holds canonical Host location claims separately from the verified mount's directory observations
  *
  * Equal observations are not proof of durable object identity: filesystem IDs can be reused.
  */
