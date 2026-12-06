@@ -666,7 +666,7 @@
 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | done | — |
 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | done | — |
 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | ready-for-agent | — |
-| [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | ready-for-agent | — |
+| [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | done | — |
 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | ready-for-agent | — |
 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | ready-for-agent | — |
 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
