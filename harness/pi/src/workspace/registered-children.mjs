@@ -107,13 +107,13 @@ export class RegisteredChildren {
         // Keep a pinned lost source visibly disconnected, but never use invalidated custody for logs.
         const lost = this.sources.get(this.pin);
         if (lost && !next.has(this.pin)) next.set(this.pin, { ...lost, verified: false, state: 'disconnected' });
-        const preferred = this.preference?.key;
-        const priority = key => key === preferred || key === this.pin || key === this.selected ? 1 : 0;
+        const preferred = this.restorablePreference(next);
+        const priority = key => key === preferred?.key || key === this.pin || key === this.selected ? 1 : 0;
         const sorted = [...next.entries()].sort(([a, x], [b, y]) => priority(b) - priority(a) || y.started - x.started || a.localeCompare(b));
         this.sources = new Map(sorted.slice(0, limits.children)); this.recompute();
         this.notice = `${refused ? `${refused} stale/replaced/mismatched custody candidate(s) refused. ` : ''}${next.size > limits.children ? 'Capacity: newest eight plus retained selection/pin only. ' : ''}${next.size ? 'Trusted-local child association verified; pane is human-only' : 'No eligible monitor association; unregistered/unsupported children unavailable, never guessed'}`;
         if (this.removed) this.notice += ` · Observed lost/evicted attempts: ${this.removed}; window is not complete history`;
-        this.restorePreference(); this.savePreference(); this.changed();
+        this.restorePreference(preferred); this.savePreference(); this.changed();
       } catch { if (epoch === this.epoch && !this.closed) { for (const item of this.sources.values()) item.verified = false; this.recompute(); this.notice = 'Registration discovery unavailable/capacity exceeded; no unverified source admitted'; this.changed(); } }
     })().finally(() => {
       // A late old-session completion must not release the current refresh's lock.
@@ -192,11 +192,14 @@ export class RegisteredChildren {
       if (typeof key === 'string' && /^[a-f0-9-]{36}:[a-f0-9-]{36}$/.test(key)) this.preference = { key, pinned };
     } catch {}
   }
-  restorePreference() {
-    const choice = this.preference; if (!choice) return;
-    const item = this.sources.get(choice.key);
-    // Absence is not proof of removal. An editable hint stays pending without admitting a child.
-    if (choice.pinned ? !item?.verified : !(this.active(item) || this.completed(item))) return;
+  restorablePreference(sources) {
+    const choice = this.preference; if (!choice) return null;
+    const item = sources.get(choice.key);
+    // An editable hint can stay pending without admitting a child or reserving a pane slot.
+    return (choice.pinned ? item?.verified : this.active(item) || this.completed(item)) ? choice : null;
+  }
+  restorePreference(choice) {
+    if (!choice || !this.sources.has(choice.key)) return;
     if (this.selected !== choice.key) { this.paused = false; this.frozen = null; }
     this.selected = choice.key;
     this.pin = choice.pinned ? choice.key : null;
