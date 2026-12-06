@@ -51,6 +51,18 @@ for (const answerFirst of [false, true]) {
   });
 }
 
+test('a restored answer requires its exact ID and the active native checkpoint', t => {
+  const { manager, ref } = fixture(t);
+  const wait = journal(manager);
+  const ask = wait.open(question, [ref]);
+  wait.reply(ask.id, answer, terminal);
+  manager.appendCompaction('Summary excluded question contents', ref, 12);
+  assert.equal(wait.resolve(ref).reason, 'question-id-mismatch');
+  assert.equal(wait.resolve(ask.id).answer, answer);
+  manager.buildContextEntries = () => [];
+  assert.equal(wait.resolve(ask.id).reason, 'question-checkpoint-unconfirmed');
+});
+
 test('authority drift, foreign references and an abandoned branch cannot answer an old wait', t => {
   const { manager, ref } = fixture(t);
   let authority = owner;

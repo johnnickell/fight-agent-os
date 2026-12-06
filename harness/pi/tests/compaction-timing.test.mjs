@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluateTiming, resolveTimingProfile, snoozeRecommendation, timingNotice } from '../src/workflow/compaction-timing.mjs';
+import { decideEarlyRequest, evaluateTiming, resolveTimingProfile, snoozeRecommendation, timingNotice } from '../src/workflow/compaction-timing.mjs';
 
 const model = { provider: 'fixture', id: 'wide', contextWindow: 500_000, maxTokens: 128_000 };
 const settings = { enabled: true, reserveTokens: 260_000, keepRecentTokens: 20_000 };
@@ -49,6 +49,19 @@ test('provenance, current projection and profile are required before classifying
   assert.equal(differentRetention.request, profile.request);
   assert.equal(evaluateTiming(differentRetention, sample(249_000), leaf).tier, 'unavailable');
   assert.equal(evaluateTiming(profile, sample(249_000, { kind: 'estimated' }), leaf).kind, 'estimated');
+});
+
+test('only a current explicit request can start at final idle', () => {
+  const request = { authority: 'current-role', profile: profile.id, checkpoint: 'original' };
+  const idle = { authority: request.authority, profile: profile.id, checkpoint: request.checkpoint,
+    earlyRequest: true, idle: true, pending: false, aborted: false, nativeAttempted: false };
+  assert.equal(decideEarlyRequest(request, idle), 'start');
+  for (const context of [{ aborted: true }, { idle: false }, { pending: true }, { earlyRequest: false },
+    { authority: 'changed' }, { profile: 'changed' }, { authority: undefined }]) {
+    assert.equal(decideEarlyRequest(request, { ...idle, ...context }), 'cancel');
+  }
+  assert.equal(decideEarlyRequest(request, { ...idle, checkpoint: 'new' }), 'superseded');
+  assert.equal(decideEarlyRequest(request, { ...idle, nativeAttempted: true }), 'native-attempted');
 });
 
 test('a reasoned recommendation snooze expires at its bound without suppressing accounting or early request', () => {

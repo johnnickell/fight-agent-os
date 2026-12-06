@@ -55,6 +55,15 @@ export function evaluateTiming(profile, usage, leaf, snooze) {
     recommend: tier === 'recommendation' && !deferred };
 }
 
+/** Reconcile the explicit request at Pi's final idle point, not at agent_end */
+export function decideEarlyRequest(request, current) {
+  if (current.aborted || !current.authority || current.authority !== request.authority
+    || current.profile !== request.profile || !current.idle || current.pending) return 'cancel';
+  if (current.checkpoint !== request.checkpoint) return 'superseded';
+  if (current.nativeAttempted) return 'native-attempted';
+  return current.earlyRequest ? 'start' : 'cancel';
+}
+
 /** Bound a recommendation deferral; the caller supplies the current actor from its live authority */
 export function snoozeRecommendation(profile, usage, leaf, until, actor, reason) {
   if (evaluateTiming(profile, usage, leaf).tier !== 'recommendation' || !positive(until)

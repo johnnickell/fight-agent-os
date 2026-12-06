@@ -78,6 +78,17 @@ export function checkpointQuestions(manager, appendEntry, liveAuthority, authent
   }
   return {
     read: () => access(),
+    resolve(question) {
+      const current = access();
+      if (current.state === 'held') return current;
+      if (!question || current.id !== question) return held('question-id-mismatch');
+      const checkpoint = manager.getBranch().findLast(entry => entry.type === 'compaction');
+      if (checkpoint && (manager.buildContextEntries()[0]?.id !== checkpoint.id
+        || (checkpoint.firstKeptEntryId !== checkpoint.id && !manager.getBranch().some(entry => entry.id === checkpoint.firstKeptEntryId)))) {
+        return held('question-checkpoint-unconfirmed');
+      }
+      return { ...current, checkpoint: checkpoint?.id };
+    },
     open: (text, refs) => access((current, validRefs) => current.state !== 'open' && boundedText(text) && validRefs(refs)
       ? { state: 'open', text, refs: [...refs] } : undefined),
     reply: (question, answer, provenance) => {

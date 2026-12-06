@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Type } from 'typebox';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -7,13 +8,13 @@ import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSd
 import { installStatusFooter } from './status-footer.ts';
 import { installResumeRepair } from './workflow/resume-repair.ts';
 import { installCompactionStatus } from './workflow/compaction-status.ts';
+import { installCompactionQuestions } from './workflow/compaction-questions.ts';
 
 const rule = readFileSync(new URL('../WORKFLOW_RULE.md', import.meta.url), 'utf8');
 
 /** Preserve session-local workflow authority independently of providers and file tools */
 export default function installWorkflow(pi: ExtensionAPI) {
   installStatusFooter(pi);
-  installCompactionStatus(pi);
   const childFactory = inChildSessionContext();
   let workflow = new WorkflowAccess('review');
   let sessionId = '', failure: string | undefined;
@@ -101,5 +102,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (failure || (binding && !binding.live)) return;
     return workflow.checkout ?? ctx.cwd;
   }, ctx => ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager));
+  const currentAuthority = (ctx: ExtensionContext) => {
+    const value = status(ctx);
+    if (value.state !== 'active' || (value.stage && !value.stage.live) || sessionId !== ctx.sessionManager.getSessionId()) return;
+    return createHash('sha256').update(rule).update(JSON.stringify(value)).digest('hex');
+  };
+  installCompactionStatus(pi, currentAuthority, () => workflow.role);
+  installCompactionQuestions(pi, currentAuthority, ctx =>
+    ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager));
   pi.on('session_shutdown', (_event, ctx) => { closeWorkflow(ctx.sessionManager); });
 }

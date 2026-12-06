@@ -47,13 +47,31 @@ edit those settings. If the native threshold differs, the final-tier notice repo
 threshold. The native check can run after a tool batch and does not promise to preserve unstarted calls. Do
 not replay effects of uncertain outcome. No extra profile or separate automatic compaction trigger is used.
 
-The unregistered question code verifies an append to the existing native session before returning a question
-ID or reply receipt. It reads the full active lineage, not the summary, and holds on missing storage, forked or
-rewound history, or changed authority. It requires an existing owner-only regular file and considers at most
-16 MiB of native history. A trusted host must authenticate and bind replies. No tool or command exposes
-this code to production sessions. Before acting on a restored answer, verify the checkpoint, current authority,
-and pending effects. Runtime snooze, agent-requested early compaction and the trusted reply path are not yet
-wired into the harness. See [TASK-00168](../../planning/tasks/00168-TASK.md) for the current acceptance boundary.
+An operator can set `FIGHT_COMPACTION_TARGETS` to a JSON object of absolute token counts, for example
+`{"notice":180000,"recommendation":210000,"request":240000}`. Omitted counts use the scaled defaults;
+unsafe, invalid or unordered counts suspend Fight's timing advice without changing Pi's automatic trigger.
+`fight_compaction_timing` inspects the current estimate, records a reasoned snooze up to the final tier, or
+requests early compaction from notice or recommendation. Pi defers that explicit request until final settlement;
+a cancelled run, current authority/profile mismatch, unavailable pressure or intervening native attempt prevents
+it. An interrupted request is not retried on reload. Inspect the actual checkpoint and original operation before
+clearing it or requesting another. A native summary failure does not prove a pause.
+
+In native Pi's TUI, `fight_compaction_question` saves one exact open question and up to eight native history
+references. At idle, **Ctrl+Alt+Y** opens the saved question by ID for the terminal operator to answer. Ordinary
+chat and SDK input do not count. Saving the reply does not restart work. The Agent can inspect the waiting ID,
+then resolve that exact ID before using the answer. Resolution checks the original active lineage, current Fight
+workflow identity and any active native compaction entry. It does not validate current governing instructions,
+approvals, external effects or billing. Check those through their owners before dependent work. A saved answer is
+input, not permission.
+
+Questions require a single-writer, owner-only regular Pi session file, at most 16 MiB; for a new disposable
+session on Unix, launch with `umask 077`. Fight does not change existing modes. Missing, non-private, forked or
+rewound history holds question operations. SDK and RPC sessions have no native operator reply shortcut, and
+parent/child sessions never share question contents or answer authority. Keep sensitive material out of question
+tool inputs: an Agent's tool arguments and explicitly resolved results are ordinary private model conversation.
+The main session log does not include summaries or answers in `fight:compaction` observations. Those local facts
+are advisory; they do not drive recovery or add a second event store. See
+[TASK-00168](../../planning/tasks/00168-TASK.md) for qualification and open limits.
 
 ## Selective source repair
 
