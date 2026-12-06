@@ -1,12 +1,12 @@
-import { CsrfProofService } from '@fight/react/account';
-import { ResetRequestService } from '@fight/react/account';
-import { PublicSchemaService } from '@fight/react/account';
+import { CsrfProofService } from '@fight-systems/react-foundation/account';
+import { ResetRequestService } from '@fight-systems/react-foundation/account';
+import { PublicSchemaService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 import { jsonResponse } from './activationFixtures';
 import { loginSchemaSource } from './loginFixtures';
 
-import type { ApiTransport } from '@fight/react/account';
+import type { ApiTransport } from '@fight-systems/react-foundation/account';
 
 export const resetSchemaSource = {
   ...loginSchemaSource,

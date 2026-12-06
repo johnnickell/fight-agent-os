@@ -3,7 +3,7 @@ import {
   MemoryAccessToken,
   SessionContinuity,
   SessionCoordinator
-} from '@fight/react/account';
+} from '@fight-systems/react-foundation/account';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 

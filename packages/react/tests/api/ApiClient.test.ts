@@ -1,5 +1,5 @@
-import { apiFailure } from '@fight/react/account';
-import { decodeCsrfProof } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import { decodeCsrfProof } from '@fight-systems/react-foundation/account';
 import {
   configuration,
   correlationId,

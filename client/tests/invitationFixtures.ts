@@ -1,5 +1,5 @@
-import { AuthorityCache } from '@fight/react/account';
-import { InvitationService } from '@fight/react/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { InvitationService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 export function invitationTarget(overrides: Record<string, unknown> = {}) {

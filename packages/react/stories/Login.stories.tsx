@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { LoginPage } from '@fight/react/account';
+import { LoginPage } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { loginDependencies, loginRejected, loginSuccess } from '@fixtures/loginFixtures';
 import { expect, userEvent, waitFor, within } from 'storybook/test';

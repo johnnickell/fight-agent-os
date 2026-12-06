@@ -1,5 +1,5 @@
-import { AuthorityCache } from '@fight/react/account';
-import { OwnedSessionsService } from '@fight/react/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { OwnedSessionsService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 import { principal } from './authorityFixtures';

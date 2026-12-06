@@ -8,12 +8,12 @@ import { deferred } from '../apiFixtures';
 import { loginSuccess } from '../loginFixtures';
 import { directoryPage, directoryResponse } from '../userDirectoryFixtures';
 
-import type * as accountApi from '@fight/react/account';
+import type * as accountApi from '@fight-systems/react-foundation/account';
 import type { ComponentProps } from 'react';
 
 type RolePageProps = ComponentProps<typeof accountApi.RolesPage>;
 const observeRoles = vi.fn<(props: RolePageProps) => void>();
-vi.mock('@fight/react/account', async (importOriginal) => {
+vi.mock('@fight-systems/react-foundation/account', async (importOriginal) => {
   const shared = await importOriginal<typeof accountApi>();
   return {
     ...shared,

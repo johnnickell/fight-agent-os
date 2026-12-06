@@ -7,7 +7,7 @@ import {
   ResetRequestJourney,
   ResetRequestService,
   SessionService
-} from '@fight/react/account';
+} from '@fight-systems/react-foundation/account';
 import { act, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 

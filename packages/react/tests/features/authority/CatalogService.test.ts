@@ -1,4 +1,4 @@
-import { CatalogService } from '@fight/react/account';
+import { CatalogService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 import { describe, expect, it, vi } from 'vitest';
 

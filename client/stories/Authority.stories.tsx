@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 
-import { AuthorityCache } from '@fight/react/account';
-import { CurrentPrincipalService } from '@fight/react/account';
-import { Button } from '@fight/react/controls';
-import { ContentPanel } from '@fight/react/controls';
-import { PermissionButton } from '@fight/react/controls';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { CurrentPrincipalService } from '@fight-systems/react-foundation/account';
+import { Button } from '@fight-systems/react-foundation/controls';
+import { ContentPanel } from '@fight-systems/react-foundation/controls';
+import { PermissionButton } from '@fight-systems/react-foundation/controls';
 import { ApiClient } from '@fixtures/transport';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { GuardedRoute } from '@/routes/GuardedRoute';
 
 import type { RegisteredRoute } from '@/routes/GuardedRoute';
-import type { PrincipalLoadResult } from '@fight/react/account';
+import type { PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 const route: RegisteredRoute = {

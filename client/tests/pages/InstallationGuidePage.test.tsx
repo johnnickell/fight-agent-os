@@ -1,4 +1,4 @@
-import { apiFailure, AuthorityCache } from '@fight/react/account';
+import { apiFailure, AuthorityCache } from '@fight-systems/react-foundation/account';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,7 @@ import { deferred } from '../apiFixtures';
 import { principal } from '../authorityFixtures';
 
 import type { CapabilityReport, InstallationReader } from '@/features/installation/capabilities';
-import type { ApiResult } from '@fight/react/account';
+import type { ApiResult } from '@fight-systems/react-foundation/account';
 
 const caches: AuthorityCache[] = [];
 afterEach(() => {

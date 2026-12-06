@@ -1,13 +1,13 @@
-import { CsrfProofService } from '@fight/react/account';
-import { LoginService } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { PublicSchemaService } from '@fight/react/account';
-import { SessionService } from '@fight/react/account';
+import { CsrfProofService } from '@fight-systems/react-foundation/account';
+import { LoginService } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { PublicSchemaService } from '@fight-systems/react-foundation/account';
+import { SessionService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 import { jsonResponse } from './activationFixtures';
 
-import type { ApiTransport } from '@fight/react/account';
+import type { ApiTransport } from '@fight-systems/react-foundation/account';
 
 const rule = (type: string, args: string[], message: string) => ({
   type,

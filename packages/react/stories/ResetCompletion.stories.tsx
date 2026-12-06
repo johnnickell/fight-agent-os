@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { ResetCompletionPage } from '@fight/react/account';
+import { ResetCompletionPage } from '@fight-systems/react-foundation/account';
 import { jsonResponse, passwordGuidance } from '@fixtures/activationFixtures';
 import { resetCompletionDependencies } from '@fixtures/resetCompletionFixtures';
 import { expect, userEvent, waitFor, within } from 'storybook/test';

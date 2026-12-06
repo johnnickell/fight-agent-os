@@ -1,4 +1,4 @@
-import { SystemErrorBoundary } from '@fight/react/controls';
+import { SystemErrorBoundary } from '@fight-systems/react-foundation/controls';
 import { render, screen } from '@testing-library/react';
 import { expect, it } from 'vitest';
 

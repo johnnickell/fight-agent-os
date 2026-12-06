@@ -1,4 +1,4 @@
-import { decodePublicSchema, validatePublicSchema } from '@fight/react/account';
+import { decodePublicSchema, validatePublicSchema } from '@fight-systems/react-foundation/account';
 import { fixture } from '@fixtures/features/validation/fixtures';
 import { describe, expect, it } from 'vitest';
 

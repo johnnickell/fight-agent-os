@@ -1,5 +1,5 @@
-import { observeAuthorityResume } from '@fight/react/account';
-import { PermissionButton } from '@fight/react/controls';
+import { observeAuthorityResume } from '@fight-systems/react-foundation/account';
+import { PermissionButton } from '@fight-systems/react-foundation/controls';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,7 +11,7 @@ import { deferred } from '../apiFixtures';
 import { applicationSession } from '../applicationFixtures';
 import { principal } from '../authorityFixtures';
 
-import type { PrincipalLoadResult } from '@fight/react/account';
+import type { PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 const owners: ReturnType<typeof applicationSession>[] = [];
 afterEach(() => {

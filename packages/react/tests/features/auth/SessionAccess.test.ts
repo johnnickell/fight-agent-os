@@ -1,4 +1,4 @@
-import { decodeSessionAccess } from '@fight/react/account';
+import { decodeSessionAccess } from '@fight-systems/react-foundation/account';
 import { describe, expect, it } from 'vitest';
 
 const valid = { access_token: 'header.payload.signature', issued_at: 1000, expires_at: 1900 };

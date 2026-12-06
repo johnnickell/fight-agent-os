@@ -27,7 +27,7 @@
     "storybook-capture": "node scripts/capture-catalog.mjs"
   },
   "dependencies": {
-    "@fight/react": "file:../packages/react",
+    "@fight-systems/react-foundation": "file:../packages/react",
     "bootstrap": "5.3.8",
     "formik": "2.4.9",
     "react": "19.3.0",

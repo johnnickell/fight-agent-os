@@ -3,13 +3,13 @@ import {
   observeAuthorityResume,
   useAuthority,
   useAuthorityPresentation
-} from '@fight/react/account';
+} from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PrincipalLoader, PrincipalLoadResult } from '@fight/react/account';
+import type { PrincipalLoader, PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 const caches: AuthorityCache[] = [];
 function cacheWith(loader: PrincipalLoader, now?: () => number) {

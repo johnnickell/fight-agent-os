@@ -2,14 +2,14 @@ import {
   authorityCatalogTablePolicy,
   permissionTablePolicy,
   usersTablePolicy
-} from '@fight/react/account';
-import { readTableQuery, writeTableQuery } from '@fight/react/controls';
+} from '@fight-systems/react-foundation/account';
+import { readTableQuery, writeTableQuery } from '@fight-systems/react-foundation/controls';
 
 import { installationPermission } from '@/features/installation/capabilities';
 
 import type { RegisteredRoute } from '@/routes/GuardedRoute';
-import type { ResolveAccountLink } from '@fight/react/account';
-import type { PresentationIconName } from '@fight/react/controls';
+import type { ResolveAccountLink } from '@fight-systems/react-foundation/account';
+import type { PresentationIconName } from '@fight-systems/react-foundation/controls';
 
 export type ApplicationRoute = RegisteredRoute &
   Readonly<{

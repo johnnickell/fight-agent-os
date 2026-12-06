@@ -1,4 +1,4 @@
-import { Button } from '@fight/react/controls';
+import { Button } from '@fight-systems/react-foundation/controls';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';

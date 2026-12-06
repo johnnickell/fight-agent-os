@@ -71,21 +71,19 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 Prioritize the [Board’s ordered reliability fixes](tasks/BOARD.md#ready-frontier). Begin with the remaining session consistency and browser deadline work. Follow with build evidence reuse and Project page query cost. Measure fresh local full builds against the ten-minute goal and assess the [hosted verification pilot](tasks/00620-TASK.md) separately.
 
-Agent OS and the [Symfony starter](tasks/00598-TASK.md) qualified the same packed frontend for sign-in, authorized administration and a host-owned page. [First publication](tasks/00599-TASK.md) still requires the owner's registry, namespace, visibility and publisher decision. Select subsequent framework adoptions according to consumer need.
+Agent OS and the [Symfony starter](tasks/00598-TASK.md) qualified the same packed frontend for sign-in,
+authorized administration and a host-owned page. Select subsequent framework adoptions according to consumer need.
 
 The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
 ## Current planning handoff
 
-**Shared frontend and earlier skeleton release:** [EPIC-00027](epics/00027-EPIC.md) records John's 2026-11-17
-React/TypeScript/Bootstrap direction, white-label library, stateful nested table controls and URL/history
-contract. EPIC/TICKET/TASK planning is complete for this first-release/adoption scope. Existing correction
-and human-administration TASKs are reprioritized, with TASK-00596–00603 supplying package/branding, table,
-Symfony integration, publication and four independent skeleton adoptions. The Board owns executable order.
-Later receiving skeletons still need their own Access Control qualification; TASK-00599 retains registry,
-namespace, visibility and publisher selection. Later Agent provisioning with one-time HMAC display awaits separate supplier
-qualification/decomposition and does not block the first package. EPIC-00018's comprehensive reference handoff
-remains separate; a qualified human-account release may reach the initial applications earlier.
+**Shared frontend and skeleton adoption:** [EPIC-00027](epics/00027-EPIC.md) covers the shared
+React/TypeScript/Bootstrap library, branding, and table/URL behavior. The first human-account package is
+available on public npm as [`@fight-systems/react-foundation@0.1.0`](https://www.npmjs.com/package/@fight-systems/react-foundation/v/0.1.0)
+and is qualified in Agent OS. Each receiving skeleton still needs its own Access Control qualification;
+the earlier Symfony check covered a packed candidate, not the published release. The Board owns executable
+order. Later Agent provisioning and EPIC-00018's comprehensive reference handoff remain separate.
 
 **TASK-00570 area-F acceptance checkpoint:** [The accepted TASK](tasks/00570-TASK.md#accepted-implementation-checkpoint--2026-11-06)
 records independent Review version 3 ACCEPT and documentation QA version 2 PASS on

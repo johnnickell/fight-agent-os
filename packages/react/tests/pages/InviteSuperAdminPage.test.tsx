@@ -1,13 +1,13 @@
-import { AuthorityCache } from '@fight/react/account';
-import { InviteSuperAdminPage } from '@fight/react/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { InviteSuperAdminPage } from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { authenticatedCache, principal } from '@fixtures/authorityFixtures';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PrincipalLoadResult } from '@fight/react/account';
-import type { InvitationIssuanceOutcome } from '@fight/react/account';
+import type { PrincipalLoadResult } from '@fight-systems/react-foundation/account';
+import type { InvitationIssuanceOutcome } from '@fight-systems/react-foundation/account';
 
 const caches: AuthorityCache[] = [];
 afterEach(() => caches.splice(0).forEach((cache) => cache.dispose()));

@@ -1,5 +1,5 @@
-import { apiFailure } from '@fight/react/account';
-import { AuthorityCache, OwnedSessionsPage } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import { AuthorityCache, OwnedSessionsPage } from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import {

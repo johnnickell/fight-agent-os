@@ -1,7 +1,7 @@
-import { apiFailure } from '@fight/react/account';
-import { AuthorityCache } from '@fight/react/account';
-import { OwnedSessionsService } from '@fight/react/account';
-import { OwnedSessionsPage } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { OwnedSessionsService } from '@fight-systems/react-foundation/account';
+import { OwnedSessionsPage } from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { sessionPage, sessionsResponse, sessionWire } from '@fixtures/sessionFixtures';
@@ -10,7 +10,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApiResult } from '@fight/react/account';
+import type { ApiResult } from '@fight-systems/react-foundation/account';
 
 const caches: AuthorityCache[] = [];
 afterEach(() => {

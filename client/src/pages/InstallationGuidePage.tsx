@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import FormSelect from 'react-bootstrap/FormSelect';
 
-import { evaluateAccess, useAuthority } from '@fight/react/account';
-import { Button, PageHeading } from '@fight/react/controls';
+import { evaluateAccess, useAuthority } from '@fight-systems/react-foundation/account';
+import { Button, PageHeading } from '@fight-systems/react-foundation/controls';
 
 import {
   capabilityCount,
@@ -14,7 +14,7 @@ import { guideRevision, guideSourceUrl, guideTasks, profiles } from '@/features/
 
 import type { CapabilityReport, InstallationReader } from '@/features/installation/capabilities';
 import type { Platform } from '@/features/installation/guide';
-import type { AuthorityCache, AuthorityScope } from '@fight/react/account';
+import type { AuthorityCache, AuthorityScope } from '@fight-systems/react-foundation/account';
 
 const requirements = [{ kind: 'permissions', all: [installationPermission] }] as const;
 type ReadingState = {

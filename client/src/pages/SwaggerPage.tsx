@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useAuthority } from '@fight/react/account';
-import { ContentState } from '@fight/react/controls';
+import { useAuthority } from '@fight-systems/react-foundation/account';
+import { ContentState } from '@fight-systems/react-foundation/controls';
 
 import { mountSwagger } from '@/features/swagger/mountSwagger';
 
 import type { SwaggerService } from '@/features/swagger/SwaggerService';
-import type { AuthorityCache } from '@fight/react/account';
+import type { AuthorityCache } from '@fight-systems/react-foundation/account';
 
 export default function SwaggerPage({
   service,

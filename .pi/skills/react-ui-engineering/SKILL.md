@@ -11,7 +11,7 @@ Start with the user's action and the component or host that owns its state. Foll
 
 Read the real call sites before changing a shared component. A boolean such as `disabled` describes a genuine state. If each new host introduces a product-specific switch, compare two callers: can they supply their different content or actions as children while the shared component owns the common interaction? Keep a single state owner and preserve the accessible behavior in each variant. A single caller can keep a local component until another consumer needs the same behavior.
 
-For a branded account screen, `@fight/react/account` owns session and principal behavior. The host mounts `useAccountSession` once, passes its services to `LoginPage`, and supplies branding, routing, navigation and the decision about which screen to show. The server authorizes each protected operation. Compose the public account and controls exports when adding another brand.
+For a branded account screen, the shared React package's `account` entry point owns session and principal behavior. The host mounts `useAccountSession` once, passes its services to `LoginPage`, and supplies branding, routing, navigation and the decision about which screen to show. The server authorizes each protected operation. Compose the public account and controls exports when adding another brand.
 
 ## Fetching and bundle cost
 

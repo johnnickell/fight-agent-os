@@ -1,8 +1,8 @@
-import { evaluateAccess } from '@fight/react/account';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
 import { principal } from '@fixtures/authorityFixtures';
 import { describe, expect, it } from 'vitest';
 
-import type { AuthorityState } from '@fight/react/account';
+import type { AuthorityState } from '@fight-systems/react-foundation/account';
 
 const authenticated: AuthorityState = { status: 'authenticated', principal };
 const protectedAccess = [{ kind: 'permissions', all: ['VIEW_REPORTS'] }];

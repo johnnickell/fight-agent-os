@@ -22,16 +22,18 @@ for application UI. Record that this supersedes a Twig-only frontend assumption 
 or server-side Twig shell rendering. creatively-social and nickell-home retain their unselected backend
 choices until their owners choose a ready starter; do not silently assign them a framework.
 
-Publish an independently versioned npm package after the two real consumers qualify. Document public exports,
-branding/composition, typed list/URL state and backend/API/session/permission contracts, tested versions and
-known limits. Include the scoped human-account capability matrix and required safe setup/migration/mail
+Publish an independently versioned npm package with Agent OS as the only required validation host for the
+exact candidate and the retrieved version. TASK-00598's Symfony qualification applies to its earlier packed
+candidate. The operator will plan the published-version install separately in `project-symfony`; it does
+not gate this release. Document public exports, branding/composition, typed list/URL state and
+backend/API/session/permission contracts, tested versions and known limits. Include the scoped human-account capability matrix and required safe setup/migration/mail
 instructions. Reuse applicable actual evidence; no second complete certification campaign or public private-spec
 dump. A release is not proof of all Access Control capabilities or production readiness.
 
-Working name `@fight/react` needs verified namespace/name availability, registry visibility, publisher access
-and version policy before publishing. Keep that external effect in TASK-00599; it does not block local package
-work or the packed-candidate Symfony integration. Prepare the exact reviewable artifact first, and obtain
-publication authority only for that candidate/destination when needed. Do not create accounts, spend money,
+The first release is [`@fight-systems/react-foundation@0.1.0`](https://www.npmjs.com/package/@fight-systems/react-foundation/v/0.1.0)
+on public npm. TASK-00599 records the verified identity, publisher and exact-artifact approval. For subsequent
+releases, prepare the exact reviewable artifact first and verify the registry, publisher access and version
+policy before seeking approval for that candidate and destination. Do not create accounts, spend money,
 upload, contact maintainers or grant access from planning approval.
 
 Then adopt the same release independently in project-slim, project-laravel, project-yii and project-codeigniter.
@@ -76,7 +78,8 @@ Use actual packed/published dependencies rather than symlink-only success or imp
 ## Acceptance and evidence
 
 - TASK-00598 qualifies Agent OS and a real Symfony skeleton using the same identified packed candidate.
-- TASK-00599 publishes/retrieves the authorized version and verifies its content and usable integration guide.
+- TASK-00599 qualifies the exact candidate in Agent OS, publishes and retrieves the authorized version,
+  compares its contents, checks the published install in Agent OS and delivers a usable integration guide.
 - TASK-00600–00603 independently qualify their named skeleton with React/Bootstrap and no Tailwind.
 - Each target checks human account/admin journeys, branding, table/deep-link/history behavior and server denials
   with its owning checks. Reuse unchanged shared-library evidence; test real framework integration differences.
@@ -89,7 +92,7 @@ Use actual packed/published dependencies rather than symlink-only success or imp
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00598](../tasks/00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | done |
-| [TASK-00599](../tasks/00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | needs-info |
+| [TASK-00599](../tasks/00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | done |
 | [TASK-00600](../tasks/00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | ready-for-agent |
 | [TASK-00601](../tasks/00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | ready-for-agent |
 | [TASK-00602](../tasks/00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | ready-for-agent |

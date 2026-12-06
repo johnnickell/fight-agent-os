@@ -1,5 +1,5 @@
-import { ThemePreferenceStore } from '@fight/react/controls';
-import { ThemeSelector } from '@fight/react/controls';
+import { ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
+import { ThemeSelector } from '@fight-systems/react-foundation/controls';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it } from 'vitest';

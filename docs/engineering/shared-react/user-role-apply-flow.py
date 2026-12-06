@@ -21,7 +21,7 @@ with Diagram(
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "15", "pad": "0.35", "labelloc": "t", "splines": "polyline"},
     node_attr={"fontname": "DejaVu Sans", "shape": "box", "fixedsize": "false", "height": "0.55"},
 ):
-    with Cluster("Shared @fight/react"):
+    with Cluster("Shared React package"):
         draft = Node("UsersPage → ManageUserRoles\nRead fresh assignments and paged roles; stage only", nodeid="draft")
         writes = Node("UserAdministrationService.applyRoles\nResolve removal IDs; check access for each write", nodeid="writes")
         settle = Node("Stop or finish; count confirmed writes\nNever replay or infer membership", nodeid="settle")

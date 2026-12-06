@@ -1,4 +1,4 @@
-import { clearLoginLocation } from '@fight/react/account';
+import { clearLoginLocation } from '@fight-systems/react-foundation/account';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('login URL retirement', () => {

@@ -1,8 +1,12 @@
 import { useState } from 'react';
 
-import { apiFailure } from '@fight/react/account';
-import { CatalogService, CustomRoleService, OwnedSessionsService } from '@fight/react/account';
-import { UserDirectoryService } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import {
+  CatalogService,
+  CustomRoleService,
+  OwnedSessionsService
+} from '@fight-systems/react-foundation/account';
+import { UserDirectoryService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +20,7 @@ import { applicationSession } from '../applicationFixtures';
 import { principal } from '../authorityFixtures';
 import { directoryPage, directoryResponse, directoryUser } from '../userDirectoryFixtures';
 
-import type { PrincipalLoadResult } from '@fight/react/account';
+import type { PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 const owned: ReturnType<typeof applicationSession>[] = [];
 function session(...args: Parameters<typeof applicationSession>) {

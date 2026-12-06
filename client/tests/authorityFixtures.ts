@@ -1,7 +1,7 @@
-import { AuthorityCache } from '@fight/react/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
 
 import type { RegisteredRoute } from '@/routes/GuardedRoute';
-import type { CurrentPrincipal } from '@fight/react/account';
+import type { CurrentPrincipal } from '@fight-systems/react-foundation/account';
 
 export const principal: CurrentPrincipal = {
   userId: crypto.randomUUID(),

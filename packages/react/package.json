@@ -1,10 +1,21 @@
 {
-  "name": "@fight/react",
+  "name": "@fight-systems/react-foundation",
   "version": "0.1.0",
+  "description": "Shared React and Bootstrap controls, branding, and human-account screens for Fight applications",
   "type": "module",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/johnnickell/fight-agent-os.git",
+    "directory": "packages/react"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
   "files": [
-    "dist"
+    "dist",
+    "CHANGELOG.md"
   ],
   "exports": {
     "./account": {

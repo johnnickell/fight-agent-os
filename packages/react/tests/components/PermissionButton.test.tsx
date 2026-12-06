@@ -1,12 +1,12 @@
-import { AuthorityCache } from '@fight/react/account';
-import { PermissionButton } from '@fight/react/controls';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { PermissionButton } from '@fight-systems/react-foundation/controls';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AuthorityScope, PrincipalLoadResult } from '@fight/react/account';
+import type { AuthorityScope, PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 describe('permission-dependent actions', () => {
   it('hides or natively disables denied actions despite the SuperAdmin role', async () => {

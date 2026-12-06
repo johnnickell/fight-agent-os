@@ -1,4 +1,4 @@
-import { createAccountSession, useAccountSession } from '@fight/react/account';
+import { createAccountSession, useAccountSession } from '@fight-systems/react-foundation/account';
 
 import { installationReader } from '@/features/installation/capabilities';
 import { SwaggerService } from '@/features/swagger/SwaggerService';

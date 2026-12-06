@@ -5,14 +5,14 @@ import {
   createAccountSession,
   MemoryAccessToken,
   useAccountSession
-} from '@fight/react/account';
+} from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { ApiClient } from '@fixtures/transport';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { PermissionChange } from '@fight/react/account';
+import type { PermissionChange } from '@fight-systems/react-foundation/account';
 
 const runtime = {
   schemaVersion: 2,

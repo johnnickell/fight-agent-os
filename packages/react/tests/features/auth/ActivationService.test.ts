@@ -1,4 +1,4 @@
-import { MemoryAccessToken } from '@fight/react/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
 import {
   activationDependencies,
   jsonResponse,

@@ -4,8 +4,8 @@ import { principal } from '@fixtures/authorityFixtures';
 import { passwordChangeDependencies } from '@fixtures/passwordChangeFixtures';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ApiTransport } from '@fight/react/account';
-import type { PrincipalLoadResult } from '@fight/react/account';
+import type { ApiTransport } from '@fight-systems/react-foundation/account';
+import type { PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 const values = {
   currentPassword: ' old value ',
