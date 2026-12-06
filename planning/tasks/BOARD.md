@@ -42,6 +42,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 9 | [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | — (standalone chore) | ready-for-agent | — | — |
+| 13 | [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | — (standalone bug) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00168](00168-TASK.md) | Enforce staged compaction at safe session boundaries | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
