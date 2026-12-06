@@ -150,6 +150,7 @@ function FrameExample({
           apiBasePath: '/api/v1'
         })
       ),
+      readInstallation: () => Promise.resolve(apiFailure('unavailable')),
       swagger: new SwaggerService(
         new ApiClient({
           schemaVersion: 2,

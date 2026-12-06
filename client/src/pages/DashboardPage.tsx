@@ -52,6 +52,7 @@ export default function DashboardPage({ cache }: { cache: AuthorityCache }) {
   const allowed = applicationRoutes.filter(
     (route) => evaluateAccess(state, route.requirements) === 'allowed'
   );
+  const installation = allowed.filter((route) => route.destination === 'installation-guide');
   const security = allowed.filter(
     (route) => route.pathname === '/account' || route.pathname === '/account/sessions'
   );
@@ -103,6 +104,11 @@ export default function DashboardPage({ cache }: { cache: AuthorityCache }) {
           </ContentPanel>
         )}
       </div>
+      {installation.length > 0 && (
+        <ContentPanel title="Operate this installation">
+          <DestinationLinks cache={cache} routes={installation} label="Dashboard installation" />
+        </ContentPanel>
+      )}
       <ContentPanel title="Not installed yet">
         <p>
           Planning, observability and agent sessions are not installed in this Dashboard. Charts,
