@@ -623,17 +623,13 @@ final class PlanningPortfolio
             fn (array $record, string $id): bool => str_starts_with($id, 'TASK-') && !$this->archived($record[0]),
             ARRAY_FILTER_USE_BOTH
         );
-        // Compare numeric strings without integer overflow or loss of precision.
-        $order = static function (array $data): string {
-            $value = $data['order'] ?? '';
+        uksort($tasks, static function (string $left, string $right) use ($tasks): int {
+            $a = ltrim($tasks[$left][1]['order'] ?? '', '0');
+            $b = ltrim($tasks[$right][1]['order'] ?? '', '0');
+            $byRankPresence = ($a === '') <=> ($b === '');
 
-            return $value === '' ? '999999' : ltrim($value, '0');
-        };
-        uksort($tasks, static function (string $left, string $right) use ($tasks, $order): int {
-            $a = $order($tasks[$left][1]);
-            $b = $order($tasks[$right][1]);
-
-            return (strlen($a) <=> strlen($b)) ?: strcmp($a, $b) ?: strcmp($left, $right);
+            // Compare ranked orders as strings to preserve precision at any length.
+            return $byRankPresence ?: (strlen($a) <=> strlen($b)) ?: strcmp($a, $b) ?: strcmp($left, $right);
         });
         $groups = array_fill_keys([
             'Active Work', 'Ready Frontier', 'Waiting', ...array_values(self::HOLDS),
