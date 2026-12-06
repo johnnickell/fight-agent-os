@@ -500,6 +500,5 @@ the same operation that completes their children.
 
 | TICKET ID | Title | Parent EPIC | Status |
 |---|---|---|---|
-| [TICKET-00159](tickets/00159-TICKET.md) | Ship the Fight design system pilot on Roles, Users, and Permissions | [EPIC-00030](epics/00030-EPIC.md) | ready-for-agent |
 | [TICKET-00160](tickets/00160-TICKET.md) | Improve login, password reset, and activation with the Fight design system | [EPIC-00030](epics/00030-EPIC.md) | ready-for-agent |
 <!-- /planning:frontier -->
