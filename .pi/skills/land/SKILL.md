@@ -1,6 +1,6 @@
 ---
 name: land
-description: Publish an accepted TASK, mark it done and open a ready PR, resume an ended handoff, and automatically finish eligible owned cleanup; cleanup-only never republishes.
+description: Publish planning decisions, cancellations, documentation or accepted implementation as a ready PR. Resume an ended handoff or finish eligible cleanup.
 ---
 
 # Land
@@ -12,7 +12,10 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
 1. **Choose the route.** Explicit `cleanup-only` enters
    [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. An ended PR
    enters [ended-handoff recovery](../../../docs/engineering/LANDING.md#resume-an-ended-delivery-handoff).
-   Check current independent Review and applicable QA
+   For interactive publication of planning or documentation, including cancellation, follow
+   [Publish planning and documentation](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
+   then continue at step 4 for applicable owned resources and step 5 for the handoff. A Build or Sync worker
+   stays bound to its assigned implementation. For implementation publication, check current independent Review and applicable QA
    PASS/criterion-specific N/A. A current FAIL/INCOMPLETE cannot be replaced by an older pass.
 2. **Bind the subject.** Verify target origin/live default/policy/base, exact checkout/ref/OIDs, canonical reports,
    independence and actual live PR. An advancing base follows the standards' behavior-preserving integration

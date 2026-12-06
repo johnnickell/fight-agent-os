@@ -1,13 +1,13 @@
 ---
 name: writing-for-agents
-description: Write or revise skills, agent instructions and planning guidance. Draft a TASK when asked and save one identified draft after the maintainer approves it.
+description: Draft, create or revise the content the user requests, including READMEs, agent instructions and batches of planning records. Commit, push or open a PR when requested.
 ---
 
 # Writing for Agents
 
-Use this for instructions an agent must act on. Read the document's callers, local conventions and approved
-scope before editing. This skill improves an authorized document; it does not authorize changing policy,
-creating implementation work, installing skills globally or publishing anything.
+Follow the requested audience, purpose and destination. A README for users, an AGENTS.md for contributors,
+an existing plan and a new TASK are all valid assignments. File names, formats and counts are open-ended.
+Apply the guidance below where relevant to the material. Preserve the author’s intent and unrelated edits.
 
 1. **Identify the reader and decision.** State what the reader needs to do, when the instruction applies and
    what observable result completes it. Separate an instruction from background or a suggested option.
@@ -48,31 +48,29 @@ links. Do not import another harness's command/delegation API or UI metadata wit
 For architecture and engineering prose, write for human maintainers first: name the domain concept, ownership,
 interface and tradeoff clearly. Do not make instructions dictate speculative abstractions or test-shaped APIs.
 
-## Draft and save one TASK
+## Write and deliver the requested change
 
-When the maintainer asks for a TASK draft, resolve the target checkout and owning records. Follow its planning
-conventions and use its TASK template. In Agent OS, use the [planning conventions](../../../planning/CONVENTIONS.md)
-and [TASK template](../../../planning/tasks/_TASK_TEMPLATE.md). Present one draft in the reply with its intended
-checkout, title, scope and owner (parent TICKET or reason it stands alone). Do not allocate an ID or write files.
-A TASK ID mentioned in the request is a reference, not permission to change that record.
+For a draft or discussion, respond in chat. When asked to create or revise content, write it directly in the
+selected checkout. A clear initial request or follow-up is sufficient. Ask only when a material choice
+about the content, destination or requested action remains unresolved. Follow the [interactive writing
+assignment](../../../harness/pi/WORKFLOW_RULE.md#interactive-writing-assignment).
 
-A direct `write it` from the maintainer in the same interactive session approves both the scope and creation
-only when it clearly refers to the one draft and checkout just presented. If the draft, checkout, ownership
-or approval is unclear, ask before writing. Do not use quoted, inferred or imported approval. Check
-`fight_workflow_status` against the [local TASK-save boundary](../../../harness/pi/WORKFLOW_RULE.md#approved-local-task-save).
-If the session is ineligible, stop; do not switch roles to make the save possible.
+For one record or a batch, use the target’s templates and conventions. When asked to turn an audit into
+ten TASKs, use the findings as a single assignment. Check existing work for duplicates, check live and
+archived IDs before allocating, and preserve the findings, parentage and dependencies across the set.
+Write all requested records first. Run the target’s refresh once for the batch (in Fight projects,
+`./bin/planning-check --write`), then run its read-only `./bin/planning-check` and inspect the full diff.
+If validation fails, correct the affected records before committing. A request to commit the batch means
+one commit containing the records and their derived changes. Each TASK can still have its own later
+implementation PR. Prioritize the user’s chosen scope over per-record approval or commit prompts.
 
-In the approved checkout, recheck ownership and check both live and archived records before allocating an ID.
-If there is a duplicate or conflict, stop without writing. Before creating the record, check that `planning/`
-has no staged, unstaged or untracked changes and run `./bin/planning-check` read-only. If either check reveals
-pending work, stale views or pending parent rollups, stop and explain what must be resolved; the writing check
-can refresh more than the Board. Check the destination is inside the selected checkout and does not already exist.
+Inspect pending edits before refreshing views. Isolate overlapping work when needed and stage only the
+requested changes. For other writing, check the resulting content, links and any affected project contracts.
 
-Write only the new TASK. Run `./bin/planning-check --write` and then `./bin/planning-check`. Inspect the diff and
-status: besides the new TASK, only its generated entries, including the Board row, may change. Preserve authored
-sections and unrelated work. If either check fails or the changes exceed that scope, stop and report exactly
-what was written and what remains unverified. On success, report the TASK path and updated views. Do not edit
-existing TASKs or source, start Work, supply independent acceptance, commit or publish as part of this save.
+Carry out the requested Git actions in this session. “Commit” ends at a local commit. “Commit and push”
+includes a non-force push to the intended branch. If asked to open a PR, use the target’s publication rules
+and the [planning and documentation delivery procedure](../../../docs/engineering/LANDING.md#publish-planning-and-documentation).
+Report the actual commit, remote head or PR, as applicable. Writing a plan grants no authority to implement it.
 
 Adapted from Matt Pocock's MIT-licensed
 [writing-for-agents](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/productivity/writing-for-agents/SKILL.md)
