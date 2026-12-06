@@ -670,4 +670,5 @@
 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | ready-for-agent | — |
 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | ready-for-agent | — |
 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
+| [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
 <!-- /planning:records -->
