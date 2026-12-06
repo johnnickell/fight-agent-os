@@ -87,14 +87,15 @@ make the new routes work. This local change performs no production cutover or hi
 
 ## Safe intent and presentation
 
-`IntendedRoute` retains at most one destination in memory for ten minutes and accepts inputs up to 2,048
-characters. Only protected routes that opt in are eligible. User detail uses the same route matcher as the
-application and still requires fresh `READ_USERS` after sign-in. Password, authentication, grant and invitation
-paths are ineligible. The intent rejects external, ambiguous or encoded paths. Route policy rejects or drops
-unapproved query options; fragments are always discarded. The guard evaluates the raw target **before**
-filtering the query or removing the fragment, so it cannot recapture a rejected target after cleanup. Fresh
-authority consumes it once, even on a directly restored protected destination. Denied or expired intent falls
-back to Dashboard or Forbidden. Terminal/logout clears it.
+`IntendedRoute` retains at most one destination in memory for ten minutes. Its 2,048-character limit applies
+to the target it receives. For table routes, the application first keeps only approved query options and
+supplies the resulting target without the fragment. For other routes, it supplies the raw target before
+address-bar cleanup; the intent filters the query and discards the fragment. The intent rejects external,
+ambiguous or encoded paths in both cases. Only protected routes that opt in are eligible. User detail uses
+the same route matcher as the application and still requires fresh `READ_USERS` after sign-in. Password,
+authentication, grant and invitation detail paths are ineligible. Fresh authority consumes the intent once,
+even on a directly restored protected destination. Denied or expired intent falls back to Dashboard or
+Forbidden. Terminal/logout clears it.
 Activation's existing fragment intake remains separately owned and precedes React.
 
 The frame recreates the accepted C/round-4 264px grouped rail and existing Ubuntu-heading/Open-Sans-body theme.

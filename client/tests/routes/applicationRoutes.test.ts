@@ -1,9 +1,29 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchApplicationRoute, resolveAccountLink } from '@/routes/applicationRoutes';
+import {
+  applicationRoutes,
+  matchApplicationRoute,
+  resolveAccountLink
+} from '@/routes/applicationRoutes';
+
+import type { ApplicationRoute } from '@/routes/applicationRoutes';
 
 const authenticated = { kind: 'authenticated' };
 const requires = (...all: string[]) => [authenticated, { kind: 'permissions', all }];
+
+describe('matchApplicationRoute', () => {
+  it('returns no route when two static routes match the same path', () => {
+    const route = matchApplicationRoute('/');
+    if (!route) throw new Error('Expected a Dashboard route before adding a duplicate');
+    const routes = applicationRoutes as ApplicationRoute[];
+    routes.push({ ...route });
+    try {
+      expect(matchApplicationRoute(route.pathname)).toBeUndefined();
+    } finally {
+      routes.pop();
+    }
+  });
+});
 
 describe('matchApplicationRoute user detail', () => {
   it('classifies a target under directory read access and preserves only table state', () => {
