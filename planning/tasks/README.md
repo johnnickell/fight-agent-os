@@ -663,4 +663,16 @@
 | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | done | — |
 | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
+| [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | ready-for-agent | — |
+| [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | ready-for-agent | — |
+| [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | ready-for-agent | — |
+| [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | ready-for-agent | — |
+| [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | ready-for-agent | — |
+| [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | ready-for-agent | — |
+| [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
+| [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
+| [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | ready-for-agent | — |
+| [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | ready-for-agent | — |
+| [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | ready-for-agent | — |
+| [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | ready-for-agent | — |
 <!-- /planning:records -->
