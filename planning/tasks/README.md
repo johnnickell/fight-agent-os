@@ -675,4 +675,13 @@
 | [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | ready-for-agent | — |
 | [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | ready-for-agent | — |
 | [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | ready-for-agent | — |
+| [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
+| [TASK-00674](00674-TASK.md) | Improve Users using the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
+| [TASK-00675](00675-TASK.md) | Improve the read-only Permissions catalog | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
+| [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | ready-for-agent | [TICKET-00161](../tickets/00161-TICKET.md) |
+| [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | ready-for-agent | [TICKET-00162](../tickets/00162-TICKET.md) |
+| [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent | [TICKET-00163](../tickets/00163-TICKET.md) |
 <!-- /planning:records -->
