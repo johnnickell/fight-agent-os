@@ -64,8 +64,11 @@ unsafe, invalid or unordered counts suspend Fight's timing advice without changi
 requests early compaction from notice or recommendation. Pi defers that explicit request until final settlement;
 a cancelled run, current authority/profile mismatch, unavailable pressure or intervening native attempt prevents
 it. Early requests require an original persisted Pi session or a live bound Build child; a fork alone does not
-qualify. An interrupted request stays visible across same-session tree navigation and exact-file reload. A request
-that never started may be cancelled. Once a request may have started, a different branch or an unrelated
+qualify. Fight checks the complete native history before restoring attempt state, recording timing changes or
+starting its early request. A missing, non-private or inconsistent history holds those actions and reports that
+storage is unverified. Accounting and Pi's native triggers are unchanged. A new session can wait for Pi's first
+conversation write. An interrupted request stays visible across same-session tree navigation and exact-file
+reload. Only a request known not to have started may be cancelled. A different branch or an unrelated
 checkpoint is not proof of its outcome. A known native failure, including failure before summary preparation,
 settles only the owned request. On success Fight checks for one new active native entry on the starting branch;
 matching summary text does not identify a checkpoint. Without a confirmed outcome, Fight holds another early
@@ -83,9 +86,12 @@ private history. Older question fingerprints without those governing checks cann
 This is not a check of every governing file, approval, external effect or billing outcome. Check those with their
 owners before dependent work. A saved answer is input, not permission.
 
-Questions require a single-writer, owner-only regular Pi session file, at most 16 MiB; for a new disposable
-session on Unix, launch with `umask 077`. Fight does not change existing modes. Missing, non-private, forked or
-rewound history holds question operations. SDK and RPC sessions have no native operator reply shortcut, and
+Timing writes and questions require a single-writer, owner-only regular Pi session file, at most 16 MiB. For a
+new disposable session on Unix, launch with `umask 077`. Fight checks the file against Pi's parsed entries and
+verifies its own append before acknowledging it. It does not repair history, change file modes or detect a
+self-consistent replacement by another writer. After a storage hold, reconcile the original file with its owner
+before reopening it; do not clear an uncertain attempt by editing the transcript. Forked or rewound question
+lineage continues to hold question operations. SDK and RPC sessions have no native operator reply shortcut, and
 parent/child sessions never share question contents or answer authority. Keep sensitive material out of question
 tool inputs: an Agent's tool arguments and explicitly resolved results are ordinary private model conversation.
 The main session log does not include summaries or answers in `fight:compaction` observations. Those local facts

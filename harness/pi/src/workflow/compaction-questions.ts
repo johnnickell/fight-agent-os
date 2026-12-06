@@ -1,11 +1,10 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { checkpointQuestions } from './compaction-question.mjs';
+import { questionDialogIsCurrent, safeQuestionDisplay } from './compaction-question-policy.mjs';
 
 const shortcut = 'ctrl+alt+y';
 const replyOrigin = Symbol('native question shortcut');
-const displayText = (text: string) => JSON.stringify(text).replace(/[\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g,
-  char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
 const result = (value: object) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value) }], details: {} });
 
 /** Keep exact replies in native history; only a keypress in the native editor starts a reply dialog */
@@ -70,12 +69,12 @@ export function installCompactionQuestions(pi: ExtensionAPI, authority: (ctx: Ex
       return;
     }
     replying = true;
-    const openedAt = revision;
-    const leaf = ctx.sessionManager.getLeafId();
+    const opened = { revision, leaf: ctx.sessionManager.getLeafId() };
     try {
-      const answer = await ctx.ui.input(`Answer Fight question ${saved.id}: ${displayText(saved.text)}`);
+      const answer = await ctx.ui.input(`Answer Fight question ${saved.id}: ${safeQuestionDisplay(saved.text)}`);
       if (answer === undefined || active !== store) return;
-      if (openedAt !== revision || compacting || !ctx.isIdle() || ctx.hasPendingMessages() || leaf !== ctx.sessionManager.getLeafId()) {
+      if (!questionDialogIsCurrent(opened, { revision, leaf: ctx.sessionManager.getLeafId(), compacting,
+        idle: ctx.isIdle(), pending: ctx.hasPendingMessages() })) {
         ctx.ui.notify('Answer not confirmed (session changed while the dialog was open). Reopen the saved question.', 'warning');
         return;
       }

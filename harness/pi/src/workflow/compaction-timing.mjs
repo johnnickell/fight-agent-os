@@ -3,6 +3,25 @@ const minimumReserve = 16_384;
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
 
+export function parseTimingTargets(value) {
+  if (value === undefined) return {};
+  try { return JSON.parse(value); } catch { return null; }
+}
+
+export function currentTimingEstimate(reported, model, profile, leaf) {
+  return reported && reported.contextWindow === model?.contextWindow
+    ? { leaf, profile: profile.id, kind: 'estimated', tokens: reported.tokens } : undefined;
+}
+
+export function scopedSnooze(snooze, authority, checkpoint) {
+  return snooze?.authority === authority && snooze?.checkpoint === checkpoint ? snooze : undefined;
+}
+
+export function shouldExpireSnooze(snooze, profile, timing, authority, checkpoint) {
+  return !!snooze && (profile.state !== 'resolved' || profile.id !== snooze.profile || !scopedSnooze(snooze, authority, checkpoint)
+    || (timing.tokens != null && timing.tokens >= snooze.until));
+}
+
 /** Resolve absolute targets without changing the native model, reserve or retention settings */
 export function resolveTimingProfile(model, native, overrides = {}) {
   if (!model?.provider || !model.id || !positive(model.contextWindow) || !positive(model.maxTokens)

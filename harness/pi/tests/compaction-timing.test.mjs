@@ -1,12 +1,38 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { decideEarlyRequest, evaluateTiming, resolveTimingProfile, snoozeRecommendation, timingNotice } from '../src/workflow/compaction-timing.mjs';
+import { currentTimingEstimate, decideEarlyRequest, evaluateTiming, parseTimingTargets, resolveTimingProfile, scopedSnooze,
+  shouldExpireSnooze, snoozeRecommendation, timingNotice } from '../src/workflow/compaction-timing.mjs';
 
 const model = { provider: 'fixture', id: 'wide', contextWindow: 500_000, maxTokens: 128_000 };
 const settings = { enabled: true, reserveTokens: 260_000, keepRecentTokens: 20_000 };
 const profile = resolveTimingProfile(model, settings);
 const sample = (tokens, extra = {}) => ({ profile: profile.id, leaf: 'current-projection', kind: 'measured', tokens, ...extra });
 const evaluate = (tokens, snooze) => evaluateTiming(profile, sample(tokens), 'current-projection', snooze);
+
+test('invalid overrides and mismatched estimates cannot supply a timing profile or sample', () => {
+  assert.deepEqual(parseTimingTargets(), {});
+  assert.deepEqual(parseTimingTargets('{"notice":165000}'), { notice: 165_000 });
+  assert.equal(parseTimingTargets('{partial'), null);
+  const reported = { contextWindow: 500_000, tokens: 210_001 };
+  assert.deepEqual(currentTimingEstimate(reported, model, profile, 'current-projection'), sample(210_001, { kind: 'estimated' }));
+  assert.equal(currentTimingEstimate(reported, { contextWindow: 100_000 }, profile, 'current-projection'), undefined);
+  assert.equal(currentTimingEstimate(undefined, model, profile, 'current-projection'), undefined);
+});
+
+test('snooze scope and expiry follow the current authority, profile, checkpoint and fresh count', () => {
+  const snooze = { authority: 'live', checkpoint: 'original', profile: profile.id, until: 220_000 };
+  assert.equal(scopedSnooze(snooze, 'live', 'original'), snooze);
+  assert.equal(scopedSnooze(snooze, 'drift', 'original'), undefined);
+  assert.equal(scopedSnooze(snooze, 'live', 'other'), undefined);
+  assert.equal(shouldExpireSnooze(undefined, profile, {}, 'live', 'original'), false);
+  assert.equal(shouldExpireSnooze(snooze, profile, {}, 'live', 'original'), false);
+  assert.equal(shouldExpireSnooze(snooze, profile, { tokens: 219_999 }, 'live', 'original'), false);
+  assert.equal(shouldExpireSnooze(snooze, profile, { tokens: 220_000 }, 'live', 'original'), true);
+  assert.equal(shouldExpireSnooze(snooze, profile, {}, 'live', 'other'), true);
+  assert.equal(shouldExpireSnooze(snooze, profile, {}, 'drift', 'original'), true);
+  assert.equal(shouldExpireSnooze(snooze, { ...profile, id: 'other' }, {}, 'live', 'original'), true);
+  assert.equal(shouldExpireSnooze(snooze, { ...profile, state: 'held' }, {}, 'live', 'original'), true);
+});
 
 test('Fight request is inclusive; the native boundary is reported separately', () => {
   assert.deepEqual([profile.notice, profile.recommendation, profile.request, profile.nativeBoundary,
