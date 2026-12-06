@@ -342,6 +342,40 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
+     * Stops after an uncertain origin write without reading the same connection or issuing more commands
+     */
+    public function testClosedTransactionSkipsRecoveryReadsAndMutations(): void
+    {
+        $intent = new IssueInvitation(
+            UserId::generate(),
+            UserId::generate(),
+            EmailAddress::fromString('new@example.test'),
+            InvitationMode::ORDINARY
+        );
+        $commands = $this->createMock(CommandBus::class);
+        $commands->expects(self::once())->method('execute')
+            ->with(new InvitePendingUser($intent->actorId, $intent->userId, $intent->email))
+            ->willThrowException(new RuntimeException('private-marker'));
+        $queries = $this->createMock(QueryBus::class);
+        $queries->expects(self::never())->method('fetch');
+        $transactions = $this->createStub(TransactionalUnitOfWork::class);
+        $transactions->method('isClosed')->willReturn(true);
+        $audit = $this->createMock(MembershipEvidenceRepository::class);
+        $audit->expects(self::never())->method('add');
+
+        $handler = new IssueInvitationHandler($commands, $queries, $transactions, $audit);
+        try {
+            $handler->handle(CommandMessage::create($intent));
+            self::fail('Incomplete issuance was reported as complete.');
+        } catch (IncompleteInvitation $failure) {
+            self::assertNull($failure->outcome->userId);
+            self::assertSame('unknown', $failure->outcome->assignment);
+            self::assertFalse($failure->outcome->auditConfirmed);
+            self::assertNull($failure->outcome->delivery);
+        }
+    }
+
+    /**
      * Rejects a different command without starting invitation work
      */
     public function testHandlerRejectsUnrelatedIntent(): void
