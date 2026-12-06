@@ -1,10 +1,34 @@
 # Landing Standards
 
-Land publishes an independently accepted TASK against its verified target default branch and returns merge control to a human.
+Land publishes authorized planning, documentation or independently accepted implementation to the verified target branch and returns merge control to a human.
 An explicit resume can also reconcile an ended original delivery handoff through the bounded recovery path below.
 Apply the shared [execution](EXECUTION.md) and [review](REVIEW.md) boundaries. Landing may reconcile a reviewed branch with an advancing base; a changed commit OID by itself is not a changed implementation.
 
+## Publish planning and documentation
+
+Use this procedure when the operator asks to land a plan, new or revised records, a cancellation or another
+writing change. A direct Land request authorizes preparing the scoped commit, pushing the branch and opening
+or updating a ready PR. Honor a narrower request, such as a local commit only. Carry forward explicit authority
+already given for the same work. A named branch or selected checkout can identify a change without a TASK ID.
+
+1. [Bind the publication target](#bind-the-publication-target). Inspect the complete proposed PR diff and commit
+   history against its intended base, including pending edits before committing. Match any existing PR by repo,
+   base and head. A Markdown extension alone does not establish scope. Code, executable configuration or changes
+   to agent behavior need the checks and review for those effects. A mixed branch can deliver planning separately
+   by placing only the approved planning changes on a clean branch from the target base.
+2. Validate the writing against the decision and the target’s rules. For planning, check affected dependencies,
+   parent rollups and generated views with the target’s planning command. For cancellation, keep the approved
+   terminal status and record what remains unresolved. Keep any implementation verdict attached to its original
+   candidate. A planning decision needs no implementation ACCEPT or behavioral QA verdict for work it does
+   not ship. Apply review or checks specifically required for the planning change itself.
+3. Inspect the staged and committed changes. Non-force push only the intended head, then create or update its
+   PR using the target template and applicable title policy. Describe the decision and the checks actually run.
+   Verify the PR base, head OID and ready state. Leave merge to the human. Apply normal guarded cleanup only
+   to eligible owned resources. Publishing a cancellation record does not publish or discard rejected source.
+
 ## Intake and authority
+
+For implementation delivery, apply the following intake.
 
 Read the TASK, parent, decisions, Board, and canonical review report. Confirm independence, verdict, requirement coverage, findings and limitations, reviewed branch/base/head and status. Inspect local and remote branches, current base, PR, worktrees and unrelated changes. Choose the user's authorized checkout; preserve unrelated work. Confirm hosting credentials and push path before modifying the target. An explicit `land TASK-NNNNN` authorizes branch reconciliation, TASK/PR metadata, non-force push, PR publication and ownership-proven cleanup. It does not authorize implementation fixes, force push, approval, merge, remote-branch deletion, archive, release or deployment.
 
