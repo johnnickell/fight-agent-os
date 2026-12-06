@@ -32,5 +32,5 @@
 | [EPIC-00027](00027-EPIC.md) | Release a shared React and Bootstrap frontend for the application suite | ready-for-agent | — |
 | [EPIC-00028](00028-EPIC.md) | Run four independently cached verification passes with PHP-native tooling | done | — |
 | [EPIC-00029](00029-EPIC.md) | Agent OS audit fixes | done | — |
-| [EPIC-00030](00030-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | ready-for-agent | — |
+| [EPIC-00031](00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | ready-for-agent | — |
 <!-- /planning:records -->
