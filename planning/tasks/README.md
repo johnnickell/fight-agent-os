@@ -668,7 +668,7 @@
 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | ready-for-agent | — |
 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | done | — |
 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | done | — |
-| [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | ready-for-agent | — |
+| [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | done | — |
 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
 | [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | ready-for-agent | — |
