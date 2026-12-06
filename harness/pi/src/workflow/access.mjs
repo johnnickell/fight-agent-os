@@ -96,8 +96,10 @@ export class WorkflowAccess {
     if (sync && !syncInput) throw new Unavailable('workflow-subject-required');
     const checkoutOption = sync ? null : /(?:^|\s)--checkout\s+(.+)$/.exec(args);
     const releaseAssessment = releaseAssessor(skill) && /^\s*release(?:\s|$)/.test(args);
+    const subjectText = args.slice(0, checkoutOption?.index);
     const taskId = sync ? syncInput[1] : skill === 'writing-for-agents' ?
-      args.slice(0, checkoutOption?.index).match(/\bTASK-\d{5}\b/)?.[0] ?? null :
+      subjectText.match(/\bTASK-\d{5}\b/)?.[0] ?? null :
+      skill === 'land' ? subjectText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ?? null :
       skill === 'release' || releaseAssessment ? (() => {
       const version = args.trim().split(/\s+/)[releaseAssessment ? 1 : 0];
       if (!version && !releaseAssessment) return null;
