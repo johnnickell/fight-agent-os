@@ -4,7 +4,7 @@ Pi owns context reduction and session persistence. Fight uses native automatic c
 and exact-session resume, not a replacement summarizer, Jev dependency or second checkpoint store. Keep automatic
 compaction enabled. The [workflow rule](WORKFLOW_RULE.md#compaction-and-verified-continuation) supplies the
 required-fact and current-authority continuation procedure in participating native and SDK child sessions.
-This is model guidance, not a deterministic operation gate or an OS sandbox.
+This is model guidance, not a deterministic operation gate or an OS sandbox. The [staged compaction flow](../../docs/engineering/staged-compaction/README.md) shows which checks belong to Fight, Pi and the current operation owner.
 
 ## Operation
 
