@@ -22,9 +22,11 @@ for application UI. Record that this supersedes a Twig-only frontend assumption 
 or server-side Twig shell rendering. creatively-social and nickell-home retain their unselected backend
 choices until their owners choose a ready starter; do not silently assign them a framework.
 
-Publish an independently versioned npm package after the two real consumers qualify. Document public exports,
-branding/composition, typed list/URL state and backend/API/session/permission contracts, tested versions and
-known limits. Include the scoped human-account capability matrix and required safe setup/migration/mail
+Publish an independently versioned npm package with Agent OS as the only required validation host for the
+exact candidate and the retrieved version. TASK-00598's Symfony qualification applies to its earlier packed
+candidate. The operator will plan the published-version install separately in `project-symfony`; it does
+not gate this release. Document public exports, branding/composition, typed list/URL state and
+backend/API/session/permission contracts, tested versions and known limits. Include the scoped human-account capability matrix and required safe setup/migration/mail
 instructions. Reuse applicable actual evidence; no second complete certification campaign or public private-spec
 dump. A release is not proof of all Access Control capabilities or production readiness.
 
@@ -76,7 +78,8 @@ Use actual packed/published dependencies rather than symlink-only success or imp
 ## Acceptance and evidence
 
 - TASK-00598 qualifies Agent OS and a real Symfony skeleton using the same identified packed candidate.
-- TASK-00599 publishes/retrieves the authorized version and verifies its content and usable integration guide.
+- TASK-00599 qualifies the exact candidate in Agent OS, publishes and retrieves the authorized version,
+  compares its contents, checks the published install in Agent OS and delivers a usable integration guide.
 - TASK-00600–00603 independently qualify their named skeleton with React/Bootstrap and no Tailwind.
 - Each target checks human account/admin journeys, branding, table/deep-link/history behavior and server denials
   with its owning checks. Reuse unchanged shared-library evidence; test real framework integration differences.

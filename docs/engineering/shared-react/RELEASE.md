@@ -6,7 +6,9 @@ The first destination is `@fight-systems/react-foundation@0.1.0` on `https://reg
 
 From the selected Agent OS checkout, prepare the locked tools with `./bin/client setup` if needed. Run `./bin/client package-build` then `./bin/client pack-check` for a focused candidate, or use the same pack check in the normal selected frontend gate. It compiles a consumer against the extracted JavaScript, TypeScript declarations, and CSS, not the workspace link. Retain the resulting `fight-systems-react-foundation-<version>.tgz` and `fight-react-pack.json` from `.runs/build/reports/client/` before another build replaces them. Review the manifest, exact archive members, npm SHA-512 integrity and SHA-256 of the archive. Limit the contents to the intended distribution, license, and consumer docs; never include configuration, credentials, or private API specs.
 
-Record the source commit, package name/version, registry/access, archive digest, and the two consumer results. A changed digest, export, dependency or other meaningful metadata needs an explicit comparison and recheck of affected claims before approval. `@fight/react` was an unpublished working name, not a previous registry release.
+Install the exact tarball in an authorized Fight Agent OS checkout. Check the lockfile identity, build through the public exports and exercise affected browser/API behavior. Record the source commit, package name/version, registry/access, archive digest and Agent OS results for independent acceptance. Agent OS is the only required validation host for this release. TASK-00598's Symfony results apply to an earlier packed candidate; the operator will plan a separate `project-symfony` TASK to install the published version.
+
+A changed digest, export, dependency or other meaningful metadata needs an explicit comparison and recheck of affected claims before approval. `@fight/react` was an unpublished working name, not a previous registry release.
 
 ## Publisher and first upload
 
@@ -18,7 +20,7 @@ For ongoing releases, configure npm for the exact GitHub owner, repository, work
 
 The release owner publishes only the approved `.tgz`, not a working directory, after confirming the name/version is not already recorded. After a publish or an uncertain result, use read-only `npm view @fight-systems/react-foundation@0.1.0 dist --json --registry=https://registry.npmjs.org/` and retrieve it with `npm pack @fight-systems/react-foundation@0.1.0 --ignore-scripts --registry=https://registry.npmjs.org/` in an empty directory. Compare name/version, registry integrity, archive SHA-256 and the packaged files against the approved artifact. If unavailable or inconsistent, the owner resolves the registry outcome; do not replay an uncertain upload or overwrite a version. If a version exists with different bytes, stop and resolve with the owner rather than treating it as the approved release.
 
-Install the exact registry version in authorized Agent OS and Symfony consumer checkouts. Compare the lockfile identity and build through the public exports, then exercise affected real browser/API behavior. Keep these results separate from local archive qualification. Do not report release completion before retrieval and the consumer checks.
+Install the exact registry version in an authorized Fight Agent OS checkout. Compare the lockfile identity and build through the public exports, then exercise affected real browser/API behavior. Keep these results separate from local archive qualification. Do not report release completion before retrieval, content comparison and Agent OS checks. A Symfony install is not required for release completion.
 
 ## Later versions
 
