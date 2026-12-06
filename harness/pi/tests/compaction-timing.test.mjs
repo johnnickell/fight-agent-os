@@ -23,7 +23,10 @@ test('notices do not promise that Fight changes a different native threshold', (
   assert.match(timingNotice(profile, evaluate(210_000)), /next idle point/);
   assert.match(timingNotice(profile, evaluate(240_000)), /native check above 240000/);
   const different = resolveTimingProfile(model, { ...settings, reserveTokens: 16_384 });
-  assert.match(timingNotice(different, { tier: 'request' }), /configured automatic boundary is above 483616/);
+  assert.equal(different.state, 'held');
+  assert.equal(different.reason, 'native-boundary-mismatch');
+  assert.equal(evaluateTiming(different, sample(240_001, { profile: different.id }), 'current-projection').tier, 'unavailable');
+  assert.match(timingNotice(different, { tier: 'unavailable' }), /modelOverrides\["fixture\/wide"\]\.reserveTokens = 260000/);
 });
 
 test('smaller windows scale down and unsafe targets or unresolved limits hold', () => {
@@ -31,7 +34,9 @@ test('smaller windows scale down and unsafe targets or unresolved limits hold', 
   const native = { ...settings, reserveTokens: 16_384 };
   const result = resolveTimingProfile(small, native);
   assert.deepEqual([result.notice, result.recommendation, result.request], [30_000, 35_000, 40_000]);
-  assert.equal(resolveTimingProfile(small, native, { request: 38_000 }).request, 38_000);
+  assert.equal(result.state, 'held');
+  assert.equal(resolveTimingProfile(small, { ...native, reserveTokens: 60_000 }).state, 'resolved');
+  assert.equal(resolveTimingProfile(small, { ...native, reserveTokens: 62_000 }, { request: 38_000 }).state, 'resolved');
   for (const overrides of [{ request: 40_001 }, { notice: 35_000 }, { recommendation: 1.5 }, { wobble: 1 }, null]) {
     assert.equal(resolveTimingProfile(small, native, overrides).reason, 'unsafe-targets');
   }

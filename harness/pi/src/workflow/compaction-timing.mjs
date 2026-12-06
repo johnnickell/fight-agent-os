@@ -9,11 +9,11 @@ export function resolveTimingProfile(model, native, overrides = {}) {
     || native?.enabled !== true || !nonnegative(native.reserveTokens) || !nonnegative(native.keepRecentTokens)) {
     return { state: 'held', reason: 'unverified-native-limits' };
   }
-  const reserve = Math.max(minimumReserve, model.maxTokens, native.reserveTokens);
-  const ceiling = model.contextWindow - reserve;
+  const ceiling = model.contextWindow - Math.max(minimumReserve, model.maxTokens);
+  const nativeBoundary = model.contextWindow - native.reserveTokens;
   const scaledRequest = Math.floor(Math.min(1, model.contextWindow / 500_000) * defaults[2]);
   const defaultRequest = Math.min(scaledRequest, ceiling);
-  if (defaultRequest < 3) return { state: 'held', reason: 'insufficient-headroom' };
+  if (defaultRequest < 3 || nativeBoundary < 3) return { state: 'held', reason: 'insufficient-headroom' };
   if (!overrides || typeof overrides !== 'object' || Array.isArray(overrides)
     || Object.keys(overrides).some(key => !['notice', 'recommendation', 'request'].includes(key))) {
     return { state: 'held', reason: 'unsafe-targets' };
@@ -25,20 +25,21 @@ export function resolveTimingProfile(model, native, overrides = {}) {
     return { state: 'held', reason: 'unsafe-targets' };
   }
   const modelId = `${model.provider}/${model.id}`;
-  return { state: 'resolved', id: JSON.stringify([modelId, model.contextWindow, model.maxTokens, native.reserveTokens,
+  const alignment = nativeBoundary === request ? { state: 'resolved' }
+    : { state: 'held', reason: 'native-boundary-mismatch' };
+  return { ...alignment, id: JSON.stringify([modelId, model.contextWindow, model.maxTokens, native.reserveTokens,
     native.keepRecentTokens, notice, recommendation, request]), modelId, contextWindow: model.contextWindow,
-    notice, recommendation, request, nativeBoundary: model.contextWindow - native.reserveTokens,
-    recommendedNativeReserve: model.contextWindow - request };
+    notice, recommendation, request, nativeBoundary, recommendedNativeReserve: model.contextWindow - request };
 }
 
-/** Describe the native boundary separately from Fight’s advisory tiers */
+/** Show the active advice or explain why staged timing is held */
 export function timingNotice(profile, timing) {
-  if (profile.state !== 'resolved' || timing.tier === 'unavailable') return;
+  if (profile.reason === 'native-boundary-mismatch') return `Fight tiers held: Pi checks above ${profile.nativeBoundary} tokens. To align, set compaction.modelOverrides[${JSON.stringify(profile.modelId)}].reserveTokens = ${profile.recommendedNativeReserve}.`;
+  if (profile.state !== 'resolved') return `Fight tiers held (${profile.reason}); verify Pi settings and recovery before relying on compaction.`;
+  if (timing.tier === 'unavailable') return 'Fight timing unavailable; native Pi settings still apply.';
   if (timing.tier === 'notice') return 'Context is getting full. Consider compacting when idle.';
   if (timing.tier === 'recommendation' && timing.recommend) return 'Compact at the next idle point.';
-  if (timing.tier === 'request') return profile.nativeBoundary === profile.request
-    ? `Pi will attempt automatic compaction at a native check above ${profile.nativeBoundary} tokens.`
-    : `Fight’s final tier is reached. Pi’s configured automatic boundary is above ${profile.nativeBoundary} tokens.`;
+  if (timing.tier === 'request') return `Pi will attempt automatic compaction at a native check above ${profile.nativeBoundary} tokens.`;
 }
 
 /** Classify only usage from the current projection and profile; a snooze never masks request */

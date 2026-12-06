@@ -31,21 +31,26 @@ This is model guidance, not a deterministic operation gate or an OS sandbox.
 Compaction settings resolve global/project configuration and exact provider/model overrides. The native rule is
 `contextTokens > contextWindow - reserveTokens`; `keepRecentTokens` controls the retained-history cut. Native
 usage-backed context and character estimates can differ. Fight uses Pi's reported context usage as an estimate
-for notices, not as a replacement for native accounting or the native trigger. Notices appear in terminal status
-and in guidance at the start of a run. If a compaction fails or is cancelled, Fight reports that no checkpoint
-was saved by the attempt and that Pi may continue.
+for notices, not as a replacement for native accounting or the native trigger. Terminal status keeps the last
+failure separate from current timing advice. Run-start guidance reports changes, not repeated notices. A failure
+or cancellation means no checkpoint was confirmed by that attempt; Pi may continue.
 
 The Fight timing policy resolves absolute targets and distinguishes a current measured or estimated sample
 from an unavailable one. At a 500,000-token window with the qualified reserve, the defaults are
 180,000, 210,000 and 240,000; Fight's request tier includes equality, while Pi's trigger is strictly above the
-native boundary. Smaller windows cap the default request at 48% of the window and leave at least the largest
-of 16,384 tokens, the model's output limit and the resolved native reserve. The other defaults scale with that
-request target. The retention setting is independent. These budgets are not proof that a summary will fit or
-leave enough headroom to continue. To align a 500,000-token model with the 240,000 target, its existing
-Pi `compaction.modelOverrides` entry for `provider/modelId` needs `reserveTokens: 260000`. Fight does not
-edit those settings. If the native threshold differs, the final-tier notice reports the actual configured
-threshold. The native check can run after a tool batch and does not promise to preserve unstarted calls. Do
-not replay effects of uncertain outcome. No extra profile or separate automatic compaction trigger is used.
+native boundary. Smaller windows cap the default request at 48% of the window and leave at least 16,384 tokens
+or the model's output limit, whichever is larger. The other defaults scale with that request target. The
+retention setting is independent. These budgets do not prove that a summary will fit or leave enough headroom.
+
+Fight only activates the staged tiers when the request target matches Pi's effective boundary. For a 500,000-token
+model targeting 240,000, an operator would set `compaction.modelOverrides["provider/modelId"].reserveTokens`
+to `260000` in the applicable Pi settings. For a 100,000-token window with a 60,000-token output limit, the
+defaults are 30,000 / 35,000 / 40,000 and the corresponding reserve is `60000`. Use `fight_compaction_timing`
+with `inspect` to verify the effective model, boundary and setting before relying on staged escalation. Fight
+never edits the settings. A mismatch holds all Fight tier actions and leaves native Pi unchanged: use the
+qualified native `/compact` and exact-session recovery above when the model and checkpoint are available.
+Unknown or unsafe limits are not fallback qualification. The native check can run after a tool batch; it does
+not preserve unstarted calls or authorize effect replay. Pi is the only automatic initiator.
 
 An operator can set `FIGHT_COMPACTION_TARGETS` to a JSON object of absolute token counts, for example
 `{"notice":180000,"recommendation":210000,"request":240000}`. Omitted counts use the scaled defaults;
@@ -53,16 +58,22 @@ unsafe, invalid or unordered counts suspend Fight's timing advice without changi
 `fight_compaction_timing` inspects the current estimate, records a reasoned snooze up to the final tier, or
 requests early compaction from notice or recommendation. Pi defers that explicit request until final settlement;
 a cancelled run, current authority/profile mismatch, unavailable pressure or intervening native attempt prevents
-it. An interrupted request is not retried on reload. Inspect the actual checkpoint and original operation before
-clearing it or requesting another. A native summary failure does not prove a pause.
+it. An interrupted request stays visible across same-session tree navigation and exact-file reload. A request
+that never started may be cancelled. Once a request may have started, a different branch or an unrelated
+checkpoint is not proof of its outcome. Fight holds another early request until the original attempt is
+reconciled; if the evidence cannot be recovered, follow the workflow rule's continuation procedure rather than
+clearing or replaying it. Native recovery remains separate. A native summary failure does not prove a pause.
 
 In native Pi's TUI, `fight_compaction_question` saves one exact open question and up to eight native history
 references. At idle, **Ctrl+Alt+Y** opens the saved question by ID for the terminal operator to answer. Ordinary
 chat and SDK input do not count. Saving the reply does not restart work. The Agent can inspect the waiting ID,
-then resolve that exact ID before using the answer. Resolution checks the original active lineage, current Fight
-workflow identity and any active native compaction entry. It does not validate current governing instructions,
-approvals, external effects or billing. Check those through their owners before dependent work. A saved answer is
-input, not permission.
+then resolve that exact ID before using the answer. A dialog invalidated by input, a tree move or a native
+compaction transition cannot save its answer; reopen the same question when idle. Resolution checks the original
+active lineage, live Fight workflow identity, the workflow rule, selected root `AGENTS.md` and loaded selected
+skill (if present), and any active native compaction entry. A changed fingerprint holds the exact question in
+private history. Older question fingerprints without those governing checks cannot prove freshness and are held.
+This is not a check of every governing file, approval, external effect or billing outcome. Check those with their
+owners before dependent work. A saved answer is input, not permission.
 
 Questions require a single-writer, owner-only regular Pi session file, at most 16 MiB; for a new disposable
 session on Unix, launch with `umask 077`. Fight does not change existing modes. Missing, non-private, forked or
@@ -70,7 +81,9 @@ rewound history holds question operations. SDK and RPC sessions have no native o
 parent/child sessions never share question contents or answer authority. Keep sensitive material out of question
 tool inputs: an Agent's tool arguments and explicitly resolved results are ordinary private model conversation.
 The main session log does not include summaries or answers in `fight:compaction` observations. Those local facts
-are advisory; they do not drive recovery or add a second event store. See
+are advisory: a native checkpoint and a successful question evidence check are separate from continuation,
+which remains unresolved until the relevant owners validate it. The facts do not drive recovery or add a second
+event store. See
 [TASK-00168](../../planning/tasks/00168-TASK.md) for qualification and open limits.
 
 ## Selective source repair

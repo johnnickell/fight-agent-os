@@ -1,0 +1,28 @@
+const terminal = new Set(['cancel', 'cancelled', 'run-aborted', 'profile-changed', 'superseded',
+  'native-attempted', 'checkpoint-saved', 'native-cancelled', 'native-failed']);
+const nativeTerminal = new Set(['checkpoint-saved', 'native-cancelled', 'native-failed']);
+
+/** Read attempt transitions in native file order, independent of the selected tree branch */
+export function unresolvedTimingAttempts(entries, session, entryType) {
+  const outstanding = new Map();
+  const onBranch = new Map();
+  for (const entry of entries) {
+    const previous = onBranch.get(entry.parentId);
+    onBranch.set(entry.id, previous);
+    const data = entry.data;
+    if (entry.type !== 'custom' || entry.customType !== entryType || data?.session !== session) continue;
+    if (['requested', 'starting'].includes(data.event) && data.request?.id) {
+      const id = data.request.id;
+      if (data.event === 'starting' || !outstanding.has(id)) {
+        outstanding.set(id, { ...data.request, started: data.event === 'starting' });
+      }
+      onBranch.set(entry.id, id);
+    } else if (terminal.has(data.event)) {
+      const id = data.attempt ?? previous; // Older entries prove only their own branch's outcome.
+      const request = outstanding.get(id);
+      if (request && (!request.started || nativeTerminal.has(data.event))) outstanding.delete(id);
+      if (previous === id) onBranch.delete(entry.id);
+    }
+  }
+  return [...outstanding.values()];
+}

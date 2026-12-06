@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, openSync, readSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Type } from 'typebox';
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
@@ -10,7 +11,26 @@ import { installResumeRepair } from './workflow/resume-repair.ts';
 import { installCompactionStatus } from './workflow/compaction-status.ts';
 import { installCompactionQuestions } from './workflow/compaction-questions.ts';
 
-const rule = readFileSync(new URL('../WORKFLOW_RULE.md', import.meta.url), 'utf8');
+const ruleSource = new URL('../WORKFLOW_RULE.md', import.meta.url);
+const rule = readFileSync(ruleSource, 'utf8');
+
+/** Read bounded governing evidence, not approvals or a general workspace snapshot */
+function instruction(path: string | URL, optional = false) {
+  let fd: number | undefined;
+  try {
+    fd = openSync(path, constants.O_RDONLY | constants.O_NONBLOCK);
+    const info = fstatSync(fd);
+    if (!info.isFile() || info.size > 128 * 1024) throw Error('instruction unavailable');
+    const bytes = Buffer.alloc(info.size + 1);
+    const count = readSync(fd, bytes, 0, bytes.length, 0);
+    const after = fstatSync(fd);
+    if (count !== info.size || after.mtimeMs !== info.mtimeMs || after.ctimeMs !== info.ctimeMs) throw Error('instruction changed');
+    return bytes.subarray(0, count).toString('utf8');
+  } catch (error) {
+    if (optional && fd === undefined && (error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  } finally { if (fd !== undefined) closeSync(fd); }
+}
 
 /** Preserve session-local workflow authority independently of providers and file tools */
 export default function installWorkflow(pi: ExtensionAPI) {
@@ -107,8 +127,17 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (value.state !== 'active' || (value.stage && !value.stage.live) || sessionId !== ctx.sessionManager.getSessionId()) return;
     return createHash('sha256').update(rule).update(JSON.stringify(value)).digest('hex');
   };
-  installCompactionStatus(pi, currentAuthority, () => workflow.role);
-  installCompactionQuestions(pi, currentAuthority, ctx =>
-    ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager));
+  const observeContinuation = installCompactionStatus(pi, currentAuthority, () => workflow.role);
+  installCompactionQuestions(pi, ctx => {
+    const active = currentAuthority(ctx);
+    if (!active) return;
+    try {
+      if (instruction(ruleSource) !== rule) return;
+      const root = workflow.checkout ?? ctx.cwd;
+      const governing = instruction(resolve(root, 'AGENTS.md'), true);
+      const skill = pi.getCommands().find(command => command.name === `skill:${workflow.skill}` && command.source === 'skill');
+      return createHash('sha256').update(JSON.stringify([active, governing, skill ? instruction(skill.sourceInfo.path) : null])).digest('hex');
+    } catch { /* No question transition on unavailable governing evidence. */ }
+  }, ctx => ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager), observeContinuation);
   pi.on('session_shutdown', (_event, ctx) => { closeWorkflow(ctx.sessionManager); });
 }
