@@ -1,9 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SettingsManager, VERSION, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import { newActiveCheckpoint, unresolvedTimingAttempts } from './compaction-attempt.mjs';
-import { nativeLine } from './compaction-history.mjs';
-import { maxNativeHistoryBytes, withNativeHistory } from './compaction-native-file.mjs';
+import { dispatchedEarlyRequest, earlyRequestDenial, earlySessionAvailable, keepsManualInvocation, matchingNativeAttempt,
+  newActiveCheckpoint, ownsNativeOutcome, pendingEarlyRequest, unconfirmedEarlyRequest, unresolvedTimingAttempts } from './compaction-attempt.mjs';
+import { fitsNativeAppend, timingStorageDenial } from './compaction-history.mjs';
+import { withNativeHistory } from './compaction-native-file.mjs';
+import { changedNotices, compactionGuidance, compactionObservation, continuationObservations, nativeFailure,
+  timingInspection, timingStatus, timingTierKey, timingWriteObservation } from './compaction-notices.mjs';
 import { currentTimingEstimate, decideEarlyRequest, evaluateTiming, parseTimingTargets, resolveTimingProfile,
   scopedSnooze, shouldExpireSnooze, snoozeRecommendation, timingNotice } from './compaction-timing.mjs';
 
@@ -50,14 +53,14 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
     facts: { mode?: Mode; nativeAttempt?: string; checkpoint?: string; actor?: string; reason?: string; question?: string } = {}) {
     const { profile, leaf, usage, timing } = sample(ctx);
     try {
-      pi.events.emit('fight:compaction', { event, attempt, session: ctx.sessionManager.getSessionId(), role: role(), policy: entryType, runtime: VERSION,
-        profile: profile.id, leaf, checkpoint: storageHold ? undefined : checkpoint(ctx), tier: timing.tier, tokens: usage?.tokens,
-        usageKind: usage?.tokens == null ? 'unavailable' : usage.kind, ...facts });
+      pi.events.emit('fight:compaction', compactionObservation({ session: ctx.sessionManager.getSessionId(), role: role(),
+        policy: entryType, runtime: VERSION, profile, leaf, checkpoint: storageHold ? undefined : checkpoint(ctx), timing, usage },
+      event, attempt, facts));
     } catch { /* Observations are not authority or recovery state. */ }
   }
 
   function observeNative(ctx: ExtensionContext, event: string, mode: Mode, saved?: string) {
-    const active = nativeAttempt?.mode === mode ? nativeAttempt : undefined;
+    const active = matchingNativeAttempt(nativeAttempt, mode);
     observe(ctx, event, active?.owner ?? null, { nativeAttempt: active?.id, mode, checkpoint: saved });
   }
 
@@ -73,8 +76,8 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
   function checkStorage(ctx: ExtensionContext, allowLazy = false) {
     if (storageHold) return false;
     const check = withNativeHistory(ctx.sessionManager, false, () => ({ state: 'verified' }));
-    return check.state === 'verified' || (allowLazy && check.state === 'not-yet-persisted')
-      || holdStorage(ctx, check.reason ?? check.state);
+    const denied = timingStorageDenial(check, { allowLazy });
+    return denied === undefined || holdStorage(ctx, denied);
   }
 
   function save(ctx: ExtensionContext, event: string, attempt = request?.id) {
@@ -82,18 +85,16 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
     const data = { session: ctx.sessionManager.getSessionId(), request, snooze, event, attempt } satisfies TimingEntry;
     let appendStarted = false;
     const write = withNativeHistory(ctx.sessionManager, true, ({ size, confirm }) => {
-      if (Buffer.byteLength(nativeLine(data)) + size + 512 > maxNativeHistoryBytes) return { state: 'held', reason: 'private-file' };
+      if (!fitsNativeAppend(data, size)) return { state: 'held', reason: 'private-file' };
       const parentId = ctx.sessionManager.getLeafId();
       appendStarted = true;
       pi.appendEntry(entryType, data);
       return { state: confirm(ctx.sessionManager.getLeafEntry(), entryType, parentId, data) ? 'verified' : 'held' };
     });
-    if (write.state !== 'verified') return holdStorage(ctx, appendStarted ? 'unconfirmed-append' : write.reason ?? write.state);
-    const nativeOutcome = ['checkpoint-saved', 'native-cancelled', 'native-failed'].includes(event);
-    observe(ctx, nativeOutcome ? 'early-request-settled' : event, attempt ?? null,
-      nativeOutcome ? { mode: nativeAttempt?.mode, nativeAttempt: nativeAttempt?.id, reason: event }
-        : event === 'snoozed' ? { actor: snooze?.actor, reason: 'reasoned-deferral' }
-        : event === 'requested' || event === 'starting' ? { actor: 'agent', mode: 'manual' } : undefined);
+    const denied = timingStorageDenial(write, { appendStarted });
+    if (denied !== undefined) return holdStorage(ctx, denied);
+    const [observation, facts] = timingWriteObservation(event, nativeAttempt, snooze);
+    observe(ctx, observation, attempt ?? null, facts);
     return true;
   }
 
@@ -112,15 +113,14 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
       snooze = undefined;
       save(ctx, 'snooze-ended');
     }
-    const advice = storageHold ? undefined : timingNotice(profile, timing) ?? (timing.tier === 'recommendation' && snooze
-      ? 'Compaction recommendation snoozed.' : undefined);
-    const pending = storageHold ?? (interrupted ? 'Earlier compaction request interrupted; reconcile its original outcome before retrying.'
-      : request ? 'Early compaction requested; waiting for Pi to settle.' : undefined);
-    const message = [pending, advice].filter(Boolean).join(' ') || undefined;
-    const tier = JSON.stringify([profile.id, profile.reason, timing.tier]);
+    const message = timingStatus(profile, timing, storageHold, interrupted, request, snooze);
+    const tier = timingTierKey(profile, timing);
     if (tier !== observedTier) { observedTier = tier; observe(ctx, 'tier', null, { reason: profile.reason }); }
-    if (ctx.hasUI && message !== displayed) ctx.ui.setStatus(statusKey, displayed = message);
-    if (ctx.hasUI && outcome !== displayedOutcome) ctx.ui.setStatus(`${statusKey}-outcome`, displayedOutcome = outcome);
+    if (ctx.hasUI) {
+      const [messageChanged, outcomeChanged] = changedNotices(message, outcome, displayed, displayedOutcome);
+      if (messageChanged) ctx.ui.setStatus(statusKey, displayed = message);
+      if (outcomeChanged) ctx.ui.setStatus(`${statusKey}-outcome`, displayedOutcome = outcome);
+    }
     return message;
   }
 
@@ -142,15 +142,12 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
     parameters: Type.Object({ action: Type.Union([Type.Literal('inspect'), Type.Literal('request'), Type.Literal('snooze'), Type.Literal('cancel')]),
       until: Type.Optional(Type.Integer()), reason: Type.Optional(Type.String({ maxLength: 400 })) }, { additionalProperties: false }),
     async execute(_id, args, signal, _update, ctx) {
-      const { profile, usage, leaf, timing } = sample(ctx);
+      const sampled = sample(ctx);
+      const { profile, usage, leaf, timing } = sampled;
       if (args.action === 'inspect') {
         checkStorage(ctx, true);
         display(ctx);
-        return result(JSON.stringify({ timing, profile, advice: storageHold ? undefined : timingNotice(profile, timing),
-          sample: usage ? { source: 'Pi current context estimate', leaf, tokens: usage.tokens } : null,
-          storage: storageHold, checkpoint: storageHold ? undefined : checkpoint(ctx),
-          request: storageHold ? undefined : request ? { id: request.id, checkpoint: request.checkpoint,
-            state: interrupted ? 'interrupted' : request.started ? 'starting' : 'pending' } : null, outcome }));
+        return result(JSON.stringify(timingInspection(sampled, storageHold, () => checkpoint(ctx), request, interrupted, outcome)));
       }
       const currentAuthority = authority(ctx);
       if (!currentAuthority || signal?.aborted) return result('Current session authority unavailable.');
@@ -172,12 +169,12 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
         display(ctx);
         return result(`Recommendation snoozed until ${snooze.until} estimated context tokens, at most.`);
       }
-      if (request) return result('An earlier request is unresolved. Inspect its original outcome before requesting again.');
-      if (!timing.earlyRequest || !profile.id) return result('Early compaction is only available from notice and recommendation.');
-      if (!ctx.sessionManager.getSessionFile() || (ctx.sessionManager.getHeader()?.parentSession && !boundChild(ctx))) {
+      const denied = earlyRequestDenial(request, timing, profile);
+      if (denied) return result(denied);
+      if (!earlySessionAvailable(ctx.sessionManager.getSessionFile(), ctx.sessionManager.getHeader()?.parentSession, () => boundChild(ctx))) {
         return result('Early compaction needs an original persisted Pi session or a live bound child.');
       }
-      request = { id: randomUUID(), authority: currentAuthority, profile: profile.id, checkpoint: checkpoint(ctx) };
+      request = { id: randomUUID(), authority: currentAuthority, profile: profile.id!, checkpoint: checkpoint(ctx) };
       nativeAttempted = false;
       if (!save(ctx, 'requested')) { display(ctx); return result(storageHold!); }
       display(ctx);
@@ -186,7 +183,7 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
 
   // Pi awaits this deferred command before the settled run resolves.
   pi.registerCommand(command, { description: 'Internal final-idle compaction handoff', async handler(args, ctx) {
-    if (!request || !dispatch || args !== dispatch || storageHold) return;
+    if (!request || !dispatchedEarlyRequest(request, dispatch, args, storageHold)) return;
     dispatch = undefined;
     const { profile, timing } = sample(ctx);
     const decision = decideEarlyRequest(request, { authority: authority(ctx), profile: profile.id, checkpoint: checkpoint(ctx),
@@ -203,7 +200,7 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
     const invocation = nativeAttempt = { id: randomUUID(), mode: 'manual', owner };
     await new Promise<void>(resolve => ctx.compact({ onComplete: () => resolve(), onError: () => resolve() }));
     if (nativeAttempt === invocation) nativeAttempt = undefined;
-    if (request?.id === owner && !storageHold) {
+    if (unconfirmedEarlyRequest(request, owner, storageHold)) {
       interrupted = true;
       observe(ctx, 'native-outcome-unconfirmed', owner, { mode: 'manual' });
       outcome = 'Pi did not confirm this early compaction attempt; inspect its original outcome.';
@@ -221,55 +218,54 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
     restore(ctx);
   });
   pi.on('model_select', (_event, ctx) => {
-    if (request && !interrupted && !request.started) finish(ctx, 'profile-changed');
+    if (pendingEarlyRequest(request, interrupted)) finish(ctx, 'profile-changed');
     display(ctx);
   });
   pi.on('turn_end', (_event, ctx) => { display(ctx); });
   pi.on('before_agent_start', (event, ctx) => {
     const message = display(ctx);
-    const updates = [message !== guidance && message, outcome !== outcomeGuidance && outcome].filter(Boolean);
+    const updates = compactionGuidance(message, outcome, guidance, outcomeGuidance);
     guidance = message;
     outcomeGuidance = outcome;
-    if (updates.length) return { systemPrompt: `${event.systemPrompt}\n\nFight compaction: ${updates.join(' ')}` };
+    if (updates) return { systemPrompt: `${event.systemPrompt}\n\nFight compaction: ${updates}` };
   });
   pi.on('agent_settled', (event, ctx) => {
-    if (!request || request.started || interrupted || storageHold) return;
+    if (!request || !pendingEarlyRequest(request, interrupted) || storageHold) return;
     if (event.aborted) { finish(ctx, 'run-aborted'); display(ctx); return; }
     dispatch = request.id;
     pi.sendUserMessage(`/${command} ${dispatch}`, { expandPromptTemplates: true });
   });
   pi.on('session_before_compact', (event, ctx) => {
     if (request && !interrupted) nativeAttempted = true;
-    if (event.reason !== 'manual' || nativeAttempt?.mode !== 'manual' || !nativeAttempt.owner) {
+    if (!keepsManualInvocation(nativeAttempt, event.reason)) {
       nativeAttempt = { id: randomUUID(), mode: event.reason };
     }
-    nativeAttempt.start = { leaf: event.branchEntries.at(-1)?.id, entryCount: ctx.sessionManager.getEntries().length };
+    nativeAttempt!.start = { leaf: event.branchEntries.at(-1)?.id, entryCount: ctx.sessionManager.getEntries().length };
     observeNative(ctx, 'native-start', event.reason);
   });
   pi.on('session_compact', (event, ctx) => {
     // Pi's manual event can name an older entry when two summaries match.
-    const saved = nativeAttempt?.mode === event.reason && checkStorage(ctx)
-      ? newActiveCheckpoint(ctx.sessionManager.getEntries(), checkpoint(ctx), nativeAttempt.start) : undefined;
+    const active = matchingNativeAttempt(nativeAttempt, event.reason);
+    const saved = active && checkStorage(ctx)
+      ? newActiveCheckpoint(ctx.sessionManager.getEntries(), checkpoint(ctx), active.start) : undefined;
     observeNative(ctx, saved ? 'native-checkpoint' : 'native-checkpoint-unconfirmed', event.reason, saved);
     if (saved) {
       outcome = undefined;
-      if (request && nativeAttempt?.owner === request.id && event.reason === nativeAttempt.mode) finish(ctx, 'checkpoint-saved');
+      if (ownsNativeOutcome(request, active)) finish(ctx, 'checkpoint-saved');
     }
     nativeAttempt = undefined;
     display(ctx);
   });
   pi.on('session_compact_failed', (event, ctx) => {
-    const end = event.aborted ? 'native-cancelled' : 'native-failed';
-    observeNative(ctx, end, event.reason);
-    outcome = `Pi compaction ${event.aborted ? 'was cancelled' : 'failed'}. No checkpoint was confirmed by this attempt; Pi may continue.`;
-    if (request && nativeAttempt?.owner === request.id && event.reason === nativeAttempt.mode) finish(ctx, end);
+    const failure = nativeFailure(event.aborted);
+    observeNative(ctx, failure.event, event.reason);
+    outcome = failure.message;
+    if (ownsNativeOutcome(request, matchingNativeAttempt(nativeAttempt, event.reason))) finish(ctx, failure.event);
     nativeAttempt = undefined;
     display(ctx);
   });
 
   return (ctx: ExtensionContext, question?: string, checkedCheckpoint?: string) => {
-    if (question) observe(ctx, 'question-evidence-checked', null, { question, checkpoint: checkedCheckpoint, actor: 'agent' });
-    observe(ctx, 'continuation-unresolved', null, { question, checkpoint: checkedCheckpoint, actor: 'agent',
-      reason: question ? 'operation-owner-check-required' : 'question-evidence-unavailable' });
+    for (const [event, facts] of continuationObservations(question, checkedCheckpoint)) observe(ctx, event, null, facts);
   };
 }

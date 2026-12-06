@@ -1,4 +1,15 @@
 export const nativeLine = value => `${JSON.stringify(value)}\n`;
+export const maxNativeHistoryBytes = 16 * 1024 * 1024;
+export const fitsNativeAppend = (data, size) => Buffer.byteLength(nativeLine(data)) + size + 512 <= maxNativeHistoryBytes;
+export const matchesNativeAppend = (entry, type, parentId, data) => entry?.type === 'custom' && entry.customType === type
+  && entry.parentId === parentId && JSON.stringify(entry.data) === JSON.stringify(data);
+
+export const privateNativeFile = (isFile, { uid, mode, nlink }, currentUid) => isFile && uid === currentUid && !(mode & 0o077) && nlink === 1;
+
+export function timingStorageDenial(result, { allowLazy = false, appendStarted = false } = {}) {
+  if (result.state === 'verified' || (allowLazy && result.state === 'not-yet-persisted')) return undefined;
+  return appendStarted ? 'unconfirmed-append' : result.reason ?? result.state;
+}
 
 /** Check that Pi's parsed entries are a complete, ordered native history */
 export function nativeHistoryMatches(raw, header, entries) {

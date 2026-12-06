@@ -2,6 +2,23 @@ const terminal = new Set(['cancel', 'cancelled', 'run-aborted', 'profile-changed
   'native-attempted', 'checkpoint-saved', 'native-cancelled', 'native-failed']);
 const nativeTerminal = new Set(['checkpoint-saved', 'native-cancelled', 'native-failed']);
 
+export const matchingNativeAttempt = (attempt, mode) => attempt?.mode === mode ? attempt : undefined;
+export const ownsNativeOutcome = (request, attempt) => !!request && attempt?.owner === request.id;
+export const keepsManualInvocation = (attempt, mode) => mode === 'manual' && !!matchingNativeAttempt(attempt, mode)?.owner;
+export const pendingEarlyRequest = (request, interrupted) => !!request && !request.started && !interrupted;
+
+export function earlyRequestDenial(request, timing, profile) {
+  if (request) return 'An earlier request is unresolved. Inspect its original outcome before requesting again.';
+  if (!timing.earlyRequest || !profile.id) return 'Early compaction is only available from notice and recommendation.';
+}
+
+export function earlySessionAvailable(path, parent, boundChild) {
+  return !!path && (!parent || boundChild());
+}
+
+export const dispatchedEarlyRequest = (request, dispatch, args, storageHold) => !!request && !!dispatch && args === dispatch && !storageHold;
+export const unconfirmedEarlyRequest = (request, owner, storageHold) => request?.id === owner && !storageHold;
+
 /** Identify a unique new native checkpoint on the original lineage, never by summary content */
 export function newActiveCheckpoint(entries, activeId, start) {
   if (!start?.leaf) return undefined;

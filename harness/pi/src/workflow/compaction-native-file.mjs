@@ -1,8 +1,6 @@
 import { closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readSync } from 'node:fs';
-import { awaitingFirstConversation, nativeHistoryMatches, nativeLine } from './compaction-history.mjs';
-
-export const maxNativeHistoryBytes = 16 * 1024 * 1024;
-const privateFile = info => info.isFile() && info.uid === process.getuid?.() && !(info.mode & 0o077) && info.nlink === 1;
+import { awaitingFirstConversation, matchesNativeAppend, maxNativeHistoryBytes, nativeHistoryMatches, nativeLine, privateNativeFile } from './compaction-history.mjs';
+const privateFile = info => privateNativeFile(info.isFile(), info, process.getuid?.());
 const sameFile = (a, b) => a.dev === b.dev && a.ino === b.ino;
 const held = reason => ({ state: 'held', reason });
 
@@ -28,8 +26,7 @@ export function withNativeHistory(manager, mutate, visit) {
     if (read !== raw.length || !privateFile(checked) || checked.size !== before.size || checked.ctimeMs !== before.ctimeMs
       || !sameFile(checked, lstatSync(path)) || !nativeHistoryMatches(raw, header, entries)) return held('history');
     return visit({ entries, size: before.size, confirm(entry, type, parentId, data) {
-      if (entry?.type !== 'custom' || entry.customType !== type || entry.parentId !== parentId
-        || JSON.stringify(entry.data) !== JSON.stringify(data)) return false;
+      if (!matchesNativeAppend(entry, type, parentId, data)) return false;
       const expected = Buffer.from(nativeLine(entry));
       const after = fstatSync(fd);
       if (!privateFile(after) || !sameFile(after, lstatSync(path)) || after.size !== before.size + expected.length

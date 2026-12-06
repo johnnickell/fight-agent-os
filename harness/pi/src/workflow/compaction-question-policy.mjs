@@ -15,6 +15,54 @@ export function openQuestion(current, text, refs, branch) {
   }
 }
 
+export function questionToolAvailable(currentSession, authority, aborted, compacting) {
+  return currentSession && !!authority && !aborted && !compacting;
+}
+
+export function replyDialogAvailable(terminal, idle, pending, compacting, replying) {
+  return terminal && idle && !pending && !compacting && !replying;
+}
+
+export function questionInspection(saved) {
+  return saved.state === 'open' || saved.state === 'answered' ? { state: saved.state, id: saved.id } : saved;
+}
+
+export function questionEvidence(saved) {
+  if (saved.state === 'held') return saved;
+  const { authority: _authority, ...evidence } = saved;
+  return { ...evidence, continuation: 'unresolved', next: 'Check current governing instructions, approvals and uncertain operations with their owners before acting.' };
+}
+
+/** @returns {[string, 'info' | 'warning']} */
+export function replyNotice(replied, id) {
+  return replied.state === 'answered' ? [`Answer saved for ${id}. No work was restarted.`, 'info']
+    : [`Answer not confirmed (${replied.reason}).`, 'warning'];
+}
+
+export function questionStoreDenial(header, session, path, authority) {
+  if (!path || !header || header.id !== session || header.parentSession || !fingerprint(authority)) {
+    return 'question-lineage-or-authority-unavailable';
+  }
+}
+
+export function questionStorageResult(result, appendUncertain) {
+  if (appendUncertain) return heldQuestion('uncertain-question-append');
+  if (result.reason === 'history') return heldQuestion('question-history-mismatch');
+  if (result.reason === 'private-file' || result.reason === 'lineage' || result.state === 'not-yet-persisted') {
+    return heldQuestion('private-question-storage-unavailable');
+  }
+  return result;
+}
+
+export function questionAppendResult(data, savedId, confirmed) {
+  if (!confirmed) return heldQuestion('uncertain-question-append');
+  return data.state === 'open' ? { state: 'open', id: savedId } : { state: 'answered', id: data.question, reply: savedId };
+}
+
+export function replyOriginDenial(authentic) {
+  return authentic ? undefined : heldQuestion('question-reply-origin-unverified');
+}
+
 export function answerQuestion(current, question, answer) {
   if (current.state === 'open' && question === current.id && boundedText(answer)) {
     return { state: 'answered', question, answer };

@@ -1,7 +1,7 @@
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { checkpointQuestions } from './compaction-question.mjs';
-import { questionDialogIsCurrent, safeQuestionDisplay } from './compaction-question-policy.mjs';
+import { questionDialogIsCurrent, questionEvidence, questionInspection, questionToolAvailable, replyDialogAvailable, replyNotice, safeQuestionDisplay } from './compaction-question-policy.mjs';
 
 const shortcut = 'ctrl+alt+y';
 const replyOrigin = Symbol('native question shortcut');
@@ -38,31 +38,27 @@ export function installCompactionQuestions(pi: ExtensionAPI, authority: (ctx: Ex
       question: Type.Optional(Type.String({ maxLength: 4096 })), refs: Type.Optional(Type.Array(Type.String(), { maxItems: 8 })),
       id: Type.Optional(Type.String()) }, { additionalProperties: false }),
     async execute(_id, args, signal, _update, ctx) {
-      if (!store || session !== ctx.sessionManager.getSessionId() || !authority(ctx) || signal?.aborted || compacting) {
+      const current = !!store && session === ctx.sessionManager.getSessionId();
+      if (!questionToolAvailable(current, current && authority(ctx), signal?.aborted, compacting)) {
         if (args.action === 'resolve') observeContinuation(ctx);
         return result({ state: 'held', reason: 'private-native-operator-channel-unavailable' });
       }
       if (args.action === 'open') {
-        const saved = store.open(args.question, args.refs ?? []);
+        const saved = store!.open(args.question, args.refs ?? []);
         return result(saved.state === 'open' ? { ...saved, next: `Ask the operator to answer with ${shortcut}; do not use ordinary chat as the saved reply.` } : saved);
       }
       if (args.action === 'resolve') {
-        const saved = store.resolve(args.id);
-        if (saved.state === 'held') {
-          observeContinuation(ctx);
-          return result(saved);
-        }
-        observeContinuation(ctx, saved.id, saved.checkpoint);
-        const { authority: _authority, ...evidence } = saved;
-        return result({ ...evidence, continuation: 'unresolved', next: 'Check current governing instructions, approvals and uncertain operations with their owners before acting.' });
+        const saved = store!.resolve(args.id);
+        if (saved.state === 'held') observeContinuation(ctx);
+        else observeContinuation(ctx, saved.id, saved.checkpoint);
+        return result(questionEvidence(saved));
       }
-      const saved = store.read();
-      return result(saved.state === 'open' || saved.state === 'answered' ? { state: saved.state, id: saved.id } : saved);
+      return result(questionInspection(store!.read()));
     } });
   pi.registerShortcut(shortcut, { description: 'Answer the exact saved Fight question', async handler(ctx) {
     const active = store;
-    if (!active || session !== ctx.sessionManager.getSessionId() || !nativeTerminal(ctx) || !ctx.isIdle()
-      || ctx.hasPendingMessages() || compacting || replying) return;
+    if (!active || session !== ctx.sessionManager.getSessionId()
+      || !replyDialogAvailable(nativeTerminal(ctx), ctx.isIdle(), ctx.hasPendingMessages(), compacting, replying)) return;
     const saved = active.read();
     if (saved.state !== 'open') {
       ctx.ui.notify(saved.state === 'held' ? `Saved question unavailable (${saved.reason}).` : 'No saved question is waiting.', 'info');
@@ -79,8 +75,8 @@ export function installCompactionQuestions(pi: ExtensionAPI, authority: (ctx: Ex
         return;
       }
       const replied = active.reply(saved.id, answer, replyOrigin);
-      ctx.ui.notify(replied.state === 'answered' ? `Answer saved for ${saved.id}. No work was restarted.` :
-        `Answer not confirmed (${replied.reason}).`, replied.state === 'answered' ? 'info' : 'warning');
+      const [message, level] = replyNotice(replied, saved.id);
+      ctx.ui.notify(message, level);
     } finally {
       if (active === store) replying = false;
     }
