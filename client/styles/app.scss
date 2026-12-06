@@ -1,4 +1,5 @@
 // Agent OS installs the package stylesheet before its own local fonts and product styles.
 @use 'fonts';
 @use 'pages/dashboard';
+@use 'pages/installation-guide';
 @use 'components/swagger';

@@ -41,6 +41,13 @@ See the [capability inventory](planning/FOUNDATION.md), [roadmap](planning/ROADM
 Use Git and Docker with Compose. Application tooling runs through the repository's `bin/` wrappers.
 Local HTTPS also requires [mkcert and explicit trust enrollment](docs/engineering/LOCAL_HTTPS.md).
 
+Before preparing a local Planning installation, run `./bin/planning-preflight` from the checkout.
+It does not start the application or change settings. Add `--check-github` to allow one anonymous
+HTTPS request to `github.com`. After sign-in, users with `READ_INSTALLATION_INFORMATION` can
+open the **Planning installation guide** from Dashboard to follow operator tasks and read safe
+installation observations. The guide identifies the Linux reference and pending macOS qualification;
+a successful preflight does not qualify either platform.
+
 ### Fresh OrbStack install with DockerProxy
 
 Use this sequence when moving an existing Fight installation to a fresh OrbStack engine on the

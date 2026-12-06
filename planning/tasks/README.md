@@ -77,7 +77,7 @@
 | [TASK-00072](00072-TASK.md) | Establish the installation-owned Planning runtime | done | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00073](00073-TASK.md) | Establish contained approved-root access | done | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00074](00074-TASK.md) | Expose authorized installation capabilities and diagnostics | done | [TICKET-00023](../tickets/00023-TICKET.md) |
-| [TASK-00075](00075-TASK.md) | Deliver the guided Planning installation journey | ready-for-agent | [TICKET-00023](../tickets/00023-TICKET.md) |
+| [TASK-00075](00075-TASK.md) | Deliver the guided Planning installation journey | done | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00076](00076-TASK.md) | Qualify supported local Planning operation | ready-for-human | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00077](00077-TASK.md) | Accept the repository identity and link-consistency ADR | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00078](00078-TASK.md) | Register and inspect stable repositories | done | [TICKET-00024](../tickets/00024-TICKET.md) |

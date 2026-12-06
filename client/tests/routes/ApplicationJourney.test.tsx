@@ -487,6 +487,10 @@ describe('authoritative frame transitions', () => {
       expect(await screen.findByRole('heading', { name: route.title, level: 1 })).toBeVisible();
       if (route.destination === 'dashboard')
         expect(screen.getByRole('heading', { name: 'Not installed yet' })).toBeVisible();
+      else if (route.destination === 'installation-guide')
+        expect(
+          screen.getByRole('button', { name: 'Check installation capabilities' })
+        ).toBeVisible();
       else if (route.destination === 'swagger')
         expect(screen.getByText('Documentation disabled')).toBeVisible();
       else if (route.destination === 'password-change')
@@ -509,6 +513,7 @@ describe('authoritative frame transitions', () => {
   );
 
   it.each([
+    ['/installation-guide', 'READ_INSTALLATION_INFORMATION'],
     ['/swagger', 'READ_SWAGGER'],
     ['/account/sessions', 'READ_OWN_SESSIONS'],
     ['/admin/users', 'READ_USERS'],
