@@ -2,7 +2,11 @@ import { apiFailure, evaluateAccess, hasExactKeys } from '@fight-systems/react-f
 
 import { guideRevision, guideSource } from '@/features/installation/guide';
 
-import type { ApiClient, AuthorityCache, AuthorityScope } from '@fight-systems/react-foundation/account';
+import type {
+  ApiClient,
+  AuthorityCache,
+  AuthorityScope
+} from '@fight-systems/react-foundation/account';
 
 export const installationPermission = 'READ_INSTALLATION_INFORMATION';
 const requirements = [{ kind: 'permissions', all: [installationPermission] }] as const;
