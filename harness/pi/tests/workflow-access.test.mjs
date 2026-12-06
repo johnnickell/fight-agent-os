@@ -113,6 +113,21 @@ test('workflow checkpoints preserve subject, selected checkout and query/status 
   assert.equal(restore().skill, 'release');
 });
 
+test('Build reads the TASK and mode outside the checkout path', () => {
+  const access = new WorkflowAccess('local', { checkout: '/project/linked' });
+  const invoke = args => access.input(`/skill:build ${args}`, 'interactive', hasWorkflowSkill);
+  for (const [args, taskId, checkout, mode] of [
+    ['TASK-00586 --checkout /project/status', 'TASK-00586', '/project/status', 'default'],
+    ['TASK-00586 --checkout "/project with spaces/query"', 'TASK-00586', '/project with spaces/query', 'default'],
+    ['TASK-00586 status --checkout /project/trace', 'TASK-00586', '/project/trace', 'status'],
+    ['--checkout /project/TASK-00586/status', null, '/project/TASK-00586/status', 'default'],
+  ]) {
+    assert.equal(invoke(args), true);
+    assert.deepEqual({ taskId: access.taskId, checkout: access.checkout, mode: access.mode }, { taskId, checkout, mode });
+  }
+  assert.throws(() => invoke('TASK-00586 --checkout relative/status'), { code: 'workflow-checkout-required' });
+});
+
 test('writing-for-agents selects only an explicit TASK and plain approval does not change the selection', () => {
   const sessionId = randomUUID();
   const access = new WorkflowAccess('local', { checkout: '/project/main' });
