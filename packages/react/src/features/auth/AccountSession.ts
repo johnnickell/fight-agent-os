@@ -83,6 +83,20 @@ export function createAccountSession<T extends { clear(): void; dispose(): void 
       coordinator.authorityChanged();
     }
   });
+  let lastVerifiedUserId: string | undefined;
+  authority.subscribe(() => {
+    const state = authority.getSnapshot();
+    if (state.status !== 'authenticated') return;
+    // A refresh can retire authority without replacing the account that received the refusal.
+    const replaced =
+      lastVerifiedUserId !== undefined && lastVerifiedUserId !== state.principal.userId;
+    lastVerifiedUserId = state.principal.userId;
+    if (!replaced) return;
+    users.retry();
+    sessions.retry();
+    invitations.retry();
+    users.invalidate();
+  });
   return {
     authority,
     intent,
