@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "7070beb16e9a3f52a89c6d3c3b5e43dee7f860ab"
+REVISION = "ed1e054e20981ad1a9571f636e5f65fc541c1067"
 
 with Diagram(
     "Confirm a checkout link | existing implementation\n"
@@ -46,5 +46,5 @@ with Diagram(
     inspect >> Edge(label="3 and 6. Observe via CheckoutObserver") >> observe
     confirm >> Edge(label="5. CommandBus (indirect)") >> link
     link >> Edge(label="6. Recheck exact consent; refuse drift") >> inspect
-    link >> Edge(label="7. If verified: commit links and audit") >> write
+    link >> Edge(label="7. Check claims, then commit links and audit") >> write
     link >> Edge(label="8. After commit: dispatch success events") >> events
