@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dispatchedEarlyRequest, earlyRequestDenial, earlySessionAvailable, keepsManualInvocation, matchingNativeAttempt,
-  ownsNativeOutcome, pendingEarlyRequest, unconfirmedEarlyRequest } from '../src/workflow/compaction-attempt.mjs';
+import { dispatchedEarlyRequest, earlyRequestDenial, earlySessionAvailable, explicitEarlyCancellation, keepsManualInvocation,
+  matchingNativeAttempt, ownsNativeOutcome, pendingEarlyRequest, settledEarlyRequest, tracksEarlyRequest, unconfirmedEarlyRequest } from '../src/workflow/compaction-attempt.mjs';
 import { fitsNativeAppend, matchesNativeAppend, privateNativeFile, timingStorageDenial } from '../src/workflow/compaction-history.mjs';
 import { questionAppendResult, questionEvidence, questionInspection, questionStorageResult, questionStoreDenial,
   questionToolAvailable, replyDialogAvailable, replyNotice, replyOriginDenial } from '../src/workflow/compaction-question-policy.mjs';
@@ -36,6 +36,35 @@ test('an explicit request cannot be replaced or dispatched without its current f
   assert.equal(unconfirmedEarlyRequest(request, 'original'), true);
   assert.equal(unconfirmedEarlyRequest(request, 'newer'), false);
   assert.equal(unconfirmedEarlyRequest(request, 'original', 'held'), false);
+});
+
+test('explicit cancellation preserves a possibly started request but can settle a recovered unstarted one', () => {
+  const recovered = { id: 'original', started: false };
+  assert.equal(pendingEarlyRequest(recovered, true), false);
+  assert.equal(explicitEarlyCancellation(recovered), 'cancelled');
+  assert.equal(explicitEarlyCancellation({ ...recovered, started: true }), 'reconcile');
+  assert.equal(explicitEarlyCancellation(undefined), 'none');
+});
+
+test('only a current unstarted request dispatches at settlement, and abort settles without dispatch', () => {
+  const request = { id: 'original' };
+  assert.deepEqual(settledEarlyRequest(request, false, undefined, false), { action: 'dispatch', id: 'original' });
+  assert.deepEqual(settledEarlyRequest(request, false, undefined, true), { action: 'run-aborted' });
+  for (const [candidate, interrupted, storageHold] of [
+    [undefined, false, undefined], [request, true, undefined],
+    [{ ...request, started: true }, false, undefined], [request, false, 'held'],
+  ]) {
+    assert.equal(settledEarlyRequest(candidate, interrupted, storageHold, false), undefined);
+    assert.equal(settledEarlyRequest(candidate, interrupted, storageHold, true), undefined);
+  }
+});
+
+test('native compaction is tracked for the current request, not a recovered request awaiting reconciliation', () => {
+  const request = { id: 'original' };
+  assert.equal(tracksEarlyRequest(request, false), true);
+  assert.equal(tracksEarlyRequest({ ...request, started: true }, false), true);
+  assert.equal(tracksEarlyRequest(request, true), false);
+  assert.equal(tracksEarlyRequest(undefined, false), false);
 });
 
 test('a parent session link is not live child authority, and a session needs a file', () => {

@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { SettingsManager, VERSION, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
-import { dispatchedEarlyRequest, earlyRequestDenial, earlySessionAvailable, keepsManualInvocation, matchingNativeAttempt,
-  newActiveCheckpoint, ownsNativeOutcome, pendingEarlyRequest, unconfirmedEarlyRequest, unresolvedTimingAttempts } from './compaction-attempt.mjs';
+import { dispatchedEarlyRequest, earlyRequestDenial, earlySessionAvailable, explicitEarlyCancellation, keepsManualInvocation,
+  matchingNativeAttempt, newActiveCheckpoint, ownsNativeOutcome, pendingEarlyRequest, settledEarlyRequest, tracksEarlyRequest,
+  unconfirmedEarlyRequest, unresolvedTimingAttempts } from './compaction-attempt.mjs';
 import { fitsNativeAppend, timingStorageDenial } from './compaction-history.mjs';
 import { withNativeHistory } from './compaction-native-file.mjs';
 import { changedNotices, compactionGuidance, compactionObservation, continuationObservations, nativeFailure,
@@ -153,8 +154,9 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
       if (!currentAuthority || signal?.aborted) return result('Current session authority unavailable.');
       if (!checkStorage(ctx)) { display(ctx); return result(storageHold!); }
       if (args.action === 'cancel') {
-        if (request?.started) return result('Cannot clear an attempt that may have started. Reconcile its original outcome first.');
-        if (request) finish(ctx, 'cancelled');
+        const cancellation = explicitEarlyCancellation(request);
+        if (cancellation === 'reconcile') return result('Cannot clear an attempt that may have started. Reconcile its original outcome first.');
+        if (cancellation === 'cancelled') finish(ctx, cancellation);
         display(ctx);
         return result(storageHold ?? 'No pending early request will start. Native compaction is unchanged.');
       }
@@ -230,13 +232,14 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
     if (updates) return { systemPrompt: `${event.systemPrompt}\n\nFight compaction: ${updates}` };
   });
   pi.on('agent_settled', (event, ctx) => {
-    if (!request || !pendingEarlyRequest(request, interrupted) || storageHold) return;
-    if (event.aborted) { finish(ctx, 'run-aborted'); display(ctx); return; }
-    dispatch = request.id;
+    const decision = settledEarlyRequest(request, interrupted, storageHold, event.aborted);
+    if (!decision) return;
+    if (decision.action === 'run-aborted') { finish(ctx, decision.action); display(ctx); return; }
+    dispatch = decision.id;
     pi.sendUserMessage(`/${command} ${dispatch}`, { expandPromptTemplates: true });
   });
   pi.on('session_before_compact', (event, ctx) => {
-    if (request && !interrupted) nativeAttempted = true;
+    if (tracksEarlyRequest(request, interrupted)) nativeAttempted = true;
     if (!keepsManualInvocation(nativeAttempt, event.reason)) {
       nativeAttempt = { id: randomUUID(), mode: event.reason };
     }

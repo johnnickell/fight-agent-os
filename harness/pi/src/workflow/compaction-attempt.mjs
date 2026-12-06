@@ -5,7 +5,18 @@ const nativeTerminal = new Set(['checkpoint-saved', 'native-cancelled', 'native-
 export const matchingNativeAttempt = (attempt, mode) => attempt?.mode === mode ? attempt : undefined;
 export const ownsNativeOutcome = (request, attempt) => !!request && attempt?.owner === request.id;
 export const keepsManualInvocation = (attempt, mode) => mode === 'manual' && !!matchingNativeAttempt(attempt, mode)?.owner;
-export const pendingEarlyRequest = (request, interrupted) => !!request && !request.started && !interrupted;
+export const tracksEarlyRequest = (request, interrupted) => !!request && !interrupted;
+export const pendingEarlyRequest = (request, interrupted) => tracksEarlyRequest(request, interrupted) && !request.started;
+
+export function explicitEarlyCancellation(request) {
+  if (!request) return 'none';
+  return request.started ? 'reconcile' : 'cancelled';
+}
+
+export function settledEarlyRequest(request, interrupted, storageHold, aborted) {
+  if (!pendingEarlyRequest(request, interrupted) || storageHold) return;
+  return aborted ? { action: 'run-aborted' } : { action: 'dispatch', id: request.id };
+}
 
 export function earlyRequestDenial(request, timing, profile) {
   if (request) return 'An earlier request is unresolved. Inspect its original outcome before requesting again.';
