@@ -140,6 +140,21 @@ test('writing-for-agents selects only an explicit TASK and plain approval does n
   }
 });
 
+test('Land selects planning work by description or record without borrowing an ID from the checkout path', () => {
+  const checkout = '/project/TASK-00042';
+  const access = new WorkflowAccess('local', { checkout });
+  for (const [request, expected] of [
+    ['publish the updated roadmap', null],
+    ['record cancellation of TICKET-00077', 'TICKET-00077'],
+    ['TASK-00089', 'TASK-00089'],
+  ]) {
+    assert.equal(access.input(`/skill:land ${request} --checkout ${checkout}`, 'interactive', hasWorkflowSkill), true);
+    assert.equal(access.skill, 'land');
+    assert.equal(access.taskId, expected);
+    assert.equal(access.checkout, checkout);
+  }
+});
+
 test('release assessors select and restore a version and explicit checkout', () => {
   const sessionId = randomUUID(), checkout = '/Users/john/Projects/Fight/fight-common';
   const access = new WorkflowAccess('local', { checkout: '/project/provider' });
