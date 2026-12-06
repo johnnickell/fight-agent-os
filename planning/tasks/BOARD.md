@@ -28,7 +28,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | ready-for-agent | — | — |
-| 3 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | — (standalone bug) | ready-for-agent | — | — |
+| 3 | [TASK-00663](00663-TASK.md) | Check host HTTPS ingress without an in-app callback | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | — (standalone bug) | ready-for-agent | — | — |
