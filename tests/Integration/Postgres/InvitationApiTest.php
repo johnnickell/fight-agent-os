@@ -18,6 +18,7 @@ use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
 use App\Application\Authorization\InstallationAssignmentPolicy;
 use App\Application\Authorization\PermissionGuard;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -41,6 +42,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
@@ -83,6 +85,7 @@ final class InvitationApiTest extends TestCase
     private CredentialDeliveryOutcome $providerOutcome = CredentialDeliveryOutcome::RETRYABLE_FAILURE;
     private bool $providerThrows = false;
     private bool $revokeDuringDelivery = false;
+    private bool $loseRollbackAcknowledgement = false;
     private TestHandler $logs;
 
     /**
@@ -113,6 +116,29 @@ final class InvitationApiTest extends TestCase
         $container = require dirname(__DIR__, 3).'/config/services.php';
         self::assertInstanceOf(Container::class, $container);
         $this->container = $container;
+        $connection = $container->get(Connection::class);
+        $writeConnection = new class (
+            $connection->getParams(),
+            $connection->getDriver(),
+            $connection->getConfiguration()
+        ) extends Connection {
+            public ?Closure $afterRollback = null;
+
+            /**
+             * Simulates loss of the acknowledgement after the PostgreSQL rollback
+             */
+            public function rollBack(): void
+            {
+                parent::rollBack();
+                ($this->afterRollback)?->__invoke();
+            }
+        };
+        $writeConnection->afterRollback = function (): void {
+            if ($this->loseRollbackAcknowledgement) {
+                throw new RuntimeException('private-rollback-acknowledgement');
+            }
+        };
+        $container->set(Connection::class, static fn(): Connection => $writeConnection);
         // Keep JWT, current authority, admission and delivery on one clock before services resolve.
         $container->set(Clock::class, fn(): Clock => $this->clock);
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
@@ -579,6 +605,42 @@ final class InvitationApiTest extends TestCase
         self::assertSame(0, (int) $this->connection->fetchOne(
             "SELECT count(*) FROM audit_evidence WHERE action = 'user.invitation_role_confirmed'"
         ));
+        self::assertCount(1, $this->logs->getRecords());
+        self::assertSame(
+            ['http_status' => 503, 'exception_type' => \App\Application\Failure\IncompleteInvitation::class],
+            $this->logs->getRecords()[0]->context
+        );
+    }
+
+    /**
+     * Reports no confirmed steps when a database failure closes the transaction boundary
+     */
+    public function testUncertainRollbackReturnsUnknownIssuance(): void
+    {
+        $this->connection->executeStatement(
+            "ALTER TABLE audit_evidence ADD CONSTRAINT invitation_api_abort
+                CHECK (action <> 'user.invitation_role_confirmed') NOT VALID"
+        );
+        $this->loseRollbackAcknowledgement = true;
+        $response = $this->issue(['email' => 'new@example.test', 'mode' => 'ordinary']);
+        $data = $this->assertResponse($response, 503)['data'];
+        self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->isClosed());
+        self::assertSame([
+            'user_id'    => null,
+            'assignment' => 'unknown',
+            'audit'      => 'unconfirmed',
+            'delivery'   => null
+        ], $data);
+        self::assertSame(1, $this->providerCalls);
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
+        self::assertSame([InstallationManagedPolicy::USER_ROLE_ID], $this->connection->fetchFirstColumn(
+            'SELECT ur.role_id FROM user_role_assignments ur JOIN users u ON u.id = ur.user_id WHERE u.email = ?',
+            ['new@example.test']
+        ));
+        self::assertSame(0, (int) $this->connection->fetchOne(
+            "SELECT count(*) FROM audit_evidence WHERE action = 'user.invitation_role_confirmed'"
+        ));
+        self::assertStringNotContainsString('private-rollback-acknowledgement', (string) $response->getBody());
         self::assertCount(1, $this->logs->getRecords());
         self::assertSame(
             ['http_status' => 503, 'exception_type' => \App\Application\Failure\IncompleteInvitation::class],
