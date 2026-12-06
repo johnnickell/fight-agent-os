@@ -672,4 +672,5 @@
 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
 | [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | ready-for-agent | — |
+| [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | ready-for-agent | — |
 <!-- /planning:records -->
