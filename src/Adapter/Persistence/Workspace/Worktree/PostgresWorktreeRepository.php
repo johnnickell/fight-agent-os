@@ -62,10 +62,13 @@ SQL;
      */
     public function add(Worktree $worktree): void
     {
+        // The Project revision update serializes links before this statement checks existing claims.
         $inserted = $this->connection->executeStatement(<<<'SQL'
 INSERT INTO worktrees (id, project_id, host_id, checkout_id, root_locator, relative_path,
                        worktree_path, worktree_path_key, worktree_identity, approval_identity)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_worktree_host_location DO NOTHING
+SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+WHERE NOT EXISTS (SELECT 1 FROM worktrees WHERE checkout_id = ? AND worktree_identity = ?)
+ON CONFLICT ON CONSTRAINT uq_worktree_host_location DO NOTHING
 SQL, [
             $worktree->id->toString(),
             $worktree->checkout->projectId->toString(),
@@ -76,7 +79,9 @@ SQL, [
             $worktree->worktreePath,
             hash('sha256', $worktree->worktreePath),
             $worktree->worktreeIdentity,
-            $worktree->approvalIdentity
+            $worktree->approvalIdentity,
+            $worktree->checkout->id->toString(),
+            $worktree->worktreeIdentity
         ]);
         if ($inserted !== 1) {
             throw new ProjectConflict('worktree_claim');

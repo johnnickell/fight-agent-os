@@ -19,6 +19,7 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
 {
     public bool $replacePrimary = false;
     public string $rootLocator = 'root:sample';
+    public string $siblingPath = 'sibling';
 
     /**
      * Constructs QualifiedCheckoutObservation
@@ -36,14 +37,15 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
      */
     public function observe(HostId $hostId, string $rootLocator, string $relativePath): ?CheckoutEvidence
     {
-        if ($rootLocator !== $this->rootLocator || !in_array($relativePath, ['checkout', 'sibling', 'clone'], true)) {
+        $paths = ['checkout', $this->siblingPath, 'clone'];
+        if ($rootLocator !== $this->rootLocator || !in_array($relativePath, $paths, true)) {
             return null;
         }
         $mount = '/private-mount-'.substr($rootLocator, 5);
-        $primary = $relativePath !== 'sibling';
+        $primary = $relativePath !== $this->siblingPath;
         $checkout = $relativePath === 'clone' ? 'clone' : 'checkout';
         $common = $mount.'/'.$checkout.'/.git';
-        $object = $this->replacePrimary && $primary ? 'replacement' : $relativePath;
+        $object = $primary ? ($this->replacePrimary ? 'replacement' : $relativePath) : 'sibling';
 
         $evidence = new CheckoutEvidence(
             $rootLocator,
@@ -54,7 +56,7 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
             'private-mount-observation',
             'private-object-'.$object,
             false,
-            $checkout === 'clone' ? [] : [$mount.'/'.($primary ? 'sibling' : 'checkout')],
+            $checkout === 'clone' ? [] : [$mount.'/'.($primary ? $this->siblingPath : 'checkout')],
             [],
             [['name' => 'origin', 'kind' => 'url', 'locator' => 'https://example.test/sample.git']],
             $primary ? 'branch' : 'detached',

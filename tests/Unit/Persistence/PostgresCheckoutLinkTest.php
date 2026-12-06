@@ -107,7 +107,7 @@ final class PostgresCheckoutLinkTest extends TestCase
             'worktree' => [[
                 $row['worktree_id'], $row['project_id'], $row['host_id'], $row['id'], $row['root_locator'],
                 $row['relative_path'], $row['worktree_path'], hash('sha256', $row['worktree_path']),
-                $row['worktree_identity'], $row['approval_identity']
+                $row['worktree_identity'], $row['approval_identity'], $row['id'], $row['worktree_identity']
             ]],
             'designation' => [[$row['project_id']], [$row['project_id'], $row['worktree_id']]],
             default => [[

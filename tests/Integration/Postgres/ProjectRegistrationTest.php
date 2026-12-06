@@ -730,6 +730,33 @@ SQL);
     }
 
     /**
+     * Refuses a fresh first link for the same linked Worktree observed at a moved path
+     */
+    public function testCheckoutRefusesObservedWorktreeMove(): void
+    {
+        [$project, $host, $observer] = $this->checkoutFixture();
+        $collection = '/'.$project.'/checkouts';
+        $designation = '/'.$project.'/designated-worktree';
+        $first = $this->checkoutBody($project, $host, 'sibling');
+        $this->assertResponse($this->request('POST', $collection, $first), 200, 'link');
+        $linked = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        $choose = ['worktree_id' => $linked['worktrees'][0]['worktree_id'], 'expected_revision' => $linked['revision']];
+        $this->assertResponse($this->request('PUT', $designation, $choose), 200, 'designate');
+        $observer->siblingPath = 'moved';
+        $before = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        self::assertSame('unavailable', $before['worktrees'][0]['availability']);
+        self::assertTrue($before['worktrees'][0]['designated']);
+        $history = $this->history();
+        self::assertSame(['checkout_linked', 'worktree_linked', 'worktree_designated'], $history);
+
+        $fresh = $this->checkoutBody($project, $host, 'moved');
+        $this->assertResponse($this->request('POST', $collection, $fresh), 409, 'link');
+        self::assertSame($before, $this->assertResponse($this->request('GET', $collection), 200, 'links')['data']);
+        self::assertSame($history, $this->history());
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM checkouts'));
+    }
+
+    /**
      * Competing links and competing designations observe the same revision but each produce one winner
      */
     public function testCompetingCheckoutChanges(): void

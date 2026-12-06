@@ -26,7 +26,9 @@ interface WorktreeRepository
     public function forProject(ProjectId $projectId): array;
 
     /**
-     * Adds a Worktree in the caller's transaction
+     * Adds a Worktree only when its location and observation are not already claimed
+     *
+     * The caller advances the Project revision and verifies the Checkout in the same transaction.
      */
     public function add(Worktree $worktree): void;
 
