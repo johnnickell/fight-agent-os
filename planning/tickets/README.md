@@ -163,4 +163,7 @@
 | [TICKET-00158](00158-TICKET.md) | Load Project pages without a query per row | done | [EPIC-00029](../epics/00029-EPIC.md) |
 | [TICKET-00159](00159-TICKET.md) | Ship the Fight design system pilot on Roles, Users, and Permissions | ready-for-agent | [EPIC-00030](../epics/00030-EPIC.md) |
 | [TICKET-00160](00160-TICKET.md) | Improve login, password reset, and activation with the Fight design system | ready-for-agent | [EPIC-00030](../epics/00030-EPIC.md) |
+| [TICKET-00161](00161-TICKET.md) | Use matching Gruvbox themes in Pi and agnoster | ready-for-agent | [EPIC-00031](../epics/00031-EPIC.md) |
+| [TICKET-00162](00162-TICKET.md) | Complete the built-in Herdr palette set | ready-for-agent | [EPIC-00031](../epics/00031-EPIC.md) |
+| [TICKET-00163](00163-TICKET.md) | Qualify opt-in Herdr theme tracking | ready-for-agent | [EPIC-00031](../epics/00031-EPIC.md) |
 <!-- /planning:records -->
