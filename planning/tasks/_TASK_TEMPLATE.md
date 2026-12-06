@@ -18,7 +18,10 @@ State the bounded use case or chore and its independently reviewable outcome. A 
 ## Scope
 
 - In scope:
-- Out of scope:
+- Out of scope: name the excluded action and its object. For example, preserve “publish the starter package”
+  when carrying a TICKET restriction into a TASK. An explicit [Build](../../.pi/skills/build/SKILL.md) delegates
+  the non-force push and ready PR to Land after independent Review and applicable QA pass. Human merge, package
+  release and deployment are separate decisions. Record a local-only or no-PR limit when the maintainer sets it.
 
 ## Use cases and contracts
 

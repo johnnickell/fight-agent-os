@@ -55,7 +55,8 @@ selected checkout. A clear initial request or follow-up is sufficient. Ask only 
 about the content, destination or requested action remains unresolved. Follow the [interactive writing
 assignment](../../../harness/pi/WORKFLOW_RULE.md#interactive-writing-assignment).
 
-For one record or a batch, use the target’s templates and conventions. When asked to turn an audit into
+For one record or a batch, use the target’s templates and conventions. When writing TASKs, apply the
+[TASK scope guidance](../../../planning/tasks/_TASK_TEMPLATE.md#scope) to delivery exclusions. When asked to turn an audit into
 ten TASKs, use the findings as a single assignment. Check existing work for duplicates, check live and
 archived IDs before allocating, and preserve the findings, parentage and dependencies across the set.
 Write all requested records first. Run the target’s refresh once for the batch (in Fight projects,

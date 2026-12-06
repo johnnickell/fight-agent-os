@@ -15,7 +15,7 @@ This skill turns a TICKET into dependency-ordered implementation TASKs. A TASK i
    TICKET is an explicit narrower choice; preserve it and record any remaining map work without reconfirming it.
 2. Inspect live and archived TASKs before allocating IDs.
 3. Draft vertical implementation slices:
-   - Each TASK delivers an independently reviewable outcome.
+   - Each TASK delivers an independently reviewable outcome. Follow the [TASK scope guidance](../../../planning/tasks/_TASK_TEMPLATE.md#scope) when carrying exclusions from the TICKET.
    - Prefer complete paths through Domain, Application, Adapter, and UI over layer-only slices.
    - Use explicit blockers for true dependencies only.
    - Keep prefactors small and first when they make the change safe.
