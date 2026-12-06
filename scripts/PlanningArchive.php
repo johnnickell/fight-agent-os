@@ -299,10 +299,41 @@ final class PlanningArchive
                 throw new RuntimeException('Cannot rewrite Markdown links in '.$this->relative($path));
             }
             if ($rewritten !== $text) {
-                Native::require(
-                    @file_put_contents($path, $rewritten) === strlen($rewritten),
-                    'Cannot write '.$this->relative($path)
-                );
+                $this->replaceMarkdown($path, $rewritten);
+            }
+        }
+    }
+
+    /**
+     * Replaces one complete Markdown file without writing into the original
+     *
+     * @param string $path Markdown path
+     * @param string $text Complete replacement contents
+     */
+    private function replaceMarkdown(string $path, string $text): void
+    {
+        $message = 'Cannot write '.$this->relative($path);
+        $mode = !is_link($path) && is_writable($path) ? fileperms($path) : false;
+        $temporary = dirname($path).'/.planning-'.bin2hex(random_bytes(16)).'.tmp';
+        $stream = $mode === false ? false : @fopen($temporary, 'xb');
+        if ($stream === false) {
+            throw new RuntimeException($message);
+        }
+
+        $replaced = false;
+        try {
+            try {
+                $bytes = @chmod($temporary, $mode & 0777) ? @fwrite($stream, $text) : false;
+            } finally {
+                $closed = @fclose($stream);
+            }
+            $replaced = $bytes === strlen($text) && $closed && @rename($temporary, $path);
+            if (!$replaced) {
+                throw new RuntimeException($message);
+            }
+        } finally {
+            if (!$replaced) {
+                unlink($temporary);
             }
         }
     }
