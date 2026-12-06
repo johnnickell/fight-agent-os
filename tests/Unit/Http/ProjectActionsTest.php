@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
+use App\Adapter\Http\Action\Api\V1\Projects\DesignateWorktreeAction;
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
+use App\Adapter\Http\Action\Api\V1\Projects\LinkCheckoutAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ListProjectCheckoutsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectConflictsAction;
@@ -17,20 +20,25 @@ use App\Adapter\Http\Responder\Api\V1\Projects\GetProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\ListProjectsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewCheckoutLinkResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewProjectConflictsResponder;
+use App\Adapter\Http\Responder\Api\V1\Projects\ProjectCheckoutsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\RegisterProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\References\GenerateExceptionalReferenceResponder;
 use App\Adapter\Reference\ExceptionalReferences;
 use App\Application\Workspace\Checkout\CheckoutLinkPreview;
+use App\Application\Workspace\Checkout\ProjectCheckoutsView;
 use App\Application\Workspace\Project\View\ProjectConflicts;
 use App\Application\Workspace\Project\View\ProjectPage;
 use App\Application\Workspace\Project\View\ProjectView;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Workspace\Checkout\Command\LinkCheckout;
+use App\Domain\Workspace\Checkout\Query\ListProjectCheckouts;
 use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Command\RegisterProject;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
+use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\Query\GetProjectById;
@@ -39,6 +47,8 @@ use App\Domain\Workspace\Project\Query\PreviewProjectConflicts;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\Command\DesignateWorktree;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -58,6 +68,7 @@ use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -345,6 +356,134 @@ final class ProjectActionsTest extends TestCase
             'head_kind'                    => 'branch',
             'confirmation'                 => null
         ], $this->data($response));
+    }
+
+    /**
+     * Dispatches the exact actor and location only after explicit confirmation
+     */
+    #[DataProvider('confirmationChoices')]
+    public function testLinkRequiresExplicitConfirmation(bool $confirm): void
+    {
+        $host = HostId::generate();
+        $proof = '1700000000.'.str_repeat('a', 64);
+        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $commands = $this->createMock(CommandBus::class);
+        $commands->expects($confirm ? self::once() : self::never())->method('execute')->willReturnCallback(
+            function (LinkCheckout $command) use ($host, $proof): void {
+                self::assertEquals($this->workspace, $command->workspaceId);
+                self::assertEquals($this->project, $command->projectId);
+                self::assertEquals($host, $command->hostId);
+                self::assertEquals($this->actor->getId(), $command->actorId);
+                self::assertSame(['root:fixtures', '', $proof], [
+                    $command->rootLocator, $command->relativePath, $command->confirmation
+                ]);
+            }
+        );
+        $action = new LinkCheckoutAction(
+            $commands,
+            $this->admission($queries),
+            new ProjectCheckoutsResponder($this->responses)
+        );
+        if (!$confirm) {
+            $this->expectException(ProjectInputRejected::class);
+        }
+        $this->assertAcknowledged($action->handle($this->request()->withAttribute(JsonBody::class, [
+            'host_id'      => $host->toString(),
+            'root_locator' => 'root:fixtures',
+            'confirmation' => $proof,
+            'confirm'      => $confirm
+        ])));
+    }
+
+    /**
+     * Supplies both explicit consent choices
+     *
+     * @return iterable<array{bool}>
+     */
+    public static function confirmationChoices(): iterable
+    {
+        yield 'confirmed' => [true];
+        yield 'refused' => [false];
+    }
+
+    /**
+     * Dispatches the current actor, exact Worktree and valid expected revision and refuses malformed choices
+     */
+    #[DataProvider('designationChoices')]
+    public function testDesignationMapsExpectedRevision(int $revision, bool $validId): void
+    {
+        $worktree = WorktreeId::generate();
+        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $commands = $this->createMock(CommandBus::class);
+        $valid = $validId && $revision >= 1 && $revision <= 2147483647;
+        $commands->expects($valid ? self::once() : self::never())->method('execute')->willReturnCallback(
+            function (DesignateWorktree $command) use ($worktree, $revision): void {
+                self::assertEquals($this->workspace, $command->workspaceId);
+                self::assertEquals($this->project, $command->projectId);
+                self::assertEquals($this->actor->getId(), $command->actorId);
+                self::assertEquals($worktree, $command->worktreeId);
+                self::assertSame($revision, $command->expectedRevision);
+            }
+        );
+        $action = new DesignateWorktreeAction(
+            $commands,
+            $this->admission($queries),
+            new ProjectCheckoutsResponder($this->responses)
+        );
+        if (!$valid) {
+            $this->expectException(ProjectInputRejected::class);
+        }
+        $this->assertAcknowledged($action->handle($this->request()->withAttribute(JsonBody::class, [
+            'worktree_id' => $validId ? $worktree->toString() : 'invalid', 'expected_revision' => $revision
+        ])));
+    }
+
+    /**
+     * Supplies the valid and invalid selection inputs
+     *
+     * @return iterable<array{int,bool}>
+     */
+    public static function designationChoices(): iterable
+    {
+        yield 'valid' => [2, true];
+        yield 'too small' => [0, true];
+        yield 'too large' => [2147483648, true];
+        yield 'invalid ID' => [2, false];
+    }
+
+    /**
+     * Returns the requested scope's safe list and revision without inferring a selection
+     */
+    public function testCheckoutListReturnsOnlyCurrentView(): void
+    {
+        $queries = $this->queries(function (Query $query): ProjectCheckoutsView {
+            self::assertInstanceOf(ListProjectCheckouts::class, $query);
+            self::assertEquals($this->workspace, $query->workspaceId);
+            self::assertEquals($this->project, $query->projectId);
+
+            return new ProjectCheckoutsView(2, []);
+        });
+        $action = new ListProjectCheckoutsAction(
+            $queries,
+            $this->admission($queries),
+            new ProjectCheckoutsResponder($this->responses)
+        );
+        self::assertSame(['revision' => 2, 'worktrees' => []], $this->data($action->handle($this->request())));
+    }
+
+    /**
+     * Keeps a mutation acknowledgement separate from physical link reads
+     */
+    private function assertAcknowledged(ResponseInterface $response): void
+    {
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        self::assertSame(['status' => 'success', 'data' => null], json_decode(
+            (string) $response->getBody(),
+            true,
+            32,
+            JSON_THROW_ON_ERROR
+        ));
     }
 
     /**

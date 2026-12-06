@@ -32,7 +32,7 @@ final readonly class Worktree
     }
 
     /**
-     * Checks current access to the exact confirmed object, never to a replacement
+     * Checks current access and refuses observable drift from the confirmed link
      */
     public function matches(?CheckoutEvidence $evidence): bool
     {

@@ -49,7 +49,7 @@ needed by configuration and execution without introducing multi-workspace assign
 
 Do not accept arbitrary untrusted client IDs. Ordinary creation has no original-response replay guarantee: after
 commit/response loss a new attempt may conflict; a fresh authorized list/detail query reveals state and ID. Keep
-required audit independently. The [database-only amendment](../adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079) applies ordinary PostgreSQL creation and fresh-read recovery to first linking. Future manual relink is separate.
+required audit independently. The [database-only amendment](../adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079) applies ordinary PostgreSQL creation and fresh-read recovery to first linking. The [mount drift guard amendment](../adr/0005-repository-identity-and-link-consistency.md#approved-mount-drift-guard-amendment--task-00079) withholds availability after observable drift or loss of the original verified activation; an unchanged path after remount is not a match. Future manual reconfirmation belongs to TASK-00080.
 Enforce one active Project per approved source identity within the Workspace, unique active slugs, valid lifecycle transitions,
 and explicit source/fork/equivalence relationships. Directory name and slug similarity provide no matching
 authority.

@@ -104,11 +104,21 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
     {
         $filesystem = $this->createStub(ApprovedRootFilesystem::class);
         $filesystem->method('hasConfigurationDirectory')->willReturn(true);
+        $boot = "fixture-boot\n";
+        $line = "2 1 0:1 / {$root} ro - tmpfs tmpfs rw";
         $filesystem->method('read')->willReturnMap([
             ['/settings/roots.json', 65537, json_encode(['x-fight-approved-roots' => [
-                'version' => 1, 'roots' => ['sample' => ['access' => 'ro', 'path' => $root, 'target' => $root]]
+                'version' => 1, 'roots' => ['sample' => [
+                    'access'     => 'ro',
+                    'path'       => $root,
+                    'target'     => $root,
+                    'activation' => \Fight\Common\Domain\Value\Identifier\Uuid::comb()->toString(),
+                    'mount'      => hash('sha256', serialize([$boot, '100', $line]))
+                ]]
             ]], JSON_THROW_ON_ERROR)],
-            ['/kernel/mountinfo', 262145, "2 1 0:1 / {$root} ro - tmpfs tmpfs rw\n"]
+            ['/kernel/mountinfo', 262145, $line."\n"],
+            ['/proc/1/stat', 4096, '1 (php-fpm) S '.str_repeat('0 ', 18)."100 0\n"],
+            ['/proc/sys/kernel/random/boot_id', 64, $boot]
         ]);
         $filesystem->method('permissions')->willReturn(['readable' => true, 'writable' => false]);
 

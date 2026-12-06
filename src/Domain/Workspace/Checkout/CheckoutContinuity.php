@@ -9,10 +9,9 @@ use App\Domain\Workspace\Project\ProjectInputRejected;
 /**
  * Class CheckoutContinuity
  *
- * Identifies observed objects at exact locators through a qualified mount
+ * Captures directory drift guard facts at exact locators within a verified mount activation
  *
- * The observer must prove continuity against same-path replacement. Neither an inode alone,
- * matching bytes nor a path qualifies. A different approval or mount must give different evidence.
+ * Equal observations are not proof of durable object identity: filesystem IDs can be reused.
  */
 final readonly class CheckoutContinuity
 {

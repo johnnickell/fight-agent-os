@@ -26,6 +26,12 @@ The maintainer's **“amend and continue”** approval is recorded in [ADR 0005]
 - **Availability and designation:** Verify current access to the same recorded Worktree through the approved read-only mount. Unavailable, moved, replaced or unverifiable means unavailable; neither a similar path, source, marker nor another Worktree is a substitute. An independently admitted designation requires expected revision and picks at most one Worktree per Project atomically. Future reconciliation requires manual reconfirmation; no automatic recovery or relink is specified for TASK-00079.
 - **Qualification:** Keep the approved-root, ownership, containment, isolation and Linux/macOS boundaries. Verify real read-only Git and unchanged fixture files plus PostgreSQL concurrency and rollback. Native marker-writing qualifications are removed with the writer, not declared passed.
 
+## TASK-00079 mount drift guard amendment
+
+Apply the [approved mount drift guard](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-mount-drift-guard-amendment--task-00079) instead of proving durable object identity. Record a new `Uuid::comb()` activation ID for each verified read-only FPM root bind activation. Do not reuse it after withdrawal, reapproval or recreation, even with identical settings. An unchanged startup, status or read does not itself change a still verified activation. At use, verify that the effective mount matches the snapshot; stale settings alone confer no authority.
+
+For first-link consent, bind and re-observe the activation along with the exact proposal evidence. For availability and designation, compare the recorded activation and fresh selected Worktree, Git administrative directory and common-directory observations, alongside existing containment, ownership, source and locator checks. Unavailable or different evidence means refusal; matching paths, sources or bytes cannot substitute. This guard detects observable replacement, not continuity if filesystem IDs are reused. An unchanged checkout can become unavailable after a remount; only future manual reconfirmation under TASK-00080 can restore use.
+
 ## EPIC-00023 binding amendments — TASK-00564
 
 The approved [EPIC-00023](../../planning/epics/00023-EPIC.md) and

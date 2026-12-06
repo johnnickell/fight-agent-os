@@ -158,6 +158,12 @@ Observe the selected checkout through the installation's actual approved read-on
 
 Browser and CLI refer to the same database CheckoutId. Designation is an explicit, revision-checked choice of one linked Worktree after proving fresh access to that same linked object. Moved, replaced or unverifiable links are unavailable, without fallback. Restoring or changing their locators needs manual reconfirmation in future reconciliation work; this TASK does not implement relink. Approved-root, ownership, containment and platform scope are unchanged. Native marker-publication qualification no longer applies because publication was removed, not because it was qualified. See the [binding amendment](../../docs/engineering/REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-database-only-linking-amendment).
 
+## Approved mount drift guard amendment — TASK-00079
+
+The maintainer said **“Take the simple approach”** after comparing mount drift detection with durable object identity. For database-only linking, replace the durable identity proof requirement with a guard against observable drift. Assign a fresh `Uuid::comb()` activation ID when the installation verifies a read-only FPM root bind. Reuse it only while the same approval and actual mount remain verified. Compare the activation and fresh selected Worktree, Git administrative directory and common-directory observations when using a link. Missing or changed evidence, withdrawal, reapproval or remount makes the link unavailable; equal paths, sources or bytes are not a fallback.
+
+Reused filesystem IDs can evade this comparison. The maintainer accepts that limit and that an unchanged checkout becomes unavailable after remount. TASK-00080 owns manual reconfirmation. No permanent object identity system, marker, automatic relink, new platform authority or change to confirmation, PostgreSQL atomicity or operation admission follows. See the [binding comparison rules](../../docs/engineering/REPOSITORY_LINK_CONSISTENCY_PROPOSAL.md#task-00079-mount-drift-guard-amendment).
+
 ## Human acceptance
 
 John replied exactly **“approved”** on 2026-10-19 after reading the shortened ADR and linked technical note

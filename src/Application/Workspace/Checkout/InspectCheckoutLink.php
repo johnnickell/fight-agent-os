@@ -107,7 +107,7 @@ final readonly class InspectCheckoutLink
     }
 
     /**
-     * Reports current access only when the same linked object and acceptable source are observed
+     * Reports current access only when the link's drift guard and source still match
      */
     public function available(Worktree $worktree): ?CheckoutEvidence
     {

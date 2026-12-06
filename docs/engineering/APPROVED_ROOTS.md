@@ -49,8 +49,13 @@ to make a selected directory pass. If the service runs as a different owner, OS 
 - Settings are versioned, owner-only and ignored: `var/runtime/approved-roots/roots.json` for main;
   `var/worktrees/<project>/approved-roots/roots.json` in the canonical checkout for a worktree. Startup sends
   Compose an in-memory override and publishes a separate FPM snapshot only after checking Docker's reported
-  mounts. Root changes clear that snapshot until startup checks the mounts again; physical binds may still be
-  present. No approved-root contents or approval settings are mounted in the gateway, database, storage, mail,
+  mounts. Root changes, including identical reapproval, clear that snapshot until startup checks the mounts
+  again; physical binds may still be present. Each verified read-only bind receives a private activation ID.
+  An unchanged startup keeps that ID only for the same Docker container and the same effective mount
+  observation. Recreated binds get a new ID. FPM checks the current mount table entry, kernel boot ID and
+  container PID 1 start time against the snapshot before checkout use. Missing or changed observations make
+  old links unavailable, even if the path and its contents match. This detects observed drift; it is not a
+  durable identity guarantee. No approved-root contents or approval settings are mounted in the gateway, database, storage, mail,
   tooling or Runner. Do not copy private settings to tickets; they contain host paths.
 - Only the selected local Unix Docker context is supported. Host policy admits fixed internal APFS on macOS
   and ext4/XFS on direct fixed PCI NVMe or ATA storage on Linux; Linux requires separate platform qualification. Network, removable,

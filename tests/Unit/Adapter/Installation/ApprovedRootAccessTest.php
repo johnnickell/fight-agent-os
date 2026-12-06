@@ -7,6 +7,7 @@ namespace Tests\Unit\Adapter\Installation;
 use App\Adapter\Installation\ApprovedRootAccess;
 use App\Adapter\Installation\ApprovedRootFilesystem;
 use App\Adapter\Installation\ApprovedRootView;
+use Fight\Common\Domain\Value\Identifier\Uuid;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -91,19 +92,77 @@ final class ApprovedRootAccessTest extends TestCase
             default => $line
         };
         $table .= "3 1 0:2 / {$other} ro - tmpfs tmpfs rw\n";
+        $activation = Uuid::comb()->toString();
+        $boot = "fixture-boot\n";
+        $init = '1 (php-fpm) S '.str_repeat('0 ', 18)."100 0\n";
         $filesystem->method('read')->willReturnMap([
             ['/settings/roots.json', 65537, $this->configuration([
-                'example' => $this->rootConfiguration($access),
+                'example' => $this->rootConfiguration($access) + [
+                    'activation' => $activation,
+                    'mount'      => hash('sha256', serialize([$boot, '100', rtrim($line, "\n")]))
+                ],
                 'no-path' => ['access' => 'ro', 'target' => $other]
             ])],
-            ['/kernel/mountinfo', 262145, $table]
+            ['/kernel/mountinfo', 262145, $table],
+            ['/proc/1/stat', 4096, $init],
+            ['/proc/sys/kernel/random/boot_id', 64, $boot]
         ]);
         $filesystem->method('permissions')->willReturn(['readable' => $permitted, 'writable' => $permitted]);
         $probe = $this->probe($filesystem);
-        $readOnlyBind = ['target' => $target, 'hostPath' => '/private/example', 'mountId' => '2'];
+        $readOnlyBind = ['target' => $target, 'hostPath' => '/private/example', 'activation' => $activation];
         self::assertSame($access !== 'rw' && $expected[1] ? $readOnlyBind : null, $probe->checkoutRoot('root:example'));
         self::assertNull($probe->checkoutRoot('root:no-path'));
         self::assertNull($probe->checkoutRoot('root:unknown'));
+    }
+
+    /**
+     * Refuses checkout use when a previously observed bind is recreated under the same settings
+     */
+    public function testCheckoutRequiresCurrentMountActivation(): void
+    {
+        $target = self::TARGET;
+        $line = "2 1 0:1 / {$target} ro - tmpfs tmpfs rw\n";
+        $filesystem = $this->createStub(ApprovedRootFilesystem::class);
+        $filesystem->method('hasConfigurationDirectory')->willReturn(true);
+        $root = $this->rootConfiguration('ro');
+        $mount = $line;
+        $launch = '100';
+        $boot = "fixture-boot\n";
+        $filesystem->method('read')->willReturnCallback(
+            function (string $path) use (&$root, &$mount, &$launch, &$boot): string|false {
+                return match ($path) {
+                    '/settings/roots.json' => $this->configuration(['example' => $root]),
+                    '/kernel/mountinfo' => $mount,
+                    '/proc/1/stat' => '1 (php-fpm) S '.str_repeat('0 ', 18).$launch." 0\n",
+                    '/proc/sys/kernel/random/boot_id' => $boot,
+                    default => false
+                };
+            }
+        );
+        $filesystem->method('permissions')->willReturn(['readable' => true, 'writable' => false]);
+        $probe = $this->probe($filesystem);
+        $activation = Uuid::comb()->toString();
+        $root['activation'] = $activation;
+        $root['mount'] = $probe->readOnlyMounts()[$target];
+        $verified = ['target' => $target, 'hostPath' => '/private/example', 'activation' => $activation];
+        $observed = [$probe->checkoutRoot('root:example'), $probe->checkoutRoot('root:example')];
+        $mount = '9'.substr($line, 1);
+        $observed[] = $probe->checkoutRoot('root:example');
+        $mount = $line;
+        $launch = '101';
+        $observed[] = $probe->checkoutRoot('root:example');
+        self::assertTrue($probe->observe()['roots'][0]->readable);
+        $root['mount'] = $probe->readOnlyMounts()[$target];
+        $root['activation'] = Uuid::comb()->toString();
+        $observed[] = $probe->checkoutRoot('root:example');
+        $reactivated = array_replace($verified, ['activation' => $root['activation']]);
+        $boot = false;
+        $observed[] = $probe->checkoutRoot('root:example');
+        self::assertSame([], $probe->readOnlyMounts());
+        $boot = "fixture-boot\n";
+        unset($root['activation']);
+        $observed[] = $probe->checkoutRoot('root:example');
+        self::assertSame([$verified, $verified, null, null, $reactivated, null, null], $observed);
     }
 
     /**

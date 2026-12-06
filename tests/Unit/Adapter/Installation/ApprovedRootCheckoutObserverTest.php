@@ -10,6 +10,7 @@ use App\Adapter\Installation\ApprovedRootFilesystem;
 use App\Adapter\Installation\CheckoutRoot;
 use App\Adapter\Installation\ReadOnlyGitConfig;
 use App\Domain\Workspace\Host\HostId;
+use Fight\Common\Domain\Value\Identifier\Uuid;
 use FilesystemIterator;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -29,6 +30,7 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
     private string $scratch;
     private string $target;
     private ReadOnlyGitConfig $config;
+    private string $activation;
 
     /**
      * @inheritDoc
@@ -40,6 +42,7 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
         $this->target = $this->scratch.'/sample-'.str_repeat('a', 64);
         self::assertTrue(mkdir($this->target, 0700, true));
         $this->config = new ReadOnlyGitConfig($this->scratch.'/decoder');
+        $this->activation = Uuid::comb()->toString();
     }
 
     /**
@@ -431,16 +434,27 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
         $filesystem->method('hasConfigurationDirectory')->willReturn(true);
         $filesystem->method('permissions')->willReturn(['readable' => true, 'writable' => false]);
         $mount ??= $this->mount();
+        $boot = "fixture-boot\n";
         $snapshot = json_encode(['x-fight-approved-roots' => [
             'version' => 1, 'roots' => [
-                'sample' => ['access' => 'ro', 'path' => self::HOST_ROOT, 'target' => $this->target]
+                'sample' => [
+                    'access'     => 'ro',
+                    'path'       => self::HOST_ROOT,
+                    'target'     => $this->target,
+                    'activation' => $this->activation,
+                    'mount'      => hash('sha256', serialize([$boot, '100', rtrim($mount, "\n")]))
+                ]
             ]
         ]], JSON_THROW_ON_ERROR);
         $filesystem->method('read')->willReturnCallback(
-            static function (string $path) use ($snapshot, $mount, $laterMount): string {
+            static function (string $path) use ($snapshot, $mount, $laterMount, $boot): string {
                 static $seenMount = false;
-                if ($path === '/settings/roots.json') {
-                    return $snapshot;
+                if ($path !== '/kernel/mountinfo') {
+                    return match ($path) {
+                        '/settings/roots.json' => $snapshot,
+                        '/proc/1/stat' => '1 (php-fpm) S '.str_repeat('0 ', 18)."100 0\n",
+                        default => $boot
+                    };
                 }
                 $table = $seenMount ? $laterMount ?? $mount : $mount;
                 $seenMount = true;

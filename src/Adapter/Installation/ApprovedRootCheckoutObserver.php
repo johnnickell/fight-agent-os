@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Installation;
 
 use App\Application\Workspace\Checkout\CheckoutObserver;
+use App\Domain\Workspace\Checkout\CheckoutContinuity;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Host\HostId;
 use FilesystemIterator;
@@ -55,6 +56,8 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
             } elseif ($root->kind($admin.'/commondir') !== null) {
                 return null;
             }
+            $adminIdentity = $root->directory($admin);
+            $commonIdentity = $root->directory($common);
             $root->directory($common.'/objects/pack');
             if (
                 $root->kind($common.'/config.lock') !== null
@@ -79,26 +82,36 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
             if (
                 $mount !== $this->approvedRootAccess->checkoutRoot($rootLocator)
                 || $rootIdentity !== $root->directory($root->target)
+                || $worktreeIdentity !== $root->directory($worktree)
+                || $adminIdentity !== $root->directory($admin)
+                || $commonIdentity !== $root->directory($common)
             ) {
                 return null;
             }
 
-            // Checked mount access and stat facts support preview, not durable object continuity.
+            $rootObservation = $mount['activation'].':'.$rootIdentity;
+
             return new CheckoutEvidence(
                 $rootLocator,
                 $root->target,
                 $worktree,
                 $common,
                 $admin,
-                $mount['mountId'].':'.$rootIdentity,
-                serialize([$worktreeIdentity, $root->directory($admin), $root->directory($common),
+                $rootObservation,
+                serialize([$worktreeIdentity, $adminIdentity, $commonIdentity,
                     $pointerIdentity, $configIdentity, hash('sha256', $config), hash('sha256', $head),
                     $fields['worktreeConfig'], $links]),
                 $fields['markers'] !== 0,
                 array_values(array_diff($linked, [$worktree])),
                 $unavailable,
                 $fields['remotes'],
-                $headKind
+                $headKind,
+                new CheckoutContinuity(
+                    $common,
+                    $worktree,
+                    hash('sha256', serialize([$rootObservation, $commonIdentity])),
+                    hash('sha256', serialize([$worktreeIdentity, $admin, $adminIdentity]))
+                )
             );
         } catch (UnexpectedValueException) {
             return null;

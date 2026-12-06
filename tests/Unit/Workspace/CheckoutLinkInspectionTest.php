@@ -4,15 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Workspace;
 
+use App\Application\Workspace\Checkout\CheckoutLinkAudit;
 use App\Application\Workspace\Checkout\CheckoutLinkConfirmation;
 use App\Application\Workspace\Checkout\CheckoutObserver;
+use App\Application\Workspace\Checkout\CommandHandler\LinkCheckoutHandler;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
+use App\Application\Workspace\Checkout\QueryHandler\ListProjectCheckoutsHandler;
 use App\Application\Workspace\Checkout\QueryHandler\PreviewCheckoutLinkHandler;
+use App\Application\Workspace\Worktree\CommandHandler\DesignateWorktreeHandler;
 use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutContinuity;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
+use App\Domain\Workspace\Checkout\Event\CheckoutLinked;
+use App\Domain\Workspace\Checkout\Query\ListProjectCheckouts;
 use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
@@ -27,11 +34,19 @@ use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\Query\GetProjectById;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\Command\DesignateWorktree;
+use App\Domain\Workspace\Worktree\Event\WorktreeDesignated;
+use App\Domain\Workspace\Worktree\Event\WorktreeLinked;
 use App\Domain\Workspace\Worktree\Worktree;
 use App\Domain\Workspace\Worktree\WorktreeId;
+use App\Domain\Workspace\Worktree\WorktreeRepository;
+use ArrayObject;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
+use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -374,6 +389,300 @@ final class CheckoutLinkInspectionTest extends TestCase
         $checkout->requireMatches($this->project->id, $replacement);
         $this->expectException(ProjectConflict::class);
         $checkout->requireMatches(ProjectId::generate(), $replacement);
+    }
+
+    /**
+     * Links and designates with audit inside the transaction and notification only afterwards
+     */
+    #[DataProvider('existingCheckoutCases')]
+    public function testLinkThenDesignate(bool $existing): void
+    {
+        $clock = new AccessClock();
+        $clock->time = $this->now;
+        $facts = self::continuity();
+        $evidence = self::evidence([self::REMOTE], continuity: $facts);
+        $projects = $this->projectRepository();
+        $observer = $this->createStub(CheckoutObserver::class);
+        $observer->method('observe')->willReturn($evidence);
+        $reader = new InspectCheckoutLink(
+            $projects,
+            $this->hostRepository(),
+            $observer,
+            new CheckoutLinkConfirmation($clock, str_repeat('a', 32))
+        );
+        $workspaceId = $this->host->workspaceId;
+        $projectId = $this->project->id;
+        $hostId = $this->host->id;
+        $checkoutId = CheckoutId::generate();
+        $worktreeId = WorktreeId::generate();
+        $saved = new Checkout(
+            $checkoutId,
+            $workspaceId,
+            $projectId,
+            $hostId,
+            $facts->commonPath,
+            $facts->commonIdentity
+        );
+        $checkout = new Checkout(
+            $existing ? CheckoutId::generate() : $checkoutId,
+            $workspaceId,
+            $projectId,
+            $hostId,
+            $facts->commonPath,
+            $facts->commonIdentity
+        );
+        $worktree = new Worktree(
+            $worktreeId,
+            $checkout,
+            self::ROOT,
+            self::PATH,
+            $facts->worktreePath,
+            $facts->worktreeIdentity,
+            $evidence->approvalIdentity
+        );
+        $checkouts = $this->createMock(CheckoutRepository::class);
+        $checkouts->expects(self::exactly(2))->method('advanceProjectRevision')->with($this->project);
+        $checkouts->expects(self::once())->method('at')->with($hostId, $facts->commonPath)
+            ->willReturn($existing ? $checkout : null);
+        $checkouts->expects($existing ? self::never() : self::once())->method('add')->with($saved);
+        $worktrees = $this->createMock(WorktreeRepository::class);
+        $worktrees->expects(self::once())->method('add')->with($worktree);
+        $worktrees->expects(self::once())->method('get')->with($projectId, $worktreeId)->willReturn($worktree);
+        $worktrees->expects(self::once())->method('designate')->with($worktree);
+        $worktrees->method('forProject')->with($projectId)->willReturn([$worktree]);
+        $order = new ArrayObject();
+        $uow = $this->createMock(TransactionalUnitOfWork::class);
+        $uow->expects(self::exactly(2))->method('commitTransactional')->willReturnCallback(
+            static function (callable $operation) use ($order): mixed {
+                $order->append('begin');
+                $result = $operation();
+                $order->append('commit');
+
+                return $result;
+            }
+        );
+        $audit = $this->createMock(CheckoutLinkAudit::class);
+        $audit->expects(self::once())->method('linked')->with($worktree, !$existing, $this->actorId, $this->now)
+            ->willReturnCallback(static function () use ($order): void {
+                $order->append('link audit');
+            });
+        $audit->expects(self::once())->method('designated')->with($worktree, $this->actorId, $this->now)
+            ->willReturnCallback(static function () use ($order): void {
+                $order->append('designation audit');
+            });
+        $events = $this->createMock(EventDispatcher::class);
+        $expected = [new WorktreeLinked($checkout->id, $worktreeId), new WorktreeDesignated($projectId, $worktreeId)];
+        if (!$existing) {
+            array_unshift($expected, new CheckoutLinked($projectId, $checkoutId));
+        }
+        $events->expects(self::exactly(count($expected)))->method('trigger')->willReturnCallback(
+            static function (CheckoutLinked|WorktreeLinked|WorktreeDesignated $event) use (&$expected, $order): void {
+                $order->append($event::class);
+                self::assertEquals(array_shift($expected), $event);
+                self::assertEquals($event, $event::fromArray($event->toArray()));
+            }
+        );
+
+        $preview = $reader->preview($workspaceId, $projectId, $hostId, self::ROOT, self::PATH, $this->actorId);
+        self::assertNotNull($preview->confirmation);
+        $link = new LinkCheckout(
+            $workspaceId,
+            $projectId,
+            $hostId,
+            $checkoutId,
+            $worktreeId,
+            $this->actorId,
+            self::ROOT,
+            self::PATH,
+            $preview->confirmation
+        );
+        self::assertSame(LinkCheckout::class, LinkCheckoutHandler::commandRegistration());
+        new LinkCheckoutHandler($reader, $checkouts, $worktrees, $audit, $uow, $events, $clock)
+            ->handle(CommandMessage::create($link));
+        $query = new ListProjectCheckouts($workspaceId, $projectId);
+        self::assertEquals($query, ListProjectCheckouts::fromArray($query->toArray()));
+        self::assertSame(ListProjectCheckouts::class, ListProjectCheckoutsHandler::queryRegistration());
+        $view = new ListProjectCheckoutsHandler($projects, $worktrees, $reader)->handle(QueryMessage::create($query));
+        self::assertSame($checkout->id->toString(), $view->worktrees[0]['checkout_id']);
+        self::assertSame('available', $view->worktrees[0]['availability']);
+        self::assertFalse($view->worktrees[0]['designated']);
+        $designate = new DesignateWorktree($workspaceId, $projectId, $worktreeId, $this->actorId, $view->revision);
+        self::assertEquals($designate, DesignateWorktree::fromArray($designate->toArray()));
+        self::assertSame(DesignateWorktree::class, DesignateWorktreeHandler::commandRegistration());
+        new DesignateWorktreeHandler($projects, $reader, $checkouts, $worktrees, $audit, $uow, $events, $clock)
+            ->handle(CommandMessage::create($designate));
+        self::assertSame([
+            'begin', 'link audit', 'commit', ...($existing ? [] : [CheckoutLinked::class]), WorktreeLinked::class,
+            'begin', 'designation audit', 'commit', WorktreeDesignated::class
+        ], $order->getArrayCopy());
+    }
+
+    /**
+     * Exercises both a new Checkout and adding a distinct linked Worktree
+     *
+     * @return iterable<array{bool}>
+     */
+    public static function existingCheckoutCases(): iterable
+    {
+        yield 'new' => [false];
+        yield 'same common directory' => [true];
+    }
+
+    /**
+     * Refuses wrong messages, absent scope, stale revision or unavailable evidence before any write
+     *
+     * @phpstan-param class-string<\Throwable> $exception
+     */
+    #[DataProvider('refusedOperations')]
+    public function testRefusesCheckoutOperation(string $operation, string $reason, string $exception): void
+    {
+        $clock = new AccessClock();
+        $clock->time = $this->now;
+        $workspaceId = $this->project->workspaceId;
+        $projectId = $this->project->id;
+        $worktreeId = WorktreeId::generate();
+        $projects = $this->createStub(ProjectRepository::class);
+        $projects->method('getById')->willReturnOnConsecutiveCalls(
+            $reason === 'missing project' ? null : $this->project,
+            $reason === 'unavailable' ? $this->project : null
+        );
+        $observer = $this->createStub(CheckoutObserver::class);
+        $reader = new InspectCheckoutLink($projects, $this->hostRepository(), $observer);
+        $checkouts = $this->createStub(CheckoutRepository::class);
+        $worktrees = $this->createStub(WorktreeRepository::class);
+        if ($reason === 'unavailable') {
+            $facts = self::continuity();
+            $checkout = new Checkout(
+                CheckoutId::generate(),
+                $workspaceId,
+                $projectId,
+                $this->host->id,
+                $facts->commonPath,
+                $facts->commonIdentity
+            );
+            $worktrees->method('get')->willReturn(new Worktree(
+                $worktreeId,
+                $checkout,
+                self::ROOT,
+                self::PATH,
+                $facts->worktreePath,
+                $facts->worktreeIdentity,
+                str_repeat('a', 64)
+            ));
+        }
+        $uow = $this->createMock(TransactionalUnitOfWork::class);
+        $uow->expects(self::never())->method('commitTransactional');
+        $audit = $this->createStub(CheckoutLinkAudit::class);
+        $events = $this->createMock(EventDispatcher::class);
+        $events->expects(self::never())->method('trigger');
+        $link = new LinkCheckout(
+            $workspaceId,
+            $projectId,
+            $this->host->id,
+            CheckoutId::generate(),
+            $worktreeId,
+            $this->actorId,
+            self::ROOT,
+            self::PATH,
+            'unused'
+        );
+        $designate = new DesignateWorktree(
+            $workspaceId,
+            $projectId,
+            $worktreeId,
+            $this->actorId,
+            $reason === 'stale revision' ? 2 : 1
+        );
+        $query = new ListProjectCheckouts($workspaceId, $projectId);
+        if ($reason === 'wrong message') {
+            $query = new GetProjectById($workspaceId, $projectId);
+        }
+        $this->expectException($exception);
+        if ($operation === 'list') {
+            new ListProjectCheckoutsHandler($projects, $worktrees, $reader)->handle(QueryMessage::create($query));
+        } elseif ($operation === 'link') {
+            new LinkCheckoutHandler($reader, $checkouts, $worktrees, $audit, $uow, $events, $clock)
+                ->handle(CommandMessage::create($designate));
+        } else {
+            new DesignateWorktreeHandler($projects, $reader, $checkouts, $worktrees, $audit, $uow, $events, $clock)
+                ->handle(CommandMessage::create($reason === 'wrong message' ? $link : $designate));
+        }
+    }
+
+    /**
+     * Supplies refusal cases for physical-link handlers
+     *
+     * @return iterable<array{string,string,class-string<\Throwable>}>
+     */
+    public static function refusedOperations(): iterable
+    {
+        foreach (['link', 'list', 'designate'] as $operation) {
+            yield $operation.' wrong message' => [$operation, 'wrong message', InvalidArgumentException::class];
+        }
+        yield 'absent list scope' => ['list', 'missing project', ResourceNotFound::class];
+        yield 'changed list scope' => ['list', 'changed project', ProjectConflict::class];
+        yield 'absent designation scope' => ['designate', 'missing project', ResourceNotFound::class];
+        yield 'stale designation revision' => ['designate', 'stale revision', ProjectConflict::class];
+        yield 'absent Worktree' => ['designate', 'missing Worktree', ResourceNotFound::class];
+        yield 'unavailable Worktree' => ['designate', 'unavailable', ProjectConflict::class];
+    }
+
+    /**
+     * Refuses a malformed confirmation or matching observations without qualified guard facts
+     */
+    public function testUnusableConfirmation(): void
+    {
+        $clock = new AccessClock();
+        $clock->time = $this->now;
+        $evidence = self::evidence([self::REMOTE]);
+        $preview = $this->reader($evidence)->preview(
+            $this->project->workspaceId,
+            $this->project->id,
+            $this->host->id,
+            self::ROOT,
+            self::PATH,
+            $this->actorId
+        );
+        self::assertSame('identity_unverified', $preview->reason);
+        self::assertNull($preview->confirmation);
+        $this->expectException(ProjectConflict::class);
+        new CheckoutLinkConfirmation($clock, str_repeat('k', 32))->require(
+            'malformed',
+            $this->actorId,
+            $this->project,
+            $this->host,
+            $evidence
+        );
+    }
+
+    /**
+     * Refuses a confirmation key that is too short
+     */
+    public function testShortSigningKey(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        new CheckoutLinkConfirmation(new AccessClock(), 'short');
+    }
+
+    /**
+     * Refuses a noncanonical locator or invalid comparison digest before constructing evidence
+     */
+    #[DataProvider('invalidContinuity')]
+    public function testInvalidDirectoryObservations(string $path, string $digest): void
+    {
+        $this->expectException(ProjectInputRejected::class);
+        new CheckoutContinuity($path, '/approved/worktree', $digest, str_repeat('a', 64));
+    }
+
+    /**
+     * Supplies invalid private directory facts
+     *
+     * @return iterable<array{string,string}>
+     */
+    public static function invalidContinuity(): iterable
+    {
+        yield 'path' => ['relative', str_repeat('a', 64)];
+        yield 'digest' => ['/approved/.git', 'invalid'];
     }
 
     /**

@@ -131,9 +131,9 @@ access. The selected Project must exist in that Workspace and the enrolled Host 
 
 Preview returns the approved root locator, root-relative paths, linked-worktree counts and whether HEAD is on a
 branch or detached. It does not return raw remotes, config, marker bytes, branch names, other Project IDs or
-paths outside the root. When the Project source matches and the mount can prove object identity, preview also
-returns an opaque ten-minute `confirmation`. This creates no link and does not authorize anything by itself.
-`identity_unverified` means the observation is advisory and confirmation is unavailable.
+paths outside the root. When Project source and the verified mount and directory observations are usable,
+preview also returns an opaque ten-minute `confirmation`. This creates no link and does not authorize anything
+by itself. Missing or unverified observations do not produce a confirmation.
 
 The runtime needs an [actually mounted, readable, read-only approved root](APPROVED_ROOTS.md). The FPM image
 copies only the verified Git executable from the tooling build. The observer decodes bounded local config
@@ -160,12 +160,13 @@ without disclosing whether links exist or granting permission to read them.
   from the list. The server rechecks current access before changing the one ordinary Dashboard selection.
   A stale proposal, stale revision or unproved availability returns `409`.
 
-[Amended ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079)
-uses PostgreSQL only, with no native writer, marker changes or recovery journal. The installed read-only observer
-can preview but does not yet supply qualified continuity. To enable confirmation or live availability, the
-supplier must prove through the actual approved FPM mount that it distinguishes an unchanged directory from a
-same-path replacement of the Worktree, Git admin directory or common directory. A matching path, remote,
-config digest or virtual inode alone does not meet that requirement. Current unsupported mounts fail closed.
+[Amended ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-mount-drift-guard-amendment--task-00079)
+uses PostgreSQL only, with no native writer, marker changes or recovery journal. Availability compares the
+recorded mount activation and the Worktree, Git admin and Git common-directory device, inode, owner, group
+and mode, along with the current locator, containment and source checks. It does not require an unchanged
+branch or config digest after linking. Recreated or reapproved mounts and observed drift make the link
+unavailable; matching paths, sources or bytes cannot override that result. Reused filesystem IDs can evade
+this guard. Manual reconfirmation is future TASK-00080 work.
 
 ## Source facts, claims and recovery
 
