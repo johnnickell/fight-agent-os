@@ -58,7 +58,8 @@ unsafe, invalid or unordered counts suspend Fight's timing advice without changi
 `fight_compaction_timing` inspects the current estimate, records a reasoned snooze up to the final tier, or
 requests early compaction from notice or recommendation. Pi defers that explicit request until final settlement;
 a cancelled run, current authority/profile mismatch, unavailable pressure or intervening native attempt prevents
-it. An interrupted request stays visible across same-session tree navigation and exact-file reload. A request
+it. Early requests require an original persisted Pi session or a live bound Build child; a fork alone does not
+qualify. An interrupted request stays visible across same-session tree navigation and exact-file reload. A request
 that never started may be cancelled. Once a request may have started, a different branch or an unrelated
 checkpoint is not proof of its outcome. Fight holds another early request until the original attempt is
 reconciled; if the evidence cannot be recovered, follow the workflow rule's continuation procedure rather than

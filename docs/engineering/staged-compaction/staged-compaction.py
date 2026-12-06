@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "99f38f4030e1e6b32dc01cbf8f45193077fe0e46"
+REVISION = "e0fa3083d7907c6a3b1bd20d1916e589c7c992d4"
 
 
 def call(label):

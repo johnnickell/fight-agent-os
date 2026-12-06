@@ -2,12 +2,12 @@
 
 ![Staged compaction timing and recovery](staged-compaction.png)
 
-Existing implementation at `99f38f4030e1e6b32dc01cbf8f45193077fe0e46`.
+Existing implementation at `e0fa3083d7907c6a3b1bd20d1916e589c7c992d4`.
 [Editable Python](staged-compaction.py) · [Operator runbook](../../../harness/pi/COMPACTION.md)
 
 | Step | Source | What it shows |
 | --- | --- | --- |
-| A1 | [`installCompactionStatus`](../../../harness/pi/src/workflow/compaction-status.ts), [`resolveTimingProfile`](../../../harness/pi/src/workflow/compaction-timing.mjs) | Match Pi's effective boundary before offering Fight tiers. Only a live, explicit request reaches `ctx.compact()` at final idle. Pi owns automatic threshold and overflow checks. |
+| A1 | [`installCompactionStatus`](../../../harness/pi/src/workflow/compaction-status.ts), [`resolveTimingProfile`](../../../harness/pi/src/workflow/compaction-timing.mjs) | Match Pi's effective boundary before offering Fight tiers. Only a live, explicit request in an original session or live bound child reaches `ctx.compact()` at final idle. Pi owns automatic threshold and overflow checks. |
 | A2 | [`session_compact` handler](../../../harness/pi/src/workflow/compaction-status.ts) | Pi appends the checkpoint; Fight observes its identity and correlates an early request only with its own native outcome. |
 | B1 | [`restore`](../../../harness/pi/src/workflow/compaction-status.ts), [`unresolvedTimingAttempts`](../../../harness/pi/src/workflow/compaction-attempt.mjs) | Read native attempt records in session order. A tree move or unrelated checkpoint cannot resolve an outstanding attempt. |
 | B2 | [`installCompactionQuestions`](../../../harness/pi/src/workflow/compaction-questions.ts), [`checkpointQuestions.resolve`](../../../harness/pi/src/workflow/compaction-question.mjs) | Reconcile the actual active checkpoint, exact private question and current workflow fingerprint. Discard a reply if the session changes while its dialog is open. |
