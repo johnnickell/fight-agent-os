@@ -143,6 +143,9 @@ is not changed by the observer.
 
 ## Confirm, list and designate physical links
 
+The [checkout confirmation flow](repository-registration/README.md) shows the admitted HTTP entries, fresh
+observation and shared PostgreSQL transaction.
+
 Reconcile the new protected Permissions explicitly using the [managed policy runbook](MANAGED_POLICY.md).
 These paths are relative to `/api/v1/workspaces/{workspace_id}/projects/{project_id}`. All require initial
 Workspace administrator scope and current bearer authentication. Project detail links to the collection
@@ -154,8 +157,10 @@ without disclosing whether links exist or granting permission to read them.
   separately; a verified sibling shares the existing Checkout ID. An uncertain reply calls for a fresh list,
   not a retry expecting replay.
 - `GET /checkouts` requires `READ_PROJECTS` and `READ_PROJECT_CHECKOUTS`. It returns the current physical-link
-  revision, root-relative location, Host/Checkout/Worktree IDs, availability and designation. An unavailable
-  designated Worktree is still the explicit selection; there is no fallback to another path.
+  revision, root-relative location, Host/Checkout/Worktree IDs, availability and designation. An available
+  Worktree has a `head_kind` and, for an observed named branch, a bounded `branch` label. Detached Worktrees
+  have no branch label; unavailable Worktrees return null for both fields. An unavailable designated Worktree
+  is still the explicit selection; there is no fallback to another path.
 - `PUT /designated-worktree` requires `DESIGNATE_PROJECT_WORKTREES`. Send `worktree_id` and `expected_revision`
   from the list. The server rechecks current access before changing the one ordinary Dashboard selection.
   A stale proposal, stale revision or unproved availability returns `409`.
@@ -165,8 +170,10 @@ uses PostgreSQL only, with no native writer, marker changes or recovery journal.
 recorded mount activation and the Worktree, Git admin and Git common-directory device, inode, owner, group
 and mode, along with the current locator, containment and source checks. It does not require an unchanged
 branch or config digest after linking. Recreated or reapproved mounts and observed drift make the link
-unavailable; matching paths, sources or bytes cannot override that result. Reused filesystem IDs can evade
-this guard. Manual reconfirmation is future TASK-00080 work.
+unavailable; matching paths, sources or bytes cannot override that result. PostgreSQL claims use private,
+canonical Host locations, not the root name or the container mount path. Reapproving the same location under
+another name cannot create a second link. Reused filesystem IDs can evade observation of replacement. Manual
+reconfirmation is future TASK-00080 work.
 
 ## Source facts, claims and recovery
 
