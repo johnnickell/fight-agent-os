@@ -22,6 +22,23 @@ Workspace state and required audit on the shared connection. Repeated explicit i
 competing absent reads may conflict. Unknown execution/presentation failure is uncertainty, not proof of rollback.
 Queries and application startup never bootstrap identities, grant access or enroll a Host.
 
+To enroll the installation's initial Host after Workspace bootstrap, an authorized local operator runs:
+
+```sh
+./bin/console host:initial --internal --enroll --operator="$OPERATOR_ID"
+```
+
+Enrollment generates the Host ID before dispatch. One transaction commits the initial Host and its audit.
+The operator UUID is attribution at the trusted Console boundary, not a login or a credential. A second
+attempt cannot replace the first Host. If the result is uncertain or the slot is taken, inspect current state:
+
+```sh
+./bin/console host:initial --internal
+```
+
+This read returns `{"host":null}` when enrollment is absent. A recorded Host does not authorize an executor,
+prove a mount, or link a checkout. The command takes no path or machine name and never writes Git config.
+
 Apply generated `Version20261108052913` **before deploying the Project code**. Back up normally. The migration:
 
 - Renames `repository_registrations` to `projects`, `repository_sources` to `project_sources`, and their related
@@ -77,6 +94,7 @@ Private Swagger consumes the attribute-owned contract: explicitly run `./bin/ope
 | `GET /projects/{project_id}` | No body, Content-Type or query | `200` current safe Project facts; intentional `404` absence |
 | `GET /projects` | Optional offset 0–100000, limit 1–100; defaults 0/25 | `200` items, has_more, offset, limit |
 | `POST /projects/conflict-preview` | Same metadata/source shape as creation | `200` advisory `slug`/`source` kinds only |
+| `POST /projects/{project_id}/checkout-preview` | Enrolled `host_id`, approved `root_locator`, optional `relative_path` | `200` advisory checkout evidence or safe refusal reason |
 | `POST /references` | No body, Content-Type or query | `200` COMB UUID reference, reserved: false |
 
 ```json
@@ -98,6 +116,70 @@ Display names use 1–120 Unicode code points, at most 480 bytes, with no contro
 whitespace. Slugs remain exact lowercase ASCII, 1–80 bytes, single-hyphen-separated alphanumeric segments. Reserved
 slugs remain `admin`, `api`, `app`, `auth`, `new`, `null`, `repositories`, `system`, `workspace`, `workspaces`.
 Unknown top-level/nested fields and duplicate JSON keys are refused, not echoed.
+
+## Preview an existing checkout
+
+Send the enrolled Host ID, an operator-approved `root:NAME` locator and a path relative to that root.
+Omit `relative_path` to inspect the root itself. Absolute paths, traversal and unavailable evidence are refused.
+The request body does not accept a confirmation or any field that claims authority.
+
+The endpoint authenticates the current human, requires `READ_PROJECTS` and `PREVIEW_PROJECT_CHECKOUTS`,
+and admits only the initial Workspace administrator scope. `PREVIEW_PROJECT_CHECKOUTS` is protected because
+filesystem observation reveals more than registration metadata. Installation operators reconcile it explicitly
+using the [managed policy runbook](MANAGED_POLICY.md); it does not expand ordinary User, custom Role or Agent
+access. The selected Project must exist in that Workspace and the enrolled Host must match before observation.
+
+Preview returns the approved root locator, root-relative paths, linked-worktree counts and whether HEAD is on a
+branch or detached. It does not return raw remotes, config, marker bytes, branch names, other Project IDs or
+paths outside the root. When Project source and the verified mount and directory observations are usable,
+preview also returns an opaque ten-minute `confirmation`. This creates no link and does not authorize anything
+by itself. Missing or unverified observations do not produce a confirmation.
+
+The runtime needs an [actually mounted, readable, read-only approved root](APPROVED_ROOTS.md). The FPM image
+copies only the verified Git executable from the tooling build. The observer decodes bounded local config
+bytes on stdin with a cleared environment and without includes, hooks, helpers or repository execution. It
+makes no Git, Project or audit writes. A legacy marker is refusal evidence, never identity or authority, and
+is not changed by the observer.
+
+## Confirm, list and designate physical links
+
+The [checkout confirmation flow](repository-registration/README.md) shows the admitted HTTP entries, fresh
+observation and shared PostgreSQL transaction.
+
+Reconcile the new protected Permissions explicitly using the [managed policy runbook](MANAGED_POLICY.md).
+These paths are relative to `/api/v1/workspaces/{workspace_id}/projects/{project_id}`. All require initial
+Workspace administrator scope and current bearer authentication. Project detail links to the collection
+without disclosing whether links exist or granting permission to read them.
+
+- `POST /checkouts` requires `LINK_PROJECT_CHECKOUTS`. Send the exact preview inputs, `confirmation` and
+  `confirm: true`. The server rechecks actor, expiry, current revisions and observations before committing the
+  Checkout, selected Worktree and history together. To link a sibling, preview and confirm that Worktree
+  separately; a verified sibling shares the existing Checkout ID. An uncertain reply calls for a fresh list,
+  not a retry expecting replay.
+- `GET /checkouts` requires `READ_PROJECTS` and `READ_PROJECT_CHECKOUTS`. It returns the current physical-link
+  revision, root-relative location, Host/Checkout/Worktree IDs, availability and designation. An available
+  Worktree has a `head_kind` and, for an observed named branch, a bounded `branch` label. Detached Worktrees
+  have no branch label; unavailable Worktrees return null for both fields. An unavailable designated Worktree
+  is still the explicit selection; there is no fallback to another path.
+- `PUT /designated-worktree` requires `DESIGNATE_PROJECT_WORKTREES`. Send `worktree_id` and `expected_revision`
+  from the list. The server rechecks current access before changing the one ordinary Dashboard selection.
+  A stale proposal, stale revision or unproved availability returns `409`.
+
+[Amended ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-mount-drift-guard-amendment--task-00079)
+uses PostgreSQL only, with no native writer, marker changes or recovery journal. Availability compares the
+recorded mount activation and the Worktree, Git admin and Git common-directory device, inode, owner, group
+and mode, along with the current locator, containment and source checks. It does not require an unchanged
+branch or config digest after linking. Recreated or reapproved mounts and observed drift make the link
+unavailable; matching paths, sources or bytes cannot override that result. PostgreSQL claims use private,
+canonical Host locations, not the root name or the container mount path. Reapproving the same location under
+another name cannot create a second link. If the same verified activation observes an already linked Git common
+directory at a new Host location, fresh confirmation still returns `409`, even for another Project. The original
+link remains unavailable at its saved location; its IDs, history and designation do not change. This check does
+not compare across activations. Reused filesystem IDs can evade observation of replacement. Manual reconfirmation
+is future TASK-00080 work.
+
+Apply `Version20261206020424` before running this code. If pre-existing duplicate observations prevent migration,
+stop and preserve both records and their history; the migration does not choose a winner or delete anything.
 
 ## Source facts, claims and recovery
 
@@ -141,6 +223,6 @@ Use `./bin/database test-reset` only for the guarded dedicated test database, th
 uses Doctrine/PostgreSQL rather than product tests of schema/tooling. Use `./bin/architecture`, generated-contract
 checks and normal `./bin/build`. Passing tests are not independent Review/QA or deployment acceptance.
 
-The cutover implements no Host enrollment, checkout linking/relinking, filesystem/marker work, lifecycle/source/
-access writer, generation, import, Planning cutover, Agent/Runner/Workflow execution or Git publication. Required
-physical/multi-resource reconciliation remains with its separate owners. Markdown remains authoritative.
+Checkout linking and designation do not change branches, remotes, Git files or working files, manage Project
+access, import Planning or grant Agent/Runner/Workflow execution or Git publication. Manual relink is separate.
+Markdown remains authoritative.

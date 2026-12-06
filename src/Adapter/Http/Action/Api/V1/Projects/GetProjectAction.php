@@ -51,6 +51,11 @@ final readonly class GetProjectAction
             new OA\Response(
                 response: 200,
                 description: 'Current Project, not checkout availability',
+                headers: [new OA\Header(
+                    header: 'Link',
+                    description: 'Independently authorized checkout collection',
+                    schema: new OA\Schema(type: 'string')
+                )],
                 content: new OA\JsonContent(ref: '#/components/schemas/ProjectSuccess')
             ),
             new OA\Response(ref: '#/components/responses/PublicValidationBadRequest', response: 400),

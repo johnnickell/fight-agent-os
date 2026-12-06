@@ -29,6 +29,86 @@ final readonly class ApprovedRootAccess
      */
     public function observe(): array
     {
+        $observations = $this->observations();
+
+        return [
+            'roots'  => array_column($observations['roots'], 'view'),
+            'reason' => $observations['reason']
+        ];
+    }
+
+    /**
+     * Resolves a private read-only bind for checkout observation, not for presentation or writing
+     *
+     * @return array{target: string, hostPath: string, activation: string}|null
+     */
+    public function checkoutRoot(string $locator): ?array
+    {
+        foreach ($this->observations()['roots'] as $root) {
+            $view = $root['view'];
+            if (
+                $view->locator === $locator && $view->readable && !$view->writeGranted && $root['hostPath'] !== null
+                && $root['activation'] !== null && $root['mount'] !== null
+                && $root['mount'] === $this->mountFingerprint($root['line'])
+            ) {
+                return [
+                    'target' => $root['target'], 'hostPath' => $root['hostPath'], 'activation' => $root['activation']
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Returns private effective mount observations to installation startup after Docker verification
+     *
+     * @return array<string, string>
+     */
+    public function readOnlyMounts(): array
+    {
+        $mounts = $this->mounts() ?? [];
+        $verified = [];
+        foreach ($mounts as $target => $entries) {
+            if (array_column($entries, 'access') === ['ro'] && !$this->hasNestedMount($target, $mounts)) {
+                $fingerprint = $this->mountFingerprint($entries[0]['line']);
+                if ($fingerprint !== null) {
+                    $verified[$target] = $fingerprint;
+                }
+            }
+        }
+
+        return $verified;
+    }
+
+    /**
+     * Computes the mount fingerprint for this container start and kernel boot
+     */
+    private function mountFingerprint(string $line): ?string
+    {
+        $boot = $this->filesystem->read('/proc/sys/kernel/random/boot_id', 64);
+        $init = $this->filesystem->read('/proc/1/stat', 4096);
+        if ($boot === false || $boot === '' || $init === false || !str_ends_with($init, "\n")) {
+            return null;
+        }
+        // The process name can contain spaces and parentheses; start time is field 22.
+        $nameEnd = strrpos($init, ') ');
+        $started = $nameEnd === false ? '' : (explode(' ', substr($init, $nameEnd + 2))[19] ?? '');
+
+        return ctype_digit($started) ? hash('sha256', serialize([$boot, $started, $line])) : null;
+    }
+
+    /**
+     * Returns private bind metadata and public observations from the same snapshot
+     *
+     * @return array{
+     *     roots: list<array{view: ApprovedRootView, target: string, hostPath: ?string,
+     *                       activation: ?string, mount: ?string, line: string}>,
+     *     reason: ?string
+     * }
+     */
+    private function observations(): array
+    {
         if (!$this->filesystem->hasConfigurationDirectory(dirname($this->configuration))) {
             return ['roots' => [], 'reason' => 'no_configuration_mount'];
         }
@@ -63,7 +143,20 @@ final readonly class ApprovedRootAccess
             ) {
                 return ['roots' => [], 'reason' => 'configuration_unavailable'];
             }
-            $views[] = $this->observeRoot('root:'.$name, $target, $access, $mounts);
+            $hostPath = $root['path'] ?? null;
+            $activation = $root['activation'] ?? null;
+            $mount = $root['mount'] ?? null;
+            $views[] = [
+                'view'       => $this->observeRoot('root:'.$name, $target, $access, $mounts),
+                'target'     => $target,
+                'hostPath'   => is_string($hostPath) ? $hostPath : null,
+                'activation' => is_string($activation) && preg_match(
+                    '/\A[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z/',
+                    $activation
+                ) === 1 ? $activation : null,
+                'mount'      => is_string($mount) ? $mount : null,
+                'line'       => $mounts[$target][0]['line'] ?? ''
+            ];
         }
 
         return ['roots' => $views, 'reason' => $mounts === null ? 'mount_table_unavailable' : null];
@@ -72,7 +165,7 @@ final readonly class ApprovedRootAccess
     /**
      * Returns bounded kernel mount metadata for the reserved root namespace
      *
-     * @return array<string, list<string>>|null
+     * @return array<string, list<array{line: string, access: string}>>|null
      */
     private function mounts(): ?array
     {
@@ -83,12 +176,12 @@ final readonly class ApprovedRootAccess
         $mounts = [];
         foreach (explode("\n", rtrim($table, "\n")) as $line) {
             $fields = explode(' ', $line, 7);
-            if (count($fields) < 7 || !str_contains($fields[6], '- ')) {
+            if (count($fields) < 7 || !ctype_digit($fields[0]) || !str_contains($fields[6], '- ')) {
                 return null;
             }
             $target = stripcslashes($fields[4]);
             if (str_starts_with($target, $this->rootDirectory.'/')) {
-                $mounts[$target][] = strtok($fields[5], ',') ?: '';
+                $mounts[$target][] = ['line' => $line, 'access' => strtok($fields[5], ',') ?: ''];
             }
         }
 
@@ -101,7 +194,7 @@ final readonly class ApprovedRootAccess
      * @param string                           $locator
      * @param string                           $target
      * @param string                           $access
-     * @param array<string, list<string>>|null $mounts
+     * @param array<string, list<array{line: string, access: string}>>|null $mounts
      */
     private function observeRoot(string $locator, string $target, string $access, ?array $mounts): ApprovedRootView
     {
@@ -115,7 +208,7 @@ final readonly class ApprovedRootAccess
             $reason = 'mount_table_unavailable';
         } elseif (!$mounted) {
             $reason = 'exact_mount_not_observed';
-        } elseif ($observed !== [$access] || $this->hasNestedMount($target, $mounts)) {
+        } elseif (array_column($observed, 'access') !== [$access] || $this->hasNestedMount($target, $mounts)) {
             $reason = 'unexpected_mount';
         } else {
             $permissions = $this->filesystem->permissions($target, $writeGranted);
@@ -133,7 +226,7 @@ final readonly class ApprovedRootAccess
      * Checks for unexpected filesystem boundaries inside the exact root
      *
      * @param string                      $target
-     * @param array<string, list<string>> $mounts
+     * @param array<string, list<array{line: string, access: string}>> $mounts
      */
     private function hasNestedMount(string $target, array $mounts): bool
     {

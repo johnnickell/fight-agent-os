@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domain\Workspace\Checkout\Command;
+
+use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Host\HostId;
+use App\Domain\Workspace\Project\ProjectId;
+use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\WorktreeId;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Domain\Messaging\Command\Command;
+
+/**
+ * Class LinkCheckout
+ *
+ * Confirms the checkout and selected working tree observed in a preview
+ */
+final readonly class LinkCheckout implements Command
+{
+    /**
+     * Constructs LinkCheckout
+     */
+    public function __construct(
+        public WorkspaceId $workspaceId,
+        public ProjectId $projectId,
+        public HostId $hostId,
+        public CheckoutId $checkoutId,
+        public WorktreeId $worktreeId,
+        public UserId $actorId,
+        public string $rootLocator,
+        public string $relativePath,
+        public string $confirmation
+    ) {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public static function fromArray(array $data): static
+    {
+        return new self(
+            WorkspaceId::fromString($data['workspace_id']),
+            ProjectId::fromString($data['project_id']),
+            HostId::fromString($data['host_id']),
+            CheckoutId::fromString($data['checkout_id']),
+            WorktreeId::fromString($data['worktree_id']),
+            UserId::fromString($data['actor_id']),
+            $data['root_locator'],
+            $data['relative_path'],
+            $data['confirmation']
+        );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function toArray(): array
+    {
+        return [
+            'workspace_id'  => $this->workspaceId->toString(),
+            'project_id'    => $this->projectId->toString(),
+            'host_id'       => $this->hostId->toString(),
+            'checkout_id'   => $this->checkoutId->toString(),
+            'worktree_id'   => $this->worktreeId->toString(),
+            'actor_id'      => $this->actorId->toString(),
+            'root_locator'  => $this->rootLocator,
+            'relative_path' => $this->relativePath,
+            'confirmation'  => $this->confirmation
+        ];
+    }
+}
