@@ -4,7 +4,7 @@ import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
 import { stageRole } from './stage-roles.mjs';
 
-/** Execute fresh role owners only for an explicitly selected Build coordinator */
+/** Execute fresh role owners for an explicitly selected Build or Sync coordinator */
 export default function installBuildStages(pi: ExtensionAPI) {
   let running = false, unresolved = false;
   pi.on('session_start', (_event, ctx) => {
@@ -17,8 +17,8 @@ export default function installBuildStages(pi: ExtensionAPI) {
   pi.on('session_shutdown', () => {
     for (const cancel of shutdown) cancel(); shutdown.clear();
   });
-  pi.registerTool({ name: 'fight_build_stage', label: 'Build stage (SDK)', defaultActive: false,
-    description: 'Execute one fresh Work/Review/QA/Land owner through the bundled engine. Default and sole fresh Build route; requires Build authority for the TASK and a verified checkout. SDK subordinates cannot dispatch. No scheduler, fallback or acceptance; inspect canonical reports and original repair ledger before advancement.',
+  pi.registerTool({ name: 'fight_build_stage', label: 'Build or Sync stage (SDK)', defaultActive: false,
+    description: 'Execute one fresh Work/Review/QA/Land owner through the bundled engine. Build assigns all four roles. Sync assigns accepted integration and same-PR Land only. Requires coordinator authority for the TASK and verified checkout. SDK subordinates cannot dispatch. No scheduler, fallback or acceptance; inspect canonical reports and original repair ledger before advancement.',
     prepareArguments(args) {
       const input = args as { role?: unknown };
       return { ...input, role: stageRole(input?.role) ?? input?.role } as StageRequest;
@@ -28,6 +28,8 @@ export default function installBuildStages(pi: ExtensionAPI) {
       checkout: Type.String(), base: Type.String(), branch: Type.String(), context: Type.String(), record: Type.String(),
       head: Type.String({ pattern: '^[a-f0-9]{40}$' }), attempt: Type.String(),
       provider: Type.String(), model: Type.String(), thinking: Type.String(), timeout: Type.Integer({ minimum: 1, maximum: 21600 }),
+      sync: Type.Optional(Type.Object({ pr: Type.String(), baseBranch: Type.String(), baseHead: Type.String(),
+        publishedHead: Type.String() }, { additionalProperties: false })),
       repair: Type.Boolean(), repairsUsed: Type.Integer({ minimum: 0, maximum: 10 }), repairLimit: Type.Integer({ minimum: 1, maximum: 10 }),
     }, { additionalProperties: false }),
     executionMode: 'sequential',
@@ -53,7 +55,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
   pi.on('before_agent_start', (_event, ctx) => {
     const workflow = sessionWorkflow(ctx.sessionManager);
     const active = pi.getActiveTools().filter(name => name !== 'fight_build_stage');
-    if (!isSdkSession(ctx.sessionManager) && workflow?.skill === 'build' && workflow.mode === 'default') active.push('fight_build_stage');
+    if (!isSdkSession(ctx.sessionManager) && (workflow?.skill === 'build' || workflow?.skill === 'sync') && workflow.mode === 'default') active.push('fight_build_stage');
     pi.setActiveTools(active);
   });
 }

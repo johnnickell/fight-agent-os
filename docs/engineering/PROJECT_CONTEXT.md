@@ -52,9 +52,7 @@ selected `record` and this `context` path alongside role/checkout/head/attempt/m
 repair usage. The coordinator verifies
 target approval, branch/base policy and required resources before dispatch; the runtime verifies actual target
 membership/fresh identity, not provider-specific planning paths or status words. Context is target fact transport,
-not a way to select Build/stage authority. Native process stages use the same context in their fresh request.
-Explicit Sync retains its demonstrated process Engineer/Land caller under its own protocol; it cannot use the
-Build-only SDK tool. No process fallback serves fresh Build. Active hosts retain loaded code until deliberate
+not a way to select Build/stage authority. Sync passes the same context to its fresh SDK Engineer and Land workers, with the original accepted TASK and exact PR bound at intake. Active hosts retain loaded code until deliberate
 safe-boundary adoption; source changes never silently migrate them.
 
 This is context resolution, not installation, runtime provisioning, a permission grant or independent acceptance.

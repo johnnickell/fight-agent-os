@@ -71,7 +71,7 @@ and resolve it within the invoking repository under their owning skills. Only in
 trusted host binding changes
 authority. RPC, model prompts, stage labels, fixtures and profiles cannot promote a role. `/fight-workflow role engineer|reviewer|qa|land`
 is an explicit native-TUI alternative. SDK subordinates remain Reviewer unless the trusted host binds the actual
-fresh stage session through the sole SDK Build route. Actual Build selection is required; no route flag, profile
+fresh stage session through the shared SDK route. The coordinator needs actual Build or Sync selection; no route flag, profile
 or tool visibility supplies authority, and SDK subordinates cannot dispatch nested Build stages. Advice-only assistants cannot become canonical
 Review/QA owners by profile or prompt. An execution status is never independent acceptance.
 
@@ -83,8 +83,7 @@ Review/QA owners by profile or prompt. An execution status is never independent 
   without repairing source/tests. Build writes `.runs/build/<TASK-ID>/` coordination evidence, not source.
 - Land: perform assigned project edits and separately authorized delivery work.
 - Sync: write `.runs/build/<TASK-ID>/` coordination evidence and task-owned scratch, not source or independent
-  reports. Delegate accepted-work integration and same-PR delivery through the existing process-stage path;
-  the sole SDK stage route requires actual Build selection and is unavailable to Sync.
+  reports. Delegate accepted-work integration and same-PR delivery through `fight_build_stage` with the bound Sync subject. Only Engineer and Land are available. Preserve original independent acceptance.
 
 Other reserved Fight skills retain their owning instructions and effect shown by `fight_workflow_status`.
 For an explicitly assigned release assessment, the provider's release protocol uses version-owned reports and

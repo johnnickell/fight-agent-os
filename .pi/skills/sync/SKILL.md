@@ -23,7 +23,7 @@ eligible cleanup, subject to narrower instructions. An explicit checkout must al
 1. Confirm native selected workflow is `sync`, effect `coordination`, the same TASK and default mode.
    A concrete checkout binds the run to that path. A null checkout selects isolated-worktree resolution
    within the invoking session's repository. Keep the native selection intact and pass the resolved checkout
-   to the process stages.
+   to the SDK stages.
    Its workflow phase is `qa`, not a QA worker. Only operator selection supplies coordinator authority; neither
    a request, RPC/extension input, stage label nor an Engineer child can select Sync by prompt. If the active
    Harness lacks Sync admission, hold for the operator's reviewed-package adoption and explicit native invocation;
@@ -69,25 +69,25 @@ procedures for that checkout. Preserve the original Build ledger and independent
 ## Delegate integration, then delivery
 
 Reuse [Build's model pinning rules](../build/SKILL.md#pin-models-then-launch-fresh-roles) and the
-[process protocol below](#process-stage-protocol) for both roles. The SDK stage tool is Build-only, not a Sync
-route or fallback. Do not create another launcher or execution engine. Pin the same role model defaults and
-preserve them on continuation. Observation remains human-only; visibility loss never authorizes a second worker.
+[shared SDK stage tool](../../../harness/pi/SUBAGENTS.md#all-role-build-default) for both roles. Keep the
+original role pins, repair allowance and usage. Set `repair: false` for every Sync stage. A missing tool or
+unsupported installed engine holds dispatch. Inspect the original attempt before considering a replacement.
 
 Use the SAME canonical `.runs/build/<TASK-ID>/active` exclusive lock and private
 `.runs/build/<TASK-ID>/<run>/` ledger/context convention as Build, recording workflow `sync`. Check current
 ownership before acquiring/resuming. Keep task execution scratch under `.runs/tasks/<TASK-ID>/runs/`.
 
-1. Launch one fresh `--role engineer` owning [Work](../work/SKILL.md), with the absolute
+1. Use `fight_build_stage` with `role: engineer` owning [Work](../work/SKILL.md), with the absolute
    [integration assignment](references/integration.md), resolved context and intake evidence. The assignment
    permits only accepted-work integration, not repairs/new behavior. Pass original acceptance/report locations,
    PR identity/published OID, branch/old base/head, gate/runtime facts and expected integration handoff.
    Do not copy private worker dialogue into another request.
-2. Observe the original child through actual exit. Inspect monitor/Pi exits, actual model/thinking, clean
+2. Observe the original SDK attempt through settlement. Inspect admission, execution status, actual model/thinking, clean
    committed candidate, original reports, integration decisions, focused results, normal gate's original receipt
    and warnings. Exit zero is not success. Stop on incompatible intent, discovered defect, new behavior or failed/
    unavailable required verification. Name the concrete decision/repair/evidence owner; do not launch Review/QA
    merely for code overlap or automatically repair a defect. New implementation retains normal independent acceptance.
-3. On successful integration and verification, automatically launch a fresh `--role land` owning
+3. On successful integration and verification, use the same tool to launch a fresh `role: land` owning
    [Land](../land/SKILL.md), with the same context, original reports, exact existing PR and integration handoff.
    No second manual invocation/approval prompt and no routine Review/QA child. Land validates the integration-only
    scope/evidence under its normal policy, not another full semantic review. It updates only that existing OPEN PR
@@ -99,48 +99,31 @@ ownership before acquiring/resuming. Keep task execution scratch under `.runs/ta
    qualified cleanup from the safe canonical checkout, using the existing fresh cleanup-only Land route if needed.
    Never confuse protected source with permission to suppress independent Docker teardown.
 
-## Process stage protocol
+## SDK request and recovery
 
-This retained route serves explicit Sync's accepted-work Engineer/Land dispatch, including cleanup-only Land.
-Use 64-bit PHP 8.2+ CLI with `pcntl` and `posix`. Resolve the absolute provider launcher
-[Build `scripts/run-stage.php`](../build/scripts/run-stage.php) from this
-skill's location, never from an unrelated target. Its directory name does not make it a current Build caller.
-The launcher uses the running Pi's exported native resource resolver offline to inspect configured packages and
-direct/auto-discovered extensions. One complete Harness selects its canonical package directory; with none
-configured, it selects the trusted provider checkout's `harness/pi`. Multiple owners, filtered/disabled/incomplete
-resources, unavailable inventory or monitor support hold before dispatch. Project configuration requires native
-project trust; inspection never grants it. Offline registration checks the selected package's actual injection;
-diagnostics hold even with Pi exit zero. Inspect settings and name the prerequisite; never change installation,
-settings/trust or discovery to bypass it. An explicit `--harness-package` must match any configured Harness.
-These checks apply to every fresh/resumed/cleanup-only stage. No evaluator or screening preflight is required.
+Pass the same TASK, registered checkout, canonical base, branch, current candidate, context, record, fresh
+attempt with `request.md`, original pinned model/thinking, repair counts and timeout as for Build.
+Include `sync: { pr, baseBranch, baseHead, publishedHead }` from intake. Keep the original published head
+through retries. Supply the exact PR URL, policy base name and fetched base commit. The engine checks the live
+open PR and branch heads. On any drift, reconcile the existing ledger and repeat intake before new effects.
 
-Create a fresh private attempt containing `request.md` with the exact role/TASK/checkout/base/head, absolute
-owning skill/context/instruction/evidence paths, accepted integration/publication scope, target-owned gate/runtime
-rules, original model/thinking pins and expected canonical handoff. Carry the same Compose project and native
-state. Read the request back under the shared handoff readability rules. No Engineer dialogue, parent transcript,
-`--continue`, `--resume`, `--session`, `--fork` or reused session directory. Use canonical `--role engineer` or
-`land`; the shared Harness role vocabulary also normalizes existing `work` aliases without granting authority.
+Inspect `fight_workflow_status.stage.sync` in the worker. Its action binds the assignment:
 
-```sh
-cd "$task_checkout"
-php "$provider_stage_launcher" \
-  --attempt "$attempt" --task "$task_id" --role "$role" \
-  --provider "$stage_provider" --model "$stage_model" --thinking "$stage_thinking" \
-  --timeout "$stage_timeout_seconds"
-```
+- `integrate` permits the Engineer to integrate the accepted subject. Stop on incompatible behavior.
+- `verify-integration` resumes verification of an existing unpublished integration. Verify its recorded provenance,
+  actual diff and both parents before running the gate. Preserve its commit.
+- `update-pr` permits Land to update only the admitted PR after the Engineer's verified candidate handoff.
+- `verify-published` means the remote already contains this candidate. Verify it and perform remaining authorized
+  metadata or cleanup only. A push whose result was lost must not be sent a second time.
 
-Set `provider_stage_launcher` to that verified absolute provider path, use actual pinned variables and a finite
-stage timeout; shell timeout exceeds it plus termination grace. Keep stdout visible and relay meaningful progress
-at least every 60 seconds; inspect bounded `progress.log` if buffered. Do not detach, pipeline away exits, infer
-percentages or echo private source/thinking/credentials. Observe the original child through actual exit; inspect
-monitor/Pi exits, provider errors, model/thinking and handoff/report evidence. Zero exit is not success or acceptance.
-Timeout/cancel/uncertain liveness holds replacement until original execution and external effects are reconciled.
-Never signal a reused/unknown PID or assume remote effects stopped with the CLI. Native session-file birthtime,
-ancestry/custody and independent role admission remain required, separately from passive best-effort observation.
+Read the exact SDK outcome and handoff before advancing. Keep the exclusive TASK lock until worker settlement.
+An unknown worker lifetime holds replacement. Resuming a settled previous process attempt uses the original
+ledger, reports, candidate and repair count. An older handoff without the candidate-bound verification line
+needs Engineer verification before Land.
 
 ## Reconcile and finish
 
-After interruption, timeout or partial publication inspect the original attempt's actual process/session,
+After interruption, timeout or partial publication inspect the original attempt's SDK outcome, worker lifetime and session,
 Git/merge/commit, exact remote/PR and native resource state BEFORE another launch. Uncertain liveness holds
 redispatch. Resume only missing effects: an already integrated verified candidate needs Land, not another merge;
 an updated PR with a cleanup hold needs cleanup-only, not another publication. A failed merge may remain
