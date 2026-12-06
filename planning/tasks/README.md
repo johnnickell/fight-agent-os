@@ -663,4 +663,5 @@
 | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | done | — |
 | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
+| [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | ready-for-agent | — |
 <!-- /planning:records -->
