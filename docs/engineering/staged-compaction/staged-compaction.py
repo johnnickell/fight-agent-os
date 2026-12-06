@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "e0fa3083d7907c6a3b1bd20d1916e589c7c992d4"
+REVISION = "58663cf66433f388ee7fab1a62885ef04338cd2a"
 
 
 def call(label):
@@ -25,10 +25,14 @@ with Diagram(
     with Cluster("Native Pi | one session"):
         compaction = Node("Pi compaction\nAutomatic check or explicit early request", nodeid="native")
         history = Node("SessionManager\nCheckpoint and attempt entries", nodeid="history")
-    owners = Node("Current operation and policy owners\nContinuation remains unresolved until checked", nodeid="owners")
+    agent = Node("Agent\nHold dependent work while evidence is missing", nodeid="agent")
+    owners = Node("Current operation and policy owners", nodeid="owners")
 
     timing >> call("A1: explicit early request at final idle") >> compaction
     compaction >> call("A2: save successful checkpoint") >> history
-    history >> call("B1: recover attempts across tree moves") >> timing
+    compaction >> call("A3: report known manual failure, even before preparation") >> timing
+    timing >> call("A4: no summary promised; unknown owned outcome stays held") >> agent
+    history >> call("B1: check active checkpoint lineage; restore attempt state") >> timing
     history >> call("B2: inspect active checkpoint and question") >> question
-    question >> call("B3: return evidence, not permission") >> owners
+    question >> call("B3: return evidence, not permission") >> agent
+    agent >> call("B4: consult owners before dependent action") >> owners
