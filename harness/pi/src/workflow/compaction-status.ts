@@ -23,7 +23,7 @@ function targets() {
 
 /** Use one native automatic trigger and honor explicit early requests only after final settlement */
 export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: ExtensionContext) => string | undefined,
-  role: () => string) {
+  role: () => string, boundChild: (ctx: ExtensionContext) => boolean) {
   let displayed: string | undefined;
   let displayedOutcome: string | undefined;
   let guidance: string | undefined;
@@ -174,8 +174,8 @@ export function installCompactionStatus(pi: ExtensionAPI, authority: (ctx: Exten
       }
       if (request) return result('An earlier request is unresolved. Inspect its original outcome before requesting again.');
       if (!timing.earlyRequest || !profile.id) return result('Early compaction is only available from notice and recommendation.');
-      if (!ctx.sessionManager.getSessionFile() || ctx.sessionManager.getHeader()?.parentSession) {
-        return result('Early compaction needs an original persisted Pi session.');
+      if (!ctx.sessionManager.getSessionFile() || (ctx.sessionManager.getHeader()?.parentSession && !boundChild(ctx))) {
+        return result('Early compaction needs an original persisted Pi session or a live bound child.');
       }
       request = { id: randomUUID(), authority: currentAuthority, profile: profile.id, checkpoint: checkpoint(ctx) };
       nativeAttempted = false;

@@ -127,7 +127,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (value.state !== 'active' || (value.stage && !value.stage.live) || sessionId !== ctx.sessionManager.getSessionId()) return;
     return createHash('sha256').update(rule).update(JSON.stringify(value)).digest('hex');
   };
-  const observeContinuation = installCompactionStatus(pi, currentAuthority, () => workflow.role);
+  const observeContinuation = installCompactionStatus(pi, currentAuthority, () => workflow.role,
+    ctx => stageBinding(ctx.sessionManager)?.live === true);
   installCompactionQuestions(pi, ctx => {
     const active = currentAuthority(ctx);
     if (!active) return;
