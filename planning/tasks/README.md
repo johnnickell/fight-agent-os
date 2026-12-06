@@ -667,4 +667,5 @@
 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | ready-for-agent | — |
 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | ready-for-agent | — |
 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | ready-for-agent | — |
+| [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | ready-for-agent | — |
 <!-- /planning:records -->
