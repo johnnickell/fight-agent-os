@@ -295,6 +295,24 @@ selected application with its appropriate up command. Ingress refresh recreates 
 validates/reloads Nginx and leaves app/foreign projects alone. Unknown/changed ingress configuration fails closed;
 inspect it privately and deliberately rerun setup, rather than using ambient Compose overrides.
 
+## Check HTTPS ingress from the host
+
+From the configured checkout on the operator host, run:
+
+```sh
+./bin/https check-ingress
+```
+
+The command reads the checkout's configured `APP_BROWSER_ORIGIN` and sends one HTTPS GET to
+`/_fight/https-ingress` using the host curl trust store. It accepts no URL argument, gives the
+request 1,250 ms, does not follow redirects and succeeds only on HTTP 204. A certificate error,
+unreachable origin or other status exits nonzero. Do not bypass certificate verification.
+
+Nginx answers with an empty response and does not call PHP. A pass confirms host HTTPS ingress
+reachability only. It does not check application health, sign-in or installation readiness. Use the
+normal startup checks for root and CSRF readiness and the Planning installation guide for its
+permission-controlled application observations; that report cannot check host ingress from inside the container.
+
 ## Stop, remove and recover
 
 ```sh

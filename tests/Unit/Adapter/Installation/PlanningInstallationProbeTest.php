@@ -160,12 +160,9 @@ final class PlanningInstallationProbeTest extends TestCase
         $result = $probe->observe(Capability::HTTPS_INGRESS);
         self::assertSame(CapabilityReason::HOST_INGRESS_NOT_CHECKABLE, $result->reason);
         self::assertSame('not_checkable', $result->reason->state());
-        self::assertStringContainsString('Not checkable from inside the container', $result->reason->explanation());
-        self::assertStringContainsString('./bin/https check-ingress', $result->reason->explanation());
-        self::assertStringContainsString(
-            'not application health or installation readiness',
-            $result->reason->explanation()
-        );
+        self::assertStringContainsString('Not checkable in the container', $result->reason->explanation());
+        self::assertStringContainsString('Host: ./bin/https check-ingress', $result->reason->explanation());
+        self::assertStringContainsString('Does not check health or readiness', $result->reason->explanation());
     }
 
     /**

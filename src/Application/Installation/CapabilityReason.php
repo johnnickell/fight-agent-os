@@ -63,8 +63,8 @@ enum CapabilityReason: string
             self::MALFORMED_RESPONSE => 'The service did not return the expected diagnostic response.',
             self::UNSUPPORTED => 'This installation setting is outside the supported diagnostic scope.',
             self::NOT_CHECKABLE => 'The application does not have enough information to check this capability.',
-            self::HOST_INGRESS_NOT_CHECKABLE => 'Not checkable from inside the container. Run ./bin/https check-ingress'
-                .' on the host for HTTPS reachability only, not application health or installation readiness.',
+            self::HOST_INGRESS_NOT_CHECKABLE =>
+                'Not checkable in the container. Host: ./bin/https check-ingress. Does not check health or readiness.',
             self::STALE => 'The check is too old to describe current availability. Request a fresh report.',
             self::STORAGE_RESPONDING =>
                 'Anonymous S3 access refused. Readiness, signed access and durability unverified.',
