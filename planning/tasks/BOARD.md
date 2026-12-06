@@ -31,7 +31,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | — (standalone bug) | ready-for-agent | — | — |
@@ -472,6 +471,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00564](00564-TASK.md) | Publish the canonical architecture contract and reconcile its callers | [TICKET-00131 — Establish one authoritative architecture contract](../tickets/00131-TICKET.md) | done | — | [PR #206](https://github.com/johnnickell/fight-agent-os/pull/206) |
 | 1 | [TASK-00573](00573-TASK.md) | Replace Role audit inference with explicit package-handler audit | [TICKET-00133 — Adopt canonical transaction and audit contracts](../tickets/00133-TICKET.md) | done | — | [PR #292](https://github.com/johnnickell/fight-agent-os/pull/292) |
 | 1 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | done | — | [PR #355](https://github.com/johnnickell/fight-agent-os/pull/355) |
+| 1 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | — (standalone bug) | done | — | — |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |
