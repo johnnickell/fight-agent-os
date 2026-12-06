@@ -20,18 +20,19 @@ Keep native auto-compaction enabled and qualify both the compaction call and the
 Compare context retention, summary latency, time to first response and available cache usage before deciding
 whether any provider-specific cache optimization is warranted.
 
-TASK-00168 owns operator-configurable **180k notice, 210k recommendation and 240k automatic compaction**
-targets, including on a 500k context window. Prefer the native per-model reserve for the automatic trigger
-where it meets the safe-boundary contract. Qualify smaller windows and current context accounting. Respect
-pending questions, explicit stops and uncertain effects. A bounded snooze may defer a recommendation until
-the automatic tier. Jev timing and expanded history remain deferred.
+The independently accepted [TASK-00168](../tasks/00168-TASK.md) implements operator-configurable
+**180k notice, 210k recommendation and 240k automatic compaction** targets on an aligned 500k context
+window, with lower ordered targets on smaller windows. Pi owns the automatic trigger at eligible native
+boundaries. A bounded snooze cannot suppress the final tier. Exact-question checks and attempt recovery
+preserve evidence without authorizing continuation. No shared provider settings were changed.
+Jev timing and expanded history remain deferred.
 
 ## TASKs
 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00168](../tasks/00168-TASK.md) | Enforce staged compaction at safe session boundaries | ready-for-agent |
+| [TASK-00168](../tasks/00168-TASK.md) | Enforce staged compaction at safe session boundaries | done |
 | [TASK-00169](../tasks/00169-TASK.md) | Evaluate compaction timing with Jev after each eligible turn | needs-info |
 | [TASK-00170](../tasks/00170-TASK.md) | Inspect compaction history and annotate recovery incidents | needs-info |
 <!-- /planning:children -->
