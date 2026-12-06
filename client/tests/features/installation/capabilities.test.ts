@@ -1,4 +1,4 @@
-import { apiFailure } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import {
@@ -12,7 +12,7 @@ import {
 import { deferred } from '../../apiFixtures';
 import { authenticatedCache, principal } from '../../authorityFixtures';
 
-import type { ApiClient } from '@fight/react/account';
+import type { ApiClient } from '@fight-systems/react-foundation/account';
 
 const observed = '2026-12-05T17:00:00+00:00';
 const now = Date.parse(observed);
