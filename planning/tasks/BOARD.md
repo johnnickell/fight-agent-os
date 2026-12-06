@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | — (standalone bug) | ready-for-agent | — | — |
@@ -505,6 +504,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 5 | [TASK-00568](00568-TASK.md) | Reconcile managed Agent, Team and template plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #227](https://github.com/johnnickell/fight-agent-os/pull/227) |
 | 5 | [TASK-00579](00579-TASK.md) | Correct authentication session and CSRF ownership | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #298](https://github.com/johnnickell/fight-agent-os/pull/298) |
 | 5 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | [TICKET-00154 — Preserve planning records when refresh is interrupted](../tickets/00154-TICKET.md) | done | — | [PR #365](https://github.com/johnnickell/fight-agent-os/pull/365) |
+| 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | done | — | [PR #406](https://github.com/johnnickell/fight-agent-os/pull/406) |
 | 6 | [TASK-00006](00006-TASK.md) | Establish and prove independent design review | [TICKET-00006 — Establish independent design review](../tickets/00006-TICKET.md) | done | — | [PR #10](https://github.com/johnnickell/fight-agent-os/pull/10) |
 | 6 | [TASK-00134](00134-TASK.md) | Design the project-alignment adopt skill | — (standalone chore) | done | — | — |
 | 6 | [TASK-00569](00569-TASK.md) | Reconcile Harness, proposal and memory plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #226](https://github.com/johnnickell/fight-agent-os/pull/226) |

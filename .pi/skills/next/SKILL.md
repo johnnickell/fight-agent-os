@@ -33,8 +33,9 @@ reconstruct the portfolio. These limits do not waive verification in the workflo
 
 Read the Board's current human decision and active section. Return **all active TASKs**; otherwise the first
 executable Ready Frontier row in authoritative order, never the lowest ID. Do not start another TASK while
-active work exists. If neither exists, say no TASK is currently executable; surface relevant Needs Info/Human
-Action and the first waiting/triage reason under target rules, without claiming all work is finished.
+active work exists. If neither exists, apply the target's documented recommendation rule for waiting work, if any.
+Where the only remaining step is selecting an approved TASK for Build, give the operator its Build command.
+Otherwise surface the relevant Needs Info/Human Action or waiting/triage reason. Honor local holds and ordering.
 
 Check selected TASK frontmatter/title and current progress/handoff only. Resolve blocker status only when
 needed; completed dependency edges remain history. Preserve the Board choice when scope, approval or evidence

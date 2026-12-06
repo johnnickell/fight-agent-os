@@ -667,7 +667,7 @@
 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | done | — |
 | [TASK-00663](00663-TASK.md) | Check host HTTPS ingress without an in-app callback | done | — |
 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | done | — |
-| [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | ready-for-agent | — |
+| [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | done | — |
 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | ready-for-agent | — |
 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
