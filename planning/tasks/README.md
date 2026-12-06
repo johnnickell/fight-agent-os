@@ -673,4 +673,5 @@
 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
 | [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | ready-for-agent | — |
 | [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | ready-for-agent | — |
+| [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | ready-for-agent | — |
 <!-- /planning:records -->
