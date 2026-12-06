@@ -14,7 +14,7 @@ Act as Team Lead, not implementer or independent acceptor. Resolve
 ## Bound one delivery
 
 Accepted-work synchronization uses explicit [Sync](../sync/SKILL.md), not a shortened Build or an Engineer
-promoted by prompt. Sync owns its retained process protocol, shares the model rules below and the subject lock;
+promoted by prompt. Sync owns its SDK integration and same-PR Land assignments, shares the model rules below and the subject lock;
 ordinary Build keeps Engineer → independent Review → applicable QA → Land for new implementation.
 
 `/skill:build TASK-NNNNN` delegates Work, independent Review, applicable QA and Land, including owned commits,
@@ -75,9 +75,8 @@ demonstration in place of the assigned Work.
 Missing tool or supported engine capabilities means hold for deliberate safe-boundary adoption,
 not process fallback. Active hosts keep their original loaded implementation; do not update/reload them or shared
 installations implicitly. Reconcile original execution and external effects before adoption or any replacement.
-Explicit Sync retains its demonstrated process Engineer/Land route under its own
-[process protocol](../sync/SKILL.md#process-stage-protocol), not a Build alternative. Shared native session-file,
-ancestry/custody and passive observation remain; display loss never authorizes relaunch or executor substitution.
+Explicit Sync uses this engine with its [accepted-work role constraints](../sync/SKILL.md#sdk-request-and-recovery).
+Display loss never authorizes relaunch or executor substitution.
 Read installed Pi [CLI/skills documentation](../../../harness/pi/README.md) before integration changes.
 
 Use canonical stage roles `engineer`, `reviewer`, `qa` and `land`. Owning skills remain `work`,

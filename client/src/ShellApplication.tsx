@@ -1,14 +1,14 @@
 import { useLayoutEffect } from 'react';
 
-import { AccountLinksProvider } from '@fight/react/account';
-import { ActivationJourney } from '@fight/react/account';
-import { ResetCompletionJourney } from '@fight/react/account';
-import { ResetRequestJourney } from '@fight/react/account';
-import { BrandProvider } from '@fight/react/controls';
-import { SystemErrorBoundary } from '@fight/react/controls';
-import { ShellLayout } from '@fight/react/controls';
-import { NotFoundPage } from '@fight/react/controls';
-import { SystemErrorPage } from '@fight/react/controls';
+import { AccountLinksProvider } from '@fight-systems/react-foundation/account';
+import { ActivationJourney } from '@fight-systems/react-foundation/account';
+import { ResetCompletionJourney } from '@fight-systems/react-foundation/account';
+import { ResetRequestJourney } from '@fight-systems/react-foundation/account';
+import { BrandProvider } from '@fight-systems/react-foundation/controls';
+import { SystemErrorBoundary } from '@fight-systems/react-foundation/controls';
+import { ShellLayout } from '@fight-systems/react-foundation/controls';
+import { NotFoundPage } from '@fight-systems/react-foundation/controls';
+import { SystemErrorPage } from '@fight-systems/react-foundation/controls';
 
 import { agentOsBrand } from '@/agentOsBrand';
 import { ApplicationJourney } from '@/routes/ApplicationJourney';
@@ -19,10 +19,10 @@ import {
 } from '@/routes/useApplicationNavigation';
 import { decodeRuntimeConfiguration } from '@/runtimeConfiguration';
 
-import type { ActivationCredential } from '@fight/react/account';
-import type { ResetCredential } from '@fight/react/account';
-import type { Brand } from '@fight/react/controls';
-import type { ThemePreferenceStore } from '@fight/react/controls';
+import type { ActivationCredential } from '@fight-systems/react-foundation/account';
+import type { ResetCredential } from '@fight-systems/react-foundation/account';
+import type { Brand } from '@fight-systems/react-foundation/controls';
+import type { ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
 
 export function ShellApplication({
   configuration,

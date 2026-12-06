@@ -4,14 +4,14 @@ import {
   CustomRoleService,
   PermissionsPage,
   RolesPage
-} from '@fight/react/account';
+} from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { ApiClient } from '@fixtures/transport';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { PrincipalLoadResult } from '@fight/react/account';
+import type { PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 const custom = {
   role_id: crypto.randomUUID(),

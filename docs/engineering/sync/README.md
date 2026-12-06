@@ -1,8 +1,22 @@
 # Local Sync role flow
 
-## Current PHP process flow
+## Shared SDK stages
 
-**Existing implementation** at `909d9e7bb56663a3555d11f47ee594a3fe76b6d7`. This view covers Sync's process stage
+![Sync coordinator and shared SDK stage ownership](sdk-stages.png)
+
+Existing implementation at `7d987887ea1e51a4490066b9af2821e7efd64fe6`. [Editable Python](sdk-stages.py).
+The [coordinator](../../../.pi/skills/sync/SKILL.md#delegate-integration-then-delivery) admits one accepted TASK and requests each stage separately.
+[`syncScope`](../../../harness/pi/src/build/sync.mjs) checks live refs, the checkout and the publication handoff.
+[`runStage`](../../../harness/pi/src/build/stages.mjs) binds the selected role before the SDK starts its fresh session.
+The view omits passive observation and native cleanup. Actual delivery requires the existing PR and its remote head to agree.
+
+<a id="current-php-process-flow"></a>
+
+## Historical PHP process flow
+
+The current [Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery) supersedes the process route illustrated below.
+
+**Historical implementation** at `909d9e7bb56663a3555d11f47ee594a3fe76b6d7`. This view covers Sync's process stage
 only. Fresh Build dispatches through the SDK's `fight_build_stage` and does not use this launcher.
 
 ![Sync PHP monitor, child and discovery flow](php-stage-flow.png)
@@ -12,7 +26,7 @@ Use `git show 909d9e7bb56663a3555d11f47ee594a3fe76b6d7:PATH` for the traced sour
 
 | Flow | Source and meaning |
 |---|---|
-| 1. Select package | [Provider launcher](../../../.pi/skills/build/scripts/run-stage.php) uses native inventory and registration, then execs the single selected monitor. A selection or admission failure does not choose a fallback. |
+| 1. Select package | [Provider launcher at the traced revision](https://github.com/johnnickell/fight-agent-os/blob/909d9e7bb56663a3555d11f47ee594a3fe76b6d7/.pi/skills/build/scripts/run-stage.php) uses native inventory and registration, then execs the single selected monitor. A selection or admission failure does not choose a fallback. |
 | 2–3. Start or cancel | [`StageChild` and `runStage`](../../../harness/pi/src/observation/run-stage.php) start a bootstrap that makes its own session and waits on a pipe. The monitor releases it only after checking group ownership; cancellation before release closes the pipe without authorizing Pi exec. Later group signals require a live leader and a matching group. |
 | 4. Collect evidence | [`runStage`](../../../harness/pi/src/observation/run-stage.php) reads child events and stderr into private files, and records separate child and monitor exits. |
 | Observe only | [`PassiveStageObservation`](../../../harness/pi/src/observation/stage-observation.php) forwards bounded progress to the [discovery helper](../../../harness/pi/src/observation/stage-discovery.php). The [native custodian](../../../harness/pi/src/observation/native-observation.mjs) owns admission; visibility loss does not control stage execution. |

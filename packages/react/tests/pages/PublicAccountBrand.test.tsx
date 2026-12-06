@@ -1,5 +1,9 @@
-import { ActivationPage, LoginPage, ResetCompletionPage } from '@fight/react/account';
-import { BrandProvider } from '@fight/react/controls';
+import {
+  ActivationPage,
+  LoginPage,
+  ResetCompletionPage
+} from '@fight-systems/react-foundation/account';
+import { BrandProvider } from '@fight-systems/react-foundation/controls';
 import { activationDependencies } from '@fixtures/activationFixtures';
 import { loginDependencies } from '@fixtures/loginFixtures';
 import { resetCompletionDependencies } from '@fixtures/resetCompletionFixtures';

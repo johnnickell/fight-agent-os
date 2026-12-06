@@ -4,7 +4,7 @@ import {
   PageHeading,
   ShellLayout,
   SystemErrorPage
-} from '@fight/react/controls';
+} from '@fight-systems/react-foundation/controls';
 import { expect, within } from 'storybook/test';
 
 import { expectHarborTheme } from './expectHarborTheme';

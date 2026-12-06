@@ -6,7 +6,7 @@ import {
   NotFoundPage,
   Notice,
   PresentationIcon
-} from '@fight/react/controls';
+} from '@fight-systems/react-foundation/controls';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';

@@ -6,12 +6,11 @@ managed Runner or an execution sandbox. Use native Pi file and shell tools; no e
 screening prompts or provider preflight is required.
 
 Explicit [`/skill:sync TASK-NNNNN`](../../.pi/skills/sync/SKILL.md) selects accepted-work coordination with
-`skill: sync` / `effect: coordination`, reusing the existing process dispatcher for fresh Engineer then Land.
-It requires current independent acceptance and an existing open PR; it is not Build authority or the SDK stage
-route. The [all-role SDK default](SUBAGENTS.md#all-role-build-default) is the sole fresh Build execution route,
+`skill: sync` / `effect: coordination`, binding fresh Engineer and Land sessions through `fight_build_stage`.
+Sync requires current independent acceptance and an existing open PR. The [all-role SDK default](SUBAGENTS.md#all-role-build-default) is the sole fresh Build execution route,
 without a selector flag. Build requires TASK authority, a verified checkout and supported engine capabilities;
 missing prerequisites hold rather than selecting process fallback. This source cutover does not migrate active
-hosts, change Sync's process route or predeclare final independent acceptance/actual delivery. Skill discovery
+hosts or predeclare final independent acceptance/actual delivery. Skill discovery
 does not update a separately installed Harness; adopt reviewed source explicitly at a safe boundary.
 
 [Workflow and Jev retirement](WORKFLOW.md) describes surviving consumers, retained state and safe-boundary
@@ -36,7 +35,7 @@ Install only what the selected path needs. Nothing here installs tools or change
 | Native workspace | Herdr interactive pane/CLI context and Node `process.execve`; see [workspace capabilities](WORKSPACE.md#native-pi-in-herdr) |
 | Application checks/logs | Docker Compose and the target's prepared stack; logs inspect existing verified sources, never provision them |
 | Compact shell output | Optional RTK on PATH with a working `rtk rewrite` command |
-| Sync process stages | 64-bit PHP 8.2+ CLI with `pcntl` and `posix`, and native Pi on PATH. macOS process-birth custody also requires PHP FFI available to the CLI and the native `libproc` and `libSystem` libraries. |
+| Sync stages | The same bundled SDK engine as Build, with Git and authenticated GitHub CLI for exact PR checks. |
 
 ## RTK and graph navigation
 

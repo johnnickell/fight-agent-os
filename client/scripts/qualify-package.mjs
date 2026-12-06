@@ -1,6 +1,6 @@
 import { build } from 'esbuild';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
@@ -16,7 +16,7 @@ try {
     )
   );
   const modules = join(temporary, 'node_modules');
-  const installed = join(modules, '@fight/react');
+  const installed = join(modules, '@fight-systems/react-foundation');
   await mkdir(installed, { recursive: true });
   execFileSync('tar', [
     '-xzf',
@@ -39,9 +39,9 @@ try {
   await writeFile(
     join(temporary, 'consumer.tsx'),
     `
-import { createAccountSession, LoginPage } from '@fight/react/account';
-import { BrandProvider, PageHeading, ShellLayout } from '@fight/react/controls';
-import '@fight/react/styles.css';
+import { createAccountSession, LoginPage } from '@fight-systems/react-foundation/account';
+import { BrandProvider, PageHeading, ShellLayout } from '@fight-systems/react-foundation/controls';
+import '@fight-systems/react-foundation/styles.css';
 export function Account() {
   const session = createAccountSession({ schemaVersion: 2, apiBasePath: '/api/v1' }, () => ({ clear() {}, dispose() {} }));
   return <BrandProvider brand={{ name: 'Harbor Desk' }}><ShellLayout><PageHeading>Sign in</PageHeading><LoginPage service={session.coordinator} schemas={session.schemas} /></ShellLayout></BrandProvider>;
@@ -81,12 +81,13 @@ export function Account() {
   });
   const inputs = Object.keys(bundle.metafile.inputs);
   if (
-    !inputs.includes('node_modules/@fight/react/dist/styles.css') ||
-    !inputs.includes('node_modules/@fight/react/dist/account.js') ||
-    !inputs.includes('node_modules/@fight/react/dist/controls.js')
+    !inputs.includes('node_modules/@fight-systems/react-foundation/dist/styles.css') ||
+    !inputs.includes('node_modules/@fight-systems/react-foundation/dist/account.js') ||
+    !inputs.includes('node_modules/@fight-systems/react-foundation/dist/controls.js')
   ) {
     throw new Error('Consumer did not resolve all public entry points from the packed library');
   }
+  await copyFile(join(temporary, packed.filename), join(reports, packed.filename));
   await writeFile(join(reports, 'fight-react-pack.json'), `${JSON.stringify(packed, null, 2)}\n`);
   console.log(`Qualified ${packed.id}: ${packed.entryCount} packed files, ${packed.integrity}`);
 } finally {

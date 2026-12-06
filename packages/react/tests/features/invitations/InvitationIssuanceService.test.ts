@@ -1,4 +1,4 @@
-import { canonicalInvitationEmail } from '@fight/react/account';
+import { canonicalInvitationEmail } from '@fight-systems/react-foundation/account';
 import { deferred, jsonResponse } from '@fixtures/apiFixtures';
 import {
   issuanceData,
@@ -7,7 +7,7 @@ import {
 } from '@fixtures/ordinaryInvitationFixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { AuthorityCache } from '@fight/react/account';
+import type { AuthorityCache } from '@fight-systems/react-foundation/account';
 
 const owned: AuthorityCache[] = [];
 afterEach(() => {

@@ -1,4 +1,4 @@
-import { Notice } from '@fight/react/controls';
+import { Notice } from '@fight-systems/react-foundation/controls';
 import { expect, within } from 'storybook/test';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';

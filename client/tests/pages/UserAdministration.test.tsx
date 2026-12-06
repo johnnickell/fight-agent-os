@@ -1,4 +1,4 @@
-import { UserAdministrationService, UsersPage } from '@fight/react/account';
+import { UserAdministrationService, UsersPage } from '@fight-systems/react-foundation/account';
 import {
   directoryDependencies,
   directoryPage,

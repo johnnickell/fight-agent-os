@@ -17,6 +17,21 @@ guarantees: deterministic equivalence, exact expiring confirmation, conditional 
 reservations and proved writer exclusion. Any amendment must be explicit in the same ADR decision;
 an implementation cannot silently weaken these guarantees or substitute different details.
 
+## TASK-00079 database-only linking amendment
+
+The maintainer's **“amend and continue”** approval is recorded in [ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-database-only-linking-amendment--task-00079). Where they conflict, this amendment supersedes the original marker encoding, operation journal, A/B transaction, reservation, fencing, recovery, native enrollment and publication provisions below. Those provisions describe the previous decision, not a second implementation path.
+
+- **Observation and consent:** Use server-observed canonical approved-root, mount, ownership, checkout, common-directory, Worktree and normalized source facts through actual read-only access. Capture sufficient object identity to refuse replacements, not just equal paths or config bytes. Bind short-lived consent to those exact observations, the authorized human, Project, Host and current revisions. Require explicit confirmation and fresh matching evidence before linking. Unknown prior marker state is not usable authority and is never rewritten or removed.
+- **Persistence and uncertain replies:** Generate stable typed IDs at the entry. One short shared PostgreSQL transaction owns uniqueness, confirmed Checkout/Worktree state, initial locator history and audit. Emit success events after commit. Authorization and a fresh query reveal current state after an uncertain reply. Do not translate old intents, recreate original results or maintain a cross-resource recovery record.
+- **Availability and designation:** Verify current access to the same recorded Worktree through the approved read-only mount. Unavailable, moved, replaced or unverifiable means unavailable; neither a similar path, source, marker nor another Worktree is a substitute. An independently admitted designation requires expected revision and picks at most one Worktree per Project atomically. Future reconciliation requires manual reconfirmation; no automatic recovery or relink is specified for TASK-00079.
+- **Qualification:** Keep the approved-root, ownership, containment, isolation and Linux/macOS boundaries. Verify real read-only Git and unchanged fixture files plus PostgreSQL concurrency and rollback. Native marker-writing qualifications are removed with the writer, not declared passed.
+
+## TASK-00079 mount drift guard amendment
+
+Apply the [approved mount drift guard](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-mount-drift-guard-amendment--task-00079) instead of proving durable object identity. Record a new `Uuid::comb()` activation ID for each verified read-only FPM root bind activation. Do not reuse it after withdrawal, reapproval or recreation, even with identical settings. An unchanged startup, status or read does not itself change a still verified activation. At use, verify that the effective mount matches the snapshot; stale settings alone confer no authority.
+
+For first-link consent, bind and re-observe the activation along with the exact proposal evidence. For availability and designation, compare the recorded activation and fresh selected Worktree, Git administrative directory and common-directory observations, alongside existing containment, ownership, source and locator checks. Unavailable or different evidence means refusal; matching paths, sources or bytes cannot substitute. This guard detects observable replacement, not continuity if filesystem IDs are reused. An unchanged checkout can become unavailable after a remount; only future manual reconfirmation under TASK-00080 can restore use.
+
 ## EPIC-00023 binding amendments — TASK-00564
 
 The approved [EPIC-00023](../../planning/epics/00023-EPIC.md) and
@@ -36,6 +51,16 @@ journal. This removal does **not** apply to sections 5–7's physical link/relin
 results, reservations, generation fences or writer exclusion. Those results describe recoverable multi-resource
 work, not an ordinary create guarantee. Every actual entry and physical phase owns its stated admission;
 no blanket Application recheck or ordinary permission-revocation/commit lock follows from this protocol.
+
+## TASK-00079 native authority amendment
+
+The maintainer replied exactly **“approved”** to the [ADR amendment](../../planning/adr/0005-repository-identity-and-link-consistency.md#approved-native-authority-amendment--task-00079). In sections 4–8, apply the following split to first physical links and Dashboard designation. Other physical mutation, admission, reservation, exclusion and recovery rules remain unchanged.
+
+- **Physical evidence:** one authenticated native observer enrolled for the installation Host, existing non-root operator and exact active root/grant revision supplies canonical native paths, pinned object identities, exact raw config preimage and Git/source/worktree facts. It proves native containment, access and ownership. Neither FPM preview nor caller-provided claims confer this authority. Browser confirmation over authenticated HTTPS presents fresh evidence bound to the exact operation and requires explicit action by the original authorized human. Do not adapt an old FPM-based confirmation or intent into this flow.
+- **Publication and finalization:** transaction A commits before writing. Under the same native Host lock, revalidate authority and the exact pinned preimage, conditionally publish and verify the intended replacement, and keep exclusion through transaction B acknowledgement or proof its original execution stopped. A lost response requires reconciliation of the original operation. A matching Docker path or config digest cannot supply any of those facts, and linking does not wait on Docker correspondence.
+- **Dashboard availability:** verify actual approved FPM read-only mount and readability separately, and prove access to the correct linked descendant before designation or filesystem use. Equal path strings, matching bytes or virtual inode metadata do not prove that correspondence. Unproved access means unavailable, not a fallback or designation. Both clients refer to the same database CheckoutId; the one shared Git marker remains copyable evidence only. No second marker or sentinel.
+
+Direct native Linux qualification remains required; a macOS VM bind is not native Linux evidence. An unqualified writer remains held.
 
 ## Context and decision boundary
 
@@ -236,7 +261,8 @@ reference and immutable canonical digest to all of:
 - verified human actor/type, Workspace, Repository, enrolled Host and intended command;
 - internally reserved Checkout/Worktree IDs (if new), intended link generation and operation ID;
 - exact canonical approved working-tree path, common directory, Git administrative directory, observed object
-  identities, root IDs/revisions and actual mount/read/write/ownership capability;
+  identities, root IDs/revisions and actual native read/write/ownership capability for first links; FPM mount
+  and descendant access are a separate Dashboard requirement;
 - raw common-config marker cardinality/bytes, recognized marker fields, relevant config shape and worktree facts;
 - the complete sorted remote-name/raw-locator observations and normalized supported source set (secret-bearing
   observations cause rejection rather than being persisted), plus source relationship/claim decisions;

@@ -142,10 +142,22 @@ final readonly class ApprovedRoots
                 $this->localDocker();
                 Native::mkdir($directory);
             }
+            $manifest = $directory.'/roots.json';
+            $previousBytes = is_file($manifest) && !is_link($manifest) ? @file_get_contents(
+                $manifest,
+                false,
+                null,
+                0,
+                65537
+            ) : false;
+            $previous = [];
+            if (is_string($previousBytes) && strlen($previousBytes) <= 65536) {
+                $previous = json_decode($previousBytes, true)[self::KEY] ?? [];
+            }
             $this->revoke($directory);
             $model = $this->roots === [] ? null : $this->model($this->roots, $directory);
             $this->qualify($this->roots);
-            $start($model, function () use ($directory, $model): void {
+            $start($model, function () use ($directory, $model, $previous, $manifest): void {
                 if ($model === null && !is_dir($directory)) {
                     return;
                 }
@@ -159,7 +171,7 @@ final readonly class ApprovedRoots
                     ])
                 );
                 if ($model !== null) {
-                    Native::writePrivate($directory.'/roots.json', $model);
+                    $this->publishSnapshot($manifest, $model, $container, is_array($previous) ? $previous : []);
                 }
             });
         });
@@ -220,6 +232,44 @@ final readonly class ApprovedRoots
             'configured'     => true,
             'write_granted'  => $root['access'] === 'rw'
         ];
+    }
+
+    /**
+     * Writes activation IDs only for verified effective read-only binds
+     *
+     * @phpstan-param array<string,mixed> $previous
+     */
+    private function publishSnapshot(string $manifest, string $model, string $container, array $previous): void
+    {
+        $code = <<<'PHP'
+            require '/app/vendor/autoload.php';
+            $mounts = (new App\Adapter\Installation\ApprovedRootAccess())->readOnlyMounts();
+            foreach ($mounts as $target => $fingerprint) {
+                $mounts[$target] = [$fingerprint, Fight\Common\Domain\Value\Identifier\Uuid::comb()->toString()];
+            }
+            echo json_encode($mounts, JSON_THROW_ON_ERROR);
+            PHP;
+        $observed = Native::query(['docker', 'exec', $container, 'php', '-r', $code], $this->installation->checkout);
+        $snapshot = json_decode($model, true, flags: JSON_THROW_ON_ERROR);
+        $snapshot[self::KEY]['container'] = $container;
+        foreach ($snapshot[self::KEY]['roots'] as $name => &$root) {
+            $facts = $observed[$root['target']] ?? null;
+            if ($root['access'] !== 'ro' || !is_array($facts) || count($facts) !== 2) {
+                continue;
+            }
+            [$fingerprint, $activation] = $facts;
+            $prior = $previous['roots'][$name] ?? [];
+            $root['mount'] = $fingerprint;
+            if (
+                ($previous['container'] ?? null) === $container
+                && ($prior['target'] ?? null) === $root['target'] && ($prior['mount'] ?? null) === $fingerprint
+            ) {
+                $activation = $prior['activation'] ?? $activation;
+            }
+            $root['activation'] = $activation;
+        }
+        unset($root);
+        Native::writePrivate($manifest, Native::json($snapshot)."\n");
     }
 
     /**
@@ -452,6 +502,7 @@ final readonly class ApprovedRoots
             'docker',
             'ps',
             '-q',
+            '--no-trunc',
             '--filter',
             'label=com.docker.compose.project='.$this->installation->project,
             '--filter',

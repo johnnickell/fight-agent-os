@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 
-import { apiFailure } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { SessionContinuity } from '@fight/react/account';
-import { SessionCoordinator } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { SessionContinuity } from '@fight-systems/react-foundation/account';
+import { SessionCoordinator } from '@fight-systems/react-foundation/account';
 import { expect, userEvent, within } from 'storybook/test';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';

@@ -1,18 +1,18 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { apiFailure } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { PasswordChangeService } from '@fight/react/account';
-import { SessionCoordinator } from '@fight/react/account';
-import { AuthorityCache } from '@fight/react/account';
-import { CatalogService, CustomRoleService } from '@fight/react/account';
-import { InvitationIssuanceService } from '@fight/react/account';
-import { InvitationService } from '@fight/react/account';
-import { OwnedSessionsService } from '@fight/react/account';
-import { UserAdministrationService } from '@fight/react/account';
-import { UserDirectoryService } from '@fight/react/account';
-import { PublicSchemaService } from '@fight/react/account';
-import { BrandProvider, ThemePreferenceStore } from '@fight/react/controls';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { PasswordChangeService } from '@fight-systems/react-foundation/account';
+import { SessionCoordinator } from '@fight-systems/react-foundation/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { CatalogService, CustomRoleService } from '@fight-systems/react-foundation/account';
+import { InvitationIssuanceService } from '@fight-systems/react-foundation/account';
+import { InvitationService } from '@fight-systems/react-foundation/account';
+import { OwnedSessionsService } from '@fight-systems/react-foundation/account';
+import { UserAdministrationService } from '@fight-systems/react-foundation/account';
+import { UserDirectoryService } from '@fight-systems/react-foundation/account';
+import { PublicSchemaService } from '@fight-systems/react-foundation/account';
+import { BrandProvider, ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
 import { ApiClient } from '@fixtures/transport';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 
@@ -25,7 +25,7 @@ import { useApplicationNavigation } from '@/routes/useApplicationNavigation';
 import { expectHarborTheme } from './expectHarborTheme';
 import { harborBrand } from './HarborBrand';
 
-import type { ThemePreference } from '@fight/react/controls';
+import type { ThemePreference } from '@fight-systems/react-foundation/controls';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 function FrameExample({

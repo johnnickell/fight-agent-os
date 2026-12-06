@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { UserAdministrationService, UserDetail } from '@fight/react/account';
+import { UserAdministrationService, UserDetail } from '@fight-systems/react-foundation/account';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { ApplicationFrame } from '@/layouts/ApplicationFrame';

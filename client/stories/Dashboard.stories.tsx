@@ -1,10 +1,10 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { AuthorityCache } from '@fight/react/account';
-import { useAuthority } from '@fight/react/account';
-import { AuthorityStatus } from '@fight/react/controls';
-import { ThemePreferenceStore } from '@fight/react/controls';
-import { ShellLayout } from '@fight/react/controls';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { useAuthority } from '@fight-systems/react-foundation/account';
+import { AuthorityStatus } from '@fight-systems/react-foundation/controls';
+import { ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
+import { ShellLayout } from '@fight-systems/react-foundation/controls';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { ApplicationFrame } from '@/layouts/ApplicationFrame';
@@ -12,7 +12,7 @@ import DashboardPage from '@/pages/DashboardPage';
 import { applicationRoutes } from '@/routes/applicationRoutes';
 import { GuardedRoute } from '@/routes/GuardedRoute';
 
-import type { ThemePreference } from '@fight/react/controls';
+import type { ThemePreference } from '@fight-systems/react-foundation/controls';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 
 const allPermissions = [

@@ -1,15 +1,15 @@
-import { apiFailure } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { PasswordChangeService } from '@fight/react/account';
-import { SessionCoordinator } from '@fight/react/account';
-import { AuthorityCache } from '@fight/react/account';
-import { CatalogService, CustomRoleService } from '@fight/react/account';
-import { InvitationIssuanceService } from '@fight/react/account';
-import { InvitationService } from '@fight/react/account';
-import { OwnedSessionsService } from '@fight/react/account';
-import { UserAdministrationService } from '@fight/react/account';
-import { UserDirectoryService } from '@fight/react/account';
-import { PublicSchemaService } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { PasswordChangeService } from '@fight-systems/react-foundation/account';
+import { SessionCoordinator } from '@fight-systems/react-foundation/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { CatalogService, CustomRoleService } from '@fight-systems/react-foundation/account';
+import { InvitationIssuanceService } from '@fight-systems/react-foundation/account';
+import { InvitationService } from '@fight-systems/react-foundation/account';
+import { OwnedSessionsService } from '@fight-systems/react-foundation/account';
+import { UserAdministrationService } from '@fight-systems/react-foundation/account';
+import { UserDirectoryService } from '@fight-systems/react-foundation/account';
+import { PublicSchemaService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 import { vi } from 'vitest';
 
@@ -22,8 +22,8 @@ import { principal } from './authorityFixtures';
 import { loginSchemaSource } from './loginFixtures';
 import { passwordChangeSchema } from './passwordChangeFixtures';
 
-import type { ApiResult } from '@fight/react/account';
-import type { PrincipalLoader } from '@fight/react/account';
+import type { ApiResult } from '@fight-systems/react-foundation/account';
+import type { PrincipalLoader } from '@fight-systems/react-foundation/account';
 
 export function applicationSession(
   permissions: string[] = ['VIEW_DASHBOARD', 'READ_OWN_SESSIONS'],

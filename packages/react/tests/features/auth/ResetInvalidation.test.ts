@@ -1,10 +1,13 @@
-import { MemoryAccessToken } from '@fight/react/account';
-import { broadcastPasswordReset, decodeSessionMessage } from '@fight/react/account';
-import { SessionCoordinator } from '@fight/react/account';
-import { AuthorityCache } from '@fight/react/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import {
+  broadcastPasswordReset,
+  decodeSessionMessage
+} from '@fight-systems/react-foundation/account';
+import { SessionCoordinator } from '@fight-systems/react-foundation/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { SessionChannel } from '@fight/react/account';
+import type { SessionChannel } from '@fight-systems/react-foundation/account';
 
 describe('target-scoped terminal reset invalidation', () => {
   it('does not replace committed success when peer messaging or cleanup is denied', () => {

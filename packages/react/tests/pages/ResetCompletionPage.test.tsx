@@ -1,6 +1,6 @@
-import { apiFailure, ResetCompletionJourney } from '@fight/react/account';
-import { ResetCredential } from '@fight/react/account';
-import { ResetCompletionPage } from '@fight/react/account';
+import { apiFailure, ResetCompletionJourney } from '@fight-systems/react-foundation/account';
+import { ResetCredential } from '@fight-systems/react-foundation/account';
+import { ResetCompletionPage } from '@fight-systems/react-foundation/account';
 import { jsonResponse, passwordGuidance } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import {

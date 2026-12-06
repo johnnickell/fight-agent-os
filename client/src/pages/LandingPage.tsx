@@ -1,4 +1,4 @@
-import { PageHeading } from '@fight/react/controls';
+import { PageHeading } from '@fight-systems/react-foundation/controls';
 
 import type { ApplicationRoute } from '@/routes/applicationRoutes';
 

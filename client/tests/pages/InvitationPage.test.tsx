@@ -1,4 +1,4 @@
-import { InvitationPage } from '@fight/react/account';
+import { InvitationPage } from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import {
   invitationDependencies,
@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { matchApplicationRoute } from '@/routes/applicationRoutes';
 
-import type { AuthorityCache } from '@fight/react/account';
+import type { AuthorityCache } from '@fight-systems/react-foundation/account';
 
 async function submitRecovery(operation: 'retry' | 'resend' | 'correct') {
   if (operation === 'retry') {

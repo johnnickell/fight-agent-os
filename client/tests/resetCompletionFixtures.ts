@@ -1,12 +1,12 @@
-import { CsrfProofService } from '@fight/react/account';
-import { ResetCompletionService } from '@fight/react/account';
-import { ResetCredential } from '@fight/react/account';
-import { PublicSchemaService } from '@fight/react/account';
+import { CsrfProofService } from '@fight-systems/react-foundation/account';
+import { ResetCompletionService } from '@fight-systems/react-foundation/account';
+import { ResetCredential } from '@fight-systems/react-foundation/account';
+import { PublicSchemaService } from '@fight-systems/react-foundation/account';
 import { ApiClient } from '@fixtures/transport';
 
 import { activationSchemaSource, jsonResponse } from './activationFixtures';
 
-import type { ApiTransport } from '@fight/react/account';
+import type { ApiTransport } from '@fight-systems/react-foundation/account';
 
 export const resetCompletionSchema = {
   ...activationSchemaSource,

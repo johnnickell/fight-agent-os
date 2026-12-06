@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
-import { evaluateAccess } from '@fight/react/account';
-import { useAuthority, useAuthorityPresentation } from '@fight/react/account';
-import { AuthorityStatus } from '@fight/react/controls';
+import { evaluateAccess } from '@fight-systems/react-foundation/account';
+import { useAuthority, useAuthorityPresentation } from '@fight-systems/react-foundation/account';
+import { AuthorityStatus } from '@fight-systems/react-foundation/controls';
 
 import type { IntendedRoute } from '@/routes/IntendedRoute';
-import type { AuthorityCache, AuthorityScope } from '@fight/react/account';
-import type { AccessRequirement } from '@fight/react/account';
+import type { AuthorityCache, AuthorityScope } from '@fight-systems/react-foundation/account';
+import type { AccessRequirement } from '@fight-systems/react-foundation/account';
 import type { ComponentType, ReactNode } from 'react';
 
 export type RegisteredRoute = Readonly<{

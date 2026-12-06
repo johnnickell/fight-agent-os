@@ -1,4 +1,4 @@
-import { apiFailure, PasswordChangePage } from '@fight/react/account';
+import { apiFailure, PasswordChangePage } from '@fight-systems/react-foundation/account';
 import { jsonResponse, passwordGuidance } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { passwordChangeDependencies, passwordChangeSchema } from '@fixtures/passwordChangeFixtures';

@@ -1,5 +1,9 @@
-import { apiFailure } from '@fight/react/account';
-import { AuthorityCache, UserAdministrationService, UserDetail } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import {
+  AuthorityCache,
+  UserAdministrationService,
+  UserDetail
+} from '@fight-systems/react-foundation/account';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
 import { sessionPage, sessionsResponse } from '@fixtures/sessionFixtures';

@@ -1,4 +1,4 @@
-import { AccountLinksProvider, useAccountLinks } from '@fight/react/account';
+import { AccountLinksProvider, useAccountLinks } from '@fight-systems/react-foundation/account';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 

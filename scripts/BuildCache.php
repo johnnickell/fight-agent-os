@@ -243,7 +243,7 @@ final class BuildCache
             $record['link'] = readlink($path);
             // The local npm link reaches the same owned package tree. Omit its generated dist
             // here as well as at the source path; the gate compiles and packs it from source.
-            $sharedPackage = $project && $path === $this->root.'/client/node_modules/@fight/react' &&
+            $sharedPackage = $project && $path === $this->root.'/client/node_modules/@fight-systems/react-foundation' &&
                 $real === $this->root.'/packages/react';
             $record['target'] = $this->tree($real, $sharedPackage, $parents, $smoke && $sharedPackage);
         } elseif ($kind === 0100000) {

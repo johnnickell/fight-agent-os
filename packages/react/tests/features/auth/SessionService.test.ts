@@ -1,18 +1,18 @@
-import { CsrfProofService } from '@fight/react/account';
-import { LoginService } from '@fight/react/account';
-import { MemoryAccessToken } from '@fight/react/account';
-import { decodeSessionMessage } from '@fight/react/account';
-import { SessionCoordinator } from '@fight/react/account';
-import { SessionService } from '@fight/react/account';
+import { CsrfProofService } from '@fight-systems/react-foundation/account';
+import { LoginService } from '@fight-systems/react-foundation/account';
+import { MemoryAccessToken } from '@fight-systems/react-foundation/account';
+import { decodeSessionMessage } from '@fight-systems/react-foundation/account';
+import { SessionCoordinator } from '@fight-systems/react-foundation/account';
+import { SessionService } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { loginSuccess } from '@fixtures/loginFixtures';
 import { ApiClient } from '@fixtures/transport';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ApiTransport } from '@fight/react/account';
-import type { SessionChannel } from '@fight/react/account';
-import type { SessionLocks } from '@fight/react/account';
+import type { ApiTransport } from '@fight-systems/react-foundation/account';
+import type { SessionChannel } from '@fight-systems/react-foundation/account';
+import type { SessionLocks } from '@fight-systems/react-foundation/account';
 
 function proofResponse() {
   const expires = Math.floor(Date.now() / 1000) + 900;

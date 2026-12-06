@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
 
-import { AuthorityCache } from '@fight/react/account';
-import { PermissionButton } from '@fight/react/controls';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { PermissionButton } from '@fight-systems/react-foundation/controls';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -12,7 +12,7 @@ import { IntendedRoute } from '@/routes/IntendedRoute';
 import { deferred } from '../apiFixtures';
 import { principal, reportRoute } from '../authorityFixtures';
 
-import type { AuthorityScope, PrincipalLoadResult } from '@fight/react/account';
+import type { AuthorityScope, PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 const caches: AuthorityCache[] = [];
 afterEach(() => {

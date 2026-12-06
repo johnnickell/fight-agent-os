@@ -5,7 +5,7 @@ import {
   CustomRoleService,
   PermissionsPage,
   RolesPage
-} from '@fight/react/account';
+} from '@fight-systems/react-foundation/account';
 import { expect, userEvent, within } from 'storybook/test';
 
 import { directoryDependencies, directoryResponse } from '../tests/userDirectoryFixtures';

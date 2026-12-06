@@ -7,7 +7,10 @@ export const applicationResolve = {
   alias: {
     '@': fileURLToPath(new URL('./src', import.meta.url)),
     '@fixtures/transport': fileURLToPath(
-      new URL('./node_modules/@fight/react/dist/api/ApiClient.js', import.meta.url)
+      new URL(
+        './node_modules/@fight-systems/react-foundation/dist/api/ApiClient.js',
+        import.meta.url
+      )
     ),
     '@fixtures': fileURLToPath(new URL('./tests', import.meta.url))
   }

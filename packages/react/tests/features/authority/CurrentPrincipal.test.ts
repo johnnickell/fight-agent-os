@@ -1,4 +1,4 @@
-import { decodeCurrentPrincipal } from '@fight/react/account';
+import { decodeCurrentPrincipal } from '@fight-systems/react-foundation/account';
 import { principal } from '@fixtures/authorityFixtures';
 import { describe, expect, it } from 'vitest';
 

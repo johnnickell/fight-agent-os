@@ -57,6 +57,7 @@ final class PostgresProjectRepositoryTest extends TestCase
         self::assertSame('project-alpha', $restored->metadata->slug);
         $revisions = [$restored->metadataRevision, $restored->sourceRevision, $restored->lifecycleRevision];
         self::assertSame([2, 3, 4], $revisions);
+        self::assertSame(5, $restored->checkoutRevision);
         self::assertSame($row['created_by'], $restored->createdBy->toString());
         self::assertSame($row['updated_by'], $restored->updatedBy->toString());
         self::assertEquals(new DateTimeImmutable('2026-10-21T12:00:00.123456Z'), $restored->updatedAt);
@@ -333,7 +334,8 @@ final class PostgresProjectRepositoryTest extends TestCase
             'updated_at'         => '2026-10-21T12:00:00.123456Z',
             'metadata_revision'  => '2',
             'source_revision'    => '3',
-            'lifecycle_revision' => '4'
+            'lifecycle_revision' => '4',
+            'checkout_revision'  => '5'
         ];
     }
 

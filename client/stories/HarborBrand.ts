@@ -1,4 +1,4 @@
-import { defineBrand } from '@fight/react/controls';
+import { defineBrand } from '@fight-systems/react-foundation/controls';
 
 export const harborBrand = defineBrand({
   name: 'Harbor Desk',

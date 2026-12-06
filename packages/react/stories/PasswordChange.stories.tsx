@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
-import { PasswordChangePage } from '@fight/react/account';
-import { ContentState } from '@fight/react/controls';
+import { PasswordChangePage } from '@fight-systems/react-foundation/account';
+import { ContentState } from '@fight-systems/react-foundation/controls';
 import { jsonResponse, passwordGuidance } from '@fixtures/activationFixtures';
 import { passwordChangeDependencies } from '@fixtures/passwordChangeFixtures';
 import { expect, userEvent, within } from 'storybook/test';

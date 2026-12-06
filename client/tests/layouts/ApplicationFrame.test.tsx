@@ -1,4 +1,4 @@
-import { THEME_KEY, ThemePreferenceStore } from '@fight/react/controls';
+import { THEME_KEY, ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { deferred } from '../apiFixtures';
 import { applicationSession } from '../applicationFixtures';
 import { principal } from '../authorityFixtures';
 
-import type { PrincipalLoadResult } from '@fight/react/account';
+import type { PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
 const owners: ReturnType<typeof applicationSession>[] = [];
 afterEach(() => {

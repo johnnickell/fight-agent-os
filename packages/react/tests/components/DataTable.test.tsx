@@ -9,12 +9,17 @@ import {
   TableSearch,
   useTableLocation,
   writeTableQuery
-} from '@fight/react/controls';
+} from '@fight-systems/react-foundation/controls';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { TableChange, TableData, TablePolicy, TableQuery } from '@fight/react/controls';
+import type {
+  TableChange,
+  TableData,
+  TablePolicy,
+  TableQuery
+} from '@fight-systems/react-foundation/controls';
 
 type Filters = Readonly<{ cities?: readonly string[] }>;
 type Query = TableQuery<'Title', Filters>;

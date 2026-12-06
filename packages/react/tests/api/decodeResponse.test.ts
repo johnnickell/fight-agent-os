@@ -1,4 +1,4 @@
-import { decodeResponse } from '@fight/react/account';
+import { decodeResponse } from '@fight-systems/react-foundation/account';
 import { describe, expect, it } from 'vitest';
 
 const decode = (value: unknown) => (value === null ? true : null);

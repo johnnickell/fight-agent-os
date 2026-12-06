@@ -1,6 +1,6 @@
-import { apiFailure } from '@fight/react/account';
-import { AuthorityCache } from '@fight/react/account';
-import { UsersPage } from '@fight/react/account';
+import { apiFailure } from '@fight-systems/react-foundation/account';
+import { AuthorityCache } from '@fight-systems/react-foundation/account';
+import { UsersPage } from '@fight-systems/react-foundation/account';
 import {
   directoryDependencies,
   directoryPage,

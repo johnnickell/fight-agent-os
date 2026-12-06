@@ -81,7 +81,7 @@
 | [TASK-00076](00076-TASK.md) | Qualify supported local Planning operation | ready-for-human | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00077](00077-TASK.md) | Accept the repository identity and link-consistency ADR | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00078](00078-TASK.md) | Register and inspect stable repositories | done | [TICKET-00024](../tickets/00024-TICKET.md) |
-| [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
+| [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00080](00080-TASK.md) | Complete Project reconciliation and lifecycle operations | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00081](00081-TASK.md) | Version Project configuration and rollback | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
 | [TASK-00082](00082-TASK.md) | Resolve deterministic Project context snapshots | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
@@ -601,7 +601,7 @@
 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | done | [TICKET-00142](../tickets/00142-TICKET.md) |
 | [TASK-00597](00597-TASK.md) | Browse Users through shared stateful tables and URL-backed queries | done | [TICKET-00143](../tickets/00143-TICKET.md) |
 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | done | [TICKET-00144](../tickets/00144-TICKET.md) |
-| [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | needs-info | [TICKET-00144](../tickets/00144-TICKET.md) |
+| [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00602](00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
@@ -663,4 +663,25 @@
 | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | done | — |
 | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
+| [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | done | — |
+| [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | ready-for-agent | — |
+| [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | ready-for-agent | — |
+| [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | ready-for-agent | — |
+| [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | ready-for-agent | — |
+| [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | ready-for-agent | — |
+| [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
+| [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
+| [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | ready-for-agent | — |
+| [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | ready-for-agent | — |
+| [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | ready-for-agent | — |
+| [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | ready-for-agent | — |
+| [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
+| [TASK-00674](00674-TASK.md) | Improve Users using the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
+| [TASK-00675](00675-TASK.md) | Improve the read-only Permissions catalog | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
+| [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | ready-for-agent | [TICKET-00161](../tickets/00161-TICKET.md) |
+| [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | ready-for-agent | [TICKET-00162](../tickets/00162-TICKET.md) |
+| [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent | [TICKET-00163](../tickets/00163-TICKET.md) |
 <!-- /planning:records -->

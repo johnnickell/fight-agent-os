@@ -1,10 +1,10 @@
 import { useState, useSyncExternalStore } from 'react';
 
-import { ThemePreferenceStore } from '@fight/react/controls';
-import { ShellLayout } from '@fight/react/controls';
-import { LoadingPage } from '@fight/react/controls';
-import { NotFoundPage } from '@fight/react/controls';
-import { SystemErrorPage } from '@fight/react/controls';
+import { ThemePreferenceStore } from '@fight-systems/react-foundation/controls';
+import { ShellLayout } from '@fight-systems/react-foundation/controls';
+import { LoadingPage } from '@fight-systems/react-foundation/controls';
+import { NotFoundPage } from '@fight-systems/react-foundation/controls';
+import { SystemErrorPage } from '@fight-systems/react-foundation/controls';
 import { expect, userEvent, within } from 'storybook/test';
 
 import type { Meta, StoryObj } from '@storybook/react-vite';

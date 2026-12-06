@@ -1,11 +1,14 @@
-import '@fight/react/styles.css';
+import '@fight-systems/react-foundation/styles.css';
 import '../styles/app.scss';
 
 import { createRoot } from 'react-dom/client';
 
-import { takeActivation } from '@fight/react/account';
-import { takeReset } from '@fight/react/account';
-import { browserThemeEnvironment, ThemePreferenceStore } from '@fight/react/controls';
+import { takeActivation } from '@fight-systems/react-foundation/account';
+import { takeReset } from '@fight-systems/react-foundation/account';
+import {
+  browserThemeEnvironment,
+  ThemePreferenceStore
+} from '@fight-systems/react-foundation/controls';
 
 import { ShellApplication } from '@/ShellApplication';
 

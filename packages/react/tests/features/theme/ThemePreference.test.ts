@@ -5,10 +5,10 @@ import {
   resolveTheme,
   THEME_KEY,
   ThemePreferenceStore
-} from '@fight/react/controls';
+} from '@fight-systems/react-foundation/controls';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { ThemeEnvironment, ThemeMedia } from '@fight/react/controls';
+import type { ThemeEnvironment, ThemeMedia } from '@fight-systems/react-foundation/controls';
 
 function fixture(initial: string | null = null, dark = false) {
   const values = new Map<string, string>();
