@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { matchApplicationRoute } from '@/routes/applicationRoutes';
 import { IntendedRoute } from '@/routes/IntendedRoute';
 
 import { authenticatedCache, matchReportRoute, principal, reportRoute } from '../authorityFixtures';
@@ -30,6 +31,25 @@ describe('bounded volatile intended navigation', () => {
     await cache.beginAuthentication().acceptCredentials();
     expect(intent.consume()).toEqual({ target: '/reports?page=2&sort=recent', invalid: false });
     expect(intent.consume()).toBeNull();
+  });
+
+  it('restores User detail with only approved table options after loading current READ_USERS', async () => {
+    const userCache = authenticatedCache({ ...principal, permissions: ['READ_USERS'] });
+    const intent = new IntendedRoute(userCache, matchApplicationRoute, 'https://example.test');
+    const pathname = `/admin/users/${crypto.randomUUID()}`;
+    try {
+      expect(intent.capture(`${pathname}?page=2&unrelated=discarded#discard-me`)).toBe(true);
+      expect(intent.consume()).toBeNull();
+
+      await userCache.beginAuthentication().acceptCredentials();
+      expect(intent.consume()).toEqual({
+        target: `${pathname}?page=2&per_page=25&sort=Created&order=asc`,
+        invalid: false
+      });
+    } finally {
+      intent.dispose();
+      userCache.dispose();
+    }
   });
 
   it('restores the canonical root only when registered, opted in and currently permitted', async () => {
