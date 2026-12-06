@@ -121,6 +121,7 @@ export function applicationSession(
         apiBasePath: '/api/v1'
       })
     ),
+    readInstallation: vi.fn(() => Promise.resolve(apiFailure('unavailable'))),
     swagger: new SwaggerService(
       new ApiClient({
         schemaVersion: 2,

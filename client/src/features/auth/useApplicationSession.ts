@@ -1,5 +1,6 @@
 import { createAccountSession, useAccountSession } from '@fight-systems/react-foundation/account';
 
+import { installationReader } from '@/features/installation/capabilities';
 import { SwaggerService } from '@/features/swagger/SwaggerService';
 import { applicationRoutes } from '@/routes/applicationRoutes';
 import { IntendedRoute } from '@/routes/IntendedRoute';
@@ -15,6 +16,10 @@ export function createApplicationSession(runtime: RuntimeConfiguration) {
   const { transport, ...journeys } = account;
   return {
     ...journeys,
+    readInstallation: installationReader(transport, account.authority, (kind) => {
+      if (kind === 'authentication') void account.coordinator.restore();
+      else void account.coordinator.authorityChanged();
+    }),
     swagger: new SwaggerService(
       transport,
       account.authority,
