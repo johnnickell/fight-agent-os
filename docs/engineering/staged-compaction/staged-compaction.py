@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "58663cf66433f388ee7fab1a62885ef04338cd2a"
+REVISION = "d3e326f796cd318637d4ff0221ae70ba82f48345"
 
 
 def call(label):
@@ -32,7 +32,7 @@ with Diagram(
     compaction >> call("A2: save successful checkpoint") >> history
     compaction >> call("A3: report known manual failure, even before preparation") >> timing
     timing >> call("A4: no summary promised; unknown owned outcome stays held") >> agent
-    history >> call("B1: check active checkpoint lineage; restore attempt state") >> timing
-    history >> call("B2: inspect active checkpoint and question") >> question
+    history >> call("B1: verify private file and complete history; hold on mismatch") >> timing
+    history >> call("B2: verify private history, active checkpoint and question") >> question
     question >> call("B3: return evidence, not permission") >> agent
     agent >> call("B4: consult owners before dependent action") >> owners
