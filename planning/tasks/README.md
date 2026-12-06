@@ -81,7 +81,7 @@
 | [TASK-00076](00076-TASK.md) | Qualify supported local Planning operation | ready-for-human | [TICKET-00023](../tickets/00023-TICKET.md) |
 | [TASK-00077](00077-TASK.md) | Accept the repository identity and link-consistency ADR | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00078](00078-TASK.md) | Register and inspect stable repositories | done | [TICKET-00024](../tickets/00024-TICKET.md) |
-| [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
+| [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | done | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00080](00080-TASK.md) | Complete Project reconciliation and lifecycle operations | ready-for-agent | [TICKET-00024](../tickets/00024-TICKET.md) |
 | [TASK-00081](00081-TASK.md) | Version Project configuration and rollback | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
 | [TASK-00082](00082-TASK.md) | Resolve deterministic Project context snapshots | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |

@@ -98,7 +98,7 @@ independent. Existing human Role vocabulary `ROLE_REPOSITORY_ADMIN` and `ROLE_DE
 |---|---|---|
 | [TASK-00077](../tasks/00077-TASK.md) | Accept the repository identity and link-consistency ADR | done |
 | [TASK-00078](../tasks/00078-TASK.md) | Register and inspect stable repositories | done |
-| [TASK-00079](../tasks/00079-TASK.md) | Confirm and designate checkout and worktree links | ready-for-agent |
+| [TASK-00079](../tasks/00079-TASK.md) | Confirm and designate checkout and worktree links | done |
 | [TASK-00080](../tasks/00080-TASK.md) | Complete Project reconciliation and lifecycle operations | ready-for-agent |
 | [TASK-00498](../tasks/00498-TASK.md) | Grant and revoke Project access for Users and Agents | ready-for-agent |
 <!-- /planning:children -->
