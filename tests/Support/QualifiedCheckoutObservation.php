@@ -20,6 +20,8 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
     public bool $replacePrimary = false;
     public string $rootLocator = 'root:sample';
     public string $siblingPath = 'sibling';
+    public string $primaryPath = 'checkout';
+    public string $sourceLocator = 'https://example.test/sample.git';
 
     /**
      * Constructs QualifiedCheckoutObservation
@@ -37,14 +39,15 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
      */
     public function observe(HostId $hostId, string $rootLocator, string $relativePath): ?CheckoutEvidence
     {
-        $paths = ['checkout', $this->siblingPath, 'clone'];
+        $paths = [$this->primaryPath, $this->siblingPath, 'clone'];
         if ($rootLocator !== $this->rootLocator || !in_array($relativePath, $paths, true)) {
             return null;
         }
         $mount = '/private-mount-'.substr($rootLocator, 5);
         $primary = $relativePath !== $this->siblingPath;
-        $checkout = $relativePath === 'clone' ? 'clone' : 'checkout';
+        $checkout = $relativePath === 'clone' ? 'clone' : $this->primaryPath;
         $common = $mount.'/'.$checkout.'/.git';
+        $commonObject = $checkout === 'clone' ? 'clone' : 'checkout';
         $object = $primary ? ($this->replacePrimary ? 'replacement' : $relativePath) : 'sibling';
 
         $evidence = new CheckoutEvidence(
@@ -56,14 +59,14 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
             'private-mount-observation',
             'private-object-'.$object,
             false,
-            $checkout === 'clone' ? [] : [$mount.'/'.($primary ? $this->siblingPath : 'checkout')],
+            $checkout === 'clone' ? [] : [$mount.'/'.($primary ? $this->siblingPath : $this->primaryPath)],
             [],
-            [['name' => 'origin', 'kind' => 'url', 'locator' => 'https://example.test/sample.git']],
+            [['name' => 'origin', 'kind' => 'url', 'locator' => $this->sourceLocator]],
             $primary ? 'branch' : 'detached',
             new CheckoutContinuity(
                 '/private-host/'.$checkout.'/.git',
                 '/private-host/'.$relativePath,
-                hash('sha256', $rootLocator.':'.$checkout),
+                hash('sha256', $rootLocator.':'.$commonObject),
                 hash('sha256', $object)
             ),
             $primary ? 'main' : null

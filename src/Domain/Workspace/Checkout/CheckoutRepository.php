@@ -20,7 +20,7 @@ interface CheckoutRepository
     public function at(HostId $hostId, string $commonPath): ?Checkout;
 
     /**
-     * Adds a Checkout in the caller's transaction
+     * Adds a Checkout with a unique Host locator and activation-bound common-directory observation
      */
     public function add(Checkout $checkout): void;
 

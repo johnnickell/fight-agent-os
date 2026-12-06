@@ -13,6 +13,7 @@ use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 /**
  * Class PostgresCheckoutRepository
@@ -65,14 +66,21 @@ final readonly class PostgresCheckoutRepository implements CheckoutRepository
      */
     public function add(Checkout $checkout): void
     {
-        $inserted = $this->connection->executeStatement(<<<'SQL'
+        try {
+            $inserted = $this->connection->executeStatement(<<<'SQL'
 INSERT INTO checkouts (id, workspace_id, project_id, host_id, common_path, common_path_key, common_identity)
 VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_checkout_host_location DO NOTHING
 SQL, [
-            $checkout->id->toString(), $checkout->workspaceId->toString(), $checkout->projectId->toString(),
-            $checkout->hostId->toString(), $checkout->commonPath, hash('sha256', $checkout->commonPath),
-            $checkout->commonIdentity
-        ]);
+                $checkout->id->toString(), $checkout->workspaceId->toString(), $checkout->projectId->toString(),
+                $checkout->hostId->toString(), $checkout->commonPath, hash('sha256', $checkout->commonPath),
+                $checkout->commonIdentity
+            ]);
+        } catch (UniqueConstraintViolationException $exception) {
+            if (str_contains($exception->getMessage(), 'unique constraint "uq_checkout_host_observation"')) {
+                throw new ProjectConflict('checkout_claim');
+            }
+            throw $exception;
+        }
         if ($inserted !== 1) {
             throw new ProjectConflict('checkout_claim');
         }

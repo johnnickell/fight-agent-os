@@ -18,6 +18,8 @@ use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\WorktreeId;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Driver\PDO\Exception as PgSqlException;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -128,6 +130,35 @@ final class PostgresCheckoutLinkTest extends TestCase
             yield $effect.' wins' => [$effect, $effect === 'designation' ? [1, 1] : [1], false];
             yield $effect.' loses' => [$effect, $effect === 'designation' ? [1, 0] : [0], true];
         }
+    }
+
+    /**
+     * Maps observation conflicts without masking unrelated uniqueness failures
+     *
+     * @phpstan-param class-string<\Throwable> $expected
+     */
+    #[DataProvider('checkoutClaimConstraints')]
+    public function testCheckoutClaimFailure(string $constraint, string $expected): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $driver = new PgSqlException('duplicate key value violates unique constraint "'.$constraint.'"', '23505');
+        $connection->expects(self::once())->method('executeStatement')->willThrowException(
+            new UniqueConstraintViolationException($driver, null)
+        );
+
+        $this->expectException($expected);
+        (new PostgresCheckoutRepository($connection))->add(PostgresCheckoutRepository::restore($this->row()));
+    }
+
+    /**
+     * Distinguishes the common-directory claim from an unrelated identity collision
+     *
+     * @return iterable<array{string, class-string<\Throwable>}>
+     */
+    public static function checkoutClaimConstraints(): iterable
+    {
+        yield ['uq_checkout_host_observation', ProjectConflict::class];
+        yield ['checkouts_pkey', UniqueConstraintViolationException::class];
     }
 
     /**

@@ -172,8 +172,14 @@ and mode, along with the current locator, containment and source checks. It does
 branch or config digest after linking. Recreated or reapproved mounts and observed drift make the link
 unavailable; matching paths, sources or bytes cannot override that result. PostgreSQL claims use private,
 canonical Host locations, not the root name or the container mount path. Reapproving the same location under
-another name cannot create a second link. Reused filesystem IDs can evade observation of replacement. Manual
-reconfirmation is future TASK-00080 work.
+another name cannot create a second link. If the same verified activation observes an already linked Git common
+directory at a new Host location, fresh confirmation still returns `409`, even for another Project. The original
+link remains unavailable at its saved location; its IDs, history and designation do not change. This check does
+not compare across activations. Reused filesystem IDs can evade observation of replacement. Manual reconfirmation
+is future TASK-00080 work.
+
+Apply `Version20261206020424` before running this code. If pre-existing duplicate observations prevent migration,
+stop and preserve both records and their history; the migration does not choose a winner or delete anything.
 
 ## Source facts, claims and recovery
 

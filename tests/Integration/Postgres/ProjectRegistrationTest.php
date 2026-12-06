@@ -25,6 +25,8 @@ use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
+use App\Domain\Workspace\Worktree\Event\WorktreeDesignated;
+use App\Domain\Workspace\Worktree\Event\WorktreeLinked;
 use DateTimeImmutable;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
@@ -93,6 +95,8 @@ final class ProjectRegistrationTest extends TestCase
     private bool $dispatchThrows = false;
     private ?CheckoutObserver $checkoutObserver = null;
     private bool $checkoutReplyLost = false;
+    /** @var list<class-string> */
+    private array $checkoutEvents = [];
     private DateTimeImmutable $time;
 
     /**
@@ -757,6 +761,51 @@ SQL);
     }
 
     /**
+     * Refuses the same common-directory observation at a moved path on the Host, regardless of Project
+     */
+    public function testCheckoutRefusesObservedCheckoutMove(): void
+    {
+        [$project, $host, $observer] = $this->checkoutFixture();
+        $otherSource = 'https://example.test/other.git';
+        $other = $this->assertResponse($this->request('POST', '', [...$this->input('beta'),
+            'primary_source' => ['type' => 'git_network_v1', 'locator' => $otherSource]
+        ]), 201, 'register')['data']['project_id'];
+        $collection = '/'.$project.'/checkouts';
+        $first = $this->checkoutBody($project, $host, 'checkout');
+        $this->assertResponse($this->request('POST', $collection, $first), 200, 'link');
+        $linked = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        $choose = ['worktree_id' => $linked['worktrees'][0]['worktree_id'], 'expected_revision' => $linked['revision']];
+        $this->assertResponse($this->request('PUT', '/'.$project.'/designated-worktree', $choose), 200, 'designate');
+        $observer->primaryPath = 'moved';
+        $before = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        self::assertSame('unavailable', $before['worktrees'][0]['availability']);
+        self::assertTrue($before['worktrees'][0]['designated']);
+        $historySql = 'SELECT * FROM checkout_link_history ORDER BY revision_id';
+        $history = $this->connection->fetchAllAssociative($historySql);
+        $events = [CheckoutLinked::class, WorktreeLinked::class, WorktreeDesignated::class];
+        self::assertSame($events, $this->checkoutEvents);
+
+        $fresh = $this->checkoutBody($project, $host, 'moved');
+        $this->assertResponse($this->request('POST', $collection, $fresh), 409, 'link');
+        // Match the other Project's source without changing the same mount/common-directory observation.
+        $observer->sourceLocator = $otherSource;
+        $fresh = $this->checkoutBody($other, $host, 'moved');
+        $otherCollection = '/'.$other.'/checkouts';
+        $this->assertResponse($this->request('POST', $otherCollection, $fresh), 409, 'link');
+        self::assertSame(
+            ['revision' => 1, 'worktrees' => []],
+            $this->assertResponse($this->request('GET', $otherCollection), 200, 'links')['data']
+        );
+        self::assertSame($before, $this->assertResponse($this->request('GET', $collection), 200, 'links')['data']);
+        self::assertSame($history, $this->connection->fetchAllAssociative($historySql));
+        self::assertSame($events, $this->checkoutEvents);
+        self::assertSame(
+            [['id' => $before['worktrees'][0]['checkout_id'], 'common_path' => '/private-host/checkout/.git']],
+            $this->connection->fetchAllAssociative('SELECT id, common_path FROM checkouts')
+        );
+    }
+
+    /**
      * Competing links and competing designations observe the same revision but each produce one winner
      */
     public function testCompetingCheckoutChanges(): void
@@ -1233,6 +1282,12 @@ JSON);
         if ($this->checkoutObserver !== null) {
             $observer = $this->checkoutObserver;
             $this->container->set(CheckoutObserver::class, static fn(): CheckoutObserver => $observer);
+            $eventDispatcher = $this->container->get(EventDispatcher::class);
+            foreach ([CheckoutLinked::class, WorktreeLinked::class, WorktreeDesignated::class] as $event) {
+                $eventDispatcher->addHandler(ClassName::underscore($event), function () use ($event): void {
+                    $this->checkoutEvents[] = $event;
+                });
+            }
         }
         $this->container->get('http.failure.logger')->setHandlers([$this->logs]);
         if ($this->checkoutReplyLost) {
