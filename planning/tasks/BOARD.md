@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | — (standalone bug) | ready-for-agent | — | — |
@@ -53,6 +52,9 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | [TICKET-00161 — Use matching Gruvbox themes in Pi and agnoster](../tickets/00161-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -304,6 +306,12 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00530](00530-TASK.md) | Recover production state through Managed PostgreSQL and Spaces | [TICKET-00124 — Back up and restore coherent application state](../tickets/00124-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md), [TASK-00528](00528-TASK.md) | — |
 | — | [TASK-00532](00532-TASK.md) | Stage and recover an exact release candidate | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00529](00529-TASK.md) | — |
 | — | [TASK-00533](00533-TASK.md) | Promote the approved release and deliver browser Wayfinder | [TICKET-00125 — Promote and recover an explicitly approved release](../tickets/00125-TICKET.md) | ready-for-agent | [TASK-00532](00532-TASK.md), [TASK-00530](00530-TASK.md), [TASK-00362](00362-TASK.md), [TASK-00365](00365-TASK.md), [TASK-00367](00367-TASK.md) | — |
+| — | [TASK-00674](00674-TASK.md) | Improve Users using the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md) | — |
+| — | [TASK-00675](00675-TASK.md) | Improve the read-only Permissions catalog | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md) | — |
+| — | [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
+| — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
+| — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
+| — | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | [TICKET-00162 — Complete the built-in Herdr palette set](../tickets/00162-TICKET.md) | ready-for-agent | [TASK-00679](00679-TASK.md) | — |
 
 ## Owner decision needed
 
@@ -466,6 +474,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00564](00564-TASK.md) | Publish the canonical architecture contract and reconcile its callers | [TICKET-00131 — Establish one authoritative architecture contract](../tickets/00131-TICKET.md) | done | — | [PR #206](https://github.com/johnnickell/fight-agent-os/pull/206) |
 | 1 | [TASK-00573](00573-TASK.md) | Replace Role audit inference with explicit package-handler audit | [TICKET-00133 — Adopt canonical transaction and audit contracts](../tickets/00133-TICKET.md) | done | — | [PR #292](https://github.com/johnnickell/fight-agent-os/pull/292) |
 | 1 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | done | — | [PR #355](https://github.com/johnnickell/fight-agent-os/pull/355) |
+| 1 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | — (standalone bug) | done | — | [PR #401](https://github.com/johnnickell/fight-agent-os/pull/401) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |

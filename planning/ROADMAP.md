@@ -476,6 +476,8 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00027](epics/00027-EPIC.md) | Release a shared React and Bootstrap frontend for the application suite | shared-frontend-first-release | ready-for-agent |
 | [EPIC-00028](epics/00028-EPIC.md) | Run four independently cached verification passes with PHP-native tooling | php-native-verification | done |
 | [EPIC-00029](epics/00029-EPIC.md) | Agent OS audit fixes | unassigned | done |
+| [EPIC-00030](epics/00030-EPIC.md) | Build and prove the Fight React design system | unassigned | ready-for-agent |
+| [EPIC-00031](epics/00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | herdr-companion-themes | ready-for-agent |
 <!-- /planning:epics -->
 
 ## Planning Frontier

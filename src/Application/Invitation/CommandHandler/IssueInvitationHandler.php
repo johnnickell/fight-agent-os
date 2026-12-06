@@ -92,10 +92,14 @@ final readonly class IssueInvitationHandler implements CommandHandler
     }
 
     /**
-     * Reads retained origin after a failure without assuming rollback
+     * Reads retained origin only when the shared transaction boundary remains usable
      */
     private function inspect(IssueInvitation $intent): InvitationIssuance
     {
+        if ($this->transactionalUnitOfWork->isClosed()) {
+            return new InvitationIssuance(null, 'unknown', false, null);
+        }
+
         try {
             $user = $this->findPendingTarget($intent);
         } catch (Throwable) {
