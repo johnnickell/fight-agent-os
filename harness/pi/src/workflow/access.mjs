@@ -97,6 +97,7 @@ export class WorkflowAccess {
     const checkoutOption = sync ? null : /(?:^|\s)--checkout\s+(.+)$/.exec(args);
     const releaseAssessment = releaseAssessor(skill) && /^\s*release(?:\s|$)/.test(args);
     const subjectText = args.slice(0, checkoutOption?.index);
+    const selectionText = skill === 'build' ? subjectText : args;
     const taskId = sync ? syncInput[1] : skill === 'writing-for-agents' ?
       subjectText.match(/\bTASK-\d{5}\b/)?.[0] ?? null :
       skill === 'land' ? subjectText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ?? null :
@@ -106,15 +107,16 @@ export class WorkflowAccess {
       const normalized = releaseVersion(version);
       if (!normalized) throw new Unavailable('workflow-subject-required');
       return releaseAssessment ? 'release ' + normalized : normalized;
-    })() : args.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ??
-      (/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}(?:\s|$)/.exec(args)?.[0].trim() ?? null);
+    })() : selectionText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ??
+      (/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}(?:\s|$)/.exec(selectionText)?.[0].trim() ?? null);
     if (taskId !== null && !scopedSubject(skill, taskId)) throw new Unavailable('workflow-subject-required');
     const checkout = (sync ? syncInput[2] : checkoutOption?.[1])?.replace(/^(?:"(.*)"|'(.*)')$/, '$1$2');
     if (checkout !== undefined && (!isAbsolute(checkout) || /[\x00-\x1f\x7f]/.test(checkout))) throw new Unavailable('workflow-checkout-required');
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
     this.requested = { taskId, checkout: checkout ? resolve(checkout) :
       resolvesCheckout(skill) && taskId !== null ? null : this.defaultCheckout,
-      mode: sync ? 'default' : /\b(query|trace)\b/.test(args) ? 'query' : /\b(status|preview|dry-run)\b/.test(args) ? 'status' : 'default' };
+      mode: sync ? 'default' : /\b(query|trace)\b/.test(selectionText) ? 'query' :
+        /\b(status|preview|dry-run)\b/.test(selectionText) ? 'status' : 'default' };
     try { this.select(skill, persist); } finally { this.requested = undefined; }
     return true;
   }

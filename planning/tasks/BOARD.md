@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | — (standalone bug) | ready-for-agent | — | — |
@@ -513,6 +512,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 7 | [TASK-00570](00570-TASK.md) | Reconcile execution and delivery-workflow plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #228](https://github.com/johnnickell/fight-agent-os/pull/228) |
 | 7 | [TASK-00581](00581-TASK.md) | Correct credential recovery expiry and mail ownership | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #304](https://github.com/johnnickell/fight-agent-os/pull/304) |
 | 7 | [TASK-00640](00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | done | — | [PR #368](https://github.com/johnnickell/fight-agent-os/pull/368) |
+| 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | done | — | [PR #411](https://github.com/johnnickell/fight-agent-os/pull/411) |
 | 8 | [TASK-00008](00008-TASK.md) | Replace inherited receipts with the Agent OS smoke baseline | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | [PR #12](https://github.com/johnnickell/fight-agent-os/pull/12) |
 | 8 | [TASK-00571](00571-TASK.md) | Reconcile operations and architecture plans and close portfolio coverage | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #230](https://github.com/johnnickell/fight-agent-os/pull/230) |
 | 8 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | [TICKET-00142 — Share white-label React and Bootstrap account journeys](../tickets/00142-TICKET.md) | done | — | [PR #311](https://github.com/johnnickell/fight-agent-os/pull/311) |
