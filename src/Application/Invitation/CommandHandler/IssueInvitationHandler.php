@@ -77,8 +77,12 @@ final readonly class IssueInvitationHandler implements CommandHandler
                 $intent->userId,
                 $intent->mode->roleId()
             ));
-            $user = $this->findPendingTarget($intent);
-            if ($user === null || !$this->hasExpectedMembership($user, $intent)) {
+            $user = $this->findTarget($intent);
+            if (
+                $user === null
+                || $user->getState() !== UserState::PENDING_ACTIVATION
+                || !$this->hasExpectedMembership($user, $intent)
+            ) {
                 throw new LogicException('Invitation membership is unconfirmed.');
             }
             $evidence = InvitationRoleEvidence::confirmed($intent->actorId, $intent->userId, $intent->mode);
@@ -101,12 +105,15 @@ final readonly class IssueInvitationHandler implements CommandHandler
         }
 
         try {
-            $user = $this->findPendingTarget($intent);
+            $user = $this->findTarget($intent);
         } catch (Throwable) {
             $user = null;
         }
-        if ($user === null) {
+        if ($user === null || !in_array($user->getState(), [UserState::PENDING_ACTIVATION, UserState::ACTIVE], true)) {
             return new InvitationIssuance(null, 'unknown', false, null);
+        }
+        if ($user->getState() === UserState::ACTIVE) {
+            return new InvitationIssuance($intent->userId, 'unconfirmed', false, null);
         }
         try {
             /** @var InvitationDeliveryStatusView|CredentialDeliveryAbsent $status */
@@ -125,20 +132,14 @@ final readonly class IssueInvitationHandler implements CommandHandler
     }
 
     /**
-     * Returns the pending target that still matches this issuance
+     * Finds the target by ID and verifies that its email still matches this issuance
      */
-    private function findPendingTarget(IssueInvitation $intent): ?UserView
+    private function findTarget(IssueInvitation $intent): ?UserView
     {
         /** @var UserView $user */
         $user = $this->queryBus->fetch(new GetUserById($intent->userId));
-        if (
-            $user->getState() !== UserState::PENDING_ACTIVATION
-            || $user->getEmail()->canonical() !== $intent->email->canonical()
-        ) {
-            return null;
-        }
 
-        return $user;
+        return $user->getEmail()->canonical() === $intent->email->canonical() ? $user : null;
     }
 
     /**

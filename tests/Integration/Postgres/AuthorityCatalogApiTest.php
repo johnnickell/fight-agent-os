@@ -4,14 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Postgres;
 
+use App\Adapter\Persistence\AccessControl\Role\PostgresRoleRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
+use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Security\AccessToken\AccessJwt;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use Closure;
 use DateTimeImmutable;
+use Doctrine\DBAL\Cache\QueryCacheProfile;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Result;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
@@ -73,6 +78,8 @@ final class AuthorityCatalogApiTest extends TestCase
     /** @var array<string, string|false> */
     private array $environment = [];
     private CatalogQueryProbe $probe;
+    /** @var (Closure(array<array-key, mixed>): void)|null */
+    private ?Closure $afterRead = null;
 
     /**
      * Boots actual routes against the guarded task test database
@@ -98,6 +105,29 @@ final class AuthorityCatalogApiTest extends TestCase
         $container = require dirname(__DIR__, 3).'/config/services.php';
         self::assertInstanceOf(Container::class, $container);
         $this->container = $container;
+        $reader = new class ($this->connection->getParams(), $this->connection->getDriver()) extends Connection {
+            /** @var (Closure(array<array-key, mixed>): void)|null */
+            public ?Closure $afterQuery = null;
+
+            /**
+             * @inheritDoc
+             */
+            public function executeQuery(
+                string $sql,
+                array $params = [],
+                array $types = [],
+                ?QueryCacheProfile $qcp = null
+            ): Result {
+                $result = parent::executeQuery($sql, $params, $types, $qcp);
+                ($this->afterQuery)?->__invoke($params);
+
+                return $result;
+            }
+        };
+        $reader->afterQuery = function (array $params): void {
+            ($this->afterRead)?->__invoke($params);
+        };
+        $container->set(Connection::class, static fn(): Connection => $reader);
         $this->observeJourneyDiagnostics($container);
         $container->set(Clock::class, static fn(): Clock => $tokens->clock);
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
@@ -340,6 +370,37 @@ final class AuthorityCatalogApiTest extends TestCase
         sort($actual, SORT_STRING);
         self::assertNotEmpty($expected);
         self::assertSame($expected, $actual);
+    }
+
+    /**
+     * Keeps the role revision and empty membership together when a grant commits during the read
+     */
+    public function testRoleMembershipUsesOneSnapshot(): void
+    {
+        $now = new DateTimeImmutable('2026-01-01T00:00:00Z');
+        $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('CUSTOM_READ'), $now);
+        $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_CUSTOM'), [], $now);
+        $writer = new PostgresRoleRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $this->container->get(Connection::class)->transactional(function () use ($role, $permission): void {
+            $this->container->get(PermissionRepository::class)->add($permission);
+            $this->container->get(RoleRepository::class)->add($role);
+        });
+        $id = $role->getId()->toString();
+        $granted = $role->grantPermissionToCustom($permission->getId(), $now->modify('+1 second'));
+        $this->afterRead = function (array $params) use ($id, $writer, $role, $granted): void {
+            if (!in_array($id, $params, true)) {
+                return;
+            }
+            // The reader has a PostgreSQL result; commit on a separate connection before it continues.
+            $this->afterRead = null;
+            self::assertTrue($this->connection->transactional(fn() => $writer->replace($role, $granted)));
+        };
+
+        $response = $this->request('/api/v1/roles/'.$id.'/permissions');
+        $data = $this->assertResponse($response, 200, '/api/v1/roles/{roleId}/permissions')['data'];
+        self::assertNull($this->afterRead, 'The grant must commit during the read.');
+        self::assertSame($role->getRevision()->toString(), $data['revision']);
+        self::assertSame([], $data['permissions']);
     }
 
     /**

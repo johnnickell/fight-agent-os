@@ -27,10 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | — (standalone bug) | ready-for-agent | — | — |
-| 4 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | — (standalone bug) | ready-for-agent | — | — |
-| 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | ready-for-agent | — | — |
 | 8 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | — (standalone bug) | ready-for-agent | — | — |
@@ -489,6 +486,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00565](00565-TASK.md) | Reconcile identity, access and Feature plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #223](https://github.com/johnnickell/fight-agent-os/pull/223) |
 | 2 | [TASK-00576](00576-TASK.md) | Correct trusted Console invitation assignment and bootstrap | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #296](https://github.com/johnnickell/fight-agent-os/pull/296) |
 | 2 | [TASK-00635](00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | done | — | [PR #362](https://github.com/johnnickell/fight-agent-os/pull/362) |
+| 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | done | — | [PR #403](https://github.com/johnnickell/fight-agent-os/pull/403) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |
@@ -500,11 +498,13 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00567](00567-TASK.md) | Reconcile project creation and instruction-management plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #225](https://github.com/johnnickell/fight-agent-os/pull/225) |
 | 4 | [TASK-00578](00578-TASK.md) | Correct directory authority catalogs and existing Role administration | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #295](https://github.com/johnnickell/fight-agent-os/pull/295) |
 | 4 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | [TICKET-00153 — Reject broken reset links before sending mail](../tickets/00153-TICKET.md) | done | — | [PR #366](https://github.com/johnnickell/fight-agent-os/pull/366) |
+| 4 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | — (standalone bug) | done | — | [PR #405](https://github.com/johnnickell/fight-agent-os/pull/405) |
 | 5 | [TASK-00005](00005-TASK.md) | Establish and prove disposable product-design exploration | [TICKET-00005 — Establish disposable product-design exploration](../tickets/00005-TICKET.md) | done | — | [PR #7](https://github.com/johnnickell/fight-agent-os/pull/7) |
 | 5 | [TASK-00133](00133-TASK.md) | Design the CQRS and DDD architecture skill | — (standalone chore) | done | — | — |
 | 5 | [TASK-00568](00568-TASK.md) | Reconcile managed Agent, Team and template plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #227](https://github.com/johnnickell/fight-agent-os/pull/227) |
 | 5 | [TASK-00579](00579-TASK.md) | Correct authentication session and CSRF ownership | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #298](https://github.com/johnnickell/fight-agent-os/pull/298) |
 | 5 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | [TICKET-00154 — Preserve planning records when refresh is interrupted](../tickets/00154-TICKET.md) | done | — | [PR #365](https://github.com/johnnickell/fight-agent-os/pull/365) |
+| 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | done | — | [PR #406](https://github.com/johnnickell/fight-agent-os/pull/406) |
 | 6 | [TASK-00006](00006-TASK.md) | Establish and prove independent design review | [TICKET-00006 — Establish independent design review](../tickets/00006-TICKET.md) | done | — | [PR #10](https://github.com/johnnickell/fight-agent-os/pull/10) |
 | 6 | [TASK-00134](00134-TASK.md) | Design the project-alignment adopt skill | — (standalone chore) | done | — | — |
 | 6 | [TASK-00569](00569-TASK.md) | Reconcile Harness, proposal and memory plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #226](https://github.com/johnnickell/fight-agent-os/pull/226) |

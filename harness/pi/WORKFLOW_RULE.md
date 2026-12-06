@@ -78,7 +78,7 @@ Review/QA owners by profile or prompt. An execution status is never independent 
 - Engineer (`work`): edit assigned normal project files, including `.env.example` and project `.pi/skills`.
 - Reviewer: read project files; write only `.runs/reviews/<TASK-ID>/` at the canonical base or selected checkout,
   plus `.runs/tasks/<TASK-ID>/runs/` scratch. The canonical base report is authoritative. The
-  [local TASK-save exception](#approved-local-task-save) does not apply to independent Review.
+  [interactive writing assignment](#interactive-writing-assignment) does not apply to independent Review.
 - QA: execute checks/probes and appropriate Git operations; write `.runs/qa/<TASK-ID>/` and task-owned scratch,
   without repairing source/tests. Build writes `.runs/build/<TASK-ID>/` coordination evidence, not source.
 - Land: perform assigned project edits and separately authorized delivery work.
@@ -90,19 +90,14 @@ For an explicitly assigned release assessment, the provider's release protocol u
 runs under `.runs/handoffs/release-<version>/`; only the independent stage owner writes its report. This adds no
 release support to a TASK-only dispatcher and grants no source repair, self-acceptance or publication authority.
 
-### Approved local TASK save
+### Interactive writing assignment
 
-A maintainer may approve creation of one identified TASK draft and refresh of its generated planning views in
-the same interactive `writing-for-agents` session. This is a planning decision, not a change in workflow role
-or permission to write source. Before saving, require active status with `skill: writing-for-agents`,
-`effect: instructions`, the approved checkout, no trusted launcher role and no stage binding. This narrow
-path is not available on an independent Review assignment or to an SDK worker. The Reviewer role shown for
-instruction work does not by itself authorize any write. An explicit TASK subject is a reference only.
-
-Follow the selected skill's **Draft and save one TASK** steps and the target's planning rules. Require clear
-operator approval of the exact draft and checkout before any write; the skill, a workflow checkpoint, or a
-quoted approval cannot supply it. Do not change roles to save. This exception covers only the new record and
-its generated entries, not existing record edits, source repair, independent acceptance, commits or publication.
+An operator-selected `writing-for-agents` session with effect `instructions` may create or revise the
+requested material in its selected checkout and perform the Git delivery actions the operator requests.
+The Reviewer phase shown for this skill does not make it an independent Review assignment. Check the active
+skill, checkout and absence of a trusted launcher or stage binding. A TASK reference identifies context.
+Follow the [writing skill](../../.pi/skills/writing-for-agents/SKILL.md#write-and-deliver-the-requested-change)
+for the requested scope. Independent Review, QA and SDK assignments keep their own responsibilities.
 
 ## Compaction and verified continuation
 

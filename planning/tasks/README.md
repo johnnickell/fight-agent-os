@@ -664,10 +664,10 @@
 | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | done | — |
-| [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | ready-for-agent | — |
+| [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | done | — |
 | [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | ready-for-agent | — |
-| [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | ready-for-agent | — |
-| [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | ready-for-agent | — |
+| [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | done | — |
+| [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | done | — |
 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | ready-for-agent | — |
 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | ready-for-agent | — |
 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | ready-for-agent | — |
