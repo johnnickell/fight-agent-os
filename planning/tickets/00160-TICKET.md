@@ -40,7 +40,9 @@ Preserve the [browser authentication profile](../adr/0003-browser-authentication
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00676](../tasks/00676-TASK.md) | Improve sign-in and document public form patterns | ready-for-agent |
+| [TASK-00677](../tasks/00677-TASK.md) | Improve password reset from request to completion | ready-for-agent |
+| [TASK-00678](../tasks/00678-TASK.md) | Improve activation and its recovery guidance | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -678,4 +678,7 @@
 | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
 | [TASK-00674](00674-TASK.md) | Improve Users using the pilot guide | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
 | [TASK-00675](00675-TASK.md) | Improve the read-only Permissions catalog | ready-for-agent | [TICKET-00159](../tickets/00159-TICKET.md) |
+| [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
+| [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
 <!-- /planning:records -->

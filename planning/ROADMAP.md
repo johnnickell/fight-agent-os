@@ -500,7 +500,6 @@ the same operation that completes their children.
 
 | TICKET ID | Title | Parent EPIC | Status |
 |---|---|---|---|
-| [TICKET-00160](tickets/00160-TICKET.md) | Improve login, password reset, and activation with the Fight design system | [EPIC-00030](epics/00030-EPIC.md) | ready-for-agent |
 | [TICKET-00161](tickets/00161-TICKET.md) | Use matching Gruvbox themes in Pi and agnoster | [EPIC-00031](epics/00031-EPIC.md) | ready-for-agent |
 | [TICKET-00162](tickets/00162-TICKET.md) | Complete the built-in Herdr palette set | [EPIC-00031](epics/00031-EPIC.md) | ready-for-agent |
 | [TICKET-00163](tickets/00163-TICKET.md) | Qualify opt-in Herdr theme tracking | [EPIC-00031](epics/00031-EPIC.md) | ready-for-agent |
