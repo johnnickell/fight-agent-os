@@ -238,6 +238,33 @@ final class InvitationApiTest extends TestCase
     }
 
     /**
+     * Retains the origin ID when activation precedes the assignment check
+     */
+    public function testRetainedIdentityAfterActivation(): void
+    {
+        $this->fault = 'activation-after-origin';
+        $issuer = $this->issuer();
+        try {
+            $issuer(
+                $this->authentication,
+                EmailAddress::fromString('new@example.test'),
+                InvitationMode::ORDINARY,
+                false
+            );
+            self::fail('Incomplete issuance was reported as complete.');
+        } catch (IncompleteInvitation $failure) {
+            self::assertCount(2, $this->effects);
+            self::assertInstanceOf(InvitePendingUser::class, $this->effects[0]);
+            self::assertSame(UserState::ACTIVE, $this->target?->getState());
+            self::assertEquals($this->effects[0]->getUserId(), $failure->outcome->userId);
+            self::assertSame('unconfirmed', $failure->outcome->assignment);
+            self::assertFalse($failure->outcome->auditConfirmed);
+            self::assertNull($failure->outcome->delivery);
+            self::assertSame([], $this->audits);
+        }
+    }
+
+    /**
      * Supplies precommit, postcommit and inspection uncertainty boundaries
      *
      * @return iterable<string, array{string, string, bool, InvitationMode}>
@@ -570,7 +597,12 @@ final class InvitationApiTest extends TestCase
             $this->target = new UserView(
                 $id,
                 EmailAddress::fromString($this->fault === 'wrong-email' ? 'wrong@example.test' : 'new@example.test'),
-                $this->fault === 'wrong-state' ? UserState::DISABLED : UserState::PENDING_ACTIVATION,
+                match (true) {
+                    $this->fault === 'wrong-state' => UserState::DISABLED,
+                    $this->fault === 'activation-after-origin' && $command instanceof AssignRoleToUser =>
+                        UserState::ACTIVE,
+                    default => UserState::PENDING_ACTIVATION,
+                },
                 $command instanceof AssignRoleToUser ? [$command->getRoleId()] : [],
                 $now,
                 $now
