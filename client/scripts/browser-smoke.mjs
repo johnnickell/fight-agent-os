@@ -356,6 +356,12 @@ try {
         tab.getByText('Signed out of this page', { exact: true }).waitFor()
       )
     );
+    step = 'tabs-logout-status';
+    await first.getByRole('button', { name: 'Sign in again', exact: true }).waitFor();
+    await first
+      .getByText('This page no longer has access. Sign in explicitly to begin a new session.')
+      .waitFor();
+    await second.getByText(/Server sign-out is unconfirmed/).waitFor();
     step = 'tabs-logout-bounded';
     await until(() => (counts.get('/api/v1/auth/logout') ?? 0) === 1);
     check((counts.get('/api/v1/auth/logout') ?? 0) === 1);
