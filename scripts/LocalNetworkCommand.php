@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Fight\Runtime\DirectHttps;
 use Fight\Runtime\DomainBinding;
 use Fight\Runtime\DomainCommand;
+use Fight\Runtime\Ingress;
 use Fight\Runtime\IngressCertificate;
 use Fight\Runtime\IngressClient;
 use Fight\Runtime\IngressControl;
@@ -59,10 +60,14 @@ function dispatch(string $tool, string $action, array $args): void
     $source = dirname(__DIR__);
     if ($tool === 'https') {
         Native::require(
-            $args === [] && in_array($action, ['setup', 'status', 'down', 'remove'], true),
-            'Select setup, status, down or remove'
+            $args === [] && in_array($action, ['setup', 'status', 'check-ingress', 'down', 'remove'], true),
+            'Select setup, status, check-ingress, down or remove (without URL arguments)'
         );
-        (new DirectHttps($source))->operate($action);
+        if ($action === 'check-ingress') {
+            Ingress::checkHost(Installation::resolve($source, implicit: true));
+        } else {
+            (new DirectHttps($source))->operate($action);
+        }
 
         return;
     }

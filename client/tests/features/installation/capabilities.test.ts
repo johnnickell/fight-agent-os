@@ -46,6 +46,29 @@ it('copies only a named safe projection and expires observations even without an
   expect(text).not.toMatch(/\/a\/private|private-name|8\.5\.12/);
 });
 
+it('directs operators to the host ingress check without claiming readiness', () => {
+  const decoded = decodeCapabilityReport({
+    ...payload,
+    capabilities: [
+      {
+        ...application,
+        key: 'https_ingress',
+        observed_state: 'not_checkable',
+        reason_code: 'host_ingress_not_checkable',
+        version: null
+      }
+    ]
+  });
+  if (!decoded) throw new Error('Expected a report');
+  expect(capabilityRows(decoded, now, false)).toMatchObject([
+    { key: 'https_ingress', status: 'Not checkable', release: null }
+  ]);
+  const text = diagnosticText(decoded, now, false);
+  expect(text).toContain('./bin/https check-ingress on the host');
+  expect(text).toContain('not application health or installation readiness');
+  expect(text).not.toContain('/a/private/checkout');
+});
+
 it('keeps unsupported and server-stale observations distinct from passed checks', () => {
   const decoded = decodeCapabilityReport({
     ...payload,

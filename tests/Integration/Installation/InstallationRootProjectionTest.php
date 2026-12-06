@@ -41,7 +41,6 @@ final class InstallationRootProjectionTest extends TestCase
                 PHP;
             $probe = new PlanningInstallationProbe(
                 'fixture-worker',
-                '',
                 static fn(array $command, float $timeout): Process => new Process([
                     $command[0], '-r', $worker, dirname(__DIR__, 3).'/vendor/autoload.php', $configuration, $directory
                 ], timeout: $timeout)

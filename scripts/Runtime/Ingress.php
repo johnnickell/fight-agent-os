@@ -198,6 +198,31 @@ final class Ingress
     }
 
     /**
+     * Checks only the configured origin's static response from the operator host
+     */
+    public static function checkHost(Installation $installation): void
+    {
+        $env = Installation::environment($installation->isolated);
+        unset($env['APP_BROWSER_ORIGIN']);
+        $model = Native::query(
+            [...$installation->compose(), '--profile', 'https', 'config', '--format', 'json'],
+            $installation->checkout,
+            $env
+        );
+        $origin = $model['services']['https_php']['environment']['APP_BROWSER_ORIGIN'] ?? '';
+        Native::require(
+            is_string($origin) && preg_match('~\Ahttps://[a-z0-9][a-z0-9.-]*(?::[1-9][0-9]{0,4})?\z~i', $origin) === 1,
+            'Configure an HTTPS origin in APP_BROWSER_ORIGIN before checking ingress'
+        );
+        $status = Native::text([
+            'curl', '--disable', '--proto', '=https', '--noproxy', '*', '--max-time', '1.250',
+            '--silent', '--output', '/dev/null', '--write-out', '%{http_code}', $origin.'/_fight/https-ingress'
+        ], $installation->checkout);
+        Native::require($status === '204', 'Expected HTTP 204 from the host ingress check; received '.$status);
+        echo "HTTPS ingress reachable (HTTP 204). Application health and installation readiness were not checked.\n";
+    }
+
+    /**
      * Checks the root and CSRF endpoints with verification and bounded retries
      *
      * @phpstan-param list<string> $connection

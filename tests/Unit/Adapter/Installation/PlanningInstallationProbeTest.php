@@ -39,7 +39,7 @@ final class PlanningInstallationProbeTest extends TestCase
 
             return $process;
         };
-        $probe = new PlanningInstallationProbe('/private/worker.php', 'https://demo.example.test', $factory);
+        $probe = new PlanningInstallationProbe('/private/worker.php', $factory);
         $result = $probe->observe($capability);
         self::assertSame($reason, $result->reason);
         self::assertSame($version, $result->version?->number);
@@ -58,7 +58,6 @@ final class PlanningInstallationProbeTest extends TestCase
         $pg = Capability::POSTGRESQL;
         $mailpit = Capability::MAILPIT->value;
         $s3 = Capability::PLANNING_STORAGE->value;
-        $origin = Capability::HTTPS_INGRESS->value;
         yield [$pg, 'postgresql', 0, '17.12', CapabilityReason::AVAILABLE, '17.12'];
         yield [$pg, 'postgresql', 0, 'available', $bad];
         yield [$pg, 'postgresql', 0, 'not_configured', CapabilityReason::NOT_CONFIGURED];
@@ -66,8 +65,7 @@ final class PlanningInstallationProbeTest extends TestCase
         yield [$pg, 'postgresql', 0, '17.12-private-marker', $bad];
         yield [Capability::MIGRATIONS, 'migrations', 0, 'migration_required', CapabilityReason::MIGRATION_REQUIRED];
         yield [Capability::MIGRATIONS, 'migrations', 1, '/private/DATABASE_URL-invented', $internal];
-        yield [Capability::HTTPS_INGRESS, $origin, 0, '200 text/html; charset=utf-8', CapabilityReason::AVAILABLE];
-        yield [Capability::HTTPS_INGRESS, $origin, 60, '', CapabilityReason::HTTPS_UNVERIFIED];
+        yield [Capability::MAILPIT, $mailpit, 60, '', CapabilityReason::HTTPS_UNVERIFIED];
         yield [Capability::MAILPIT, $mailpit, 6, '', CapabilityReason::UNREACHABLE];
         yield [Capability::MAILPIT, $mailpit, 28, '', CapabilityReason::TIMEOUT];
         yield [Capability::MAILPIT, $mailpit, 63, '', $bad];
@@ -102,7 +100,7 @@ final class PlanningInstallationProbeTest extends TestCase
         $process->method('getOutput')->willReturn(
             '<Error><Code>AccessDenied</Code><Message>invented-private-marker</Message></Error>'."\n403 application/xml"
         );
-        $probe = new PlanningInstallationProbe('worker', '', static fn(): Process => $process);
+        $probe = new PlanningInstallationProbe('worker', static fn(): Process => $process);
         $result = $probe->observe(Capability::PLANNING_STORAGE);
         self::assertSame(CapabilityReason::STORAGE_RESPONDING, $result->reason);
         self::assertStringNotContainsString('invented-private-marker', serialize($result));
@@ -127,7 +125,7 @@ final class PlanningInstallationProbeTest extends TestCase
         ];
         $facts = ['reason' => null, 'roots' => [$root]];
         $process->method('getOutput')->willReturn(json_encode($facts, JSON_THROW_ON_ERROR));
-        $probe = new PlanningInstallationProbe('worker', '', static fn(): Process => $process);
+        $probe = new PlanningInstallationProbe('worker', static fn(): Process => $process);
         $result = $probe->observe(Capability::APPROVED_ROOTS);
         self::assertSame($reason, $result->reason);
         self::assertSame('root:books', $result->roots[0]->locator);
@@ -151,19 +149,34 @@ final class PlanningInstallationProbeTest extends TestCase
     }
 
     /**
+     * Leaves the host HTTPS origin to the operator without starting a worker
+     */
+    public function testHostIngressIsNotCheckedFromTheContainer(): void
+    {
+        $probe = new PlanningInstallationProbe(
+            'worker',
+            static fn(): never => self::fail('The report attempted the host-origin callback.')
+        );
+        $result = $probe->observe(Capability::HTTPS_INGRESS);
+        self::assertSame(CapabilityReason::HOST_INGRESS_NOT_CHECKABLE, $result->reason);
+        self::assertSame('not_checkable', $result->reason->state());
+        self::assertStringContainsString('Not checkable from inside the container', $result->reason->explanation());
+        self::assertStringContainsString('./bin/https check-ingress', $result->reason->explanation());
+        self::assertStringContainsString(
+            'not application health or installation readiness',
+            $result->reason->explanation()
+        );
+    }
+
+    /**
      * Returns safe reasons for local limits without making network requests
      */
-    public function testNoProcessForLocalAndUnsupportedFacts(): void
+    public function testNoProcessForLocalFacts(): void
     {
         $noProcess = static fn(): never => self::fail('Should not spawn a process.');
-        $probe = new PlanningInstallationProbe('worker', '', $noProcess);
-        self::assertSame(CapabilityReason::NOT_CONFIGURED, $probe->observe(Capability::HTTPS_INGRESS)->reason);
+        $probe = new PlanningInstallationProbe('worker', $noProcess);
         self::assertSame(CapabilityReason::AVAILABLE, $probe->observe(Capability::APPLICATION)->reason);
         self::assertSame(CapabilityReason::PERSISTENCE_NOT_VERIFIED, $probe->observe(Capability::PERSISTENCE)->reason);
-        $unsupported = new PlanningInstallationProbe('worker', 'https://example.test/private-marker', $noProcess);
-        self::assertSame(CapabilityReason::UNSUPPORTED, $unsupported->observe(Capability::HTTPS_INGRESS)->reason);
-        $direct = new PlanningInstallationProbe('worker', 'https://localhost:18443', $noProcess);
-        self::assertSame(CapabilityReason::NOT_CHECKABLE, $direct->observe(Capability::HTTPS_INGRESS)->reason);
     }
 
     /**
@@ -176,7 +189,7 @@ final class PlanningInstallationProbeTest extends TestCase
         $process->method('getCommandLine')->willReturn('private process marker');
         $timeout = new ProcessTimedOutException($process, ProcessTimedOutException::TYPE_GENERAL);
         $process->method('run')->willThrowException($timeout);
-        $probe = new PlanningInstallationProbe('worker', '', static fn(): Process => $process);
+        $probe = new PlanningInstallationProbe('worker', static fn(): Process => $process);
         $result = $probe->observe(Capability::POSTGRESQL);
         self::assertSame(CapabilityReason::TIMEOUT, $result->reason);
         self::assertNull($result->version);

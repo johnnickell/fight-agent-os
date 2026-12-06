@@ -44,6 +44,8 @@ const reasons = {
   malformed_response: 'The service returned an unexpected response.',
   unsupported: 'Outside the supported diagnostic scope.',
   not_checkable: 'The application cannot verify this capability.',
+  host_ingress_not_checkable:
+    'Not checkable from inside the container. Run ./bin/https check-ingress on the host for HTTPS reachability only, not application health or installation readiness.',
   stale: 'Request a fresh observation before treating this as current.',
   anonymous_access_refused:
     'Anonymous access refused; signed access and durability are unverified.',
