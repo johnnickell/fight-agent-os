@@ -42,7 +42,7 @@ and prompt segments. Document the inheritance option and other exclusions withou
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00680](../tasks/00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

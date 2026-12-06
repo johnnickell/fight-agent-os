@@ -42,7 +42,7 @@ restore the previous look using the documented steps. Ordinary Pi remains availa
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00679](../tasks/00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

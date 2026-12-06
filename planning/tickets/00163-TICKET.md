@@ -46,7 +46,7 @@ selection intact.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| None | — | — |
+| [TASK-00681](../tasks/00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
