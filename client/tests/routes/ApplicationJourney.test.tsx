@@ -166,6 +166,47 @@ describe('authoritative frame transitions', () => {
       expect(window.history.length).toBe(entries);
     }
   );
+  it.each([true, false])('restores User detail only for a reader (%s)', async (allowed) => {
+    const user = directoryUser();
+    const path = `/admin/users/${user.user_id}`;
+    window.history.replaceState(null, '', `${path}?${usersOptions}&host=discard#discard`);
+    const owner = session(allowed ? ['READ_USERS'] : ['VIEW_DASHBOARD'], undefined, true);
+    owner.refresh.mockResolvedValueOnce(apiFailure('authentication'));
+    const fetch = vi.fn(() => Promise.resolve(directoryResponse(user)));
+    owner.users = new UserDirectoryService(
+      new ApiClient(
+        { schemaVersion: 2, apiBasePath: '/api/v1' },
+        { fetch, accessTokens: { getAccessToken: () => 'synthetic.memory.only' } }
+      )
+    );
+    render(<Navigable owner={owner} />);
+    await act(() => owner.coordinator.restore());
+    expect(await screen.findByLabelText('Password (required)')).toBeVisible();
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe('/login');
+    expect(fetch).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Email (required)'), {
+      target: { value: 'reader@example.test' }
+    });
+    fireEvent.change(screen.getByLabelText('Password (required)'), {
+      target: { value: 'synthetic-password' }
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    if (allowed) {
+      expect(await screen.findByRole('link', { name: 'Back to Users' })).toBeVisible();
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe(
+        `${path}?${usersOptions}`
+      );
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        `/api/v1/users/${user.user_id}`,
+        expect.anything()
+      );
+    } else {
+      expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+      expect(window.location.pathname).toBe('/');
+      expect(fetch).not.toHaveBeenCalled();
+    }
+  });
+
   it('redirects an anonymous root entry to canonical login without exposing Dashboard content', async () => {
     const owner = session(undefined, undefined, true);
     owner.refresh.mockResolvedValueOnce(apiFailure('authentication'));

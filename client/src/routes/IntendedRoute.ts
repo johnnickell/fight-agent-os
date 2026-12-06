@@ -8,7 +8,7 @@ import type { AuthorityCache } from '@fight-systems/react-foundation/account';
  */
 export class IntendedRoute {
   readonly #cache: AuthorityCache;
-  readonly #routes: () => readonly RegisteredRoute[];
+  readonly #matchRoute: (pathname: string) => RegisteredRoute | undefined;
   readonly #origin: string;
   readonly #now: () => number;
   readonly #unsubscribe: () => void;
@@ -17,7 +17,7 @@ export class IntendedRoute {
 
   constructor(
     cache: AuthorityCache,
-    routes: () => readonly RegisteredRoute[],
+    matchRoute: (pathname: string) => RegisteredRoute | undefined,
     origin: string,
     now: () => number = () => performance.now()
   ) {
@@ -26,7 +26,7 @@ export class IntendedRoute {
       throw new Error('Invalid application origin');
     }
     this.#cache = cache;
-    this.#routes = routes;
+    this.#matchRoute = matchRoute;
     this.#origin = origin;
     this.#now = now;
     this.#lastClock = now();
@@ -89,15 +89,13 @@ export class IntendedRoute {
     )
       return null;
     const path = target.split(/[?#]/)[0];
-    // No parameterized paths, encodings, dot normalization or ambiguous separators yet.
+    // Reject encodings, dot normalization and ambiguous separators before matching.
     if (!path || !/^\/(?:[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*)?(?![\s\S])/.test(path)) return null;
     try {
       const url = new URL(target, this.#origin);
       if (url.origin !== this.#origin || url.pathname !== path || url.username || url.password)
         return null;
-      const matches = this.#routes().filter((route) => route.pathname === path);
-      if (matches.length !== 1) return null;
-      const route = matches[0];
+      const route = this.#matchRoute(path);
       if (
         !route?.intendedRoute ||
         evaluateAccess({ status: 'unknown' }, route.requirements) !== 'unavailable'

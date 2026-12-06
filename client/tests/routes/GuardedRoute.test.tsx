@@ -10,7 +10,7 @@ import { GuardedRoute } from '@/routes/GuardedRoute';
 import { IntendedRoute } from '@/routes/IntendedRoute';
 
 import { deferred } from '../apiFixtures';
-import { principal, reportRoute } from '../authorityFixtures';
+import { matchReportRoute, principal, reportRoute } from '../authorityFixtures';
 
 import type { AuthorityScope, PrincipalLoadResult } from '@fight-systems/react-foundation/account';
 
@@ -189,7 +189,7 @@ describe('complete route guard', () => {
         .mockResolvedValue({ status: 'principal', principal });
       const cache = new AuthorityCache(loader);
       caches.push(cache);
-      const intent = new IntendedRoute(cache, () => [reportRoute], 'https://example.test');
+      const intent = new IntendedRoute(cache, matchReportRoute, 'https://example.test');
       await cache.load();
       render(
         <GuardedRoute

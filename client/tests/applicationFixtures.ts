@@ -14,7 +14,7 @@ import { ApiClient } from '@fixtures/transport';
 import { vi } from 'vitest';
 
 import { SwaggerService } from '@/features/swagger/SwaggerService';
-import { applicationRoutes } from '@/routes/applicationRoutes';
+import { matchApplicationRoute } from '@/routes/applicationRoutes';
 import { IntendedRoute } from '@/routes/IntendedRoute';
 
 import { jsonResponse } from './activationFixtures';
@@ -36,7 +36,7 @@ export function applicationSession(
       (() => Promise.resolve({ status: 'principal', principal: { ...principal, permissions } }))
   );
   const authority = new AuthorityCache(load);
-  const intent = new IntendedRoute(authority, () => applicationRoutes, window.location.origin);
+  const intent = new IntendedRoute(authority, matchApplicationRoute, window.location.origin);
   const accept = (): Promise<ApiResult<true>> => {
     tokens.accept('test.access.signature', performance.now());
     return Promise.resolve({ ok: true as const, value: true as const, correlationId: null });
