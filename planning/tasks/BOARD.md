@@ -37,6 +37,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | — (standalone bug) | ready-for-agent | — | — |
+| 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | ready-for-agent | — | — |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00168](00168-TASK.md) | Enforce staged compaction at safe session boundaries | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
