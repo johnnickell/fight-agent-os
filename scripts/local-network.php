@@ -22,7 +22,10 @@ $usage = [
         'preview --consumer-root PATH [--worktree PATH]',
         'herd-config [--include-worktree PATH] [--consumer-root PATH]'
     ]),
-    'https'        => '{setup|status|down|remove} | {setup|renew|restore|status|remove} --ingress [--worktree SELECTOR]'
+    'https'        => implode("\n  ", [
+        '{setup|status|check-ingress|down|remove}',
+        '{setup|renew|restore|status|remove} --ingress [--worktree SELECTOR]'
+    ])
 ];
 if (array_intersect(['-h', '--help'], array_slice($arguments, 2)) !== [] || $action === '') {
     fwrite($action === '' ? STDERR : STDOUT, 'Usage: ./bin/'.$tool.' '.($usage[$tool] ?? '')."\n");

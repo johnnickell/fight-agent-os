@@ -32,7 +32,6 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
      */
     public function __construct(
         private string $worker,
-        private string $httpsOrigin,
         private Closure $processFactory
     ) {
     }
@@ -49,7 +48,7 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
                     CapabilityVersion::read(PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION.'.'.PHP_RELEASE_VERSION)
                 ),
                 Capability::POSTGRESQL, Capability::MIGRATIONS => $this->database($capability),
-                Capability::HTTPS_INGRESS => $this->ingress(),
+                Capability::HTTPS_INGRESS => new CapabilityReading(CapabilityReason::HOST_INGRESS_NOT_CHECKABLE),
                 Capability::APPROVED_ROOTS => $this->approvedRoots(),
                 Capability::PLANNING_STORAGE => $this->http(Capability::PLANNING_STORAGE, 403, 'application/xml'),
                 Capability::MAILPIT => $this->http(Capability::MAILPIT, 200),
@@ -80,25 +79,6 @@ final readonly class PlanningInstallationProbe implements InstallationProbe
         };
 
         return new CapabilityReading($version === null ? $reason : CapabilityReason::AVAILABLE, $version);
-    }
-
-    /**
-     * Checks only the configured origin, without reflecting it or accepting an override from the caller
-     */
-    private function ingress(): CapabilityReading
-    {
-        if ($this->httpsOrigin === '') {
-            return new CapabilityReading(CapabilityReason::NOT_CONFIGURED);
-        }
-        if ($this->httpsOrigin === 'https://localhost:18443') {
-            // Container localhost is not the operator's host port.
-            return new CapabilityReading(CapabilityReason::NOT_CHECKABLE);
-        }
-        if (preg_match('/\Ahttps:\/\/[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?\z/', $this->httpsOrigin) !== 1) {
-            return new CapabilityReading(CapabilityReason::UNSUPPORTED);
-        }
-
-        return $this->http(Capability::HTTPS_INGRESS, 200, 'text/html');
     }
 
     /**

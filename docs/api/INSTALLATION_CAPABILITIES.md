@@ -15,7 +15,7 @@ a target, sends a report anywhere, or authorizes changes. See the private v1 Ope
 | `application` | The application can answer the query; `version` is the running PHP release, not a source or image identifier. |
 | `postgresql` | The configured database answers a read-only numeric server release query. |
 | `migrations` | A bounded read of Doctrine's recorded migration identities agrees with the migration files shipped with this application. No migration runs. |
-| `https_ingress` | A certificate-verified request to the configured HTTPS origin returns the application shell media type and success status. It uses the application's trust and network view, not the browser's. The host-only localhost port cannot be checked from the container. |
+| `https_ingress` | Not checkable from inside the container (`host_ingress_not_checkable`). The report does not call the origin. Run the [host HTTPS ingress check](../engineering/LOCAL_INGRESS.md#check-https-ingress-from-the-host). It checks reachability, not application health or installation readiness. |
 | `approved_roots` | The approved-root supplier observes exact configured mounts and access metadata. The report includes only safe `root:` aliases and access flags, never host paths or children. |
 | `planning_storage` | The private S3 endpoint responds to an anonymous request to its service root. HTTP 403 with an S3 XML `AccessDenied` error reports `not_checkable` / `anonymous_access_refused`: the refusal verifies neither readiness nor signed access, object isolation, or durability. |
 | `mailpit` | The private readiness endpoint responds successfully. No mailbox or message is read. |
@@ -34,7 +34,7 @@ Only verified numeric PHP and PostgreSQL versions are returned; other version fi
 The result can be `healthy`, `degraded`, `unavailable`, `stale`, `unsupported`, or `not_checkable`. Use
 `reason_code` for decisions about display and fixed `explanation` text for people. For example, distinguish
 `not_configured`, `not_mounted`, `unreachable`, `timeout`, `unhealthy`, `migration_required`,
-`migration_mismatch`, `malformed_response`, `https_unverified`, `persistence_not_verified`, and
+`migration_mismatch`, `malformed_response`, `host_ingress_not_checkable`, `persistence_not_verified`, and
 `internal_unavailable`. An unexpected application fault uses the existing correlated, redacted internal error.
 A negative or stale observation never triggers repair and cannot be used as operational authority.
 

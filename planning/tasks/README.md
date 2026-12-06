@@ -170,7 +170,7 @@
 | [TASK-00165](00165-TASK.md) | Select optional retained context with Jev | needs-info | [TICKET-00040](../tickets/00040-TICKET.md) |
 | [TASK-00166](00166-TASK.md) | Recover missing context through selective source reads | done | [TICKET-00040](../tickets/00040-TICKET.md) |
 | [TASK-00167](00167-TASK.md) | Enforce checkpoint retention and recovery holds | needs-info | [TICKET-00040](../tickets/00040-TICKET.md) |
-| [TASK-00168](00168-TASK.md) | Enforce staged compaction at safe session boundaries | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
+| [TASK-00168](00168-TASK.md) | Enforce staged compaction at safe session boundaries | done | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00169](00169-TASK.md) | Evaluate compaction timing with Jev after each eligible turn | needs-info | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00170](00170-TASK.md) | Inspect compaction history and annotate recovery incidents | needs-info | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00171](00171-TASK.md) | Expose authenticated typed judgments through MCP | ready-for-agent | [TICKET-00042](../tickets/00042-TICKET.md) |
@@ -665,7 +665,7 @@
 | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | done | — |
 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | done | — |
 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | done | — |
-| [TASK-00663](00663-TASK.md) | Check HTTPS ingress without tying up a second PHP worker | ready-for-agent | — |
+| [TASK-00663](00663-TASK.md) | Check host HTTPS ingress without an in-app callback | done | — |
 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | done | — |
 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | done | — |
 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | done | — |

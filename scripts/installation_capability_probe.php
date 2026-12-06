@@ -13,7 +13,6 @@ require dirname(__DIR__).'/vendor/autoload.php';
 try {
     $capability = $argv[1] ?? '';
     $httpUrl = match ($capability) {
-        'https_ingress' => (string) getenv('APP_BROWSER_ORIGIN').'/',
         'planning_storage' => 'http://seaweedfs:8333/',
         'mailpit' => 'http://mailcatcher:8025/readyz',
         default => null,

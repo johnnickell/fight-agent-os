@@ -22,6 +22,7 @@ enum CapabilityReason: string
     case MALFORMED_RESPONSE = 'malformed_response';
     case UNSUPPORTED = 'unsupported';
     case NOT_CHECKABLE = 'not_checkable';
+    case HOST_INGRESS_NOT_CHECKABLE = 'host_ingress_not_checkable';
     case STALE = 'stale';
     case STORAGE_RESPONDING = 'anonymous_access_refused';
     case PERSISTENCE_NOT_VERIFIED = 'persistence_not_verified';
@@ -39,7 +40,7 @@ enum CapabilityReason: string
             self::NOT_MOUNTED, self::UNREACHABLE, self::TIMEOUT, self::MALFORMED_RESPONSE,
             self::INTERNAL_UNAVAILABLE => 'unavailable',
             self::NOT_CONFIGURED, self::NOT_CHECKABLE, self::PERSISTENCE_NOT_VERIFIED,
-            self::HTTPS_UNVERIFIED, self::STORAGE_RESPONDING => 'not_checkable',
+            self::HOST_INGRESS_NOT_CHECKABLE, self::HTTPS_UNVERIFIED, self::STORAGE_RESPONDING => 'not_checkable',
             self::UNSUPPORTED => 'unsupported',
             self::STALE => 'stale',
         };
@@ -62,6 +63,8 @@ enum CapabilityReason: string
             self::MALFORMED_RESPONSE => 'The service did not return the expected diagnostic response.',
             self::UNSUPPORTED => 'This installation setting is outside the supported diagnostic scope.',
             self::NOT_CHECKABLE => 'The application does not have enough information to check this capability.',
+            self::HOST_INGRESS_NOT_CHECKABLE =>
+                'Not checkable in the container. Host: ./bin/https check-ingress. Does not check health or readiness.',
             self::STALE => 'The check is too old to describe current availability. Request a fresh report.',
             self::STORAGE_RESPONDING =>
                 'Anonymous S3 access refused. Readiness, signed access and durability unverified.',
