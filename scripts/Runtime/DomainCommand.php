@@ -25,12 +25,12 @@ final class DomainCommand
         $data = DomainBinding::inventory($supplier);
         $zone ??= $data['projects'][$target->main]['namespace'] ?? '';
         DomainBinding::qualifyZone($data['projects'], $target->main, $zone);
-        $current = DomainBinding::current($target, $supplier);
+        [$key, , $id] = DomainBinding::native($target);
+        $current = DomainBinding::current($target, $supplier, $remove);
         Native::require(
             $remove ? !$primary && $task === null && $current !== null : $primary !== ($task !== null),
             'Select --primary, --task TASK-NNNNN, or --remove for a bound checkout'
         );
-        [$key, , $id] = DomainBinding::native($target);
         $desired = $remove ? null : DomainBinding::desired($target, $zone, $primary, $task, $id ?? Native::uuid());
         $proposal = [
             'version'   => 1,
@@ -47,12 +47,13 @@ final class DomainCommand
         ];
         $path = self::plans($supplier).'/'.Native::uuid().'.json';
         Native::writePrivate($path, Native::json($proposal, JSON_PRETTY_PRINT)."\n");
+        $effect = $remove ? 'Remove selected hostname binding' : 'Register project namespace and Checkout UUID';
         echo Native::json([
             'plan'                => $path,
             'checkout'            => $target->checkout,
             'previous_host'       => $current['host'] ?? null,
             'next_host'           => $desired['host'] ?? null,
-            'effects'             => ['Register project namespace and Checkout UUID for enrolled bin/up'],
+            'effects'             => [$effect],
             'separate_operations' => ['DNS enrollment', 'Project leaf preparation', 'Supplier and app startup']
         ], JSON_PRETTY_PRINT)."\n";
     }
