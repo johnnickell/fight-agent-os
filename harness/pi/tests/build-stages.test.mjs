@@ -328,3 +328,35 @@ test('pre-abort is not-started; possibly-started synchronous exceptions stay unc
   const uncertain = await runStage({}, f.ctx, { ...f.request, attempt }, f.options);
   assert.equal(uncertain.state, 'uncertain'); assert.equal(uncertain.executionSettled, false);
 });
+
+test('Land settles after retiring its own linked checkout', async t => {
+  const f = fixture(t, 'land', true);
+  const e = engine(f, ({ record, session, settle }) => {
+    execFileSync('git', ['-C', f.root, 'worktree', 'remove', f.request.checkout]);
+    assert.equal(stageIdentity(session, 'actual-parent'), null);
+    record.status = 'completed';
+    settle();
+  });
+  const outcome = await runStage(e.pi, f.ctx, f.request, { registry: e.registry });
+  assert.equal(existsSync(f.request.checkout), false);
+  assert.equal(outcome.executionSettled, true);
+  assert.equal(outcome.state, 'completed');
+  assert.equal(outcome.admitted, true);
+  assert.equal(outcome.acceptance, false);
+  assert.equal(outcome.reason, null);
+});
+
+test('an error reading final metadata preserves observed settlement without accepting the stage', async t => {
+  const f = fixture(t, 'land');
+  const e = engine(f, ({ record, session, settle }) => {
+    session.sessionManager.getCwd = () => { throw new Error('unavailable final metadata'); };
+    record.status = 'completed';
+    settle();
+  });
+  const outcome = await runStage(e.pi, f.ctx, f.request, { registry: e.registry });
+  assert.equal(outcome.executionSettled, true);
+  assert.equal(outcome.state, 'error');
+  assert.equal(outcome.reason, 'stage-finalization-failed');
+  assert.equal(outcome.admitted, true);
+  assert.equal(outcome.acceptance, false);
+});

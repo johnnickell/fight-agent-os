@@ -111,6 +111,7 @@ export async function runStage(pi, ctx, request, options) {
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest };
   let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
+  let executionSettled = false;
   let reason = null, settled = false, unknown = false, spawnCalled = false;
   const save = value => writeFileSync(join(request.attempt, 'sdk-outcome.json'), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
   const cancel = code => { reason ??= code; controller.abort(); };
@@ -186,23 +187,26 @@ export async function runStage(pi, ctx, request, options) {
     } finally { uncomplete(); unfail(); }
     const record = registry.getRecord(id), report = reportSnapshot(prepared.report);
     if (!unknown && !currentRun(record)) { unknown = true; cancel('stage-run-changed'); }
-    if (session && !reason && !stageIdentity(session, parent)) binding.failure = 'stage-final-identity-mismatch';
+    executionSettled = !unknown && settled && !session?.isStreaming;
+    if (session && !reason && !stageIdentity(session, parent, { settledLand: executionSettled })) binding.failure = 'stage-final-identity-mismatch';
     const outcome = { ...identity, id, session: session?.sessionManager.getSessionId() ?? null,
       effective: session ? { provider: session.model?.provider ?? null, model: session.model?.id ?? null, thinking: session.thinkingLevel ?? null } : null,
       admitted: binding?.admitted === true, upstreamStatus: record?.status ?? null,
       state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure ? 'error' : record?.status ?? 'uncertain',
       reason: binding?.failure ?? reason ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
-      executionSettled: !unknown && settled && !session?.isStreaming, acceptance: false,
+      executionSettled, acceptance: false,
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
       next: unknown ? 'Reconcile this exact SDK attempt and external effects before replacement. No executor fallback.' :
         'Read canonical evidence and verify candidate, report owner, verdict and limits. SDK completion is never acceptance.' };
     save(outcome); return outcome;
   } catch (error) {
-    const outcome = { ...identity, id: id ?? null, state: spawnCalled ? 'uncertain' : 'not-started',
-      admitted: false, executionSettled: !spawnCalled,
-      reason: reason ?? (error instanceof Error && /^[a-z-]{1,100}$/.test(error.message) ? error.message : 'launch-failed'), acceptance: false };
-    cancel('launch-failed'); save(outcome); return outcome;
+    const outcome = { ...identity, id: id ?? null, state: executionSettled ? 'error' : spawnCalled ? 'uncertain' : 'not-started',
+      admitted: binding?.admitted === true, executionSettled: executionSettled || !spawnCalled,
+      reason: reason ?? (error instanceof Error && /^[a-z-]{1,100}$/.test(error.message) ? error.message :
+        executionSettled ? 'stage-finalization-failed' : 'launch-failed'), acceptance: false };
+    if (!executionSettled) cancel('launch-failed');
+    save(outcome); return outcome;
   } finally {
     clearTimeout(timer); remove?.(); options.signal?.removeEventListener('abort', aborted);
   }

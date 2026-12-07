@@ -1,4 +1,4 @@
-import { realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { dirname } from 'node:path';
 
 // Actual SessionManager objects share authority across Pi's module loaders. No
@@ -65,11 +65,18 @@ export function bindStageSession(session, assignment) {
 }
 
 /** Return identity only for this live binding and its initialized workflow */
-export function stageIdentity(session, parent) {
+export function stageIdentity(session, parent, { settledLand = false } = {}) {
   const binding = stageBinding(session.sessionManager), workflow = sessionWorkflow(session.sessionManager);
   if (!binding?.live || binding.parent !== parent || binding.sessionId !== session.sessionManager.getSessionId() ||
-      binding.checkout !== realpathSync(session.sessionManager.getCwd()) ||
+      binding.checkout !== session.sessionManager.getCwd() ||
       session.model?.provider !== binding.provider || session.model?.id !== binding.model || session.thinkingLevel !== binding.thinking ||
       workflow?.skill !== binding.skill || workflow.role !== binding.role || workflow.taskId !== binding.task || workflow.checkout !== binding.checkout) return null;
+  // An admitted Land worker can retire its own cwd. After it stops, the
+  // session still owns that exact binding; final observation grants no effects.
+  try { if (realpathSync(binding.checkout) !== binding.checkout) return null; }
+  catch (error) {
+    if (error.code !== 'ENOENT' || !settledLand || !binding.admitted || binding.role !== 'land' ||
+        binding.checkout === binding.base || lstatSync(binding.checkout, { throwIfNoEntry: false })) return null;
+  }
   return { task: binding.task, role: binding.role, attempt: binding.attempt };
 }

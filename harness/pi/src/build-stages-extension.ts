@@ -34,7 +34,8 @@ export default function installBuildStages(pi: ExtensionAPI) {
     }, { additionalProperties: false }),
     executionMode: 'sequential',
     async execute(_id, request, signal, update, ctx) {
-      if (running || unresolved) throw new Error('Reconcile the existing SDK stage attempt before any replacement. No executor fallback.');
+      if (running) throw new Error('A Build or Sync stage is still running.');
+      if (unresolved) throw new Error('Reconcile the existing SDK stage attempt before any replacement. For Land after verified cleanup, follow the original host exit procedure in harness/pi/SUBAGENTS.md.');
       running = true;
       try {
         const outcome = await runStage(pi, ctx, request, { registry: (globalThis as Record<symbol, unknown>)[Symbol.for('pi-subagents:manager')], signal,

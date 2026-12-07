@@ -152,6 +152,17 @@ wall-clock jumps. Missing/replaced records, unsettled execution or possibly-star
 old terminal status alone is not quiescence. Reload restores the unresolved-attempt hold. Inspect the original
 execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or
 switch execution routes to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
+A completed Land worker may have removed its own checkout. The coordinator checks the stopped worker's
+original binding and reads the publication and cleanup receipts from the canonical checkout.
+
+If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and
+canonical ledger first. Confirm the exact PR and remote head, the completed cleanup and the absence of
+outstanding commands or task consumers. Once the original Pi process has exited, its in-process SDK worker
+cannot resume. Record the original attempt, host exit and verified effects in the existing ledger. Start a
+fresh native coordinator from the canonical checkout and select Sync for the same TASK and PR. Keep the
+original outcome, role pins, repair usage and independent reports. A fresh session by itself does not
+establish that the previous worker stopped. If ownership, exit or effects are uncertain, keep the hold.
+
 Reader closure remains passive; upstream runtime shutdown/reload can abort/dispose workers.
 
 ### Opt-in Build Engineer

@@ -19,4 +19,4 @@ export declare function closeWorkflow(manager: object): void;
 export declare function bindStageSession(session: AgentSession, assignment: StageAssignment): StageBinding;
 export declare function stageIdentity(session: {
   sessionManager: ExtensionContext['sessionManager']; model?: { provider: string; id: string }; thinkingLevel?: string;
-}, parent: string): { task: string; role: StageRole; attempt: string } | null;
+}, parent: string, options?: { settledLand?: boolean }): { task: string; role: StageRole; attempt: string } | null;
