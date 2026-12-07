@@ -32,6 +32,21 @@ final readonly class Checkout
     }
 
     /**
+     * Updates common-directory evidence without replacing the Checkout identity
+     */
+    public function reconfirm(CheckoutContinuity $observation): self
+    {
+        return new self(
+            $this->id,
+            $this->workspaceId,
+            $this->projectId,
+            $this->hostId,
+            $observation->commonPath,
+            $observation->commonIdentity
+        );
+    }
+
+    /**
      * Checks that this Checkout can be shared with a newly confirmed Worktree of the same Project and object
      */
     public function requireMatches(ProjectId $projectId, CheckoutContinuity $observation): void

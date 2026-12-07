@@ -135,9 +135,13 @@ final class ProjectRaceWorker
                             $this->commandBus->dispatch($commandMessage);
                         }
                     });
-                } elseif (in_array($input['mode'], ['link', 'designate'], true)) {
-                    $container->set(CheckoutObserver::class, static fn(): CheckoutObserver =>
-                        new QualifiedCheckoutObservation(static fn() => self::barrier('ready')));
+                } elseif (in_array($input['mode'], ['link', 'designate', 'relink'], true)) {
+                    $container->set(CheckoutObserver::class, static function () use ($input): CheckoutObserver {
+                        $observer = new QualifiedCheckoutObservation(static fn() => self::barrier('ready'));
+                        $observer->primaryPath = $input['primary_path'] ?? 'checkout';
+
+                        return $observer;
+                    });
                 } else {
                     self::barrier('ready');
                 }
@@ -145,10 +149,13 @@ final class ProjectRaceWorker
                     'reference' => '/references',
                     'link' => '/projects/'.$input['project'].'/checkouts',
                     'designate' => '/projects/'.$input['project'].'/designated-worktree',
+                    'source' => '/projects/'.$input['project'].'/source',
+                    'restore' => '/projects/'.$input['project'].'/restores',
+                    'relink' => '/projects/'.$input['project'].'/checkout-relinks',
                     default => '/projects'
                 };
                 $request = (new ServerRequestFactory())->createServerRequest(
-                    $input['mode'] === 'designate' ? 'PUT' : 'POST',
+                    in_array($input['mode'], ['designate', 'source'], true) ? 'PUT' : 'POST',
                     'https://localhost/api/v1/workspaces/'.$input['workspace'].$suffix
                 )
                     ->withHeader('Authorization', 'Bearer '.$input['token']);

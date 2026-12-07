@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Workspace\Checkout\CommandHandler;
+
+use App\Application\Workspace\Checkout\CheckoutLinkAudit;
+use App\Application\Workspace\Checkout\InspectCheckoutLink;
+use App\Domain\Workspace\Checkout\CheckoutRepository;
+use App\Domain\Workspace\Checkout\Command\RelinkCheckout;
+use App\Domain\Workspace\Checkout\Event\CheckoutRelinked;
+use App\Domain\Workspace\Worktree\WorktreeRepository;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\Common\Application\Messaging\Command\CommandHandler;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
+use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use InvalidArgumentException;
+
+/**
+ * Class RelinkCheckoutHandler
+ *
+ * Commits new locator evidence without changing Git or the linked identities
+ */
+final readonly class RelinkCheckoutHandler implements CommandHandler
+{
+    /**
+     * Constructs RelinkCheckoutHandler
+     *
+     * Receives proof, aggregate and transaction capabilities
+     */
+    public function __construct(
+        private InspectCheckoutLink $inspectCheckoutLink,
+        private CheckoutRepository $checkoutRepository,
+        private WorktreeRepository $worktreeRepository,
+        private CheckoutLinkAudit $checkoutLinkAudit,
+        private TransactionalUnitOfWork $transactionalUnitOfWork,
+        private EventDispatcher $eventDispatcher,
+        private Clock $clock
+    ) {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public static function commandRegistration(): string
+    {
+        return RelinkCheckout::class;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function handle(CommandMessage $commandMessage): void
+    {
+        $command = $commandMessage->payload();
+        if (!$command instanceof RelinkCheckout) {
+            throw new InvalidArgumentException('Unexpected Checkout command.');
+        }
+        [$project, $replacement] = $this->inspectCheckoutLink->confirmRelink($command);
+        $this->transactionalUnitOfWork->commitTransactional(function () use ($project, $replacement, $command): void {
+            $this->checkoutRepository->advanceProjectRevision($project);
+            $this->checkoutRepository->relink($replacement->checkout);
+            $this->worktreeRepository->relink($replacement);
+            $this->checkoutLinkAudit->relinked($replacement, $command->actorId, $this->clock->now());
+        });
+        $this->eventDispatcher->trigger(new CheckoutRelinked($project->id, $replacement->checkout->id));
+    }
+}

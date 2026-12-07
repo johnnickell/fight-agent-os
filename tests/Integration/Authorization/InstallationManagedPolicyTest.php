@@ -38,15 +38,18 @@ final class InstallationManagedPolicyTest extends TestCase
         ];
         $checkouts = ['PREVIEW_PROJECT_CHECKOUTS', 'READ_PROJECT_CHECKOUTS', 'LINK_PROJECT_CHECKOUTS',
             'DESIGNATE_PROJECT_WORKTREES'];
-        $references = [...$baseReferences, ...$checkouts];
+        $changes = ['ARCHIVE_PROJECTS', 'RESTORE_PROJECTS', 'CHANGE_PROJECT_SOURCE',
+            'EXPLAIN_CHECKOUT_MATCH', 'RELINK_PROJECT_CHECKOUTS'];
+        $references = [...$baseReferences, ...$checkouts, ...$changes];
         $catalog = [
             ...$baseReferences, 'READ_LOGS', 'EXPORT_LOGS', 'RESTORE_LOG_ARCHIVES', 'DOWNLOAD_LOG_ARCHIVES',
-            ...$checkouts
+            ...$checkouts, ...$changes
         ];
         self::assertSame($catalog, array_values($names));
         $safe = [
             'VIEW_DASHBOARD', 'READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS',
-            'READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS'
+            'READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS',
+            'ARCHIVE_PROJECTS', 'RESTORE_PROJECTS', 'CHANGE_PROJECT_SOURCE'
         ];
         foreach ($catalog as $name) {
             self::assertSame(in_array($name, $safe, true) ? 'ADMIN_SAFE' : 'SUPER_ADMIN_ONLY', $tiers[$name]);
@@ -65,7 +68,7 @@ final class InstallationManagedPolicyTest extends TestCase
         self::assertSame($policy->toArray(), (new JsonManagedPolicy())->load()->toArray());
         // Freeze the once-generated identity mapping as well as the separately asserted authority rules.
         self::assertSame(
-            '6ef1b5b94fce54fe8574fe4b44a58b472c9145d8203a9ca93b0ae9c9fe6e5eb3',
+            'a327335c3bcb7fe315fbf8446211aa4b699bd7bcf2421763895e8961a59172d9',
             hash('sha256', json_encode($policy->toArray(), JSON_THROW_ON_ERROR))
         );
     }

@@ -14,6 +14,7 @@ use App\Domain\Workspace\Project\Event\ProjectRegistered;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
+use App\Domain\Workspace\Project\ProjectLifecycle;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\ProjectSources;
@@ -138,7 +139,9 @@ final class ProjectApplicationTest extends TestCase
             'updatedAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
             'metadataRevision'  => 1,
             'sourceRevision'    => 1,
-            'lifecycleRevision' => 1
+            'lifecycleRevision' => 1,
+            'lifecycle'         => ProjectLifecycle::ACTIVE,
+            'upstreamSource'    => null
         ], get_object_vars($view));
     }
 
@@ -176,7 +179,9 @@ final class ProjectApplicationTest extends TestCase
             'updatedAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
             'metadataRevision'  => 1,
             'sourceRevision'    => 1,
-            'lifecycleRevision' => 1
+            'lifecycleRevision' => 1,
+            'lifecycle'         => ProjectLifecycle::ACTIVE,
+            'upstreamSource'    => null
         ], get_object_vars($page->items[0]));
         self::assertTrue($page->hasMore);
         self::assertSame([2, 1], [$page->offset, $page->limit]);

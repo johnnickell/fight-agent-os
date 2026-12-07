@@ -8,6 +8,7 @@ use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
+use App\Domain\Workspace\Worktree\Worktree;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use InvalidArgumentException;
@@ -36,11 +37,16 @@ final readonly class CheckoutLinkConfirmation
     /**
      * Issues an opaque proof that expires ten minutes after inspection
      */
-    public function issue(UserId $actorId, Project $project, Host $host, CheckoutEvidence $evidence): string
-    {
+    public function issue(
+        UserId $actorId,
+        Project $project,
+        Host $host,
+        CheckoutEvidence $evidence,
+        ?Worktree $existing = null
+    ): string {
         $expires = $this->clock->now()->getTimestamp() + self::LIFETIME;
 
-        return $expires.'.'.$this->mac($expires, $actorId, $project, $host, $evidence);
+        return $expires.'.'.$this->mac($expires, $actorId, $project, $host, $evidence, $existing);
     }
 
     /**
@@ -51,7 +57,8 @@ final readonly class CheckoutLinkConfirmation
         UserId $actorId,
         Project $project,
         Host $host,
-        CheckoutEvidence $evidence
+        CheckoutEvidence $evidence,
+        ?Worktree $existing = null
     ): void {
         if (!preg_match('/\A([0-9]{1,11})\.([a-f0-9]{64})\z/', $confirmation, $parts)) {
             throw new ProjectConflict('checkout_confirmation');
@@ -60,7 +67,7 @@ final readonly class CheckoutLinkConfirmation
         $now = $this->clock->now()->getTimestamp();
         if (
             $expires <= $now || $expires > $now + self::LIFETIME
-            || !hash_equals($this->mac($expires, $actorId, $project, $host, $evidence), $parts[2])
+            || !hash_equals($this->mac($expires, $actorId, $project, $host, $evidence, $existing), $parts[2])
         ) {
             throw new ProjectConflict('checkout_confirmation');
         }
@@ -74,12 +81,14 @@ final readonly class CheckoutLinkConfirmation
         UserId $actorId,
         Project $project,
         Host $host,
-        CheckoutEvidence $evidence
+        CheckoutEvidence $evidence,
+        ?Worktree $existing
     ): string {
         return hash_hmac('sha256', serialize([
-            'LINK_PROJECT_CHECKOUTS', $expires, $actorId->toString(), $project->workspaceId->toString(),
+            $existing === null ? 'LINK_PROJECT_CHECKOUTS' : 'RELINK_PROJECT_CHECKOUTS',
+            $expires, $actorId->toString(), $project->workspaceId->toString(),
             $project->id->toString(), $project->metadataRevision, $project->sourceRevision, $project->lifecycleRevision,
-            $project->checkoutRevision, $host->id->toString(), $host->revision, $evidence->canonical()
+            $project->checkoutRevision, $host->id->toString(), $host->revision, $evidence->canonical(), $existing
         ]), $this->key);
     }
 }

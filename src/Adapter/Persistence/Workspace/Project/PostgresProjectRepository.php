@@ -8,6 +8,7 @@ use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
+use App\Domain\Workspace\Project\ProjectLifecycle;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\ProjectSources;
@@ -28,6 +29,13 @@ use LogicException;
  */
 final readonly class PostgresProjectRepository implements ProjectRepository
 {
+    private const SOURCE_SNAPSHOT = <<<'SQL'
+COALESCE((SELECT json_agg(s ORDER BY s.source_key) FROM (
+    SELECT source_key, source_role FROM project_sources
+    WHERE workspace_id = projects.workspace_id AND project_id = projects.id
+) s), '[]'::json) AS source_snapshot
+SQL;
+
     /**
      * Constructs PostgresProjectRepository
      */
@@ -58,28 +66,9 @@ final readonly class PostgresProjectRepository implements ProjectRepository
                 'created_at'         => $project->createdAt->format('Y-m-d H:i:s.uP'),
                 'updated_at'         => $project->updatedAt->format('Y-m-d H:i:s.uP')
             ]);
-            foreach ($project->sources->all() as $index => $source) {
-                $this->connection->insert('project_sources', [
-                    'workspace_id'       => $project->workspaceId->toString(),
-                    'project_id'         => $project->id->toString(),
-                    'descriptor_version' => 1,
-                    'source_key'         => $source->key(),
-                    'source_role'        => $index === 0 ? 'primary' : 'equivalent',
-                    'active'             => 1
-                ]);
-            }
+            $this->addSources($project);
         } catch (UniqueConstraintViolationException $exception) {
-            foreach (
-                [
-                'uq_workspace_project_active_slug'   => 'slug',
-                'uq_workspace_project_active_source' => 'source'
-                ] as $constraint => $reason
-            ) {
-                if (str_contains($exception->getMessage(), 'unique constraint "'.$constraint.'"')) {
-                    throw new ProjectConflict($reason);
-                }
-            }
-            throw $exception;
+            $this->rethrowClaimConflict($exception);
         }
     }
 
@@ -89,11 +78,69 @@ final readonly class PostgresProjectRepository implements ProjectRepository
     public function getById(WorkspaceId $workspaceId, ProjectId $projectId): ?Project
     {
         $row = $this->connection->fetchAssociative(
-            'SELECT * FROM projects WHERE workspace_id = ? AND id = ?',
+            'SELECT projects.*, '.self::SOURCE_SNAPSHOT.' FROM projects WHERE workspace_id = ? AND id = ?',
             [$workspaceId->toString(), $projectId->toString()]
         );
 
-        return $row === false ? null : $this->restore($row);
+        return $row === false ? null : $this->restoreSnapshot($row);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function lock(WorkspaceId $workspaceId, ProjectId $projectId): ?Project
+    {
+        $this->requireTransaction();
+        $row = $this->connection->fetchAssociative(
+            'SELECT * FROM projects WHERE workspace_id = ? AND id = ? FOR UPDATE',
+            [$workspaceId->toString(), $projectId->toString()]
+        );
+
+        return $row === false ? null : $this->restore($row, $this->connection->fetchAllAssociative(
+            'SELECT source_key, source_role FROM project_sources WHERE workspace_id = ? AND project_id = ?',
+            [$workspaceId->toString(), $projectId->toString()]
+        ));
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function saveTransition(Project $before, Project $after): void
+    {
+        $this->requireTransaction();
+        $scope = ['workspace_id' => $before->workspaceId->toString(), 'project_id' => $before->id->toString()];
+        try {
+            $updated = $this->connection->update('projects', [
+                'lifecycle'          => $after->lifecycle->value,
+                'source_revision'    => $after->sourceRevision,
+                'lifecycle_revision' => $after->lifecycleRevision,
+                'updated_by'         => $after->updatedBy->toString(),
+                'updated_at'         => $after->updatedAt->format('Y-m-d H:i:s.uP')
+            ], [
+                'workspace_id'       => $scope['workspace_id'],
+                'id'                 => $scope['project_id'],
+                'source_revision'    => $before->sourceRevision,
+                'lifecycle_revision' => $before->lifecycleRevision,
+                'metadata_revision'  => $before->metadataRevision
+            ]);
+            if ($updated !== 1) {
+                throw new ProjectConflict('project_revision');
+            }
+            if ($before->sourceRevision !== $after->sourceRevision) {
+                $this->connection->delete('project_sources', $scope);
+                $this->addSources($after);
+            } else {
+                $this->connection->executeStatement(
+                    <<<'SQL'
+UPDATE project_sources SET active = ? WHERE workspace_id = ? AND project_id = ? AND source_role <> 'upstream'
+SQL,
+                    [$after->isActive(), $scope['workspace_id'], $scope['project_id']],
+                    [ParameterType::BOOLEAN, ParameterType::STRING, ParameterType::STRING]
+                );
+            }
+        } catch (UniqueConstraintViolationException $exception) {
+            $this->rethrowClaimConflict($exception);
+        }
     }
 
     /**
@@ -101,32 +148,12 @@ final readonly class PostgresProjectRepository implements ProjectRepository
      */
     public function slice(WorkspaceId $workspaceId, int $offset, int $limit): array
     {
-        $rows = $this->connection->createQueryBuilder()->select('*')->from('projects')
+        $rows = $this->connection->createQueryBuilder()->select('projects.*', self::SOURCE_SNAPSHOT)->from('projects')
             ->where('workspace_id = :workspace')->setParameter('workspace', $workspaceId->toString())
             ->orderBy('created_at')->addOrderBy('id')->setFirstResult($offset)->setMaxResults($limit)
             ->fetchAllAssociative();
 
-        if ($rows === []) {
-            return [];
-        }
-
-        $sourceRows = $this->connection->fetchAllAssociative(
-            <<<'SQL'
-SELECT project_id, source_key, source_role FROM project_sources
-WHERE workspace_id = ? AND project_id IN (?) ORDER BY source_key
-SQL,
-            [$workspaceId->toString(), array_column($rows, 'id')],
-            [ParameterType::STRING, ArrayParameterType::STRING]
-        );
-        $sourcesByProject = [];
-        foreach ($sourceRows as $sourceRow) {
-            $sourcesByProject[$sourceRow['project_id']][] = $sourceRow;
-        }
-
-        return array_values(array_map(
-            fn(array $row): Project => $this->restore($row, $sourcesByProject[$row['id']] ?? []),
-            $rows
-        ));
+        return array_values(array_map($this->restoreSnapshot(...), $rows));
     }
 
     /**
@@ -154,24 +181,43 @@ SQL,
     }
 
     /**
+     * @inheritDoc
+     */
+    public function countActiveSourceOwners(WorkspaceId $workspaceId, array $sources): int
+    {
+        return (int) $this->connection->fetchOne(<<<'SQL'
+SELECT COUNT(DISTINCT project_id) FROM project_sources
+WHERE workspace_id = ? AND descriptor_version = 1 AND active AND source_key IN (?)
+SQL, [
+            $workspaceId->toString(), array_map(static fn(SourceDescriptor $source): string => $source->key(), $sources)
+        ], [ParameterType::STRING, ArrayParameterType::STRING]);
+    }
+
+    /**
+     * Restores Project and source facts from the same statement snapshot
+     *
+     * @param array<string, mixed> $row
+     */
+    private function restoreSnapshot(array $row): Project
+    {
+        return $this->restore($row, json_decode($row['source_snapshot'], true, 32, JSON_THROW_ON_ERROR));
+    }
+
+    /**
      * Restores declared aggregate facts without original-response data
      *
      * @param array<string, mixed> $row
-     * @param list<array<string, mixed>>|null $sourceRows
+     * @param list<array<string, mixed>> $sourceRows
      */
-    private function restore(array $row, ?array $sourceRows = null): Project
+    private function restore(array $row, array $sourceRows): Project
     {
-        if ($row['lifecycle'] !== 'active') {
+        $lifecycle = ProjectLifecycle::tryFrom($row['lifecycle']);
+        if ($lifecycle === null) {
             throw new LogicException('Unsupported Project lifecycle.');
         }
         $primary = null;
         $equivalent = [];
-        $sourceRows ??= $this->connection->fetchAllAssociative(
-            <<<'SQL'
-SELECT source_key, source_role FROM project_sources WHERE workspace_id = ? AND project_id = ? ORDER BY source_key
-SQL,
-            [$row['workspace_id'], $row['id']]
-        );
+        $upstream = null;
         try {
             foreach ($sourceRows as $sourceRow) {
                 $source = SourceDescriptor::reconstitute(json_decode(
@@ -182,6 +228,8 @@ SQL,
                 ));
                 if ($sourceRow['source_role'] === 'primary') {
                     $primary = $source;
+                } elseif ($sourceRow['source_role'] === 'upstream') {
+                    $upstream = $source;
                 } else {
                     $equivalent[] = $source;
                 }
@@ -191,7 +239,7 @@ SQL,
                 ProjectId::fromString($row['id']),
                 WorkspaceId::fromString($row['workspace_id']),
                 new ProjectMetadata($row['display_name'], $row['canonical_slug']),
-                new ProjectSources($primary, $equivalent),
+                new ProjectSources($primary, $equivalent, $upstream),
                 UserId::fromString($row['created_by']),
                 UserId::fromString($row['updated_by']),
                 new DateTimeImmutable($row['created_at']),
@@ -199,10 +247,67 @@ SQL,
                 (int) $row['metadata_revision'],
                 (int) $row['source_revision'],
                 (int) $row['lifecycle_revision'],
-                (int) $row['checkout_revision']
+                (int) $row['checkout_revision'],
+                $lifecycle
             );
         } catch (ProjectInputRejected) {
             throw new LogicException('Invalid persisted Project facts.');
         }
+    }
+
+    /**
+     * Persists the current source set with claims only for live registrations
+     */
+    private function addSources(Project $project): void
+    {
+        foreach ($project->sources->all() as $index => $source) {
+            $this->addSource($project, $source, $index === 0 ? 'primary' : 'equivalent');
+        }
+        if ($project->sources->upstream !== null) {
+            $this->addSource($project, $project->sources->upstream, 'upstream');
+        }
+    }
+
+    /**
+     * Stores one descriptor, never claiming the upstream of a fork
+     */
+    private function addSource(Project $project, SourceDescriptor $source, string $role): void
+    {
+        $this->connection->insert('project_sources', [
+            'workspace_id'       => $project->workspaceId->toString(),
+            'project_id'         => $project->id->toString(),
+            'descriptor_version' => 1,
+            'source_key'         => $source->key(),
+            'source_role'        => $role,
+            'active'             => $role !== 'upstream' && $project->isActive() ? 1 : 0
+        ]);
+    }
+
+    /**
+     * Requires the owning transaction before locking or writing
+     */
+    private function requireTransaction(): void
+    {
+        if (!$this->connection->isTransactionActive()) {
+            throw new LogicException('Project persistence requires an enclosing transaction.');
+        }
+    }
+
+    /**
+     * Translates only the exact recognized PostgreSQL claim conflicts
+     */
+    private function rethrowClaimConflict(UniqueConstraintViolationException $exception): never
+    {
+        foreach (
+            [
+            'uq_workspace_project_active_slug'   => 'slug',
+            'uq_workspace_project_active_source' => 'source'
+            ] as $constraint => $reason
+        ) {
+            if (str_contains($exception->getMessage(), 'unique constraint "'.$constraint.'"')) {
+                throw new ProjectConflict($reason);
+            }
+        }
+        throw $exception;
     }
 }

@@ -6,6 +6,7 @@ namespace App\Application\Workspace\Project\View;
 
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
+use App\Domain\Workspace\Project\ProjectLifecycle;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
@@ -36,7 +37,9 @@ final readonly class ProjectView
         public DateTimeImmutable $updatedAt,
         public int $metadataRevision,
         public int $sourceRevision,
-        public int $lifecycleRevision
+        public int $lifecycleRevision,
+        public ProjectLifecycle $lifecycle,
+        public ?SourceDescriptor $upstreamSource
     ) {
     }
 
@@ -58,7 +61,9 @@ final readonly class ProjectView
             $project->updatedAt,
             $project->metadataRevision,
             $project->sourceRevision,
-            $project->lifecycleRevision
+            $project->lifecycleRevision,
+            $project->lifecycle,
+            $project->sources->upstream
         );
     }
 }

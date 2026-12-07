@@ -258,6 +258,7 @@ final class ProjectActionsTest extends TestCase
                 'owner'      => 'team',
                 'repository' => 'mirror'
             ]],
+            'upstream_source'    => null,
             'metadata_revision'  => 1,
             'source_revision'    => 1,
             'lifecycle_revision' => 1,

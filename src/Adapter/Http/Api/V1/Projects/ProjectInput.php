@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\Projects;
 
+use App\Adapter\Http\Attribute\JsonBody;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectSources;
+use App\Domain\Workspace\Project\SourceChangeReason;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\WorktreeId;
@@ -93,6 +95,59 @@ final readonly class ProjectInput
         }
 
         return new ProjectSources($primary === null ? null : SourceDescriptor::fromInput((array) $primary), $sources);
+    }
+
+    /**
+     * Reads the closed body already validated by the API pipeline
+     *
+     * @return array<string, mixed>
+     */
+    public static function transitionBody(ServerRequestInterface $request): array
+    {
+        /** @var array<string, mixed> $input */
+        $input = $request->getAttribute(JsonBody::class);
+
+        return $input;
+    }
+
+    /**
+     * Maps a strictly bounded positive expected revision
+     */
+    public static function revision(mixed $value): int
+    {
+        if (!is_int($value) || $value < 1 || $value > 2147483647) {
+            throw new ProjectInputRejected();
+        }
+
+        return $value;
+    }
+
+    /**
+     * Maps the supported change reasons without retaining arbitrary text
+     */
+    public static function sourceChangeReason(mixed $value): SourceChangeReason
+    {
+        return (is_string($value) ? SourceChangeReason::tryFrom($value) : null) ?? throw new ProjectInputRejected();
+    }
+
+    /**
+     * Maps replacement source evidence, keeping upstream separate from equivalence
+     *
+     * @param array<string, mixed> $input
+     */
+    public static function sourceChange(array $input): ProjectSources
+    {
+        $sources = self::sources($input);
+        $upstream = $input['upstream_source'] ?? null;
+        if (!array_key_exists('primary_source', $input) || ($upstream !== null && !$upstream instanceof stdClass)) {
+            throw new ProjectInputRejected();
+        }
+
+        return new ProjectSources(
+            $sources->primary,
+            $sources->equivalent,
+            $upstream === null ? null : SourceDescriptor::fromInput((array) $upstream)
+        );
     }
 
     /**

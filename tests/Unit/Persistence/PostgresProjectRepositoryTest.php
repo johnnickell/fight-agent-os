@@ -13,11 +13,9 @@ use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\PgSQL\Exception as PgSqlException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
@@ -41,13 +39,12 @@ final class PostgresProjectRepositoryTest extends TestCase
         $row = $this->row($workspace, $project);
         $connection = $this->createMock(Connection::class);
         $scope = [$workspace->toString(), $project->toString()];
+        $row['source_snapshot'] = json_encode([
+            ['source_role' => 'equivalent', 'source_key' => $this->source('mirror')->key()],
+            ['source_role' => 'primary', 'source_key' => $this->source('primary')->key()]
+        ], JSON_THROW_ON_ERROR);
         $connection->expects(self::once())->method('fetchAssociative')->with(self::anything(), $scope)
             ->willReturn($row);
-        $connection->expects(self::once())->method('fetchAllAssociative')->with(self::anything(), $scope)
-            ->willReturn([
-                ['source_role' => 'equivalent', 'source_key' => $this->source('mirror')->key()],
-                ['source_role' => 'primary', 'source_key' => $this->source('primary')->key()]
-            ]);
 
         $restored = (new PostgresProjectRepository($connection))->getById($workspace, $project);
 
@@ -77,7 +74,11 @@ final class PostgresProjectRepositoryTest extends TestCase
         $second = ProjectId::generate();
         $result = $this->createStub(Result::class);
         $result->method('fetchAllAssociative')->willReturn([
-            $this->row($workspace, $first), $this->row($workspace, $second)
+            $this->row($workspace, $first),
+            [...$this->row($workspace, $second), 'source_snapshot' => json_encode([
+                ['source_role' => 'primary', 'source_key' => $this->source('b')->key()],
+                ['source_role' => 'equivalent', 'source_key' => $this->source('c')->key()]
+            ], JSON_THROW_ON_ERROR)]
         ]);
         $connection = $this->createMock(Connection::class);
         $connection->method('createQueryBuilder')->willReturn(new QueryBuilder($connection));
@@ -86,22 +87,6 @@ final class PostgresProjectRepositoryTest extends TestCase
             static fn (string $sql): bool => str_contains($sql, 'WHERE workspace_id = :workspace ')
                 && preg_match('/ORDER BY created_at(?: ASC)?, id(?: ASC)? LIMIT 2 OFFSET 3\z/', $sql) === 1
         ), ['workspace' => $workspace->toString()])->willReturn($result);
-        $connection->expects(self::once())->method('fetchAllAssociative')->with(
-            self::anything(),
-            [$workspace->toString(), [$first->toString(), $second->toString()]],
-            [ParameterType::STRING, ArrayParameterType::STRING]
-        )->willReturn([
-            [
-                'project_id'  => $second->toString(),
-                'source_role' => 'primary',
-                'source_key'  => $this->source('b')->key()
-            ],
-            [
-                'project_id'  => $second->toString(),
-                'source_role' => 'equivalent',
-                'source_key'  => $this->source('c')->key()
-            ]
-        ]);
 
         $page = new PostgresProjectRepository($connection)->slice($workspace, 3, 2);
         self::assertSame([$first->toString(), $second->toString()], array_map(
@@ -183,7 +168,7 @@ final class PostgresProjectRepositoryTest extends TestCase
         $project = ProjectId::generate();
         $connection = $this->createMock(Connection::class);
         $connection->method('fetchAssociative')->willReturn([
-            ...$this->row($workspace, $project), 'lifecycle' => 'archived'
+            ...$this->row($workspace, $project), 'lifecycle' => 'unknown'
         ]);
         $connection->expects(self::never())->method('fetchAllAssociative');
 
@@ -200,9 +185,11 @@ final class PostgresProjectRepositoryTest extends TestCase
         $workspace = WorkspaceId::generate();
         $project = ProjectId::generate();
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchAssociative')->willReturn($this->row($workspace, $project));
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['source_role' => 'primary', 'source_key' => '{"type":"unknown","locator":"private-value"}']
+        $connection->method('fetchAssociative')->willReturn([
+            ...$this->row($workspace, $project),
+            'source_snapshot' => json_encode([
+                ['source_role' => 'primary', 'source_key' => '{"type":"unknown","locator":"private-value"}']
+            ], JSON_THROW_ON_ERROR)
         ]);
 
         $this->expectException(LogicException::class);
@@ -327,6 +314,7 @@ final class PostgresProjectRepositoryTest extends TestCase
             'workspace_id'       => $workspace->toString(),
             'display_name'       => 'Project Alpha',
             'canonical_slug'     => 'project-alpha',
+            'source_snapshot'    => '[]',
             'lifecycle'          => 'active',
             'created_by'         => UserId::generate()->toString(),
             'updated_by'         => UserId::generate()->toString(),

@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace App\Application\Workspace\Checkout;
 
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
+use App\Domain\Workspace\Checkout\Command\RelinkCheckout;
+use App\Domain\Workspace\Checkout\Query\ExplainCheckoutMatch;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Host\HostRepository;
@@ -18,6 +21,7 @@ use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\Worktree;
+use App\Domain\Workspace\Worktree\WorktreeRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 
@@ -35,7 +39,9 @@ final readonly class InspectCheckoutLink
         private ProjectRepository $projectRepository,
         private HostRepository $hostRepository,
         private CheckoutObserver $checkoutObserver,
-        private ?CheckoutLinkConfirmation $confirmation = null
+        private ?CheckoutLinkConfirmation $confirmation = null,
+        private ?CheckoutRepository $checkoutRepository = null,
+        private ?WorktreeRepository $worktreeRepository = null
     ) {
     }
 
@@ -59,13 +65,13 @@ final readonly class InspectCheckoutLink
         );
         $token = null;
         if (
-            $reason === CheckoutSourceMatch::SELECTED_PROJECT->value
+            self::matchesSelected($reason)
             && $evidence?->continuity !== null && $host !== null && $actorId !== null
         ) {
             $token = $this->confirmation?->issue($actorId, $project, $host, $evidence);
         }
 
-        if ($reason === CheckoutSourceMatch::SELECTED_PROJECT->value && $actorId !== null && $token === null) {
+        if (self::matchesSelected($reason) && $actorId !== null && $token === null) {
             $reason = 'identity_unverified';
         }
 
@@ -96,7 +102,7 @@ final readonly class InspectCheckoutLink
             $proposal->relativePath
         );
         if (
-            $reason !== CheckoutSourceMatch::SELECTED_PROJECT->value || $host === null
+            !self::matchesSelected($reason) || $host === null
             || $evidence?->continuity === null || $this->confirmation === null
         ) {
             throw new ProjectConflict('checkout_confirmation');
@@ -104,6 +110,189 @@ final readonly class InspectCheckoutLink
         $this->confirmation->require($proposal->confirmation, $proposal->actorId, $project, $host, $evidence);
 
         return [$project, $host, $evidence];
+    }
+
+    /**
+     * Returns a read-only decision without changing durable identity or operational authority
+     */
+    public function explain(ExplainCheckoutMatch $query): CheckoutMatchView
+    {
+        [$reason, $project, $host, $evidence] = $this->inspect(
+            $query->workspaceId,
+            $query->projectId,
+            $query->hostId,
+            $query->rootLocator,
+            $query->relativePath
+        );
+        if ($host === null || $evidence?->continuity === null) {
+            return new CheckoutMatchView(
+                'refused',
+                self::matchesSelected($reason) ? 'identity_unverified' : $reason,
+                'inspect_approved_location',
+                $project->checkoutRevision
+            );
+        }
+        $revision = $project->checkoutRevision;
+        if ($evidence->hasMarker) {
+            return new CheckoutMatchView('refused', $reason, 'inspect_marker_conflict', $revision);
+        }
+        $worktrees = $this->worktreeRepository?->forProject($project->id) ?? [];
+        $target = null;
+        foreach ($worktrees as $worktree) {
+            if ($worktree->matches($evidence) && self::matchesSelected($reason)) {
+                if ($query->worktreeId === null || $worktree->id->equals($query->worktreeId)) {
+                    return new CheckoutMatchView(
+                        'automatic',
+                        'existing_link_matches',
+                        'use_existing_link',
+                        $revision,
+                        $worktree->checkout->id,
+                        $worktree->id
+                    );
+                }
+
+                return new CheckoutMatchView('refused', 'worktree_already_linked', 'inspect_existing_link', $revision);
+            }
+            if ($query->worktreeId !== null && $worktree->id->equals($query->worktreeId)) {
+                $target = $worktree;
+            }
+        }
+        if ($query->worktreeId !== null && $target === null) {
+            throw new ResourceNotFound();
+        }
+        $claimed = $this->checkoutRepository?->at($host->id, $evidence->continuity->commonPath);
+        if ($claimed !== null && !$claimed->projectId->equals($project->id)) {
+            return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
+        }
+        if (!self::matchesSelected($reason)) {
+            $missing = $evidence->sources === [];
+            if ($target !== null || $claimed !== null) {
+                $reason = $missing ? 'linked_source_missing' : 'linked_source_changed_or_conflicting';
+            } elseif ($missing) {
+                $reason = 'source_missing';
+            } elseif (
+                $reason === CheckoutSourceMatch::OTHER_PROJECT->value
+                && $this->projectRepository->countActiveSourceOwners($project->workspaceId, $evidence->sources) > 1
+            ) {
+                $reason = 'multiple_active_source_matches';
+            }
+
+            return new CheckoutMatchView('confirmation_required', $reason, 'review_source_and_selection', $revision);
+        }
+        if ($target !== null) {
+            try {
+                $this->qualifyRelink($target, $evidence, $host);
+            } catch (ProjectConflict) {
+                return new CheckoutMatchView('refused', 'relink_identity_unverified', 'inspect_locations', $revision);
+            }
+
+            $reason = 'mount_reconfirmation_required';
+            if ($target->approvalIdentity === $evidence->approvalIdentity) {
+                $reason = 'moved_link';
+            }
+
+            return new CheckoutMatchView(
+                'confirmation_required',
+                $reason,
+                'confirm_relink',
+                $revision,
+                $target->checkout->id,
+                $target->id,
+                $target->rootLocator,
+                $target->relativePath,
+                $evidence->rootLocator,
+                $evidence->worktree,
+                $this->confirmation?->issue($query->actorId, $project, $host, $evidence, $target)
+            );
+        }
+        if ($claimed !== null && $claimed->commonIdentity === $evidence->continuity->commonIdentity) {
+            foreach ($worktrees as $worktree) {
+                if (
+                    $worktree->checkout->id->equals($claimed->id) && (
+                    $worktree->worktreeIdentity === $evidence->continuity->worktreeIdentity
+                    || $worktree->worktreePath === $evidence->continuity->worktreePath
+                    )
+                ) {
+                    return new CheckoutMatchView(
+                        'confirmation_required',
+                        'existing_worktree_needs_reconciliation',
+                        'select_worktree_to_reconcile',
+                        $revision,
+                        $claimed->id,
+                        $worktree->id
+                    );
+                }
+            }
+
+            return new CheckoutMatchView(
+                'automatic',
+                'shared_common_directory',
+                'confirm_new_worktree',
+                $revision,
+                $claimed->id
+            );
+        }
+        if ($claimed !== null) {
+            return new CheckoutMatchView(
+                'confirmation_required',
+                'retained_location_needs_reconciliation',
+                'select_worktree_to_reconcile',
+                $revision,
+                $claimed->id
+            );
+        }
+        foreach ($worktrees as $worktree) {
+            if ($worktree->checkout->commonIdentity === $evidence->continuity->commonIdentity) {
+                return new CheckoutMatchView(
+                    'confirmation_required',
+                    'existing_checkout_observed_at_new_location',
+                    'select_worktree_to_reconcile',
+                    $revision,
+                    $worktree->checkout->id
+                );
+            }
+        }
+
+        $reason = $worktrees === [] ? 'unique_approved_source' : 'separate_checkout_candidate';
+        if ($evidence->sources === []) {
+            $reason = 'source_missing_explicit_selection';
+        }
+
+        return new CheckoutMatchView(
+            'confirmation_required',
+            $reason,
+            'preview_new_link',
+            $revision,
+            candidateRoot: $evidence->rootLocator,
+            candidatePath: $evidence->worktree
+        );
+    }
+
+    /**
+     * Requires fresh exact consent and revalidates old and candidate observations before a database-only write
+     *
+     * @return array{Project, Worktree}
+     */
+    public function confirmRelink(RelinkCheckout $command): array
+    {
+        [$reason, $project, $host, $evidence] = $this->inspect(
+            $command->workspaceId,
+            $command->projectId,
+            $command->hostId,
+            $command->rootLocator,
+            $command->relativePath
+        );
+        if (
+            !self::matchesSelected($reason) || $host === null || $evidence === null
+            || $this->confirmation === null || $project->checkoutRevision !== $command->expectedRevision
+        ) {
+            throw new ProjectConflict('checkout_confirmation');
+        }
+        $existing = $this->worktreeRepository?->get($project->id, $command->worktreeId) ?? throw new ResourceNotFound();
+        $replacement = $this->qualifyRelink($existing, $evidence, $host);
+        $this->confirmation->require($command->confirmation, $command->actorId, $project, $host, $evidence, $existing);
+
+        return [$project, $replacement];
     }
 
     /**
@@ -119,11 +308,43 @@ final readonly class InspectCheckoutLink
             $worktree->relativePath
         );
 
-        if ($reason !== CheckoutSourceMatch::SELECTED_PROJECT->value || !$worktree->matches($evidence)) {
+        if (!self::matchesSelected($reason) || !$worktree->matches($evidence)) {
             return null;
         }
 
         return $evidence;
+    }
+
+    /**
+     * Checks whether the explicit Project selection permits an exact physical proposal
+     */
+    private static function matchesSelected(string $reason): bool
+    {
+        return $reason === CheckoutSourceMatch::SELECTED_PROJECT->value
+            || $reason === CheckoutSourceMatch::SOURCE_FREE_SELECTION->value;
+    }
+
+    /**
+     * Checks both locations and refuses a move if the prior location still gives evidence
+     */
+    private function qualifyRelink(Worktree $existing, CheckoutEvidence $candidate, Host $host): Worktree
+    {
+        if (!$existing->checkout->hostId->equals($host->id)) {
+            throw new ProjectConflict('checkout_relink_refused');
+        }
+        $oldLocationUnavailable = false;
+        if ($candidate->rootLocator !== $existing->rootLocator || $candidate->worktree !== $existing->relativePath) {
+            [$reason] = $this->inspect(
+                $existing->checkout->workspaceId,
+                $existing->checkout->projectId,
+                $host->id,
+                $existing->rootLocator,
+                $existing->relativePath
+            );
+            $oldLocationUnavailable = $reason === 'observation_unavailable';
+        }
+
+        return $existing->reconfirm($candidate, $oldLocationUnavailable);
     }
 
     /**
@@ -141,6 +362,9 @@ final readonly class InspectCheckoutLink
         $project = $this->projectRepository->getById($workspaceId, $projectId);
         if ($project === null) {
             throw new ResourceNotFound();
+        }
+        if (!$project->isActive()) {
+            return ['project_archived', $project, null, null];
         }
         $host = $this->hostRepository->findInitial();
         if ($host === null || !$host->id->equals($hostId) || !$host->workspaceId->equals($workspaceId)) {
@@ -175,11 +399,19 @@ final readonly class InspectCheckoutLink
      */
     private function matchSources(Project $project, CheckoutEvidence $evidence): CheckoutSourceMatch
     {
+        if ($evidence->sources === [] && $project->sources->primary === null) {
+            return CheckoutSourceMatch::SOURCE_FREE_SELECTION;
+        }
         $sourceMatch = CheckoutSourceMatch::NO_MATCH;
         $selectedSources = array_map(
             static fn(SourceDescriptor $source): string => $source->key(),
             $project->sources->all()
         );
+        foreach ($evidence->sources as $source) {
+            if ($project->sources->upstream?->key() === $source->key()) {
+                return CheckoutSourceMatch::FORK_UPSTREAM;
+            }
+        }
         foreach ($evidence->sources as $source) {
             if (in_array($source->key(), $selectedSources, true)) {
                 $sourceMatch = CheckoutSourceMatch::SELECTED_PROJECT;

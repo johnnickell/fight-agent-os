@@ -28,4 +28,9 @@ interface CheckoutRepository
      * Advances the physical revision only for the exact current active Project
      */
     public function advanceProjectRevision(Project $project): void;
+
+    /**
+     * Updates one confirmed common-directory locator without releasing the Checkout identity
+     */
+    public function relink(Checkout $checkout): void;
 }

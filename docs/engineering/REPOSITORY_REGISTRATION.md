@@ -181,6 +181,54 @@ is future TASK-00080 work.
 Apply `Version20261206020424` before running this code. If pre-existing duplicate observations prevent migration,
 stop and preserve both records and their history; the migration does not choose a winner or delete anything.
 
+## Reconcile a checkout or change a registration
+
+These versioned operations are relative to `/api/v1/workspaces/{workspace_id}/projects/{project_id}`.
+They require current initial Workspace administrator scope as well as the named operation permission.
+Apply the managed permission policy for the new operations; earlier permissions do not imply them.
+
+| Operation | Permission | Result |
+|---|---|---|
+| `POST /checkout-match` | `EXPLAIN_CHECKOUT_MATCH` | Read-only outcome and next action for an approved Host/root/path; optionally select a retained `worktree_id` to preview a relink |
+| `POST /checkout-relinks` | `RELINK_PROJECT_CHECKOUTS` | Reconfirms a retained link using the same location fields, its `worktree_id`, `expected_revision`, opaque `confirmation` and explicit `confirm: true` |
+| `PUT /source` | `CHANGE_PROJECT_SOURCE` | Replaces source descriptors with `expected_revision` (source), `expected_lifecycle_revision`, explicit `primary_source` (null to clear) and `reason` |
+| `POST /archives` | `ARCHIVE_PROJECTS` | Archives the registration at `expected_revision` (lifecycle), retaining its physical links, designation and history |
+| `POST /restores` | `RESTORE_PROJECTS` | Restores the exact claims at `expected_revision` (lifecycle) and `expected_source_revision`, or fails without reactivation |
+
+The matcher first checks the approved read-only root and current Git evidence. It never uses a directory,
+Project name, slug or branch label for authority:
+
+| Evidence | Result |
+|---|---|
+| Existing link and matching live evidence | Resolve existing IDs; no write |
+| Same qualified common directory, different unclaimed working tree | Resolve its Checkout; linking the new Worktree still requires confirmation |
+| Unique selected source, including an approved equivalent | Propose a new link; another clone needs new physical IDs |
+| Selected source-free Project and no remote evidence | Require explicit link confirmation; no source match was inferred |
+| Missing, changed, competing or upstream evidence | Hold the link or require explicit source review; never transfer it |
+| Retained Worktree and qualified move/remount | Show old and proposed approved relative paths; require an expiring confirmation for that exact change |
+| Existing marker, unqualified root, or another Project's physical claim | Refuse without exposing marker bytes, raw Git errors, private paths or another Project's identity |
+
+Relink updates only PostgreSQL. It preserves Checkout/Worktree IDs and the saved designation, appends locator
+history, and does not repair Git paths. Siblings still need fresh observations; an unverified sibling stays
+unavailable. A new activation never automatically restores use. An unchanged locator on a new activation can
+only be manually reconfirmed when the Worktree and Git admin observation also match. A move also needs the
+same qualified common directory and no qualified observation at the former location. These checks detect
+observed changes; they are not durable object identity or proof against filesystem ID reuse. Never reuse a
+Checkout ID for a known replacement clone. Unmarked copies with no continuity evidence are not treated as moves.
+
+`equivalent_sources` are additional active claims. `upstream_source` records the source from which this Project
+is a fork; it never grants equivalence or consumes the upstream's claim. Source changes retain before/after
+facts, actor and a bounded reason (`locator_changed`, `equivalence_changed`, `upstream_changed`, `correction`).
+The API acknowledges mutations without returning protected detail. Use a fresh authorized detail or checkout
+read after an uncertain response rather than repeating a command blindly.
+
+Archived Projects remain inspectable. Link, relink and designation cannot create new authority while archived;
+existing physical claims remain held. Restore competes for the original active slug and source claims in one
+transaction. The Project row lock and `Project::isActive()` are the contract for future Planning and Execution
+reference creation, including TICKET-00025, TICKET-00026, TICKET-00028 and TICKET-00029. Reference owners must
+lock that same Project row, check active state and commit the new association on the same transaction. They must
+also register their nonterminal reference checks with `ProjectArchiveReferences`. No such owner is installed yet.
+
 ## Source facts, claims and recovery
 
 Missing/null primary and empty equivalents are valid. Equivalents require a primary; at most seven equivalents

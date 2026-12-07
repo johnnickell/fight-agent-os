@@ -65,6 +65,29 @@ final readonly class PostgresCheckoutLinkAudit implements CheckoutLinkAudit
     }
 
     /**
+     * @inheritDoc
+     */
+    public function relinked(Worktree $worktree, UserId $actorId, DateTimeImmutable $at): void
+    {
+        $this->record(
+            $worktree,
+            $actorId,
+            $at,
+            'checkout_relinked',
+            $worktree->checkout->commonPath,
+            $worktree->checkout->commonIdentity
+        );
+        $this->record(
+            $worktree,
+            $actorId,
+            $at,
+            'worktree_relinked',
+            $worktree->worktreePath,
+            $worktree->worktreeIdentity
+        );
+    }
+
+    /**
      * Appends one change with its private locator and continuity fingerprint
      */
     private function record(

@@ -28,7 +28,8 @@ use OpenApi\Attributes as OA;
                 new OA\Property(property: 'reason', type: 'string', enum: [
                     'host_unavailable', 'invalid_location', 'unsupported_evidence', 'observation_unavailable',
                     'existing_marker_requires_reconciliation', 'selected_project_source_match', 'identity_unverified',
-                    'no_approved_source_match', 'other_project_source_requires_resolution'
+                    'no_approved_source_match', 'other_project_source_requires_resolution',
+                    'project_archived', 'fork_upstream_requires_resolution', 'source_free_explicit_selection'
                 ]),
                 new OA\Property(property: 'root', type: 'string', nullable: true),
                 new OA\Property(property: 'worktree', type: 'string', nullable: true),

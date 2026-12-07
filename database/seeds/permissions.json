@@ -32,5 +32,10 @@
     {"id": "01a23e79-6d28-4ba1-b147-4fbc49762ce3", "name": "PREVIEW_PROJECT_CHECKOUTS", "tier": "SUPER_ADMIN_ONLY"},
     {"id": "29655b64-f0d8-47da-b8f1-b4eefcf3e034", "name": "READ_PROJECT_CHECKOUTS", "tier": "SUPER_ADMIN_ONLY"},
     {"id": "0b97a36b-9691-4a67-8a24-267085c046c3", "name": "LINK_PROJECT_CHECKOUTS", "tier": "SUPER_ADMIN_ONLY"},
-    {"id": "ab97bed2-56bc-4281-b7f0-0b8dc0d7c470", "name": "DESIGNATE_PROJECT_WORKTREES", "tier": "SUPER_ADMIN_ONLY"}
+    {"id": "ab97bed2-56bc-4281-b7f0-0b8dc0d7c470", "name": "DESIGNATE_PROJECT_WORKTREES", "tier": "SUPER_ADMIN_ONLY"},
+    {"id": "01a2517a-fa56-454a-8fb0-9e07db615ba6", "name": "ARCHIVE_PROJECTS", "tier": "ADMIN_SAFE"},
+    {"id": "01a2517a-fa56-42bf-853c-b0f79b110277", "name": "RESTORE_PROJECTS", "tier": "ADMIN_SAFE"},
+    {"id": "01a2517a-fa56-4846-a7d5-3318a1ca2c96", "name": "CHANGE_PROJECT_SOURCE", "tier": "ADMIN_SAFE"},
+    {"id": "01a2517a-fa56-497c-b435-eaf03d60a143", "name": "EXPLAIN_CHECKOUT_MATCH", "tier": "SUPER_ADMIN_ONLY"},
+    {"id": "01a2517a-fa56-41ad-bf41-8602bc50f3d3", "name": "RELINK_PROJECT_CHECKOUTS", "tier": "SUPER_ADMIN_ONLY"}
 ]

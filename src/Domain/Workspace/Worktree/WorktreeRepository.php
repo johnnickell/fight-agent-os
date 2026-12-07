@@ -36,4 +36,9 @@ interface WorktreeRepository
      * Updates the designated Worktree, replacing any prior choice in the same transaction
      */
     public function designate(Worktree $worktree): void;
+
+    /**
+     * Updates one confirmed locator without changing designation or identity
+     */
+    public function relink(Worktree $worktree): void;
 }

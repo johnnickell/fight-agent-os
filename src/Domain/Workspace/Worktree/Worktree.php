@@ -6,6 +6,7 @@ namespace App\Domain\Workspace\Worktree;
 
 use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Project\ProjectConflict;
 
 /**
  * Class Worktree
@@ -29,6 +30,43 @@ final readonly class Worktree
         public string $approvalIdentity,
         public bool $designated = false
     ) {
+    }
+
+    /**
+     * Updates an observed move or the same location in a newly verified activation
+     */
+    public function reconfirm(CheckoutEvidence $evidence, bool $oldLocationUnavailable): self
+    {
+        $current = $evidence->continuity;
+        if ($current === null || $evidence->hasMarker || $this->matches($evidence)) {
+            throw new ProjectConflict('checkout_relink_refused');
+        }
+        $sameActivation = $this->approvalIdentity === $evidence->approvalIdentity;
+        $sameLocations = $this->checkout->commonPath === $current->commonPath
+            && $this->worktreePath === $current->worktreePath;
+        $sameCheckout = $this->checkout->commonIdentity === $current->commonIdentity;
+        $sameWorktree = $this->worktreeIdentity === $current->worktreeIdentity
+            || ($this->checkout->commonPath === $this->worktreePath.'/.git'
+                && $current->commonPath === $current->worktreePath.'/.git'
+                && $evidence->canonicalCommonDirectory === $evidence->adminDirectory);
+        $qualifiedMove = $sameActivation && !$sameLocations && $sameCheckout && $sameWorktree
+            && $oldLocationUnavailable;
+        $qualifiedRemount = !$sameActivation && $sameLocations
+            && $this->worktreeIdentity === $current->worktreeIdentity;
+        if (!$qualifiedMove && !$qualifiedRemount) {
+            throw new ProjectConflict('checkout_relink_refused');
+        }
+
+        return new self(
+            $this->id,
+            $this->checkout->reconfirm($current),
+            $evidence->rootLocator,
+            $evidence->worktree,
+            $current->worktreePath,
+            $current->worktreeIdentity,
+            $evidence->approvalIdentity,
+            $this->designated
+        );
     }
 
     /**

@@ -21,7 +21,10 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
     public string $rootLocator = 'root:sample';
     public string $siblingPath = 'sibling';
     public string $primaryPath = 'checkout';
-    public string $sourceLocator = 'https://example.test/sample.git';
+    public ?string $sourceLocator = 'https://example.test/sample.git';
+    public ?string $secondSource = null;
+    public bool $hasMarker = false;
+    public string $activation = 'initial';
 
     /**
      * Constructs QualifiedCheckoutObservation
@@ -50,23 +53,29 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
         $commonObject = $checkout === 'clone' ? 'clone' : 'checkout';
         $object = $primary ? ($this->replacePrimary ? 'replacement' : $relativePath) : 'sibling';
 
+        $remotes = [];
+        foreach (['origin' => $this->sourceLocator, 'upstream' => $this->secondSource] as $name => $locator) {
+            if ($locator !== null) {
+                $remotes[] = ['name' => $name, 'kind' => 'url', 'locator' => $locator];
+            }
+        }
         $evidence = new CheckoutEvidence(
             $rootLocator,
             $mount,
             $mount.'/'.$relativePath,
             $common,
             $primary ? $common : $common.'/worktrees/sibling',
-            'private-mount-observation',
+            'private-mount-observation-'.$this->activation,
             'private-object-'.$object,
-            false,
+            $this->hasMarker,
             $checkout === 'clone' ? [] : [$mount.'/'.($primary ? $this->siblingPath : $this->primaryPath)],
             [],
-            [['name' => 'origin', 'kind' => 'url', 'locator' => $this->sourceLocator]],
+            $remotes,
             $primary ? 'branch' : 'detached',
             new CheckoutContinuity(
                 '/private-host/'.$checkout.'/.git',
                 '/private-host/'.$relativePath,
-                hash('sha256', $rootLocator.':'.$commonObject),
+                hash('sha256', $rootLocator.':'.$this->activation.':'.$commonObject),
                 hash('sha256', $object)
             ),
             $primary ? 'main' : null

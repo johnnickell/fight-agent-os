@@ -24,4 +24,9 @@ interface CheckoutLinkAudit
      * Records the explicit Dashboard selection
      */
     public function designated(Worktree $worktree, UserId $actorId, DateTimeImmutable $at): void;
+
+    /**
+     * Records the newly confirmed locators without replacing the old history
+     */
+    public function relinked(Worktree $worktree, UserId $actorId, DateTimeImmutable $at): void;
 }

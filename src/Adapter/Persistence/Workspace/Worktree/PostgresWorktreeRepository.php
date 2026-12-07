@@ -11,6 +11,7 @@ use App\Domain\Workspace\Worktree\Worktree;
 use App\Domain\Workspace\Worktree\WorktreeId;
 use App\Domain\Workspace\Worktree\WorktreeRepository;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 /**
  * Class PostgresWorktreeRepository
@@ -104,6 +105,32 @@ SQL, [
         );
         if ($selected !== 1) {
             throw new ProjectConflict('worktree_unavailable');
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function relink(Worktree $worktree): void
+    {
+        try {
+            $updated = $this->connection->executeStatement(<<<'SQL'
+UPDATE worktrees SET root_locator = ?, relative_path = ?, worktree_path = ?, worktree_path_key = ?,
+    worktree_identity = ?, approval_identity = ?
+WHERE id = ? AND checkout_id = ? AND NOT EXISTS (
+    SELECT 1 FROM worktrees WHERE checkout_id = ? AND id <> ? AND worktree_identity = ?
+)
+SQL, [
+                $worktree->rootLocator, $worktree->relativePath, $worktree->worktreePath,
+                hash('sha256', $worktree->worktreePath), $worktree->worktreeIdentity, $worktree->approvalIdentity,
+                $worktree->id->toString(), $worktree->checkout->id->toString(),
+                $worktree->checkout->id->toString(), $worktree->id->toString(), $worktree->worktreeIdentity
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw new ProjectConflict('worktree_claim');
+        }
+        if ($updated !== 1) {
+            throw new ProjectConflict('worktree_claim');
         }
     }
 

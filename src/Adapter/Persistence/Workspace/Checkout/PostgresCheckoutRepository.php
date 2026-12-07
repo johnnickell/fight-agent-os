@@ -89,6 +89,25 @@ SQL, [
     /**
      * @inheritDoc
      */
+    public function relink(Checkout $checkout): void
+    {
+        try {
+            $updated = $this->connection->update('checkouts', [
+                'common_path'     => $checkout->commonPath,
+                'common_path_key' => hash('sha256', $checkout->commonPath),
+                'common_identity' => $checkout->commonIdentity
+            ], ['id' => $checkout->id->toString(), 'project_id' => $checkout->projectId->toString()]);
+        } catch (UniqueConstraintViolationException) {
+            throw new ProjectConflict('checkout_claim');
+        }
+        if ($updated !== 1) {
+            throw new ProjectConflict('checkout_claim');
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function advanceProjectRevision(Project $project): void
     {
         $updated = $this->connection->executeStatement(<<<'SQL'
