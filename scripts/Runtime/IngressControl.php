@@ -143,7 +143,9 @@ final class IngressControl
                 [
                     'proxy_http_version 1.1;',
                     'proxy_set_header Upgrade $http_upgrade;',
-                    'proxy_set_header Connection "upgrade";'
+                    'proxy_set_header Connection "upgrade";',
+                    'proxy_set_header Sec-WebSocket-Key $http_sec_websocket_key;',
+                    'proxy_set_header Sec-WebSocket-Version $http_sec_websocket_version;'
                 ]
             );
             $blocks[] = strtr($template, [
