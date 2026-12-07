@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Workspace\Worktree;
 
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Project\ProjectId;
 
 /**
@@ -41,4 +42,9 @@ interface WorktreeRepository
      * Updates one confirmed locator without changing designation or identity
      */
     public function relink(Worktree $worktree): void;
+
+    /**
+     * Releases live location claims without removing the superseded Checkout's Worktrees or designation
+     */
+    public function releaseLocations(CheckoutId $checkoutId): void;
 }

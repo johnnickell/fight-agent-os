@@ -33,12 +33,29 @@ final readonly class Worktree
     }
 
     /**
+     * Checks for independent objects at the retained primary location during the same verified activation
+     */
+    public function canBeReplacedBy(CheckoutEvidence $evidence): bool
+    {
+        $current = $evidence->continuity;
+
+        return !$this->checkout->superseded && $current !== null && !$evidence->hasMarker
+            && $this->rootLocator === $evidence->rootLocator && $this->relativePath === $evidence->worktree
+            && $this->approvalIdentity === $evidence->approvalIdentity
+            && $this->worktreePath === $current->worktreePath && $this->checkout->commonPath === $current->commonPath
+            && $this->checkout->commonPath === $this->worktreePath.'/.git'
+            && $evidence->canonicalCommonDirectory === $evidence->adminDirectory
+            && $this->checkout->commonIdentity !== $current->commonIdentity
+            && $this->worktreeIdentity !== $current->worktreeIdentity;
+    }
+
+    /**
      * Updates an observed move or the same location in a newly verified activation
      */
     public function reconfirm(CheckoutEvidence $evidence, bool $oldLocationUnavailable): self
     {
         $current = $evidence->continuity;
-        if ($current === null || $evidence->hasMarker || $this->matches($evidence)) {
+        if ($this->checkout->superseded || $current === null || $evidence->hasMarker || $this->matches($evidence)) {
             throw new ProjectConflict('checkout_relink_refused');
         }
         $sameActivation = $this->approvalIdentity === $evidence->approvalIdentity;
@@ -74,7 +91,7 @@ final readonly class Worktree
      */
     public function matches(?CheckoutEvidence $evidence): bool
     {
-        return $evidence?->continuity !== null && !$evidence->hasMarker
+        return !$this->checkout->superseded && $evidence?->continuity !== null && !$evidence->hasMarker
             && $evidence->rootLocator === $this->rootLocator && $evidence->worktree === $this->relativePath
             && $evidence->approvalIdentity === $this->approvalIdentity
             && $evidence->continuity->commonPath === $this->checkout->commonPath

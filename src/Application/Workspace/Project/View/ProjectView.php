@@ -39,14 +39,15 @@ final readonly class ProjectView
         public int $sourceRevision,
         public int $lifecycleRevision,
         public ProjectLifecycle $lifecycle,
-        public ?SourceDescriptor $upstreamSource
+        public ?SourceDescriptor $upstreamSource,
+        public ?ProjectConflicts $restoreConflicts
     ) {
     }
 
     /**
      * Projects validated current Project facts without a transport representation
      */
-    public static function fromProject(Project $project): self
+    public static function fromProject(Project $project, ?ProjectConflicts $restoreConflicts = null): self
     {
         return new self(
             $project->id,
@@ -63,7 +64,8 @@ final readonly class ProjectView
             $project->sourceRevision,
             $project->lifecycleRevision,
             $project->lifecycle,
-            $project->sources->upstream
+            $project->sources->upstream,
+            $restoreConflicts
         );
     }
 }

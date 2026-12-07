@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Workspace\Project\QueryHandler;
 
+use App\Application\Workspace\Project\View\ProjectConflicts;
 use App\Application\Workspace\Project\View\ProjectView;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\Query\GetProjectById;
@@ -46,6 +47,14 @@ final readonly class GetProjectByIdHandler implements QueryHandler
             throw new ResourceNotFound();
         }
 
-        return ProjectView::fromProject($project);
+        if ($project->isActive()) {
+            return ProjectView::fromProject($project);
+        }
+        $conflicts = new ProjectConflicts(
+            $this->projectRepository->hasActiveSlug($project->workspaceId, $project->metadata->slug),
+            $this->projectRepository->countActiveSourceOwners($project->workspaceId, $project->sources->all()) > 0
+        );
+
+        return ProjectView::fromProject($project, $conflicts);
     }
 }

@@ -27,7 +27,8 @@ final readonly class Checkout
         public ProjectId $projectId,
         public HostId $hostId,
         public string $commonPath,
-        public string $commonIdentity
+        public string $commonIdentity,
+        public bool $superseded = false
     ) {
     }
 

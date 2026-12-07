@@ -188,6 +188,8 @@ final class PostgresCheckoutLinkTest extends TestCase
                     'action'          => $action,
                     'locator'         => $row[$common ? 'common_path' : 'worktree_path'],
                     'evidence_digest' => $row[$common ? 'common_identity' : 'worktree_identity'],
+                    'root_locator'    => $row['root_locator'],
+                    'relative_path'   => $row['relative_path'],
                     'occurred_at'     => $now->format('Y-m-d H:i:s.uP')
                 ], $record);
 
@@ -204,7 +206,8 @@ final class PostgresCheckoutLinkTest extends TestCase
      * Supplies one private physical-link record
      *
      * @return array{id: string, workspace_id: string, project_id: string, host_id: string, common_path: string,
-     *     common_identity: string, worktree_id: string, root_locator: string, relative_path: string,
+     *     common_identity: string, common_path_key: string, worktree_id: string, root_locator: string,
+     *     relative_path: string,
      *     worktree_path: string, worktree_identity: string, approval_identity: string, designated: bool}
      */
     private function row(): array
@@ -216,6 +219,7 @@ final class PostgresCheckoutLinkTest extends TestCase
             'host_id'           => HostId::generate()->toString(),
             'common_path'       => '/approved/primary/.git',
             'common_identity'   => str_repeat('a', 64),
+            'common_path_key'   => hash('sha256', '/host/project/.git'),
             'worktree_id'       => WorktreeId::generate()->toString(),
             'root_locator'      => 'root:approved',
             'relative_path'     => 'linked',

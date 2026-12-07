@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Workspace\Checkout;
 
+use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
@@ -180,21 +181,30 @@ final readonly class InspectCheckoutLink
             return new CheckoutMatchView('confirmation_required', $reason, 'review_source_and_selection', $revision);
         }
         if ($target !== null) {
-            try {
-                $this->qualifyRelink($target, $evidence, $host);
-            } catch (ProjectConflict) {
-                return new CheckoutMatchView('refused', 'relink_identity_unverified', 'inspect_locations', $revision);
-            }
-
-            $reason = 'mount_reconfirmation_required';
-            if ($target->approvalIdentity === $evidence->approvalIdentity) {
-                $reason = 'moved_link';
+            $replace = $target->canBeReplacedBy($evidence);
+            if ($replace) {
+                $reason = 'replacement_checkout_candidate';
+            } else {
+                try {
+                    $this->qualifyRelink($target, $evidence, $host);
+                } catch (ProjectConflict) {
+                    return new CheckoutMatchView(
+                        'refused',
+                        'relink_identity_unverified',
+                        'inspect_locations',
+                        $revision
+                    );
+                }
+                $reason = 'mount_reconfirmation_required';
+                if ($target->approvalIdentity === $evidence->approvalIdentity) {
+                    $reason = 'moved_link';
+                }
             }
 
             return new CheckoutMatchView(
                 'confirmation_required',
                 $reason,
-                'confirm_relink',
+                $replace ? 'confirm_replacement' : 'confirm_relink',
                 $revision,
                 $target->checkout->id,
                 $target->id,
@@ -202,7 +212,7 @@ final readonly class InspectCheckoutLink
                 $target->relativePath,
                 $evidence->rootLocator,
                 $evidence->worktree,
-                $this->confirmation?->issue($query->actorId, $project, $host, $evidence, $target)
+                $this->confirmation?->issue($query->actorId, $project, $host, $evidence, $target, $replace)
             );
         }
         if ($claimed !== null && $claimed->commonIdentity === $evidence->continuity->commonIdentity) {
@@ -243,6 +253,10 @@ final readonly class InspectCheckoutLink
         }
         foreach ($worktrees as $worktree) {
             if ($worktree->checkout->commonIdentity === $evidence->continuity->commonIdentity) {
+                if ($worktree->checkout->superseded) {
+                    return new CheckoutMatchView('refused', 'checkout_superseded', 'inspect_history', $revision);
+                }
+
                 return new CheckoutMatchView(
                     'confirmation_required',
                     'existing_checkout_observed_at_new_location',
@@ -271,7 +285,7 @@ final readonly class InspectCheckoutLink
     /**
      * Requires fresh exact consent and revalidates old and candidate observations before a database-only write
      *
-     * @return array{Project, Worktree}
+     * @return array{Project, Worktree, ?Worktree}
      */
     public function confirmRelink(RelinkCheckout $command): array
     {
@@ -289,10 +303,39 @@ final readonly class InspectCheckoutLink
             throw new ProjectConflict('checkout_confirmation');
         }
         $existing = $this->worktreeRepository?->get($project->id, $command->worktreeId) ?? throw new ResourceNotFound();
-        $replacement = $this->qualifyRelink($existing, $evidence, $host);
-        $this->confirmation->require($command->confirmation, $command->actorId, $project, $host, $evidence, $existing);
+        $replace = $existing->checkout->hostId->equals($host->id) && $existing->canBeReplacedBy($evidence);
+        $this->confirmation->require(
+            $command->confirmation,
+            $command->actorId,
+            $project,
+            $host,
+            $evidence,
+            $existing,
+            $replace
+        );
+        if (!$replace) {
+            return [$project, $this->qualifyRelink($existing, $evidence, $host), null];
+        }
+        $continuity = $evidence->continuity;
+        assert($continuity !== null);
+        $checkout = new Checkout(
+            $command->replacementCheckoutId,
+            $project->workspaceId,
+            $project->id,
+            $host->id,
+            $continuity->commonPath,
+            $continuity->commonIdentity
+        );
 
-        return [$project, $replacement];
+        return [$project, new Worktree(
+            $command->replacementWorktreeId,
+            $checkout,
+            $evidence->rootLocator,
+            $evidence->worktree,
+            $continuity->worktreePath,
+            $continuity->worktreeIdentity,
+            $evidence->approvalIdentity
+        ), $existing];
     }
 
     /**
@@ -300,6 +343,9 @@ final readonly class InspectCheckoutLink
      */
     public function available(Worktree $worktree): ?CheckoutEvidence
     {
+        if ($worktree->checkout->superseded) {
+            return null;
+        }
         [$reason, , , $evidence] = $this->inspect(
             $worktree->checkout->workspaceId,
             $worktree->checkout->projectId,

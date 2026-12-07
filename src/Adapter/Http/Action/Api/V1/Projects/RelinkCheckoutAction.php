@@ -9,8 +9,10 @@ use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Projects\ProjectMutationResponder;
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\Command\RelinkCheckout;
 use App\Domain\Workspace\Project\ProjectInputRejected;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use OpenApi\Attributes as OA;
@@ -38,13 +40,13 @@ final readonly class RelinkCheckoutAction
     }
 
     /**
-     * Records explicit consent for a Project checkout move or remount without changing Git
+     * Records explicit consent for a checkout move, remount or replacement without changing Git
      */
     #[OA\Post(
         path: '/api/v1/workspaces/{workspace_id}/projects/{project_id}/checkout-relinks',
         operationId: 'relinkCheckout',
-        summary: 'Confirm a Project checkout move or remount',
-        description: 'Requires RELINK_PROJECT_CHECKOUTS and current initial Workspace administrator scope.',
+        summary: 'Confirm a Project checkout move, remount or replacement',
+        description: 'Requires RELINK_PROJECT_CHECKOUTS and initial Workspace administrator scope.',
         security: [['AccessBearer' => []]],
         parameters: [new OA\Parameter(ref: '#/components/parameters/WorkspaceScope'),
             new OA\Parameter(ref: '#/components/parameters/CheckoutProjectScope')],
@@ -93,7 +95,9 @@ final readonly class RelinkCheckoutAction
             $input['root_locator'],
             $input['relative_path'] ?? '',
             $input['confirmation'],
-            ProjectInput::revision($input['expected_revision'])
+            ProjectInput::revision($input['expected_revision']),
+            CheckoutId::generate(),
+            WorktreeId::generate()
         ));
 
         return $this->responder->acknowledged();

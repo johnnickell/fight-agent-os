@@ -96,6 +96,7 @@ final class ProjectRegistrationTest extends TestCase
     private bool $dispatchThrows = false;
     private ?CheckoutObserver $checkoutObserver = null;
     private bool $checkoutReplyLost = false;
+    private bool $relinkReplyLost = false;
     /** @var list<class-string> */
     private array $checkoutEvents = [];
     private DateTimeImmutable $time;
@@ -794,7 +795,7 @@ SQL);
         $otherCollection = '/'.$other.'/checkouts';
         $this->assertResponse($this->request('POST', $otherCollection, $fresh), 409, 'link');
         self::assertSame(
-            ['revision' => 1, 'worktrees' => []],
+            ['revision' => 1, 'worktrees' => [], 'recent_history' => []],
             $this->assertResponse($this->request('GET', $otherCollection), 200, 'links')['data']
         );
         self::assertSame($before, $this->assertResponse($this->request('GET', $collection), 200, 'links')['data']);
@@ -863,7 +864,7 @@ SQL);
         try {
             $this->assertResponse($this->request('POST', $collection, $body), 500, 'link');
             self::assertSame(
-                ['revision' => 1, 'worktrees' => []],
+                ['revision' => 1, 'worktrees' => [], 'recent_history' => []],
                 $this->assertResponse($this->request('GET', $collection), 200, 'links')['data']
             );
             self::assertSame([], $this->history());
@@ -1012,6 +1013,84 @@ SQL);
     }
 
     /**
+     * Replaces a clone only with explicit consent, preserving old identity and designation through rollback and commit
+     */
+    public function testConfirmedCloneReplacementRetainsHistory(): void
+    {
+        [$id, $host, $observer] = $this->checkoutFixture();
+        $suffix = '/'.$id;
+        $collection = $suffix.'/checkouts';
+        $body = $this->checkoutBody($id, $host, 'checkout');
+        $this->assertResponse($this->request('POST', $collection, $body), 200, 'link');
+        $read = fn(): array => $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        $old = $read()['worktrees'][0];
+        $this->assertResponse($this->request('PUT', $suffix.'/designated-worktree', [
+            'worktree_id' => $old['worktree_id'], 'expected_revision' => 2
+        ]), 200, 'designate');
+        $observer->replacePrimary = $observer->replaceCommon = true;
+        $candidate = [
+            'host_id'       => $host->toString(),
+            'root_locator'  => 'root:sample',
+            'relative_path' => 'checkout',
+            'worktree_id'   => $old['worktree_id']
+        ];
+        $explain = fn(): array => $this->assertResponse(
+            $this->request('POST', $suffix.'/checkout-match', $candidate),
+            200,
+            'match'
+        )['data'];
+        $proposal = $explain();
+        self::assertSame('replacement_checkout_candidate', $proposal['reason']);
+        self::assertSame('confirm_replacement', $proposal['next_action']);
+        $confirm = [
+            ...$candidate,
+            'confirmation'      => $proposal['confirmation'],
+            'expected_revision' => $proposal['revision'],
+            'confirm'           => true
+        ];
+        $observer->hasMarker = true;
+        self::assertNull($explain()['confirmation']);
+        $this->assertResponse($this->request('POST', $suffix.'/checkout-relinks', $confirm), 409, 'relink');
+        $observer->hasMarker = false;
+        $this->connection->executeStatement(<<<'SQL'
+ALTER TABLE checkout_link_history ADD CONSTRAINT fixture_audit_failure CHECK (action <> 'checkout_superseded')
+SQL);
+
+        try {
+            $this->assertResponse($this->request('POST', $suffix.'/checkout-relinks', $confirm), 500, 'relink');
+            self::assertSame(3, $read()['revision']);
+            self::assertCount(1, $read()['worktrees']);
+            self::assertSame(['checkout_linked', 'worktree_linked', 'worktree_designated'], $this->history());
+        } finally {
+            $this->connection->executeStatement(
+                'ALTER TABLE checkout_link_history DROP CONSTRAINT fixture_audit_failure'
+            );
+        }
+        $this->relinkReplyLost = true;
+        $this->assertResponse($this->request('POST', $suffix.'/checkout-relinks', $confirm), 500, 'relink');
+        $recovered = $read();
+        self::assertSame(4, $recovered['revision']);
+        self::assertSame(['worktree_linked', 'checkout_linked', 'checkout_superseded', 'worktree_designated',
+            'worktree_linked', 'checkout_linked'], array_column($recovered['recent_history'], 'action'));
+        self::assertSame('checkout', $recovered['recent_history'][2]['relative_path']);
+        self::assertSame($old['worktree_id'], $recovered['recent_history'][2]['worktree_id']);
+        self::assertStringNotContainsString('/private-', json_encode($recovered, JSON_THROW_ON_ERROR));
+        self::assertCount(2, $recovered['worktrees']);
+        [$retained, $replacement] = $recovered['worktrees'];
+        self::assertSame($old['worktree_id'], $retained['worktree_id']);
+        self::assertSame($old['checkout_id'], $retained['checkout_id']);
+        self::assertSame('unavailable', $retained['availability']);
+        self::assertTrue($retained['designated']);
+        self::assertTrue($retained['superseded']);
+        self::assertFalse($replacement['superseded']);
+        self::assertNotSame($retained['worktree_id'], $replacement['worktree_id']);
+        self::assertNotSame($retained['checkout_id'], $replacement['checkout_id']);
+        self::assertSame('available', $replacement['availability']);
+        self::assertFalse($replacement['designated']);
+        $this->assertResponse($this->request('POST', $suffix.'/checkout-relinks', $confirm), 409, 'relink');
+    }
+
+    /**
      * Preserves retained links and exact source claims through lifecycle conflicts and a current-state recovery read
      */
     public function testArchiveRestoreAndSourceChanges(): void
@@ -1028,6 +1107,7 @@ SQL);
         $this->assertResponse($this->request('POST', $suffix.'/archives', ['expected_revision' => 1]), 200, 'archive');
         $project = $this->assertResponse($this->request('GET', $suffix), 200, 'get')['data'];
         self::assertSame('archived', $project['lifecycle']);
+        self::assertSame(['slug' => false, 'source' => false], $project['restore_conflicts']);
         $retained = $this->assertResponse($this->request('GET', $suffix.'/checkouts'), 200, 'links')['data'];
         $retained = $retained['worktrees'][0];
         self::assertSame($link['worktree_id'], $retained['worktree_id']);
@@ -1041,6 +1121,9 @@ SQL);
         $other = $this->assertResponse($this->request('POST', '', [
             ...$this->input('source-contender'), 'primary_source' => $original
         ]), 201, 'register')['data']['project_id'];
+        $preview = $this->assertResponse($this->request('GET', $suffix), 200, 'get')['data'];
+        self::assertSame(['slug' => false, 'source' => true], $preview['restore_conflicts']);
+        self::assertStringNotContainsString($other, json_encode($preview, JSON_THROW_ON_ERROR));
         $restore = ['expected_revision' => 2, 'expected_source_revision' => 1];
         $this->assertResponse($this->request('POST', $suffix.'/restores', $restore), 409, 'restore');
         $this->assertResponse($this->request('PUT', $suffix.'/source', [
@@ -1056,6 +1139,7 @@ SQL);
         ]), 200, 'restore');
         $details = $this->assertResponse($this->request('GET', $suffix), 200, 'get')['data'];
         self::assertSame('active', $details['lifecycle']);
+        self::assertNull($details['restore_conflicts']);
         self::assertSame('fork.git', $details['primary_source']['path']);
         self::assertSame('sample.git', $details['upstream_source']['path']);
         self::assertSame(3, $details['lifecycle_revision']);
@@ -1542,6 +1626,17 @@ JSON);
             }
         }
         $this->container->get('http.failure.logger')->setHandlers([$this->logs]);
+        if ($this->relinkReplyLost) {
+            $this->container->get(EventDispatcher::class)->addHandler(
+                ClassName::underscore(CheckoutRelinked::class),
+                function (): never {
+                    self::assertFalse($this->container->get(Connection::class)->isTransactionActive());
+                    self::assertSame(['checkout_linked', 'worktree_linked', 'worktree_designated',
+                        'checkout_superseded', 'checkout_linked', 'worktree_linked'], $this->history());
+                    throw new RuntimeException('secret-marker');
+                }
+            );
+        }
         if ($this->checkoutReplyLost) {
             $this->container->get(EventDispatcher::class)->addHandler(
                 ClassName::underscore(CheckoutLinked::class),

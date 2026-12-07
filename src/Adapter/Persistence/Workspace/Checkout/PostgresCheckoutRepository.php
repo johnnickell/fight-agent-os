@@ -44,7 +44,8 @@ final readonly class PostgresCheckoutRepository implements CheckoutRepository
             ProjectId::fromString($row['project_id']),
             HostId::fromString($row['host_id']),
             $row['common_path'],
-            $row['common_identity']
+            $row['common_identity'],
+            $row['common_path_key'] === null
         );
     }
 
@@ -100,6 +101,20 @@ SQL, [
         } catch (UniqueConstraintViolationException) {
             throw new ProjectConflict('checkout_claim');
         }
+        if ($updated !== 1) {
+            throw new ProjectConflict('checkout_claim');
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function supersede(Checkout $checkout): void
+    {
+        $updated = $this->connection->executeStatement(
+            'UPDATE checkouts SET common_path_key = NULL WHERE id = ? AND common_path_key IS NOT NULL',
+            [$checkout->id->toString()]
+        );
         if ($updated !== 1) {
             throw new ProjectConflict('checkout_claim');
         }

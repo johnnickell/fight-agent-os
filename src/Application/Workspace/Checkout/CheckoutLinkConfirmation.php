@@ -42,11 +42,12 @@ final readonly class CheckoutLinkConfirmation
         Project $project,
         Host $host,
         CheckoutEvidence $evidence,
-        ?Worktree $existing = null
+        ?Worktree $existing = null,
+        bool $replace = false
     ): string {
         $expires = $this->clock->now()->getTimestamp() + self::LIFETIME;
 
-        return $expires.'.'.$this->mac($expires, $actorId, $project, $host, $evidence, $existing);
+        return $expires.'.'.$this->mac($expires, $actorId, $project, $host, $evidence, $existing, $replace);
     }
 
     /**
@@ -58,7 +59,8 @@ final readonly class CheckoutLinkConfirmation
         Project $project,
         Host $host,
         CheckoutEvidence $evidence,
-        ?Worktree $existing = null
+        ?Worktree $existing = null,
+        bool $replace = false
     ): void {
         if (!preg_match('/\A([0-9]{1,11})\.([a-f0-9]{64})\z/', $confirmation, $parts)) {
             throw new ProjectConflict('checkout_confirmation');
@@ -67,7 +69,7 @@ final readonly class CheckoutLinkConfirmation
         $now = $this->clock->now()->getTimestamp();
         if (
             $expires <= $now || $expires > $now + self::LIFETIME
-            || !hash_equals($this->mac($expires, $actorId, $project, $host, $evidence, $existing), $parts[2])
+            || !hash_equals($this->mac($expires, $actorId, $project, $host, $evidence, $existing, $replace), $parts[2])
         ) {
             throw new ProjectConflict('checkout_confirmation');
         }
@@ -82,13 +84,15 @@ final readonly class CheckoutLinkConfirmation
         Project $project,
         Host $host,
         CheckoutEvidence $evidence,
-        ?Worktree $existing
+        ?Worktree $existing,
+        bool $replace
     ): string {
         return hash_hmac('sha256', serialize([
             $existing === null ? 'LINK_PROJECT_CHECKOUTS' : 'RELINK_PROJECT_CHECKOUTS',
             $expires, $actorId->toString(), $project->workspaceId->toString(),
             $project->id->toString(), $project->metadataRevision, $project->sourceRevision, $project->lifecycleRevision,
-            $project->checkoutRevision, $host->id->toString(), $host->revision, $evidence->canonical(), $existing
+            $project->checkoutRevision, $host->id->toString(), $host->revision,
+            $evidence->canonical(), $existing, $replace
         ]), $this->key);
     }
 }

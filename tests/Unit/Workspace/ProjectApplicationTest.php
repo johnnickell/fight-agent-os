@@ -141,7 +141,8 @@ final class ProjectApplicationTest extends TestCase
             'sourceRevision'    => 1,
             'lifecycleRevision' => 1,
             'lifecycle'         => ProjectLifecycle::ACTIVE,
-            'upstreamSource'    => null
+            'upstreamSource'    => null,
+            'restoreConflicts'  => null
         ], get_object_vars($view));
     }
 
@@ -181,7 +182,8 @@ final class ProjectApplicationTest extends TestCase
             'sourceRevision'    => 1,
             'lifecycleRevision' => 1,
             'lifecycle'         => ProjectLifecycle::ACTIVE,
-            'upstreamSource'    => null
+            'upstreamSource'    => null,
+            'restoreConflicts'  => null
         ], get_object_vars($page->items[0]));
         self::assertTrue($page->hasMore);
         self::assertSame([2, 1], [$page->offset, $page->limit]);

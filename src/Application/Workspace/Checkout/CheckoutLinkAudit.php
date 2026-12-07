@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Workspace\Checkout;
 
+use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Worktree\Worktree;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -29,4 +30,16 @@ interface CheckoutLinkAudit
      * Records the newly confirmed locators without replacing the old history
      */
     public function relinked(Worktree $worktree, UserId $actorId, DateTimeImmutable $at): void;
+
+    /**
+     * Records supersession of the former Checkout and its retained Worktrees
+     */
+    public function superseded(Worktree $worktree, UserId $actorId, DateTimeImmutable $at): void;
+
+    /**
+     * Lists the latest 25 physical changes for the admitted Project
+     *
+     * @return list<CheckoutLinkChange>
+     */
+    public function recent(ProjectId $projectId): array;
 }

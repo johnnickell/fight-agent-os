@@ -20,7 +20,7 @@ use InvalidArgumentException;
 /**
  * Class RelinkCheckoutHandler
  *
- * Commits new locator evidence without changing Git or the linked identities
+ * Commits a confirmed move, remount or replacement without changing Git
  */
 final readonly class RelinkCheckoutHandler implements CommandHandler
 {
@@ -57,12 +57,28 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
         if (!$command instanceof RelinkCheckout) {
             throw new InvalidArgumentException('Unexpected Checkout command.');
         }
-        [$project, $replacement] = $this->inspectCheckoutLink->confirmRelink($command);
-        $this->transactionalUnitOfWork->commitTransactional(function () use ($project, $replacement, $command): void {
+        [$project, $replacement, $superseded] = $this->inspectCheckoutLink->confirmRelink($command);
+        $this->transactionalUnitOfWork->commitTransactional(function () use (
+            $project,
+            $replacement,
+            $command,
+            $superseded
+        ): void {
             $this->checkoutRepository->advanceProjectRevision($project);
-            $this->checkoutRepository->relink($replacement->checkout);
-            $this->worktreeRepository->relink($replacement);
-            $this->checkoutLinkAudit->relinked($replacement, $command->actorId, $this->clock->now());
+            $at = $this->clock->now();
+            if ($superseded === null) {
+                $this->checkoutRepository->relink($replacement->checkout);
+                $this->worktreeRepository->relink($replacement);
+                $this->checkoutLinkAudit->relinked($replacement, $command->actorId, $at);
+
+                return;
+            }
+            $this->checkoutRepository->supersede($superseded->checkout);
+            $this->worktreeRepository->releaseLocations($superseded->checkout->id);
+            $this->checkoutRepository->add($replacement->checkout);
+            $this->worktreeRepository->add($replacement);
+            $this->checkoutLinkAudit->superseded($superseded, $command->actorId, $at);
+            $this->checkoutLinkAudit->linked($replacement, true, $command->actorId, $at);
         });
         $this->eventDispatcher->trigger(new CheckoutRelinked($project->id, $replacement->checkout->id));
     }

@@ -206,15 +206,21 @@ Project name, slug or branch label for authority:
 | Selected source-free Project and no remote evidence | Require explicit link confirmation; no source match was inferred |
 | Missing, changed, competing or upstream evidence | Hold the link or require explicit source review; never transfer it |
 | Retained Worktree and qualified move/remount | Show old and proposed approved relative paths; require an expiring confirmation for that exact change |
+| Separate Git objects at the retained primary locator in the same verified activation | With the old Worktree explicitly selected, offer `confirm_replacement`. Confirmation creates a new Checkout and Worktree while keeping all former links as unavailable history. |
 | Existing marker, unqualified root, or another Project's physical claim | Refuse without exposing marker bytes, raw Git errors, private paths or another Project's identity |
 
-Relink updates only PostgreSQL. It preserves Checkout/Worktree IDs and the saved designation, appends locator
-history, and does not repair Git paths. Siblings still need fresh observations; an unverified sibling stays
-unavailable. A new activation never automatically restores use. An unchanged locator on a new activation can
+Reconciliation updates only PostgreSQL. A move or remount preserves Checkout/Worktree IDs and the saved
+designation, appends locator history, and does not repair Git paths. Siblings still need fresh observations;
+an unverified sibling stays unavailable. A confirmed replacement releases the old Checkout's location claims
+but retains all old rows, locators, audit and designation. The list marks those rows `superseded: true`.
+Designation does not move to the replacement: select an available Worktree separately if needed.
+`GET /checkouts` includes the latest 25 link, designation and reconciliation changes, newest first.
+Older records that predate safe locator storage return null locator fields, not raw Host paths. A new activation never automatically restores use. An unchanged locator on a new activation can
 only be manually reconfirmed when the Worktree and Git admin observation also match. A move also needs the
 same qualified common directory and no qualified observation at the former location. These checks detect
 observed changes; they are not durable object identity or proof against filesystem ID reuse. Never reuse a
-Checkout ID for a known replacement clone. Unmarked copies with no continuity evidence are not treated as moves.
+Checkout ID for a known replacement clone. Git metadata alone cannot distinguish a marker-free byte copy
+from a separate new checkout; either requires explicit consent and new identities, never adoption of the old ID.
 
 `equivalent_sources` are additional active claims. `upstream_source` records the source from which this Project
 is a fork; it never grants equivalence or consumes the upstream's claim. Source changes retain before/after
@@ -223,8 +229,9 @@ The API acknowledges mutations without returning protected detail. Use a fresh a
 read after an uncertain response rather than repeating a command blindly.
 
 Archived Projects remain inspectable. Link, relink and designation cannot create new authority while archived;
-existing physical claims remain held. Restore competes for the original active slug and source claims in one
-transaction. The Project row lock and `Project::isActive()` are the contract for future Planning and Execution
+existing physical claims remain held. Archived Project detail reports `restore_conflicts.slug` and
+`restore_conflicts.source` without identifying any claimant. Restore competes for the original active slug
+and source claims in one transaction; an advisory preview is not a reservation. The Project row lock and `Project::isActive()` are the contract for future Planning and Execution
 reference creation, including TICKET-00025, TICKET-00026, TICKET-00028 and TICKET-00029. Reference owners must
 lock that same Project row, check active state and commit the new association on the same transaction. They must
 also register their nonterminal reference checks with `ProjectArchiveReferences`. No such owner is installed yet.

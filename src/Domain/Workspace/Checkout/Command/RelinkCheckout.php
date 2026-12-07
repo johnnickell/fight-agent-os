@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Workspace\Checkout\Command;
 
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Workspace\WorkspaceId;
@@ -30,7 +31,9 @@ final readonly class RelinkCheckout implements Command
         public string $rootLocator,
         public string $relativePath,
         public string $confirmation,
-        public int $expectedRevision
+        public int $expectedRevision,
+        public CheckoutId $replacementCheckoutId,
+        public WorktreeId $replacementWorktreeId
     ) {
     }
 
@@ -48,7 +51,9 @@ final readonly class RelinkCheckout implements Command
             $data['root_locator'],
             $data['relative_path'],
             $data['confirmation'],
-            $data['expected_revision']
+            $data['expected_revision'],
+            CheckoutId::fromString($data['replacement_checkout_id']),
+            WorktreeId::fromString($data['replacement_worktree_id'])
         );
     }
 
@@ -58,15 +63,17 @@ final readonly class RelinkCheckout implements Command
     public function toArray(): array
     {
         return [
-            'workspace_id'      => $this->workspaceId->toString(),
-            'project_id'        => $this->projectId->toString(),
-            'host_id'           => $this->hostId->toString(),
-            'worktree_id'       => $this->worktreeId->toString(),
-            'actor_id'          => $this->actorId->toString(),
-            'root_locator'      => $this->rootLocator,
-            'relative_path'     => $this->relativePath,
-            'confirmation'      => $this->confirmation,
-            'expected_revision' => $this->expectedRevision
+            'workspace_id'            => $this->workspaceId->toString(),
+            'project_id'              => $this->projectId->toString(),
+            'host_id'                 => $this->hostId->toString(),
+            'worktree_id'             => $this->worktreeId->toString(),
+            'actor_id'                => $this->actorId->toString(),
+            'root_locator'            => $this->rootLocator,
+            'relative_path'           => $this->relativePath,
+            'confirmation'            => $this->confirmation,
+            'expected_revision'       => $this->expectedRevision,
+            'replacement_checkout_id' => $this->replacementCheckoutId->toString(),
+            'replacement_worktree_id' => $this->replacementWorktreeId->toString()
         ];
     }
 }

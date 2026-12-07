@@ -262,6 +262,7 @@ final class ProjectActionsTest extends TestCase
             'metadata_revision'  => 1,
             'source_revision'    => 1,
             'lifecycle_revision' => 1,
+            'restore_conflicts'  => null,
             'actor_type'         => 'user',
             'created_by'         => $this->actor->getId()->toString(),
             'updated_by'         => $this->actor->getId()->toString(),
@@ -462,14 +463,17 @@ final class ProjectActionsTest extends TestCase
             self::assertEquals($this->workspace, $query->workspaceId);
             self::assertEquals($this->project, $query->projectId);
 
-            return new ProjectCheckoutsView(2, []);
+            return new ProjectCheckoutsView(2, [], []);
         });
         $action = new ListProjectCheckoutsAction(
             $queries,
             $this->admission($queries),
             new ProjectCheckoutsResponder($this->responses)
         );
-        self::assertSame(['revision' => 2, 'worktrees' => []], $this->data($action->handle($this->request())));
+        self::assertSame(
+            ['revision' => 2, 'worktrees' => [], 'recent_history' => []],
+            $this->data($action->handle($this->request()))
+        );
     }
 
     /**

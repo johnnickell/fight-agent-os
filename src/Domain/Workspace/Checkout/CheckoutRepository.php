@@ -33,4 +33,9 @@ interface CheckoutRepository
      * Updates one confirmed common-directory locator without releasing the Checkout identity
      */
     public function relink(Checkout $checkout): void;
+
+    /**
+     * Releases the superseded common-directory location while retaining its identity and locator
+     */
+    public function supersede(Checkout $checkout): void;
 }

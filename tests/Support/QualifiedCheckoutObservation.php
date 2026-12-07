@@ -18,6 +18,7 @@ use Closure;
 final class QualifiedCheckoutObservation implements CheckoutObserver
 {
     public bool $replacePrimary = false;
+    public bool $replaceCommon = false;
     public string $rootLocator = 'root:sample';
     public string $siblingPath = 'sibling';
     public string $primaryPath = 'checkout';
@@ -50,7 +51,7 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
         $primary = $relativePath !== $this->siblingPath;
         $checkout = $relativePath === 'clone' ? 'clone' : $this->primaryPath;
         $common = $mount.'/'.$checkout.'/.git';
-        $commonObject = $checkout === 'clone' ? 'clone' : 'checkout';
+        $commonObject = $checkout === 'clone' ? 'clone' : ($this->replaceCommon ? 'replacement' : 'checkout');
         $object = $primary ? ($this->replacePrimary ? 'replacement' : $relativePath) : 'sibling';
 
         $remotes = [];

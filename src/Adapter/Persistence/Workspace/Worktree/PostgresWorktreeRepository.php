@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Workspace\Worktree;
 
 use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutRepository;
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Worktree\Worktree;
@@ -132,6 +133,18 @@ SQL, [
         if ($updated !== 1) {
             throw new ProjectConflict('worktree_claim');
         }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function releaseLocations(CheckoutId $checkoutId): void
+    {
+        $this->connection->update(
+            'worktrees',
+            ['worktree_path_key' => null],
+            ['checkout_id' => $checkoutId->toString()]
+        );
     }
 
     /**

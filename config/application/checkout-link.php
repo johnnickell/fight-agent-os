@@ -78,7 +78,8 @@ return static function (Container $container): void {
         new ListProjectCheckoutsHandler(
             $c->get(ProjectRepository::class),
             $c->get(WorktreeRepository::class),
-            $c->get(InspectCheckoutLink::class)
+            $c->get(InspectCheckoutLink::class),
+            $c->get(CheckoutLinkAudit::class)
         ));
     $container->set(ExplainCheckoutMatchHandler::class, static fn(Container $c): ExplainCheckoutMatchHandler =>
         new ExplainCheckoutMatchHandler($c->get(InspectCheckoutLink::class)));

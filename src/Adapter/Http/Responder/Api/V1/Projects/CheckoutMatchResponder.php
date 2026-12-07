@@ -65,7 +65,11 @@ use Psr\Http\Message\ResponseInterface;
                         enum: ['automatic', 'confirmation_required', 'refused']
                     ),
                     new OA\Property(property: 'reason', type: 'string'),
-                    new OA\Property(property: 'next_action', type: 'string'),
+                    new OA\Property(
+                        property: 'next_action',
+                        description: 'Replacement keeps old links as history and never transfers designation.',
+                        type: 'string'
+                    ),
                     new OA\Property(property: 'revision', type: 'integer', minimum: 1),
                     new OA\Property(property: 'checkout_id', type: 'string', format: 'uuid', nullable: true),
                     new OA\Property(property: 'worktree_id', type: 'string', format: 'uuid', nullable: true),
