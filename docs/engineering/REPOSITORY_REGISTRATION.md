@@ -186,7 +186,7 @@ stop and preserve both records and their history; the migration does not choose 
 These versioned operations are relative to `/api/v1/workspaces/{workspace_id}/projects/{project_id}`.
 They require current initial Workspace administrator scope as well as the named operation permission.
 Apply the managed permission policy for the new operations; earlier permissions do not imply them.
-See the [checkout reconciliation flow](repository-registration/README.md) for the preview, confirmation and
+See the [checkout reconciliation flow](repository-registration/README.md#checkout-reconciliation-flow) for the preview, confirmation and
 PostgreSQL transaction boundaries.
 
 | Operation | Permission | Result |
