@@ -894,6 +894,25 @@ final class CheckoutLinkInspectionTest extends TestCase
                 designated: true
             );
             $withSibling = [...$worktrees, $sibling];
+            if ($case === 'move') {
+                $otherCheckout = new Checkout(
+                    CheckoutId::generate(),
+                    $this->host->workspaceId,
+                    $this->project->id,
+                    $this->host->id,
+                    '/host/separate/.git',
+                    str_repeat('e', 64)
+                );
+                $withSibling[] = new Worktree(
+                    WorktreeId::generate(),
+                    $otherCheckout,
+                    self::ROOT,
+                    'separate',
+                    '/host/separate',
+                    str_repeat('8', 64),
+                    $oldEvidence->approvalIdentity
+                );
+            }
             $trees->method('forProject')->willReturn($case === 'move' ? $withSibling : $worktrees, $withSibling);
         } else {
             $trees->method('forProject')->willReturn($worktrees);
