@@ -11,6 +11,8 @@ namespace Fight\Runtime;
  */
 final class SourceProtection
 {
+    private const int BATCH_SIZE = 64;
+
     /**
      * Qualifies live consumers and filesystem protections before retirement
      *
@@ -24,20 +26,26 @@ final class SourceProtection
         DependencyRetirement::checkMounts($installation->checkout);
         $parent = stat(dirname($installation->checkout));
         Native::require(is_array($parent), 'Cannot inspect checkout parent');
+        $batch = [];
         foreach (self::tree($installation->checkout) as $path) {
-            $info = self::fileInfo($path, $main);
+            $info = self::fileInfo($path, $main, checkFlags: false);
+            $type = $info['mode'] & 0170000;
             Native::require($info['dev'] === $parent['dev'], 'Nested filesystem retained');
-            if ($path !== $installation->checkout && ($info['mode'] & 0170000) === 0040000) {
+            if ($path !== $installation->checkout && $type === 0040000) {
                 Native::require(!Native::exists($path.'/.git'), 'Nested Git checkout retained: '.$path);
             }
-            Native::require(($info['mode'] & 0170000) !== 0140000, 'Source socket remains');
+            Native::require($type !== 0140000, 'Source socket remains');
             if (PHP_OS_FAMILY === 'Darwin') {
-                $acl = self::acl($main, $path);
-                if ($acl !== []) {
-                    Native::require($retireMounts, 'Source ACL protection; no automatic stripping: '.$path);
-                    $targets[$path] = [self::qualifyMount($installation, $path, $acl), $acl];
+                $batch[] = $path;
+                // Qualify directories before the walk enters them.
+                if ($type === 0040000 || count($batch) === self::BATCH_SIZE) {
+                    $targets += self::checkSourceBatch($installation, $retireMounts, $batch);
+                    $batch = [];
                 }
             }
+        }
+        if ($batch !== []) {
+            $targets += self::checkSourceBatch($installation, $retireMounts, $batch);
         }
         ksort($targets);
 
@@ -54,13 +62,9 @@ final class SourceProtection
         if (PHP_OS_FAMILY !== 'Darwin') {
             return;
         }
-        foreach (array_chunk($paths, 64) as $batch) {
-            [$status, $flags, $error] = Native::process(['/usr/bin/stat', '-f', '%f', ...$batch], $main, capture: true);
-            if ($status === 0 && $error === '' && $flags === str_repeat("0\n", count($batch))) {
-                [$status, $listing, $error] = Native::process(['/bin/ls', '-blden', ...$batch], $main, capture: true);
-                if ($status === 0 && $error === '' && self::plainDependencyListing($listing, count($batch))) {
-                    continue;
-                }
+        foreach (array_chunk($paths, self::BATCH_SIZE) as $batch) {
+            if (self::plainProtectionBatch($main, $batch)) {
+                continue;
             }
             // Inspect only an ambiguous batch individually so any protection names the actual path.
             foreach ($batch as $path) {
@@ -458,9 +462,54 @@ final class SourceProtection
     }
 
     /**
+     * Checks source protections individually when a batch cannot qualify every entry
+     *
+     * @phpstan-param non-empty-list<string> $batch
+     * @return array<string,MountTarget>
+     */
+    private static function checkSourceBatch(Installation $installation, bool $retireMounts, array $batch): array
+    {
+        $main = $installation->main;
+        if (self::plainProtectionBatch($main, $batch, allowEscapes: false)) {
+            return [];
+        }
+
+        $targets = [];
+        foreach ($batch as $path) {
+            self::fileInfo($path, $main);
+            $acl = self::acl($main, $path);
+            if ($acl !== []) {
+                Native::require($retireMounts, 'Source ACL protection; no automatic stripping: '.$path);
+                $targets[$path] = [self::qualifyMount($installation, $path, $acl), $acl];
+            }
+        }
+
+        return $targets;
+    }
+
+    /**
+     * Qualifies a bounded batch with no native flags or ACL records
+     *
+     * @phpstan-param non-empty-list<string> $batch
+     */
+    private static function plainProtectionBatch(string $main, array $batch, bool $allowEscapes = true): bool
+    {
+        [$status, $flags, $error] = Native::process(['/usr/bin/stat', '-f', '%f', ...$batch], $main, capture: true);
+        if ($status !== 0 || $error !== '' || $flags !== str_repeat("0\n", count($batch))) {
+            return false;
+        }
+
+        [$status, $listing, $error] = Native::process(['/bin/ls', '-blden', ...$batch], $main, capture: true);
+
+        // Escaped names or link targets can hide line breaks from the final walk's individual ACL check.
+        return $status === 0 && $error === '' && ($allowEscapes || !str_contains($listing, '\\'))
+            && self::plainListing($listing, count($batch));
+    }
+
+    /**
      * Checks for one escaped long-listing record per entry and no ACL records
      */
-    private static function plainDependencyListing(string $listing, int $count): bool
+    private static function plainListing(string $listing, int $count): bool
     {
         if (!str_ends_with($listing, "\n")) {
             return false;
@@ -483,14 +532,14 @@ final class SourceProtection
      *
      * @return array<mixed>
      */
-    private static function fileInfo(string $path, string $main): array
+    private static function fileInfo(string $path, string $main, bool $checkFlags = true): array
     {
         clearstatcache(true, $path);
         $info = @lstat($path);
         $displayPath = '"'.addcslashes($path, "\0..\37\177..\377\"\\").'"';
         Native::require(is_array($info), 'Cannot inspect source filesystem entry: '.$displayPath);
         Native::require($info['uid'] === posix_getuid(), 'Source filesystem entry has a foreign owner: '.$displayPath);
-        if (PHP_OS_FAMILY === 'Darwin') {
+        if ($checkFlags && PHP_OS_FAMILY === 'Darwin') {
             [$exit, $output] = Native::process(['/usr/bin/stat', '-f', '%f', $path], $main, capture: true);
             $flags = trim($output);
             Native::require(
