@@ -1,5 +1,7 @@
 {{/* Only one opted-in running TLS gateway per safe exact name. No wildcard/default routing. */}}
-{{ range $host, $containers := groupBy (where $ "Env.FIGHT_LOCAL_INGRESS" "1") "Env.VIRTUAL_HOST" }}
+{{ $registry := fromJson (include "/run/fight-ingress/hosts.json") }}
+{{ $claims := groupBy (where $ "Env.FIGHT_LOCAL_INGRESS" "1") "Env.VIRTUAL_HOST" }}
+{{ range $host, $containers := $claims }}
 {{ $localDomain := regexMatch "^(task-[0-9]{5}-[a-f0-9]{10}\\.)?local\\.([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$" $host }}
 {{ $certHost := $host }}
 {{ if $localDomain }}{{ $certHost = regexReplaceAll "^task-[0-9]{5}-[a-f0-9]{10}\\." $host "" }}{{ end }}
@@ -16,6 +18,33 @@ server {
     if ($request_method !~ "^(GET|HEAD)$") { return 421; }
     return 308 https://{{ $host }}$request_uri;
 }
+{{ template "https" (dict "host" $host "certHost" $certHost "ip" $network.IP "mailpit" false) }}
+{{ $claim := $gateway.Env.FIGHT_MAILPIT_CHECKOUT }}
+{{ $mailHost := printf "mail.%s" $host }}
+{{ if and $claim $localDomain (eq $host $certHost) (le (len $mailHost) 253) (not (index $claims $mailHost))
+    (eq (index $gateway.Labels "com.docker.compose.service") "https")
+    (kindIs "map" $registry) (eq ($registry.version | toString) "1") (kindIs "map" $registry.projects) }}
+{{ $root := index $gateway.Labels "com.docker.compose.project.working_dir" }}
+{{ $project := get $registry.projects $root }}
+{{ if and (kindIs "map" $project) (kindIs "string" $project.namespace) (eq $project.namespace $host)
+    (kindIs "map" $project.bindings) }}
+{{ $primary := get $project.bindings "." }}
+{{ if and (kindIs "map" $primary) (hasKey $primary "task") (kindIs "invalid" $primary.task)
+    (kindIs "string" $primary.host) (eq $primary.host $host) (kindIs "string" $primary.id) (eq $primary.id $claim)
+    (kindIs "string" $primary.mailpit) (eq $primary.mailpit (index $gateway.Labels "com.docker.compose.project")) }}
+{{ template "https" (dict "host" $mailHost "certHost" $certHost "ip" $network.IP "mailpit" true) }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+
+{{ define "https" }}
+{{ $host := .host }}
+{{ $certHost := .certHost }}
 server {
     listen 443 ssl;
     server_name {{ $host }};
@@ -25,7 +54,7 @@ server {
     if ($http_host != "{{ $host }}") { return 421; }
     if ($ssl_server_name != "{{ $host }}") { return 421; }
     location / {
-        proxy_pass https://{{ $network.IP }}:8443;
+        proxy_pass https://{{ .ip }}:8443;
         proxy_ssl_server_name on;
         proxy_ssl_name {{ $host }};
         proxy_ssl_verify on;
@@ -33,13 +62,18 @@ server {
         proxy_ssl_trusted_certificate /etc/nginx/certs/rootCA.pem;
         proxy_set_header Host {{ $host }};
         include /etc/nginx/proxy-headers.conf;
+        {{ if .mailpit }}
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Sec-WebSocket-Key $http_sec_websocket_key;
+        proxy_set_header Sec-WebSocket-Version $http_sec_websocket_version;
+        {{ else }}
+        proxy_set_header Connection "";
+        {{ end }}
         proxy_connect_timeout 3s;
         proxy_read_timeout 30s;
         proxy_redirect off;
     }
 }
-{{ end }}
-{{ end }}
-{{ end }}
-{{ end }}
 {{ end }}

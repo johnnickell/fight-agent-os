@@ -1,0 +1,36 @@
+# Exact primary inbox only. Mailpit is resolved on the checkout's private Compose network.
+server {
+    listen 8443 ssl;
+    server_name @HOST@;
+    ssl_certificate /etc/nginx/certs/localhost.pem;
+    ssl_certificate_key /etc/nginx/certs/localhost-key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    server_tokens off;
+    access_log off;
+    error_log /dev/null;
+    if ($request !~ "^[^ ]+ /") { return 421; }
+    if ($http_host != "@HOST@") { return 421; }
+    if ($ssl_server_name != "@HOST@") { return 421; }
+    # Mailpit allows cross-origin WebSockets; expose only same-origin browser requests.
+    set $mailpit_origin $http_origin;
+    if ($http_origin = "") { set $mailpit_origin "https://@HOST@"; }
+    if ($mailpit_origin != "https://@HOST@") { return 403; }
+    location / {
+        # Resolve at request time so Mailpit can stop or be replaced without affecting the app.
+        resolver 127.0.0.11 valid=1s ipv6=off;
+        resolver_timeout 2s;
+        set $mailpit mailcatcher:8025;
+        proxy_pass http://$mailpit;
+        proxy_next_upstream off;
+        proxy_redirect off;
+        proxy_connect_timeout 3s;
+        proxy_read_timeout 30s;
+        proxy_set_header Host @HOST@;
+        include /etc/nginx/conf.d/proxy-headers.inc;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Sec-WebSocket-Key $http_sec_websocket_key;
+        proxy_set_header Sec-WebSocket-Version $http_sec_websocket_version;
+    }
+}

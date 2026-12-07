@@ -21,10 +21,16 @@ final class Startup
         $checkout = $installation->checkout;
         $build = isset($options['--build-only']);
         $isolated = $installation->isolated;
+        $mailpit = isset($options['--mailpit-inbox']);
+        Native::require(!$mailpit || (!$isolated && !$build), 'Mailpit HTTPS requires primary runtime startup');
         // Validate the saved approval model before preparing or starting anything.
         $roots = $build ? null : new ApprovedRoots($installation);
         $task = isset($options['--task']) ? (string) $options['--task'] : null;
         $registration = DomainBinding::ensure($installation, $task, isset($options['--unregistered-worktree']));
+        Native::require(
+            !$mailpit || ($registration['mailpit'] ?? false) === $installation->project,
+            'Authorize the primary inbox with local-domain plan --primary --mailpit on and apply first'
+        );
         $shared = isset($options['--shared-ingress']) || (!$isolated && $registration !== null);
         $installation->admitStorage();
         $fallback = ($isolated ? $installation->project : 'fight-agent-os').'.localhost';
@@ -38,7 +44,7 @@ final class Startup
             return Native::process([...$args, '--profile', 'https', 'build'], $checkout, $env)[0];
         }
         if ($isolated || $shared) {
-            Ingress::prepare($installation, $host);
+            Ingress::prepare($installation, $host, $mailpit ? $registration['id'] : null);
             $args = $installation->compose($shared);
             $url = 'https://'.$host;
         } else {
@@ -151,6 +157,10 @@ final class Startup
             Ingress::probe($checkout, $url, ['--connect-to', 'localhost:18443:127.0.0.1:'.$port[1]], false);
         }
         echo $url."\n";
+        if ($mailpit) {
+            Ingress::live($installation->main, 'mail.'.$host);
+            echo 'Mailpit inbox ready: https://mail.'.$host."\n";
+        }
 
         return 0;
     }

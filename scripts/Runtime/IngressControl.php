@@ -138,9 +138,20 @@ final class IngressControl
                 continue;
             }
             Ingress::checkLeaf($supplier, $host);
+            $connection = DomainBinding::mailNamespace($host) === null ? 'proxy_set_header Connection "";' : implode(
+                "\n        ",
+                [
+                    'proxy_http_version 1.1;',
+                    'proxy_set_header Upgrade $http_upgrade;',
+                    'proxy_set_header Connection "upgrade";',
+                    'proxy_set_header Sec-WebSocket-Key $http_sec_websocket_key;',
+                    'proxy_set_header Sec-WebSocket-Version $http_sec_websocket_version;'
+                ]
+            );
             $blocks[] = strtr($template, [
                 '@STATE@/certs/@HOST@' => Ingress::certificates($supplier, $host),
                 '@HOST@'               => $host,
+                '@CONNECTION@'         => $connection,
                 '@STATE@'              => $state,
                 '@PORT@'               => (string) $port
             ]);
@@ -176,12 +187,19 @@ final class IngressControl
         foreach (self::hosts($supplier, $supplier) as $host) {
             unset($preview[$host]);
         }
+        $applications = $inboxes = [];
         foreach ($hosts as $host) {
             Ingress::live($supplier, $host, preview: isset($preview[$host]), retry: false);
+            if (DomainBinding::mailNamespace($host) === null) {
+                $applications[] = 'https://'.$host;
+            } else {
+                $inboxes[] = 'https://'.$host;
+            }
         }
         echo Native::json([
             'services_ready'               => true,
-            'verified_application_origins' => array_map(static fn (string $host): string => 'https://'.$host, $hosts),
+            'verified_application_origins' => $applications,
+            'verified_mailpit_origins'     => $inboxes,
             'trust_client'                 => 'curl default store',
             'config'                       => Ingress::state($supplier).'/compose.json'
         ])."\n";
@@ -201,7 +219,11 @@ final class IngressControl
                 continue;
             }
             $target = IngressClient::target($root, $path === $root ? null : $path);
-            $bound = DomainBinding::current($target, $supplier)['host'] ?? null;
+            $binding = DomainBinding::current($target, $supplier);
+            $bound = $binding['host'] ?? null;
+            if ($binding['mailpit'] ?? false) {
+                $hosts[] = 'mail.'.$binding['host'];
+            }
             if ($bound !== null || $target->isolated || $root === $supplier) {
                 $hosts[] = $bound ?? $target->project.'.localhost';
             }
