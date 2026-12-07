@@ -29,6 +29,7 @@ server {
         proxy_ssl_trusted_certificate "@STATE@/certs/rootCA.pem";
         proxy_set_header Host @HOST@;
         include "@STATE@/proxy-headers.conf";
+        @CONNECTION@
         proxy_connect_timeout 3s;
         proxy_read_timeout 30s;
         proxy_redirect off;
