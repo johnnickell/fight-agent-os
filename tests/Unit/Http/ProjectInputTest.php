@@ -121,6 +121,29 @@ final class ProjectInputTest extends TestCase
     }
 
     /**
+     * Requires explicit replacement intent and refuses malformed upstream evidence
+     *
+     * @param array<string, mixed> $input
+     */
+    #[DataProvider('malformedSourceChanges')]
+    public function testRejectsMalformedSourceChange(array $input): void
+    {
+        $this->expectException(ProjectInputRejected::class);
+        ProjectInput::sourceChange($input);
+    }
+
+    /**
+     * Supplies ambiguous source change bodies that must not erase or replace stored evidence
+     *
+     * @return iterable<string, array{array<string, mixed>}>
+     */
+    public static function malformedSourceChanges(): iterable
+    {
+        yield 'omitted primary' => [[]];
+        yield 'malformed upstream' => [['primary_source' => null, 'upstream_source' => []]];
+    }
+
+    /**
      * Builds a request with route values from the HTTP adapter boundary
      */
     private function request(?string $workspace = null, ?string $project = null): ServerRequestInterface

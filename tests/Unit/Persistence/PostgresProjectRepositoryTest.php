@@ -276,6 +276,43 @@ final class PostgresProjectRepositoryTest extends TestCase
     }
 
     /**
+     * Keeps a competing restore's source-claim failure within the Project conflict contract
+     */
+    public function testRestoreReportsCompetingSourceClaim(): void
+    {
+        $project = $this->project();
+        $before = $project->archive(1, false, $project->updatedBy, $project->updatedAt->modify('+1 second'));
+        $after = $before->restore(2, 1, $before->updatedBy, $before->updatedAt->modify('+1 second'));
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->expects(self::once())->method('update')->willReturn(1);
+        $connection->expects(self::once())->method('executeStatement')->willThrowException(
+            new UniqueConstraintViolationException(new PgSqlException(
+                'duplicate key value violates unique constraint "uq_workspace_project_active_source"',
+                '23505'
+            ), null)
+        );
+        try {
+            new PostgresProjectRepository($connection)->saveTransition($before, $after);
+            self::fail('Expected the competing source claim to refuse restore.');
+        } catch (ProjectConflict $conflict) {
+            self::assertSame('source', $conflict->reason);
+        }
+    }
+
+    /**
+     * Refuses a Project lock without the owning transaction
+     */
+    public function testCannotLockWithoutTransaction(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $connection->expects(self::never())->method('fetchAssociative');
+        $this->expectException(\LogicException::class);
+        new PostgresProjectRepository($connection)->lock(WorkspaceId::generate(), ProjectId::generate());
+    }
+
+    /**
      * Distinguishes Project claims from unrelated storage constraints
      *
      * @return iterable<string, array{string, ?string}>

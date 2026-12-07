@@ -608,6 +608,11 @@ final class CheckoutLinkInspectionTest extends TestCase
         if ($operation === 'list') {
             $handler = new ListProjectCheckoutsHandler($projects, $worktrees, $reader, $audit);
             $handler->handle(QueryMessage::create($query));
+        } elseif ($operation === 'explain') {
+            new ExplainCheckoutMatchHandler($reader)->handle(QueryMessage::create($query));
+        } elseif ($operation === 'relink') {
+            new RelinkCheckoutHandler($reader, $checkouts, $worktrees, $audit, $uow, $events, $clock)
+                ->handle(CommandMessage::create($designate));
         } elseif ($operation === 'link') {
             new LinkCheckoutHandler($reader, $checkouts, $worktrees, $audit, $uow, $events, $clock)
                 ->handle(CommandMessage::create($designate));
@@ -624,7 +629,7 @@ final class CheckoutLinkInspectionTest extends TestCase
      */
     public static function refusedOperations(): iterable
     {
-        foreach (['link', 'list', 'designate'] as $operation) {
+        foreach (['link', 'list', 'designate', 'explain', 'relink'] as $operation) {
             yield $operation.' wrong message' => [$operation, 'wrong message', InvalidArgumentException::class];
         }
         yield 'absent list scope' => ['list', 'missing project', ResourceNotFound::class];
@@ -709,9 +714,10 @@ final class CheckoutLinkInspectionTest extends TestCase
             CheckoutId::generate(),
             $this->host->workspaceId,
             $owner,
-            $this->host->id,
+            $case === 'wrong-host' ? HostId::generate() : $this->host->id,
             $initial->commonPath,
-            $initial->commonIdentity
+            $initial->commonIdentity,
+            $case === 'superseded'
         );
         $old = new Worktree(
             WorktreeId::generate(),
@@ -725,10 +731,13 @@ final class CheckoutLinkInspectionTest extends TestCase
         $target = null;
         $claim = null;
         $worktrees = match ($case) {
-            'unique-source', 'missing', 'ambiguous', 'foreign-claim', 'unavailable', 'unverified' => [],
+            'unique-source', 'missing', 'source-free', 'ambiguous', 'foreign-claim', 'unavailable', 'unverified' => [],
             default => [$old]
         };
         switch ($case) {
+            case 'unknown-selection':
+                $target = WorktreeId::generate();
+                // Fall through to observe a distinct Worktree under the linked Checkout.
             case 'sibling':
                 $path = 'sibling';
                 $candidate = new CheckoutContinuity(
@@ -739,6 +748,21 @@ final class CheckoutLinkInspectionTest extends TestCase
                 );
                 $claim = $checkout;
                 break;
+            case 'wrong-selection':
+                $target = WorktreeId::generate();
+                break;
+            case 'remount':
+                $target = $old->id;
+                $claim = $checkout;
+                break;
+            case 'remount-unselected':
+                $claim = $checkout;
+                break;
+            case 'move-unselected':
+            case 'superseded':
+            case 'old-still-visible':
+            case 'wrong-host':
+            case 'stale-relink':
             case 'move':
                 $path = 'moved';
                 $candidate = new CheckoutContinuity(
@@ -747,7 +771,9 @@ final class CheckoutLinkInspectionTest extends TestCase
                     $initial->commonIdentity,
                     str_repeat('d', 64)
                 );
-                $target = $old->id;
+                if (in_array($case, ['move', 'old-still-visible', 'wrong-host', 'stale-relink'], true)) {
+                    $target = $old->id;
+                }
                 break;
             case 'retained':
             case 'replacement':
@@ -773,6 +799,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'foreign-claim':
                 $claim = $checkout;
                 break;
+            case 'source-free':
             case 'missing':
             case 'linked-missing':
                 $remotes = [];
@@ -788,17 +815,42 @@ final class CheckoutLinkInspectionTest extends TestCase
                 }
                 break;
         }
+        if ($case === 'archived') {
+            $this->project = $this->project->archive(1, false, $this->actorId, $this->now);
+        } elseif (in_array($case, ['fork', 'source-free'], true)) {
+            $sources = $case === 'fork' ? new ProjectSources(
+                $this->project->sources->primary,
+                [],
+                SourceDescriptor::fromInput([
+                    'type' => 'git_network_v1', 'locator' => 'https://example.test/upstream.git'
+                ])
+            ) : new ProjectSources();
+            $this->project = Project::register(
+                $this->project->id,
+                $this->host->workspaceId,
+                $this->project->metadata,
+                $sources,
+                $this->actorId,
+                $this->now
+            );
+            if ($case === 'fork') {
+                $remotes[] = ['name' => 'upstream', 'kind' => 'url', 'locator' => 'https://example.test/upstream.git'];
+            }
+        }
         $projects = $this->projectRepository($case === 'ambiguous');
         $projects->method('countActiveSourceOwners')->willReturn(2);
+        $mount = str_starts_with($case, 'remount') ? 'new approved activation' : 'approved mount revision 1, readonly';
         $evidence = $case === 'unavailable' ? null : self::evidence(
             $remotes,
             marker: $case === 'marker',
             path: '/approved/'.$path,
+            rootObservation: $mount,
             continuity: $case === 'unverified' ? null : $candidate
         );
-        $observer = $this->createStub(CheckoutObserver::class);
-        $observer->method('observe')->willReturnCallback(static fn($host, $root, $location): ?CheckoutEvidence =>
-            $location === $path ? $evidence : null);
+        $observer = $this->createMock(CheckoutObserver::class);
+        $observer->expects($case === 'archived' ? self::never() : self::atLeastOnce())->method('observe')
+            ->willReturnCallback(static fn($host, $root, $location): ?CheckoutEvidence =>
+                $location === $path ? $evidence : ($case === 'old-still-visible' ? $oldEvidence : null));
         $checkouts = $this->createStub(CheckoutRepository::class);
         $checkouts->method('at')->willReturn($claim);
         $trees = $this->createStub(WorktreeRepository::class);
@@ -824,13 +876,19 @@ final class CheckoutLinkInspectionTest extends TestCase
             $target
         );
         self::assertEquals($query, ExplainCheckoutMatch::fromArray($query->toArray()));
+        if ($case === 'superseded') {
+            self::assertNull($reader->available($old));
+        }
+        if ($case === 'unknown-selection') {
+            $this->expectException(ResourceNotFound::class);
+        }
         $view = new ExplainCheckoutMatchHandler($reader)->handle(QueryMessage::create($query));
         self::assertSame($outcome, $view->outcome);
         self::assertSame($reason, $view->reason);
         if ($case === 'foreign-claim' || $case === 'marker') {
             self::assertNull($view->checkoutId);
         }
-        if ($case !== 'move' && $case !== 'replacement') {
+        if (!in_array($case, ['move', 'replacement', 'remount', 'stale-relink'], true)) {
             self::assertNull($view->confirmation);
 
             return;
@@ -845,29 +903,35 @@ final class CheckoutLinkInspectionTest extends TestCase
             self::ROOT,
             $path,
             $view->confirmation,
-            $view->revision,
+            $case === 'stale-relink' ? $view->revision + 1 : $view->revision,
             CheckoutId::generate(),
             WorktreeId::generate()
         );
         self::assertEquals($command, RelinkCheckout::fromArray($command->toArray()));
         $order = new ArrayObject();
-        $uow = $this->createStub(TransactionalUnitOfWork::class);
-        $uow->method('commitTransactional')->willReturnCallback(static function (callable $effect) use ($order): void {
-            $effect();
-            $order->append('commit');
-        });
+        $stale = $case === 'stale-relink';
+        $uow = $this->createMock(TransactionalUnitOfWork::class);
+        $uow->expects($stale ? self::never() : self::once())->method('commitTransactional')->willReturnCallback(
+            static function (callable $effect) use ($order): void {
+                $effect();
+                $order->append('commit');
+            }
+        );
         $events = $this->createMock(EventDispatcher::class);
         $expected = new CheckoutRelinked(
             $this->project->id,
-            $case === 'move' ? $old->checkout->id : $command->replacementCheckoutId
+            $case === 'replacement' ? $command->replacementCheckoutId : $old->checkout->id
         );
-        $events->expects(self::once())->method('trigger')->willReturnCallback(
+        $events->expects($stale ? self::never() : self::once())->method('trigger')->willReturnCallback(
             static function (CheckoutRelinked $event) use ($order, $expected): void {
                 self::assertEquals($expected, $event);
                 self::assertEquals($expected, CheckoutRelinked::fromArray($event->toArray()));
                 self::assertSame(['commit'], $order->getArrayCopy());
             }
         );
+        if ($stale) {
+            $this->expectException(ProjectConflict::class);
+        }
         new RelinkCheckoutHandler(
             $reader,
             $checkouts,
@@ -902,6 +966,18 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['retained', 'confirmation_required', 'retained_location_needs_reconciliation'];
         yield ['replacement', 'confirmation_required', 'replacement_checkout_candidate'];
         yield ['unverified-relink', 'refused', 'relink_identity_unverified'];
+        yield ['wrong-selection', 'refused', 'worktree_already_linked'];
+        yield ['unknown-selection', 'refused', ''];
+        yield ['remount', 'confirmation_required', 'mount_reconfirmation_required'];
+        yield ['remount-unselected', 'confirmation_required', 'existing_worktree_needs_reconciliation'];
+        yield ['move-unselected', 'confirmation_required', 'existing_checkout_observed_at_new_location'];
+        yield ['old-still-visible', 'refused', 'relink_identity_unverified'];
+        yield ['wrong-host', 'refused', 'relink_identity_unverified'];
+        yield ['stale-relink', 'confirmation_required', 'moved_link'];
+        yield ['superseded', 'refused', 'checkout_superseded'];
+        yield ['source-free', 'confirmation_required', 'source_missing_explicit_selection'];
+        yield ['fork', 'confirmation_required', 'fork_upstream_requires_resolution'];
+        yield ['archived', 'refused', 'project_archived'];
     }
 
     /**
