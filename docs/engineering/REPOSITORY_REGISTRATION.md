@@ -175,8 +175,8 @@ canonical Host locations, not the root name or the container mount path. Reappro
 another name cannot create a second link. If the same verified activation observes an already linked Git common
 directory at a new Host location, fresh confirmation still returns `409`, even for another Project. The original
 link remains unavailable at its saved location; its IDs, history and designation do not change. This check does
-not compare across activations. Reused filesystem IDs can evade observation of replacement. Manual reconfirmation
-is future TASK-00080 work.
+not compare across activations. Reused filesystem IDs can evade observation of replacement. To reconfirm an
+unavailable link explicitly, see [reconcile a checkout](#reconcile-a-checkout-or-change-a-registration).
 
 Apply `Version20261206020424` before running this code. If pre-existing duplicate observations prevent migration,
 stop and preserve both records and their history; the migration does not choose a winner or delete anything.
@@ -186,6 +186,8 @@ stop and preserve both records and their history; the migration does not choose 
 These versioned operations are relative to `/api/v1/workspaces/{workspace_id}/projects/{project_id}`.
 They require current initial Workspace administrator scope as well as the named operation permission.
 Apply the managed permission policy for the new operations; earlier permissions do not imply them.
+See the [checkout reconciliation flow](repository-registration/README.md) for the preview, confirmation and
+PostgreSQL transaction boundaries.
 
 | Operation | Permission | Result |
 |---|---|---|
@@ -213,14 +215,20 @@ Project name, slug or branch label for authority:
 
 Reconciliation updates only PostgreSQL. A move or remount preserves Checkout/Worktree IDs and the saved
 designation, appends locator history, and does not repair Git paths. Siblings still need fresh observations;
-an unverified sibling stays unavailable. A confirmed replacement releases the old Checkout's location claims
-but retains all old rows, locators, audit and designation. The list marks those rows `superseded: true`.
-Designation does not move to the replacement: select an available Worktree separately if needed.
+an unverified sibling stays unavailable. A replacement proposal shows `replacement_impact`: every Worktree of
+that Checkout, its ID and approved relative locator, whether it is designated, and its unavailable state after
+replacement. Confirmation is bound to that list and the proposal revision. A confirmed replacement releases the
+old location claims but retains all old rows, locators, audit and designation. The list marks those rows
+`superseded: true`. Designation does not move to the replacement: select an available Worktree separately if needed.
 `GET /checkouts` includes the latest 25 link, designation and reconciliation changes, newest first.
-Older records that predate safe locator storage return null locator fields, not raw Host paths. A new activation never automatically restores use. An unchanged locator on a new activation can
-only be manually reconfirmed when the Worktree and Git admin observation also match. A move also needs the
-same qualified common directory and no qualified observation at the former location. These checks detect
-observed changes; they are not durable object identity or proof against filesystem ID reuse. Never reuse a
+Older records that predate safe locator storage return null locator fields, not raw Host paths.
+
+A new activation never automatically restores use. An unchanged locator on a new activation can only be
+manually reconfirmed when the Worktree and Git admin observation also match. A move needs the same qualified
+common directory, an independently matching working-directory observation and no qualified observation at the
+former location. Older links without independent directory evidence cannot preserve identity in a move; a
+qualified reconfirmation at the unchanged locator can record that evidence. These checks detect observed changes;
+they are not durable object identity or proof against filesystem ID reuse. Never reuse a
 Checkout ID for a known replacement clone. Git metadata alone cannot distinguish a marker-free byte copy
 from a separate new checkout; either requires explicit consent and new identities, never adoption of the old ID.
 
