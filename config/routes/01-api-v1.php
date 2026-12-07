@@ -134,6 +134,14 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         ->setName('api.v1.projects.restore');
     $api->put('/workspaces/{workspace_id}/projects/{project_id}/source', ChangeProjectSourceAction::class.':handle')
         ->setName('api.v1.projects.source');
+    $api->post(
+        '/workspaces/{workspace_id}/projects/{project_id}/source-preview',
+        \App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectSourceChangeAction::class.':handle'
+    )->setName('api.v1.projects.source-preview');
+    $api->get(
+        '/workspaces/{workspace_id}/projects/{project_id}/history',
+        \App\Adapter\Http\Action\Api\V1\Projects\ListProjectHistoryAction::class.':handle'
+    )->setName('api.v1.projects.history');
     $api->get('/workspaces/{workspace_id}/projects/{project_id}', GetProjectAction::class.':handle')
         ->setName('api.v1.projects.get');
     $api->get('/workspaces/{workspace_id}/projects', ListProjectsAction::class.':handle')

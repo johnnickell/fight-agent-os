@@ -4,46 +4,71 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
+use App\Adapter\Http\Action\Api\V1\Projects\ArchiveProjectAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ChangeProjectSourceAction;
 use App\Adapter\Http\Action\Api\V1\Projects\DesignateWorktreeAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ExplainCheckoutMatchAction;
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
 use App\Adapter\Http\Action\Api\V1\Projects\LinkCheckoutAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectCheckoutsAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ListProjectHistoryAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectConflictsAction;
+use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectSourceChangeAction;
 use App\Adapter\Http\Action\Api\V1\Projects\RegisterProjectAction;
+use App\Adapter\Http\Action\Api\V1\Projects\RelinkCheckoutAction;
+use App\Adapter\Http\Action\Api\V1\Projects\RestoreProjectAction;
 use App\Adapter\Http\Action\Api\V1\References\GenerateExceptionalReferenceAction;
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
+use App\Adapter\Http\Responder\Api\V1\Projects\CheckoutMatchResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\GetProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\ListProjectsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewCheckoutLinkResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewProjectConflictsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\ProjectCheckoutsResponder;
+use App\Adapter\Http\Responder\Api\V1\Projects\ProjectMutationResponder;
+use App\Adapter\Http\Responder\Api\V1\Projects\ProjectReconciliationReadsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\RegisterProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\References\GenerateExceptionalReferenceResponder;
 use App\Adapter\Reference\ExceptionalReferences;
 use App\Application\Workspace\Checkout\CheckoutLinkPreview;
+use App\Application\Workspace\Checkout\CheckoutMatchView;
 use App\Application\Workspace\Checkout\ProjectCheckoutsView;
+use App\Application\Workspace\Project\ProjectChangeAudit;
+use App\Application\Workspace\Project\QueryHandler\ListProjectHistoryHandler;
+use App\Application\Workspace\Project\QueryHandler\PreviewProjectSourceChangeHandler;
+use App\Application\Workspace\Project\View\ProjectChange;
 use App\Application\Workspace\Project\View\ProjectConflicts;
 use App\Application\Workspace\Project\View\ProjectPage;
 use App\Application\Workspace\Project\View\ProjectView;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
+use App\Domain\Workspace\Checkout\Command\RelinkCheckout;
+use App\Domain\Workspace\Checkout\Query\ExplainCheckoutMatch;
 use App\Domain\Workspace\Checkout\Query\ListProjectCheckouts;
 use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\HostId;
+use App\Domain\Workspace\Project\Command\ArchiveProject;
+use App\Domain\Workspace\Project\Command\ChangeProjectSource;
 use App\Domain\Workspace\Project\Command\RegisterProject;
+use App\Domain\Workspace\Project\Command\RestoreProject;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
+use App\Domain\Workspace\Project\ProjectLifecycle;
 use App\Domain\Workspace\Project\ProjectMetadata;
+use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\Query\GetProjectById;
+use App\Domain\Workspace\Project\Query\ListProjectHistory;
 use App\Domain\Workspace\Project\Query\ListProjects;
 use App\Domain\Workspace\Project\Query\PreviewProjectConflicts;
+use App\Domain\Workspace\Project\Query\PreviewProjectSourceChange;
+use App\Domain\Workspace\Project\SourceChangeReason;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
@@ -66,7 +91,9 @@ use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Query\Query;
+use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -477,6 +504,231 @@ final class ProjectActionsTest extends TestCase
     }
 
     /**
+     * Uses the authenticated actor and expected state for each Project transition
+     */
+    #[DataProvider('projectTransitions')]
+    public function testProjectTransitionMapsExactIntent(string $operation, bool $valid): void
+    {
+        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $admission = $this->admission($queries);
+        $commands = $this->createMock(CommandBus::class);
+        $responder = new ProjectMutationResponder($this->responses);
+        $worktree = WorktreeId::generate();
+        $host = HostId::generate();
+        $proof = '1700000000.'.str_repeat('b', 64);
+        $descriptor = (object) ['type' => 'git_network_v1', 'locator' => 'https://github.com/Team/Project.git'];
+        $upstream = (object) ['type' => 'git_network_v1', 'locator' => 'https://github.com/Origin/Project.git'];
+        $input = ['expected_revision' => 3, 'actor_id' => UserId::generate()->toString()];
+        [$action, $extra] = match ($operation) {
+            'source' => [new ChangeProjectSourceAction($commands, $admission, $responder), [
+                'expected_lifecycle_revision' => 2,
+                'reason'                      => $valid ? 'upstream_changed' : 'unknown',
+                'primary_source'              => $descriptor,
+                'upstream_source'             => $upstream
+            ]],
+            'archive' => [new ArchiveProjectAction($commands, $admission, $responder), []],
+            'restore' => [new RestoreProjectAction($commands, $admission, $responder), [
+                'expected_source_revision' => $valid ? 2 : 0
+            ]],
+            default => [new RelinkCheckoutAction($commands, $admission, $responder), [
+                'host_id'      => $host->toString(),
+                'worktree_id'  => $worktree->toString(),
+                'root_locator' => 'root:fixtures',
+                'confirmation' => $proof,
+                'confirm'      => $valid
+            ]]
+        };
+        if (!$valid) {
+            $commands->expects(self::never())->method('execute');
+            $this->expectException(ProjectInputRejected::class);
+        } else {
+            $commands->expects(self::once())->method('execute')->willReturnCallback(function (Command $command) use (
+                $operation,
+                $host,
+                $proof,
+                $worktree
+            ): void {
+                $data = $command->toArray();
+                self::assertSame($this->workspace->toString(), $data['workspace_id']);
+                self::assertSame($this->project->toString(), $data['project_id']);
+                self::assertSame($this->actor->getId()->toString(), $data['actor_id']);
+                self::assertSame(3, $data['expected_revision']);
+                if ($operation === 'source') {
+                    self::assertInstanceOf(ChangeProjectSource::class, $command);
+                    self::assertSame(2, $command->expectedLifecycleRevision);
+                    self::assertSame('team', $command->sources->primary?->toArray()['owner']);
+                    self::assertSame('origin', $command->sources->upstream?->toArray()['owner']);
+                    self::assertCount(1, $command->sources->all());
+                    self::assertSame('upstream_changed', $command->reason->value);
+                } elseif ($operation === 'restore') {
+                    self::assertInstanceOf(RestoreProject::class, $command);
+                    self::assertSame(2, $command->expectedSourceRevision);
+                } elseif ($operation === 'archive') {
+                    self::assertInstanceOf(ArchiveProject::class, $command);
+                } else {
+                    self::assertInstanceOf(RelinkCheckout::class, $command);
+                    self::assertEquals($host, $command->hostId);
+                    self::assertEquals($worktree, $command->worktreeId);
+                    self::assertSame(['root:fixtures', '', $proof], [
+                        $command->rootLocator, $command->relativePath, $command->confirmation
+                    ]);
+                }
+            });
+        }
+        $this->assertAcknowledged($action->handle($this->request()->withAttribute(JsonBody::class, $input + $extra)));
+    }
+
+    /**
+     * Supplies authorized transitions and refusals before mutation dispatch
+     *
+     * @return iterable<string, array{string, bool}>
+     */
+    public static function projectTransitions(): iterable
+    {
+        yield 'archive' => ['archive', true];
+        foreach (['source', 'restore', 'relink'] as $operation) {
+            yield $operation => [$operation, true];
+            yield $operation.' refused' => [$operation, false];
+        }
+    }
+
+    /**
+     * Returns a safe ambiguous outcome for the explicitly selected location
+     */
+    public function testExplainCheckoutMatchMapsSafeEvidence(): void
+    {
+        $host = HostId::generate();
+        $worktree = WorktreeId::generate();
+        $queries = $this->queries(function (Query $query) use ($host, $worktree): CheckoutMatchView {
+            self::assertInstanceOf(ExplainCheckoutMatch::class, $query);
+            self::assertEquals($host, $query->hostId);
+            self::assertEquals($this->project, $query->projectId);
+            self::assertEquals($this->actor->getId(), $query->actorId);
+            self::assertContains($worktree->toString(), $query->toArray());
+
+            return new CheckoutMatchView('refused', 'ambiguous_source', 'select_source', 2);
+        });
+        $action = new ExplainCheckoutMatchAction(
+            $queries,
+            $this->admission($queries),
+            new CheckoutMatchResponder($this->responses)
+        );
+        $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
+            'host_id' => $host->toString(), 'root_locator' => 'root:fixtures', 'worktree_id' => $worktree->toString()
+        ]));
+        self::assertSame([
+            'outcome'        => 'refused',
+            'reason'         => 'ambiguous_source',
+            'next_action'    => 'select_source',
+            'revision'       => 2,
+            'checkout_id'    => null,
+            'worktree_id'    => null,
+            'previous_root'  => null,
+            'previous_path'  => null,
+            'candidate_root' => null,
+            'candidate_path' => null,
+            'confirmation'   => null
+        ], $this->data($response));
+    }
+
+    /**
+     * Reports claims using normalized descriptors, excluding the selected Project and upstream
+     */
+    public function testSourcePreviewReturnsSafeAdvisoryFacts(): void
+    {
+        $source = SourceDescriptor::fromInput([
+            'type' => 'git_network_v1', 'locator' => 'https://github.com/Team/Project.git'
+        ]);
+        $repository = $this->createMock(ProjectRepository::class);
+        $repository->expects(self::once())->method('getById')->with($this->workspace, $this->project)
+            ->willReturn($this->projectRecord());
+        $repository->expects(self::once())->method('countActiveSourceOwners')
+            ->with($this->workspace, [$source], $this->project)->willReturn(1);
+        $queries = $this->queries(static function (Query $query) use ($repository): mixed {
+            self::assertInstanceOf(PreviewProjectSourceChange::class, $query);
+            self::assertEquals($query, PreviewProjectSourceChange::fromArray($query->toArray()));
+
+            return new PreviewProjectSourceChangeHandler($repository)->handle(QueryMessage::create($query));
+        });
+        $action = new PreviewProjectSourceChangeAction(
+            $queries,
+            $this->admission($queries),
+            new ProjectReconciliationReadsResponder($this->responses)
+        );
+        $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
+            'primary_source'  => (object) [
+                'type' => 'git_network_v1', 'locator' => 'https://github.com/Team/Project.git'
+            ],
+            'upstream_source' => (object) [
+                'type' => 'git_network_v1', 'locator' => 'https://github.com/Origin/Project.git'
+            ]
+        ]));
+        $data = $this->data($response);
+        self::assertSame(
+            ['sources', 'lifecycle', 'source_revision', 'lifecycle_revision', 'source_claimed'],
+            array_keys($data)
+        );
+        self::assertSame($source->toArray(), $data['sources']['primary']);
+        self::assertSame('origin', $data['sources']['upstream']['owner']);
+        self::assertSame(['active', 1, 1, true], array_slice(array_values($data), 1));
+    }
+
+    /**
+     * Returns a bounded history page without action IDs, raw requests or a new authority grant
+     */
+    public function testProjectHistoryReturnsOnlySafeTransitionFacts(): void
+    {
+        $project = $this->projectRecord();
+        $actor = $this->actor->getId();
+        $repository = $this->createMock(ProjectRepository::class);
+        $repository->expects(self::once())->method('getById')->with($this->workspace, $this->project)
+            ->willReturn($project);
+        $audit = $this->createMock(ProjectChangeAudit::class);
+        $audit->expects(self::once())->method('slice')->with($this->workspace, $this->project, 4, 3)->willReturn([
+            new ProjectChange($actor, $this->at, 2, 3, ProjectLifecycle::ARCHIVED, ProjectLifecycle::ACTIVE),
+            new ProjectChange(
+                $actor,
+                $this->at,
+                1,
+                2,
+                new ProjectSources(),
+                $project->sources,
+                SourceChangeReason::LOCATOR_CHANGED
+            ),
+            new ProjectChange($actor, $this->at, 1, 2, ProjectLifecycle::ACTIVE, ProjectLifecycle::ARCHIVED)
+        ]);
+        $queries = $this->queries(static function (Query $query) use ($repository, $audit): mixed {
+            self::assertInstanceOf(ListProjectHistory::class, $query);
+            self::assertEquals($query, ListProjectHistory::fromArray($query->toArray()));
+
+            return new ListProjectHistoryHandler($repository, $audit)->handle(QueryMessage::create($query));
+        });
+        $action = new ListProjectHistoryAction(
+            $queries,
+            $this->admission($queries),
+            new ProjectReconciliationReadsResponder($this->responses)
+        );
+        $data = $this->data($action->handle($this->request()->withAttribute(QueryString::class, [
+            'offset' => '4', 'limit' => '2'
+        ])));
+        self::assertSame(['items', 'offset', 'limit', 'has_more'], array_keys($data));
+        self::assertSame([4, 2, true], array_slice(array_values($data), 1));
+        self::assertSame(['restored', 'source_changed'], array_column($data['items'], 'kind'));
+        self::assertSame([
+            'kind'            => 'restored',
+            'actor_id'        => $actor->toString(),
+            'at'              => '2026-10-20T12:00:00.123456+00:00',
+            'before_revision' => 2,
+            'after_revision'  => 3,
+            'before'          => 'archived',
+            'after'           => 'active',
+            'reason'          => null
+        ], $data['items'][0]);
+        self::assertSame('locator_changed', $data['items'][1]['reason']);
+        self::assertSame('app', $data['items'][1]['after']['primary']['repository']);
+    }
+
+    /**
      * Keeps a mutation acknowledgement separate from physical link reads
      */
     private function assertAcknowledged(ResponseInterface $response): void
@@ -552,18 +804,26 @@ final class ProjectActionsTest extends TestCase
      */
     private function view(): ProjectView
     {
+        return ProjectView::fromProject($this->projectRecord());
+    }
+
+    /**
+     * Supplies the current Project in the admitted scope
+     */
+    private function projectRecord(): Project
+    {
         $source = static fn (string $name): SourceDescriptor => SourceDescriptor::fromInput([
             'type' => 'github_repository_v1', 'locator' => 'https://github.com/team/'.$name
         ]);
 
-        return ProjectView::fromProject(Project::register(
+        return Project::register(
             $this->project,
             $this->workspace,
             new ProjectMetadata('Project Alpha', 'project-alpha'),
             new ProjectSources($source('app'), [$source('mirror')]),
             $this->actor->getId(),
             $this->at
-        ));
+        );
     }
 
     /**

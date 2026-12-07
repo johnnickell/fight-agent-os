@@ -183,14 +183,29 @@ SQL,
     /**
      * @inheritDoc
      */
-    public function countActiveSourceOwners(WorkspaceId $workspaceId, array $sources): int
-    {
-        return (int) $this->connection->fetchOne(<<<'SQL'
+    public function countActiveSourceOwners(
+        WorkspaceId $workspaceId,
+        array $sources,
+        ?ProjectId $excludeProject = null
+    ): int {
+        if ($sources === []) {
+            return 0;
+        }
+        $statement = <<<'SQL'
 SELECT COUNT(DISTINCT project_id) FROM project_sources
 WHERE workspace_id = ? AND descriptor_version = 1 AND active AND source_key IN (?)
-SQL, [
+SQL;
+        $parameters = [
             $workspaceId->toString(), array_map(static fn(SourceDescriptor $source): string => $source->key(), $sources)
-        ], [ParameterType::STRING, ArrayParameterType::STRING]);
+        ];
+        $types = [ParameterType::STRING, ArrayParameterType::STRING];
+        if ($excludeProject !== null) {
+            $statement .= ' AND project_id <> ?';
+            $parameters[] = $excludeProject->toString();
+            $types[] = ParameterType::STRING;
+        }
+
+        return (int) $this->connection->fetchOne($statement, $parameters, $types);
     }
 
     /**

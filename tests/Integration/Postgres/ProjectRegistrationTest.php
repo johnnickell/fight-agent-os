@@ -15,7 +15,10 @@ use App\Domain\Workspace\Checkout\Event\CheckoutLinked;
 use App\Domain\Workspace\Checkout\Event\CheckoutRelinked;
 use App\Domain\Workspace\Host\Command\EnrollInitialHost;
 use App\Domain\Workspace\Host\HostId;
+use App\Domain\Workspace\Project\Event\ProjectArchived;
 use App\Domain\Workspace\Project\Event\ProjectRegistered;
+use App\Domain\Workspace\Project\Event\ProjectRestored;
+use App\Domain\Workspace\Project\Event\ProjectSourceChanged;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
@@ -97,6 +100,8 @@ final class ProjectRegistrationTest extends TestCase
     private ?CheckoutObserver $checkoutObserver = null;
     private bool $checkoutReplyLost = false;
     private bool $relinkReplyLost = false;
+    /** @var class-string|null */
+    private ?string $projectReplyLost = null;
     /** @var list<class-string> */
     private array $checkoutEvents = [];
     private DateTimeImmutable $time;
@@ -905,6 +910,29 @@ SQL);
     }
 
     /**
+     * Holds two observed source claims without revealing the other registration or granting automatic authority
+     */
+    public function testObservedSourcesClaimedByTwoProjectsAreAmbiguous(): void
+    {
+        [$id, $host, $observer] = $this->checkoutFixture();
+        $observer->secondSource = 'https://github.com/other/target.git';
+        $other = $this->assertResponse($this->request('POST', '', [
+            ...$this->input('other-target'),
+            'primary_source' => ['type' => 'git_network_v1', 'locator' => $observer->secondSource]
+        ]), 201, 'register')['data']['project_id'];
+        $before = $this->counts();
+        $response = $this->request('POST', '/'.$id.'/checkout-match', [
+            'host_id' => $host->toString(), 'root_locator' => 'root:sample', 'relative_path' => 'checkout'
+        ]);
+        $match = $this->assertResponse($response, 200, 'match')['data'];
+        self::assertSame('multiple_active_source_matches', $match['reason']);
+        self::assertSame('confirmation_required', $match['outcome']);
+        self::assertNull($match['confirmation']);
+        self::assertStringNotContainsString($other, (string) $response->getBody());
+        self::assertSame($before, $this->counts());
+    }
+
+    /**
      * Explains a move, rejects mismatched consent and keeps the exact identities and designation after confirmation
      */
     public function testMoveRequiresExactRelinkConsent(): void
@@ -1126,6 +1154,26 @@ SQL);
         self::assertStringNotContainsString($other, json_encode($preview, JSON_THROW_ON_ERROR));
         $restore = ['expected_revision' => 2, 'expected_source_revision' => 1];
         $this->assertResponse($this->request('POST', $suffix.'/restores', $restore), 409, 'restore');
+        $conflict = $this->assertResponse($this->request('POST', $suffix.'/source-preview', [
+            'primary_source' => $original
+        ]), 200, 'source-preview')['data'];
+        self::assertTrue($conflict['source_claimed']);
+        self::assertSame('archived', $conflict['lifecycle']);
+        self::assertStringNotContainsString($other, json_encode($conflict, JSON_THROW_ON_ERROR));
+        $proposed = [
+            'primary_source'  => ['type' => 'git_network_v1', 'locator' => 'https://example.test/fork.git'],
+            'upstream_source' => $original
+        ];
+        $clear = $this->assertResponse(
+            $this->request('POST', $suffix.'/source-preview', $proposed),
+            200,
+            'source-preview'
+        );
+        self::assertFalse($clear['data']['source_claimed']);
+        self::assertSame('sample.git', $clear['data']['sources']['upstream']['path']);
+        self::assertSame(1, $clear['data']['source_revision']);
+        self::assertSame(2, $clear['data']['lifecycle_revision']);
+        $this->time = $this->time->modify('+1 second');
         $this->assertResponse($this->request('PUT', $suffix.'/source', [
             'expected_revision'           => 1,
             'expected_lifecycle_revision' => 2,
@@ -1134,6 +1182,7 @@ SQL);
             'upstream_source'             => $original
         ]), 200, 'source');
         $this->assertResponse($this->request('POST', $suffix.'/restores', $restore), 409, 'restore');
+        $this->time = $this->time->modify('+1 second');
         $this->assertResponse($this->request('POST', $suffix.'/restores', [
             ...$restore, 'expected_source_revision' => 2
         ]), 200, 'restore');
@@ -1158,6 +1207,95 @@ SQL);
         self::assertSame('upstream_changed', $audit['reason']);
         self::assertSame('sample.git', $audit['before']['primary']['path']);
         self::assertSame('fork.git', $audit['after']['primary']['path']);
+        $ours = $this->assertResponse(
+            $this->request('POST', $suffix.'/source-preview', $proposed),
+            200,
+            'source-preview'
+        );
+        self::assertFalse($ours['data']['source_claimed']);
+        $firstPage = $this->assertResponse($this->request('GET', $suffix.'/history?limit=2'), 200, 'history')['data'];
+        self::assertTrue($firstPage['has_more']);
+        self::assertSame(['restored', 'source_changed'], array_column($firstPage['items'], 'kind'));
+        $publicChange = $firstPage['items'][1];
+        self::assertSame($this->actor->getId()->toString(), $publicChange['actor_id']);
+        self::assertSame([1, 2], [$publicChange['before_revision'], $publicChange['after_revision']]);
+        self::assertSame('upstream_changed', $publicChange['reason']);
+        self::assertSame('sample.git', $publicChange['before']['primary']['path']);
+        self::assertSame('fork.git', $publicChange['after']['primary']['path']);
+        $lastPage = $this->assertResponse($this->request('GET', $suffix.'/history?offset=2'), 200, 'history')['data'];
+        self::assertFalse($lastPage['has_more']);
+        self::assertSame(['archived'], array_column($lastPage['items'], 'kind'));
+        self::assertSame('active', $lastPage['items'][0]['before']);
+        self::assertSame('archived', $lastPage['items'][0]['after']);
+        self::assertNull($lastPage['items'][0]['reason']);
+        $unrelated = $this->assertResponse($this->request('GET', '/'.$other.'/history'), 200, 'history')['data'];
+        self::assertSame([], $unrelated['items']);
+    }
+
+    /**
+     * Distinguishes audit rollback from a committed transition with an uncertain response
+     *
+     * @phpstan-param class-string $event
+     */
+    #[DataProvider('projectTransitionFailures')]
+    public function testProjectTransitionRollbackAndUncertainReply(string $operation, string $event, string $kind): void
+    {
+        $id = $this->assertResponse($this->request('POST', '', $this->input('transition')), 201, 'register');
+        $suffix = '/'.$id['data']['project_id'];
+        if ($operation === 'restore') {
+            $archive = $this->request('POST', $suffix.'/archives', ['expected_revision' => 1]);
+            $this->assertResponse($archive, 200, 'archive');
+        }
+        [$method, $path, $body] = match ($operation) {
+            'source'  => ['PUT', '/source', [
+                'expected_revision'           => 1,
+                'expected_lifecycle_revision' => 1,
+                'reason'                      => 'locator_changed',
+                'primary_source'              => [
+                    'type' => 'git_network_v1', 'locator' => 'https://github.com/team/new'
+                ]
+            ]],
+            'archive' => ['POST', '/archives', ['expected_revision' => 1]],
+            default   => ['POST', '/restores', ['expected_revision' => 2, 'expected_source_revision' => 1]]
+        };
+        $before = $this->assertResponse($this->request('GET', $suffix), 200, 'get')['data'];
+        $history = $this->assertResponse($this->request('GET', $suffix.'/history'), 200, 'history')['data']['items'];
+        $constraint = "CHECK (action <> 'project_".$kind."')";
+        $this->connection->executeStatement(
+            'ALTER TABLE workspace_audit ADD CONSTRAINT fixture_project_audit_failure '.$constraint
+        );
+        try {
+            $this->assertResponse($this->request($method, $suffix.$path, $body), 500, $operation);
+            self::assertSame($before, $this->assertResponse($this->request('GET', $suffix), 200, 'get')['data']);
+            $retained = $this->assertResponse($this->request('GET', $suffix.'/history'), 200, 'history')['data'];
+            self::assertSame($history, $retained['items']);
+        } finally {
+            $this->connection->executeStatement(
+                'ALTER TABLE workspace_audit DROP CONSTRAINT fixture_project_audit_failure'
+            );
+        }
+        $this->time = $this->time->modify('+1 second');
+        $this->projectReplyLost = $event;
+        $this->assertResponse($this->request($method, $suffix.$path, $body), 500, $operation);
+        $current = $this->assertResponse($this->request('GET', $suffix), 200, 'get')['data'];
+        $revised = $operation === 'source' ? 'source_revision' : 'lifecycle_revision';
+        self::assertSame($before[$revised] + 1, $current[$revised]);
+        $page = $this->assertResponse($this->request('GET', $suffix.'/history'), 200, 'history')['data'];
+        self::assertSame($kind, $page['items'][0]['kind']);
+        self::assertSame($history, array_slice($page['items'], 1));
+        $this->assertResponse($this->request($method, $suffix.$path, $body), 409, $operation);
+    }
+
+    /**
+     * Supplies each write whose audit must commit before success-event delivery
+     *
+     * @return iterable<array{string, class-string, string}>
+     */
+    public static function projectTransitionFailures(): iterable
+    {
+        yield ['source', ProjectSourceChanged::class, 'source_changed'];
+        yield ['archive', ProjectArchived::class, 'archived'];
+        yield ['restore', ProjectRestored::class, 'restored'];
     }
 
     /**
@@ -1212,8 +1350,9 @@ SQL);
         string $path,
         string $operation
     ): void {
-        $this->revokeOperation($permission, custom: false);
-        $this->assertResponse($this->request($method, '/'.ProjectId::generate().'/'.$path, []), 403, $operation);
+        $this->revokeOperation($permission, custom: $permission === 'READ_PROJECTS');
+        $request = $this->request($method, '/'.ProjectId::generate().'/'.$path, $method === 'GET' ? null : []);
+        $this->assertResponse($request, 403, $operation);
     }
 
     /**
@@ -1226,6 +1365,8 @@ SQL);
         yield ['ARCHIVE_PROJECTS', 'POST', 'archives', 'archive'];
         yield ['RESTORE_PROJECTS', 'POST', 'restores', 'restore'];
         yield ['CHANGE_PROJECT_SOURCE', 'PUT', 'source', 'source'];
+        yield ['CHANGE_PROJECT_SOURCE', 'POST', 'source-preview', 'source-preview'];
+        yield ['READ_PROJECTS', 'GET', 'history', 'history'];
         yield ['EXPLAIN_CHECKOUT_MATCH', 'POST', 'checkout-match', 'match'];
         yield ['RELINK_PROJECT_CHECKOUTS', 'POST', 'checkout-relinks', 'relink'];
     }
@@ -1577,6 +1718,8 @@ JSON);
             'archive' => ['/projects/{project_id}/archives', 'post'],
             'restore' => ['/projects/{project_id}/restores', 'post'],
             'source' => ['/projects/{project_id}/source', 'put'],
+            'source-preview' => ['/projects/{project_id}/source-preview', 'post'],
+            'history' => ['/projects/{project_id}/history', 'get'],
             'match' => ['/projects/{project_id}/checkout-match', 'post'],
             'relink' => ['/projects/{project_id}/checkout-relinks', 'post'],
             'reference' => ['/references', 'post'], default => throw new \LogicException('Unknown operation')
@@ -1626,6 +1769,15 @@ JSON);
             }
         }
         $this->container->get('http.failure.logger')->setHandlers([$this->logs]);
+        if ($this->projectReplyLost !== null) {
+            $this->container->get(EventDispatcher::class)->addHandler(
+                ClassName::underscore($this->projectReplyLost),
+                function (): never {
+                    self::assertFalse($this->container->get(Connection::class)->isTransactionActive());
+                    throw new RuntimeException('secret-marker');
+                }
+            );
+        }
         if ($this->relinkReplyLost) {
             $this->container->get(EventDispatcher::class)->addHandler(
                 ClassName::underscore(CheckoutRelinked::class),

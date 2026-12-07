@@ -100,7 +100,9 @@ final readonly class SourceDescriptor
             $locator = ($fields['path_mode'] ?? '') === 'home_relative' ? $user.$host.':'.$path : $absolute;
         }
         $restored = self::fromInput(['type' => $fields['type'] ?? '', 'locator' => $locator]);
-        if ($restored->toArray() !== $fields) {
+        // JSON objects, including PostgreSQL JSONB, do not preserve member order.
+        $canonical = $restored->toArray();
+        if (array_replace($canonical, $fields) !== $canonical || count($canonical) !== count($fields)) {
             throw new ProjectInputRejected();
         }
 

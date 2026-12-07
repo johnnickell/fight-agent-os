@@ -191,6 +191,8 @@ Apply the managed permission policy for the new operations; earlier permissions 
 |---|---|---|
 | `POST /checkout-match` | `EXPLAIN_CHECKOUT_MATCH` | Read-only outcome and next action for an approved Host/root/path; optionally select a retained `worktree_id` to preview a relink |
 | `POST /checkout-relinks` | `RELINK_PROJECT_CHECKOUTS` | Reconfirms a retained link using the same location fields, its `worktree_id`, `expected_revision`, opaque `confirmation` and explicit `confirm: true` |
+| `POST /source-preview` | `CHANGE_PROJECT_SOURCE` | Normalizes proposed sources and reports whether another active Project claims any primary or equivalent source |
+| `GET /history` | `READ_PROJECTS` | Lists audited source changes, archives and restores with safe before/after facts, actor and revisions |
 | `PUT /source` | `CHANGE_PROJECT_SOURCE` | Replaces source descriptors with `expected_revision` (source), `expected_lifecycle_revision`, explicit `primary_source` (null to clear) and `reason` |
 | `POST /archives` | `ARCHIVE_PROJECTS` | Archives the registration at `expected_revision` (lifecycle), retaining its physical links, designation and history |
 | `POST /restores` | `RESTORE_PROJECTS` | Restores the exact claims at `expected_revision` (lifecycle) and `expected_source_revision`, or fails without reactivation |
@@ -225,8 +227,16 @@ from a separate new checkout; either requires explicit consent and new identitie
 `equivalent_sources` are additional active claims. `upstream_source` records the source from which this Project
 is a fork; it never grants equivalence or consumes the upstream's claim. Source changes retain before/after
 facts, actor and a bounded reason (`locator_changed`, `equivalence_changed`, `upstream_changed`, `correction`).
-The API acknowledges mutations without returning protected detail. Use a fresh authorized detail or checkout
-read after an uncertain response rather than repeating a command blindly.
+The source preview accepts the same source fields as the change, including explicit `primary_source: null`
+when clearing sources. It returns current lifecycle and revisions; it excludes the selected Project's own claims
+and never identifies another claimant. A preview does not reserve a claim. For an archived Project, a reported
+claim affects future restore even though the Project can still revise its inactive source evidence.
+
+`GET /history` returns source and lifecycle transitions, newest first, for active and archived Projects.
+Use `offset` and `limit` to read further pages; the default page size is 25, with a maximum of 100.
+New changes can shift page boundaries. Historical checkout changes are read separately under `/checkouts`.
+The API acknowledges mutations without returning protected detail. Use a fresh authorized detail, history or
+checkout read after an uncertain response rather than repeating a command blindly.
 
 Archived Projects remain inspectable. Link, relink and designation cannot create new authority while archived;
 existing physical claims remain held. Archived Project detail reports `restore_conflicts.slug` and

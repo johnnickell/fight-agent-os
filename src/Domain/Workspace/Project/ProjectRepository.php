@@ -55,5 +55,9 @@ interface ProjectRepository
      *
      * @phpstan-param list<SourceDescriptor> $sources
      */
-    public function countActiveSourceOwners(WorkspaceId $workspaceId, array $sources): int;
+    public function countActiveSourceOwners(
+        WorkspaceId $workspaceId,
+        array $sources,
+        ?ProjectId $excludeProject = null
+    ): int;
 }
