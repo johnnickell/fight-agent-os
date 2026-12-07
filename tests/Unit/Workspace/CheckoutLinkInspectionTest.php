@@ -48,6 +48,10 @@ use App\Domain\Workspace\Worktree\WorktreeRepository;
 use ArrayObject;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
+use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
+use Fight\Common\Adapter\Messaging\Query\Routing\InMemoryQueryRouter;
+use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
@@ -883,7 +887,12 @@ final class CheckoutLinkInspectionTest extends TestCase
         if ($case === 'unknown-selection') {
             $this->expectException(ResourceNotFound::class);
         }
-        $view = new ExplainCheckoutMatchHandler($reader)->handle(QueryMessage::create($query));
+        $queryRouter = new InMemoryQueryRouter();
+        $queryRouter->registerHandler(
+            ExplainCheckoutMatchHandler::queryRegistration(),
+            new ExplainCheckoutMatchHandler($reader)
+        );
+        $view = new RoutingQueryBus($queryRouter)->fetch($query);
         self::assertSame($outcome, $view->outcome);
         self::assertSame($reason, $view->reason);
         if ($case === 'foreign-claim' || $case === 'marker') {
@@ -933,7 +942,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         if ($stale) {
             $this->expectException(ProjectConflict::class);
         }
-        new RelinkCheckoutHandler(
+        $handler = new RelinkCheckoutHandler(
             $reader,
             $checkouts,
             $trees,
@@ -941,7 +950,10 @@ final class CheckoutLinkInspectionTest extends TestCase
             $uow,
             $events,
             $clock
-        )->handle(CommandMessage::create($command));
+        );
+        $commandRouter = new InMemoryCommandRouter();
+        $commandRouter->registerHandler($handler::commandRegistration(), $handler);
+        new RoutingCommandBus($commandRouter)->execute($command);
     }
 
     /**

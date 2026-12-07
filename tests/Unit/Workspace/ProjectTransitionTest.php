@@ -28,6 +28,8 @@ use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Adapter\Messaging\Command\Sync\Routing\InMemoryCommandRouter;
+use Fight\Common\Adapter\Messaging\Command\Sync\RoutingCommandBus;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
@@ -183,9 +185,13 @@ final class ProjectTransitionTest extends TestCase
             $this->expectException($exception);
         }
         if ($outcome === 'wrong_command') {
-            $command = new BootstrapWorkspace($project->workspaceId, $actor);
+            $handler->handle(CommandMessage::create(new BootstrapWorkspace($project->workspaceId, $actor)));
+
+            return;
         }
-        $handler->handle(CommandMessage::create($command));
+        $router = new InMemoryCommandRouter();
+        $router->registerHandler($handler::commandRegistration(), $handler);
+        new RoutingCommandBus($router)->execute($command);
     }
 
     /**

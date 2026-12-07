@@ -88,12 +88,13 @@ use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Adapter\Messaging\Query\Routing\InMemoryQueryRouter;
+use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Query\Query;
-use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -644,11 +645,15 @@ final class ProjectActionsTest extends TestCase
             ->willReturn($this->projectRecord());
         $repository->expects(self::once())->method('countActiveSourceOwners')
             ->with($this->workspace, [$source], $this->project)->willReturn(1);
-        $queries = $this->queries(static function (Query $query) use ($repository): mixed {
+        $handler = new PreviewProjectSourceChangeHandler($repository);
+        $router = new InMemoryQueryRouter();
+        $router->registerHandler($handler::queryRegistration(), $handler);
+        $bus = new RoutingQueryBus($router);
+        $queries = $this->queries(static function (Query $query) use ($bus): mixed {
             self::assertInstanceOf(PreviewProjectSourceChange::class, $query);
             self::assertEquals($query, PreviewProjectSourceChange::fromArray($query->toArray()));
 
-            return new PreviewProjectSourceChangeHandler($repository)->handle(QueryMessage::create($query));
+            return $bus->fetch($query);
         });
         $action = new PreviewProjectSourceChangeAction(
             $queries,
@@ -697,11 +702,15 @@ final class ProjectActionsTest extends TestCase
             ),
             new ProjectChange($actor, $this->at, 1, 2, ProjectLifecycle::ACTIVE, ProjectLifecycle::ARCHIVED)
         ]);
-        $queries = $this->queries(static function (Query $query) use ($repository, $audit): mixed {
+        $handler = new ListProjectHistoryHandler($repository, $audit);
+        $router = new InMemoryQueryRouter();
+        $router->registerHandler($handler::queryRegistration(), $handler);
+        $bus = new RoutingQueryBus($router);
+        $queries = $this->queries(static function (Query $query) use ($bus): mixed {
             self::assertInstanceOf(ListProjectHistory::class, $query);
             self::assertEquals($query, ListProjectHistory::fromArray($query->toArray()));
 
-            return new ListProjectHistoryHandler($repository, $audit)->handle(QueryMessage::create($query));
+            return $bus->fetch($query);
         });
         $action = new ListProjectHistoryAction(
             $queries,
