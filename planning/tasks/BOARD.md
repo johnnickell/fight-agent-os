@@ -436,7 +436,9 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| — | [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | — (standalone chore) | needs-triage | — | — |
+| — | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | — (standalone chore) | needs-triage | — | — |
+| — | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | — (standalone chore) | needs-triage | [TASK-00684](00684-TASK.md) | — |
 
 ## Recently Closed
 
