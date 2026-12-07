@@ -618,17 +618,18 @@ final class ProjectActionsTest extends TestCase
             'host_id' => $host->toString(), 'root_locator' => 'root:fixtures', 'worktree_id' => $worktree->toString()
         ]));
         self::assertSame([
-            'outcome'        => 'refused',
-            'reason'         => 'ambiguous_source',
-            'next_action'    => 'select_source',
-            'revision'       => 2,
-            'checkout_id'    => null,
-            'worktree_id'    => null,
-            'previous_root'  => null,
-            'previous_path'  => null,
-            'candidate_root' => null,
-            'candidate_path' => null,
-            'confirmation'   => null
+            'outcome'            => 'refused',
+            'reason'             => 'ambiguous_source',
+            'next_action'        => 'select_source',
+            'revision'           => 2,
+            'checkout_id'        => null,
+            'worktree_id'        => null,
+            'previous_root'      => null,
+            'previous_path'      => null,
+            'candidate_root'     => null,
+            'candidate_path'     => null,
+            'confirmation'       => null,
+            'replacement_impact' => []
         ], $this->data($response));
     }
 
