@@ -30,6 +30,8 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
  * Class InspectCheckoutLink
  *
  * Observes approved locations and compares source claims for an admitted Project
+ *
+ * @phpstan-import-type ReplacementImpact from CheckoutMatchView
  */
 final readonly class InspectCheckoutLink
 {
@@ -181,7 +183,8 @@ final readonly class InspectCheckoutLink
             return new CheckoutMatchView('confirmation_required', $reason, 'review_source_and_selection', $revision);
         }
         if ($target !== null) {
-            $replace = $target->canBeReplacedBy($evidence);
+            $replace = $target->checkout->hostId->equals($host->id) && $target->canBeReplacedBy($evidence);
+            $impact = $replace ? self::replacementImpact($target, $worktrees) : [];
             if ($replace) {
                 $reason = 'replacement_checkout_candidate';
             } else {
@@ -212,7 +215,8 @@ final readonly class InspectCheckoutLink
                 $target->relativePath,
                 $evidence->rootLocator,
                 $evidence->worktree,
-                $this->confirmation?->issue($query->actorId, $project, $host, $evidence, $target, $replace)
+                $this->confirmation?->issue($query->actorId, $project, $host, $evidence, $target, $impact),
+                $impact
             );
         }
         if ($claimed !== null && $claimed->commonIdentity === $evidence->continuity->commonIdentity) {
@@ -304,6 +308,10 @@ final readonly class InspectCheckoutLink
         }
         $existing = $this->worktreeRepository?->get($project->id, $command->worktreeId) ?? throw new ResourceNotFound();
         $replace = $existing->checkout->hostId->equals($host->id) && $existing->canBeReplacedBy($evidence);
+        $impact = $replace ? self::replacementImpact(
+            $existing,
+            $this->worktreeRepository->forProject($project->id)
+        ) : [];
         $this->confirmation->require(
             $command->confirmation,
             $command->actorId,
@@ -311,7 +319,7 @@ final readonly class InspectCheckoutLink
             $host,
             $evidence,
             $existing,
-            $replace
+            $impact
         );
         if (!$replace) {
             return [$project, $this->qualifyRelink($existing, $evidence, $host), null];
@@ -334,7 +342,8 @@ final readonly class InspectCheckoutLink
             $evidence->worktree,
             $continuity->worktreePath,
             $continuity->worktreeIdentity,
-            $evidence->approvalIdentity
+            $evidence->approvalIdentity,
+            directoryIdentity: $continuity->directoryIdentity
         ), $existing];
     }
 
@@ -359,6 +368,31 @@ final readonly class InspectCheckoutLink
         }
 
         return $evidence;
+    }
+
+    /**
+     * Describes the retained links that will no longer be usable, without transferring designation
+     *
+     * @phpstan-param list<Worktree> $worktrees
+     *
+     * @phpstan-return ReplacementImpact
+     */
+    private static function replacementImpact(Worktree $selected, array $worktrees): array
+    {
+        $impact = [];
+        foreach ($worktrees as $worktree) {
+            if ($worktree->checkout->id->equals($selected->checkout->id)) {
+                $impact[] = [
+                    'worktree_id'        => $worktree->id->toString(),
+                    'root_locator'       => $worktree->rootLocator,
+                    'relative_path'      => $worktree->relativePath,
+                    'availability_after' => 'unavailable',
+                    'designated'         => $worktree->designated
+                ];
+            }
+        }
+
+        return $impact;
     }
 
     /**

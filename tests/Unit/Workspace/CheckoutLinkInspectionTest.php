@@ -448,7 +448,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             self::PATH,
             $facts->worktreePath,
             $facts->worktreeIdentity,
-            $evidence->approvalIdentity
+            $evidence->approvalIdentity,
+            directoryIdentity: $facts->directoryIdentity
         );
         $checkouts = $this->createMock(CheckoutRepository::class);
         $checkouts->expects(self::exactly(2))->method('advanceProjectRevision')->with($this->project);
@@ -730,7 +731,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             self::PATH,
             $initial->worktreePath,
             $initial->worktreeIdentity,
-            $oldEvidence->approvalIdentity
+            $oldEvidence->approvalIdentity,
+            directoryIdentity: $case === 'legacy-move' ? null : $initial->directoryIdentity
         );
         $target = null;
         $claim = null;
@@ -768,20 +770,24 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'old-still-visible':
             case 'wrong-host':
             case 'stale-relink':
+            case 'legacy-move':
+            case 'different-directory':
             case 'move':
                 $path = 'moved';
                 $candidate = new CheckoutContinuity(
                     '/host/moved/.git',
                     '/host/moved',
                     $initial->commonIdentity,
-                    str_repeat('d', 64)
+                    str_repeat('d', 64),
+                    $case === 'different-directory' ? str_repeat('f', 64) : $initial->directoryIdentity
                 );
-                if (in_array($case, ['move', 'old-still-visible', 'wrong-host', 'stale-relink'], true)) {
+                if (!in_array($case, ['move-unselected', 'superseded'], true)) {
                     $target = $old->id;
                 }
                 break;
             case 'retained':
             case 'replacement':
+            case 'changed-impact':
             case 'unverified-relink':
                 $candidate = new CheckoutContinuity(
                     $initial->commonPath,
@@ -859,7 +865,21 @@ final class CheckoutLinkInspectionTest extends TestCase
         $checkouts = $this->createStub(CheckoutRepository::class);
         $checkouts->method('at')->willReturn($claim);
         $trees = $this->createStub(WorktreeRepository::class);
-        $trees->method('forProject')->willReturn($worktrees);
+        if ($case === 'changed-impact') {
+            $sibling = new Worktree(
+                WorktreeId::generate(),
+                $checkout,
+                self::ROOT,
+                'sibling',
+                '/host/sibling',
+                str_repeat('f', 64),
+                $oldEvidence->approvalIdentity,
+                designated: true
+            );
+            $trees->method('forProject')->willReturn($worktrees, [...$worktrees, $sibling]);
+        } else {
+            $trees->method('forProject')->willReturn($worktrees);
+        }
         $trees->method('get')->willReturn($old);
         $clock = new AccessClock();
         $clock->time = $this->now;
@@ -898,7 +918,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         if ($case === 'foreign-claim' || $case === 'marker') {
             self::assertNull($view->checkoutId);
         }
-        if (!in_array($case, ['move', 'replacement', 'remount', 'stale-relink'], true)) {
+        if (!in_array($case, ['move', 'replacement', 'remount', 'stale-relink', 'changed-impact'], true)) {
             self::assertNull($view->confirmation);
 
             return;
@@ -919,7 +939,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         self::assertEquals($command, RelinkCheckout::fromArray($command->toArray()));
         $order = new ArrayObject();
-        $stale = $case === 'stale-relink';
+        $stale = $case === 'stale-relink' || $case === 'changed-impact';
         $uow = $this->createMock(TransactionalUnitOfWork::class);
         $uow->expects($stale ? self::never() : self::once())->method('commitTransactional')->willReturnCallback(
             static function (callable $effect) use ($order): void {
@@ -976,8 +996,11 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['sibling', 'automatic', 'shared_common_directory'];
         yield ['clone', 'confirmation_required', 'separate_checkout_candidate'];
         yield ['move', 'confirmation_required', 'moved_link'];
+        yield ['legacy-move', 'refused', 'relink_identity_unverified'];
+        yield ['different-directory', 'refused', 'relink_identity_unverified'];
         yield ['retained', 'confirmation_required', 'retained_location_needs_reconciliation'];
         yield ['replacement', 'confirmation_required', 'replacement_checkout_candidate'];
+        yield ['changed-impact', 'confirmation_required', 'replacement_checkout_candidate'];
         yield ['unverified-relink', 'refused', 'relink_identity_unverified'];
         yield ['wrong-selection', 'refused', 'worktree_already_linked'];
         yield ['unknown-selection', 'refused', ''];
@@ -1003,7 +1026,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             '/host/checkout/.git',
             '/host/checkout',
             str_repeat('b', 64),
-            str_repeat('c', 64)
+            str_repeat('c', 64),
+            str_repeat('a', 64)
         );
     }
 

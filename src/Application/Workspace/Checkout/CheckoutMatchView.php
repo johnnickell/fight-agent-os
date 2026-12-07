@@ -11,6 +11,9 @@ use App\Domain\Workspace\Worktree\WorktreeId;
  * Class CheckoutMatchView
  *
  * Explains the safe outcome and next step without exposing raw Git or filesystem evidence
+ *
+ * @phpstan-type ReplacementImpact list<array{worktree_id: string, root_locator: string, relative_path: string,
+ *     availability_after: 'unavailable', designated: bool}>
  */
 final readonly class CheckoutMatchView
 {
@@ -20,6 +23,8 @@ final readonly class CheckoutMatchView
      * Reports only the selected Project's identities and approved relative locators
      *
      * @param 'automatic'|'confirmation_required'|'refused' $outcome
+     *
+     * @phpstan-param ReplacementImpact $replacementImpact
      */
     public function __construct(
         public string $outcome,
@@ -32,7 +37,8 @@ final readonly class CheckoutMatchView
         public ?string $previousPath = null,
         public ?string $candidateRoot = null,
         public ?string $candidatePath = null,
-        public ?string $confirmation = null
+        public ?string $confirmation = null,
+        public array $replacementImpact = []
     ) {
     }
 }

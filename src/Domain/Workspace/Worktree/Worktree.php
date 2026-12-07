@@ -28,7 +28,8 @@ final readonly class Worktree
         public string $worktreePath,
         public string $worktreeIdentity,
         public string $approvalIdentity,
-        public bool $designated = false
+        public bool $designated = false,
+        public ?string $directoryIdentity = null
     ) {
     }
 
@@ -67,7 +68,8 @@ final readonly class Worktree
                 && $current->commonPath === $current->worktreePath.'/.git'
                 && $evidence->canonicalCommonDirectory === $evidence->adminDirectory);
         $qualifiedMove = $sameActivation && !$sameLocations && $sameCheckout && $sameWorktree
-            && $oldLocationUnavailable;
+            && $oldLocationUnavailable && $this->directoryIdentity !== null
+            && $this->directoryIdentity === $current->directoryIdentity;
         $qualifiedRemount = !$sameActivation && $sameLocations
             && $this->worktreeIdentity === $current->worktreeIdentity;
         if (!$qualifiedMove && !$qualifiedRemount) {
@@ -82,7 +84,8 @@ final readonly class Worktree
             $current->worktreePath,
             $current->worktreeIdentity,
             $evidence->approvalIdentity,
-            $this->designated
+            $this->designated,
+            $current->directoryIdentity
         );
     }
 

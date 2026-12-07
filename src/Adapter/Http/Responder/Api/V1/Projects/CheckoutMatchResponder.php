@@ -57,7 +57,8 @@ use Psr\Http\Message\ResponseInterface;
                 type: 'object',
                 additionalProperties: false,
                 required: ['outcome', 'reason', 'next_action', 'revision', 'checkout_id', 'worktree_id',
-                    'previous_root', 'previous_path', 'candidate_root', 'candidate_path', 'confirmation'],
+                    'previous_root', 'previous_path', 'candidate_root', 'candidate_path', 'confirmation',
+                    'replacement_impact'],
                 properties: [
                     new OA\Property(
                         property: 'outcome',
@@ -77,7 +78,26 @@ use Psr\Http\Message\ResponseInterface;
                     new OA\Property(property: 'previous_path', type: 'string', nullable: true),
                     new OA\Property(property: 'candidate_root', type: 'string', nullable: true),
                     new OA\Property(property: 'candidate_path', type: 'string', nullable: true),
-                    new OA\Property(property: 'confirmation', type: 'string', nullable: true)
+                    new OA\Property(property: 'confirmation', type: 'string', nullable: true),
+                    new OA\Property(
+                        property: 'replacement_impact',
+                        description: 'Links retained as unavailable history. Designation stays on the original link.',
+                        type: 'array',
+                        items: new OA\Items(
+                            type: 'object',
+                            additionalProperties: false,
+                            required: [
+                                'worktree_id', 'root_locator', 'relative_path', 'availability_after', 'designated'
+                            ],
+                            properties: [
+                                new OA\Property(property: 'worktree_id', type: 'string', format: 'uuid'),
+                                new OA\Property(property: 'root_locator', type: 'string'),
+                                new OA\Property(property: 'relative_path', type: 'string'),
+                                new OA\Property(property: 'availability_after', type: 'string', enum: ['unavailable']),
+                                new OA\Property(property: 'designated', type: 'boolean')
+                            ]
+                        )
+                    )
                 ]
             )
         ]
@@ -113,17 +133,18 @@ final readonly class CheckoutMatchResponder
             public function toArray(): array
             {
                 return [
-                    'outcome'        => $this->view->outcome,
-                    'reason'         => $this->view->reason,
-                    'next_action'    => $this->view->nextAction,
-                    'revision'       => $this->view->revision,
-                    'checkout_id'    => $this->view->checkoutId?->toString(),
-                    'worktree_id'    => $this->view->worktreeId?->toString(),
-                    'previous_root'  => $this->view->previousRoot,
-                    'previous_path'  => $this->view->previousPath,
-                    'candidate_root' => $this->view->candidateRoot,
-                    'candidate_path' => $this->view->candidatePath,
-                    'confirmation'   => $this->view->confirmation
+                    'outcome'            => $this->view->outcome,
+                    'reason'             => $this->view->reason,
+                    'next_action'        => $this->view->nextAction,
+                    'revision'           => $this->view->revision,
+                    'checkout_id'        => $this->view->checkoutId?->toString(),
+                    'worktree_id'        => $this->view->worktreeId?->toString(),
+                    'previous_root'      => $this->view->previousRoot,
+                    'previous_path'      => $this->view->previousPath,
+                    'candidate_root'     => $this->view->candidateRoot,
+                    'candidate_path'     => $this->view->candidatePath,
+                    'confirmation'       => $this->view->confirmation,
+                    'replacement_impact' => $this->view->replacementImpact
                 ];
             }
         };

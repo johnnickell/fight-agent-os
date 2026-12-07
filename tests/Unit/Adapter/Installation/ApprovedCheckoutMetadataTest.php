@@ -74,6 +74,30 @@ final class ApprovedCheckoutMetadataTest extends TestCase
     }
 
     /**
+     * Keeps independent directory evidence stable across a change of locator
+     */
+    public function testDirectoryObservationDoesNotDependOnLocator(): void
+    {
+        $this->ordinary();
+        $observer = $this->observer();
+        $host = HostId::generate();
+        $before = $observer->observe($host, 'root:sample', 'original')?->continuity;
+        self::assertNotNull($before);
+        self::assertNotNull($before->directoryIdentity);
+
+        $renamed = [];
+        foreach ($this->entries as $path => $contents) {
+            $renamed[$path === '' ? '' : '/moved'.substr($path, strlen('/original'))] = $contents;
+        }
+        $this->entries = $renamed;
+        $after = $observer->observe($host, 'root:sample', 'moved')?->continuity;
+        self::assertNotNull($after);
+        self::assertSame($before->commonIdentity, $after->commonIdentity);
+        self::assertSame($before->directoryIdentity, $after->directoryIdentity);
+        self::assertNotSame($before->worktreeIdentity, $after->worktreeIdentity);
+    }
+
+    /**
      * Declines unavailable or changed observations
      */
     public function testDeclinesUnavailableOrChangedObservation(): void

@@ -23,7 +23,7 @@ final readonly class PostgresWorktreeRepository implements WorktreeRepository
 {
     private const SELECT = <<<'SQL'
 SELECT c.*, w.id AS worktree_id, w.root_locator, w.relative_path, w.worktree_path, w.worktree_identity,
-       w.approval_identity, w.designated
+       w.approval_identity, w.designated, w.directory_identity
 FROM worktrees w JOIN checkouts c ON c.id = w.checkout_id WHERE w.project_id = ?
 SQL;
 
@@ -67,8 +67,8 @@ SQL;
         // The Project revision update serializes links before this statement checks existing claims.
         $inserted = $this->connection->executeStatement(<<<'SQL'
 INSERT INTO worktrees (id, project_id, host_id, checkout_id, root_locator, relative_path,
-                       worktree_path, worktree_path_key, worktree_identity, approval_identity)
-SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                       worktree_path, worktree_path_key, worktree_identity, approval_identity, directory_identity)
+SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 WHERE NOT EXISTS (SELECT 1 FROM worktrees WHERE checkout_id = ? AND worktree_identity = ?)
 ON CONFLICT ON CONSTRAINT uq_worktree_host_location DO NOTHING
 SQL, [
@@ -82,6 +82,7 @@ SQL, [
             hash('sha256', $worktree->worktreePath),
             $worktree->worktreeIdentity,
             $worktree->approvalIdentity,
+            $worktree->directoryIdentity,
             $worktree->checkout->id->toString(),
             $worktree->worktreeIdentity
         ]);
@@ -117,14 +118,14 @@ SQL, [
         try {
             $updated = $this->connection->executeStatement(<<<'SQL'
 UPDATE worktrees SET root_locator = ?, relative_path = ?, worktree_path = ?, worktree_path_key = ?,
-    worktree_identity = ?, approval_identity = ?
+    worktree_identity = ?, approval_identity = ?, directory_identity = ?
 WHERE id = ? AND checkout_id = ? AND NOT EXISTS (
     SELECT 1 FROM worktrees WHERE checkout_id = ? AND id <> ? AND worktree_identity = ?
 )
 SQL, [
                 $worktree->rootLocator, $worktree->relativePath, $worktree->worktreePath,
                 hash('sha256', $worktree->worktreePath), $worktree->worktreeIdentity, $worktree->approvalIdentity,
-                $worktree->id->toString(), $worktree->checkout->id->toString(),
+                $worktree->directoryIdentity, $worktree->id->toString(), $worktree->checkout->id->toString(),
                 $worktree->checkout->id->toString(), $worktree->id->toString(), $worktree->worktreeIdentity
             ]);
         } catch (UniqueConstraintViolationException) {
@@ -162,7 +163,8 @@ SQL, [
             $row['worktree_path'],
             $row['worktree_identity'],
             $row['approval_identity'],
-            (bool) $row['designated']
+            (bool) $row['designated'],
+            $row['directory_identity']
         );
     }
 }

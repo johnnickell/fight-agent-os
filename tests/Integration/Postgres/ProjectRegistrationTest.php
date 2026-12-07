@@ -1041,6 +1041,76 @@ SQL);
     }
 
     /**
+     * Shows and binds the entire replacement impact when a sibling is designated
+     */
+    public function testReplacementConsentIncludesDesignatedSibling(): void
+    {
+        [$id, $host, $observer] = $this->checkoutFixture();
+        $suffix = '/'.$id;
+        $collection = $suffix.'/checkouts';
+        foreach (['checkout', 'sibling'] as $path) {
+            $body = $this->checkoutBody($id, $host, $path);
+            $this->assertResponse($this->request('POST', $collection, $body), 200, 'link');
+        }
+        $read = fn(): array => $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        [$primary, $sibling] = $read()['worktrees'];
+        $input = [
+            'host_id'       => $host->toString(),
+            'root_locator'  => 'root:sample',
+            'relative_path' => 'checkout',
+            'worktree_id'   => $primary['worktree_id']
+        ];
+        $explain = fn(): array => $this->assertResponse(
+            $this->request('POST', $suffix.'/checkout-match', $input),
+            200,
+            'match'
+        )['data'];
+        $confirm = fn(array $proposal): ResponseInterface => $this->request('POST', $suffix.'/checkout-relinks', [
+            ...$input,
+            'confirmation'      => $proposal['confirmation'],
+            'expected_revision' => $proposal['revision'],
+            'confirm'           => true
+        ]);
+        $observer->replacePrimary = $observer->replaceCommon = true;
+        $beforeDesignation = $explain();
+        $observer->replacePrimary = $observer->replaceCommon = false;
+        $this->assertResponse($this->request('PUT', $suffix.'/designated-worktree', [
+            'worktree_id' => $sibling['worktree_id'], 'expected_revision' => $beforeDesignation['revision']
+        ]), 200, 'designate');
+        $observer->replacePrimary = $observer->replaceCommon = true;
+        $proposal = $explain();
+        self::assertSame($primary['checkout_id'], $proposal['checkout_id']);
+        self::assertSame([
+            [
+                'worktree_id'        => $primary['worktree_id'],
+                'root_locator'       => 'root:sample',
+                'relative_path'      => 'checkout',
+                'availability_after' => 'unavailable',
+                'designated'         => false
+            ],
+            [
+                'worktree_id'        => $sibling['worktree_id'],
+                'root_locator'       => 'root:sample',
+                'relative_path'      => 'sibling',
+                'availability_after' => 'unavailable',
+                'designated'         => true
+            ]
+        ], $proposal['replacement_impact']);
+        $this->assertResponse($confirm($beforeDesignation), 409, 'relink');
+        $this->assertResponse($confirm([
+            ...$beforeDesignation, 'revision' => $proposal['revision']
+        ]), 409, 'relink');
+        $this->assertResponse($confirm($proposal), 200, 'relink');
+        [$retainedPrimary, $retainedSibling, $replacement] = $read()['worktrees'];
+        self::assertSame($sibling['worktree_id'], $retainedSibling['worktree_id']);
+        self::assertTrue($retainedSibling['designated']);
+        self::assertSame('unavailable', $retainedSibling['availability']);
+        self::assertSame('unavailable', $retainedPrimary['availability']);
+        self::assertSame('available', $replacement['availability']);
+        self::assertFalse($replacement['designated']);
+    }
+
+    /**
      * Replaces a clone only with explicit consent, preserving old identity and designation through rollback and commit
      */
     public function testConfirmedCloneReplacementRetainsHistory(): void

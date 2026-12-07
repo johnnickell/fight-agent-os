@@ -24,15 +24,16 @@ final readonly class CheckoutContinuity
         public string $commonPath,
         public string $worktreePath,
         public string $commonIdentity,
-        public string $worktreeIdentity
+        public string $worktreeIdentity,
+        public ?string $directoryIdentity = null
     ) {
         foreach ([$commonPath, $worktreePath] as $path) {
             if (!str_starts_with($path, '/') || strlen($path) > 4096 || preg_match('/[\p{C}]/u', $path) !== 0) {
                 throw new ProjectInputRejected();
             }
         }
-        foreach ([$commonIdentity, $worktreeIdentity] as $identity) {
-            if (preg_match('/\A[a-f0-9]{64}\z/', $identity) !== 1) {
+        foreach ([$commonIdentity, $worktreeIdentity, $directoryIdentity] as $identity) {
+            if ($identity !== null && preg_match('/\A[a-f0-9]{64}\z/', $identity) !== 1) {
                 throw new ProjectInputRejected();
             }
         }

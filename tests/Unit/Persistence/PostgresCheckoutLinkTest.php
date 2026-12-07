@@ -110,7 +110,8 @@ final class PostgresCheckoutLinkTest extends TestCase
             'worktree' => [[
                 $row['worktree_id'], $row['project_id'], $row['host_id'], $row['id'], $row['root_locator'],
                 $row['relative_path'], $row['worktree_path'], hash('sha256', $row['worktree_path']),
-                $row['worktree_identity'], $row['approval_identity'], $row['id'], $row['worktree_identity']
+                $row['worktree_identity'], $row['approval_identity'], $row['directory_identity'],
+                $row['id'], $row['worktree_identity']
             ]],
             'designation' => [[$row['project_id']], [$row['project_id'], $row['worktree_id']]],
             'supersede' => [[$row['id']]],
@@ -262,7 +263,8 @@ final class PostgresCheckoutLinkTest extends TestCase
                 [
                     $row['root_locator'], $row['relative_path'], $row['worktree_path'],
                     hash('sha256', $row['worktree_path']), $row['worktree_identity'], $row['approval_identity'],
-                    $row['worktree_id'], $row['id'], $row['id'], $row['worktree_id'], $row['worktree_identity']
+                    $row['directory_identity'], $row['worktree_id'], $row['id'], $row['id'], $row['worktree_id'],
+                    $row['worktree_identity']
                 ]
             );
         }
@@ -320,25 +322,27 @@ final class PostgresCheckoutLinkTest extends TestCase
      * @return array{id: string, workspace_id: string, project_id: string, host_id: string, common_path: string,
      *     common_identity: string, common_path_key: string, worktree_id: string, root_locator: string,
      *     relative_path: string,
-     *     worktree_path: string, worktree_identity: string, approval_identity: string, designated: bool}
+     *     worktree_path: string, worktree_identity: string, approval_identity: string, directory_identity: string,
+     *     designated: bool}
      */
     private function row(): array
     {
         return [
-            'id'                => CheckoutId::generate()->toString(),
-            'workspace_id'      => WorkspaceId::generate()->toString(),
-            'project_id'        => ProjectId::generate()->toString(),
-            'host_id'           => HostId::generate()->toString(),
-            'common_path'       => '/approved/primary/.git',
-            'common_identity'   => str_repeat('a', 64),
-            'common_path_key'   => hash('sha256', '/host/project/.git'),
-            'worktree_id'       => WorktreeId::generate()->toString(),
-            'root_locator'      => 'root:approved',
-            'relative_path'     => 'linked',
-            'worktree_path'     => '/approved/linked',
-            'worktree_identity' => str_repeat('b', 64),
-            'approval_identity' => str_repeat('c', 64),
-            'designated'        => true
+            'id'                 => CheckoutId::generate()->toString(),
+            'workspace_id'       => WorkspaceId::generate()->toString(),
+            'project_id'         => ProjectId::generate()->toString(),
+            'host_id'            => HostId::generate()->toString(),
+            'common_path'        => '/approved/primary/.git',
+            'common_identity'    => str_repeat('a', 64),
+            'common_path_key'    => hash('sha256', '/host/project/.git'),
+            'worktree_id'        => WorktreeId::generate()->toString(),
+            'root_locator'       => 'root:approved',
+            'relative_path'      => 'linked',
+            'worktree_path'      => '/approved/linked',
+            'worktree_identity'  => str_repeat('b', 64),
+            'approval_identity'  => str_repeat('c', 64),
+            'directory_identity' => str_repeat('d', 64),
+            'designated'         => true
         ];
     }
 }

@@ -52,7 +52,13 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
         $checkout = $relativePath === 'clone' ? 'clone' : $this->primaryPath;
         $common = $mount.'/'.$checkout.'/.git';
         $commonObject = $checkout === 'clone' ? 'clone' : ($this->replaceCommon ? 'replacement' : 'checkout');
-        $object = $primary ? ($this->replacePrimary ? 'replacement' : $relativePath) : 'sibling';
+        $object = match (true) {
+            !$primary => 'sibling',
+            $this->replacePrimary => 'replacement',
+            $checkout === 'clone' => 'clone',
+            default => 'checkout'
+        };
+        $admin = $primary ? $common : $common.'/worktrees/sibling';
 
         $remotes = [];
         foreach (['origin' => $this->sourceLocator, 'upstream' => $this->secondSource] as $name => $locator) {
@@ -65,7 +71,7 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
             $mount,
             $mount.'/'.$relativePath,
             $common,
-            $primary ? $common : $common.'/worktrees/sibling',
+            $admin,
             'private-mount-observation-'.$this->activation,
             'private-object-'.$object,
             $this->hasMarker,
@@ -77,6 +83,7 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
                 '/private-host/'.$checkout.'/.git',
                 '/private-host/'.$relativePath,
                 hash('sha256', $rootLocator.':'.$this->activation.':'.$commonObject),
+                hash('sha256', $object.':'.$admin),
                 hash('sha256', $object)
             ),
             $primary ? 'main' : null
