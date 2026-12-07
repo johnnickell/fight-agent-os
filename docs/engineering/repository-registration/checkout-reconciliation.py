@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "1484e7e1a2f4d998f28673666b70d4b329bdbb7b"
+REVISION = "797bf454390881c921a898d316de2a6f35d0e80d"
 
 with Diagram(
     "Checkout reconciliation | existing implementation\n"
@@ -27,25 +27,25 @@ with Diagram(
     with Cluster("HTTP adapters — separate permission checks"):
         explain = Node("ExplainCheckoutMatchAction", nodeid="explain")
         relink = Node("RelinkCheckoutAction", nodeid="relink")
-        response = Node("CheckoutMatchResponder\nSafe impact and expiring consent", nodeid="response")
+        response = Node("CheckoutMatchResponder\nMap impact and consent to JSON", nodeid="response")
 
     with Cluster("Application — registered handlers and reconciliation"):
         query = Node("ExplainCheckoutMatchHandler", nodeid="query")
         command = Node("RelinkCheckoutHandler", nodeid="command")
-        inspect = Node("InspectCheckoutLink\nRead-only decisions and consent validation", nodeid="inspect")
+        inspect = Node("InspectCheckoutLink\nBuild typed impact; recheck exact consent", nodeid="inspect")
 
     with Cluster("Read-only observation and domain policy"):
         observer = Node("Adapter: ApprovedRootCheckoutObserver\nContained Git / directory observations", nodeid="observer")
-        policy = Node("Domain: Worktree\nMove / remount / replacement rules", nodeid="policy")
+        policy = Node("Domain: Worktree\nCheck working or common directory continuity", nodeid="policy")
 
     with Cluster("Database adapters — one PostgreSQL transaction"):
         persisted = Node("PostgresCheckoutRepository\nPostgresWorktreeRepository\nPostgresCheckoutLinkAudit", nodeid="db")
 
     event = Node("Domain fact: CheckoutRelinked", nodeid="event")
-    explain >> Edge(label="P1: indirectly via QueryBus") >> query
+    explain >> Edge(label="P1: via QueryBus") >> query
     query >> Edge(label="P2: explain") >> inspect
     query >> Edge(label="P3: view via Action") >> response
-    relink >> Edge(label="C1: indirectly via CommandBus") >> command
+    relink >> Edge(label="C1: via CommandBus") >> command
     command >> Edge(label="C2: confirmRelink, before writes") >> inspect
     inspect >> Edge(label="E1: observe using injected port") >> observer
     inspect >> Edge(label="E2: check selected identity") >> policy

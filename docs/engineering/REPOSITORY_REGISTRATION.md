@@ -214,20 +214,26 @@ Project name, slug or branch label for authority:
 | Existing marker, unqualified root, or another Project's physical claim | Refuse without exposing marker bytes, raw Git errors, private paths or another Project's identity |
 
 Reconciliation updates only PostgreSQL. A move or remount preserves Checkout/Worktree IDs and the saved
-designation, appends locator history, and does not repair Git paths. Siblings still need fresh observations;
-an unverified sibling stays unavailable. A replacement proposal shows `replacement_impact`: every Worktree of
-that Checkout, its ID and approved relative locator, whether it is designated, and its unavailable state after
-replacement. Confirmation is bound to that list and the proposal revision. A confirmed replacement releases the
+designation, appends locator history, and does not repair Git paths. The `relink_impact` lists the selected
+Worktree at its proposed locator and each sibling at its retained locator, including which Worktree remains
+designated. Only the selected link is reconfirmed. A sibling on an old activation of the same root is
+`unavailable`; `unverified` means the proposal did not establish sibling access. Neither status authorizes use
+or fallback to the selected Worktree. A replacement proposal shows `replacement_impact`: every Worktree of
+that Checkout, its ID and approved relative locator, retained designation, and unavailable state after
+replacement. Confirmation binds the exact impact list and proposal revision. A confirmed replacement releases the
 old location claims but retains all old rows, locators, audit and designation. The list marks those rows
 `superseded: true`. Designation does not move to the replacement: select an available Worktree separately if needed.
 `GET /checkouts` includes the latest 25 link, designation and reconciliation changes, newest first.
 Older records that predate safe locator storage return null locator fields, not raw Host paths.
 
 A new activation never automatically restores use. An unchanged locator on a new activation can only be
-manually reconfirmed when the Worktree and Git admin observation also match. A move needs the same qualified
-common directory, an independently matching working-directory observation and no qualified observation at the
-former location. Older links without independent directory evidence cannot preserve identity in a move; a
-qualified reconfirmation at the unchanged locator can record that evidence. These checks detect observed changes;
+manually reconfirmed when the Worktree and Git admin observations also match. For a linked Worktree, the admin
+and common directories are separate: the recorded and fresh common-directory object observations must also
+match across the activation change. If either observation is missing or they differ, that proposal is refused.
+The primary Worktree already observes the common directory as its admin directory. A move still needs the same
+qualified common directory, an independently matching working-directory observation and no qualified observation
+at the former location. Older links are not backfilled by assumption. A legitimately reconfirmed link can record
+fresh evidence. These checks detect observed changes;
 they are not durable object identity or proof against filesystem ID reuse. Never reuse a
 Checkout ID for a known replacement clone. Git metadata alone cannot distinguish a marker-free byte copy
 from a separate new checkout; either requires explicit consent and new identities, never adoption of the old ID.
