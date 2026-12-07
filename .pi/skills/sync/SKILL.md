@@ -117,6 +117,8 @@ Inspect `fight_workflow_status.stage.sync` in the worker. Its action binds the a
   metadata or cleanup only. A push whose result was lost must not be sent a second time.
 
 Read the exact SDK outcome and handoff before advancing. Keep the exclusive TASK lock until worker settlement.
+For a stale Land hold after verified cleanup, follow the
+[original host exit and ledger recovery procedure](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 An unknown worker lifetime holds replacement. Resuming a settled previous process attempt uses the original
 ledger, reports, candidate and repair count. An older handoff without the candidate-bound verification line
 needs Engineer verification before Land.
