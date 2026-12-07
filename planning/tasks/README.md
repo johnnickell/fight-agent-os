@@ -684,5 +684,5 @@
 | [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | ready-for-agent | [TICKET-00161](../tickets/00161-TICKET.md) |
 | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | ready-for-agent | [TICKET-00162](../tickets/00162-TICKET.md) |
 | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent | [TICKET-00163](../tickets/00163-TICKET.md) |
-| [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | ready-for-agent | — |
+| [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | done | — |
 <!-- /planning:records -->
