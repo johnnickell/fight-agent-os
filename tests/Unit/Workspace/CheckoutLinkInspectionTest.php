@@ -717,7 +717,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $case === 'wrong-host' ? HostId::generate() : $this->host->id,
             $initial->commonPath,
             $initial->commonIdentity,
-            $case === 'superseded'
+            str_starts_with($case, 'superseded')
         );
         $old = new Worktree(
             WorktreeId::generate(),
@@ -751,6 +751,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'wrong-selection':
                 $target = WorktreeId::generate();
                 break;
+            case 'superseded-selected':
             case 'remount':
                 $target = $old->id;
                 $claim = $checkout;
@@ -975,6 +976,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['wrong-host', 'refused', 'relink_identity_unverified'];
         yield ['stale-relink', 'confirmation_required', 'moved_link'];
         yield ['superseded', 'refused', 'checkout_superseded'];
+        yield ['superseded-selected', 'refused', 'relink_identity_unverified'];
         yield ['source-free', 'confirmation_required', 'source_missing_explicit_selection'];
         yield ['fork', 'confirmation_required', 'fork_upstream_requires_resolution'];
         yield ['archived', 'refused', 'project_archived'];
