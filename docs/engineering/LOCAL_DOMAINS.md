@@ -32,6 +32,30 @@ checkout may own the base name. Preview/remove retires one binding, preserving
 project enrollment, trust and application data. Empty project enrollment still
 reserves its namespace; edit it only while no consumers or resolver enrollment remain.
 
+### Opt in to the primary Mailpit inbox
+
+The inbox is off by default. Only the primary binding can authorize `https://mail.local.{domain}`.
+Use the existing project namespace (add `--namespace local.{domain}` if enrolling for the first time).
+For a consumer, also add `--project-root /absolute/canonical/app`:
+
+```sh
+./bin/local-domain plan --primary --mailpit on
+./bin/local-domain apply /absolute/path/printed/by/plan.json
+```
+
+Confirm the preview's `mailpit_url`, previous and next state, and exact checkout before applying. The choice
+is stored on that primary binding; an ordinary registration preview preserves it. The registry also binds the
+opt-in to the primary's native Compose project. Stop the selected TLS gateway before applying a changed
+binding; leave Mailpit running if you need its contents. DNS, certificates, trust and running containers are
+unchanged by apply. The primary runtime must separately offer the inbox; see the [ingress runbook](LOCAL_INGRESS.md#primary-mailpit-inbox).
+
+To withdraw only the inbox authorization, run `plan --primary --mailpit off` and apply the exact plan after
+stopping that gateway, then start the app without the inbox offer. Removing the primary binding also
+withdraws authorization; it additionally removes the app's enrolled base name. A linked worktree cannot
+set or inherit the inbox choice. There is no alias or upstream-address option.
+
+### Plan safety
+
 Plans bind registry digest, native Git identity and HEAD. Apply refuses stale plans,
 collisions, overlapping project zones, aliases and changes under a running gateway.
 Checkout UUIDs live in native Git metadata; moving a worktree retains its name.
