@@ -72,9 +72,10 @@ No credential, form, principal or intended route is persisted in storage, cookie
 URLs, analytics, diagnostics or history. The blocking head script discards all login query/fragment/history
 state before theme storage or form boot. `returnTo` and arbitrary caller state are never navigation authority.
 
-The existing `IntendedRoute` is the sole classified transient navigation owner: ten minutes, 2,048 characters,
-registered protected static root paths and enumerated non-sensitive queries only. Its guard captures an
-eligible anonymous target; the outer navigation/session owner retains that same instance through login.
+`IntendedRoute` holds one eligible destination in memory for up to ten minutes and accepts at most 2,048
+characters. It uses the application route matcher and accepts only protected routes that opt in, including
+User detail. It retains only approved query options and discards fragments. The guard captures the target
+while signed out; the navigation/session owner retains that same instance through sign-in.
 Failures leave it untouched. `ShellApplication`/`LoginJourney` expose a credential-free `onAuthenticated`
 completion signal, never an automatic redirect or `consume()` call: authority cached **before** login must
 not select the new user's destination. The outer owner must load fresh post-login principal authority before

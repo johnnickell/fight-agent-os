@@ -27,9 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 9 | [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | — (standalone bug) | ready-for-agent | — | — |
 | 11 | [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | — (standalone chore) | ready-for-agent | — | — |
-| 13 | [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | — (standalone bug) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 17 | [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 18 | [TASK-00602](00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
@@ -520,6 +518,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 9 | [TASK-00572](00572-TASK.md) | Adopt Common DBAL transaction boundary for existing persistence | [TICKET-00133 — Adopt canonical transaction and audit contracts](../tickets/00133-TICKET.md) | done | — | [PR #253](https://github.com/johnnickell/fight-agent-os/pull/253) |
 | 9 | [TASK-00597](00597-TASK.md) | Browse Users through shared stateful tables and URL-backed queries | [TICKET-00143 — Browse shared stateful tables with restorable URL queries](../tickets/00143-TICKET.md) | done | — | [PR #316](https://github.com/johnnickell/fight-agent-os/pull/316) |
 | 9 | [TASK-00643](00643-TASK.md) | Let local runtime setup retry after an interrupted configuration write | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | done | — | [PR #371](https://github.com/johnnickell/fight-agent-os/pull/371) |
+| 9 | [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | — (standalone bug) | done | — | [PR #414](https://github.com/johnnickell/fight-agent-os/pull/414) |
 | 10 | [TASK-00010](00010-TASK.md) | Prove and enforce application ownership boundaries | [TICKET-00008 — Establish application ownership and orchestration boundaries](../tickets/00008-TICKET.md) | done | — | [PR #14](https://github.com/johnnickell/fight-agent-os/pull/14) |
 | 10 | [TASK-00121](00121-TASK.md) | Authorize user role assignments and removals | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #315](https://github.com/johnnickell/fight-agent-os/pull/315) |
 | 10 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | done | — | [PR #374](https://github.com/johnnickell/fight-agent-os/pull/374) |
@@ -537,6 +536,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 13 | [TASK-00128](00128-TASK.md) | Operate custom roles and the read-only permission catalog | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #323](https://github.com/johnnickell/fight-agent-os/pull/323) |
 | 13 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | — (standalone chore) | done | — | [PR #344](https://github.com/johnnickell/fight-agent-os/pull/344) |
 | 13 | [TASK-00654](00654-TASK.md) | Explain a Build retry from a restricted synthetic transcript | — (standalone chore) | done | — | [PR #377](https://github.com/johnnickell/fight-agent-os/pull/377) |
+| 13 | [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | — (standalone bug) | done | — | [PR #415](https://github.com/johnnickell/fight-agent-os/pull/415) |
 | 14 | [TASK-00014](00014-TASK.md) | Persist activation grants and replacement races | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #23](https://github.com/johnnickell/fight-agent-os/pull/23) |
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #391](https://github.com/johnnickell/fight-agent-os/pull/391) |
 | 15 | [TASK-00015](00015-TASK.md) | Persist password-reset grants and terminal succession | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #21](https://github.com/johnnickell/fight-agent-os/pull/21) |

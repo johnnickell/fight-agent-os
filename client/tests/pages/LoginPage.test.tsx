@@ -1,7 +1,7 @@
 import { LoginPage, SessionCoordinator } from '@fight-systems/react-foundation/account';
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
-import { authenticatedCache, reportRoute } from '@fixtures/authorityFixtures';
+import { authenticatedCache, matchReportRoute } from '@fixtures/authorityFixtures';
 import {
   loginDependencies,
   loginRejected,
@@ -326,7 +326,7 @@ describe('schema-backed production login', () => {
 
   it('retains classified navigation through failure and token success until fresh authority permits restoration', async () => {
     const cache = authenticatedCache();
-    const intent = new IntendedRoute(cache, () => [reportRoute], 'https://example.test');
+    const intent = new IntendedRoute(cache, matchReportRoute, 'https://example.test');
     expect(intent.capture('/reports?password=private')).toBe(false);
     expect(intent.capture('/reports?page=2')).toBe(true);
     const deps = loginDependencies(
@@ -358,7 +358,7 @@ describe('schema-backed production login', () => {
   it('does not consume intent using authority cached before the new login', async () => {
     const cache = authenticatedCache();
     await cache.beginAuthentication().acceptCredentials();
-    const intent = new IntendedRoute(cache, () => [reportRoute], 'https://example.test');
+    const intent = new IntendedRoute(cache, matchReportRoute, 'https://example.test');
     expect(intent.capture('/reports?page=2')).toBe(true);
     const deps = loginDependencies(() => Promise.resolve(loginSuccess()));
     render(<LoginPage {...deps} />);

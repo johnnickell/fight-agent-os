@@ -14,6 +14,9 @@ export const reportRoute: RegisteredRoute = {
   requirements: [{ kind: 'authenticated' }, { kind: 'permissions', all: ['VIEW_REPORTS'] }],
   intendedRoute: { page: ['1', '2'], sort: ['recent', 'name'] }
 };
+export function matchReportRoute(pathname: string): RegisteredRoute | undefined {
+  return pathname === reportRoute.pathname ? reportRoute : undefined;
+}
 export function authenticatedCache(value: CurrentPrincipal = principal) {
   return new AuthorityCache(() => Promise.resolve({ status: 'principal', principal: value }));
 }

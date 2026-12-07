@@ -1,18 +1,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { matchApplicationRoute } from '@/routes/applicationRoutes';
 import { IntendedRoute } from '@/routes/IntendedRoute';
 
-import { authenticatedCache, principal, reportRoute } from '../authorityFixtures';
+import { authenticatedCache, matchReportRoute, principal, reportRoute } from '../authorityFixtures';
 
 import type { RegisteredRoute } from '@/routes/GuardedRoute';
 
 const cache = authenticatedCache();
 const intents: IntendedRoute[] = [];
 function intentWith(
-  routes: () => readonly RegisteredRoute[] = () => [reportRoute],
+  matchRoute: (pathname: string) => RegisteredRoute | undefined = matchReportRoute,
   now?: () => number
 ) {
-  const intent = new IntendedRoute(cache, routes, 'https://example.test', now);
+  const intent = new IntendedRoute(cache, matchRoute, 'https://example.test', now);
   intents.push(intent);
   return intent;
 }
@@ -32,8 +33,27 @@ describe('bounded volatile intended navigation', () => {
     expect(intent.consume()).toBeNull();
   });
 
+  it('restores User detail with only approved table options after loading current READ_USERS', async () => {
+    const userCache = authenticatedCache({ ...principal, permissions: ['READ_USERS'] });
+    const intent = new IntendedRoute(userCache, matchApplicationRoute, 'https://example.test');
+    const pathname = `/admin/users/${crypto.randomUUID()}`;
+    try {
+      expect(intent.capture(`${pathname}?page=2&unrelated=discarded#discard-me`)).toBe(true);
+      expect(intent.consume()).toBeNull();
+
+      await userCache.beginAuthentication().acceptCredentials();
+      expect(intent.consume()).toEqual({
+        target: `${pathname}?page=2&per_page=25&sort=Created&order=asc`,
+        invalid: false
+      });
+    } finally {
+      intent.dispose();
+      userCache.dispose();
+    }
+  });
+
   it('restores the canonical root only when registered, opted in and currently permitted', async () => {
-    const intent = intentWith(() => [{ ...reportRoute, pathname: '/' }]);
+    const intent = intentWith(() => ({ ...reportRoute, pathname: '/' }));
     expect(intent.capture('/#discard-me')).toBe(true);
     await cache.beginAuthentication().acceptCredentials();
     expect(intent.consume()?.target).toBe('/');
@@ -85,13 +105,12 @@ describe('bounded volatile intended navigation', () => {
       { ...reportRoute, pathname: '/password-reset' },
       { ...reportRoute, pathname: '/invitation/accept' }
     ]) {
-      expect(intentWith(() => [route]).capture(route.pathname)).toBe(false);
+      expect(intentWith(() => route).capture(route.pathname)).toBe(false);
     }
-    expect(intentWith(() => [reportRoute, reportRoute]).capture(reportRoute.pathname)).toBe(false);
   });
 
   it('will not accept credential fields even if a route mistakenly opts them in', () => {
-    const intent = intentWith(() => [{ ...reportRoute, intendedRoute: { token: ['secret'] } }]);
+    const intent = intentWith(() => ({ ...reportRoute, intendedRoute: { token: ['secret'] } }));
     expect(intent.capture('/reports?token=secret')).toBe(false);
   });
 
@@ -135,7 +154,7 @@ describe('bounded volatile intended navigation', () => {
 
   it('re-resolves current route metadata instead of replaying old permission requirements', async () => {
     let routes = [reportRoute];
-    const intent = intentWith(() => routes);
+    const intent = intentWith((pathname) => routes.find((route) => route.pathname === pathname));
     intent.capture('/reports');
     routes = [{ ...reportRoute, requirements: [{ kind: 'permissions', all: ['DELETE_REPORTS'] }] }];
     await cache.beginAuthentication().acceptCredentials();
@@ -149,7 +168,7 @@ describe('bounded volatile intended navigation', () => {
 
   it('consumes denied intent without a login redirect loop and does not grant a fallback dashboard', async () => {
     const deniedCache = authenticatedCache({ ...principal, permissions: [] });
-    const intent = new IntendedRoute(deniedCache, () => [reportRoute], 'https://example.test');
+    const intent = new IntendedRoute(deniedCache, matchReportRoute, 'https://example.test');
     intent.capture('/reports');
     await deniedCache.load();
     expect(intent.consume()).toBeNull();
@@ -217,7 +236,7 @@ describe('bounded volatile intended navigation', () => {
     let unavailable = false;
     const intent = intentWith(() => {
       if (unavailable) throw new Error('Registry unavailable');
-      return [reportRoute];
+      return reportRoute;
     });
     expect(intent.capture('/reports')).toBe(true);
     unavailable = true;
@@ -231,7 +250,7 @@ describe('bounded volatile intended navigation', () => {
       'https://example.test/path',
       'file:///app'
     ]) {
-      expect(() => new IntendedRoute(cache, () => [reportRoute], origin)).toThrow(
+      expect(() => new IntendedRoute(cache, matchReportRoute, origin)).toThrow(
         'Invalid application origin'
       );
     }

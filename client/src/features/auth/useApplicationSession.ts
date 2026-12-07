@@ -2,7 +2,7 @@ import { createAccountSession, useAccountSession } from '@fight-systems/react-fo
 
 import { installationReader } from '@/features/installation/capabilities';
 import { SwaggerService } from '@/features/swagger/SwaggerService';
-import { applicationRoutes } from '@/routes/applicationRoutes';
+import { matchApplicationRoute } from '@/routes/applicationRoutes';
 import { IntendedRoute } from '@/routes/IntendedRoute';
 import { safeDiagnostics } from '@/SafeDiagnostics';
 
@@ -11,7 +11,7 @@ import type { RuntimeConfiguration } from '@/runtimeConfiguration';
 export function createApplicationSession(runtime: RuntimeConfiguration) {
   const account = createAccountSession(
     runtime,
-    (authority) => new IntendedRoute(authority, () => applicationRoutes, window.location.origin)
+    (authority) => new IntendedRoute(authority, matchApplicationRoute, window.location.origin)
   );
   const { transport, ...journeys } = account;
   return {
