@@ -70,8 +70,12 @@ final readonly class Worktree
         $qualifiedMove = $sameActivation && !$sameLocations && $sameCheckout && $sameWorktree
             && $oldLocationUnavailable && $this->directoryIdentity !== null
             && $this->directoryIdentity === $current->directoryIdentity;
+        // For a primary Worktree, the composite observation already covers the common directory.
         $qualifiedRemount = !$sameActivation && $sameLocations
-            && $this->worktreeIdentity === $current->worktreeIdentity;
+            && $this->worktreeIdentity === $current->worktreeIdentity
+            && ($evidence->canonicalCommonDirectory === $evidence->adminDirectory
+                || ($this->checkout->commonDirectoryIdentity !== null
+                    && $this->checkout->commonDirectoryIdentity === $current->commonDirectoryIdentity));
         if (!$qualifiedMove && !$qualifiedRemount) {
             throw new ProjectConflict('checkout_relink_refused');
         }

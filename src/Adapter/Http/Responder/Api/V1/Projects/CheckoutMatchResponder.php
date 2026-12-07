@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Projects;
 
+use App\Application\Workspace\Checkout\CheckoutLinkImpact;
 use App\Application\Workspace\Checkout\CheckoutMatchView;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
@@ -58,7 +59,7 @@ use Psr\Http\Message\ResponseInterface;
                 additionalProperties: false,
                 required: ['outcome', 'reason', 'next_action', 'revision', 'checkout_id', 'worktree_id',
                     'previous_root', 'previous_path', 'candidate_root', 'candidate_path', 'confirmation',
-                    'replacement_impact'],
+                    'replacement_impact', 'relink_impact'],
                 properties: [
                     new OA\Property(
                         property: 'outcome',
@@ -94,6 +95,29 @@ use Psr\Http\Message\ResponseInterface;
                                 new OA\Property(property: 'root_locator', type: 'string'),
                                 new OA\Property(property: 'relative_path', type: 'string'),
                                 new OA\Property(property: 'availability_after', type: 'string', enum: ['unavailable']),
+                                new OA\Property(property: 'designated', type: 'boolean')
+                            ]
+                        )
+                    ),
+                    new OA\Property(
+                        property: 'relink_impact',
+                        description: 'Affected Worktrees; only the selected link is reconfirmed.',
+                        type: 'array',
+                        items: new OA\Items(
+                            type: 'object',
+                            additionalProperties: false,
+                            required: [
+                                'worktree_id', 'root_locator', 'relative_path', 'availability_after', 'designated'
+                            ],
+                            properties: [
+                                new OA\Property(property: 'worktree_id', type: 'string', format: 'uuid'),
+                                new OA\Property(property: 'root_locator', type: 'string'),
+                                new OA\Property(property: 'relative_path', type: 'string'),
+                                new OA\Property(
+                                    property: 'availability_after',
+                                    type: 'string',
+                                    enum: ['available', 'unavailable', 'unverified']
+                                ),
                                 new OA\Property(property: 'designated', type: 'boolean')
                             ]
                         )
@@ -144,7 +168,25 @@ final readonly class CheckoutMatchResponder
                     'candidate_root'     => $this->view->candidateRoot,
                     'candidate_path'     => $this->view->candidatePath,
                     'confirmation'       => $this->view->confirmation,
-                    'replacement_impact' => $this->view->replacementImpact
+                    'replacement_impact' => array_map(self::impact(...), $this->view->replacementImpact),
+                    'relink_impact'      => array_map(self::impact(...), $this->view->relinkImpact)
+                ];
+            }
+
+            /**
+             * Maps safe Worktree facts to the response fields
+             *
+             * @return array{worktree_id: string, root_locator: string, relative_path: string,
+             *     availability_after: string, designated: bool}
+             */
+            private static function impact(CheckoutLinkImpact $impact): array
+            {
+                return [
+                    'worktree_id'        => $impact->worktreeId->toString(),
+                    'root_locator'       => $impact->rootLocator,
+                    'relative_path'      => $impact->relativePath,
+                    'availability_after' => $impact->availabilityAfter,
+                    'designated'         => $impact->designated
                 ];
             }
         };

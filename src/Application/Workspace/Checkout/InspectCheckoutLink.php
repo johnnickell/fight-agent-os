@@ -30,8 +30,6 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
  * Class InspectCheckoutLink
  *
  * Observes approved locations and compares source claims for an admitted Project
- *
- * @phpstan-import-type ReplacementImpact from CheckoutMatchView
  */
 final readonly class InspectCheckoutLink
 {
@@ -184,12 +182,12 @@ final readonly class InspectCheckoutLink
         }
         if ($target !== null) {
             $replace = $target->checkout->hostId->equals($host->id) && $target->canBeReplacedBy($evidence);
-            $impact = $replace ? self::replacementImpact($target, $worktrees) : [];
+            $reconfirmed = null;
             if ($replace) {
                 $reason = 'replacement_checkout_candidate';
             } else {
                 try {
-                    $this->qualifyRelink($target, $evidence, $host);
+                    $reconfirmed = $this->qualifyRelink($target, $evidence, $host);
                 } catch (ProjectConflict) {
                     return new CheckoutMatchView(
                         'refused',
@@ -204,6 +202,8 @@ final readonly class InspectCheckoutLink
                 }
             }
 
+            $impact = self::linkImpact($target, $reconfirmed, $worktrees);
+
             return new CheckoutMatchView(
                 'confirmation_required',
                 $reason,
@@ -216,7 +216,8 @@ final readonly class InspectCheckoutLink
                 $evidence->rootLocator,
                 $evidence->worktree,
                 $this->confirmation?->issue($query->actorId, $project, $host, $evidence, $target, $impact),
-                $impact
+                $replace ? $impact : [],
+                $replace ? [] : $impact
             );
         }
         if ($claimed !== null && $claimed->commonIdentity === $evidence->continuity->commonIdentity) {
@@ -308,10 +309,8 @@ final readonly class InspectCheckoutLink
         }
         $existing = $this->worktreeRepository?->get($project->id, $command->worktreeId) ?? throw new ResourceNotFound();
         $replace = $existing->checkout->hostId->equals($host->id) && $existing->canBeReplacedBy($evidence);
-        $impact = $replace ? self::replacementImpact(
-            $existing,
-            $this->worktreeRepository->forProject($project->id)
-        ) : [];
+        $reconfirmed = $replace ? null : $this->qualifyRelink($existing, $evidence, $host);
+        $impact = self::linkImpact($existing, $reconfirmed, $this->worktreeRepository->forProject($project->id));
         $this->confirmation->require(
             $command->confirmation,
             $command->actorId,
@@ -321,8 +320,8 @@ final readonly class InspectCheckoutLink
             $existing,
             $impact
         );
-        if (!$replace) {
-            return [$project, $this->qualifyRelink($existing, $evidence, $host), null];
+        if ($reconfirmed !== null) {
+            return [$project, $reconfirmed, null];
         }
         $continuity = $evidence->continuity;
         assert($continuity !== null);
@@ -332,7 +331,8 @@ final readonly class InspectCheckoutLink
             $project->id,
             $host->id,
             $continuity->commonPath,
-            $continuity->commonIdentity
+            $continuity->commonIdentity,
+            commonDirectoryIdentity: $continuity->commonDirectoryIdentity
         );
 
         return [$project, new Worktree(
@@ -371,25 +371,35 @@ final readonly class InspectCheckoutLink
     }
 
     /**
-     * Describes the retained links that will no longer be usable, without transferring designation
+     * Describes the shared impact without transferring designation or claiming sibling access
      *
      * @phpstan-param list<Worktree> $worktrees
      *
-     * @phpstan-return ReplacementImpact
+     * @return list<CheckoutLinkImpact>
      */
-    private static function replacementImpact(Worktree $selected, array $worktrees): array
+    private static function linkImpact(Worktree $selected, ?Worktree $reconfirmed, array $worktrees): array
     {
         $impact = [];
         foreach ($worktrees as $worktree) {
-            if ($worktree->checkout->id->equals($selected->checkout->id)) {
-                $impact[] = [
-                    'worktree_id'        => $worktree->id->toString(),
-                    'root_locator'       => $worktree->rootLocator,
-                    'relative_path'      => $worktree->relativePath,
-                    'availability_after' => 'unavailable',
-                    'designated'         => $worktree->designated
-                ];
+            if (!$worktree->checkout->id->equals($selected->checkout->id)) {
+                continue;
             }
+            $isReconfirmed = $reconfirmed !== null && $worktree->id->equals($reconfirmed->id);
+            $locator = $isReconfirmed ? $reconfirmed : $worktree;
+            $availability = match (true) {
+                $isReconfirmed => 'available',
+                $reconfirmed === null => 'unavailable',
+                $worktree->rootLocator === $reconfirmed->rootLocator
+                    && $worktree->approvalIdentity !== $reconfirmed->approvalIdentity => 'unavailable',
+                default => 'unverified'
+            };
+            $impact[] = new CheckoutLinkImpact(
+                $worktree->id,
+                $locator->rootLocator,
+                $locator->relativePath,
+                $availability,
+                $worktree->designated
+            );
         }
 
         return $impact;

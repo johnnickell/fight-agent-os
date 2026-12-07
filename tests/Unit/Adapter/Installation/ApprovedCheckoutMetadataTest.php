@@ -63,6 +63,9 @@ final class ApprovedCheckoutMetadataTest extends TestCase
         self::assertNotNull($linked?->continuity);
         self::assertSame(self::HOST.self::COMMON, $original->continuity->commonPath);
         self::assertSame($original->continuity->commonPath, $linked->continuity->commonPath);
+        self::assertNotNull($original->continuity->commonDirectoryIdentity);
+        self::assertSame($original->continuity->commonDirectoryIdentity, $linked->continuity->commonDirectoryIdentity);
+        self::assertNotSame($original->continuity->commonDirectoryIdentity, $linked->continuity->directoryIdentity);
         self::assertSame(self::HOST.'/original', $original->continuity->worktreePath);
         self::assertSame(self::HOST.'/linked', $linked->continuity->worktreePath);
         self::assertSame('feature/main', $original->branch);

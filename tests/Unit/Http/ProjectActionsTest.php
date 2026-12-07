@@ -34,6 +34,7 @@ use App\Adapter\Http\Responder\Api\V1\Projects\ProjectReconciliationReadsRespond
 use App\Adapter\Http\Responder\Api\V1\Projects\RegisterProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\References\GenerateExceptionalReferenceResponder;
 use App\Adapter\Reference\ExceptionalReferences;
+use App\Application\Workspace\Checkout\CheckoutLinkImpact;
 use App\Application\Workspace\Checkout\CheckoutLinkPreview;
 use App\Application\Workspace\Checkout\CheckoutMatchView;
 use App\Application\Workspace\Checkout\ProjectCheckoutsView;
@@ -629,8 +630,34 @@ final class ProjectActionsTest extends TestCase
             'candidate_root'     => null,
             'candidate_path'     => null,
             'confirmation'       => null,
-            'replacement_impact' => []
+            'replacement_impact' => [],
+            'relink_impact'      => []
         ], $this->data($response));
+    }
+
+    /**
+     * Presents typed shared impact with a safe locator and no persistence evidence
+     */
+    public function testCheckoutMatchPresentsTypedImpact(): void
+    {
+        $worktree = WorktreeId::generate();
+        $view = new CheckoutMatchView(
+            'confirmation_required',
+            'moved_link',
+            'confirm_relink',
+            2,
+            relinkImpact: [new CheckoutLinkImpact($worktree, 'root:fixtures', 'linked', 'unverified', true)]
+        );
+        $response = new CheckoutMatchResponder($this->responses)->respond($view);
+        $data = $this->data($response);
+        self::assertSame([], $data['replacement_impact']);
+        self::assertSame([[
+            'worktree_id'        => $worktree->toString(),
+            'root_locator'       => 'root:fixtures',
+            'relative_path'      => 'linked',
+            'availability_after' => 'unverified',
+            'designated'         => true
+        ]], $data['relink_impact']);
     }
 
     /**

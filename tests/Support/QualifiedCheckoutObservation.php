@@ -84,7 +84,8 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
                 '/private-host/'.$relativePath,
                 hash('sha256', $rootLocator.':'.$this->activation.':'.$commonObject),
                 hash('sha256', $object.':'.$admin),
-                hash('sha256', $object)
+                hash('sha256', $object),
+                hash('sha256', $commonObject)
             ),
             $primary ? 'main' : null
         );

@@ -722,7 +722,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             $case === 'wrong-host' ? HostId::generate() : $this->host->id,
             $initial->commonPath,
             $initial->commonIdentity,
-            str_starts_with($case, 'superseded')
+            str_starts_with($case, 'superseded'),
+            $case === 'remount-legacy-common' ? null : str_repeat('9', 64)
         );
         $old = new Worktree(
             WorktreeId::generate(),
@@ -765,6 +766,20 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'remount-unselected':
                 $claim = $checkout;
                 break;
+            case 'remount-legacy-common':
+            case 'remount-missing-common':
+            case 'remount-verified-common':
+                $candidate = new CheckoutContinuity(
+                    $initial->commonPath,
+                    $initial->worktreePath,
+                    str_repeat('8', 64),
+                    $initial->worktreeIdentity,
+                    $initial->directoryIdentity,
+                    $case === 'remount-missing-common' ? null : str_repeat('9', 64)
+                );
+                $target = $old->id;
+                $claim = $checkout;
+                break;
             case 'move-unselected':
             case 'superseded':
             case 'old-still-visible':
@@ -772,6 +787,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'stale-relink':
             case 'legacy-move':
             case 'different-directory':
+            case 'changed-move-impact':
             case 'move':
                 $path = 'moved';
                 $candidate = new CheckoutContinuity(
@@ -856,7 +872,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             marker: $case === 'marker',
             path: '/approved/'.$path,
             rootObservation: $mount,
-            continuity: $case === 'unverified' ? null : $candidate
+            continuity: $case === 'unverified' ? null : $candidate,
+            linked: str_ends_with($case, '-common')
         );
         $observer = $this->createMock(CheckoutObserver::class);
         $observer->expects($case === 'archived' ? self::never() : self::atLeastOnce())->method('observe')
@@ -865,7 +882,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $checkouts = $this->createStub(CheckoutRepository::class);
         $checkouts->method('at')->willReturn($claim);
         $trees = $this->createStub(WorktreeRepository::class);
-        if ($case === 'changed-impact') {
+        if (in_array($case, ['move', 'changed-impact', 'changed-move-impact'], true)) {
             $sibling = new Worktree(
                 WorktreeId::generate(),
                 $checkout,
@@ -876,7 +893,8 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $oldEvidence->approvalIdentity,
                 designated: true
             );
-            $trees->method('forProject')->willReturn($worktrees, [...$worktrees, $sibling]);
+            $withSibling = [...$worktrees, $sibling];
+            $trees->method('forProject')->willReturn($case === 'move' ? $withSibling : $worktrees, $withSibling);
         } else {
             $trees->method('forProject')->willReturn($worktrees);
         }
@@ -918,7 +936,21 @@ final class CheckoutLinkInspectionTest extends TestCase
         if ($case === 'foreign-claim' || $case === 'marker') {
             self::assertNull($view->checkoutId);
         }
-        if (!in_array($case, ['move', 'replacement', 'remount', 'stale-relink', 'changed-impact'], true)) {
+        if ($case === 'move') {
+            self::assertCount(2, $view->relinkImpact);
+            self::assertSame($old->id, $view->relinkImpact[0]->worktreeId);
+            self::assertSame('moved', $view->relinkImpact[0]->relativePath);
+            self::assertSame('available', $view->relinkImpact[0]->availabilityAfter);
+            self::assertFalse($view->relinkImpact[0]->designated);
+            self::assertSame('sibling', $view->relinkImpact[1]->relativePath);
+            self::assertSame('unverified', $view->relinkImpact[1]->availabilityAfter);
+            self::assertTrue($view->relinkImpact[1]->designated);
+        }
+        $consentCases = [
+            'move', 'replacement', 'remount', 'remount-verified-common', 'stale-relink',
+            'changed-impact', 'changed-move-impact'
+        ];
+        if (!in_array($case, $consentCases, true)) {
             self::assertNull($view->confirmation);
 
             return;
@@ -939,7 +971,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         self::assertEquals($command, RelinkCheckout::fromArray($command->toArray()));
         $order = new ArrayObject();
-        $stale = $case === 'stale-relink' || $case === 'changed-impact';
+        $stale = in_array($case, ['stale-relink', 'changed-impact', 'changed-move-impact'], true);
         $uow = $this->createMock(TransactionalUnitOfWork::class);
         $uow->expects($stale ? self::never() : self::once())->method('commitTransactional')->willReturnCallback(
             static function (callable $effect) use ($order): void {
@@ -1001,10 +1033,14 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['retained', 'confirmation_required', 'retained_location_needs_reconciliation'];
         yield ['replacement', 'confirmation_required', 'replacement_checkout_candidate'];
         yield ['changed-impact', 'confirmation_required', 'replacement_checkout_candidate'];
+        yield ['changed-move-impact', 'confirmation_required', 'moved_link'];
         yield ['unverified-relink', 'refused', 'relink_identity_unverified'];
         yield ['wrong-selection', 'refused', 'worktree_already_linked'];
         yield ['unknown-selection', 'refused', ''];
         yield ['remount', 'confirmation_required', 'mount_reconfirmation_required'];
+        yield ['remount-verified-common', 'confirmation_required', 'mount_reconfirmation_required'];
+        yield ['remount-legacy-common', 'refused', 'relink_identity_unverified'];
+        yield ['remount-missing-common', 'refused', 'relink_identity_unverified'];
         yield ['remount-unselected', 'confirmation_required', 'existing_worktree_needs_reconciliation'];
         yield ['move-unselected', 'confirmation_required', 'existing_checkout_observed_at_new_location'];
         yield ['old-still-visible', 'refused', 'relink_identity_unverified'];
@@ -1078,14 +1114,15 @@ final class CheckoutLinkInspectionTest extends TestCase
         string $path = '/approved/checkout',
         string $rootObservation = 'approved mount revision 1, readonly',
         string $objectObservation = 'observed objects and owners',
-        ?CheckoutContinuity $continuity = null
+        ?CheckoutContinuity $continuity = null,
+        bool $linked = false
     ): CheckoutEvidence {
         return new CheckoutEvidence(
             self::ROOT,
             '/approved',
             $path,
             '/approved/checkout/.git',
-            '/approved/checkout/.git',
+            $linked ? '/approved/checkout/.git/worktrees/fixture' : '/approved/checkout/.git',
             $rootObservation,
             $objectObservation,
             $marker,

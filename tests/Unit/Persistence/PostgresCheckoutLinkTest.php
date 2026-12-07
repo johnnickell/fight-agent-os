@@ -49,6 +49,7 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertNotNull($checkout);
         self::assertSame($row['id'], $checkout->id->toString());
         self::assertSame($row['common_identity'], $checkout->commonIdentity);
+        self::assertSame($row['common_directory_identity'], $checkout->commonDirectoryIdentity);
         $absentWorktree = $worktrees->get($project, $worktree);
         self::assertNull($absentWorktree);
         $linked = $worktrees->get($project, $worktree);
@@ -105,7 +106,8 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertSame(match ($effect) {
             'checkout' => [[
                 $row['id'], $row['workspace_id'], $row['project_id'], $row['host_id'],
-                $row['common_path'], hash('sha256', $row['common_path']), $row['common_identity']
+                $row['common_path'], hash('sha256', $row['common_path']), $row['common_identity'],
+                $row['common_directory_identity']
             ]],
             'worktree' => [[
                 $row['worktree_id'], $row['project_id'], $row['host_id'], $row['id'], $row['root_locator'],
@@ -253,9 +255,10 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertNotNull($worktree);
         if ($checkout) {
             $statement = $connection->expects(self::once())->method('update')->with('checkouts', [
-                'common_path'     => $row['common_path'],
-                'common_path_key' => hash('sha256', $row['common_path']),
-                'common_identity' => $row['common_identity']
+                'common_path'               => $row['common_path'],
+                'common_path_key'           => hash('sha256', $row['common_path']),
+                'common_identity'           => $row['common_identity'],
+                'common_directory_identity' => $row['common_directory_identity']
             ], ['id' => $row['id'], 'project_id' => $row['project_id']]);
         } else {
             $statement = $connection->expects(self::once())->method('executeStatement')->with(
@@ -320,7 +323,8 @@ final class PostgresCheckoutLinkTest extends TestCase
      * Supplies one private physical-link record
      *
      * @return array{id: string, workspace_id: string, project_id: string, host_id: string, common_path: string,
-     *     common_identity: string, common_path_key: string, worktree_id: string, root_locator: string,
+     *     common_identity: string, common_directory_identity: string, common_path_key: string,
+     *     worktree_id: string, root_locator: string,
      *     relative_path: string,
      *     worktree_path: string, worktree_identity: string, approval_identity: string, directory_identity: string,
      *     designated: bool}
@@ -328,21 +332,22 @@ final class PostgresCheckoutLinkTest extends TestCase
     private function row(): array
     {
         return [
-            'id'                 => CheckoutId::generate()->toString(),
-            'workspace_id'       => WorkspaceId::generate()->toString(),
-            'project_id'         => ProjectId::generate()->toString(),
-            'host_id'            => HostId::generate()->toString(),
-            'common_path'        => '/approved/primary/.git',
-            'common_identity'    => str_repeat('a', 64),
-            'common_path_key'    => hash('sha256', '/host/project/.git'),
-            'worktree_id'        => WorktreeId::generate()->toString(),
-            'root_locator'       => 'root:approved',
-            'relative_path'      => 'linked',
-            'worktree_path'      => '/approved/linked',
-            'worktree_identity'  => str_repeat('b', 64),
-            'approval_identity'  => str_repeat('c', 64),
-            'directory_identity' => str_repeat('d', 64),
-            'designated'         => true
+            'id'                        => CheckoutId::generate()->toString(),
+            'workspace_id'              => WorkspaceId::generate()->toString(),
+            'project_id'                => ProjectId::generate()->toString(),
+            'host_id'                   => HostId::generate()->toString(),
+            'common_path'               => '/approved/primary/.git',
+            'common_identity'           => str_repeat('a', 64),
+            'common_directory_identity' => str_repeat('e', 64),
+            'common_path_key'           => hash('sha256', '/host/project/.git'),
+            'worktree_id'               => WorktreeId::generate()->toString(),
+            'root_locator'              => 'root:approved',
+            'relative_path'             => 'linked',
+            'worktree_path'             => '/approved/linked',
+            'worktree_identity'         => str_repeat('b', 64),
+            'approval_identity'         => str_repeat('c', 64),
+            'directory_identity'        => str_repeat('d', 64),
+            'designated'                => true
         ];
     }
 }

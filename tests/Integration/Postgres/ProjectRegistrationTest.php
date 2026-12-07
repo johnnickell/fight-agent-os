@@ -963,6 +963,13 @@ SQL);
         self::assertSame('checkout', $move['previous_path']);
         self::assertSame('moved', $move['candidate_path']);
         self::assertSame('confirmation_required', $move['outcome']);
+        self::assertSame([[
+            'worktree_id'        => $linked['worktree_id'],
+            'root_locator'       => 'root:sample',
+            'relative_path'      => 'moved',
+            'availability_after' => 'available',
+            'designated'         => true
+        ]], $move['relink_impact']);
         self::assertStringNotContainsString('private-', json_encode($move, JSON_THROW_ON_ERROR));
         $confirm = [
             ...$location,
@@ -1038,6 +1045,79 @@ SQL);
         $current = $this->assertResponse($this->request('GET', $suffix.'/checkouts'), 200, 'links')['data'];
         self::assertSame('available', $current['worktrees'][0]['availability']);
         self::assertSame($candidate['worktree_id'], $current['worktrees'][0]['worktree_id']);
+    }
+
+    /**
+     * Refuses linked Worktree remount when only its own objects match, and retains sibling designation on success
+     */
+    public function testLinkedWorktreeRemountRequiresCommonContinuity(): void
+    {
+        [$id, $host, $observer] = $this->checkoutFixture();
+        $suffix = '/'.$id;
+        $collection = $suffix.'/checkouts';
+        foreach (['checkout', 'sibling'] as $path) {
+            $body = $this->checkoutBody($id, $host, $path);
+            $this->assertResponse($this->request('POST', $collection, $body), 200, 'link');
+        }
+        $read = fn(): array => $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
+        [$primary, $sibling] = $read()['worktrees'];
+        $this->assertResponse($this->request('PUT', $suffix.'/designated-worktree', [
+            'worktree_id' => $primary['worktree_id'], 'expected_revision' => 3
+        ]), 200, 'designate');
+        $input = [
+            'host_id'       => $host->toString(),
+            'root_locator'  => 'root:sample',
+            'relative_path' => 'sibling',
+            'worktree_id'   => $sibling['worktree_id']
+        ];
+        $explain = fn(): array => $this->assertResponse(
+            $this->request('POST', $suffix.'/checkout-match', $input),
+            200,
+            'match'
+        )['data'];
+        $observer->activation = 'remounted';
+        $observer->replaceCommon = true;
+        $refused = $explain();
+        self::assertSame('relink_identity_unverified', $refused['reason']);
+        self::assertNull($refused['confirmation']);
+        $observer->replaceCommon = false;
+        $proposal = $explain();
+        self::assertSame('mount_reconfirmation_required', $proposal['reason']);
+        self::assertSame([], $proposal['replacement_impact']);
+        self::assertSame([
+            [
+                'worktree_id'        => $primary['worktree_id'],
+                'root_locator'       => 'root:sample',
+                'relative_path'      => 'checkout',
+                'availability_after' => 'unavailable',
+                'designated'         => true
+            ],
+            [
+                'worktree_id'        => $sibling['worktree_id'],
+                'root_locator'       => 'root:sample',
+                'relative_path'      => 'sibling',
+                'availability_after' => 'available',
+                'designated'         => false
+            ]
+        ], $proposal['relink_impact']);
+        $confirm = [
+            ...$input,
+            'confirmation'      => $proposal['confirmation'],
+            'expected_revision' => $proposal['revision'],
+            'confirm'           => true
+        ];
+        $observer->replaceCommon = true;
+        $this->assertResponse($this->request('POST', $suffix.'/checkout-relinks', $confirm), 409, 'relink');
+        $observer->replaceCommon = false;
+        $this->assertResponse($this->request('POST', $suffix.'/checkout-relinks', $confirm), 200, 'relink');
+        [$retainedPrimary, $retainedSibling] = $read()['worktrees'];
+        self::assertSame($primary['worktree_id'], $retainedPrimary['worktree_id']);
+        self::assertTrue($retainedPrimary['designated']);
+        self::assertSame('unavailable', $retainedPrimary['availability']);
+        self::assertSame($sibling['worktree_id'], $retainedSibling['worktree_id']);
+        self::assertSame($primary['checkout_id'], $retainedSibling['checkout_id']);
+        self::assertSame('available', $retainedSibling['availability']);
+        self::assertFalse($retainedSibling['designated']);
     }
 
     /**

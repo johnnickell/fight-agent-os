@@ -45,7 +45,8 @@ final readonly class PostgresCheckoutRepository implements CheckoutRepository
             HostId::fromString($row['host_id']),
             $row['common_path'],
             $row['common_identity'],
-            $row['common_path_key'] === null
+            $row['common_path_key'] === null,
+            $row['common_directory_identity']
         );
     }
 
@@ -69,12 +70,13 @@ final readonly class PostgresCheckoutRepository implements CheckoutRepository
     {
         try {
             $inserted = $this->connection->executeStatement(<<<'SQL'
-INSERT INTO checkouts (id, workspace_id, project_id, host_id, common_path, common_path_key, common_identity)
-VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_checkout_host_location DO NOTHING
+INSERT INTO checkouts (id, workspace_id, project_id, host_id, common_path, common_path_key,
+                       common_identity, common_directory_identity)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_checkout_host_location DO NOTHING
 SQL, [
                 $checkout->id->toString(), $checkout->workspaceId->toString(), $checkout->projectId->toString(),
                 $checkout->hostId->toString(), $checkout->commonPath, hash('sha256', $checkout->commonPath),
-                $checkout->commonIdentity
+                $checkout->commonIdentity, $checkout->commonDirectoryIdentity
             ]);
         } catch (UniqueConstraintViolationException $exception) {
             if (str_contains($exception->getMessage(), 'unique constraint "uq_checkout_host_observation"')) {
@@ -94,9 +96,10 @@ SQL, [
     {
         try {
             $updated = $this->connection->update('checkouts', [
-                'common_path'     => $checkout->commonPath,
-                'common_path_key' => hash('sha256', $checkout->commonPath),
-                'common_identity' => $checkout->commonIdentity
+                'common_path'               => $checkout->commonPath,
+                'common_path_key'           => hash('sha256', $checkout->commonPath),
+                'common_identity'           => $checkout->commonIdentity,
+                'common_directory_identity' => $checkout->commonDirectoryIdentity
             ], ['id' => $checkout->id->toString(), 'project_id' => $checkout->projectId->toString()]);
         } catch (UniqueConstraintViolationException) {
             throw new ProjectConflict('checkout_claim');

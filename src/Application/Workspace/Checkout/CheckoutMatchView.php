@@ -11,9 +11,6 @@ use App\Domain\Workspace\Worktree\WorktreeId;
  * Class CheckoutMatchView
  *
  * Explains the safe outcome and next step without exposing raw Git or filesystem evidence
- *
- * @phpstan-type ReplacementImpact list<array{worktree_id: string, root_locator: string, relative_path: string,
- *     availability_after: 'unavailable', designated: bool}>
  */
 final readonly class CheckoutMatchView
 {
@@ -24,7 +21,8 @@ final readonly class CheckoutMatchView
      *
      * @param 'automatic'|'confirmation_required'|'refused' $outcome
      *
-     * @phpstan-param ReplacementImpact $replacementImpact
+     * @phpstan-param list<CheckoutLinkImpact> $replacementImpact
+     * @phpstan-param list<CheckoutLinkImpact> $relinkImpact
      */
     public function __construct(
         public string $outcome,
@@ -38,7 +36,8 @@ final readonly class CheckoutMatchView
         public ?string $candidateRoot = null,
         public ?string $candidatePath = null,
         public ?string $confirmation = null,
-        public array $replacementImpact = []
+        public array $replacementImpact = [],
+        public array $relinkImpact = []
     ) {
     }
 }

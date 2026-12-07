@@ -28,7 +28,8 @@ final readonly class Checkout
         public HostId $hostId,
         public string $commonPath,
         public string $commonIdentity,
-        public bool $superseded = false
+        public bool $superseded = false,
+        public ?string $commonDirectoryIdentity = null
     ) {
     }
 
@@ -43,7 +44,8 @@ final readonly class Checkout
             $this->projectId,
             $this->hostId,
             $observation->commonPath,
-            $observation->commonIdentity
+            $observation->commonIdentity,
+            commonDirectoryIdentity: $observation->commonDirectoryIdentity
         );
     }
 

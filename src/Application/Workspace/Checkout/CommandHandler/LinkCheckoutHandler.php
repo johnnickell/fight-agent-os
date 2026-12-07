@@ -80,7 +80,8 @@ final readonly class LinkCheckoutHandler implements CommandHandler
                     $project->id,
                     $host->id,
                     $continuity->commonPath,
-                    $continuity->commonIdentity
+                    $continuity->commonIdentity,
+                    commonDirectoryIdentity: $continuity->commonDirectoryIdentity
                 );
                 $this->checkoutRepository->add($checkout);
             } else {
