@@ -671,7 +671,7 @@
 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | done | — |
 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | done | — |
 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | done | — |
-| [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | ready-for-agent | — |
+| [TASK-00669](00669-TASK.md) | Return users to a User detail link after sign-in | done | — |
 | [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | done | — |
 | [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | ready-for-agent | — |
 | [TASK-00672](00672-TASK.md) | Sort unranked Board tasks after every ranked task | done | — |

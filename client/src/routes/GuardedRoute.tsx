@@ -16,7 +16,7 @@ export type RegisteredRoute = Readonly<{
    */
   requirements: readonly AccessRequirement[];
   /**
-   * Opts in static paths only. Enumerate safe values or canonicalize bounded, non-sensitive options.
+   * Opts the matched route in to sign-in return. Enumerate safe values or canonicalize bounded, non-sensitive options.
    */
   intendedRoute?:
     | Readonly<Record<string, readonly string[]>>

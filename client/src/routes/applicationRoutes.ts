@@ -260,5 +260,6 @@ export function matchApplicationRoute(pathname: string): ApplicationRoute | unde
       destination: 'invitation',
       targetUserId: target
     };
-  return applicationRoutes.find((route) => route.pathname === pathname);
+  const matches = applicationRoutes.filter((route) => route.pathname === pathname);
+  return matches.length === 1 ? matches[0] : undefined;
 }

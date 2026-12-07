@@ -18,7 +18,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 import { SwaggerService } from '@/features/swagger/SwaggerService';
 import { ApplicationView } from '@/routes/ApplicationJourney';
-import { applicationRoutes } from '@/routes/applicationRoutes';
+import { matchApplicationRoute } from '@/routes/applicationRoutes';
 import { IntendedRoute } from '@/routes/IntendedRoute';
 import { useApplicationNavigation } from '@/routes/useApplicationNavigation';
 
@@ -75,7 +75,7 @@ function FrameExample({
                   }
             )
     );
-    const intent = new IntendedRoute(authority, () => applicationRoutes, window.location.origin);
+    const intent = new IntendedRoute(authority, matchApplicationRoute, window.location.origin);
     const coordinator = new SessionCoordinator({
       tokens,
       authority,
