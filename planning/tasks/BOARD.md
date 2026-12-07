@@ -744,5 +744,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00658](00658-TASK.md) | Document 404 for missing roles | — (standalone bug) | done | — | [PR #383](https://github.com/johnnickell/fight-agent-os/pull/383) |
 | — | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #392](https://github.com/johnnickell/fight-agent-os/pull/392) |
 | — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-agent-os/pull/393) |
-| — | [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | — (standalone chore) | done | — | — |
+| — | [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | — (standalone chore) | done | — | [PR #419](https://github.com/johnnickell/fight-agent-os/pull/419) |
 <!-- /planning:board -->
