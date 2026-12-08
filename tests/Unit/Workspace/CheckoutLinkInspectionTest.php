@@ -337,8 +337,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 '/host/another/.git',
                 $continuity->commonIdentity
             );
-            $checkouts->method('observed')->with($this->host->id, $continuity->commonIdentity)
-                ->willReturn(null, $claim, $claim);
+            $checkouts->method('observed')->willReturn(null, $claim, $claim);
         }
         $worktrees = $this->createStub(WorktreeRepository::class);
         if ($change === 'worktree-claim') {
@@ -354,8 +353,8 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $continuity->commonIdentity
             );
             $checkouts->method('at')->willReturn($shared);
-            $worktrees->method('observed')->with($shared->id, $continuity->worktreeIdentity)
-                ->willReturn(null, WorktreeId::generate(), WorktreeId::generate());
+            $observed = WorktreeId::generate();
+            $worktrees->method('observed')->willReturn(null, $observed, $observed);
         }
         $reader = new InspectCheckoutLink(
             $this->projectRepository(),

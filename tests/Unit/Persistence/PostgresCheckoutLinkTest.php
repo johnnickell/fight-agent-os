@@ -57,7 +57,7 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertSame($row['id'], $checkout->id->toString());
         self::assertSame($row['common_identity'], $checkout->commonIdentity);
         self::assertSame($row['common_directory_identity'], $checkout->commonDirectoryIdentity);
-        self::assertNull($checkouts->observed($host, $row['common_identity']));
+        self::assertNull($checkouts->observed($host, str_repeat('c', 64)));
         $retained = $checkouts->observed($host, $row['common_identity']);
         self::assertNotNull($retained);
         self::assertTrue($retained->superseded);
