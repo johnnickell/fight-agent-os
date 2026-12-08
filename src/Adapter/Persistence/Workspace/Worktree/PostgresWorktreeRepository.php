@@ -6,6 +6,7 @@ namespace App\Adapter\Persistence\Workspace\Worktree;
 
 use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Worktree\Worktree;
@@ -46,6 +47,19 @@ SQL;
         ]);
 
         return $row === false ? null : self::restore($row);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function locationClaimant(HostId $hostId, string $worktreePath): ?WorktreeId
+    {
+        $id = $this->connection->fetchOne(
+            'SELECT id FROM worktrees WHERE host_id = ? AND worktree_path_key = ?',
+            [$hostId->toString(), hash('sha256', $worktreePath)]
+        );
+
+        return $id === false ? null : WorktreeId::fromString($id);
     }
 
     /**

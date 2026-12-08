@@ -167,6 +167,21 @@ final class PostgresCheckoutLinkTest extends TestCase
     }
 
     /**
+     * Returns the typed holder of a Worktree location or no claim
+     */
+    public function testReadWorktreeLocationClaim(): void
+    {
+        $host = HostId::generate();
+        $claimant = WorktreeId::generate();
+        $connection = $this->createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn($claimant->toString(), false);
+        $worktrees = new PostgresWorktreeRepository($connection);
+
+        self::assertEquals($claimant, $worktrees->locationClaimant($host, '/approved/claimed'));
+        self::assertNull($worktrees->locationClaimant($host, '/approved/unclaimed'));
+    }
+
+    /**
      * Audits initial locators once, sibling links independently, and designation with actor attribution
      */
     public function testRequiredAudit(): void

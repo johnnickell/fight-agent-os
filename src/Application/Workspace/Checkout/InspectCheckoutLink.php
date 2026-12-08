@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Workspace\Checkout;
 
 use App\Domain\Workspace\Checkout\Checkout;
+use App\Domain\Workspace\Checkout\CheckoutContinuity;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
@@ -163,10 +164,8 @@ final readonly class InspectCheckoutLink
         }
         $claimed = $this->checkoutRepository?->at($host->id, $evidence->continuity->commonPath);
         if (
-            $claimed !== null && (
-                !$claimed->projectId->equals($project->id)
-                || ($target !== null && !$claimed->id->equals($target->checkout->id))
-            )
+            ($claimed !== null && !$claimed->projectId->equals($project->id))
+            || ($target !== null && $this->hasRelinkClaimConflict($target, $host, $evidence->continuity, $claimed))
         ) {
             return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
         }
@@ -306,8 +305,9 @@ final readonly class InspectCheckoutLink
             $command->rootLocator,
             $command->relativePath
         );
+        $continuity = $evidence?->continuity;
         if (
-            !self::matchesSelected($reason) || $host === null || $evidence === null
+            !self::matchesSelected($reason) || $host === null || $evidence === null || $continuity === null
             || $this->confirmation === null || $project->checkoutRevision !== $command->expectedRevision
         ) {
             throw new ProjectConflict('checkout_confirmation');
@@ -325,11 +325,13 @@ final readonly class InspectCheckoutLink
             $existing,
             $impact
         );
+        $claimed = $this->checkoutRepository?->at($host->id, $continuity->commonPath);
+        if ($this->hasRelinkClaimConflict($existing, $host, $continuity, $claimed)) {
+            throw new ProjectConflict('physical_claim_conflict');
+        }
         if ($reconfirmed !== null) {
             return [$project, $reconfirmed, null];
         }
-        $continuity = $evidence->continuity;
-        assert($continuity !== null);
         $checkout = new Checkout(
             $command->replacementCheckoutId,
             $project->workspaceId,
@@ -417,6 +419,23 @@ final readonly class InspectCheckoutLink
     {
         return $reason === CheckoutSourceMatch::SELECTED_PROJECT->value
             || $reason === CheckoutSourceMatch::SOURCE_FREE_SELECTION->value;
+    }
+
+    /**
+     * Checks both destination claims without disclosing other link identities
+     */
+    private function hasRelinkClaimConflict(
+        Worktree $selected,
+        Host $host,
+        CheckoutContinuity $candidate,
+        ?Checkout $claimedCheckout
+    ): bool {
+        if ($claimedCheckout !== null && !$claimedCheckout->id->equals($selected->checkout->id)) {
+            return true;
+        }
+        $claimant = $this->worktreeRepository?->locationClaimant($host->id, $candidate->worktreePath);
+
+        return $claimant !== null && !$claimant->equals($selected->id);
     }
 
     /**
