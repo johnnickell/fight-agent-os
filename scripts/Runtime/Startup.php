@@ -22,14 +22,14 @@ final class Startup
         $build = isset($options['--build-only']);
         $isolated = $installation->isolated;
         $mailpit = isset($options['--mailpit-inbox']);
-        Native::require(!$mailpit || (!$isolated && !$build), 'Mailpit HTTPS requires primary runtime startup');
+        Native::require(!$mailpit || !$build, 'Mailpit HTTPS requires full runtime startup');
         // Validate the saved approval model before preparing or starting anything.
         $roots = $build ? null : new ApprovedRoots($installation);
         $task = isset($options['--task']) ? (string) $options['--task'] : null;
         $registration = DomainBinding::ensure($installation, $task, isset($options['--unregistered-worktree']));
         Native::require(
             !$mailpit || ($registration['mailpit'] ?? false) === $installation->project,
-            'Authorize the primary inbox with local-domain plan --primary --mailpit on and apply first'
+            'Authorize this inbox with local-domain plan --mailpit on and apply first'
         );
         $shared = isset($options['--shared-ingress']) || (!$isolated && $registration !== null);
         $installation->admitStorage();
@@ -158,8 +158,10 @@ final class Startup
         }
         echo $url."\n";
         if ($mailpit) {
-            Ingress::live($installation->main, 'mail.'.$host);
-            echo 'Mailpit inbox ready: https://mail.'.$host."\n";
+            $inbox = DomainBinding::mailHost($host);
+            Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
+            Ingress::live($installation->main, $inbox);
+            echo 'Mailpit inbox ready: https://'.$inbox."\n";
         }
 
         return 0;

@@ -96,8 +96,9 @@ ownership before acquiring/resuming. Keep task execution scratch under `.runs/ta
 4. Inspect actual publication and cleanup postconditions. Reuse the target's
    [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md), protecting main data, foreign/shared
    services, unique source and active consumers. If Land's own cwd holds source, observe its exit and continue
-   qualified cleanup from the safe canonical checkout, using the existing fresh cleanup-only Land route if needed.
-   Never confuse protected source with permission to suppress independent Docker teardown.
+   from the safe canonical checkout through [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation),
+   using the existing fresh cleanup-only Land route if needed. Never confuse protected source with permission
+   to suppress independent Docker teardown.
 
 ## SDK request and recovery
 

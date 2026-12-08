@@ -33,8 +33,8 @@ final class DomainCommand
             'Select --primary, --task TASK-NNNNN, or --remove for a bound checkout'
         );
         Native::require(
-            $mailpit === null || (!$remove && $primary && in_array($mailpit, ['on', 'off'], true)),
-            'Select --mailpit on or --mailpit off with --primary only'
+            $mailpit === null || (!$remove && in_array($mailpit, ['on', 'off'], true)),
+            'Select --mailpit on or --mailpit off with --primary or --task'
         );
         $wasEnabled = (bool) ($current['mailpit'] ?? false);
         $enable = $mailpit === null ? (isset($current['mailpit']) ? $wasEnabled : null) : $mailpit === 'on';
@@ -66,20 +66,17 @@ final class DomainCommand
         if ($wasEnabled !== $willBeEnabled) {
             $effects[] = $willBeEnabled ? 'Authorize the Mailpit HTTPS inbox' : 'Withdraw Mailpit HTTPS authorization';
         }
-        $inbox = 'mail.'.$zone;
-        $url = DomainBinding::mailNamespace($inbox) === null ? null : 'https://'.$inbox;
+        $inbox = DomainBinding::mailHost($desired['host'] ?? $current['host'] ?? '');
         echo Native::json([
-            'plan'                => $path,
-            'checkout'            => $target->checkout,
-            'previous_host'       => $current['host'] ?? null,
-            'next_host'           => $desired['host'] ?? null,
-            ...($primary || $wasEnabled ? [
-                'mailpit_url'                => $url,
-                'mailpit_previously_enabled' => $wasEnabled,
-                'mailpit_enabled'            => $willBeEnabled
-            ] : []),
-            'effects'             => $effects,
-            'separate_operations' => ['DNS enrollment', 'Project leaf preparation', 'Supplier and app startup']
+            'plan'                       => $path,
+            'checkout'                   => $target->checkout,
+            'previous_host'              => $current['host'] ?? null,
+            'next_host'                  => $desired['host'] ?? null,
+            'mailpit_url'                => $inbox === null ? null : 'https://'.$inbox,
+            'mailpit_previously_enabled' => $wasEnabled,
+            'mailpit_enabled'            => $willBeEnabled,
+            'effects'                    => $effects,
+            'separate_operations'        => ['DNS enrollment', 'Project leaf preparation', 'Supplier and app startup']
         ], JSON_PRETTY_PRINT)."\n";
     }
 

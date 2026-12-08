@@ -221,8 +221,10 @@ final class IngressControl
             $target = IngressClient::target($root, $path === $root ? null : $path);
             $binding = DomainBinding::current($target, $supplier);
             $bound = $binding['host'] ?? null;
-            if ($binding['mailpit'] ?? false) {
-                $hosts[] = 'mail.'.$binding['host'];
+            if (($binding['mailpit'] ?? false) === $target->project && $bound !== null) {
+                $inbox = DomainBinding::mailHost($bound);
+                Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
+                $hosts[] = $inbox;
             }
             if ($bound !== null || $target->isolated || $root === $supplier) {
                 $hosts[] = $bound ?? $target->project.'.localhost';
