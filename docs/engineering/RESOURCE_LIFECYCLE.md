@@ -219,8 +219,10 @@ same exact task down.
 
 Ordinary stop or down keeps the worktree's saved Mailpit opt-in. For explicit retirement of an enrolled
 engineering or qualification worktree, follow the [scoped ingress retirement order](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
-after down succeeds, remove and verify the exact domain binding while the checkout is still registered,
-before invoking guarded source removal.
+after down succeeds and the selected route and resources are gone, [remove and verify the exact domain binding](LOCAL_DOMAINS.md#retire-a-worktree-binding)
+while the checkout is still registered. This is a source-removal prerequisite, including on retry. If binding
+absence is uncertain, retain the checkout and registration, record the hold, and continue independently eligible
+cleanup. Do not treat a failed inventory as proof the worktree was unenrolled.
 
 Ordinary builds use Docker's shared builder/cache; downloaded base images and shared build caches are NOT
 task-exclusive. Separate operator maintenance can inspect `docker system df -v` and `docker buildx du`, then use
@@ -296,7 +298,10 @@ from a canonical checkout containing this fix; no separate permission-repair ste
 `.runs`/`var`/`packages/react/dist` targets. The React build writes to the separate runtime output mounted at
 `packages/react/dist`; any files remaining in the source mount target still hold removal.
 
-After independent acceptance, final delivery verification and durable outcomes, Land may call:
+After independent acceptance, final delivery verification and durable outcomes, Land may call the command
+below from the canonical safe checkout. For a registered worktree, first complete the scoped down and
+binding checks above. Neither `finish` nor the down-only Worktrunk hook removes or verifies the domain binding.
+If it is unknown whether a binding remains, do not call `finish` to remove registered source.
 
 ```sh
 ./bin/runtime finish --worktree /absolute/checkout --outcome /absolute/surviving/TASK.md \

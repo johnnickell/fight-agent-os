@@ -13,8 +13,10 @@ Create new isolated source worktrees at `<repo_path>/.runs/worktrees/<slug>/`, u
 canonical base checkout resolved through Git metadata. This applies when shared workflows operate on another
 Fight project too. Preserve existing registered paths and historical receipts; relocation is a separate operation.
 
-Use `bin/down --worktree /absolute/registered/checkout` before qualifying source removal. Run the target's
-`bin/runtime finish` from its canonical safe checkout only after delivery verification and durable outcomes.
+Use `bin/down --worktree /absolute/registered/checkout` before qualifying source removal. Follow the target's
+[resource retirement procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task), including exact
+binding retirement for enrolled worktrees before source removal. Run the target's `bin/runtime finish` from
+its canonical safe checkout only after those checks, delivery verification and durable outcomes.
 Its guarded Worktrunk remover rechecks exact native hooks and source ownership. If the canonical target has
 not yet adopted `bin/down`, keep the application source hold; a provider's remover is not permission to bypass it or copy
 an unreviewed command into an active main checkout. Explicitly owned generated Git fixtures with no runtime

@@ -24,18 +24,19 @@ For a Compose consumer that offers a Mailpit inbox:
    `mailcatcher:8025` HTTP service; Mailpit's SMTP stays private at 1025. Do not use that alias for any other
    service or attach a Mailpit container to shared ingress.
 
-The request path and trust boundaries are unchanged for a worktree: its own gateway uses the same verified TLS
-hop and reaches only its own private Mailpit. The diagram below shows the original primary path.
+The worktree uses the same verified gateway hop as the primary inbox, but the supplier selects a different
+registry row. The primary path still looks up the canonical primary checkout's `.` binding.
 
-![Primary Mailpit authorization and request flow](mailpit-route.png)
+![TASK worktree Mailpit authorization and request flow](mailpit-route.png)
 
-[Editable Python](mailpit-route.py). Existing implementation at `96d9895f35fea38e559777133dc0e4ed45583eb4`.
-The dotted arrows show runtime operations inferred from source. Request arrows are numbered; DNS, certificate
-preparation, application TLS routes and private SMTP are omitted. This trace is not runtime or acceptance evidence.
+[Editable Python](mailpit-route.py). Existing implementation at `1db5e44d4cd7da139476e77ef2bdc2a4833a9640`.
+Dotted arrows show runtime operations traced from source; request arrows are numbered. DNS, certificate
+preparation, primary admission, app routes and private SMTP are omitted. This is not runtime or acceptance evidence.
 
 | Step or boundary | Implementation |
 | --- | --- |
-| Operator selects the exact checkout and choice | [`DomainCommand::plan/apply`](../../../scripts/Runtime/DomainCommand.php) and [`DomainBinding::persist`](../../../scripts/Runtime/DomainBinding.php) validate the plan, identity and stopped-gateway requirement before writing the existing registry. |
-| Gateway offers the inbox; supplier checks authorization | [`Startup::up`](../../../scripts/Runtime/Startup.php) and [`Ingress::prepare`](../../../scripts/Runtime/Ingress.php) prepare the native gateway offer. [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) matches the running TLS gateway to its binding and rejects ambiguous claims. |
-| 1–2. Browser and verified gateway hop | [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) requires the exact original Host and TLS server name, then verifies TLS to the same name on the owning gateway. |
+| Operator selects the exact checkout and choice | [`DomainCommand::plan/apply`](../../../scripts/Runtime/DomainCommand.php) binds the fresh plan to the checkout and registry. [`DomainBinding::desired/persist`](../../../scripts/Runtime/DomainBinding.php) stores the exact app host, checkout UUID, TASK and opted-in Compose project after checking the stopped-gateway requirement. |
+| Gateway offers the inbox | [`Startup::up`](../../../scripts/Runtime/Startup.php) requires both the explicit startup flag and the saved choice for the same Compose project. [`Ingress::prepare`](../../../scripts/Runtime/Ingress.php) sets `FIGHT_MAILPIT_CHECKOUT` on the `https` service and adds the exact inbox server. The offer alone cannot authorize a route. |
+| Supplier admits one exact worktree | The worktree branch of [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) requires one running gateway claim for the app host and one project for its namespace. It requires a unique matching `worktrees/<git-admin-dir>` row by app host and checkout UUID, and checks the TASK-derived app hostname. The saved opt-in must equal the gateway's Compose project label; that label must also match the project derived from the canonical root and the gateway's checkout-path label. If admission fails, no inbox route is generated. |
+| 1–2. Browser and verified gateway hop | [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) requires the exact original inbox Host and TLS server name, then verifies TLS to that same name on the owning gateway using the existing CA. |
 | 3. Private inbox only | [`mailpit.conf.tmpl`](../../../etc/docker/https/mailpit.conf.tmpl) checks Host, TLS server name and browser Origin; it sends HTTP only to that checkout's Mailpit. No app or peer fallback exists. |

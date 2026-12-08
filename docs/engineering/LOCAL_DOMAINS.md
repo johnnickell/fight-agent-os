@@ -70,9 +70,11 @@ compatible Fight supplier checkout while the selected worktree is still register
 For a different project add `--project-root /absolute/canonical/app` to `plan`. Confirm the exact `checkout`,
 `previous_host` and `mailpit_url`, and check that `next_host` is null. Run
 `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. Then use
-`./bin/local-domain status` to confirm that the selected app host's binding is absent and peer bindings remain
-before removing source. If the plan is stale, preview it again. If removal cannot be confirmed, keep the
-checkout registered and resolve the hold. This removes the app binding and any saved inbox opt-in for that
+`./bin/local-domain status` from the same supplier to confirm that the selected binding is absent and peer
+bindings remain before removing source. On resume, check status first: a confirmed absent binding needs no
+new removal. If the plan is stale and the exact binding remains, preview it again. A failed or uncertain
+removal holds source only until a successful inventory confirms absence. Keep the checkout registered; an
+inventory error is not absence. This removes the app binding and any saved inbox opt-in for that
 checkout. It does not remove the project enrollment, DNS, trust or shared project leaf.
 
 ### Plan safety
