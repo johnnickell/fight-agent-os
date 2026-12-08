@@ -162,7 +162,12 @@ final readonly class InspectCheckoutLink
             throw new ResourceNotFound();
         }
         $claimed = $this->checkoutRepository?->at($host->id, $evidence->continuity->commonPath);
-        if ($claimed !== null && !$claimed->projectId->equals($project->id)) {
+        if (
+            $claimed !== null && (
+                !$claimed->projectId->equals($project->id)
+                || ($target !== null && !$claimed->id->equals($target->checkout->id))
+            )
+        ) {
             return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
         }
         if (!self::matchesSelected($reason)) {

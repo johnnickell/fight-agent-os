@@ -515,9 +515,10 @@ final class CheckoutLinkInspectionTest extends TestCase
         self::assertSame(ListProjectCheckouts::class, ListProjectCheckoutsHandler::queryRegistration());
         $handler = new ListProjectCheckoutsHandler($projects, $worktrees, $reader, $audit);
         $view = $handler->handle(QueryMessage::create($query));
-        self::assertSame($checkout->id->toString(), $view->worktrees[0]['checkout_id']);
-        self::assertSame('available', $view->worktrees[0]['availability']);
-        self::assertFalse($view->worktrees[0]['designated']);
+        self::assertSame($checkout->id, $view->worktrees[0]->checkoutId);
+        self::assertTrue($view->worktrees[0]->available);
+        self::assertFalse($view->worktrees[0]->superseded);
+        self::assertFalse($view->worktrees[0]->designated);
         $designate = new DesignateWorktree($workspaceId, $projectId, $worktreeId, $this->actorId, $view->revision);
         self::assertEquals($designate, DesignateWorktree::fromArray($designate->toArray()));
         self::assertSame(DesignateWorktree::class, DesignateWorktreeHandler::commandRegistration());
@@ -788,6 +789,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'legacy-move':
             case 'different-directory':
             case 'changed-move-impact':
+            case 'retained-claim-at-move-destination':
             case 'move':
                 $path = 'moved';
                 $candidate = new CheckoutContinuity(
@@ -799,6 +801,25 @@ final class CheckoutLinkInspectionTest extends TestCase
                 );
                 if (!in_array($case, ['move-unselected', 'superseded'], true)) {
                     $target = $old->id;
+                }
+                if ($case === 'retained-claim-at-move-destination') {
+                    $claim = new Checkout(
+                        CheckoutId::generate(),
+                        $this->host->workspaceId,
+                        $this->project->id,
+                        $this->host->id,
+                        $candidate->commonPath,
+                        str_repeat('e', 64)
+                    );
+                    $worktrees[] = new Worktree(
+                        WorktreeId::generate(),
+                        $claim,
+                        self::ROOT,
+                        $path,
+                        $candidate->worktreePath,
+                        str_repeat('8', 64),
+                        $oldEvidence->approvalIdentity
+                    );
                 }
                 break;
             case 'retained':
@@ -955,6 +976,14 @@ final class CheckoutLinkInspectionTest extends TestCase
         if ($case === 'foreign-claim' || $case === 'marker') {
             self::assertNull($view->checkoutId);
         }
+        if ($case === 'retained-claim-at-move-destination') {
+            self::assertSame('inspect_registration', $view->nextAction);
+            self::assertNull($view->checkoutId);
+            self::assertNull($view->worktreeId);
+            self::assertNull($view->candidatePath);
+            self::assertSame([], $view->relinkImpact);
+            self::assertSame([], $view->replacementImpact);
+        }
         if ($case === 'move') {
             self::assertCount(2, $view->relinkImpact);
             self::assertSame($old->id, $view->relinkImpact[0]->worktreeId);
@@ -1047,6 +1076,9 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['sibling', 'automatic', 'shared_common_directory'];
         yield ['clone', 'confirmation_required', 'separate_checkout_candidate'];
         yield ['move', 'confirmation_required', 'moved_link'];
+        yield 'retained same-Project claim' => [
+            'retained-claim-at-move-destination', 'refused', 'physical_claim_conflict'
+        ];
         yield ['legacy-move', 'refused', 'relink_identity_unverified'];
         yield ['different-directory', 'refused', 'relink_identity_unverified'];
         yield ['retained', 'confirmation_required', 'retained_location_needs_reconciliation'];

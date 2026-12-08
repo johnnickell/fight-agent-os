@@ -38,6 +38,7 @@ use App\Application\Workspace\Checkout\CheckoutLinkImpact;
 use App\Application\Workspace\Checkout\CheckoutLinkPreview;
 use App\Application\Workspace\Checkout\CheckoutMatchView;
 use App\Application\Workspace\Checkout\ProjectCheckoutsView;
+use App\Application\Workspace\Checkout\ProjectWorktreeView;
 use App\Application\Workspace\Project\ProjectChangeAudit;
 use App\Application\Workspace\Project\QueryHandler\ListProjectHistoryHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectSourceChangeHandler;
@@ -47,6 +48,7 @@ use App\Application\Workspace\Project\View\ProjectPage;
 use App\Application\Workspace\Project\View\ProjectView;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
 use App\Domain\Workspace\Checkout\Command\RelinkCheckout;
 use App\Domain\Workspace\Checkout\Query\ExplainCheckoutMatch;
@@ -487,20 +489,71 @@ final class ProjectActionsTest extends TestCase
      */
     public function testCheckoutListReturnsOnlyCurrentView(): void
     {
-        $queries = $this->queries(function (Query $query): ProjectCheckoutsView {
+        $host = HostId::generate();
+        $active = new ProjectWorktreeView(
+            CheckoutId::generate(),
+            WorktreeId::generate(),
+            $host,
+            'root:fixtures',
+            'checkout',
+            true,
+            false,
+            false,
+            'branch',
+            'develop'
+        );
+        $retained = new ProjectWorktreeView(
+            CheckoutId::generate(),
+            WorktreeId::generate(),
+            $host,
+            'root:fixtures',
+            'checkout',
+            false,
+            true,
+            true,
+            null,
+            null
+        );
+        $queries = $this->queries(function (Query $query) use ($active, $retained): ProjectCheckoutsView {
             self::assertInstanceOf(ListProjectCheckouts::class, $query);
             self::assertEquals($this->workspace, $query->workspaceId);
             self::assertEquals($this->project, $query->projectId);
 
-            return new ProjectCheckoutsView(2, [], []);
+            return new ProjectCheckoutsView(2, [$active, $retained], []);
         });
         $action = new ListProjectCheckoutsAction(
             $queries,
             $this->admission($queries),
             new ProjectCheckoutsResponder($this->responses)
         );
+        $expectedWorktrees = [
+            [
+                'checkout_id'   => $active->checkoutId->toString(),
+                'worktree_id'   => $active->worktreeId->toString(),
+                'host_id'       => $host->toString(),
+                'root_locator'  => 'root:fixtures',
+                'relative_path' => 'checkout',
+                'availability'  => 'available',
+                'superseded'    => false,
+                'designated'    => false,
+                'head_kind'     => 'branch',
+                'branch'        => 'develop'
+            ],
+            [
+                'checkout_id'   => $retained->checkoutId->toString(),
+                'worktree_id'   => $retained->worktreeId->toString(),
+                'host_id'       => $host->toString(),
+                'root_locator'  => 'root:fixtures',
+                'relative_path' => 'checkout',
+                'availability'  => 'unavailable',
+                'superseded'    => true,
+                'designated'    => true,
+                'head_kind'     => null,
+                'branch'        => null
+            ]
+        ];
         self::assertSame(
-            ['revision' => 2, 'worktrees' => [], 'recent_history' => []],
+            ['revision' => 2, 'worktrees' => $expectedWorktrees, 'recent_history' => []],
             $this->data($action->handle($this->request()))
         );
     }

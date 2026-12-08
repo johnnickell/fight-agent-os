@@ -6,6 +6,7 @@ namespace App\Adapter\Http\Responder\Api\V1\Projects;
 
 use App\Application\Workspace\Checkout\CheckoutLinkChange;
 use App\Application\Workspace\Checkout\ProjectCheckoutsView;
+use App\Application\Workspace\Checkout\ProjectWorktreeView;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use Fight\Common\Domain\Type\Arrayable;
@@ -126,7 +127,18 @@ final readonly class ProjectCheckoutsResponder
             {
                 return [
                     'revision'       => $this->view->revision,
-                    'worktrees'      => $this->view->worktrees,
+                    'worktrees'      => array_map(static fn(ProjectWorktreeView $worktree): array => [
+                        'checkout_id'   => $worktree->checkoutId->toString(),
+                        'worktree_id'   => $worktree->worktreeId->toString(),
+                        'host_id'       => $worktree->hostId->toString(),
+                        'root_locator'  => $worktree->rootLocator,
+                        'relative_path' => $worktree->relativePath,
+                        'availability'  => $worktree->available ? 'available' : 'unavailable',
+                        'superseded'    => $worktree->superseded,
+                        'designated'    => $worktree->designated,
+                        'head_kind'     => $worktree->headKind,
+                        'branch'        => $worktree->branch
+                    ], $this->view->worktrees),
                     'recent_history' => array_map(static fn(CheckoutLinkChange $change): array => [
                         'checkout_id'   => $change->checkoutId->toString(),
                         'worktree_id'   => $change->worktreeId->toString(),

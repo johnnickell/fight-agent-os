@@ -7,6 +7,7 @@ namespace App\Application\Workspace\Checkout\QueryHandler;
 use App\Application\Workspace\Checkout\CheckoutLinkAudit;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
 use App\Application\Workspace\Checkout\ProjectCheckoutsView;
+use App\Application\Workspace\Checkout\ProjectWorktreeView;
 use App\Domain\Workspace\Checkout\Query\ListProjectCheckouts;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectRepository;
@@ -58,18 +59,18 @@ final readonly class ListProjectCheckoutsHandler implements QueryHandler
         $worktrees = [];
         foreach ($this->worktreeRepository->forProject($project->id) as $worktree) {
             $evidence = $this->inspectCheckoutLink->available($worktree);
-            $worktrees[] = [
-                'checkout_id'   => $worktree->checkout->id->toString(),
-                'worktree_id'   => $worktree->id->toString(),
-                'host_id'       => $worktree->checkout->hostId->toString(),
-                'root_locator'  => $worktree->rootLocator,
-                'relative_path' => $worktree->relativePath,
-                'availability'  => $evidence === null ? 'unavailable' : 'available',
-                'superseded'    => $worktree->checkout->superseded,
-                'designated'    => $worktree->designated,
-                'head_kind'     => $evidence?->headKind,
-                'branch'        => $evidence?->branch
-            ];
+            $worktrees[] = new ProjectWorktreeView(
+                $worktree->checkout->id,
+                $worktree->id,
+                $worktree->checkout->hostId,
+                $worktree->rootLocator,
+                $worktree->relativePath,
+                $evidence !== null,
+                $worktree->checkout->superseded,
+                $worktree->designated,
+                $evidence?->headKind,
+                $evidence?->branch
+            );
         }
         $history = $this->checkoutLinkAudit->recent($project->id);
         $current = $this->projectRepository->getById($query->workspaceId, $query->projectId);
