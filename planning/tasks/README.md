@@ -685,4 +685,8 @@
 | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | ready-for-agent | [TICKET-00162](../tickets/00162-TICKET.md) |
 | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent | [TICKET-00163](../tickets/00163-TICKET.md) |
 | [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | done | — |
+| [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | ready-for-agent | — |
+| [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | ready-for-agent | — |
+| [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | ready-for-agent | — |
+| [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | ready-for-agent | — |
 <!-- /planning:records -->
