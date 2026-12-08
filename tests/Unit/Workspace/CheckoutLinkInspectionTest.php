@@ -317,7 +317,29 @@ final class CheckoutLinkInspectionTest extends TestCase
         };
         $observer = $this->createStub(CheckoutObserver::class);
         $observer->method('observe')->willReturnOnConsecutiveCalls($original, $after);
-        $reader = new InspectCheckoutLink($this->projectRepository(), $this->hostRepository(), $observer, $proofs);
+        $checkouts = $this->createStub(CheckoutRepository::class);
+        if ($change === 'common-claim') {
+            $checkouts->method('at')->willReturn(null, new Checkout(
+                CheckoutId::generate(),
+                $this->host->workspaceId,
+                $this->project->id,
+                $this->host->id,
+                $continuity->commonPath,
+                str_repeat('e', 64)
+            ));
+        }
+        $worktrees = $this->createStub(WorktreeRepository::class);
+        if ($change === 'worktree-claim') {
+            $worktrees->method('locationClaimant')->willReturn(null, WorktreeId::generate());
+        }
+        $reader = new InspectCheckoutLink(
+            $this->projectRepository(),
+            $this->hostRepository(),
+            $observer,
+            $proofs,
+            $checkouts,
+            $worktrees
+        );
         $proposal = $reader->preview(
             $this->host->workspaceId,
             $this->project->id,
@@ -343,6 +365,16 @@ final class CheckoutLinkInspectionTest extends TestCase
             $proposal->confirmation
         );
         self::assertEquals($command, LinkCheckout::fromArray($command->toArray()));
+        if (in_array($change, ['common-claim', 'worktree-claim'], true)) {
+            try {
+                $reader->confirm($command);
+                self::fail('Consent cannot grant an already claimed location.');
+            } catch (ProjectConflict $conflict) {
+                self::assertSame('physical_claim_conflict', $conflict->reason);
+            }
+
+            return;
+        }
         if ($change !== 'same') {
             $this->expectException(ProjectConflict::class);
         }
@@ -356,7 +388,10 @@ final class CheckoutLinkInspectionTest extends TestCase
      */
     public static function confirmationChanges(): iterable
     {
-        foreach (['same', 'actor', 'remount', 'replacement', 'marker', 'source', 'unverified', 'expiry'] as $change) {
+        foreach ([
+            'same', 'actor', 'remount', 'replacement', 'marker', 'source', 'unverified', 'expiry',
+            'common-claim', 'worktree-claim'
+        ] as $change) {
             yield $change => [$change];
         }
     }
@@ -747,6 +782,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $target = WorktreeId::generate();
                 // Fall through to observe a distinct Worktree under the linked Checkout.
             case 'sibling':
+            case 'sibling-worktree-claim':
                 $path = 'sibling';
                 $candidate = new CheckoutContinuity(
                     $initial->commonPath,
@@ -913,6 +949,10 @@ final class CheckoutLinkInspectionTest extends TestCase
         $trees = $this->createStub(WorktreeRepository::class);
         if ($case === 'worktree-claim-after-preview') {
             $trees->method('locationClaimant')->willReturn(null, WorktreeId::generate());
+        } elseif ($case === 'sibling-worktree-claim') {
+            $trees->method('locationClaimant')->willReturn(WorktreeId::generate());
+        } elseif ($case === 'remount-unselected') {
+            $trees->method('locationClaimant')->willReturn($old->id);
         }
         if (in_array($case, ['move', 'changed-impact', 'changed-move-impact'], true)) {
             $sibling = new Worktree(
@@ -1093,6 +1133,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['foreign-claim', 'refused', 'physical_claim_conflict'];
         yield ['existing', 'automatic', 'existing_link_matches'];
         yield ['sibling', 'automatic', 'shared_common_directory'];
+        yield ['sibling-worktree-claim', 'refused', 'physical_claim_conflict'];
         yield ['clone', 'confirmation_required', 'separate_checkout_candidate'];
         yield ['move', 'confirmation_required', 'moved_link'];
         yield 'retained same-Project claim' => [

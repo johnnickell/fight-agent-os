@@ -23,6 +23,7 @@ use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\Worktree;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use App\Domain\Workspace\Worktree\WorktreeRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -66,11 +67,13 @@ final readonly class InspectCheckoutLink
             $relativePath
         );
         $token = null;
-        if (
-            self::matchesSelected($reason)
-            && $evidence?->continuity !== null && $host !== null && $actorId !== null
-        ) {
-            $token = $this->confirmation?->issue($actorId, $project, $host, $evidence);
+        if (self::matchesSelected($reason) && $evidence?->continuity !== null && $host !== null) {
+            if ($this->hasNewLinkClaimConflict($project, $host, $evidence->continuity)) {
+                return new CheckoutLinkPreview('physical_claim_conflict');
+            }
+            if ($actorId !== null) {
+                $token = $this->confirmation?->issue($actorId, $project, $host, $evidence);
+            }
         }
 
         if (self::matchesSelected($reason) && $actorId !== null && $token === null) {
@@ -110,6 +113,9 @@ final readonly class InspectCheckoutLink
             throw new ProjectConflict('checkout_confirmation');
         }
         $this->confirmation->require($proposal->confirmation, $proposal->actorId, $project, $host, $evidence);
+        if ($this->hasNewLinkClaimConflict($project, $host, $evidence->continuity)) {
+            throw new ProjectConflict('physical_claim_conflict');
+        }
 
         return [$project, $host, $evidence];
     }
@@ -224,10 +230,12 @@ final readonly class InspectCheckoutLink
                 $replace ? [] : $impact
             );
         }
+        $claimant = $this->workingPathClaimant($host, $evidence->continuity);
         if ($claimed !== null && $claimed->commonIdentity === $evidence->continuity->commonIdentity) {
             foreach ($worktrees as $worktree) {
                 if (
-                    $worktree->checkout->id->equals($claimed->id) && (
+                    ($claimant === null || $claimant->equals($worktree->id))
+                    && $worktree->checkout->id->equals($claimed->id) && (
                     $worktree->worktreeIdentity === $evidence->continuity->worktreeIdentity
                     || $worktree->worktreePath === $evidence->continuity->worktreePath
                     )
@@ -243,13 +251,18 @@ final readonly class InspectCheckoutLink
                 }
             }
 
-            return new CheckoutMatchView(
-                'automatic',
-                'shared_common_directory',
-                'confirm_new_worktree',
-                $revision,
-                $claimed->id
-            );
+            if ($claimant === null) {
+                return new CheckoutMatchView(
+                    'automatic',
+                    'shared_common_directory',
+                    'confirm_new_worktree',
+                    $revision,
+                    $claimed->id
+                );
+            }
+        }
+        if ($claimant !== null) {
+            return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
         }
         if ($claimed !== null) {
             return new CheckoutMatchView(
@@ -422,6 +435,21 @@ final readonly class InspectCheckoutLink
     }
 
     /**
+     * Checks the two location claims before offering or accepting new-link consent
+     */
+    private function hasNewLinkClaimConflict(Project $project, Host $host, CheckoutContinuity $candidate): bool
+    {
+        $claimed = $this->checkoutRepository?->at($host->id, $candidate->commonPath);
+        try {
+            $claimed?->requireMatches($project->id, $candidate);
+        } catch (ProjectConflict) {
+            return true;
+        }
+
+        return $this->workingPathClaimant($host, $candidate) !== null;
+    }
+
+    /**
      * Checks both destination claims without disclosing other link identities
      */
     private function hasRelinkClaimConflict(
@@ -433,9 +461,17 @@ final readonly class InspectCheckoutLink
         if ($claimedCheckout !== null && !$claimedCheckout->id->equals($selected->checkout->id)) {
             return true;
         }
-        $claimant = $this->worktreeRepository?->locationClaimant($host->id, $candidate->worktreePath);
+        $claimant = $this->workingPathClaimant($host, $candidate);
 
         return $claimant !== null && !$claimant->equals($selected->id);
+    }
+
+    /**
+     * Finds the retained working-directory claim independently of the Git common directory
+     */
+    private function workingPathClaimant(Host $host, CheckoutContinuity $candidate): ?WorktreeId
+    {
+        return $this->worktreeRepository?->locationClaimant($host->id, $candidate->worktreePath);
     }
 
     /**

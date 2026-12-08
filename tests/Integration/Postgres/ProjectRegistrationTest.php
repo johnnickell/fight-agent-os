@@ -658,6 +658,14 @@ SQL);
         $this->assertResponse($this->request('POST', $collection, $first), 200, 'link');
         $this->assertResponse($this->request('POST', $collection, $first), 409, 'link');
         $this->assertResponse($this->request('POST', $collection, $sibling), 409, 'link');
+        $location = ['host_id' => $host->toString(), 'root_locator' => 'root:sample'];
+        foreach (['checkout' => 'existing_link_matches', 'sibling' => 'shared_common_directory'] as $path => $reason) {
+            $match = $this->assertResponse($this->request('POST', '/'.$project.'/checkout-match', [
+                ...$location, 'relative_path' => $path
+            ]), 200, 'match')['data'];
+            self::assertSame('automatic', $match['outcome']);
+            self::assertSame($reason, $match['reason']);
+        }
         $fresh = $this->checkoutBody($project, $host, 'sibling');
         $this->assertResponse($this->request('POST', $collection, $fresh), 200, 'link');
         $response = $this->request('GET', $collection);
@@ -718,8 +726,11 @@ SQL);
         $this->assertResponse($this->request('POST', $collection, $first), 200, 'link');
         $before = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
         $observer->rootLocator = 'root:renamed';
-        $fresh = $this->checkoutBody($project, $host, 'checkout', $observer->rootLocator);
-        $this->assertResponse($this->request('POST', $collection, $fresh), 409, 'link');
+        $preview = $this->assertResponse($this->request('POST', '/'.$project.'/checkout-preview', [
+            'host_id' => $host->toString(), 'root_locator' => $observer->rootLocator, 'relative_path' => 'checkout'
+        ]), 200, 'checkout')['data'];
+        self::assertSame('physical_claim_conflict', $preview['reason']);
+        self::assertNull($preview['confirmation']);
         $after = $this->assertResponse($this->request('GET', $collection), 200, 'links')['data'];
         self::assertSame($before['revision'], $after['revision']);
         self::assertCount(1, $after['worktrees']);
@@ -999,7 +1010,7 @@ SQL);
     }
 
     /**
-     * Refuses a move when another Checkout retains the working directory claim
+     * Refuses new links and moves when another Checkout retains the working directory claim
      */
     public function testMoveRefusesRetainedWorktreeLocation(): void
     {
@@ -1025,21 +1036,25 @@ SQL);
         $events = $this->checkoutEvents;
         $claimant = $before['worktrees'][1];
         self::assertSame('unavailable', $claimant['availability']);
-        $response = $this->request('POST', $suffix.'/checkout-match', [
-            'host_id'       => $host->toString(),
-            'root_locator'  => 'root:sample',
-            'relative_path' => 'moved',
-            'worktree_id'   => $selected['worktree_id']
-        ]);
-        $match = $this->assertResponse($response, 200, 'match')['data'];
-        self::assertSame('refused', $match['outcome']);
-        self::assertSame('physical_claim_conflict', $match['reason']);
-        self::assertSame('inspect_registration', $match['next_action']);
-        foreach (['confirmation', 'checkout_id', 'worktree_id', 'candidate_path'] as $key) {
-            self::assertNull($match[$key]);
+        $location = ['host_id' => $host->toString(), 'root_locator' => 'root:sample', 'relative_path' => 'moved'];
+        foreach ([$location, [...$location, 'worktree_id' => $selected['worktree_id']]] as $selection) {
+            $response = $this->request('POST', $suffix.'/checkout-match', $selection);
+            $match = $this->assertResponse($response, 200, 'match')['data'];
+            self::assertSame('refused', $match['outcome']);
+            self::assertSame('physical_claim_conflict', $match['reason']);
+            self::assertSame('inspect_registration', $match['next_action']);
+            foreach (['confirmation', 'checkout_id', 'worktree_id', 'candidate_path'] as $key) {
+                self::assertNull($match[$key]);
+            }
+            self::assertSame([], $match['relink_impact']);
+            self::assertSame([], $match['replacement_impact']);
+            self::assertStringNotContainsString($claimant['worktree_id'], (string) $response->getBody());
+            self::assertStringNotContainsString($claimant['checkout_id'], (string) $response->getBody());
         }
-        self::assertSame([], $match['relink_impact']);
-        self::assertSame([], $match['replacement_impact']);
+        $response = $this->request('POST', $suffix.'/checkout-preview', $location);
+        $preview = $this->assertResponse($response, 200, 'checkout')['data'];
+        self::assertSame('physical_claim_conflict', $preview['reason']);
+        self::assertNull($preview['confirmation']);
         self::assertStringNotContainsString($claimant['worktree_id'], (string) $response->getBody());
         self::assertStringNotContainsString($claimant['checkout_id'], (string) $response->getBody());
         self::assertSame($before, $read());
@@ -1239,6 +1254,7 @@ SQL);
         self::assertFalse($replacement['designated']);
 
         // The old sibling stays in history but no longer reserves this location.
+        $this->checkoutBody($id, $host, 'sibling');
         $observer->primaryPath = 'sibling';
         $observer->siblingPath = 'other';
         $destination = [...$input, 'relative_path' => 'sibling', 'worktree_id' => $replacement['worktree_id']];

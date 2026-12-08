@@ -212,6 +212,7 @@ Project name, slug or branch label for authority:
 | Retained Worktree and qualified move/remount | Show old and proposed approved relative paths; require an expiring confirmation for that exact change |
 | Separate Git objects at the retained primary locator in the same verified activation | With the old Worktree explicitly selected, offer `confirm_replacement`. Confirmation creates a new Checkout and Worktree while keeping all former links as unavailable history. |
 | Selected relink targets a Git common directory claimed by another Checkout or a working directory claimed by another Worktree, even under the same Project | Report `physical_claim_conflict` without a confirmation, proposed changes or claimant details. Recheck both claims on confirmation. The selected link can keep its own claims; released historical claims do not block it. |
+| New link would take a retained working-directory claim or an incompatible common-directory claim | Withhold consent, even for an unavailable Worktree. Use an existing matching link or inspect the registration instead. Released historical claims do not block linking. Confirmation rechecks both locations; database constraints still decide races. |
 | Existing marker, unqualified root, or another Project's physical claim | Refuse without exposing marker bytes, raw Git errors, private paths or another Project's identity |
 
 Reconciliation updates only PostgreSQL. A move or remount preserves Checkout/Worktree IDs and the saved
