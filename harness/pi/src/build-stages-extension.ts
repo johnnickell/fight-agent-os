@@ -1,8 +1,9 @@
-import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { SessionManager, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
 import { repairAllowance } from './build/history.mjs';
+import { repairOwnerHint, worktreeRoots } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 
 /** Execute fresh role owners for an explicitly selected Build or Sync coordinator */
@@ -16,15 +17,25 @@ export default function installBuildStages(pi: ExtensionAPI) {
   pi.registerCommand('fight-repair-limit', {
     description: 'Raise the total repair allowance for the selected Build: /fight-repair-limit TASK-NNNNN TOTAL (max 10)',
     handler: async (args, ctx) => {
+      const match = /^(TASK-\d{5})\s+(\d+)$/.exec(args.trim());
       try {
-        const match = /^(TASK-\d{5})\s+(\d+)$/.exec(args.trim());
         if (!match) throw new Error('Usage: /fight-repair-limit TASK-NNNNN TOTAL (max 10)');
         if (running || unresolved) throw new Error('Settle the current stage before changing the repair limit.');
         const approval = repairAllowance(ctx, match[1], Number(match[2]));
         pi.appendEntry('fight-build-repair-allowance-v1', approval);
         ctx.ui.notify(`${approval.task}: ${approval.repairsUsed} repairs used. Approved total ${approval.limit} for the next Engineer repair.`, 'info');
       } catch (error) {
-        ctx.ui.notify(error instanceof Error ? error.message : 'Repair allowance unavailable', 'warning');
+        let message = error instanceof Error ? error.message : 'Repair allowance unavailable';
+        if (match && ['build-repair-operator-required', 'build-repair-history-required'].includes(message)) {
+          if (ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager)) {
+            try {
+              const directory = ctx.sessionManager.getSessionDir();
+              message = await repairOwnerHint({ roots: worktreeRoots(ctx.cwd), task: match[1], current: ctx.sessionManager.getSessionId(),
+                find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
+            } catch { message = 'Build session lookup unavailable. Check /session and /fight-workflow in the original Build terminal.'; }
+          } else message = 'Enter /fight-repair-limit in the original interactive Pi Build terminal.';
+        }
+        ctx.ui.notify(message, 'warning');
       }
     },
   });

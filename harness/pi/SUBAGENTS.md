@@ -120,7 +120,9 @@ Call `fight_build_stage` with:
 For an operator-approved increase after stage history exists, use `/fight-repair-limit TASK-NNNNN TOTAL` in
 the original native Build session once its worker has settled. The command records the new total (up to ten)
 against the latest settled attempt. The next Engineer repair uses the same candidate and context, charges one
-cycle, and carries the amended total into subsequent stages. A rejected preflight launches no worker.
+cycle, and carries the amended total into subsequent stages. From a different interactive session, the command
+uses the TASK's stage receipts to locate saved Build history and prints the session ID, repair count and shell
+command to resume it. If several Builds match, choose the intended run. A rejected preflight launches no worker.
 
 [PROJECT_CONTEXT](../../docs/engineering/PROJECT_CONTEXT.md) resolves target facts; the host does not impose Agent
 OS planning paths/status words/branch prefixes on another target. It requires matching registered repository,
