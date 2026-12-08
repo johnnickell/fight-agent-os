@@ -117,6 +117,11 @@ Call `fight_build_stage` with:
 - `repairLimit` and `repairsUsed` from the **existing** shared ledger; `repair: true` only for an Engineer repair,
   with that cycle already consumed. Initial Work is not a repair. Assessors/Land carry unchanged usage and false.
 
+For an operator-approved increase after stage history exists, use `/fight-repair-limit TASK-NNNNN TOTAL` in
+the original native Build session once its worker has settled. The command records the new total (up to ten)
+against the latest settled attempt. The next Engineer repair uses the same candidate and context, charges one
+cycle, and carries the amended total into subsequent stages. A rejected preflight launches no worker.
+
 [PROJECT_CONTEXT](../../docs/engineering/PROJECT_CONTEXT.md) resolves target facts; the host does not impose Agent
 OS planning paths/status words/branch prefixes on another target. It requires matching registered repository,
 base/checkout, exact branch/head/context/record, actual Build authority and the engine's real
