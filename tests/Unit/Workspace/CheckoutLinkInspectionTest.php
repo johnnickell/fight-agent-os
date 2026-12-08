@@ -388,10 +388,11 @@ final class CheckoutLinkInspectionTest extends TestCase
      */
     public static function confirmationChanges(): iterable
     {
-        foreach ([
+        $changes = [
             'same', 'actor', 'remount', 'replacement', 'marker', 'source', 'unverified', 'expiry',
             'common-claim', 'worktree-claim'
-        ] as $change) {
+        ];
+        foreach ($changes as $change) {
             yield $change => [$change];
         }
     }
