@@ -235,9 +235,18 @@ Use the actual TASK/OID, not a guessed path or this example as acceptance eviden
 Herd include is involved. Keep OpenSSL capability selection scoped to these invocations. Neither leaf setup
 nor rendering allocates a QA worktree; neither produces a ready URL. QA up/down itself never edits Herd.
 
-At session end, run exact `bin/qa down /absolute/qa/checkout`, or public `bin/down --worktree` plus the guarded
-Worktrunk remover for engineering/qualification source as applicable. Verify gateway/route and native resource
-removal without touching peers. Separately remove ONLY the retired name's owned Herd blocks, preserving every
+For a Human QA checkout, retire it with `./bin/qa down /absolute/qa/checkout`. For engineering or qualification
+worktrees, use this order for explicit retirement. Ordinary stop or down only affects the runtime and
+keeps the saved inbox opt-in.
+
+1. Run `./bin/down --worktree /absolute/registered/checkout`. Verify that the selected gateway, routes,
+   containers (including Mailpit) and disposable storage are gone, without touching peers.
+2. For explicit retirement of an enrolled worktree, [remove its exact domain binding](LOCAL_DOMAINS.md#retire-a-worktree-binding)
+   and verify that the row is gone while the checkout is still registered. Do not remove source if binding
+   removal failed or its result is uncertain.
+3. Use the [guarded Worktrunk remover](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) for eligible source.
+
+Separately remove ONLY the retired name's owned Herd blocks, preserving every
 other consumer; full-test, gracefully reload and verify unload before exact leaf removal with
 `bin/https remove --ingress --worktree /absolute/original/path`. Do not blindly regenerate away unregistered peers.
 If reload is held, keep every
@@ -358,6 +367,8 @@ registration beneath each enrolled `local.{domain}`, automatic enrolled-checkout
 registration during startup, project base/wildcard leaves and Fight-owned scoped DNS.
 DockerProxy is optional. Unenrolled projects retain their direct/`.localhost` paths.
 
+<a id="primary-mailpit-inbox"></a>
+
 ### Mailpit inboxes
 
 Mailpit's UI can be exposed at `https://mail.local.{domain}` for the primary or
@@ -366,10 +377,11 @@ and its gateway must opt in. The supplier requires one running TLS gateway for t
 its Compose project, checkout and binding UUID against the registry. DNS or a gateway claim alone does not
 authorize an inbox. No arbitrary aliases or upstreams are accepted.
 
-Use the existing project base/wildcard leaf and workstation trust. A supplier upgrade to this contract
-requires the operator's normal `bin/ingress setup` for the already selected front-door mode, then
-`bin/ingress up --bind-ports`. The upgrade is not performed by app startup or enrollment. In Herd mode,
-regenerate, compare, install and gracefully reload the existing owned include after opt-in and after opt-out.
+Use the existing project base/wildcard leaf and workstation trust. Before applying the first worktree inbox
+choice (`on` or `off`), switch operator and consumer tooling that reads the registry to compatible versions.
+The shared supplier owner must also adopt the matching supplier: run `./bin/ingress setup` for the already
+selected front-door mode, then `./bin/ingress up --bind-ports`. App startup and enrollment do not upgrade it.
+In Herd mode, regenerate, compare, install and gracefully reload the existing owned include after opt-in and after opt-out.
 Preserve all other names and the project leaf. In external mode, the external router must pass through TLS
 for the exact name; verify that its policy permits that name without broadening the Fight route set.
 
@@ -395,7 +407,7 @@ its private SMTP endpoint when verifying. Never add a host port for either Mailp
 To withdraw the inbox while preserving captured mail, stop only the owning TLS gateway (`./bin/runtime
 --worktree /absolute/checkout docker compose --profile https stop https` for a worktree; omit `--worktree`
 from main). Preview and apply `--mailpit off` for that binding, then start the app normally. Worktree `down`
-disposes its Mailpit but keeps the opt-in; [explicit retirement](LOCAL_DOMAINS.md#opt-in-to-a-mailpit-inbox) also
+disposes its Mailpit but keeps the opt-in; [explicit retirement](#scoped-task-preparation-and-retirement) also
 removes the binding. Verify the inbox no longer serves and peers still work. Retire its owned Herd block
 separately if applicable. Do not remove DNS enrollment, trust or a shared project leaf. The supplier does not
 serve HTTP for the inbox; an optional front-door HTTP handler may only redirect to the exact HTTPS origin.

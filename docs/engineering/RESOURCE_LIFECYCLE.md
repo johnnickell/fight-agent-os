@@ -217,6 +217,11 @@ hold and uses an empty model and native project ownership to continue Docker cle
 and source stay in place while the hold remains. After verifying and restoring trusted metadata, repeat the
 same exact task down.
 
+Ordinary stop or down keeps the worktree's saved Mailpit opt-in. For explicit retirement of an enrolled
+engineering or qualification worktree, follow the [scoped ingress retirement order](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
+after down succeeds, remove and verify the exact domain binding while the checkout is still registered,
+before invoking guarded source removal.
+
 Ordinary builds use Docker's shared builder/cache; downloaded base images and shared build caches are NOT
 task-exclusive. Separate operator maintenance can inspect `docker system df -v` and `docker buildx du`, then use
 an explicitly selected builder's `docker buildx prune --builder NAME` after reviewing shared consumers and cache

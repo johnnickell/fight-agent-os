@@ -36,6 +36,10 @@ reserves its namespace; edit it only while no consumers or resolver enrollment r
 
 Every binding defaults to off, including existing TASK bindings. The primary name is `https://mail.local.{domain}`;
 for `https://{wt-slug}.local.{domain}`, the inbox is `https://mail-{wt-slug}.local.{domain}`.
+Before applying the first worktree inbox choice (`on` or `off`), follow the
+[ingress rollout order](LOCAL_INGRESS.md#mailpit-inboxes). Older registry readers reject a worktree inbox
+setting even when it is off, so update the operator and consumer readers and the matching supplier before apply.
+
 Use the existing namespace (add `--namespace local.{domain}` for initial enrollment). For a different project,
 also add `--project-root /absolute/canonical/app` to `plan`:
 
@@ -51,10 +55,25 @@ before applying a changed binding. DNS, certificates, trust and running containe
 The runtime must separately offer the inbox; see the [ingress runbook](LOCAL_INGRESS.md#mailpit-inboxes).
 
 Use the same selection with `--mailpit off` and apply the fresh plan to withdraw only the inbox authorization.
-A normal stop withdraws reachability without removing the choice. For explicit retirement, first run the scoped
-worktree down command, then preview `plan --remove --worktree /absolute/checkout` and apply the exact plan
-while the checkout is still registered. Removing the binding also removes its app hostname. No alias or custom
-upstream is accepted.
+A normal stop or worktree down withdraws reachability without removing the choice. To remove the whole
+binding instead, follow [explicit retirement](#retire-a-worktree-binding). No alias or custom upstream is accepted.
+
+### Retire a worktree binding
+
+After [scoped worktree down](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds, run this from a
+compatible Fight supplier checkout while the selected worktree is still registered:
+
+```sh
+./bin/local-domain plan --remove --worktree /absolute/registered/checkout
+```
+
+For a different project add `--project-root /absolute/canonical/app` to `plan`. Confirm the exact `checkout`,
+`previous_host` and `mailpit_url`, and check that `next_host` is null. Run
+`./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. Then use
+`./bin/local-domain status` to confirm that the selected app host's binding is absent and peer bindings remain
+before removing source. If the plan is stale, preview it again. If removal cannot be confirmed, keep the
+checkout registered and resolve the hold. This removes the app binding and any saved inbox opt-in for that
+checkout. It does not remove the project enrollment, DNS, trust or shared project leaf.
 
 ### Plan safety
 
