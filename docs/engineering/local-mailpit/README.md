@@ -15,7 +15,12 @@ For a Compose consumer that offers a Mailpit inbox:
    **app** host, `VIRTUAL_PROTO=https`, and `VIRTUAL_PORT=8443`. Compose's project and working-directory labels
    must identify the exact selected project and checkout. Do not add a second gateway or set `VIRTUAL_HOST` to the
    mail name. Ordinary startup must omit the offer and the inbox server.
-3. Use [the gateway server template](../../../etc/docker/https/mailpit.conf.tmpl) and the
+3. The supplier can route to another project's gateway if it meets this contract; it does not configure or
+   qualify that gateway. For Nginx, size the server-name hash in the **consumer's** `http` context for exact
+   DNS names up to 253 bytes. [Agent OS sets `server_names_hash_bucket_size 512`](../../../etc/docker/https/default.conf)
+   in its gateway; the supplier's own setting has no effect there. Run the consumer's `nginx -t` with both
+   app and inbox names rendered before offering the inbox.
+4. Use [the gateway server template](../../../etc/docker/https/mailpit.conf.tmpl) and the
    [closed proxy header list](../../../etc/docker/ingress/proxy-headers.conf) (`proxy-headers.inc` in the gateway
    configuration directory). Substitute `@HOST@` only with `mail.` plus the primary app host or `mail-` plus
    the full TASK app host. Share the
