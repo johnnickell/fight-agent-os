@@ -42,7 +42,7 @@ export function prepareStage(ctx, request, { registry }) {
   const role = stageRole(request.role);
   if (!/^TASK-\d{5}$/.test(request.task) || !role) fail('stage-assignment-invalid');
   request = { ...request, role, workflow };
-  stageHistory(ctx.sessionManager.getEntries(), request);
+  stageHistory(ctx.sessionManager.getEntries(), request, ctx.sessionManager.getSessionId());
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');

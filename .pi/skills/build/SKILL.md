@@ -144,7 +144,10 @@ execution. Report the original receipt separately from fresh evidence.
 Default **five shared repair cycles** across Review and QA; explicit positive allowance may be up to ten.
 Consume before an Engineer repair; initial implementation is not a repair. New processes/QA failures/resumed
 invocations never reset it. After the last cycle allow its Review/QA/Land if passing; remaining blockers need a
-human decision. Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
+human decision. To extend the current run, the operator enters `/fight-repair-limit TASK-NNNNN TOTAL` in the
+same Pi Build session. Record the new total in the ledger and carry the existing usage forward. The command
+starts no worker. Debit one cycle on the next Engineer repair, then obtain fresh independent Review and QA.
+Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
 
 ## Finish the effects
 

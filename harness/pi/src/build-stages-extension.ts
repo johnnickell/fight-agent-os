@@ -2,6 +2,7 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
+import { repairAllowance } from './build/history.mjs';
 import { stageRole } from './stage-roles.mjs';
 
 /** Execute fresh role owners for an explicitly selected Build or Sync coordinator */
@@ -11,6 +12,21 @@ export default function installBuildStages(pi: ExtensionAPI) {
     const prior = [...ctx.sessionManager.getEntries()].reverse().find(entry =>
       entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1');
     unresolved = prior?.type === 'custom' && (prior.data as { executionSettled?: boolean })?.executionSettled !== true;
+  });
+  pi.registerCommand('fight-repair-limit', {
+    description: 'Raise the total repair allowance for the selected Build: /fight-repair-limit TASK-NNNNN TOTAL (max 10)',
+    handler: async (args, ctx) => {
+      try {
+        const match = /^(TASK-\d{5})\s+(\d+)$/.exec(args.trim());
+        if (!match) throw new Error('Usage: /fight-repair-limit TASK-NNNNN TOTAL (max 10)');
+        if (running || unresolved) throw new Error('Settle the current stage before changing the repair limit.');
+        const approval = repairAllowance(ctx, match[1], Number(match[2]));
+        pi.appendEntry('fight-build-repair-allowance-v1', approval);
+        ctx.ui.notify(`${approval.task}: ${approval.repairsUsed} repairs used. Approved total ${approval.limit} for the next Engineer repair.`, 'info');
+      } catch (error) {
+        ctx.ui.notify(error instanceof Error ? error.message : 'Repair allowance unavailable', 'warning');
+      }
+    },
   });
   const shutdown = new Set<() => void>();
   pi.events.on('subagents:settings_changed', () => { for (const cancel of shutdown) cancel(); });
