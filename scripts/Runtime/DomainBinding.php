@@ -34,16 +34,24 @@ final class DomainBinding
     }
 
     /**
-     * Identifies the certificate namespace for the fixed primary inbox name
+     * Derives the exact Mailpit name from a valid enrolled app host
+     */
+    public static function mailHost(string $host): ?string
+    {
+        $zone = self::namespace($host);
+        $mail = ($host === $zone ? 'mail.' : 'mail-').$host;
+
+        return $zone !== null && strlen($mail) <= 253 ? $mail : null;
+    }
+
+    /**
+     * Identifies the certificate namespace for a derived inbox name
      */
     public static function mailNamespace(string $host): ?string
     {
-        if (strlen($host) > 253 || !str_starts_with($host, 'mail.')) {
-            return null;
-        }
-        $zone = substr($host, 5);
+        $app = substr($host, 5);
 
-        return self::namespace($zone) === $zone ? $zone : null;
+        return str_starts_with($host, 'mail') && self::mailHost($app) === $host ? self::namespace($app) : null;
     }
 
     /**
@@ -168,10 +176,6 @@ final class DomainBinding
         string $id,
         ?bool $mailpit = null
     ): array {
-        Native::require(
-            $mailpit === null || ($primary && (!$mailpit || self::mailNamespace('mail.'.$zone) === $zone)),
-            'Mailpit requires a primary binding with a valid derived inbox name'
-        );
         Native::require(self::uuid($id), 'Invalid Checkout UUID');
         if ($primary) {
             Native::require(!$installation->isolated, 'Primary registration requires the main checkout');
@@ -191,6 +195,7 @@ final class DomainBinding
         }
 
         $binding = ['id' => $id, 'task' => $task, 'host' => self::host($zone, $task, $id)];
+        Native::require(!$mailpit || self::mailHost($binding['host']) !== null, 'Invalid derived Mailpit inbox name');
 
         return $mailpit === null ? $binding : $binding + ['mailpit' => $mailpit ? $installation->project : false];
     }
@@ -344,9 +349,9 @@ final class DomainBinding
                 $id = $binding['id'] ?? '';
                 $host = $binding['host'] ?? '';
                 $mailpit = $binding['mailpit'] ?? null;
-                $validInbox = $key === '.' && ($mailpit === false || (is_string($mailpit)
-                    && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $mailpit)
-                    && self::mailNamespace('mail.'.$zone) === $zone));
+                $validInbox = $mailpit === false || (is_string($host) && is_string($mailpit)
+                    && preg_match($key === '.' ? '/^[a-z0-9][a-z0-9-]*$/D' : '/^fight-wt-[a-f0-9]{12}$/D', $mailpit)
+                    && self::mailHost($host) !== null);
                 Native::require(
                     is_string($id) && self::uuid($id) && is_string($host) && is_array($binding)
                     && array_key_exists('task', $binding) && ($binding['task'] === null || is_string($binding['task']))

@@ -141,9 +141,11 @@ final class Ingress
         // Always replace the dedicated config, including when a later startup does not offer Mailpit.
         $mailConfig = '';
         if ($mailpitCheckout !== null) {
-            self::checkLeaf($installation->main, 'mail.'.$host);
+            $inbox = DomainBinding::mailHost($host);
+            Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
+            self::checkLeaf($installation->main, $inbox);
             $mailConfig = strtr(Native::read($installation->checkout.'/etc/docker/https/mailpit.conf.tmpl'), [
-                '@HOST@' => 'mail.'.$host
+                '@HOST@' => $inbox
             ]);
             Native::writePrivate($gateway.'/proxy-headers.inc', Native::read(
                 $installation->checkout.'/etc/docker/ingress/proxy-headers.conf'

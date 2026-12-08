@@ -126,8 +126,8 @@ Application boot never depends on execution evidence under `.runs/`.
 Full startup enables declared application TLS and mail services, not the Composer maintenance job. The
 [Planning runtime](PLANNING_RUNTIME.md) adds private durable SeaweedFS, service-specific mounted secrets,
 explicit `bin/runtime setup` and a read-only migration-currency preflight. `web` is tooling only, not an HTTP
-server. Nginx/FPM is the sole application path. Mailpit has no host port; a primary enrolled runtime can
-explicitly offer its [private inbox through shared HTTPS](LOCAL_INGRESS.md#primary-mailpit-inbox). Expensive wrappers check host space (20 GiB reserve plus
+server. Nginx/FPM is the sole application path. Mailpit has no host port; an enrolled primary or TASK runtime
+can explicitly offer its [private inbox through shared HTTPS](LOCAL_INGRESS.md#mailpit-inboxes). Expensive wrappers check host space (20 GiB reserve plus
 4 GiB allowance by default) and daemon availability; configure `FIGHT_STORAGE_RESERVE_BYTES` and
 `FIGHT_STORAGE_ALLOCATION_BYTES` explicitly. Existing service CPU/memory/PID limits remain in Compose. No new
 aggregate quota/ownership system or global prune is introduced.

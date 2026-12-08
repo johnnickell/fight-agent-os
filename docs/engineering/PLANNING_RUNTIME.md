@@ -116,7 +116,7 @@ Task down **destroys both disposable volumes**:
 
 Use that exact command only after subsequent roles no longer need the task evidence. Never use a global
 prune, foreign project down, shared-ingress restart or main data as a substitute for an isolated clean state.
-Mailpit has no host port. Use the [opt-in primary inbox](LOCAL_INGRESS.md#primary-mailpit-inbox) or inspect
+Mailpit has no host port. Use the [opt-in HTTPS inbox](LOCAL_INGRESS.md#mailpit-inboxes) or inspect
 its API from trusted tooling on the private network and clear it
 with `./bin/mail-catcher clear`. No invitation/reset credential-bearing mailbox is publicly routed.
 

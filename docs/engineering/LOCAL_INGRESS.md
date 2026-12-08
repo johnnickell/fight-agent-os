@@ -358,12 +358,13 @@ registration beneath each enrolled `local.{domain}`, automatic enrolled-checkout
 registration during startup, project base/wildcard leaves and Fight-owned scoped DNS.
 DockerProxy is optional. Unenrolled projects retain their direct/`.localhost` paths.
 
-### Primary Mailpit inbox
+### Mailpit inboxes
 
-Mailpit's UI can be exposed at `https://mail.local.{domain}` only when both the [primary binding opts in](LOCAL_DOMAINS.md#opt-in-to-the-primary-mailpit-inbox)
-and that same primary gateway offers it. The supplier reads the existing registry directly; it requires an
-unambiguous running TLS gateway matching the primary's exact Compose project, checkout and binding UUID.
-DNS or a gateway claim alone does not authorize an inbox. No worktree or arbitrary alias can claim one.
+Mailpit's UI can be exposed at `https://mail.local.{domain}` for the primary or
+`https://mail-{wt-slug}.local.{domain}` for a TASK worktree. Both the [exact binding](LOCAL_DOMAINS.md#opt-in-to-a-mailpit-inbox)
+and its gateway must opt in. The supplier requires one running TLS gateway for the enrolled app name and checks
+its Compose project, checkout and binding UUID against the registry. DNS or a gateway claim alone does not
+authorize an inbox. No arbitrary aliases or upstreams are accepted.
 
 Use the existing project base/wildcard leaf and workstation trust. A supplier upgrade to this contract
 requires the operator's normal `bin/ingress setup` for the already selected front-door mode, then
@@ -372,10 +373,10 @@ regenerate, compare, install and gracefully reload the existing owned include af
 Preserve all other names and the project leaf. In external mode, the external router must pass through TLS
 for the exact name; verify that its policy permits that name without broadening the Fight route set.
 
-For Agent OS main, offer the inbox for this startup with `./bin/up --mailpit-inbox`. Enrollment alone and an
-ordinary `./bin/up` leave the inbox off. Other projects must adopt the same primary gateway contract in their
-own runtime; app preview and ordinary worktree startup do not offer an inbox. Follow the
-[consumer contract and route trace](local-mailpit/README.md).
+For Agent OS main, offer the inbox for this startup with `./bin/up --mailpit-inbox`. For an enrolled TASK
+worktree, run `./bin/up --worktree /absolute/checkout --mailpit-inbox`. Ordinary startup does not offer either
+inbox, even when the choice is saved. Other projects must adopt the [same gateway contract](local-mailpit/README.md)
+in their own runtime; the generic app preview does not offer Mailpit.
 
 Open the exact inbox URL in the browser using normal DNS and port 443 after startup. Check default trust and
 readiness separately, without bypassing certificate checks:
@@ -391,10 +392,10 @@ leaf coverage and normal certificate trust. If the name reaches the gateway but 
 check the private `mailcatcher` service readiness and network in that checkout. Send only synthetic mail on
 its private SMTP endpoint when verifying. Never add a host port for either Mailpit UI or SMTP.
 
-To withdraw the inbox while preserving captured mail, stop only the owning TLS gateway (in Agent OS main:
-`./bin/runtime docker compose --profile https stop https`), preview/apply `--primary --mailpit off`, then start
-the app normally. Do not run `down` merely to withdraw the route; Mailpit's disposable storage can be lost
-when its container stops. Verify the exact inbox no longer serves and the app, worktree and peer routes still
-work. Retire an owned Herd block separately as documented above. No DNS, trust or shared-leaf removal is
-needed. The shared supplier does not serve HTTP for the inbox; an optional front-door HTTP handler may only
-redirect to the exact HTTPS origin.
+To withdraw the inbox while preserving captured mail, stop only the owning TLS gateway (`./bin/runtime
+--worktree /absolute/checkout docker compose --profile https stop https` for a worktree; omit `--worktree`
+from main). Preview and apply `--mailpit off` for that binding, then start the app normally. Worktree `down`
+disposes its Mailpit but keeps the opt-in; [explicit retirement](LOCAL_DOMAINS.md#opt-in-to-a-mailpit-inbox) also
+removes the binding. Verify the inbox no longer serves and peers still work. Retire its owned Herd block
+separately if applicable. Do not remove DNS enrollment, trust or a shared project leaf. The supplier does not
+serve HTTP for the inbox; an optional front-door HTTP handler may only redirect to the exact HTTPS origin.
