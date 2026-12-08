@@ -65,6 +65,19 @@ SQL;
     /**
      * @inheritDoc
      */
+    public function observed(CheckoutId $checkoutId, string $worktreeIdentity): ?WorktreeId
+    {
+        $id = $this->connection->fetchOne(
+            'SELECT id FROM worktrees WHERE checkout_id = ? AND worktree_identity = ?',
+            [$checkoutId->toString(), $worktreeIdentity]
+        );
+
+        return $id === false ? null : WorktreeId::fromString($id);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function forProject(ProjectId $projectId): array
     {
         return array_map(self::restore(...), $this->connection->fetchAllAssociative(

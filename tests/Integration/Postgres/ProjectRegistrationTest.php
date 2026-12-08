@@ -10,7 +10,10 @@ use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
 use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\Event\CheckoutLinked;
 use App\Domain\Workspace\Checkout\Event\CheckoutRelinked;
 use App\Domain\Workspace\Host\Command\EnrollInitialHost;
@@ -31,6 +34,9 @@ use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\Event\WorktreeDesignated;
 use App\Domain\Workspace\Worktree\Event\WorktreeLinked;
+use App\Domain\Workspace\Worktree\Worktree;
+use App\Domain\Workspace\Worktree\WorktreeId;
+use App\Domain\Workspace\Worktree\WorktreeRepository;
 use DateTimeImmutable;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
@@ -771,8 +777,26 @@ SQL);
         $history = $this->history();
         self::assertSame(['checkout_linked', 'worktree_linked', 'worktree_designated'], $history);
 
-        $fresh = $this->checkoutBody($project, $host, 'moved');
-        $this->assertResponse($this->request('POST', $collection, $fresh), 409, 'link');
+        $match = $this->assertObservedMoveRefusal($project, $host, 'existing_worktree_needs_reconciliation');
+        self::assertSame($before['worktrees'][0]['worktree_id'], $match['worktree_id']);
+        $evidence = $observer->observe($host, 'root:sample', 'moved');
+        self::assertNotNull($evidence?->continuity);
+        $candidate = $evidence->continuity;
+        $checkout = $this->container->get(CheckoutRepository::class)->at($host, $candidate->commonPath);
+        self::assertNotNull($checkout);
+        $worktree = new Worktree(
+            WorktreeId::generate(),
+            $checkout,
+            'root:sample',
+            'moved',
+            $candidate->worktreePath,
+            $candidate->worktreeIdentity,
+            $evidence->approvalIdentity
+        );
+        $this->assertObservationWriteConflict(
+            'worktree_claim',
+            fn() => $this->container->get(WorktreeRepository::class)->add($worktree)
+        );
         self::assertSame($before, $this->assertResponse($this->request('GET', $collection), 200, 'links')['data']);
         self::assertSame($history, $this->history());
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM checkouts'));
@@ -803,13 +827,26 @@ SQL);
         $events = [CheckoutLinked::class, WorktreeLinked::class, WorktreeDesignated::class];
         self::assertSame($events, $this->checkoutEvents);
 
-        $fresh = $this->checkoutBody($project, $host, 'moved');
-        $this->assertResponse($this->request('POST', $collection, $fresh), 409, 'link');
+        $match = $this->assertObservedMoveRefusal($project, $host, 'existing_checkout_observed_at_new_location');
+        self::assertSame($before['worktrees'][0]['checkout_id'], $match['checkout_id']);
         // Match the other Project's source without changing the same mount/common-directory observation.
         $observer->sourceLocator = $otherSource;
-        $fresh = $this->checkoutBody($other, $host, 'moved');
+        $this->assertObservedMoveRefusal($other, $host, 'physical_claim_conflict');
+        $candidate = $observer->observe($host, 'root:sample', 'moved')?->continuity;
+        self::assertNotNull($candidate);
+        $checkout = new Checkout(
+            CheckoutId::generate(),
+            $this->workspace,
+            ProjectId::fromString($other),
+            $host,
+            $candidate->commonPath,
+            $candidate->commonIdentity
+        );
+        $this->assertObservationWriteConflict(
+            'checkout_claim',
+            fn() => $this->container->get(CheckoutRepository::class)->add($checkout)
+        );
         $otherCollection = '/'.$other.'/checkouts';
-        $this->assertResponse($this->request('POST', $otherCollection, $fresh), 409, 'link');
         self::assertSame(
             ['revision' => 1, 'worktrees' => [], 'recent_history' => []],
             $this->assertResponse($this->request('GET', $otherCollection), 200, 'links')['data']
@@ -821,6 +858,50 @@ SQL);
             [['id' => $before['worktrees'][0]['checkout_id'], 'common_path' => '/private-host/checkout/.git']],
             $this->connection->fetchAllAssociative('SELECT id, common_path FROM checkouts')
         );
+    }
+
+    /**
+     * Checks that first-link preview withholds consent and match gives only the admissible next action
+     *
+     * @return array<string, mixed>
+     */
+    private function assertObservedMoveRefusal(string $project, HostId $host, string $reason): array
+    {
+        $input = ['host_id' => $host->toString(), 'root_locator' => 'root:sample', 'relative_path' => 'moved'];
+        $match = $this->assertResponse($this->request('POST', '/'.$project.'/checkout-match', $input), 200, 'match');
+        self::assertSame($reason, $match['data']['reason']);
+        self::assertNull($match['data']['confirmation']);
+        if ($reason === 'physical_claim_conflict') {
+            self::assertSame('refused', $match['data']['outcome']);
+            self::assertSame('inspect_registration', $match['data']['next_action']);
+            self::assertNull($match['data']['checkout_id']);
+            self::assertNull($match['data']['worktree_id']);
+        } else {
+            self::assertSame('confirmation_required', $match['data']['outcome']);
+            self::assertSame('select_worktree_to_reconcile', $match['data']['next_action']);
+        }
+        $preview = $this->assertResponse(
+            $this->request('POST', '/'.$project.'/checkout-preview', $input),
+            200,
+            'checkout'
+        )['data'];
+        self::assertSame('physical_claim_conflict', $preview['reason']);
+        self::assertNull($preview['confirmation']);
+
+        return $match['data'];
+    }
+
+    /**
+     * Checks that persistence still refuses a duplicate observation at a different path
+     */
+    private function assertObservationWriteConflict(string $reason, callable $insert): void
+    {
+        try {
+            $this->container->get(TransactionalUnitOfWork::class)->commitTransactional($insert);
+            self::fail('The write must refuse a retained observation, even at a different path.');
+        } catch (ProjectConflict $conflict) {
+            self::assertSame($reason, $conflict->reason);
+        }
     }
 
     /**

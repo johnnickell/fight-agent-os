@@ -36,7 +36,14 @@ final class PostgresCheckoutLinkTest extends TestCase
     {
         $row = $this->row();
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchAssociative')->willReturnOnConsecutiveCalls(false, $row, false, $row);
+        $connection->method('fetchAssociative')->willReturnOnConsecutiveCalls(
+            false,
+            $row,
+            false,
+            array_replace($row, ['common_path_key' => null]),
+            false,
+            $row
+        );
         $connection->method('fetchAllAssociative')->willReturn([$row, array_replace($row, ['designated' => false])]);
         $checkouts = new PostgresCheckoutRepository($connection);
         $worktrees = new PostgresWorktreeRepository($connection);
@@ -50,6 +57,11 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertSame($row['id'], $checkout->id->toString());
         self::assertSame($row['common_identity'], $checkout->commonIdentity);
         self::assertSame($row['common_directory_identity'], $checkout->commonDirectoryIdentity);
+        self::assertNull($checkouts->observed($host, $row['common_identity']));
+        $retained = $checkouts->observed($host, $row['common_identity']);
+        self::assertNotNull($retained);
+        self::assertTrue($retained->superseded);
+        self::assertEquals($checkout->id, $retained->id);
         $absentWorktree = $worktrees->get($project, $worktree);
         self::assertNull($absentWorktree);
         $linked = $worktrees->get($project, $worktree);
@@ -167,18 +179,21 @@ final class PostgresCheckoutLinkTest extends TestCase
     }
 
     /**
-     * Returns the typed holder of a Worktree location or no claim
+     * Returns the typed holder of a Worktree location or observation, or no claim
      */
-    public function testReadWorktreeLocationClaim(): void
+    public function testReadWorktreeClaims(): void
     {
         $host = HostId::generate();
         $claimant = WorktreeId::generate();
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchOne')->willReturn($claimant->toString(), false);
+        $connection->method('fetchOne')->willReturn($claimant->toString(), false, $claimant->toString(), false);
         $worktrees = new PostgresWorktreeRepository($connection);
 
         self::assertEquals($claimant, $worktrees->locationClaimant($host, '/approved/claimed'));
         self::assertNull($worktrees->locationClaimant($host, '/approved/unclaimed'));
+        $checkout = CheckoutId::generate();
+        self::assertEquals($claimant, $worktrees->observed($checkout, str_repeat('a', 64)));
+        self::assertNull($worktrees->observed($checkout, str_repeat('b', 64)));
     }
 
     /**

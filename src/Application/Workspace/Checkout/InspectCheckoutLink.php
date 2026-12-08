@@ -168,16 +168,22 @@ final readonly class InspectCheckoutLink
         if ($query->worktreeId !== null && $target === null) {
             throw new ResourceNotFound();
         }
-        $claimed = $this->checkoutRepository?->at($host->id, $evidence->continuity->commonPath);
+        $continuity = $evidence->continuity;
+        $claimed = $this->checkoutRepository?->at($host->id, $continuity->commonPath);
+        $observed = null;
+        if ($target === null && $claimed?->commonIdentity !== $continuity->commonIdentity) {
+            $observed = $this->checkoutRepository?->observed($host->id, $continuity->commonIdentity);
+        }
         if (
             ($claimed !== null && !$claimed->projectId->equals($project->id))
-            || ($target !== null && $this->hasRelinkClaimConflict($target, $host, $evidence->continuity, $claimed))
+            || ($observed !== null && !$observed->projectId->equals($project->id))
+            || ($target !== null && $this->hasRelinkClaimConflict($target, $host, $continuity, $claimed))
         ) {
             return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
         }
         if (!self::matchesSelected($reason)) {
             $missing = $evidence->sources === [];
-            if ($target !== null || $claimed !== null) {
+            if ($target !== null || $claimed !== null || $observed !== null) {
                 $reason = $missing ? 'linked_source_missing' : 'linked_source_changed_or_conflicting';
             } elseif ($missing) {
                 $reason = 'source_missing';
@@ -230,25 +236,26 @@ final readonly class InspectCheckoutLink
                 $replace ? [] : $impact
             );
         }
-        $claimant = $this->workingPathClaimant($host, $evidence->continuity);
-        if ($claimed !== null && $claimed->commonIdentity === $evidence->continuity->commonIdentity) {
-            foreach ($worktrees as $worktree) {
-                if (
-                    ($claimant === null || $claimant->equals($worktree->id))
-                    && $worktree->checkout->id->equals($claimed->id) && (
-                    $worktree->worktreeIdentity === $evidence->continuity->worktreeIdentity
-                    || $worktree->worktreePath === $evidence->continuity->worktreePath
-                    )
-                ) {
-                    return new CheckoutMatchView(
-                        'confirmation_required',
-                        'existing_worktree_needs_reconciliation',
-                        'select_worktree_to_reconcile',
-                        $revision,
-                        $claimed->id,
-                        $worktree->id
-                    );
+        $claimant = $this->workingPathClaimant($host, $continuity);
+        if ($claimed !== null && $claimed->commonIdentity === $continuity->commonIdentity) {
+            $linked = $this->worktreeRepository?->observed($claimed->id, $continuity->worktreeIdentity);
+            if ($linked === null && $claimant !== null) {
+                foreach ($worktrees as $worktree) {
+                    if ($claimant->equals($worktree->id) && $worktree->checkout->id->equals($claimed->id)) {
+                        $linked = $worktree->id;
+                        break;
+                    }
                 }
+            }
+            if ($linked !== null && ($claimant === null || $claimant->equals($linked))) {
+                return new CheckoutMatchView(
+                    'confirmation_required',
+                    'existing_worktree_needs_reconciliation',
+                    'select_worktree_to_reconcile',
+                    $revision,
+                    $claimed->id,
+                    $linked
+                );
             }
 
             if ($claimant === null) {
@@ -273,20 +280,18 @@ final readonly class InspectCheckoutLink
                 $claimed->id
             );
         }
-        foreach ($worktrees as $worktree) {
-            if ($worktree->checkout->commonIdentity === $evidence->continuity->commonIdentity) {
-                if ($worktree->checkout->superseded) {
-                    return new CheckoutMatchView('refused', 'checkout_superseded', 'inspect_history', $revision);
-                }
-
-                return new CheckoutMatchView(
-                    'confirmation_required',
-                    'existing_checkout_observed_at_new_location',
-                    'select_worktree_to_reconcile',
-                    $revision,
-                    $worktree->checkout->id
-                );
+        if ($observed !== null) {
+            if ($observed->superseded) {
+                return new CheckoutMatchView('refused', 'checkout_superseded', 'inspect_history', $revision);
             }
+
+            return new CheckoutMatchView(
+                'confirmation_required',
+                'existing_checkout_observed_at_new_location',
+                'select_worktree_to_reconcile',
+                $revision,
+                $observed->id
+            );
         }
 
         $reason = $worktrees === [] ? 'unique_approved_source' : 'separate_checkout_candidate';
@@ -435,7 +440,7 @@ final readonly class InspectCheckoutLink
     }
 
     /**
-     * Checks the two location claims before offering or accepting new-link consent
+     * Checks retained locations and the observations that can block a new link
      */
     private function hasNewLinkClaimConflict(Project $project, Host $host, CheckoutContinuity $candidate): bool
     {
@@ -446,7 +451,15 @@ final readonly class InspectCheckoutLink
             return true;
         }
 
-        return $this->workingPathClaimant($host, $candidate) !== null;
+        if ($this->workingPathClaimant($host, $candidate) !== null) {
+            return true;
+        }
+
+        if ($claimed === null) {
+            return $this->checkoutRepository?->observed($host->id, $candidate->commonIdentity) !== null;
+        }
+
+        return $this->worktreeRepository?->observed($claimed->id, $candidate->worktreeIdentity) !== null;
     }
 
     /**

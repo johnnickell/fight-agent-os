@@ -66,6 +66,19 @@ final readonly class PostgresCheckoutRepository implements CheckoutRepository
     /**
      * @inheritDoc
      */
+    public function observed(HostId $hostId, string $commonIdentity): ?Checkout
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT * FROM checkouts WHERE host_id = ? AND common_identity = ?',
+            [$hostId->toString(), $commonIdentity]
+        );
+
+        return $row === false ? null : self::restore($row);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function add(Checkout $checkout): void
     {
         try {

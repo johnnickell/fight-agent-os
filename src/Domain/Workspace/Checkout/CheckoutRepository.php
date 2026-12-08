@@ -20,6 +20,11 @@ interface CheckoutRepository
     public function at(HostId $hostId, string $commonPath): ?Checkout;
 
     /**
+     * Finds a retained common-directory observation on the Host, including superseded history
+     */
+    public function observed(HostId $hostId, string $commonIdentity): ?Checkout;
+
+    /**
      * Adds a Checkout with a unique Host locator and activation-bound common-directory observation
      */
     public function add(Checkout $checkout): void;

@@ -26,6 +26,11 @@ interface WorktreeRepository
     public function locationClaimant(HostId $hostId, string $worktreePath): ?WorktreeId;
 
     /**
+     * Finds a retained working-directory observation within one Checkout
+     */
+    public function observed(CheckoutId $checkoutId, string $worktreeIdentity): ?WorktreeId;
+
+    /**
      * Lists the Project's linked Worktrees and their parent Checkouts
      *
      * @return list<Worktree>

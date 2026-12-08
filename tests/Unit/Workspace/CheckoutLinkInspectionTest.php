@@ -328,11 +328,34 @@ final class CheckoutLinkInspectionTest extends TestCase
                 str_repeat('e', 64)
             );
             $checkouts->method('at')->willReturn(null, $claim, $claim);
+        } elseif ($change === 'common-observation') {
+            $claim = new Checkout(
+                CheckoutId::generate(),
+                $this->host->workspaceId,
+                ProjectId::generate(),
+                $this->host->id,
+                '/host/another/.git',
+                $continuity->commonIdentity
+            );
+            $checkouts->method('observed')->with($this->host->id, $continuity->commonIdentity)
+                ->willReturn(null, $claim, $claim);
         }
         $worktrees = $this->createStub(WorktreeRepository::class);
         if ($change === 'worktree-claim') {
             $claimant = WorktreeId::generate();
             $worktrees->method('locationClaimant')->willReturn(null, $claimant, $claimant);
+        } elseif ($change === 'worktree-observation') {
+            $shared = new Checkout(
+                CheckoutId::generate(),
+                $this->host->workspaceId,
+                $this->project->id,
+                $this->host->id,
+                $continuity->commonPath,
+                $continuity->commonIdentity
+            );
+            $checkouts->method('at')->willReturn($shared);
+            $worktrees->method('observed')->with($shared->id, $continuity->worktreeIdentity)
+                ->willReturn(null, WorktreeId::generate(), WorktreeId::generate());
         }
         $reader = new InspectCheckoutLink(
             $this->projectRepository(),
@@ -367,10 +390,10 @@ final class CheckoutLinkInspectionTest extends TestCase
             $proposal->confirmation
         );
         self::assertEquals($command, LinkCheckout::fromArray($command->toArray()));
-        if (in_array($change, ['common-claim', 'worktree-claim'], true)) {
+        if (in_array($change, ['common-claim', 'worktree-claim', 'common-observation', 'worktree-observation'], true)) {
             try {
                 $reader->confirm($command);
-                self::fail('Consent cannot grant an already claimed location.');
+                self::fail('Consent cannot grant an already claimed location or object.');
             } catch (ProjectConflict $conflict) {
                 self::assertSame('physical_claim_conflict', $conflict->reason);
             }
@@ -403,7 +426,7 @@ final class CheckoutLinkInspectionTest extends TestCase
     {
         $changes = [
             'same', 'actor', 'remount', 'replacement', 'marker', 'source', 'unverified', 'expiry',
-            'common-claim', 'worktree-claim'
+            'common-claim', 'worktree-claim', 'common-observation', 'worktree-observation'
         ];
         foreach ($changes as $change) {
             yield $change => [$change];
@@ -832,6 +855,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $claim = $checkout;
                 break;
             case 'move-unselected':
+            case 'foreign-observation':
             case 'superseded':
             case 'old-still-visible':
             case 'wrong-host':
@@ -851,7 +875,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                     str_repeat('d', 64),
                     $case === 'different-directory' ? str_repeat('f', 64) : $initial->directoryIdentity
                 );
-                if (!in_array($case, ['move-unselected', 'superseded'], true)) {
+                if (!in_array($case, ['move-unselected', 'foreign-observation', 'superseded'], true)) {
                     $target = $old->id;
                 }
                 if (in_array($case, ['retained-claim-at-move-destination', 'common-claim-after-preview'], true)) {
@@ -960,6 +984,16 @@ final class CheckoutLinkInspectionTest extends TestCase
         } else {
             $checkouts->method('at')->willReturn($claim);
         }
+        if (in_array($case, ['move-unselected', 'superseded', 'foreign-observation'], true)) {
+            $checkouts->method('observed')->willReturn($case !== 'foreign-observation' ? $checkout : new Checkout(
+                CheckoutId::generate(),
+                $this->host->workspaceId,
+                ProjectId::generate(),
+                $this->host->id,
+                $initial->commonPath,
+                $initial->commonIdentity
+            ));
+        }
         $trees = $this->createStub(WorktreeRepository::class);
         if ($case === 'worktree-claim-after-preview') {
             $trees->method('locationClaimant')->willReturn(null, WorktreeId::generate());
@@ -1038,8 +1072,9 @@ final class CheckoutLinkInspectionTest extends TestCase
         $view = new RoutingQueryBus($queryRouter)->fetch($query);
         self::assertSame($outcome, $view->outcome);
         self::assertSame($reason, $view->reason);
-        if ($case === 'foreign-claim' || $case === 'marker') {
+        if (in_array($case, ['foreign-claim', 'foreign-observation', 'marker'], true)) {
             self::assertNull($view->checkoutId);
+            self::assertNull($view->worktreeId);
         }
         if ($case === 'retained-claim-at-move-destination') {
             self::assertSame('inspect_registration', $view->nextAction);
@@ -1145,6 +1180,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['unverified', 'refused', 'identity_unverified'];
         yield ['marker', 'refused', 'existing_marker_requires_reconciliation'];
         yield ['foreign-claim', 'refused', 'physical_claim_conflict'];
+        yield ['foreign-observation', 'refused', 'physical_claim_conflict'];
         yield ['existing', 'automatic', 'existing_link_matches'];
         yield ['sibling', 'automatic', 'shared_common_directory'];
         yield ['sibling-worktree-claim', 'refused', 'physical_claim_conflict'];
