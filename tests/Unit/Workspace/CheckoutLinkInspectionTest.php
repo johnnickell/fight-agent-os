@@ -316,21 +316,23 @@ final class CheckoutLinkInspectionTest extends TestCase
             default => $original
         };
         $observer = $this->createStub(CheckoutObserver::class);
-        $observer->method('observe')->willReturnOnConsecutiveCalls($original, $after);
+        $observer->method('observe')->willReturnOnConsecutiveCalls($original, $after, $after);
         $checkouts = $this->createStub(CheckoutRepository::class);
         if ($change === 'common-claim') {
-            $checkouts->method('at')->willReturn(null, new Checkout(
+            $claim = new Checkout(
                 CheckoutId::generate(),
                 $this->host->workspaceId,
                 $this->project->id,
                 $this->host->id,
                 $continuity->commonPath,
                 str_repeat('e', 64)
-            ));
+            );
+            $checkouts->method('at')->willReturn(null, $claim, $claim);
         }
         $worktrees = $this->createStub(WorktreeRepository::class);
         if ($change === 'worktree-claim') {
-            $worktrees->method('locationClaimant')->willReturn(null, WorktreeId::generate());
+            $claimant = WorktreeId::generate();
+            $worktrees->method('locationClaimant')->willReturn(null, $claimant, $claimant);
         }
         $reader = new InspectCheckoutLink(
             $this->projectRepository(),
@@ -372,6 +374,17 @@ final class CheckoutLinkInspectionTest extends TestCase
             } catch (ProjectConflict $conflict) {
                 self::assertSame('physical_claim_conflict', $conflict->reason);
             }
+            $withClaim = $reader->preview(
+                $this->host->workspaceId,
+                $this->project->id,
+                $this->host->id,
+                self::ROOT,
+                self::PATH,
+                $this->actorId
+            );
+            self::assertSame('physical_claim_conflict', $withClaim->reason);
+            self::assertNull($withClaim->confirmation);
+            self::assertNull($withClaim->worktree);
 
             return;
         }
