@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Domain\Planning;
+namespace App\Domain\Planning\Exception;
 
 use DomainException;
 

@@ -44,7 +44,14 @@ final readonly class GetWayfinderMapAction
             new OA\Parameter(ref: '#/components/parameters/WorkspaceScope'),
             new OA\Parameter(ref: '#/components/parameters/WayfinderProject'),
             new OA\Parameter(ref: '#/components/parameters/WayfinderMapId'),
-            new OA\Parameter(ref: '#/components/parameters/WayfinderOffset')
+            new OA\Parameter(ref: '#/components/parameters/WayfinderPage'),
+            new OA\Parameter(ref: '#/components/parameters/WayfinderPerPage'),
+            new OA\Parameter(
+                name: 'sort',
+                in: 'query',
+                schema: new OA\Schema(type: 'string', enum: ['ID', 'Reference'], default: 'Reference')
+            ),
+            new OA\Parameter(ref: '#/components/parameters/CatalogOrder')
         ],
         responses: [
             new OA\Response(response: 200, description: 'Map detail and hierarchy', content: new OA\JsonContent(
@@ -66,19 +73,18 @@ final readonly class GetWayfinderMapAction
     )]
     #[QueryString]
     #[Validation(rules: [
-        ['field' => 'offset', 'label' => 'Offset', 'rules' => 'digits']
+        ...WayfinderInput::PAGE_RULES,
+        ['field' => 'sort', 'label' => 'Sort', 'rules' => 'in_list[ID,Reference]']
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         [$project] = $this->admission->require($request);
-        /** @var array{offset?: string} $input */
-        $input = $request->getAttribute(QueryString::class);
 
         return $this->responder->map($this->queryBus->fetch(new GetWayfinderMap(
             $project->workspaceId,
             $project->id,
             WayfinderInput::mapId($request),
-            WayfinderInput::offset($input['offset'] ?? '0')
+            WayfinderInput::pagination($request, 'Reference')
         )));
     }
 }

@@ -22,11 +22,11 @@ final readonly class WayfinderTicketCreated implements Event
      * Constructs WayfinderTicketCreated
      */
     public function __construct(
-        public WayfinderTicketId $ticketId,
-        public ProjectId $projectId,
-        public WayfinderMapId $mapId,
-        public WayfinderReference $reference,
-        public string $contentDigest
+        private WayfinderTicketId $ticketId,
+        private ProjectId $projectId,
+        private WayfinderMapId $mapId,
+        private WayfinderReference $reference,
+        private string $contentDigest
     ) {
         if (preg_match('/\A[0-9a-f]{64}\z/D', $contentDigest) !== 1) {
             throw new UnexpectedValueException('Invalid Wayfinder ticket content digest.');
@@ -64,8 +64,48 @@ final readonly class WayfinderTicketCreated implements Event
             'ticket_id'        => $this->ticketId->toString(),
             'project_id'       => $this->projectId->toString(),
             'map_id'           => $this->mapId->toString(),
-            'reference_number' => $this->reference->number,
-            'content_digest'   => $this->contentDigest
+            'reference_number' => $this->reference->getNumber(),
+            'content_digest'   => $this->getContentDigest()
         ];
+    }
+
+    /**
+     * Returns the ticket ID
+     */
+    public function getTicketId(): WayfinderTicketId
+    {
+        return $this->ticketId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the map ID
+     */
+    public function getMapId(): WayfinderMapId
+    {
+        return $this->mapId;
+    }
+
+    /**
+     * Returns the reference
+     */
+    public function getReference(): WayfinderReference
+    {
+        return $this->reference;
+    }
+
+    /**
+     * Returns the content digest
+     */
+    public function getContentDigest(): string
+    {
+        return $this->contentDigest;
     }
 }

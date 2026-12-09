@@ -7,7 +7,7 @@ namespace Tests\Support;
 use App\Adapter\Console\BootstrapWorkspaceCommand;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Application\Workspace\Checkout\CheckoutObserver;
-use App\Domain\Planning\WayfinderCreationConflict;
+use App\Domain\Planning\Exception\WayfinderCreationConflict;
 use App\Domain\Planning\WayfinderMap\Command\CreateWayfinderMap;
 use App\Domain\Planning\WayfinderTicket\Command\CreateWayfinderTicket;
 use App\Domain\Workspace\Project\Command\RegisterProject;

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Middleware\Api;
 
 use App\Adapter\Http\Api\Failure\ProjectInputFailure;
-use App\Domain\Planning\WayfinderCreationConflict;
+use App\Domain\Planning\Exception\WayfinderCreationConflict;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectInputRejected;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\LoginRejectedException;

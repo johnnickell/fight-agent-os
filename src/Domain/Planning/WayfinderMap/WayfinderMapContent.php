@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Domain\Planning\WayfinderMap;
 
 use App\Domain\Planning\PlanningNarrative;
+use App\Domain\Planning\WayfinderMap\Exception\WayfinderMapInputRejected;
 use InvalidArgumentException;
 
 /**
@@ -14,8 +15,8 @@ use InvalidArgumentException;
  */
 final readonly class WayfinderMapContent
 {
-    public string $destination;
-    public string $doneCondition;
+    private string $destination;
+    private string $doneCondition;
 
     /**
      * Constructs WayfinderMapContent
@@ -41,5 +42,21 @@ final readonly class WayfinderMapContent
             ['destination' => $this->destination, 'done_condition' => $this->doneCondition],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         ));
+    }
+
+    /**
+     * Returns the destination
+     */
+    public function getDestination(): string
+    {
+        return $this->destination;
+    }
+
+    /**
+     * Returns the done condition
+     */
+    public function getDoneCondition(): string
+    {
+        return $this->doneCondition;
     }
 }

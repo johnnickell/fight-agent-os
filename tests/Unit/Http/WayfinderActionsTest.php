@@ -19,7 +19,6 @@ use App\Adapter\Http\Middleware\Api\ApiResponseBoundary;
 use App\Adapter\Http\Responder\Api\V1\Wayfinder\WayfinderResponder;
 use App\Application\Planning\WayfinderCreationPreview;
 use App\Application\Planning\WayfinderHistoryEntry;
-use App\Application\Planning\WayfinderMap\View\WayfinderMapPage;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapView;
 use App\Application\Planning\WayfinderTicket\View\WayfinderTicketSummary;
@@ -60,7 +59,10 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Messaging\MessageId;
+use Fight\Common\Domain\Repository\Pagination;
+use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -127,21 +129,21 @@ final class WayfinderActionsTest extends TestCase
             &$id,
             $ticket
         ): void {
-            self::assertSame($this->project->id, $command->projectId);
-            self::assertSame($this->project->workspaceId, $command->workspaceId);
-            self::assertEquals($this->actor->getId(), $command->actor->id);
-            self::assertNull($command->correlationId);
-            self::assertSame(str_repeat('a', 32), $command->requestCorrelationId);
+            self::assertSame($this->project->id, $command->getProjectId());
+            self::assertSame($this->project->workspaceId, $command->getWorkspaceId());
+            self::assertEquals($this->actor->getId(), $command->getActor()->getId());
+            self::assertNull($command->getCorrelationId());
+            self::assertSame(str_repeat('a', 32), $command->getRequestCorrelationId());
             if ($ticket) {
                 self::assertInstanceOf(CreateWayfinderTicket::class, $command);
-                self::assertEquals($this->map, $command->mapId);
-                self::assertSame('Which path?', $command->content->question);
-                $id = $command->ticketId->toString();
+                self::assertEquals($this->map, $command->getMapId());
+                self::assertSame('Which path?', $command->getContent()->getQuestion());
+                $id = $command->getTicketId()->toString();
             } else {
                 self::assertInstanceOf(CreateWayfinderMap::class, $command);
-                self::assertSame('new-map', $command->slug->value);
-                self::assertSame('Decide', $command->content->destination);
-                $id = $command->mapId->toString();
+                self::assertSame('new-map', $command->getSlug()->toString());
+                self::assertSame('Decide', $command->getContent()->getDestination());
+                $id = $command->getMapId()->toString();
             }
         });
         $input = $ticket ? ['question' => 'Which path?', 'boundary' => 'This Project'] : [
@@ -184,16 +186,16 @@ final class WayfinderActionsTest extends TestCase
         $queries->expects(self::once())->method('fetch')->willReturnCallback(function (
             PreviewWayfinderMapCreation|PreviewWayfinderTicketCreation $query
         ) use ($ticket): WayfinderCreationPreview {
-            self::assertSame($this->project->id, $query->projectId);
-            self::assertSame($this->project->workspaceId, $query->workspaceId);
+            self::assertSame($this->project->id, $query->getProjectId());
+            self::assertSame($this->project->workspaceId, $query->getWorkspaceId());
             if ($ticket) {
                 self::assertInstanceOf(PreviewWayfinderTicketCreation::class, $query);
-                self::assertEquals($this->map, $query->mapId);
-                self::assertSame('Which path?', $query->content->question);
+                self::assertEquals($this->map, $query->getMapId());
+                self::assertSame('Which path?', $query->getContent()->getQuestion());
             } else {
                 self::assertInstanceOf(PreviewWayfinderMapCreation::class, $query);
-                self::assertSame('new-map', $query->slug->value);
-                self::assertSame('Decide', $query->content->destination);
+                self::assertSame('new-map', $query->getSlug()->toString());
+                self::assertSame('Decide', $query->getContent()->getDestination());
             }
 
             return new WayfinderCreationPreview($ticket);
@@ -210,15 +212,15 @@ final class WayfinderActionsTest extends TestCase
     }
 
     /**
-     * Rejects unrepresentable offsets rather than changing the requested page
+     * Rejects unrepresentable pages rather than changing the requested page
      */
-    public function testOutOfRangeOffsetDoesNotDispatch(): void
+    public function testOutOfRangePageDoesNotDispatch(): void
     {
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::never())->method('fetch');
         $action = new ListWayfinderMapsAction($queries, $this->admission(), $this->responder);
         $this->expectException(RuleViolation::class);
-        $action->handle($this->request()->withAttribute(QueryString::class, ['offset' => PHP_INT_MAX.'0']));
+        $action->handle($this->request()->withAttribute(QueryString::class, ['page' => PHP_INT_MAX.'0']));
     }
 
     /**
@@ -298,24 +300,31 @@ final class WayfinderActionsTest extends TestCase
         ]];
         $queries = $this->createMock(QueryBus::class);
         $admission = $this->admission();
+        $pagination = Pagination::strict(3, 2, ['ID' => 'DESC']);
+        $pageData = ['page' => 3, 'per_page' => 2, 'total_pages' => 3, 'total_records' => 5];
         [$query, $view, $data, $action] = match ($kind) {
             'map' => [
-                new GetWayfinderMap($workspace, $project, $this->map, 3),
-                new WayfinderMapView($map, 'Decide', 'One answer', [$ticket], 53, $history),
+                new GetWayfinderMap($workspace, $project, $this->map, $pagination),
+                new WayfinderMapView(
+                    $map,
+                    'Decide',
+                    'One answer',
+                    ResultSet::strict(3, 2, 5, ArrayList::of(WayfinderTicketSummary::class)->replace([$ticket])),
+                    $history
+                ),
                 [
                     'map'            => $mapData,
                     'destination'    => 'Decide',
                     'done_condition' => 'One answer',
-                    'tickets'        => [$ticketData],
-                    'next_offset'    => 53,
+                    'tickets'        => $pageData + ['records' => [$ticketData]],
                     'history'        => $historyData
                 ],
                 new GetWayfinderMapAction($queries, $admission, $this->responder)
             ],
             'maps' => [
-                new ListWayfinderMaps($workspace, $project, 3),
-                new WayfinderMapPage([$map], null),
-                ['maps' => [$mapData], 'next_offset' => null],
+                new ListWayfinderMaps($workspace, $project, $pagination),
+                ResultSet::strict(3, 2, 5, ArrayList::of(WayfinderMapSummary::class)->replace([$map])),
+                $pageData + ['records' => [$mapData]],
                 new ListWayfinderMapsAction($queries, $admission, $this->responder)
             ],
             default => [
@@ -333,7 +342,9 @@ final class WayfinderActionsTest extends TestCase
         };
         $queries->expects(self::once())->method('fetch')->with(self::equalTo($query))->willReturn($view);
 
-        $response = $action->handle($this->request()->withAttribute(QueryString::class, ['offset' => '3']));
+        $response = $action->handle($this->request()->withAttribute(QueryString::class, [
+            'page' => '003', 'per_page' => '2', 'sort' => 'ID', 'order' => 'desc'
+        ]));
 
         $this->assertEnvelope(200, $data, $response);
     }

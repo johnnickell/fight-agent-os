@@ -35,8 +35,8 @@ final readonly class PostgresWayfinderCreationAudit implements WayfinderCreation
         }
         $fact = $creation->payload();
         [$action, $aggregateId] = match (true) {
-            $fact instanceof WayfinderMapCreated    => ['wayfinder_map_created', $fact->mapId],
-            $fact instanceof WayfinderTicketCreated => ['wayfinder_ticket_created', $fact->ticketId],
+            $fact instanceof WayfinderMapCreated    => ['wayfinder_map_created', $fact->getMapId()],
+            $fact instanceof WayfinderTicketCreated => ['wayfinder_ticket_created', $fact->getTicketId()],
             default => throw new LogicException('Unsupported Wayfinder audit action.')
         };
         $meta = $creation->meta()->toArray();

@@ -14,7 +14,15 @@ final readonly class WayfinderCreationPreview
     /**
      * Constructs WayfinderCreationPreview
      */
-    public function __construct(public bool $eligible)
+    public function __construct(private bool $eligible)
     {
+    }
+
+    /**
+     * Reports whether creation is currently eligible
+     */
+    public function isEligible(): bool
+    {
+        return $this->eligible;
     }
 }

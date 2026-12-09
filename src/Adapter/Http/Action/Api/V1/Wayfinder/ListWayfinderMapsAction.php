@@ -43,7 +43,14 @@ final readonly class ListWayfinderMapsAction
         parameters: [
             new OA\Parameter(ref: '#/components/parameters/WorkspaceScope'),
             new OA\Parameter(ref: '#/components/parameters/WayfinderProject'),
-            new OA\Parameter(ref: '#/components/parameters/WayfinderOffset')
+            new OA\Parameter(ref: '#/components/parameters/WayfinderPage'),
+            new OA\Parameter(ref: '#/components/parameters/WayfinderPerPage'),
+            new OA\Parameter(
+                name: 'sort',
+                in: 'query',
+                schema: new OA\Schema(type: 'string', enum: ['ID', 'Slug'], default: 'Slug')
+            ),
+            new OA\Parameter(ref: '#/components/parameters/CatalogOrder')
         ],
         responses: [
             new OA\Response(response: 200, description: 'Page of active Wayfinder maps', content: new OA\JsonContent(
@@ -65,18 +72,17 @@ final readonly class ListWayfinderMapsAction
     )]
     #[QueryString]
     #[Validation(rules: [
-        ['field' => 'offset', 'label' => 'Offset', 'rules' => 'digits']
+        ...WayfinderInput::PAGE_RULES,
+        ['field' => 'sort', 'label' => 'Sort', 'rules' => 'in_list[ID,Slug]']
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         [$project] = $this->admission->require($request);
-        /** @var array{offset?: string} $input */
-        $input = $request->getAttribute(QueryString::class);
 
         return $this->responder->maps($this->queryBus->fetch(new ListWayfinderMaps(
             $project->workspaceId,
             $project->id,
-            WayfinderInput::offset($input['offset'] ?? '0')
+            WayfinderInput::pagination($request, 'Slug')
         )));
     }
 }

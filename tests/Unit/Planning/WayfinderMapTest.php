@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Tests\Unit\Planning;
 
 use App\Domain\Planning\WayfinderMap\Event\WayfinderMapCreated;
+use App\Domain\Planning\WayfinderMap\Exception\WayfinderMapInputRejected;
 use App\Domain\Planning\WayfinderMap\WayfinderMap;
 use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
 use App\Domain\Planning\WayfinderMap\WayfinderMapId;
-use App\Domain\Planning\WayfinderMap\WayfinderMapInputRejected;
 use App\Domain\Planning\WayfinderMap\WayfinderMapSlug;
 use App\Domain\Workspace\Project\ProjectId;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -33,7 +33,7 @@ final class WayfinderMapTest extends TestCase
             new WayfinderMapSlug('  Planning-Authority '),
             new WayfinderMapContent(" Reach a decision\r\n- preserve evidence ", '  One accepted result  ')
         );
-        $persisted = $created->creation->toArray();
+        $persisted = $created->getCreation()->toArray();
         self::assertSame([
             'map_id'         => $mapId->toString(),
             'project_id'     => $projectId->toString(),
@@ -48,7 +48,7 @@ final class WayfinderMapTest extends TestCase
             new WayfinderMapContent("Reach a decision\n- preserve evidence", 'One accepted result')
         );
         self::assertEquals($created, $replayed);
-        self::assertSame('wayfinder-map/'.$mapId->toString().'/1', $replayed->creation->contentKey());
+        self::assertSame('wayfinder-map/'.$mapId->toString().'/1', $replayed->getCreation()->contentKey());
     }
 
     /**
@@ -63,7 +63,7 @@ final class WayfinderMapTest extends TestCase
             new WayfinderMapContent('Original', 'Done')
         );
         $this->expectException(UnexpectedValueException::class);
-        WayfinderMap::replay($map->creation, new WayfinderMapContent('Different', 'Done'));
+        WayfinderMap::replay($map->getCreation(), new WayfinderMapContent('Different', 'Done'));
     }
 
     /**

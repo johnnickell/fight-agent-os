@@ -13,8 +13,8 @@ use App\Domain\Planning\PlanningNarrative;
  */
 final readonly class WayfinderTicketContent
 {
-    public string $question;
-    public string $boundary;
+    private string $question;
+    private string $boundary;
 
     /**
      * Constructs WayfinderTicketContent
@@ -34,5 +34,21 @@ final readonly class WayfinderTicketContent
             ['question' => $this->question, 'boundary' => $this->boundary],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         ));
+    }
+
+    /**
+     * Returns the question
+     */
+    public function getQuestion(): string
+    {
+        return $this->question;
+    }
+
+    /**
+     * Returns the boundary
+     */
+    public function getBoundary(): string
+    {
+        return $this->boundary;
     }
 }

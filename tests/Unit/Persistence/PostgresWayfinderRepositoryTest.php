@@ -6,7 +6,7 @@ namespace Tests\Unit\Persistence;
 
 use App\Adapter\Persistence\Planning\PostgresWayfinderCreationAudit;
 use App\Adapter\Persistence\Planning\PostgresWayfinderRepository;
-use App\Domain\Planning\WayfinderCreationConflict;
+use App\Domain\Planning\Exception\WayfinderCreationConflict;
 use App\Domain\Planning\WayfinderMap\Event\WayfinderMapCreated;
 use App\Domain\Planning\WayfinderMap\WayfinderMap;
 use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
@@ -111,7 +111,7 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     public function testAuditRecordsTheOriginalActorAndEvent(string $kind): void
     {
         $workspace = WorkspaceId::generate();
-        $project = $this->map->creation->projectId;
+        $project = $this->map->getCreation()->getProjectId();
         $command = MessageId::generate()->toString();
         $agent = AgentId::generate()->toString();
         $event = new EventMessage(
@@ -237,14 +237,15 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     #[DataProvider('parentStates')]
     public function testLocksAndChecksParent(string $state): void
     {
-        $project = $state === 'different' ? ProjectId::generate() : $this->map->creation->projectId;
-        $mapId = $this->map->creation->mapId;
+        $project = $state === 'different' ? ProjectId::generate() : $this->map->getCreation()->getProjectId();
+        $mapId = $this->map->getCreation()->getMapId();
         $database = $this->createMock(Connection::class);
         $database->method('isTransactionActive')->willReturn(true);
         $database->expects(self::exactly($state === 'missing' ? 1 : 2))->method('fetchOne')->willReturnMap([
             ['SELECT id FROM wayfinder_maps WHERE project_id = ? AND id = ? AND active FOR SHARE',
                 [$project->toString(), $mapId->toString()], [], $state === 'missing' ? false : $mapId->toString()],
-            ['SELECT payload FROM wayfinder_payloads WHERE content_key = ?', [$this->map->creation->contentKey()], [],
+            ['SELECT payload FROM wayfinder_payloads WHERE content_key = ?',
+                [$this->map->getCreation()->contentKey()], [],
                 json_encode($this->narrative('map'), JSON_THROW_ON_ERROR)]
         ]);
         $events = $this->createMock(EventStore::class);
@@ -321,9 +322,9 @@ final class PostgresWayfinderRepositoryTest extends TestCase
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage($failure);
         if ($kind === 'map') {
-            $repository->replayMap($this->map->creation->mapId);
+            $repository->replayMap($this->map->getCreation()->getMapId());
         } else {
-            $repository->replayTicket($this->ticket->creation->ticketId);
+            $repository->replayTicket($this->ticket->getCreation()->getTicketId());
         }
     }
 
@@ -347,7 +348,7 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     {
         $map = $this->stored('map');
         $ticket = $this->stored('ticket');
-        $project = $this->map->creation->projectId;
+        $project = $this->map->getCreation()->getProjectId();
         $database = $this->createMock(Connection::class);
         $database->method('isTransactionActive')->willReturn(true);
         $database->method('fetchOne')->willReturnOnConsecutiveCalls(
@@ -438,7 +439,7 @@ final class PostgresWayfinderRepositoryTest extends TestCase
      */
     private function fact(string $kind): WayfinderMapCreated|WayfinderTicketCreated
     {
-        return $kind === 'map' ? $this->map->creation : $this->ticket->creation;
+        return $kind === 'map' ? $this->map->getCreation() : $this->ticket->getCreation();
     }
 
     /**
@@ -446,7 +447,9 @@ final class PostgresWayfinderRepositoryTest extends TestCase
      */
     private function id(string $kind): string
     {
-        return ($kind === 'map' ? $this->map->creation->mapId : $this->ticket->creation->ticketId)->toString();
+        $id = $kind === 'map' ? $this->map->getCreation()->getMapId() : $this->ticket->getCreation()->getTicketId();
+
+        return $id->toString();
     }
 
     /**
@@ -483,9 +486,9 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     private function projection(string $kind): array
     {
         return $this->narrative($kind) + [
-            'id' => $this->id($kind), 'project_id' => $this->map->creation->projectId->toString()
+            'id' => $this->id($kind), 'project_id' => $this->map->getCreation()->getProjectId()->toString()
         ] + ($kind === 'map' ? ['slug' => 'plan', 'active' => 'true'] : [
-            'map_id' => $this->map->creation->mapId->toString(), 'reference_number' => 7
+            'map_id' => $this->map->getCreation()->getMapId()->toString(), 'reference_number' => 7
         ]) + ['stream_version' => 1];
     }
 }

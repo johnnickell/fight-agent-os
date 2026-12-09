@@ -19,10 +19,10 @@ final readonly class PreviewWayfinderTicketCreation implements Query
      * Constructs PreviewWayfinderTicketCreation
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public WayfinderMapId $mapId,
-        public WayfinderTicketContent $content
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private WayfinderMapId $mapId,
+        private WayfinderTicketContent $content
     ) {
     }
 
@@ -48,8 +48,40 @@ final readonly class PreviewWayfinderTicketCreation implements Query
             'workspace_id' => $this->workspaceId->toString(),
             'project_id'   => $this->projectId->toString(),
             'map_id'       => $this->mapId->toString(),
-            'question'     => $this->content->question,
-            'boundary'     => $this->content->boundary
+            'question'     => $this->content->getQuestion(),
+            'boundary'     => $this->content->getBoundary()
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the map ID
+     */
+    public function getMapId(): WayfinderMapId
+    {
+        return $this->mapId;
+    }
+
+    /**
+     * Returns the content
+     */
+    public function getContent(): WayfinderTicketContent
+    {
+        return $this->content;
     }
 }

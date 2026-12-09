@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Planning;
 
-use App\Domain\Planning\WayfinderCreationConflict;
+use App\Domain\Planning\Exception\WayfinderCreationConflict;
 use App\Domain\Planning\WayfinderMap\Event\WayfinderMapCreated;
 use App\Domain\Planning\WayfinderMap\WayfinderMap;
 use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
@@ -46,8 +46,8 @@ final readonly class PostgresWayfinderRepository implements WayfinderMapReposito
      */
     public function addMap(WayfinderMap $map, EventMessage $creation): void
     {
-        $fact = $map->creation;
-        $streamId = new StreamId('wayfinder_map', $fact->mapId->toString());
+        $fact = $map->getCreation();
+        $streamId = new StreamId('wayfinder_map', $fact->getMapId()->toString());
         $this->append($creation, $fact, $streamId, $this->mapPayload($map));
         try {
             $this->projectMap($map);
@@ -61,11 +61,11 @@ final readonly class PostgresWayfinderRepository implements WayfinderMapReposito
      */
     public function addTicket(WayfinderTicket $ticket, EventMessage $creation): void
     {
-        $fact = $ticket->creation;
+        $fact = $ticket->getCreation();
         $this->append(
             $creation,
             $fact,
-            new StreamId('wayfinder_ticket', $fact->ticketId->toString()),
+            new StreamId('wayfinder_ticket', $fact->getTicketId()->toString()),
             $this->ticketPayload($ticket)
         );
         try {
@@ -90,7 +90,7 @@ final readonly class PostgresWayfinderRepository implements WayfinderMapReposito
             return null;
         }
         $map = $this->replayMap($mapId);
-        if (!$map->creation->projectId->equals($projectId)) {
+        if (!$map->getCreation()->getProjectId()->equals($projectId)) {
             throw new UnexpectedValueException('Wayfinder map scope does not match its stream.');
         }
 
@@ -143,11 +143,11 @@ SQL, [$projectId->toString()]);
                     break;
                 }
                 $fact = $stored->message()->payload();
-                if ($fact instanceof WayfinderMapCreated && $fact->projectId->equals($projectId)) {
-                    $this->projectMap($this->replayMap($fact->mapId));
-                } elseif ($fact instanceof WayfinderTicketCreated && $fact->projectId->equals($projectId)) {
-                    $this->projectTicket($this->replayTicket($fact->ticketId));
-                    $lastReference = max($lastReference, $fact->reference->number);
+                if ($fact instanceof WayfinderMapCreated && $fact->getProjectId()->equals($projectId)) {
+                    $this->projectMap($this->replayMap($fact->getMapId()));
+                } elseif ($fact instanceof WayfinderTicketCreated && $fact->getProjectId()->equals($projectId)) {
+                    $this->projectTicket($this->replayTicket($fact->getTicketId()));
+                    $lastReference = max($lastReference, $fact->getReference()->getNumber());
                 }
             }
             if ($position === $before) {
@@ -169,7 +169,7 @@ SQL, [$projectId->toString(), $lastReference]);
     {
         $event = $this->creation(new StreamId('wayfinder_map', $mapId->toString()));
         $fact = $event->message()->payload();
-        if (!$fact instanceof WayfinderMapCreated || !$mapId->equals($fact->mapId)) {
+        if (!$fact instanceof WayfinderMapCreated || !$mapId->equals($fact->getMapId())) {
             throw new UnexpectedValueException('Invalid Wayfinder map creation event.');
         }
         $payload = $this->payload($fact->contentKey());
@@ -187,7 +187,7 @@ SQL, [$projectId->toString(), $lastReference]);
     {
         $event = $this->creation(new StreamId('wayfinder_ticket', $ticketId->toString()));
         $fact = $event->message()->payload();
-        if (!$fact instanceof WayfinderTicketCreated || !$ticketId->equals($fact->ticketId)) {
+        if (!$fact instanceof WayfinderTicketCreated || !$ticketId->equals($fact->getTicketId())) {
             throw new UnexpectedValueException('Invalid Wayfinder ticket creation event.');
         }
         $payload = $this->payload($fact->contentKey());
@@ -241,7 +241,9 @@ SQL, [$projectId->toString(), $lastReference]);
      */
     private function mapPayload(WayfinderMap $map): array
     {
-        return ['destination' => $map->content->destination, 'done_condition' => $map->content->doneCondition];
+        $content = $map->getContent();
+
+        return ['destination' => $content->getDestination(), 'done_condition' => $content->getDoneCondition()];
     }
 
     /**
@@ -267,11 +269,11 @@ SQL, [$projectId->toString(), $lastReference]);
      */
     private function projectMap(WayfinderMap $map): void
     {
-        $fact = $map->creation;
+        $fact = $map->getCreation();
         $this->connection->insert('wayfinder_maps', $this->mapPayload($map) + [
-            'id'             => $fact->mapId->toString(),
-            'project_id'     => $fact->projectId->toString(),
-            'slug'           => $fact->slug->value,
+            'id'             => $fact->getMapId()->toString(),
+            'project_id'     => $fact->getProjectId()->toString(),
+            'slug'           => $fact->getSlug()->toString(),
             'active'         => 'true',
             'stream_version' => 1
         ]);
@@ -282,12 +284,12 @@ SQL, [$projectId->toString(), $lastReference]);
      */
     private function projectTicket(WayfinderTicket $ticket): void
     {
-        $fact = $ticket->creation;
+        $fact = $ticket->getCreation();
         $this->connection->insert('wayfinder_tickets', $this->ticketPayload($ticket) + [
-            'id'               => $fact->ticketId->toString(),
-            'project_id'       => $fact->projectId->toString(),
-            'map_id'           => $fact->mapId->toString(),
-            'reference_number' => $fact->reference->number,
+            'id'               => $fact->getTicketId()->toString(),
+            'project_id'       => $fact->getProjectId()->toString(),
+            'map_id'           => $fact->getMapId()->toString(),
+            'reference_number' => $fact->getReference()->getNumber(),
             'stream_version'   => 1
         ]);
     }
@@ -325,6 +327,6 @@ SQL, [$projectId->toString(), $lastReference]);
      */
     private function ticketPayload(WayfinderTicket $ticket): array
     {
-        return ['question' => $ticket->content->question, 'boundary' => $ticket->content->boundary];
+        return ['question' => $ticket->getContent()->getQuestion(), 'boundary' => $ticket->getContent()->getBoundary()];
     }
 }

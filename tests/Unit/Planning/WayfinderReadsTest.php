@@ -8,7 +8,6 @@ use App\Application\Planning\WayfinderCreationPreview;
 use App\Application\Planning\WayfinderMap\QueryHandler\GetWayfinderMapHandler;
 use App\Application\Planning\WayfinderMap\QueryHandler\ListWayfinderMapsHandler;
 use App\Application\Planning\WayfinderMap\QueryHandler\PreviewWayfinderMapCreationHandler;
-use App\Application\Planning\WayfinderMap\View\WayfinderMapPage;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapView;
 use App\Application\Planning\WayfinderTicket\QueryHandler\GetWayfinderTicketHandler;
@@ -31,8 +30,11 @@ use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryHandler;
+use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
+use Fight\Common\Domain\Repository\Pagination;
+use Fight\Common\Domain\Repository\ResultSet;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -54,9 +56,11 @@ final class WayfinderReadsTest extends TestCase
         $project = ProjectId::generate();
         $map = WayfinderMapId::generate();
         $ticket = WayfinderTicketId::generate();
+        $pagination = Pagination::strict(12, 25, ['ID' => 'DESC']);
+        $page = ['page' => 12, 'per_page' => 25, 'orderings' => ['ID' => 'DESC']];
         $query = match ($operation) {
-            'map'   => new GetWayfinderMap($workspace, $project, $map, 12),
-            'maps'  => new ListWayfinderMaps($workspace, $project, 12),
+            'map'   => new GetWayfinderMap($workspace, $project, $map, $pagination),
+            'maps'  => new ListWayfinderMaps($workspace, $project, $pagination),
             'previewMapCreation' => new PreviewWayfinderMapCreation(
                 $workspace,
                 $project,
@@ -73,8 +77,8 @@ final class WayfinderReadsTest extends TestCase
         };
         $scope = ['workspace_id' => $workspace->toString(), 'project_id' => $project->toString()];
         $expectedData = $scope + match ($operation) {
-            'map'   => ['map_id' => $map->toString(), 'offset' => 12],
-            'maps'  => ['offset' => 12],
+            'map'   => ['map_id' => $map->toString()] + $page,
+            'maps'  => $page,
             'previewMapCreation' => ['slug' => 'path', 'destination' => 'Decide', 'done_condition' => 'One answer'],
             'previewTicketCreation' => [
                 'map_id' => $map->toString(), 'question' => 'Which path?', 'boundary' => 'This Project'
@@ -91,11 +95,10 @@ final class WayfinderReadsTest extends TestCase
                 new WayfinderMapSummary($map, 'path', 1),
                 'Decide',
                 'One answer',
-                [],
-                null,
+                ResultSet::strict(12, 25, 0, ArrayList::of(WayfinderTicketSummary::class)),
                 []
             ),
-            'maps' => new WayfinderMapPage([], null),
+            'maps' => ResultSet::strict(12, 25, 0, ArrayList::of(WayfinderMapSummary::class)),
             'previewMapCreation', 'previewTicketCreation' => new WayfinderCreationPreview(false),
             default => new WayfinderTicketView(
                 new WayfinderTicketSummary($ticket, new WayfinderReference(1), 1),
@@ -140,32 +143,5 @@ final class WayfinderReadsTest extends TestCase
                 yield "$operation $outcome" => [$operation, $handlerType, $outcome];
             }
         }
-    }
-
-    /**
-     * Refuses negative pagination for either paged query
-     */
-    #[DataProvider('pagedReads')]
-    public function testNegativeOffsetIsNotAValidRead(bool $detail): void
-    {
-        $workspace = WorkspaceId::generate();
-        $project = ProjectId::generate();
-        $this->expectException(InvalidArgumentException::class);
-        if ($detail) {
-            new GetWayfinderMap($workspace, $project, WayfinderMapId::generate(), -1);
-        } else {
-            new ListWayfinderMaps($workspace, $project, -1);
-        }
-    }
-
-    /**
-     * Supplies hierarchy and root-page queries
-     *
-     * @return iterable<array{bool}>
-     */
-    public static function pagedReads(): iterable
-    {
-        yield [true];
-        yield [false];
     }
 }

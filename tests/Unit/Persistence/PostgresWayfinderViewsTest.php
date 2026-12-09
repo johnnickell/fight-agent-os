@@ -29,6 +29,7 @@ use Fight\Common\Domain\Messaging\Event\Event;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
+use Fight\Common\Domain\Repository\Pagination;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -46,15 +47,18 @@ final class PostgresWayfinderViewsTest extends TestCase
             WorkspaceId::generate(),
             ProjectId::generate(),
             WayfinderMapId::generate(),
-            100000
+            Pagination::strict(2001, 50)
         );
-        $scope = [$query->workspaceId->toString(), $query->projectId->toString(), $query->mapId->toString()];
+        $scope = [
+            $query->getWorkspaceId()->toString(), $query->getProjectId()->toString(), $query->getMapId()->toString()
+        ];
         $rows = [];
-        for ($number = 51; $number <= 101; $number++) {
+        for ($number = 51; $number <= 100; $number++) {
             $rows[] = [
                 'id'               => WayfinderTicketId::generate()->toString(),
                 'reference_number' => (string) $number,
-                'stream_version'   => '1'
+                'stream_version'   => '1',
+                'total_records'    => '100051'
             ];
         }
         $database = $this->createMock(Connection::class);
@@ -66,21 +70,24 @@ final class PostgresWayfinderViewsTest extends TestCase
             'stream_version' => '1'
         ]);
         $database->expects(self::once())->method('fetchAllAssociative')
-            ->with(self::anything(), [$scope[1], $scope[2], 100000])->willReturn($rows);
+            ->with(self::anything(), [$scope[1], $scope[2], 50, 100000])->willReturn($rows);
         $events = $this->createStub(EventStore::class);
         $events->method('readStream')->willReturn([]);
 
         $result = new PostgresWayfinderViews($database, $events)->map($query);
 
         self::assertNotNull($result);
-        self::assertEquals($query->mapId, $result->map->id);
+        self::assertEquals($query->getMapId(), $result->getMap()->id);
         self::assertSame(['path', 'A decision', 'One answer', 1], [
-            $result->map->slug, $result->destination, $result->doneCondition, $result->map->version
+            $result->getMap()->slug, $result->getDestination(), $result->getDoneCondition(), $result->getMap()->version
         ]);
-        self::assertSame(100050, $result->nextOffset);
-        self::assertCount(50, $result->tickets);
-        self::assertSame('WF-051', $result->tickets[0]->reference->toString());
-        self::assertSame($rows[49]['id'], $result->tickets[49]->id->toString());
+        $page = $result->getTickets();
+        self::assertSame(2001, $page->page());
+        self::assertSame(2002, $page->totalPages());
+        self::assertCount(50, $page);
+        $tickets = $page->records()->toArray();
+        self::assertSame('WF-051', $tickets[0]->reference->toString());
+        self::assertSame($rows[49]['id'], $tickets[49]->id->toString());
     }
 
     /**
@@ -88,43 +95,44 @@ final class PostgresWayfinderViewsTest extends TestCase
      */
     public function testListsScopedMapsWithoutAFollowingPage(): void
     {
-        $query = new ListWayfinderMaps(WorkspaceId::generate(), ProjectId::generate(), 10);
-        $scope = [$query->workspaceId->toString(), $query->projectId->toString()];
+        $query = new ListWayfinderMaps(WorkspaceId::generate(), ProjectId::generate(), Pagination::strict(2, 10));
+        $scope = [$query->getWorkspaceId()->toString(), $query->getProjectId()->toString()];
         $mapId = WayfinderMapId::generate();
         $database = $this->createMock(Connection::class);
         $database->expects(self::once())->method('fetchOne')->with(self::anything(), $scope)->willReturn($scope[1]);
-        $database->expects(self::once())->method('fetchAllAssociative')->with(self::anything(), [...$scope, 10])
-            ->willReturn([['id' => $mapId->toString(), 'slug' => 'path', 'stream_version' => '1']]);
+        $database->expects(self::once())->method('fetchAllAssociative')->with(self::anything(), [...$scope, 10, 10])
+            ->willReturn([
+                ['id' => $mapId->toString(), 'slug' => 'path', 'stream_version' => '1', 'total_records' => '11']
+            ]);
         $events = $this->createMock(EventStore::class);
         $events->expects(self::never())->method('readStream');
 
         $page = new PostgresWayfinderViews($database, $events)->maps($query);
 
         self::assertNotNull($page);
-        self::assertNull($page->nextOffset);
-        self::assertCount(1, $page->maps);
-        self::assertEquals($mapId, $page->maps[0]->id);
+        self::assertSame(2, $page->totalPages());
+        self::assertCount(1, $page);
+        self::assertEquals($mapId, $page->records()->toArray()[0]->id);
     }
 
     /**
-     * Offers a continuation for a full root page at the former HTTP offset cap
+     * Preserves the total when a sorted page has no records
      */
-    public function testListsMapContinuationBeyondFormerOffsetCap(): void
+    public function testEmptyMapPageKeepsTotal(): void
     {
-        $query = new ListWayfinderMaps(WorkspaceId::generate(), ProjectId::generate(), 100000);
-        $rows = [];
-        for ($index = 0; $index < 51; ++$index) {
-            $rows[] = ['id' => WayfinderMapId::generate()->toString(), 'slug' => 'path-'.$index, 'stream_version' => 1];
-        }
+        $query = new ListWayfinderMaps(WorkspaceId::generate(), ProjectId::generate(), Pagination::strict(1001, 1, [
+            'ID' => 'DESC'
+        ]));
         $database = $this->createStub(Connection::class);
-        $database->method('fetchOne')->willReturn($query->projectId->toString());
-        $database->method('fetchAllAssociative')->willReturn($rows);
+        $database->method('fetchOne')->willReturn($query->getProjectId()->toString());
+        $database->method('fetchAllAssociative')->willReturn([['id' => null, 'total_records' => '1']]);
 
         $page = new PostgresWayfinderViews($database, $this->createStub(EventStore::class))->maps($query);
 
         self::assertNotNull($page);
-        self::assertCount(50, $page->maps);
-        self::assertSame(100050, $page->nextOffset);
+        self::assertCount(0, $page);
+        self::assertSame(1001, $page->page());
+        self::assertSame(1, $page->totalRecords());
     }
 
     /**
@@ -161,8 +169,8 @@ final class PostgresWayfinderViewsTest extends TestCase
         $events->expects(self::never())->method('readStream');
         $views = new PostgresWayfinderViews($database, $events);
 
-        self::assertFalse($views->previewMapCreation($mapQuery)?->eligible);
-        self::assertTrue($views->previewTicketCreation($ticketQuery)?->eligible);
+        self::assertFalse($views->previewMapCreation($mapQuery)?->isEligible());
+        self::assertTrue($views->previewTicketCreation($ticketQuery)?->isEligible());
     }
 
     /**
@@ -175,9 +183,9 @@ final class PostgresWayfinderViewsTest extends TestCase
         $parent = WayfinderMapId::generate();
         $database = $this->createMock(Connection::class);
         $database->expects(self::once())->method('fetchAssociative')->with(self::anything(), [
-            $query->workspaceId->toString(), $query->projectId->toString(), $query->ticketId->toString()
+            $query->getWorkspaceId()->toString(), $query->getProjectId()->toString(), $query->getTicketId()->toString()
         ])->willReturn([
-            'id'               => $query->ticketId->toString(),
+            'id'               => $query->getTicketId()->toString(),
             'map_id'           => $parent->toString(),
             'reference_number' => '101',
             'stream_version'   => '1',
@@ -200,7 +208,7 @@ final class PostgresWayfinderViewsTest extends TestCase
         }
         $fact = $this->createStub(Event::class);
         $message = new EventMessage(MessageId::generate(), $occurred, $fact, Meta::create($meta));
-        $stream = new StreamId('wayfinder_ticket', $query->ticketId->toString());
+        $stream = new StreamId('wayfinder_ticket', $query->getTicketId()->toString());
         $events = $this->createMock(EventStore::class);
         $events->expects(self::once())->method('readStream')->with($stream)->willReturn([
             new StoredEvent($stream, 'planning.wayfinder_ticket_created', 1, 1, 9, $message)
@@ -209,10 +217,10 @@ final class PostgresWayfinderViewsTest extends TestCase
         $view = new PostgresWayfinderViews($database, $events)->ticket($query);
 
         self::assertNotNull($view);
-        self::assertEquals($parent, $view->mapId);
-        self::assertEquals($query->ticketId, $view->ticket->id);
-        self::assertSame('WF-101', $view->ticket->reference->toString());
-        self::assertSame(['Which path?', 'This month'], [$view->question, $view->boundary]);
+        self::assertEquals($parent, $view->getMapId());
+        self::assertEquals($query->getTicketId(), $view->getTicket()->id);
+        self::assertSame('WF-101', $view->getTicket()->reference->toString());
+        self::assertSame(['Which path?', 'This month'], [$view->getQuestion(), $view->getBoundary()]);
         self::assertEquals([new WayfinderHistoryEntry(
             'planning.wayfinder_ticket_created',
             1,
@@ -224,7 +232,7 @@ final class PostgresWayfinderViewsTest extends TestCase
             $occurred,
             $actor,
             $hasCorrelation ? str_repeat('b', 32) : null
-        )], $view->history);
+        )], $view->getHistory());
     }
 
     /**
@@ -253,8 +261,9 @@ final class PostgresWayfinderViewsTest extends TestCase
         $events->expects(self::never())->method('readStream');
         $views = new PostgresWayfinderViews($database, $events);
 
-        self::assertNull($views->map(new GetWayfinderMap($workspace, $project, WayfinderMapId::generate())));
-        self::assertNull($views->maps(new ListWayfinderMaps($workspace, $project)));
+        $map = new GetWayfinderMap($workspace, $project, WayfinderMapId::generate(), Pagination::strict());
+        self::assertNull($views->map($map));
+        self::assertNull($views->maps(new ListWayfinderMaps($workspace, $project, Pagination::strict())));
         self::assertNull($views->ticket(new GetWayfinderTicket($workspace, $project, WayfinderTicketId::generate())));
     }
 }

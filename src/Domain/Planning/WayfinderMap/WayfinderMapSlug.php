@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace App\Domain\Planning\WayfinderMap;
 
+use App\Domain\Planning\WayfinderMap\Exception\WayfinderMapInputRejected;
+use Fight\Common\Domain\Value\ValueObject;
+
 /**
  * Class WayfinderMapSlug
  *
  * Names a map within its Project without identifying its stream
  */
-final readonly class WayfinderMapSlug
+final readonly class WayfinderMapSlug extends ValueObject
 {
-    public string $value;
+    private string $value;
 
     /**
      * Constructs WayfinderMapSlug
@@ -26,5 +29,21 @@ final readonly class WayfinderMapSlug
         }
 
         $this->value = $value;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public static function fromString(string $value): static
+    {
+        return new self($value);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function toString(): string
+    {
+        return $this->value;
     }
 }

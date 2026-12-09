@@ -24,14 +24,14 @@ final readonly class CreateWayfinderMap implements Command
      * Constructs CreateWayfinderMap with an entry-generated identity
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public WayfinderMapId $mapId,
-        public PlanningActor $actor,
-        public WayfinderMapSlug $slug,
-        public WayfinderMapContent $content,
-        public ?MessageId $correlationId = null,
-        public ?string $requestCorrelationId = null
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private WayfinderMapId $mapId,
+        private PlanningActor $actor,
+        private WayfinderMapSlug $slug,
+        private WayfinderMapContent $content,
+        private ?MessageId $correlationId = null,
+        private ?string $requestCorrelationId = null
     ) {
     }
 
@@ -61,11 +61,75 @@ final readonly class CreateWayfinderMap implements Command
             'workspace_id'           => $this->workspaceId->toString(),
             'project_id'             => $this->projectId->toString(),
             'map_id'                 => $this->mapId->toString(),
-            'slug'                   => $this->slug->value,
-            'destination'            => $this->content->destination,
-            'done_condition'         => $this->content->doneCondition,
+            'slug'                   => $this->slug->toString(),
+            'destination'            => $this->content->getDestination(),
+            'done_condition'         => $this->content->getDoneCondition(),
             'correlation_id'         => $this->correlationId?->toString(),
             'request_correlation_id' => $this->requestCorrelationId
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the map ID
+     */
+    public function getMapId(): WayfinderMapId
+    {
+        return $this->mapId;
+    }
+
+    /**
+     * Returns the actor
+     */
+    public function getActor(): PlanningActor
+    {
+        return $this->actor;
+    }
+
+    /**
+     * Returns the slug
+     */
+    public function getSlug(): WayfinderMapSlug
+    {
+        return $this->slug;
+    }
+
+    /**
+     * Returns the content
+     */
+    public function getContent(): WayfinderMapContent
+    {
+        return $this->content;
+    }
+
+    /**
+     * Returns the correlation ID
+     */
+    public function getCorrelationId(): ?MessageId
+    {
+        return $this->correlationId;
+    }
+
+    /**
+     * Returns the request correlation ID
+     */
+    public function getRequestCorrelationId(): ?string
+    {
+        return $this->requestCorrelationId;
     }
 }

@@ -7,7 +7,7 @@ namespace App\Domain\Planning\WayfinderMap\Query;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use Fight\Common\Domain\Messaging\Query\Query;
-use InvalidArgumentException;
+use Fight\Common\Domain\Repository\Pagination;
 
 /**
  * Class ListWayfinderMaps
@@ -17,11 +17,11 @@ final readonly class ListWayfinderMaps implements Query
     /**
      * Constructs ListWayfinderMaps
      */
-    public function __construct(public WorkspaceId $workspaceId, public ProjectId $projectId, public int $offset = 0)
-    {
-        if ($offset < 0) {
-            throw new InvalidArgumentException('Wayfinder offset cannot be negative.');
-        }
+    public function __construct(
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private Pagination $pagination
+    ) {
     }
 
     /**
@@ -32,7 +32,7 @@ final readonly class ListWayfinderMaps implements Query
         return new self(
             WorkspaceId::fromString($data['workspace_id']),
             ProjectId::fromString($data['project_id']),
-            $data['offset']
+            Pagination::strict($data['page'], $data['per_page'], $data['orderings'])
         );
     }
 
@@ -44,7 +44,33 @@ final readonly class ListWayfinderMaps implements Query
         return [
             'workspace_id' => $this->workspaceId->toString(),
             'project_id'   => $this->projectId->toString(),
-            'offset'       => $this->offset
+            'page'         => $this->pagination->page(),
+            'per_page'     => $this->pagination->perPage(),
+            'orderings'    => $this->pagination->orderings()
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the pagination
+     */
+    public function getPagination(): Pagination
+    {
+        return $this->pagination;
     }
 }

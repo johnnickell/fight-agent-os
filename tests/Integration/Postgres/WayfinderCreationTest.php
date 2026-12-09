@@ -7,8 +7,8 @@ namespace Tests\Integration\Postgres;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Planning\PostgresWayfinderRepository;
 use App\Adapter\Persistence\PostgresConnection;
+use App\Domain\Planning\Exception\WayfinderCreationConflict;
 use App\Domain\Planning\PlanningActor;
-use App\Domain\Planning\WayfinderCreationConflict;
 use App\Domain\Planning\WayfinderMap\Command\CreateWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\GetWayfinderMap;
 use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
@@ -39,6 +39,7 @@ use Fight\Common\Domain\EventSourcing\EventStore;
 use Fight\Common\Domain\EventSourcing\StreamId;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
+use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Utility\ClassName;
 use PHPUnit\Framework\TestCase;
 
@@ -122,14 +123,14 @@ final class WayfinderCreationTest extends TestCase
         self::assertSame($correlationId->toString(), $metadata['correlation_id']);
         $repository = $this->container->get(PostgresWayfinderRepository::class);
         $ticket = $repository->replayTicket($ticketId);
-        self::assertSame('WF-001', $ticket->creation->reference->toString());
-        self::assertSame('Synthetic content marker', $ticket->content->question);
+        self::assertSame('WF-001', $ticket->getCreation()->getReference()->toString());
+        self::assertSame('Synthetic content marker', $ticket->getContent()->getQuestion());
         self::assertStringNotContainsString('Synthetic content marker', (string) $this->observer->fetchOne(
             'SELECT payload FROM event_store_events WHERE message_id = ?',
             [$stored->message()->id()->toString()]
         ));
         $question = $this->observer->fetchOne('SELECT question FROM wayfinder_tickets');
-        self::assertSame($ticket->content->question, $question);
+        self::assertSame($ticket->getContent()->getQuestion(), $question);
     }
 
     /**
@@ -141,7 +142,7 @@ final class WayfinderCreationTest extends TestCase
         $ticketId = WayfinderTicketId::generate();
         $this->commandBus->execute($this->ticket($mapId, $ticketId));
         $queryBus = $this->container->get(QueryBus::class);
-        $mapQuery = new GetWayfinderMap($this->workspaceId, $this->projectId, $mapId);
+        $mapQuery = new GetWayfinderMap($this->workspaceId, $this->projectId, $mapId, Pagination::strict());
         $ticketQuery = new GetWayfinderTicket($this->workspaceId, $this->projectId, $ticketId);
         $map = $queryBus->fetch($mapQuery);
         $ticket = $queryBus->fetch($ticketQuery);

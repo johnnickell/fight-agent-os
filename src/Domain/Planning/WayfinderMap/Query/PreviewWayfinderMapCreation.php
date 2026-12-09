@@ -19,10 +19,10 @@ final readonly class PreviewWayfinderMapCreation implements Query
      * Constructs PreviewWayfinderMapCreation
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public WayfinderMapSlug $slug,
-        public WayfinderMapContent $content
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private WayfinderMapSlug $slug,
+        private WayfinderMapContent $content
     ) {
     }
 
@@ -47,9 +47,41 @@ final readonly class PreviewWayfinderMapCreation implements Query
         return [
             'workspace_id'   => $this->workspaceId->toString(),
             'project_id'     => $this->projectId->toString(),
-            'slug'           => $this->slug->value,
-            'destination'    => $this->content->destination,
-            'done_condition' => $this->content->doneCondition
+            'slug'           => $this->slug->toString(),
+            'destination'    => $this->content->getDestination(),
+            'done_condition' => $this->content->getDoneCondition()
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the slug
+     */
+    public function getSlug(): WayfinderMapSlug
+    {
+        return $this->slug;
+    }
+
+    /**
+     * Returns the content
+     */
+    public function getContent(): WayfinderMapContent
+    {
+        return $this->content;
     }
 }

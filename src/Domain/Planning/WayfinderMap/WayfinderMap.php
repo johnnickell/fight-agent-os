@@ -20,7 +20,7 @@ final readonly class WayfinderMap
      *
      * Combines the semantic creation fact and verified content
      */
-    private function __construct(public WayfinderMapCreated $creation, public WayfinderMapContent $content)
+    private function __construct(private WayfinderMapCreated $creation, private WayfinderMapContent $content)
     {
     }
 
@@ -41,10 +41,26 @@ final readonly class WayfinderMap
      */
     public static function replay(WayfinderMapCreated $creation, WayfinderMapContent $content): self
     {
-        if (!hash_equals($creation->contentDigest, $content->digest())) {
+        if (!hash_equals($creation->getContentDigest(), $content->digest())) {
             throw new UnexpectedValueException('Wayfinder map creation payload does not match its digest.');
         }
 
         return new self($creation, $content);
+    }
+
+    /**
+     * Returns the creation
+     */
+    public function getCreation(): WayfinderMapCreated
+    {
+        return $this->creation;
+    }
+
+    /**
+     * Returns the content
+     */
+    public function getContent(): WayfinderMapContent
+    {
+        return $this->content;
     }
 }

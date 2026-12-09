@@ -2000,9 +2000,9 @@ SQL);
         self::assertSame(['id'], array_keys($created['data']));
         $ticketId = $created['data']['id'];
         $page = $this->assertResponse($this->request('GET', $path.'/maps'), 200, 'wayfinder-list')['data'];
-        self::assertSame([['id' => $mapId, 'slug' => 'decision', 'version' => 1]], $page['maps']);
+        self::assertSame([['id' => $mapId, 'slug' => 'decision', 'version' => 1]], $page['records']);
         $map = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data'];
-        self::assertSame([['id' => $ticketId, 'reference' => 'WF-001', 'version' => 1]], $map['tickets']);
+        self::assertSame([['id' => $ticketId, 'reference' => 'WF-001', 'version' => 1]], $map['tickets']['records']);
         self::assertSame($correlation, $map['history'][0]['request_correlation_id']);
         self::assertNull($map['history'][0]['correlation_id']);
         self::assertSame($this->actor->getId()->toString(), $map['history'][0]['actor_id']);
@@ -2116,7 +2116,7 @@ SQL);
         self::assertSame($before, $counts());
         $this->assertResponse($this->request('POST', $ticketPath, $ticketInput), 201, 'wayfinder-create-ticket');
         $map = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data'];
-        self::assertSame('WF-001', $map['tickets'][0]['reference']);
+        self::assertSame('WF-001', $map['tickets']['records'][0]['reference']);
         $this->connection->executeStatement('UPDATE wayfinder_ticket_counters SET allocated = 9223372036854775807');
         $preview = $this->assertResponse(
             $this->request('POST', $ticketPath.'/creation-preview', $ticketInput),
@@ -2151,26 +2151,61 @@ SQL);
     }
 
     /**
-     * Accepts offsets beyond the former hierarchy cap for either list
+     * Pages both Wayfinder lists and sorts before choosing the page
      */
-    public function testWayfinderHierarchyAcceptsContinuationsBeyondFormerCap(): void
+    public function testWayfinderHierarchyPages(): void
     {
         $project = $this->assertResponse($this->request('POST', '', $this->input('wayfinder-page')), 201, 'register');
         $path = '/'.$project['data']['project_id'].'/wayfinder/maps';
         $map = $this->assertResponse($this->request('POST', $path, [
             'slug' => 'page', 'destination' => 'A list', 'done_condition' => 'Complete traversal'
         ]), 201, 'wayfinder-create-map')['data'];
-        $page = $this->assertResponse($this->request('GET', $path.'?offset=100050'), 200, 'wayfinder-list');
-        self::assertSame(['maps' => [], 'next_offset' => null], $page['data']);
-        $detail = $this->assertResponse(
-            $this->request('GET', $path.'/'.$map['id'].'?offset=100050'),
-            200,
-            'wayfinder-map'
-        );
-        self::assertSame([], $detail['data']['tickets']);
-        self::assertNull($detail['data']['next_offset']);
-        $this->assertResponse($this->request('GET', $path.'?offset='.PHP_INT_MAX), 200, 'wayfinder-list');
-        $this->assertResponse($this->request('GET', $path.'?offset=9223372036854775808'), 422, 'wayfinder-list');
+        $this->assertResponse($this->request('POST', $path, [
+            'slug' => 'another', 'destination' => 'Another list', 'done_condition' => 'Complete traversal'
+        ]), 201, 'wayfinder-create-map');
+        $detailPath = $path.'/'.$map['id'];
+        for ($i = 0; $i < 2; ++$i) {
+            $this->assertResponse($this->request('POST', $detailPath.'/tickets', [
+                'question' => 'Which option?', 'boundary' => 'This map'
+            ]), 201, 'wayfinder-create-ticket');
+        }
+        foreach (
+            [[$path, 'wayfinder-list', null, 'Slug', 'slug', ['another', 'page']], [
+            $detailPath, 'wayfinder-map', 'tickets', 'Reference', 'reference', ['WF-001', 'WF-002']
+            ]] as [$url, $operation, $nested, $sort, $field, $values]
+        ) {
+            foreach ([1, 2, 3, 1001] as $number) {
+                $body = $this->assertResponse(
+                    $this->request('GET', $url.'?page='.$number.'&per_page=1&sort='.$sort.'&order=desc'),
+                    200,
+                    $operation
+                )['data'];
+                $page = $nested === null ? $body : $body[$nested];
+                self::assertSame($number, $page['page']);
+                self::assertSame(1, $page['per_page']);
+                self::assertSame(2, $page['total_pages']);
+                self::assertSame(2, $page['total_records']);
+                self::assertSame($number <= 2 ? [$values[2 - $number]] : [], array_column($page['records'], $field));
+            }
+            $body = $this->assertResponse($this->request('GET', $url), 200, $operation)['data'];
+            $page = $nested === null ? $body : $body[$nested];
+            self::assertSame($values, array_column($page['records'], $field));
+            $ids = array_column($page['records'], 'id');
+            rsort($ids, SORT_STRING);
+            $body = $this->assertResponse(
+                $this->request('GET', $url.'?sort=ID&order=desc&per_page=100'),
+                200,
+                $operation
+            )['data'];
+            $page = $nested === null ? $body : $body[$nested];
+            self::assertSame($ids, array_column($page['records'], 'id'));
+            foreach (
+                ['offset=1', 'page=0', 'per_page=101', 'sort=Unknown', 'order=down',
+                'page='.PHP_INT_MAX.'&per_page=100'] as $invalid
+            ) {
+                self::assertContains($this->request('GET', $url.'?'.$invalid)->getStatusCode(), [400, 422]);
+            }
+        }
     }
 
     /**
@@ -2239,12 +2274,14 @@ SQL);
         $failed = $this->request('POST', $mapPath.'/tickets', $ticketInput);
         $this->assertResponse($failed, 500, 'wayfinder-create-ticket');
         $this->projectReplyLost = null;
-        $current = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data']['tickets'];
+        $current = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map');
+        $current = $current['data']['tickets']['records'];
         self::assertCount(1, $current);
         self::assertSame('WF-001', $current[0]['reference']);
         $created = $this->request('POST', $mapPath.'/tickets', $ticketInput);
         $this->assertResponse($created, 201, 'wayfinder-create-ticket');
-        $after = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data']['tickets'];
+        $after = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map');
+        $after = $after['data']['tickets']['records'];
         self::assertSame(['WF-001', 'WF-002'], array_column($after, 'reference'));
         self::assertSame($current[0]['id'], $after[0]['id']);
         self::assertNotSame($current[0]['id'], $after[1]['id']);

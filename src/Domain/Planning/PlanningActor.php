@@ -19,7 +19,7 @@ final readonly class PlanningActor
     /**
      * Constructs PlanningActor
      */
-    public function __construct(public UserId|AgentId|MessageId $id)
+    public function __construct(private UserId|AgentId|MessageId $id)
     {
     }
 
@@ -53,5 +53,13 @@ final readonly class PlanningActor
             },
             'actor_id'   => $this->id->toString()
         ];
+    }
+
+    /**
+     * Returns the id
+     */
+    public function getId(): UserId|AgentId|MessageId
+    {
+        return $this->id;
     }
 }

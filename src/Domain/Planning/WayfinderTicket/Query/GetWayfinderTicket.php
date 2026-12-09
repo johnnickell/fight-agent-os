@@ -18,9 +18,9 @@ final readonly class GetWayfinderTicket implements Query
      * Constructs GetWayfinderTicket
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public WayfinderTicketId $ticketId
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private WayfinderTicketId $ticketId
     ) {
     }
 
@@ -46,5 +46,29 @@ final readonly class GetWayfinderTicket implements Query
             'project_id'   => $this->projectId->toString(),
             'ticket_id'    => $this->ticketId->toString()
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the ticket ID
+     */
+    public function getTicketId(): WayfinderTicketId
+    {
+        return $this->ticketId;
     }
 }

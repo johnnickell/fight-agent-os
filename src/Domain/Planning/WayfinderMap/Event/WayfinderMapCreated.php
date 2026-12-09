@@ -21,10 +21,10 @@ final readonly class WayfinderMapCreated implements Event
      * Constructs WayfinderMapCreated
      */
     public function __construct(
-        public WayfinderMapId $mapId,
-        public ProjectId $projectId,
-        public WayfinderMapSlug $slug,
-        public string $contentDigest
+        private WayfinderMapId $mapId,
+        private ProjectId $projectId,
+        private WayfinderMapSlug $slug,
+        private string $contentDigest
     ) {
         if (preg_match('/\A[0-9a-f]{64}\z/D', $contentDigest) !== 1) {
             throw new UnexpectedValueException('Invalid Wayfinder map content digest.');
@@ -60,8 +60,40 @@ final readonly class WayfinderMapCreated implements Event
         return [
             'map_id'         => $this->mapId->toString(),
             'project_id'     => $this->projectId->toString(),
-            'slug'           => $this->slug->value,
-            'content_digest' => $this->contentDigest
+            'slug'           => $this->slug->toString(),
+            'content_digest' => $this->getContentDigest()
         ];
+    }
+
+    /**
+     * Returns the map ID
+     */
+    public function getMapId(): WayfinderMapId
+    {
+        return $this->mapId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the slug
+     */
+    public function getSlug(): WayfinderMapSlug
+    {
+        return $this->slug;
+    }
+
+    /**
+     * Returns the content digest
+     */
+    public function getContentDigest(): string
+    {
+        return $this->contentDigest;
     }
 }

@@ -24,10 +24,17 @@ use OpenApi\Attributes as OA;
     schema: new OA\Schema(type: 'string', format: 'uuid')
 )]
 #[OA\Parameter(
-    parameter: 'WayfinderOffset',
-    name: 'offset',
+    parameter: 'WayfinderPage',
+    name: 'page',
     in: 'query',
-    schema: new OA\Schema(type: 'integer', format: 'int64', default: 0, minimum: 0)
+    description: 'One-based page. The computed offset must fit in a signed 64-bit integer.',
+    schema: new OA\Schema(type: 'integer', format: 'int64', default: 1, minimum: 1)
+)]
+#[OA\Parameter(
+    parameter: 'WayfinderPerPage',
+    name: 'per_page',
+    in: 'query',
+    schema: new OA\Schema(type: 'integer', default: 25, minimum: 1, maximum: 100)
 )]
 #[OA\RequestBody(request: 'WayfinderMapCreationInput', required: true, content: new OA\JsonContent(
     required: ['slug', 'destination', 'done_condition'],

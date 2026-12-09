@@ -6,7 +6,6 @@ namespace App\Adapter\Http\Responder\Api\V1\Wayfinder;
 
 use App\Application\Planning\WayfinderCreationPreview;
 use App\Application\Planning\WayfinderHistoryEntry;
-use App\Application\Planning\WayfinderMap\View\WayfinderMapPage;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapView;
 use App\Application\Planning\WayfinderTicket\View\WayfinderTicketSummary;
@@ -15,6 +14,7 @@ use App\Domain\Planning\WayfinderMap\WayfinderMapId;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketId;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
+use Fight\Common\Domain\Repository\ResultSet;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 
@@ -47,26 +47,41 @@ use Psr\Http\Message\ResponseInterface;
     new OA\Property(property: 'actor_kind', type: 'string', enum: ['user', 'agent', 'system']),
     new OA\Property(property: 'actor_id', type: 'string', format: 'uuid')
 ], type: 'object', additionalProperties: false)]
-#[OA\Schema(schema: 'WayfinderMapsData', required: ['maps', 'next_offset'], properties: [
+#[OA\Schema(schema: 'WayfinderMapsData', required: [
+    'page', 'per_page', 'total_pages', 'total_records', 'records'
+], properties: [
+    new OA\Property(property: 'page', type: 'integer', format: 'int64', minimum: 1),
+    new OA\Property(property: 'per_page', type: 'integer', minimum: 1, maximum: 100),
+    new OA\Property(property: 'total_pages', type: 'integer', format: 'int64', minimum: 1),
+    new OA\Property(property: 'total_records', type: 'integer', format: 'int64', minimum: 0),
     new OA\Property(
-        property: 'maps',
+        property: 'records',
         type: 'array',
+        maxItems: 100,
         items: new OA\Items(ref: '#/components/schemas/WayfinderMapSummary')
-    ),
-    new OA\Property(property: 'next_offset', type: 'integer', nullable: true)
+    )
+], type: 'object', additionalProperties: false)]
+#[OA\Schema(schema: 'WayfinderTicketsData', required: [
+    'page', 'per_page', 'total_pages', 'total_records', 'records'
+], properties: [
+    new OA\Property(property: 'page', type: 'integer', format: 'int64', minimum: 1),
+    new OA\Property(property: 'per_page', type: 'integer', minimum: 1, maximum: 100),
+    new OA\Property(property: 'total_pages', type: 'integer', format: 'int64', minimum: 1),
+    new OA\Property(property: 'total_records', type: 'integer', format: 'int64', minimum: 0),
+    new OA\Property(
+        property: 'records',
+        type: 'array',
+        maxItems: 100,
+        items: new OA\Items(ref: '#/components/schemas/WayfinderTicketSummary')
+    )
 ], type: 'object', additionalProperties: false)]
 #[OA\Schema(schema: 'WayfinderMapData', required: [
-    'map', 'destination', 'done_condition', 'tickets', 'next_offset', 'history'
+    'map', 'destination', 'done_condition', 'tickets', 'history'
 ], properties: [
     new OA\Property(property: 'map', ref: '#/components/schemas/WayfinderMapSummary'),
     new OA\Property(property: 'destination', type: 'string'),
     new OA\Property(property: 'done_condition', type: 'string'),
-    new OA\Property(
-        property: 'tickets',
-        type: 'array',
-        items: new OA\Items(ref: '#/components/schemas/WayfinderTicketSummary')
-    ),
-    new OA\Property(property: 'next_offset', type: 'integer', nullable: true),
+    new OA\Property(property: 'tickets', ref: '#/components/schemas/WayfinderTicketsData'),
     new OA\Property(
         property: 'history',
         type: 'array',
@@ -93,7 +108,7 @@ use Psr\Http\Message\ResponseInterface;
 )]
 #[OA\Response(
     response: 'WayfinderRejected',
-    description: 'Invalid scoped identity or bounded narrative',
+    description: 'Invalid scoped identity, bounded narrative or pagination range',
     content: new OA\JsonContent(oneOf: [
         new OA\Schema(ref: '#/components/schemas/Error'), new OA\Schema(ref: '#/components/schemas/ValidationFail')
     ])
@@ -155,7 +170,7 @@ final readonly class WayfinderResponder
      */
     public function preview(WayfinderCreationPreview $view): ResponseInterface
     {
-        return $this->respond(['eligible' => $view->eligible]);
+        return $this->respond(['eligible' => $view->isEligible()]);
     }
 
     /**
@@ -164,24 +179,22 @@ final readonly class WayfinderResponder
     public function map(WayfinderMapView $view): ResponseInterface
     {
         return $this->respond([
-            'map'            => $this->mapSummary($view->map),
-            'destination'    => $view->destination,
-            'done_condition' => $view->doneCondition,
-            'tickets'        => array_map($this->ticketSummary(...), $view->tickets),
-            'next_offset'    => $view->nextOffset,
-            'history'        => array_map($this->history(...), $view->history)
+            'map'            => $this->mapSummary($view->getMap()),
+            'destination'    => $view->getDestination(),
+            'done_condition' => $view->getDoneCondition(),
+            'tickets'        => $this->page($view->getTickets(), $this->ticketSummary(...)),
+            'history'        => array_map($this->history(...), $view->getHistory())
         ]);
     }
 
     /**
-     * Returns a bounded page of Map roots
+     * Returns a bounded page of map roots
+     *
+     * @phpstan-param ResultSet<WayfinderMapSummary> $view
      */
-    public function maps(WayfinderMapPage $view): ResponseInterface
+    public function maps(ResultSet $view): ResponseInterface
     {
-        return $this->respond([
-            'maps'        => array_map($this->mapSummary(...), $view->maps),
-            'next_offset' => $view->nextOffset
-        ]);
+        return $this->respond($this->page($view, $this->mapSummary(...)));
     }
 
     /**
@@ -190,11 +203,11 @@ final readonly class WayfinderResponder
     public function ticket(WayfinderTicketView $view): ResponseInterface
     {
         return $this->respond([
-            'ticket'   => $this->ticketSummary($view->ticket),
-            'map_id'   => $view->mapId->toString(),
-            'question' => $view->question,
-            'boundary' => $view->boundary,
-            'history'  => array_map($this->history(...), $view->history)
+            'ticket'   => $this->ticketSummary($view->getTicket()),
+            'map_id'   => $view->getMapId()->toString(),
+            'question' => $view->getQuestion(),
+            'boundary' => $view->getBoundary(),
+            'history'  => array_map($this->history(...), $view->getHistory())
         ]);
     }
 
@@ -205,16 +218,16 @@ final readonly class WayfinderResponder
      */
     private function history(WayfinderHistoryEntry $event): array
     {
-        return $event->actor->toArray() + [
-            'name'                   => $event->name,
-            'version'                => $event->version,
-            'schema_version'         => $event->schemaVersion,
-            'event_id'               => $event->eventId->toString(),
-            'command_id'             => $event->commandId->toString(),
-            'causation_id'           => $event->causationId->toString(),
-            'correlation_id'         => $event->correlationId?->toString(),
-            'request_correlation_id' => $event->requestCorrelationId,
-            'occurred_at'            => $event->occurredAt->format('Y-m-d\TH:i:s.uP')
+        return $event->getActor()->toArray() + [
+            'name'                   => $event->getName(),
+            'version'                => $event->getVersion(),
+            'schema_version'         => $event->getSchemaVersion(),
+            'event_id'               => $event->getEventId()->toString(),
+            'command_id'             => $event->getCommandId()->toString(),
+            'causation_id'           => $event->getCausationId()->toString(),
+            'correlation_id'         => $event->getCorrelationId()?->toString(),
+            'request_correlation_id' => $event->getRequestCorrelationId(),
+            'occurred_at'            => $event->getOccurredAt()->format('Y-m-d\TH:i:s.uP')
         ];
     }
 
@@ -226,6 +239,32 @@ final readonly class WayfinderResponder
     private function mapSummary(WayfinderMapSummary $map): array
     {
         return ['id' => $map->id->toString(), 'slug' => $map->slug, 'version' => $map->version];
+    }
+
+    /**
+     * Maps the page metadata and only the declared record fields
+     *
+     * @template T of WayfinderMapSummary|WayfinderTicketSummary
+     * @phpstan-param ResultSet<T> $page
+     * @phpstan-param callable(T): array<string, int|string> $record
+     * @return array{
+     *     page: int, per_page: int, total_pages: int, total_records: int, records: list<array<string, int|string>>
+     * }
+     */
+    private function page(ResultSet $page, callable $record): array
+    {
+        $records = [];
+        foreach ($page as $summary) {
+            $records[] = $record($summary);
+        }
+
+        return [
+            'page'          => $page->page(),
+            'per_page'      => $page->perPage(),
+            'total_pages'   => $page->totalPages(),
+            'total_records' => $page->totalRecords(),
+            'records'       => $records
+        ];
     }
 
     /**

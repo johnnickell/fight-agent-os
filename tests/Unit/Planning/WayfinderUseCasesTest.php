@@ -34,12 +34,14 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use UnexpectedValueException;
 
 /**
@@ -78,15 +80,15 @@ final class WayfinderUseCasesTest extends TestCase
             new WayfinderMapContent('Decide', 'One answer')
         );
         $this->map = WayfinderMap::create(
-            $this->mapCommand->mapId,
+            $this->mapCommand->getMapId(),
             $this->project->id,
-            $this->mapCommand->slug,
-            $this->mapCommand->content
+            $this->mapCommand->getSlug(),
+            $this->mapCommand->getContent()
         );
         $this->ticketCommand = new CreateWayfinderTicket(
             $this->project->workspaceId,
             $this->project->id,
-            $this->mapCommand->mapId,
+            $this->mapCommand->getMapId(),
             WayfinderTicketId::generate(),
             new PlanningActor(AgentId::generate()),
             new WayfinderTicketContent('Which approach?', 'This Project'),
@@ -98,27 +100,31 @@ final class WayfinderUseCasesTest extends TestCase
     /**
      * Coordinates persistence and required audit before publishing the exact persisted envelope
      */
-    #[DataProvider('creationKinds')]
-    public function testCommittedEnvelopeUsesOriginalActorAndExactCommand(bool $ticket): void
+    #[DataProvider('publicationOutcomes')]
+    public function testCommittedEnvelopeUsesOriginalActorAndExactCommand(bool $ticket, bool $publicationFails): void
     {
         $command = $ticket ? $this->ticketCommand : $this->mapCommand;
         self::assertEquals($command, $command::fromArray($command->toArray()));
         $id = MessageId::generate();
         $message = new CommandMessage($id, $this->time->modify('-1 second'), $command, Meta::create());
         $projectRepository = $this->createMock(ProjectRepository::class);
-        $projectRepository->expects(self::once())->method('lock')->with($command->workspaceId, $command->projectId)
+        $projectRepository->expects(self::once())->method('lock')
+            ->with($command->getWorkspaceId(), $command->getProjectId())
             ->willReturn($this->project);
         $mapRepository = $this->createMock(WayfinderMapRepository::class);
         $ticketRepository = $this->createMock(WayfinderTicketRepository::class);
         $audit = $this->createMock(WayfinderCreationAudit::class);
         $events = $this->createMock(EventDispatcher::class);
+        $events->expects(self::never())->method('trigger');
+        $publicationFailure = $publicationFails ? new RuntimeException('Synthetic subscriber failure') : null;
         $persisted = null;
         $written = static function (WayfinderMap|WayfinderTicket $root, EventMessage $event) use (&$persisted): void {
             $persisted = $event;
-            self::assertSame($root->creation, $event->payload());
+            self::assertSame($root->getCreation(), $event->payload());
         };
         if ($ticket) {
-            $mapRepository->expects(self::once())->method('lockActiveMap')->with($command->projectId, $command->mapId)
+            $mapRepository->expects(self::once())->method('lockActiveMap')
+                ->with($command->getProjectId(), $command->getMapId())
                 ->willReturn($this->map);
             $ticketRepository->expects(self::once())->method('nextReference')->willReturn(new WayfinderReference(42));
             $ticketRepository->expects(self::once())->method('addTicket')->willReturnCallback($written);
@@ -134,8 +140,8 @@ final class WayfinderUseCasesTest extends TestCase
             &$persisted
         ): void {
             self::assertTrue($this->inTransaction);
-            self::assertSame($command->workspaceId, $workspaceId);
-            self::assertSame($command->projectId, $projectId);
+            self::assertSame($command->getWorkspaceId(), $workspaceId);
+            self::assertSame($command->getProjectId(), $projectId);
             self::assertSame($persisted, $event);
         });
         $events->expects(self::once())->method('dispatch')->willReturnCallback(function (
@@ -143,17 +149,21 @@ final class WayfinderUseCasesTest extends TestCase
         ) use (
             &$persisted,
             $command,
-            $id
+            $id,
+            $publicationFailure
         ): void {
             self::assertFalse($this->inTransaction);
             self::assertSame($persisted, $event);
             self::assertSame($this->time, $event->timestamp());
             $meta = $event->meta()->toArray();
-            self::assertSame($command->actor->id->toString(), $meta['actor_id']);
+            self::assertSame($command->getActor()->getId()->toString(), $meta['actor_id']);
             self::assertSame($id->toString(), $meta['command_id']);
             self::assertSame($id->toString(), $meta['causation_id']);
-            self::assertSame($command->correlationId?->toString(), $meta['correlation_id'] ?? null);
-            self::assertSame($command->requestCorrelationId, $meta['request_correlation_id'] ?? null);
+            self::assertSame($command->getCorrelationId()?->toString(), $meta['correlation_id'] ?? null);
+            self::assertSame($command->getRequestCorrelationId(), $meta['request_correlation_id'] ?? null);
+            if ($publicationFailure !== null) {
+                throw $publicationFailure;
+            }
         });
         $handler = $ticket ? new CreateWayfinderTicketHandler(
             $projectRepository,
@@ -172,7 +182,12 @@ final class WayfinderUseCasesTest extends TestCase
             $events
         );
         self::assertSame($command::class, $handler::commandRegistration());
-        $handler->handle($message);
+        try {
+            $handler->handle($message);
+            self::assertNull($publicationFailure);
+        } catch (RuntimeException $failure) {
+            self::assertSame($publicationFailure, $failure);
+        }
     }
 
     /**
@@ -184,6 +199,64 @@ final class WayfinderUseCasesTest extends TestCase
     {
         yield 'map' => [false];
         yield 'ticket' => [true];
+    }
+
+    /**
+     * Covers errors from subscribers after both transactions have committed
+     *
+     * @return iterable<array{bool, bool}>
+     */
+    public static function publicationOutcomes(): iterable
+    {
+        foreach (self::creationKinds() as $name => [$ticket]) {
+            yield "$name published" => [$ticket, false];
+            yield "$name publication failed" => [$ticket, true];
+        }
+    }
+
+    /**
+     * Reports a private business failure without replacing the original error
+     */
+    #[DataProvider('creationKinds')]
+    public function testFailureNotificationIsSafeAndDoesNotMaskTheError(bool $ticket): void
+    {
+        $original = new RuntimeException('private-transaction-marker');
+        $transaction = $this->createStub(TransactionalUnitOfWork::class);
+        $transaction->method('commitTransactional')->willThrowException($original);
+        $events = $this->createMock(EventDispatcher::class);
+        $notification = null;
+        $events->expects(self::once())->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event) use (&$notification): never {
+                $notification = $event;
+                throw new RuntimeException('The notification also failed');
+            }
+        );
+        $projects = $this->createStub(ProjectRepository::class);
+        $maps = $this->createStub(WayfinderMapRepository::class);
+        $audit = $this->createStub(WayfinderCreationAudit::class);
+        $handler = $ticket ? new CreateWayfinderTicketHandler(
+            $projects,
+            $maps,
+            $this->createStub(WayfinderTicketRepository::class),
+            $audit,
+            $transaction,
+            $this->clock(),
+            $events
+        ) : new CreateWayfinderMapHandler($projects, $maps, $audit, $transaction, $this->clock(), $events);
+        try {
+            $handler->handle(CommandMessage::create($ticket ? $this->ticketCommand : $this->mapCommand));
+            self::fail('Expected the original creation failure.');
+        } catch (RuntimeException $failure) {
+            self::assertSame($original, $failure);
+        }
+        self::assertInstanceOf(CommandFailedEvent::class, $notification);
+        self::assertSame(
+            $ticket ? 'Wayfinder ticket creation failed.' : 'Wayfinder map creation failed.',
+            $notification->getErrorMessage()
+        );
+        $operation = ['operation' => $ticket ? 'create_wayfinder_ticket' : 'create_wayfinder_map'];
+        self::assertSame($operation, $notification->getCommand()->toArray());
+        self::assertEquals($notification, CommandFailedEvent::fromArray($notification->toArray()));
     }
 
     /**

@@ -24,14 +24,14 @@ final readonly class CreateWayfinderTicket implements Command
      * Constructs CreateWayfinderTicket with an entry-generated identity but no tentative reference
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public WayfinderMapId $mapId,
-        public WayfinderTicketId $ticketId,
-        public PlanningActor $actor,
-        public WayfinderTicketContent $content,
-        public ?MessageId $correlationId = null,
-        public ?string $requestCorrelationId = null
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private WayfinderMapId $mapId,
+        private WayfinderTicketId $ticketId,
+        private PlanningActor $actor,
+        private WayfinderTicketContent $content,
+        private ?MessageId $correlationId = null,
+        private ?string $requestCorrelationId = null
     ) {
     }
 
@@ -62,10 +62,74 @@ final readonly class CreateWayfinderTicket implements Command
             'project_id'             => $this->projectId->toString(),
             'map_id'                 => $this->mapId->toString(),
             'ticket_id'              => $this->ticketId->toString(),
-            'question'               => $this->content->question,
-            'boundary'               => $this->content->boundary,
+            'question'               => $this->content->getQuestion(),
+            'boundary'               => $this->content->getBoundary(),
             'correlation_id'         => $this->correlationId?->toString(),
             'request_correlation_id' => $this->requestCorrelationId
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the map ID
+     */
+    public function getMapId(): WayfinderMapId
+    {
+        return $this->mapId;
+    }
+
+    /**
+     * Returns the ticket ID
+     */
+    public function getTicketId(): WayfinderTicketId
+    {
+        return $this->ticketId;
+    }
+
+    /**
+     * Returns the actor
+     */
+    public function getActor(): PlanningActor
+    {
+        return $this->actor;
+    }
+
+    /**
+     * Returns the content
+     */
+    public function getContent(): WayfinderTicketContent
+    {
+        return $this->content;
+    }
+
+    /**
+     * Returns the correlation ID
+     */
+    public function getCorrelationId(): ?MessageId
+    {
+        return $this->correlationId;
+    }
+
+    /**
+     * Returns the request correlation ID
+     */
+    public function getRequestCorrelationId(): ?string
+    {
+        return $this->requestCorrelationId;
     }
 }

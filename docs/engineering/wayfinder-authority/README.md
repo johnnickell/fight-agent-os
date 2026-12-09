@@ -42,8 +42,12 @@ content and return only `data.eligible`: a claimed slug or exhausted reference c
 unavailable Project or parent yields `404`. A preview does not write planning data or reserve an ID, slug or
 WF reference. Eligibility can change, so the create still checks current constraints in its transaction.
 
-For both hierarchy lists, send the returned `next_offset` as `offset` on the next request. A `null` continuation
-marks the end of the current list. The API accepts nonnegative 64-bit offsets, not a fixed hierarchy size cap.
+Both hierarchy lists accept `page` (starting at 1), `per_page` (1–100, default 25), `sort`, and `order`
+(`asc` by default, or `desc`). Maps sort by `Slug` by default and accept `ID`. Tickets sort by numeric
+`Reference` by default and accept `ID`. Ties use ascending ID. The map list returns `page`, `per_page`,
+`total_pages`, `total_records`, and `records` in `data`; map detail returns those fields under `data.tickets`.
+If `page < total_pages`, request the next page with the same page size and sorting. Empty lists report one
+page and zero records. Pages reflect current committed data, not a snapshot held across requests.
 
 Narratives accept Markdown text with a 16,000-byte limit per field. History exposes semantic event/version and
 attribution, not raw metadata, stored payloads or digests. For HTTP writes, `request_correlation_id` matches

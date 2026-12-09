@@ -18,7 +18,7 @@ final readonly class WayfinderTicket
     /**
      * Constructs WayfinderTicket
      */
-    private function __construct(public WayfinderTicketCreated $creation, public WayfinderTicketContent $content)
+    private function __construct(private WayfinderTicketCreated $creation, private WayfinderTicketContent $content)
     {
     }
 
@@ -33,8 +33,8 @@ final readonly class WayfinderTicket
     ): self {
         return new self(new WayfinderTicketCreated(
             $ticketId,
-            $parent->creation->projectId,
-            $parent->creation->mapId,
+            $parent->getCreation()->getProjectId(),
+            $parent->getCreation()->getMapId(),
             $reference,
             $content->digest()
         ), $content);
@@ -45,10 +45,26 @@ final readonly class WayfinderTicket
      */
     public static function replay(WayfinderTicketCreated $creation, WayfinderTicketContent $content): self
     {
-        if (!hash_equals($creation->contentDigest, $content->digest())) {
+        if (!hash_equals($creation->getContentDigest(), $content->digest())) {
             throw new UnexpectedValueException('Wayfinder ticket creation payload does not match its digest.');
         }
 
         return new self($creation, $content);
+    }
+
+    /**
+     * Returns the creation
+     */
+    public function getCreation(): WayfinderTicketCreated
+    {
+        return $this->creation;
+    }
+
+    /**
+     * Returns the content
+     */
+    public function getContent(): WayfinderTicketContent
+    {
+        return $this->content;
     }
 }

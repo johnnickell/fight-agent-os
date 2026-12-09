@@ -18,11 +18,53 @@ final readonly class WayfinderTicketView
      * @phpstan-param list<WayfinderHistoryEntry> $history
      */
     public function __construct(
-        public WayfinderTicketSummary $ticket,
-        public WayfinderMapId $mapId,
-        public string $question,
-        public string $boundary,
-        public array $history
+        private WayfinderTicketSummary $ticket,
+        private WayfinderMapId $mapId,
+        private string $question,
+        private string $boundary,
+        private array $history
     ) {
+    }
+
+    /**
+     * Returns the ticket
+     */
+    public function getTicket(): WayfinderTicketSummary
+    {
+        return $this->ticket;
+    }
+
+    /**
+     * Returns the map ID
+     */
+    public function getMapId(): WayfinderMapId
+    {
+        return $this->mapId;
+    }
+
+    /**
+     * Returns the question
+     */
+    public function getQuestion(): string
+    {
+        return $this->question;
+    }
+
+    /**
+     * Returns the boundary
+     */
+    public function getBoundary(): string
+    {
+        return $this->boundary;
+    }
+
+    /**
+     * Returns the history
+     *
+     * @return list<WayfinderHistoryEntry>
+     */
+    public function getHistory(): array
+    {
+        return $this->history;
     }
 }

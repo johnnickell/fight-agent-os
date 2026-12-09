@@ -5,15 +5,17 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Api\V1\Wayfinder;
 
 use App\Adapter\Http\Attribute\JsonBody;
+use App\Adapter\Http\Attribute\QueryString;
 use App\Adapter\Http\Middleware\Api\ApiResponseBoundary;
+use App\Domain\Planning\WayfinderMap\Exception\WayfinderMapInputRejected;
 use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
 use App\Domain\Planning\WayfinderMap\WayfinderMapId;
-use App\Domain\Planning\WayfinderMap\WayfinderMapInputRejected;
 use App\Domain\Planning\WayfinderMap\WayfinderMapSlug;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketContent;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\RuleViolation;
+use Fight\Common\Domain\Repository\Pagination;
 use InvalidArgumentException;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Routing\RouteContext;
@@ -30,6 +32,11 @@ final class WayfinderInput
     public const string TICKET_PATH = self::PROJECT_PATH.'/wayfinder/tickets/{ticket_id}';
     public const string MAP_PREVIEW_PATH = self::MAPS_PATH.'/creation-preview';
     public const string TICKET_PREVIEW_PATH = self::TICKETS_PATH.'/creation-preview';
+    public const array PAGE_RULES = [
+        ['field' => 'page', 'label' => 'Page', 'rules' => 'digits'],
+        ['field' => 'per_page', 'label' => 'Per page', 'rules' => 'digits|min_number[1]|max_number[100]'],
+        ['field' => 'order', 'label' => 'Order', 'rules' => 'in_list[asc,desc]']
+    ];
     public const array MAP_CREATION_RULES = [
         ['field' => 'slug', 'label' => 'Slug', 'rules' => 'required|type[string]|min_length[1]|max_length[80]'],
         [
@@ -67,7 +74,7 @@ final class WayfinderInput
         $input = $request->getAttribute(JsonBody::class);
         try {
             return [
-                new WayfinderMapSlug($input['slug']),
+                WayfinderMapSlug::fromString($input['slug']),
                 new WayfinderMapContent($input['destination'], $input['done_condition'])
             ];
         } catch (WayfinderMapInputRejected $failure) {
@@ -101,16 +108,21 @@ final class WayfinderInput
     }
 
     /**
-     * Converts validated digits to a PostgreSQL-compatible offset without saturating on overflow
+     * Maps the validated query string to a bounded page without saturating on overflow
      */
-    public static function offset(string $digits): int
+    public static function pagination(ServerRequestInterface $request, string $defaultSort): Pagination
     {
-        $offset = filter_var(ltrim($digits, '0') ?: '0', FILTER_VALIDATE_INT);
-        if ($offset === false) {
+        /** @var array{page?: string, per_page?: string, sort?: string, order?: string} $input */
+        $input = $request->getAttribute(QueryString::class);
+        $perPage = (int) ($input['per_page'] ?? '25');
+        $page = filter_var(ltrim($input['page'] ?? '1', '0'), FILTER_VALIDATE_INT);
+        if ($page === false || $page - 1 > intdiv(PHP_INT_MAX, $perPage)) {
             throw new RuleViolation();
         }
 
-        return $offset;
+        return Pagination::strict($page, $perPage, [
+            ($input['sort'] ?? $defaultSort) => $input['order'] ?? Pagination::ASC
+        ]);
     }
 
     /**
