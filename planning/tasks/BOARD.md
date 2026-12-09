@@ -753,5 +753,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | — (standalone chore) | done | — | [PR #424](https://github.com/johnnickell/fight-agent-os/pull/424) |
 | — | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | — (standalone chore) | done | — | [PR #425](https://github.com/johnnickell/fight-agent-os/pull/425) |
 | — | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | — (standalone chore) | done | — | [PR #427](https://github.com/johnnickell/fight-agent-os/pull/427) |
-| — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | done | — | — |
+| — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | done | — | [PR #433](https://github.com/johnnickell/fight-agent-os/pull/433) |
 <!-- /planning:board -->
