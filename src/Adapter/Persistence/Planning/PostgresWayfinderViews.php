@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Persistence\Planning;
 
+use App\Application\Planning\WayfinderCreationPreview;
 use App\Application\Planning\WayfinderHistoryEntry;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapPage;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
@@ -14,8 +15,10 @@ use App\Application\Planning\WayfinderViews;
 use App\Domain\Planning\PlanningActor;
 use App\Domain\Planning\WayfinderMap\Query\GetWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\ListWayfinderMaps;
+use App\Domain\Planning\WayfinderMap\Query\PreviewWayfinderMapCreation;
 use App\Domain\Planning\WayfinderMap\WayfinderMapId;
 use App\Domain\Planning\WayfinderTicket\Query\GetWayfinderTicket;
+use App\Domain\Planning\WayfinderTicket\Query\PreviewWayfinderTicketCreation;
 use App\Domain\Planning\WayfinderTicket\WayfinderReference;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketId;
 use Doctrine\DBAL\Connection;
@@ -119,6 +122,34 @@ SQL, [$query->workspaceId->toString(), $query->projectId->toString(), $query->ti
     }
 
     /**
+     * @inheritDoc
+     */
+    public function previewMapCreation(PreviewWayfinderMapCreation $query): ?WayfinderCreationPreview
+    {
+        $eligible = $this->connection->fetchOne(<<<'SQL'
+SELECT CASE WHEN EXISTS (SELECT 1 FROM wayfinder_maps m WHERE m.project_id = p.id AND m.slug = ?) THEN 0 ELSE 1 END
+FROM projects p WHERE p.workspace_id = ? AND p.id = ? AND p.lifecycle = 'active'
+SQL, [$query->slug->value, $query->workspaceId->toString(), $query->projectId->toString()]);
+
+        return $eligible === false ? null : new WayfinderCreationPreview((bool) $eligible);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function previewTicketCreation(PreviewWayfinderTicketCreation $query): ?WayfinderCreationPreview
+    {
+        $eligible = $this->connection->fetchOne(<<<'SQL'
+SELECT CASE WHEN c.allocated = 9223372036854775807 THEN 0 ELSE 1 END
+FROM projects p JOIN wayfinder_maps m ON m.project_id = p.id
+LEFT JOIN wayfinder_ticket_counters c ON c.project_id = p.id
+WHERE p.workspace_id = ? AND p.id = ? AND p.lifecycle = 'active' AND m.id = ? AND m.active
+SQL, [$query->workspaceId->toString(), $query->projectId->toString(), $query->mapId->toString()]);
+
+        return $eligible === false ? null : new WayfinderCreationPreview((bool) $eligible);
+    }
+
+    /**
      * Projects semantic history without returning event data or raw metadata
      *
      * @return list<WayfinderHistoryEntry>
@@ -138,7 +169,8 @@ SQL, [$query->workspaceId->toString(), $query->projectId->toString(), $query->ti
                 MessageId::fromString($meta['causation_id']),
                 isset($meta['correlation_id']) ? MessageId::fromString($meta['correlation_id']) : null,
                 $message->timestamp(),
-                PlanningActor::fromArray($meta)
+                PlanningActor::fromArray($meta),
+                $meta['request_correlation_id'] ?? null
             );
         }
 

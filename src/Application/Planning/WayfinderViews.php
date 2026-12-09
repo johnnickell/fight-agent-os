@@ -9,7 +9,9 @@ use App\Application\Planning\WayfinderMap\View\WayfinderMapView;
 use App\Application\Planning\WayfinderTicket\View\WayfinderTicketView;
 use App\Domain\Planning\WayfinderMap\Query\GetWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\ListWayfinderMaps;
+use App\Domain\Planning\WayfinderMap\Query\PreviewWayfinderMapCreation;
 use App\Domain\Planning\WayfinderTicket\Query\GetWayfinderTicket;
+use App\Domain\Planning\WayfinderTicket\Query\PreviewWayfinderTicketCreation;
 
 /**
  * Interface WayfinderViews
@@ -32,4 +34,14 @@ interface WayfinderViews
      * Finds a ticket within the declared scope
      */
     public function ticket(GetWayfinderTicket $query): ?WayfinderTicketView;
+
+    /**
+     * Checks current slug availability or returns null for an unavailable Project
+     */
+    public function previewMapCreation(PreviewWayfinderMapCreation $query): ?WayfinderCreationPreview;
+
+    /**
+     * Checks current reference capacity or returns null for an unavailable Project or map
+     */
+    public function previewTicketCreation(PreviewWayfinderTicketCreation $query): ?WayfinderCreationPreview;
 }

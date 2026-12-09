@@ -66,7 +66,7 @@ final readonly class GetWayfinderMapAction
     )]
     #[QueryString]
     #[Validation(rules: [
-        ['field' => 'offset', 'label' => 'Offset', 'rules' => 'digits|min_number[0]|max_number[100000]']
+        ['field' => 'offset', 'label' => 'Offset', 'rules' => 'digits']
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -78,7 +78,7 @@ final readonly class GetWayfinderMapAction
             $project->workspaceId,
             $project->id,
             WayfinderInput::mapId($request),
-            (int) ($input['offset'] ?? '0')
+            WayfinderInput::offset($input['offset'] ?? '0')
         )));
     }
 }

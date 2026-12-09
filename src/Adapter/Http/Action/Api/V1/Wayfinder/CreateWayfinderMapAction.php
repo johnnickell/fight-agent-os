@@ -11,12 +11,8 @@ use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Wayfinder\WayfinderResponder;
 use App\Domain\Planning\PlanningActor;
 use App\Domain\Planning\WayfinderMap\Command\CreateWayfinderMap;
-use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
 use App\Domain\Planning\WayfinderMap\WayfinderMapId;
-use App\Domain\Planning\WayfinderMap\WayfinderMapInputRejected;
-use App\Domain\Planning\WayfinderMap\WayfinderMapSlug;
 use Fight\Common\Application\Attribute\Validation;
-use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
@@ -50,16 +46,7 @@ final readonly class CreateWayfinderMapAction
             new OA\Parameter(ref: '#/components/parameters/WorkspaceScope'),
             new OA\Parameter(ref: '#/components/parameters/WayfinderProject')
         ],
-        requestBody: new OA\RequestBody(required: true, content: new OA\JsonContent(
-            required: ['slug', 'destination', 'done_condition'],
-            properties: [
-                new OA\Property(property: 'slug', type: 'string', maxLength: 80, minLength: 1),
-                new OA\Property(property: 'destination', type: 'string', maxLength: 16000, minLength: 1),
-                new OA\Property(property: 'done_condition', type: 'string', maxLength: 16000, minLength: 1)
-            ],
-            type: 'object',
-            additionalProperties: false
-        )),
+        requestBody: new OA\RequestBody(ref: '#/components/requestBodies/WayfinderMapCreationInput'),
         responses: [
             new OA\Response(ref: '#/components/responses/WayfinderCreated', response: 201),
             new OA\Response(ref: '#/components/responses/PublicValidationBadRequest', response: 400),
@@ -72,30 +59,11 @@ final readonly class CreateWayfinderMapAction
         ]
     )]
     #[JsonBody]
-    #[Validation(rules: [
-        ['field' => 'slug', 'label' => 'Slug', 'rules' => 'required|type[string]|min_length[1]|max_length[80]'],
-        [
-            'field' => 'destination',
-            'label' => 'Destination',
-            'rules' => 'required|type[string]|min_length[1]|max_length[16000]'
-        ],
-        [
-            'field' => 'done_condition',
-            'label' => 'Done condition',
-            'rules' => 'required|type[string]|min_length[1]|max_length[16000]'
-        ]
-    ])]
+    #[Validation(rules: WayfinderInput::MAP_CREATION_RULES)]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         [$project, $actor] = $this->admission->require($request);
-        /** @var array{slug: string, destination: string, done_condition: string} $input */
-        $input = $request->getAttribute(JsonBody::class);
-        try {
-            $slug = new WayfinderMapSlug($input['slug']);
-            $content = new WayfinderMapContent($input['destination'], $input['done_condition']);
-        } catch (WayfinderMapInputRejected $failure) {
-            throw new RuleViolation(previous: $failure);
-        }
+        [$slug, $content] = WayfinderInput::mapCreation($request);
         $mapId = WayfinderMapId::generate();
         $this->commandBus->execute(new CreateWayfinderMap(
             $project->workspaceId,
@@ -103,7 +71,8 @@ final readonly class CreateWayfinderMapAction
             $mapId,
             new PlanningActor($actor),
             $slug,
-            $content
+            $content,
+            requestCorrelationId: WayfinderInput::requestCorrelationId($request)
         ));
 
         return $this->responder->created($mapId);

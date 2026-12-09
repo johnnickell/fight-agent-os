@@ -1980,7 +1980,10 @@ SQL);
         $path = '/'.$project['data']['project_id'].'/wayfinder';
         $mapInput = ['slug' => 'Decision', 'destination' => 'Resolve a question', 'done_condition' => 'One result'];
         $this->assertResponse($this->request('GET', $path.'/maps', authenticated: false), 401, 'wayfinder-list');
-        $created = $this->assertResponse($this->request('POST', $path.'/maps', $mapInput), 201, 'wayfinder-create-map');
+        $correlation = str_repeat('a', 32);
+        $response = $this->request('POST', $path.'/maps', $mapInput, correlation: $correlation);
+        self::assertSame($correlation, $response->getHeaderLine('X-Correlation-ID'));
+        $created = $this->assertResponse($response, 201, 'wayfinder-create-map');
         self::assertSame(['id'], array_keys($created['data']));
         $mapId = $created['data']['id'];
         $mapPath = $path.'/maps/'.$mapId;
@@ -1991,17 +1994,18 @@ SQL);
             400,
             'wayfinder-create-ticket'
         );
-        $created = $this->assertResponse(
-            $this->request('POST', $mapPath.'/tickets', $ticketInput),
-            201,
-            'wayfinder-create-ticket'
-        );
+        $response = $this->request('POST', $mapPath.'/tickets', $ticketInput, correlation: 'synthetic-invalid');
+        $ticketCorrelation = $response->getHeaderLine('X-Correlation-ID');
+        $created = $this->assertResponse($response, 201, 'wayfinder-create-ticket');
         self::assertSame(['id'], array_keys($created['data']));
         $ticketId = $created['data']['id'];
         $page = $this->assertResponse($this->request('GET', $path.'/maps'), 200, 'wayfinder-list')['data'];
         self::assertSame([['id' => $mapId, 'slug' => 'decision', 'version' => 1]], $page['maps']);
         $map = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data'];
         self::assertSame([['id' => $ticketId, 'reference' => 'WF-001', 'version' => 1]], $map['tickets']);
+        self::assertSame($correlation, $map['history'][0]['request_correlation_id']);
+        self::assertNull($map['history'][0]['correlation_id']);
+        self::assertSame($this->actor->getId()->toString(), $map['history'][0]['actor_id']);
         $detail = $this->assertResponse(
             $this->request('GET', $path.'/tickets/'.$ticketId),
             200,
@@ -2011,6 +2015,8 @@ SQL);
         self::assertSame($mapId, $detail['map_id']);
         $history = $detail['history'][0];
         self::assertSame('planning.wayfinder_ticket_created', $history['name']);
+        self::assertSame($ticketCorrelation, $history['request_correlation_id']);
+        self::assertNull($history['correlation_id']);
         self::assertSame($this->actor->getId()->toString(), $history['actor_id']);
         foreach (['content_key', 'content_digest', 'payload', $ticketInput['question']] as $hidden) {
             self::assertStringNotContainsString($hidden, json_encode($history, JSON_THROW_ON_ERROR));
@@ -2033,6 +2039,138 @@ SQL);
         );
         $this->revokeOperation('READ_WAYFINDER', custom: false);
         $this->assertResponse($this->request('GET', $mapPath), 403, 'wayfinder-map');
+    }
+
+    /**
+     * Previews authorized creation without claiming a slug, identity or reference
+     */
+    public function testWayfinderCreationPreviews(): void
+    {
+        $project = $this->assertResponse(
+            $this->request('POST', '', $this->input('wayfinder-preview')),
+            201,
+            'register'
+        );
+        $path = '/'.$project['data']['project_id'].'/wayfinder/maps';
+        $mapInput = ['slug' => 'Decision', 'destination' => 'Resolve a question', 'done_condition' => 'One result'];
+        $ticketInput = ['question' => 'Clarify the scope', 'boundary' => 'This Project'];
+        $tables = [
+            'wayfinder_maps', 'wayfinder_tickets', 'wayfinder_ticket_counters', 'event_store_events',
+            'wayfinder_payloads', 'wayfinder_creation_audit'
+        ];
+        $counts = fn(): array => array_map(
+            fn(string $table): string => (string) $this->connection->fetchOne('SELECT count(*) FROM '.$table),
+            $tables
+        );
+        $before = $counts();
+        $this->assertResponse(
+            $this->request('POST', $path.'/creation-preview', $mapInput, authenticated: false),
+            401,
+            'wayfinder-preview-map'
+        );
+        $this->assertResponse(
+            $this->request('POST', $path.'/creation-preview', ['destination' => ' '] + $mapInput),
+            422,
+            'wayfinder-preview-map'
+        );
+        $preview = $this->assertResponse(
+            $this->request('POST', $path.'/creation-preview', $mapInput),
+            200,
+            'wayfinder-preview-map'
+        );
+        self::assertSame(['eligible' => true], $preview['data']);
+        self::assertSame($before, $counts());
+        $map = $this->assertResponse($this->request('POST', $path, $mapInput), 201, 'wayfinder-create-map')['data'];
+        $mapPath = $path.'/'.$map['id'];
+        $ticketPath = $mapPath.'/tickets';
+        $before = $counts();
+        $preview = $this->assertResponse(
+            $this->request('POST', $path.'/creation-preview', ['slug' => 'decision'] + $mapInput),
+            200,
+            'wayfinder-preview-map'
+        );
+        self::assertSame(['eligible' => false], $preview['data']);
+        $other = $this->assertResponse($this->request('POST', '', $this->input('other-preview')), 201, 'register');
+        $otherPath = '/'.$other['data']['project_id'].'/wayfinder/maps';
+        $this->assertResponse(
+            $this->request('POST', $otherPath.'/'.$map['id'].'/tickets/creation-preview', $ticketInput),
+            404,
+            'wayfinder-preview-ticket'
+        );
+        $this->assertResponse(
+            $this->request('POST', $path.'/'.WayfinderMapId::generate().'/tickets/creation-preview', $ticketInput),
+            404,
+            'wayfinder-preview-ticket'
+        );
+        $this->assertResponse(
+            $this->request('POST', $ticketPath.'/creation-preview', ['boundary' => ' '] + $ticketInput),
+            422,
+            'wayfinder-preview-ticket'
+        );
+        $preview = $this->assertResponse(
+            $this->request('POST', $ticketPath.'/creation-preview', $ticketInput),
+            200,
+            'wayfinder-preview-ticket'
+        );
+        self::assertSame(['eligible' => true], $preview['data']);
+        self::assertSame($before, $counts());
+        $this->assertResponse($this->request('POST', $ticketPath, $ticketInput), 201, 'wayfinder-create-ticket');
+        $map = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data'];
+        self::assertSame('WF-001', $map['tickets'][0]['reference']);
+        $this->connection->executeStatement('UPDATE wayfinder_ticket_counters SET allocated = 9223372036854775807');
+        $preview = $this->assertResponse(
+            $this->request('POST', $ticketPath.'/creation-preview', $ticketInput),
+            200,
+            'wayfinder-preview-ticket'
+        );
+        self::assertSame(['eligible' => false], $preview['data']);
+        $this->connection->executeStatement('UPDATE wayfinder_maps SET active = false WHERE id = ?', [
+            $map['map']['id']
+        ]);
+        $this->assertResponse(
+            $this->request('POST', $ticketPath.'/creation-preview', $ticketInput),
+            404,
+            'wayfinder-preview-ticket'
+        );
+        $this->assertResponse(
+            $this->request('POST', '/'.$project['data']['project_id'].'/archives', ['expected_revision' => 1]),
+            200,
+            'archive'
+        );
+        $this->assertResponse(
+            $this->request('POST', $path.'/creation-preview', $mapInput),
+            404,
+            'wayfinder-preview-map'
+        );
+        $this->revokeOperation('CREATE_WAYFINDER_TICKETS', custom: false);
+        $this->assertResponse(
+            $this->request('POST', $ticketPath.'/creation-preview', $ticketInput),
+            403,
+            'wayfinder-preview-ticket'
+        );
+    }
+
+    /**
+     * Accepts offsets beyond the former hierarchy cap for either list
+     */
+    public function testWayfinderHierarchyAcceptsContinuationsBeyondFormerCap(): void
+    {
+        $project = $this->assertResponse($this->request('POST', '', $this->input('wayfinder-page')), 201, 'register');
+        $path = '/'.$project['data']['project_id'].'/wayfinder/maps';
+        $map = $this->assertResponse($this->request('POST', $path, [
+            'slug' => 'page', 'destination' => 'A list', 'done_condition' => 'Complete traversal'
+        ]), 201, 'wayfinder-create-map')['data'];
+        $page = $this->assertResponse($this->request('GET', $path.'?offset=100050'), 200, 'wayfinder-list');
+        self::assertSame(['maps' => [], 'next_offset' => null], $page['data']);
+        $detail = $this->assertResponse(
+            $this->request('GET', $path.'/'.$map['id'].'?offset=100050'),
+            200,
+            'wayfinder-map'
+        );
+        self::assertSame([], $detail['data']['tickets']);
+        self::assertNull($detail['data']['next_offset']);
+        $this->assertResponse($this->request('GET', $path.'?offset='.PHP_INT_MAX), 200, 'wayfinder-list');
+        $this->assertResponse($this->request('GET', $path.'?offset=9223372036854775808'), 422, 'wayfinder-list');
     }
 
     /**
@@ -2154,7 +2292,8 @@ JSON);
         ?array $body = null,
         ?WorkspaceId $workspace = null,
         bool $authenticated = true,
-        ?Connection $connection = null
+        ?Connection $connection = null,
+        ?string $correlation = null
     ): ResponseInterface {
         $this->freshApplication($connection);
         $path = '/api/v1/workspaces/'.($workspace ?? $this->workspace)->toString();
@@ -2162,6 +2301,9 @@ JSON);
         $request = (new ServerRequestFactory())->createServerRequest($method, 'https://localhost'.$path);
         if ($authenticated) {
             $request = $request->withHeader('Authorization', 'Bearer '.$this->token);
+        }
+        if ($correlation !== null) {
+            $request = $request->withHeader('X-Correlation-ID', $correlation);
         }
         if ($body !== null) {
             $request = $request->withHeader('Content-Type', 'application/json');
@@ -2205,6 +2347,10 @@ JSON);
             'relink' => ['/projects/{project_id}/checkout-relinks', 'post'],
             'wayfinder-create-map' => ['/projects/{project_id}/wayfinder/maps', 'post'],
             'wayfinder-create-ticket' => ['/projects/{project_id}/wayfinder/maps/{map_id}/tickets', 'post'],
+            'wayfinder-preview-map' => ['/projects/{project_id}/wayfinder/maps/creation-preview', 'post'],
+            'wayfinder-preview-ticket' => [
+                '/projects/{project_id}/wayfinder/maps/{map_id}/tickets/creation-preview', 'post'
+            ],
             'wayfinder-list' => ['/projects/{project_id}/wayfinder/maps', 'get'],
             'wayfinder-map' => ['/projects/{project_id}/wayfinder/maps/{map_id}', 'get'],
             'wayfinder-ticket' => ['/projects/{project_id}/wayfinder/tickets/{ticket_id}', 'get'],

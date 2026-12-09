@@ -27,7 +27,8 @@ final readonly class WayfinderHistoryEntry
         public MessageId $causationId,
         public ?MessageId $correlationId,
         public DateTimeImmutable $occurredAt,
-        public PlanningActor $actor
+        public PlanningActor $actor,
+        public ?string $requestCorrelationId = null
     ) {
     }
 }

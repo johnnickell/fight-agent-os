@@ -30,7 +30,8 @@ final readonly class CreateWayfinderMap implements Command
         public PlanningActor $actor,
         public WayfinderMapSlug $slug,
         public WayfinderMapContent $content,
-        public ?MessageId $correlationId = null
+        public ?MessageId $correlationId = null,
+        public ?string $requestCorrelationId = null
     ) {
     }
 
@@ -46,7 +47,8 @@ final readonly class CreateWayfinderMap implements Command
             PlanningActor::fromArray($data),
             new WayfinderMapSlug($data['slug']),
             new WayfinderMapContent($data['destination'], $data['done_condition']),
-            isset($data['correlation_id']) ? MessageId::fromString($data['correlation_id']) : null
+            isset($data['correlation_id']) ? MessageId::fromString($data['correlation_id']) : null,
+            $data['request_correlation_id'] ?? null
         );
     }
 
@@ -56,13 +58,14 @@ final readonly class CreateWayfinderMap implements Command
     public function toArray(): array
     {
         return $this->actor->toArray() + [
-            'workspace_id'   => $this->workspaceId->toString(),
-            'project_id'     => $this->projectId->toString(),
-            'map_id'         => $this->mapId->toString(),
-            'slug'           => $this->slug->value,
-            'destination'    => $this->content->destination,
-            'done_condition' => $this->content->doneCondition,
-            'correlation_id' => $this->correlationId?->toString()
+            'workspace_id'           => $this->workspaceId->toString(),
+            'project_id'             => $this->projectId->toString(),
+            'map_id'                 => $this->mapId->toString(),
+            'slug'                   => $this->slug->value,
+            'destination'            => $this->content->destination,
+            'done_condition'         => $this->content->doneCondition,
+            'correlation_id'         => $this->correlationId?->toString(),
+            'request_correlation_id' => $this->requestCorrelationId
         ];
     }
 }

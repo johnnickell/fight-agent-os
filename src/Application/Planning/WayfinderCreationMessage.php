@@ -27,7 +27,8 @@ final class WayfinderCreationMessage
         PlanningActor $actor,
         MessageId $commandId,
         DateTimeImmutable $occurredAt,
-        ?MessageId $correlationId
+        ?MessageId $correlationId,
+        ?string $requestCorrelationId
     ): EventMessage {
         $metadata = $actor->toArray() + [
             'command_id'   => $commandId->toString(),
@@ -36,6 +37,10 @@ final class WayfinderCreationMessage
         ];
         if ($correlationId !== null) {
             $metadata['correlation_id'] = $correlationId->toString();
+        }
+
+        if ($requestCorrelationId !== null) {
+            $metadata['request_correlation_id'] = $requestCorrelationId;
         }
 
         return new EventMessage(MessageId::generate(), $occurredAt, $event, Meta::create($metadata));

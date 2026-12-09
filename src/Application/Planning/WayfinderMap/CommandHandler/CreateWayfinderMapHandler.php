@@ -66,7 +66,8 @@ final readonly class CreateWayfinderMapHandler implements CommandHandler
                 $command->actor,
                 $commandId,
                 $this->clock->now(),
-                $command->correlationId
+                $command->correlationId,
+                $command->requestCorrelationId
             );
             $this->wayfinderMapRepository->addMap($map, $event);
             $this->wayfinderCreationAudit->record($command->workspaceId, $project->id, $event);

@@ -55,6 +55,8 @@ use App\Adapter\Http\Action\Api\V1\Wayfinder\CreateWayfinderTicketAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderMapAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderTicketAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\ListWayfinderMapsAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\PreviewWayfinderMapCreationAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\PreviewWayfinderTicketCreationAction;
 use App\Adapter\Http\Action\Documentation\ReadPrivateOpenApiAction;
 use App\Adapter\Http\Action\Documentation\ReadSwaggerBootstrapAction;
 use App\Adapter\Http\Middleware\Api\Auth\ActivationAdmission;
@@ -155,6 +157,12 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         ->setName('api.v1.wayfinder.maps.get');
     $api->post($wayfinder.'/maps/{map_id}/tickets', CreateWayfinderTicketAction::class.':handle')
         ->setName('api.v1.wayfinder.tickets.create');
+    $api->post($wayfinder.'/maps/creation-preview', PreviewWayfinderMapCreationAction::class.':handle')
+        ->setName('api.v1.wayfinder.maps.preview');
+    $api->post(
+        $wayfinder.'/maps/{map_id}/tickets/creation-preview',
+        PreviewWayfinderTicketCreationAction::class.':handle'
+    )->setName('api.v1.wayfinder.tickets.preview');
     $api->get($wayfinder.'/tickets/{ticket_id}', GetWayfinderTicketAction::class.':handle')
         ->setName('api.v1.wayfinder.tickets.get');
     $api->get('/workspaces/{workspace_id}/projects/{project_id}', GetProjectAction::class.':handle')

@@ -7,6 +7,8 @@ use App\Adapter\Http\Action\Api\V1\Wayfinder\CreateWayfinderTicketAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderMapAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderTicketAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\ListWayfinderMapsAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\PreviewWayfinderMapCreationAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\PreviewWayfinderTicketCreationAction;
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Http\Api\V1\Wayfinder\WayfinderAdmission;
 use App\Adapter\Http\Responder\Api\V1\Wayfinder\WayfinderResponder;
@@ -17,17 +19,21 @@ use App\Application\Planning\WayfinderCreationAudit;
 use App\Application\Planning\WayfinderMap\CommandHandler\CreateWayfinderMapHandler;
 use App\Application\Planning\WayfinderMap\QueryHandler\GetWayfinderMapHandler;
 use App\Application\Planning\WayfinderMap\QueryHandler\ListWayfinderMapsHandler;
+use App\Application\Planning\WayfinderMap\QueryHandler\PreviewWayfinderMapCreationHandler;
 use App\Application\Planning\WayfinderTicket\CommandHandler\CreateWayfinderTicketHandler;
 use App\Application\Planning\WayfinderTicket\QueryHandler\GetWayfinderTicketHandler;
+use App\Application\Planning\WayfinderTicket\QueryHandler\PreviewWayfinderTicketCreationHandler;
 use App\Application\Planning\WayfinderViews;
 use App\Domain\Planning\WayfinderMap\Command\CreateWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Event\WayfinderMapCreated;
 use App\Domain\Planning\WayfinderMap\Query\GetWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\ListWayfinderMaps;
+use App\Domain\Planning\WayfinderMap\Query\PreviewWayfinderMapCreation;
 use App\Domain\Planning\WayfinderMap\WayfinderMapRepository;
 use App\Domain\Planning\WayfinderTicket\Command\CreateWayfinderTicket;
 use App\Domain\Planning\WayfinderTicket\Event\WayfinderTicketCreated;
 use App\Domain\Planning\WayfinderTicket\Query\GetWayfinderTicket;
+use App\Domain\Planning\WayfinderTicket\Query\PreviewWayfinderTicketCreation;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketRepository;
 use App\Domain\Workspace\Project\ProjectRepository;
 use Doctrine\DBAL\Connection;
@@ -87,9 +93,11 @@ return static function (Container $container): void {
     $container->set(WayfinderViews::class, static fn(Container $container): WayfinderViews =>
         new PostgresWayfinderViews($container->get(Connection::class), $container->get(EventStore::class)));
     $queryHandlers = [
-        GetWayfinderMap::class    => GetWayfinderMapHandler::class,
-        ListWayfinderMaps::class  => ListWayfinderMapsHandler::class,
-        GetWayfinderTicket::class => GetWayfinderTicketHandler::class
+        GetWayfinderMap::class                => GetWayfinderMapHandler::class,
+        ListWayfinderMaps::class              => ListWayfinderMapsHandler::class,
+        GetWayfinderTicket::class             => GetWayfinderTicketHandler::class,
+        PreviewWayfinderMapCreation::class    => PreviewWayfinderMapCreationHandler::class,
+        PreviewWayfinderTicketCreation::class => PreviewWayfinderTicketCreationHandler::class
     ];
     foreach ($queryHandlers as $handler) {
         $container->set($handler, static fn(Container $container) =>
@@ -110,7 +118,13 @@ return static function (Container $container): void {
             $container->get(WayfinderResponder::class)
         ));
     }
-    $readActions = [GetWayfinderMapAction::class, GetWayfinderTicketAction::class, ListWayfinderMapsAction::class];
+    $readActions = [
+        GetWayfinderMapAction::class,
+        GetWayfinderTicketAction::class,
+        ListWayfinderMapsAction::class,
+        PreviewWayfinderMapCreationAction::class,
+        PreviewWayfinderTicketCreationAction::class
+    ];
     foreach ($readActions as $action) {
         $container->set($action, static fn(Container $container) => new $action(
             $container->get(QueryBus::class),

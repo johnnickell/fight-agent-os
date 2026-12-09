@@ -65,7 +65,7 @@ final readonly class ListWayfinderMapsAction
     )]
     #[QueryString]
     #[Validation(rules: [
-        ['field' => 'offset', 'label' => 'Offset', 'rules' => 'digits|min_number[0]|max_number[100000]']
+        ['field' => 'offset', 'label' => 'Offset', 'rules' => 'digits']
     ])]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
@@ -76,7 +76,7 @@ final readonly class ListWayfinderMapsAction
         return $this->responder->maps($this->queryBus->fetch(new ListWayfinderMaps(
             $project->workspaceId,
             $project->id,
-            (int) ($input['offset'] ?? '0')
+            WayfinderInput::offset($input['offset'] ?? '0')
         )));
     }
 }

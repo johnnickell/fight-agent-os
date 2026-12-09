@@ -9,11 +9,15 @@ use App\Adapter\Http\Action\Api\V1\Wayfinder\CreateWayfinderTicketAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderMapAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderTicketAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\ListWayfinderMapsAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\PreviewWayfinderMapCreationAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\PreviewWayfinderTicketCreationAction;
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Http\Api\V1\Wayfinder\WayfinderAdmission;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
+use App\Adapter\Http\Middleware\Api\ApiResponseBoundary;
 use App\Adapter\Http\Responder\Api\V1\Wayfinder\WayfinderResponder;
+use App\Application\Planning\WayfinderCreationPreview;
 use App\Application\Planning\WayfinderHistoryEntry;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapPage;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
@@ -26,9 +30,11 @@ use App\Domain\Planning\PlanningActor;
 use App\Domain\Planning\WayfinderMap\Command\CreateWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\GetWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\ListWayfinderMaps;
+use App\Domain\Planning\WayfinderMap\Query\PreviewWayfinderMapCreation;
 use App\Domain\Planning\WayfinderMap\WayfinderMapId;
 use App\Domain\Planning\WayfinderTicket\Command\CreateWayfinderTicket;
 use App\Domain\Planning\WayfinderTicket\Query\GetWayfinderTicket;
+use App\Domain\Planning\WayfinderTicket\Query\PreviewWayfinderTicketCreation;
 use App\Domain\Planning\WayfinderTicket\WayfinderReference;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketId;
 use App\Domain\Workspace\Project\Project;
@@ -124,6 +130,8 @@ final class WayfinderActionsTest extends TestCase
             self::assertSame($this->project->id, $command->projectId);
             self::assertSame($this->project->workspaceId, $command->workspaceId);
             self::assertEquals($this->actor->getId(), $command->actor->id);
+            self::assertNull($command->correlationId);
+            self::assertSame(str_repeat('a', 32), $command->requestCorrelationId);
             if ($ticket) {
                 self::assertInstanceOf(CreateWayfinderTicket::class, $command);
                 self::assertEquals($this->map, $command->mapId);
@@ -139,7 +147,8 @@ final class WayfinderActionsTest extends TestCase
         $input = $ticket ? ['question' => 'Which path?', 'boundary' => 'This Project'] : [
             'slug' => 'New-Map', 'destination' => 'Decide', 'done_condition' => 'One answer'
         ];
-        $request = $this->request()->withAttribute(JsonBody::class, $input);
+        $request = $this->request()->withAttribute(JsonBody::class, $input)
+            ->withAttribute(ApiResponseBoundary::CORRELATION_ATTRIBUTE, str_repeat('a', 32));
 
         $response = $this->createAction($ticket, $commands)->handle($request);
 
@@ -160,6 +169,56 @@ final class WayfinderActionsTest extends TestCase
         ];
         $this->expectException(RuleViolation::class);
         $this->createAction($ticket, $commands)->handle($this->request()->withAttribute(JsonBody::class, $input));
+    }
+
+    /**
+     * Dispatches a prospective query with canonical input and returns no reserved identity or reference
+     */
+    #[DataProvider('creationKinds')]
+    public function testCreationPreviewReturnsOnlyEligibility(bool $ticket): void
+    {
+        $input = $ticket ? ['question' => 'Which path?', 'boundary' => 'This Project'] : [
+            'slug' => 'New-Map', 'destination' => 'Decide', 'done_condition' => 'One answer'
+        ];
+        $queries = $this->createMock(QueryBus::class);
+        $queries->expects(self::once())->method('fetch')->willReturnCallback(function (
+            PreviewWayfinderMapCreation|PreviewWayfinderTicketCreation $query
+        ) use ($ticket): WayfinderCreationPreview {
+            self::assertSame($this->project->id, $query->projectId);
+            self::assertSame($this->project->workspaceId, $query->workspaceId);
+            if ($ticket) {
+                self::assertInstanceOf(PreviewWayfinderTicketCreation::class, $query);
+                self::assertEquals($this->map, $query->mapId);
+                self::assertSame('Which path?', $query->content->question);
+            } else {
+                self::assertInstanceOf(PreviewWayfinderMapCreation::class, $query);
+                self::assertSame('new-map', $query->slug->value);
+                self::assertSame('Decide', $query->content->destination);
+            }
+
+            return new WayfinderCreationPreview($ticket);
+        });
+        $admission = $this->admission();
+        $action = match ($ticket) {
+            true => new PreviewWayfinderTicketCreationAction($queries, $admission, $this->responder),
+            false => new PreviewWayfinderMapCreationAction($queries, $admission, $this->responder)
+        };
+
+        $response = $action->handle($this->request()->withAttribute(JsonBody::class, $input));
+
+        $this->assertEnvelope(200, ['eligible' => $ticket], $response);
+    }
+
+    /**
+     * Rejects unrepresentable offsets rather than changing the requested page
+     */
+    public function testOutOfRangeOffsetDoesNotDispatch(): void
+    {
+        $queries = $this->createMock(QueryBus::class);
+        $queries->expects(self::never())->method('fetch');
+        $action = new ListWayfinderMapsAction($queries, $this->admission(), $this->responder);
+        $this->expectException(RuleViolation::class);
+        $action->handle($this->request()->withAttribute(QueryString::class, ['offset' => PHP_INT_MAX.'0']));
     }
 
     /**
@@ -225,16 +284,17 @@ final class WayfinderActionsTest extends TestCase
             new PlanningActor($this->actor->getId())
         )];
         $historyData = [[
-            'actor_kind'     => 'user',
-            'actor_id'       => $this->actor->getId()->toString(),
-            'name'           => $name,
-            'version'        => 1,
-            'schema_version' => 1,
-            'event_id'       => $event->toString(),
-            'command_id'     => $command->toString(),
-            'causation_id'   => $cause->toString(),
-            'correlation_id' => null,
-            'occurred_at'    => '2026-12-01T12:00:00.123456+00:00'
+            'actor_kind'             => 'user',
+            'actor_id'               => $this->actor->getId()->toString(),
+            'name'                   => $name,
+            'version'                => 1,
+            'schema_version'         => 1,
+            'event_id'               => $event->toString(),
+            'command_id'             => $command->toString(),
+            'causation_id'           => $cause->toString(),
+            'correlation_id'         => null,
+            'request_correlation_id' => null,
+            'occurred_at'            => '2026-12-01T12:00:00.123456+00:00'
         ]];
         $queries = $this->createMock(QueryBus::class);
         $admission = $this->admission();

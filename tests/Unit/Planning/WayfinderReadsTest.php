@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Planning;
 
+use App\Application\Planning\WayfinderCreationPreview;
 use App\Application\Planning\WayfinderMap\QueryHandler\GetWayfinderMapHandler;
 use App\Application\Planning\WayfinderMap\QueryHandler\ListWayfinderMapsHandler;
+use App\Application\Planning\WayfinderMap\QueryHandler\PreviewWayfinderMapCreationHandler;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapPage;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapView;
 use App\Application\Planning\WayfinderTicket\QueryHandler\GetWayfinderTicketHandler;
+use App\Application\Planning\WayfinderTicket\QueryHandler\PreviewWayfinderTicketCreationHandler;
 use App\Application\Planning\WayfinderTicket\View\WayfinderTicketSummary;
 use App\Application\Planning\WayfinderTicket\View\WayfinderTicketView;
 use App\Application\Planning\WayfinderViews;
 use App\Domain\Planning\WayfinderMap\Query\GetWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\ListWayfinderMaps;
+use App\Domain\Planning\WayfinderMap\Query\PreviewWayfinderMapCreation;
+use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
 use App\Domain\Planning\WayfinderMap\WayfinderMapId;
+use App\Domain\Planning\WayfinderMap\WayfinderMapSlug;
 use App\Domain\Planning\WayfinderTicket\Query\GetWayfinderTicket;
+use App\Domain\Planning\WayfinderTicket\Query\PreviewWayfinderTicketCreation;
 use App\Domain\Planning\WayfinderTicket\WayfinderReference;
+use App\Domain\Planning\WayfinderTicket\WayfinderTicketContent;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketId;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Workspace\WorkspaceId;
@@ -49,12 +57,28 @@ final class WayfinderReadsTest extends TestCase
         $query = match ($operation) {
             'map'   => new GetWayfinderMap($workspace, $project, $map, 12),
             'maps'  => new ListWayfinderMaps($workspace, $project, 12),
+            'previewMapCreation' => new PreviewWayfinderMapCreation(
+                $workspace,
+                $project,
+                new WayfinderMapSlug('Path'),
+                new WayfinderMapContent('Decide', 'One answer')
+            ),
+            'previewTicketCreation' => new PreviewWayfinderTicketCreation(
+                $workspace,
+                $project,
+                $map,
+                new WayfinderTicketContent('Which path?', 'This Project')
+            ),
             default => new GetWayfinderTicket($workspace, $project, $ticket)
         };
         $scope = ['workspace_id' => $workspace->toString(), 'project_id' => $project->toString()];
         $expectedData = $scope + match ($operation) {
             'map'   => ['map_id' => $map->toString(), 'offset' => 12],
             'maps'  => ['offset' => 12],
+            'previewMapCreation' => ['slug' => 'path', 'destination' => 'Decide', 'done_condition' => 'One answer'],
+            'previewTicketCreation' => [
+                'map_id' => $map->toString(), 'question' => 'Which path?', 'boundary' => 'This Project'
+            ],
             default => ['ticket_id' => $ticket->toString()]
         };
         self::assertSame($expectedData, $query->toArray());
@@ -72,6 +96,7 @@ final class WayfinderReadsTest extends TestCase
                 []
             ),
             'maps' => new WayfinderMapPage([], null),
+            'previewMapCreation', 'previewTicketCreation' => new WayfinderCreationPreview(false),
             default => new WayfinderTicketView(
                 new WayfinderTicketSummary($ticket, new WayfinderReference(1), 1),
                 $map,
@@ -104,9 +129,11 @@ final class WayfinderReadsTest extends TestCase
     public static function reads(): iterable
     {
         $handlers = [
-            'map'    => GetWayfinderMapHandler::class,
-            'maps'   => ListWayfinderMapsHandler::class,
-            'ticket' => GetWayfinderTicketHandler::class
+            'map'                   => GetWayfinderMapHandler::class,
+            'maps'                  => ListWayfinderMapsHandler::class,
+            'ticket'                => GetWayfinderTicketHandler::class,
+            'previewMapCreation'    => PreviewWayfinderMapCreationHandler::class,
+            'previewTicketCreation' => PreviewWayfinderTicketCreationHandler::class
         ];
         foreach ($handlers as $operation => $handlerType) {
             foreach (['found', 'absent', 'unrelated'] as $outcome) {

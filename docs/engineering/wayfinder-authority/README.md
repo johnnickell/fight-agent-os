@@ -1,7 +1,7 @@
 # Wayfinder creation and reads
 
-Wayfinder maps and tickets have separate PostgreSQL event streams. The new API creates records and reads their
-current state and history. It does not replace existing Markdown records or switch a Project's planning authority.
+Wayfinder maps and tickets have separate PostgreSQL event streams. The API previews creation, creates records and
+reads their current state and history. It does not replace existing Markdown records or switch a Project's planning authority.
 
 ## Ticket creation flow
 
@@ -29,14 +29,26 @@ The current HTTP scope is the initial Workspace administrator scope; this is not
 
 | Method and path | Permission | Result |
 | --- | --- | --- |
+| `POST /maps/creation-preview` | `CREATE_WAYFINDER_MAPS` | Current eligibility for the proposed map and slug |
 | `POST /maps` | `CREATE_WAYFINDER_MAPS` | Committed map ID from `slug`, `destination` and `done_condition` |
+| `POST /maps/{map_id}/tickets/creation-preview` | `CREATE_WAYFINDER_TICKETS` | Current eligibility for a ticket under the active same-Project map |
 | `POST /maps/{map_id}/tickets` | `CREATE_WAYFINDER_TICKETS` | Committed ticket ID from `question` and `boundary` under the active map |
 | `GET /maps` | `READ_WAYFINDER` | Page of root map IDs, slugs and versions |
 | `GET /maps/{map_id}` | `READ_WAYFINDER` | Current map, one page of tickets and safe semantic history |
 | `GET /tickets/{ticket_id}` | `READ_WAYFINDER` | Current ticket with its parent, WF reference and safe semantic history |
 
+Previews accept the same inputs and creation permission as the matching write. They validate the proposed
+content and return only `data.eligible`: a claimed slug or exhausted reference counter yields `false`; an
+unavailable Project or parent yields `404`. A preview does not write planning data or reserve an ID, slug or
+WF reference. Eligibility can change, so the create still checks current constraints in its transaction.
+
+For both hierarchy lists, send the returned `next_offset` as `offset` on the next request. A `null` continuation
+marks the end of the current list. The API accepts nonnegative 64-bit offsets, not a fixed hierarchy size cap.
+
 Narratives accept Markdown text with a 16,000-byte limit per field. History exposes semantic event/version and
-attribution, not raw metadata, stored payloads or digests. The [read adapter](../../../src/Adapter/Persistence/Planning/PostgresWayfinderViews.php)
+attribution, not raw metadata, stored payloads or digests. For HTTP writes, `request_correlation_id` matches
+that response's validated or generated `X-Correlation-ID`. It is for tracing only and does not set the actor or
+trusted `correlation_id`. History has `null` request correlation when none was recorded. The [read adapter](../../../src/Adapter/Persistence/Planning/PostgresWayfinderViews.php)
 uses the current projections for details/hierarchy and projects history from the mapped stream. The persistence
 adapter can rebuild one Project's map/ticket rows under the same Project lock from the authoritative streams and
 verified payloads. It never rewrites audit or event history or lowers a committed counter. There is no public

@@ -90,7 +90,8 @@ final class WayfinderUseCasesTest extends TestCase
             WayfinderTicketId::generate(),
             new PlanningActor(AgentId::generate()),
             new WayfinderTicketContent('Which approach?', 'This Project'),
-            MessageId::generate()
+            MessageId::generate(),
+            str_repeat('b', 32)
         );
     }
 
@@ -152,6 +153,7 @@ final class WayfinderUseCasesTest extends TestCase
             self::assertSame($id->toString(), $meta['command_id']);
             self::assertSame($id->toString(), $meta['causation_id']);
             self::assertSame($command->correlationId?->toString(), $meta['correlation_id'] ?? null);
+            self::assertSame($command->requestCorrelationId, $meta['request_correlation_id'] ?? null);
         });
         $handler = $ticket ? new CreateWayfinderTicketHandler(
             $projectRepository,

@@ -9,8 +9,13 @@ use App\Application\Planning\WayfinderHistoryEntry;
 use App\Domain\Planning\PlanningActor;
 use App\Domain\Planning\WayfinderMap\Query\GetWayfinderMap;
 use App\Domain\Planning\WayfinderMap\Query\ListWayfinderMaps;
+use App\Domain\Planning\WayfinderMap\Query\PreviewWayfinderMapCreation;
+use App\Domain\Planning\WayfinderMap\WayfinderMapContent;
 use App\Domain\Planning\WayfinderMap\WayfinderMapId;
+use App\Domain\Planning\WayfinderMap\WayfinderMapSlug;
 use App\Domain\Planning\WayfinderTicket\Query\GetWayfinderTicket;
+use App\Domain\Planning\WayfinderTicket\Query\PreviewWayfinderTicketCreation;
+use App\Domain\Planning\WayfinderTicket\WayfinderTicketContent;
 use App\Domain\Planning\WayfinderTicket\WayfinderTicketId;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Workspace\WorkspaceId;
@@ -37,7 +42,12 @@ final class PostgresWayfinderViewsTest extends TestCase
      */
     public function testMapsImmediateHierarchyWithoutIncludingTheLookaheadTicket(): void
     {
-        $query = new GetWayfinderMap(WorkspaceId::generate(), ProjectId::generate(), WayfinderMapId::generate(), 50);
+        $query = new GetWayfinderMap(
+            WorkspaceId::generate(),
+            ProjectId::generate(),
+            WayfinderMapId::generate(),
+            100000
+        );
         $scope = [$query->workspaceId->toString(), $query->projectId->toString(), $query->mapId->toString()];
         $rows = [];
         for ($number = 51; $number <= 101; $number++) {
@@ -56,7 +66,7 @@ final class PostgresWayfinderViewsTest extends TestCase
             'stream_version' => '1'
         ]);
         $database->expects(self::once())->method('fetchAllAssociative')
-            ->with(self::anything(), [$scope[1], $scope[2], 50])->willReturn($rows);
+            ->with(self::anything(), [$scope[1], $scope[2], 100000])->willReturn($rows);
         $events = $this->createStub(EventStore::class);
         $events->method('readStream')->willReturn([]);
 
@@ -67,7 +77,7 @@ final class PostgresWayfinderViewsTest extends TestCase
         self::assertSame(['path', 'A decision', 'One answer', 1], [
             $result->map->slug, $result->destination, $result->doneCondition, $result->map->version
         ]);
-        self::assertSame(100, $result->nextOffset);
+        self::assertSame(100050, $result->nextOffset);
         self::assertCount(50, $result->tickets);
         self::assertSame('WF-051', $result->tickets[0]->reference->toString());
         self::assertSame($rows[49]['id'], $result->tickets[49]->id->toString());
@@ -94,6 +104,65 @@ final class PostgresWayfinderViewsTest extends TestCase
         self::assertNull($page->nextOffset);
         self::assertCount(1, $page->maps);
         self::assertEquals($mapId, $page->maps[0]->id);
+    }
+
+    /**
+     * Offers a continuation for a full root page at the former HTTP offset cap
+     */
+    public function testListsMapContinuationBeyondFormerOffsetCap(): void
+    {
+        $query = new ListWayfinderMaps(WorkspaceId::generate(), ProjectId::generate(), 100000);
+        $rows = [];
+        for ($index = 0; $index < 51; ++$index) {
+            $rows[] = ['id' => WayfinderMapId::generate()->toString(), 'slug' => 'path-'.$index, 'stream_version' => 1];
+        }
+        $database = $this->createStub(Connection::class);
+        $database->method('fetchOne')->willReturn($query->projectId->toString());
+        $database->method('fetchAllAssociative')->willReturn($rows);
+
+        $page = new PostgresWayfinderViews($database, $this->createStub(EventStore::class))->maps($query);
+
+        self::assertNotNull($page);
+        self::assertCount(50, $page->maps);
+        self::assertSame(100050, $page->nextOffset);
+    }
+
+    /**
+     * Distinguishes unavailable scope from present but ineligible input, without event reads or writes
+     */
+    public function testPreviewsMapAndTicketEligibility(): void
+    {
+        $workspace = WorkspaceId::generate();
+        $project = ProjectId::generate();
+        $map = WayfinderMapId::generate();
+        $mapQuery = new PreviewWayfinderMapCreation(
+            $workspace,
+            $project,
+            new WayfinderMapSlug('Path'),
+            new WayfinderMapContent('Decide', 'One answer')
+        );
+        $ticketQuery = new PreviewWayfinderTicketCreation(
+            $workspace,
+            $project,
+            $map,
+            new WayfinderTicketContent('Which path?', 'This Project')
+        );
+        $database = $this->createMock(Connection::class);
+        $scope = [$workspace->toString(), $project->toString()];
+        $database->expects(self::exactly(2))->method('fetchOne')->willReturnCallback(
+            static fn(string $sql, array $params): int => match ($params) {
+                ['path', ...$scope] => 0,
+                [...$scope, $map->toString()] => 1,
+                default => throw new \LogicException('Unexpected scope')
+            }
+        );
+        $database->expects(self::never())->method('executeStatement');
+        $events = $this->createMock(EventStore::class);
+        $events->expects(self::never())->method('readStream');
+        $views = new PostgresWayfinderViews($database, $events);
+
+        self::assertFalse($views->previewMapCreation($mapQuery)?->eligible);
+        self::assertTrue($views->previewTicketCreation($ticketQuery)?->eligible);
     }
 
     /**
@@ -127,6 +196,7 @@ final class PostgresWayfinderViewsTest extends TestCase
         ];
         if ($correlation !== null) {
             $meta['correlation_id'] = $correlation->toString();
+            $meta['request_correlation_id'] = str_repeat('b', 32);
         }
         $fact = $this->createStub(Event::class);
         $message = new EventMessage(MessageId::generate(), $occurred, $fact, Meta::create($meta));
@@ -152,7 +222,8 @@ final class PostgresWayfinderViewsTest extends TestCase
             $cause,
             $correlation,
             $occurred,
-            $actor
+            $actor,
+            $hasCorrelation ? str_repeat('b', 32) : null
         )], $view->history);
     }
 

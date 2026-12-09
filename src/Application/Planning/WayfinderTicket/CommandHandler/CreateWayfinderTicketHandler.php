@@ -77,7 +77,8 @@ final readonly class CreateWayfinderTicketHandler implements CommandHandler
                 $command->actor,
                 $commandId,
                 $this->clock->now(),
-                $command->correlationId
+                $command->correlationId,
+                $command->requestCorrelationId
             );
             $this->wayfinderTicketRepository->addTicket($ticket, $event);
             $this->wayfinderCreationAudit->record($command->workspaceId, $project->id, $event);

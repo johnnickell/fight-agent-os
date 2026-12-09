@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Wayfinder;
 
+use App\Application\Planning\WayfinderCreationPreview;
 use App\Application\Planning\WayfinderHistoryEntry;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapPage;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
@@ -32,7 +33,7 @@ use Psr\Http\Message\ResponseInterface;
 ], type: 'object', additionalProperties: false)]
 #[OA\Schema(schema: 'WayfinderHistoryEntry', required: [
     'name', 'version', 'schema_version', 'event_id', 'command_id', 'causation_id', 'correlation_id',
-    'occurred_at', 'actor_kind', 'actor_id'
+    'request_correlation_id', 'occurred_at', 'actor_kind', 'actor_id'
 ], properties: [
     new OA\Property(property: 'name', type: 'string'),
     new OA\Property(property: 'version', type: 'integer', minimum: 1),
@@ -41,6 +42,7 @@ use Psr\Http\Message\ResponseInterface;
     new OA\Property(property: 'command_id', type: 'string', format: 'uuid'),
     new OA\Property(property: 'causation_id', type: 'string', format: 'uuid'),
     new OA\Property(property: 'correlation_id', type: 'string', format: 'uuid', nullable: true),
+    new OA\Property(property: 'request_correlation_id', type: 'string', pattern: '^[a-f0-9]{32}$', nullable: true),
     new OA\Property(property: 'occurred_at', type: 'string', format: 'date-time'),
     new OA\Property(property: 'actor_kind', type: 'string', enum: ['user', 'agent', 'system']),
     new OA\Property(property: 'actor_id', type: 'string', format: 'uuid')
@@ -102,6 +104,21 @@ use Psr\Http\Message\ResponseInterface;
     content: new OA\JsonContent(ref: '#/components/schemas/Error')
 )]
 #[OA\Response(
+    response: 'WayfinderCreationPreview',
+    description: 'Current eligibility only; no identity, slug or reference is reserved',
+    content: new OA\JsonContent(
+        required: ['status', 'data'],
+        properties: [
+            new OA\Property(property: 'status', type: 'string', enum: ['success']),
+            new OA\Property(property: 'data', required: ['eligible'], properties: [
+                new OA\Property(property: 'eligible', type: 'boolean')
+            ], type: 'object', additionalProperties: false)
+        ],
+        type: 'object',
+        additionalProperties: false
+    )
+)]
+#[OA\Response(
     response: 'WayfinderCreated',
     description: 'Committed identity known before dispatch',
     content: new OA\JsonContent(
@@ -131,6 +148,14 @@ final readonly class WayfinderResponder
     public function created(WayfinderMapId|WayfinderTicketId $id): ResponseInterface
     {
         return $this->respond(['id' => $id->toString()], 201);
+    }
+
+    /**
+     * Returns only the current eligibility, not allocation or availability guarantees
+     */
+    public function preview(WayfinderCreationPreview $view): ResponseInterface
+    {
+        return $this->respond(['eligible' => $view->eligible]);
     }
 
     /**
@@ -181,14 +206,15 @@ final readonly class WayfinderResponder
     private function history(WayfinderHistoryEntry $event): array
     {
         return $event->actor->toArray() + [
-            'name'           => $event->name,
-            'version'        => $event->version,
-            'schema_version' => $event->schemaVersion,
-            'event_id'       => $event->eventId->toString(),
-            'command_id'     => $event->commandId->toString(),
-            'causation_id'   => $event->causationId->toString(),
-            'correlation_id' => $event->correlationId?->toString(),
-            'occurred_at'    => $event->occurredAt->format('Y-m-d\TH:i:s.uP')
+            'name'                   => $event->name,
+            'version'                => $event->version,
+            'schema_version'         => $event->schemaVersion,
+            'event_id'               => $event->eventId->toString(),
+            'command_id'             => $event->commandId->toString(),
+            'causation_id'           => $event->causationId->toString(),
+            'correlation_id'         => $event->correlationId?->toString(),
+            'request_correlation_id' => $event->requestCorrelationId,
+            'occurred_at'            => $event->occurredAt->format('Y-m-d\TH:i:s.uP')
         ];
     }
 
