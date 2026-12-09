@@ -94,6 +94,7 @@ export class SessionCoordinator {
   readonly #sender: string;
   readonly #listeners = new Set<() => void>();
   readonly #peers = new Map<string, number>();
+  readonly #untrackedRefreshes = new Map<string, number>();
   #untrackedUnconfirmed: { sender: string; sequence: number } | undefined;
   readonly #requests = new Set<string>();
   #state: SessionState = Object.freeze({ status: 'unknown' });
@@ -437,6 +438,17 @@ export class SessionCoordinator {
     if (!this.#peers.has(message.sender) && this.#peers.size >= 64) {
       // Bound replay bookkeeping, not fail-closed safety signals from later tabs.
       // Untracked senders can remove authority, but cannot supply credentials or progress.
+      // Match the legacy companion without admitting the sender to credential replay tracking.
+      const refresh = this.#untrackedRefreshes.get(message.sender);
+      if (refresh !== undefined && message.sequence >= refresh) {
+        this.#untrackedRefreshes.delete(message.sender);
+        if (message.kind === 'invalidate' && message.sequence === refresh) return;
+      }
+      if (message.kind === 'refresh-started') {
+        // If too many pairs are pending, let the unclassified legacy notice fence access.
+        if (this.#untrackedRefreshes.size >= 64) return;
+        this.#untrackedRefreshes.set(message.sender, message.sequence);
+      }
       const unconfirmed = this.#untrackedUnconfirmed;
       if (
         message.kind === 'terminal' &&
@@ -447,6 +459,7 @@ export class SessionCoordinator {
       if (message.kind === 'refresh-unconfirmed') this.#untrackedUnconfirmed = message;
       if (
         message.kind !== 'invalidate' &&
+        message.kind !== 'refresh-started' &&
         message.kind !== 'login-started' &&
         message.kind !== 'authority-changed' &&
         message.kind !== 'logout' &&

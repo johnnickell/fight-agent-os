@@ -623,7 +623,7 @@ describe('public account realtime grant', () => {
 
   const unavailable = () => jsonResponse({ status: 'error', message: 'Unavailable' }, 503, false);
 
-  it('keeps an authenticated recipient’s grant while an ordinary peer refresh is pending or fails', async () => {
+  it.each([0, 64])('keeps the grant after %i prior senders and a peer refresh', async (count) => {
     // Withhold the initial token challenge so the peer actually sends a refresh notice.
     usePeerChannels({ omitRequests: true });
     const requests = mockGrantRequests();
@@ -635,6 +635,11 @@ describe('public account realtime grant', () => {
     try {
       expect(await recipient.signIn()).toMatchObject({ ok: true });
       expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'authenticated' });
+      for (let index = 0; index < count; index++) {
+        const sibling = liveSession(requests);
+        sibling.coordinator.authorityChanged();
+        sibling.dispose();
+      }
       requests.refresh.mockReturnValueOnce(peerResponse.promise).mockImplementationOnce(() => {
         recipientStarted.resolve();
         return recipientResponse.promise;
