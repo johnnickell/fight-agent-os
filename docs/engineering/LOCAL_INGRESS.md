@@ -404,8 +404,10 @@ selected gateway's offer and private backend. `bin/ingress status` probes each r
 and lists verified tool origins separately from application and inbox origins. Open the exact URL using
 normal DNS and browser trust; a successful root probe alone does not qualify the browser UI. For a stopped
 or withdrawn name, confirm no route and check that the app, peer tools and inboxes still respond. To retire
-an enrolled checkout, remove the binding and its tool choices while the checkout is registered, then follow
-[scoped retirement](#scoped-task-preparation-and-retirement). Do not remove the shared zone leaf.
+an enrolled worktree, follow the [scoped retirement procedure](#scoped-task-preparation-and-retirement).
+It stops and verifies the selected runtime before removing its binding and tool choices. Keep the shared zone leaf.
+
+See the [named-tool routing diagram and source trace](local-domains/README.md#named-browser-tool-routing).
 
 <a id="primary-mailpit-inbox"></a>
 

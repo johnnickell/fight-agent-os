@@ -20,3 +20,27 @@ the exact source; the links below navigate the maintained files.
 This view omits optional supplier discovery, ordinary startup without enrollment, legacy routing, Mailpit,
 retirement, DNS, leaf preparation, trust and front-door passthrough. It traces source, not a deployment or a
 trusted-browser result.
+
+## Named browser tool routing
+
+![Named browser tool authorization and HTTPS request flow](named-tool-routing.png)
+
+[Editable Python](named-tool-routing.py) · [Owning gateway contract](../LOCAL_INGRESS.md#named-browser-tools)
+
+Existing implementation at `01a977ca9c70b7170631b28751e8e3b25af713e7`. Steps 1–2 admit the exact name;
+steps 3–5 serve a request only if that name has a route. Dotted arrows show operations and data flow.
+Host is the HTTP authority; Server Name Indication (SNI) is the hostname sent in the TLS handshake.
+Use `git show 01a977ca9c70b7170631b28751e8e3b25af713e7:<path>` for the exact revision; the links
+below navigate the maintained files.
+
+| Arrow | Source or contract | What the step does |
+| --- | --- | --- |
+| 1 | [`DomainCommand::plan`, `apply`, `withTools`](../../../scripts/Runtime/DomainCommand.php); [`DomainTool::declaration`, `host`, `inventory`](../../../scripts/Runtime/DomainTool.php); [`DomainBinding::persist`](../../../scripts/Runtime/DomainBinding.php) | Enablement requires a declaration in the selected checkout's `etc/local-tooling.json` and the exact approved plan. Apply rechecks Git identity, registry and declaration; it refuses collisions or a binding change under a running gateway. The saved choice is a label mapped to that checkout's Compose project, not an upstream address. |
+| 2a–2b | [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl#L1-L103), registry and tool route blocks | The supplier requires a unique matching, running gateway on `fight-local-ingress`, a saved choice for its binding and Compose project, and the same label in `FIGHT_LOCAL_TOOLS`. It derives the exact tool hostname from the bound app name. Absent or conflicting inputs do not create a tool route. |
+| 3 | [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl#L105-L139), `https`; [`nginx.conf`](../../../etc/docker/ingress/nginx.conf#L16-L19), default server | Nginx checks the raw Host and TLS SNI against the exact tool name and requires an origin-form request target. A missing route has no fallback; the TLS default rejects unknown names. |
+| 4 | [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl#L117-L125), upstream TLS settings | The supplier connects to the matched gateway at its ingress IP on port 8443, sends the exact tool name as Host and SNI, and verifies the gateway certificate against the configured public CA and name. |
+| 5 | [Named browser tool gateway contract](../LOCAL_INGRESS.md#named-browser-tools), step 3 | The cooperating project owns the exact-name server and fixed UI backend on its private network, with no host port for the tool. This hop is the gateway contract, not a generic proxy or built-in tool in Agent OS. |
+
+This view traces the supplier source and the required cooperating-gateway contract. It omits DNS, trust
+enrollment, front-door configuration, app and Mailpit routing, and the retirement procedure. It is not evidence
+that the installed supplier or an ordinary workstation browser can reach the route.
