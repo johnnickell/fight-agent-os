@@ -34,7 +34,8 @@ final class InstallationCatalogFixture implements ManagedPolicyCatalog
         $members = ['VIEW_DASHBOARD', 'READ_OWN_SESSIONS', 'DELETE_OWN_SESSIONS'];
         $safe = [
             ...$members, 'READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS',
-            'ARCHIVE_PROJECTS', 'RESTORE_PROJECTS', 'CHANGE_PROJECT_SOURCE'
+            'ARCHIVE_PROJECTS', 'RESTORE_PROJECTS', 'CHANGE_PROJECT_SOURCE',
+            'READ_WAYFINDER', 'CREATE_WAYFINDER_MAPS', 'CREATE_WAYFINDER_TICKETS'
         ];
         $permissions = array_map(static fn (string $name): array => [
             'id'   => PermissionId::generate()->toString(),
@@ -49,7 +50,8 @@ final class InstallationCatalogFixture implements ManagedPolicyCatalog
             'RESTORE_LOG_ARCHIVES', 'DOWNLOAD_LOG_ARCHIVES', 'READ_INSTALLATION_INFORMATION',
             'PREVIEW_PROJECT_CHECKOUTS', 'READ_PROJECT_CHECKOUTS', 'LINK_PROJECT_CHECKOUTS',
             'DESIGNATE_PROJECT_WORKTREES', 'ARCHIVE_PROJECTS', 'RESTORE_PROJECTS', 'CHANGE_PROJECT_SOURCE',
-            'EXPLAIN_CHECKOUT_MATCH', 'RELINK_PROJECT_CHECKOUTS'
+            'EXPLAIN_CHECKOUT_MATCH', 'RELINK_PROJECT_CHECKOUTS',
+            'READ_WAYFINDER', 'CREATE_WAYFINDER_MAPS', 'CREATE_WAYFINDER_TICKETS'
         ]);
 
         return $catalogs = [$permissions, [

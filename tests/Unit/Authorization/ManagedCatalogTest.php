@@ -37,7 +37,7 @@ final class ManagedCatalogTest extends TestCase
             $policy->getRoles()[1]->getPermissionIds()
         ));
         self::assertSame([], $policy->getRoles()[2]->getPermissionIds());
-        self::assertCount(35, $policy->getReferencedPermissionIds());
+        self::assertCount(38, $policy->getReferencedPermissionIds());
     }
 
     /**

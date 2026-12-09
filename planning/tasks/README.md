@@ -87,7 +87,7 @@
 | [TASK-00082](00082-TASK.md) | Resolve deterministic Project context snapshots | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
 | [TASK-00083](00083-TASK.md) | Record narrowing context choices | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
 | [TASK-00084](00084-TASK.md) | Enforce snapshot drift and unavailable-authority boundaries | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
-| [TASK-00085](00085-TASK.md) | Establish event-sourced Wayfinder planning authority | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
+| [TASK-00085](00085-TASK.md) | Establish event-sourced Wayfinder planning authority | done | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00087](00087-TASK.md) | Version research notes and prototype evidence | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
@@ -694,4 +694,5 @@
 | [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | ready-for-agent | — |
 | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | in-progress | [TICKET-00144](../tickets/00144-TICKET.md) |
+| [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | ready-for-agent | — |
 <!-- /planning:records -->
