@@ -103,7 +103,7 @@ export class WorkflowAccess {
     const subjectText = args.slice(0, checkoutOption?.index);
     const releaseArgs = subjectText.trim().split(/\s+/).slice(releaseAssessment ? 1 : 0);
     const reactFoundation = (skill === 'release' || releaseAssessment) && releaseArgs[0] === reactFoundationTarget;
-    const selectionText = skill === 'build' || reactFoundation ? subjectText : args;
+    const selectionText = skill === 'build' ? subjectText : args;
     const taskId = sync ? syncInput[1] : skill === 'writing-for-agents' ?
       subjectText.match(/\bTASK-\d{5}\b/)?.[0] ?? null :
       skill === 'land' ? subjectText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ?? null :
@@ -122,7 +122,8 @@ export class WorkflowAccess {
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
     this.requested = { taskId, checkout: checkout ? resolve(checkout) :
       resolvesCheckout(skill) && taskId !== null ? null : this.defaultCheckout,
-      mode: sync ? 'default' : /\b(query|trace)\b/.test(selectionText) ? 'query' :
+      mode: reactFoundation ? (skill === 'release' && releaseArgs[2] === 'status' ? 'status' : 'default') :
+        sync ? 'default' : /\b(query|trace)\b/.test(selectionText) ? 'query' :
         /\b(status|preview|dry-run)\b/.test(selectionText) ? 'status' : 'default' };
     try { this.select(skill, persist); } finally { this.requested = undefined; }
     return true;
