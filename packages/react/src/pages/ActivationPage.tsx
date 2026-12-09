@@ -32,7 +32,7 @@ function LinkRecovery() {
   );
 }
 
-function UnconfirmedActivation({ signInHref }: { signInHref: string | null }) {
+function UnconfirmedActivation({ signInHref }: { signInHref: string }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -41,14 +41,8 @@ function UnconfirmedActivation({ signInHref }: { signInHref: string | null }) {
         Activation outcome unconfirmed
       </h2>
       <p>Activation may already have completed.</p>
-      {signInHref ? (
-        <>
-          <p>Try signing in to check your access. If that fails, contact your administrator.</p>
-          <a href={signInHref}>Go to sign-in</a>
-        </>
-      ) : (
-        <p>Contact your administrator to check your access.</p>
-      )}
+      <p>Try signing in to check your access. If that fails, contact your administrator.</p>
+      <a href={signInHref}>Go to sign-in</a>
     </>
   );
 }
@@ -63,7 +57,9 @@ export function ActivationPage({
   const [schema, setSchema] = useState<PublicSchema | null>(null);
   const [state, setState] = useState<'loading' | 'unavailable' | 'ready'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [outcome, setOutcome] = useState<'complete' | 'unconfirmed' | null>(null);
+  const [outcome, setOutcome] = useState<
+    { kind: 'complete' } | { kind: 'unconfirmed'; signInHref: string } | null
+  >(null);
   const { name } = useBrand();
   const signIn = useAccountLinks()('signIn');
   const signInHref =
@@ -91,9 +87,9 @@ export function ActivationPage({
       <h1 id="activation-heading">Make it yours.</h1>
       <p className="activation-introduction">One invitation. Your own secure account.</p>
       <div className="activation-panel">
-        {outcome === 'unconfirmed' ? (
-          <UnconfirmedActivation signInHref={signInHref} />
-        ) : outcome === 'complete' ? (
+        {outcome?.kind === 'unconfirmed' ? (
+          <UnconfirmedActivation signInHref={outcome.signInHref} />
+        ) : outcome?.kind === 'complete' ? (
           <>
             <ContentState
               kind="success"
@@ -130,8 +126,8 @@ export function ActivationPage({
           <ActivationForm
             schema={schema}
             service={service}
-            onSuccess={() => setOutcome('complete')}
-            onUnconfirmed={() => setOutcome('unconfirmed')}
+            onSuccess={() => setOutcome({ kind: 'complete' })}
+            onUnconfirmed={() => setOutcome({ kind: 'unconfirmed', signInHref })}
           />
         )}
       </div>

@@ -132,15 +132,10 @@ describe('production invitation form', () => {
       expect(password).not.toBeInTheDocument();
       expect(confirmation).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Activate account' })).not.toBeInTheDocument();
-      if (navigation === 'withdrawn sign-in') {
-        expect(screen.queryByText(/go to sign-in/i)).not.toBeInTheDocument();
-        expect(screen.getByText('Contact your administrator to check your access.')).toBeVisible();
-      } else {
-        expect(screen.getByRole('link', { name: 'Go to sign-in' })).toHaveAttribute(
-          'href',
-          '/welcome/sign-in'
-        );
-      }
+      expect(screen.getByRole('link', { name: 'Go to sign-in' })).toHaveAttribute(
+        'href',
+        '/welcome/sign-in'
+      );
       expect(deps.credential.current()).toBeNull();
       expect(deps.tokens.getAccessToken()).toBeNull();
       deps.service.dispose();

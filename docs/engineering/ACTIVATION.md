@@ -47,8 +47,9 @@ request enters the browser transport but its response is lost, malformed or othe
 React journey clears the grant and CSRF proof and removes the password form. It says activation may already
 have completed and points to the host's sign-in path without claiming a session or sending another activation.
 The package requires a public sign-in destination before offering a password form. Agent OS supplies `/login`;
-other hosts supply their own public destination through `AccountLinksProvider`. If the host withdraws that
-mapping after dispatch, the uncertainty view directs the user to their administrator without guessing a route.
+other hosts supply their own public destination through `AccountLinksProvider`. The uncertainty view links to
+the public path validated for that submission even if the mapping disappears while it is pending. Hosts must
+keep that path usable without a session until the mounted journey ends.
 Definitive validation, throttle and pre-dispatch preparation failures remain distinct and can still be corrected
 or retried explicitly as appropriate.
 
