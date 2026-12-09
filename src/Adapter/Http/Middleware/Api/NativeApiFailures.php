@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Middleware\Api;
 
 use App\Adapter\Http\Api\Failure\ProjectInputFailure;
+use App\Domain\Planning\Exception\WayfinderCreationConflict;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectInputRejected;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\LoginRejectedException;
@@ -61,6 +62,7 @@ final readonly class NativeApiFailures implements MiddlewareInterface
                 $failure instanceof LoginRejectedException => new AuthenticationRequired(previous: $failure),
                 $failure instanceof ProjectInputRejected => new ProjectInputFailure(previous: $failure),
                 $failure instanceof ProjectConflict,
+                $failure instanceof WayfinderCreationConflict,
                 $failure instanceof OptimisticConcurrencyException => new StateConflict(previous: $failure),
                 $failure instanceof ValidationException => new InvalidInput(previous: $failure),
                 default => $failure,

@@ -27,11 +27,13 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | — (standalone chore) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 17 | [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 18 | [TASK-00602](00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 19 | [TASK-00603](00603-TASK.md) | Adopt the shared React frontend in the CodeIgniter skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
-| 82 | [TASK-00085](00085-TASK.md) | Establish event-sourced Wayfinder planning authority | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
+| 83 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
+| 85 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00273](00273-TASK.md) | Qualify supported atomic notice coordination | [TICKET-00066 — Durably notify the old mailbox of email-change request and completion](../tickets/00066-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00278](00278-TASK.md) | Enforce current email-change authority | [TICKET-00067 — Request inspect and cancel a pending human email change](../tickets/00067-TICKET.md) | ready-for-agent | — | — |
@@ -45,6 +47,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -58,9 +62,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 79 | [TASK-00082](00082-TASK.md) | Resolve deterministic Project context snapshots | [TICKET-00025 — Resolve versioned Project context](../tickets/00025-TICKET.md) | ready-for-agent | [TASK-00081](00081-TASK.md) | — |
 | 80 | [TASK-00083](00083-TASK.md) | Record narrowing context choices | [TICKET-00025 — Resolve versioned Project context](../tickets/00025-TICKET.md) | ready-for-agent | [TASK-00082](00082-TASK.md) | — |
 | 81 | [TASK-00084](00084-TASK.md) | Enforce snapshot drift and unavailable-authority boundaries | [TICKET-00025 — Resolve versioned Project context](../tickets/00025-TICKET.md) | ready-for-agent | [TASK-00083](00083-TASK.md) | — |
-| 83 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00085](00085-TASK.md) | — |
-| 84 | [TASK-00087](00087-TASK.md) | Version research notes and prototype evidence | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00085](00085-TASK.md), [TASK-00374](00374-TASK.md) | — |
-| 85 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00085](00085-TASK.md) | — |
+| 84 | [TASK-00087](00087-TASK.md) | Version research notes and prototype evidence | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00374](00374-TASK.md) | — |
 | 86 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 87 | [TASK-00090](00090-TASK.md) | Enforce Planning hierarchy and dependency revisions | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00086](00086-TASK.md), [TASK-00089](00089-TASK.md) | — |
 | 88 | [TASK-00091](00091-TASK.md) | Record stable Planning criteria and evidence | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00087](00087-TASK.md), [TASK-00089](00089-TASK.md) | — |
@@ -612,6 +614,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 75 | [TASK-00078](00078-TASK.md) | Register and inspect stable repositories | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | done | — | [PR #130](https://github.com/johnnickell/fight-agent-os/pull/130) |
 | 76 | [TASK-00079](00079-TASK.md) | Confirm and designate checkout and worktree links | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | done | — | [PR #396](https://github.com/johnnickell/fight-agent-os/pull/396) |
 | 77 | [TASK-00080](00080-TASK.md) | Complete Project reconciliation and lifecycle operations | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | done | — | [PR #426](https://github.com/johnnickell/fight-agent-os/pull/426) |
+| 82 | [TASK-00085](00085-TASK.md) | Establish event-sourced Wayfinder planning authority | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | done | — | [PR #429](https://github.com/johnnickell/fight-agent-os/pull/429) |
 | 112 | [TASK-00118](00118-TASK.md) | Expose a safe authorized user detail | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #200](https://github.com/johnnickell/fight-agent-os/pull/200) |
 | 113 | [TASK-00119](00119-TASK.md) | Guard user disable and enable transitions | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #248](https://github.com/johnnickell/fight-agent-os/pull/248) |
 | 114 | [TASK-00120](00120-TASK.md) | Guard user soft deletion and restoration | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #254](https://github.com/johnnickell/fight-agent-os/pull/254) |

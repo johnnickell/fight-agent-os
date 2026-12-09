@@ -87,7 +87,7 @@
 | [TASK-00082](00082-TASK.md) | Resolve deterministic Project context snapshots | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
 | [TASK-00083](00083-TASK.md) | Record narrowing context choices | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
 | [TASK-00084](00084-TASK.md) | Enforce snapshot drift and unavailable-authority boundaries | ready-for-agent | [TICKET-00025](../tickets/00025-TICKET.md) |
-| [TASK-00085](00085-TASK.md) | Establish event-sourced Wayfinder planning authority | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
+| [TASK-00085](00085-TASK.md) | Establish event-sourced Wayfinder planning authority | done | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00087](00087-TASK.md) | Version research notes and prototype evidence | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
@@ -691,4 +691,7 @@
 | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | ready-for-agent | — |
 | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | ready-for-agent | — |
 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | done | — |
+| [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
+| [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | ready-for-agent | — |
+| [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | ready-for-agent | — |
 <!-- /planning:records -->
