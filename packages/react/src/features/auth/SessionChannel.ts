@@ -13,6 +13,7 @@ export type SessionMessage = Header &
     | Readonly<{
         kind:
           | 'invalidate'
+          | 'refresh-started'
           | 'login-started'
           | 'authority-changed'
           | 'logout'
@@ -74,6 +75,7 @@ export function decodeSessionMessage(value: unknown): SessionMessage | null {
     (message.kind === 'terminal' ||
       message.kind === 'refresh-unconfirmed' ||
       message.kind === 'invalidate' ||
+      message.kind === 'refresh-started' ||
       message.kind === 'login-started' ||
       message.kind === 'authority-changed' ||
       message.kind === 'logout' ||

@@ -41,6 +41,7 @@ type SignalBody =
       kind:
         | 'terminal'
         | 'refresh-unconfirmed'
+        | 'refresh-started'
         | 'invalidate'
         | 'login-started'
         | 'authority-changed'
@@ -254,7 +255,7 @@ export class SessionCoordinator {
   }
 
   async #rotate(round: Round): Promise<ApiResult<true>> {
-    this.#send({ kind: 'invalidate' });
+    this.#send({ kind: 'refresh-started' });
     let result = await this.#boundedRefresh(round.abort.signal);
     if (!this.#current(round)) return apiFailure('cancelled');
     if (!result.ok && result.error.kind === 'conflict') {
@@ -498,7 +499,8 @@ export class SessionCoordinator {
       this.#setRealtimeGrant(null);
       return;
     }
-    if (message.kind === 'invalidate') {
+    if (message.kind === 'invalidate' || message.kind === 'refresh-started') {
+      const keepGrant = message.kind === 'refresh-started';
       this.#currentSessionId = null;
       this.#tokens.clear();
       // Peer context changes must fence deferred cookie mutations, not only token adoption.
@@ -513,8 +515,11 @@ export class SessionCoordinator {
       }
       if (this.#state.status === 'authenticated') {
         this.#retire();
-        this.#publish('unknown');
+        this.#publish('unknown', undefined, keepGrant);
         if (!this.#barrier) void this.restore();
+      } else if (!keepGrant) {
+        // An older sender may be replacing the account; its notice cannot tell us which.
+        this.#setRealtimeGrant(null);
       }
       return;
     }
@@ -572,8 +577,9 @@ export class SessionCoordinator {
       ...body
     };
     this.#post(message);
-    // Older tabs ignore the new kind. Current tabs already applied this same sequence.
+    // Older tabs ignore the new kinds. Tracked current tabs already applied this sequence.
     if (message.kind === 'refresh-unconfirmed') this.#post({ ...message, kind: 'terminal' });
+    if (message.kind === 'refresh-started') this.#post({ ...message, kind: 'invalidate' });
   }
   #post(message: SessionMessage): void {
     try {
@@ -611,7 +617,7 @@ export class SessionCoordinator {
   #signal(signal: AuthoritySignal): void {
     void this.#authority?.signal(signal);
   }
-  #publish(status: SessionState['status'], deadline?: AuthDeadline): void {
+  #publish(status: SessionState['status'], deadline?: AuthDeadline, keepGrant = false): void {
     this.#state = Object.freeze({ status, ...(deadline ? { refreshDeadline: deadline } : {}) });
     if (status === 'authenticated')
       this.#setRealtimeGrant(readRealtimeGrant(this.#tokens.getAccessToken()));
@@ -619,7 +625,7 @@ export class SessionCoordinator {
       status === 'anonymous' ||
       status === 'terminal' ||
       status === 'logout' ||
-      status === 'unknown'
+      (status === 'unknown' && !keepGrant)
     )
       this.#setRealtimeGrant(null);
     this.#notify();

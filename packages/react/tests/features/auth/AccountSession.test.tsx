@@ -511,7 +511,7 @@ describe('public account realtime grant', () => {
   }
 
   function liveSession(requests = mockGrantRequests()) {
-    const { authority, coordinator } = createAccountSession(runtime, () => ({
+    const { authority, coordinator, transport } = createAccountSession(runtime, () => ({
       clear: vi.fn(),
       dispose: vi.fn()
     }));
@@ -521,6 +521,7 @@ describe('public account realtime grant', () => {
     return {
       ...requests,
       coordinator,
+      transport,
       getRealtimeGrant,
       observed,
       unsubscribe,
@@ -594,30 +595,115 @@ describe('public account realtime grant', () => {
     }
   });
 
+  function usePeerChannels({ omitRequests = false } = {}) {
+    const channels = new Set<TestChannel>();
+    class TestChannel {
+      onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+
+      constructor() {
+        channels.add(this);
+      }
+
+      postMessage(data: unknown) {
+        if (omitRequests && (data as { kind: string }).kind === 'request') return;
+        for (const peer of channels) {
+          if (peer !== this)
+            queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
+        }
+      }
+
+      close() {
+        channels.delete(this);
+      }
+    }
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('BroadcastChannel', TestChannel);
+    return TestChannel;
+  }
+
+  const unavailable = () => jsonResponse({ status: 'error', message: 'Unavailable' }, 503, false);
+
+  it('keeps an authenticated recipient’s grant while an ordinary peer refresh is pending or fails', async () => {
+    // Withhold the initial token challenge so the peer actually sends a refresh notice.
+    usePeerChannels({ omitRequests: true });
+    const requests = mockGrantRequests();
+    const recipient = liveSession(requests);
+    const peer = liveSession(requests);
+    const recipientStarted = deferred<void>();
+    const peerResponse = deferred<Response>();
+    const recipientResponse = deferred<Response>();
+    try {
+      expect(await recipient.signIn()).toMatchObject({ ok: true });
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'authenticated' });
+      requests.refresh.mockReturnValueOnce(peerResponse.promise).mockImplementationOnce(() => {
+        recipientStarted.resolve();
+        return recipientResponse.promise;
+      });
+      const pendingPeer = peer.coordinator.restore();
+      await recipientStarted.promise;
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'restoring' });
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(recipient.observed).toEqual(['synthetic-first']);
+      expect(
+        await recipient.transport.getProtectedJson(
+          '/reports/summary',
+          () => true,
+          new AbortController().signal
+        )
+      ).toEqual(apiFailure('authentication'));
+
+      const pendingRecipient = recipient.coordinator.restore();
+      peerResponse.resolve(unavailable());
+      recipientResponse.resolve(unavailable());
+      expect(await pendingPeer).toMatchObject({ ok: false });
+      expect(await pendingRecipient).toMatchObject({ ok: false });
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(recipient.observed).toEqual(['synthetic-first']);
+
+      requests.refresh.mockReturnValueOnce(access({}));
+      expect(await recipient.coordinator.restore()).toMatchObject({ ok: true });
+      expect(recipient.getRealtimeGrant()).toBeNull();
+      expect(recipient.observed).toEqual(['synthetic-first', null]);
+    } finally {
+      recipient.dispose();
+      peer.dispose();
+      peerResponse.resolve(unavailable());
+      recipientResponse.resolve(unavailable());
+    }
+  });
+
+  it('clears a retained grant on an ambiguous legacy notice', async () => {
+    const LegacyPeer = usePeerChannels();
+    const session = liveSession();
+    const legacyPeer = new LegacyPeer();
+    try {
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      session.refresh.mockImplementationOnce(unavailable);
+      expect(await session.coordinator.restore()).toMatchObject({ ok: false });
+      expect(session.getRealtimeGrant()).toBe('synthetic-first');
+      const cleared = deferred<void>();
+      session.coordinator.subscribeRealtimeGrant(cleared.resolve);
+      legacyPeer.postMessage({
+        version: 1,
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 1,
+        kind: 'invalidate'
+      });
+      await cleared.promise;
+      expect(session.getRealtimeGrant()).toBeNull();
+      expect(session.observed).toEqual(['synthetic-first', null]);
+      expect(session.refresh).toHaveBeenCalledOnce();
+    } finally {
+      legacyPeer.close();
+      session.dispose();
+    }
+  });
+
   it.each(['failed', 'pending'] as const)(
     'retires the previous grant on peer replacement with a %s local refresh',
     async (status) => {
-      const channels = new Set<TestChannel>();
-      class TestChannel {
-        onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
-
-        constructor() {
-          channels.add(this);
-        }
-
-        postMessage(data: unknown) {
-          for (const peer of channels) {
-            if (peer !== this)
-              queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
-          }
-        }
-
-        close() {
-          channels.delete(this);
-        }
-      }
-      vi.stubGlobal('isSecureContext', true);
-      vi.stubGlobal('BroadcastChannel', TestChannel);
+      usePeerChannels();
       const requests = mockGrantRequests();
       const first = liveSession(requests);
       const peer = liveSession(requests);
@@ -625,8 +711,6 @@ describe('public account realtime grant', () => {
       const response = deferred<Response>();
       const loginStarted = deferred<void>();
       const loginResponse = deferred<Response>();
-      const unavailable = () =>
-        jsonResponse({ status: 'error', message: 'Unavailable' }, 503, false);
       try {
         expect(await first.signIn()).toMatchObject({ ok: true });
         requests.refresh.mockImplementationOnce(() => {
