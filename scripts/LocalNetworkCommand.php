@@ -14,19 +14,25 @@ use Fight\Runtime\Installation;
 use Fight\Runtime\LocalDns;
 use Fight\Runtime\Native;
 
+const LOCAL_NETWORK_HELP_FLAGS = ['-h', '--help'];
+
 /**
  * Parses the explicit option list and rejects ambiguous or extraneous selections
  *
  * @phpstan-param list<string> $args
+ * @phpstan-param Closure(): never $showHelp
  * @phpstan-param list<string> $flags
  * @phpstan-param list<string> $values
  * @phpstan-param list<string> $repeat
  * @return array{array<string,mixed>,list<string>}
  */
-function options(array $args, array $flags = [], array $values = [], array $repeat = []): array
+function options(array $args, Closure $showHelp, array $flags = [], array $values = [], array $repeat = []): array
 {
     $result = $positionals = $repeated = [];
     while (($arg = array_shift($args)) !== null) {
+        if (in_array($arg, LOCAL_NETWORK_HELP_FLAGS, true)) {
+            $showHelp();
+        }
         if (!str_starts_with($arg, '-')) {
             $positionals[] = $arg;
             continue;
@@ -54,8 +60,9 @@ function options(array $args, array $flags = [], array $values = [], array $repe
  * Routes the thin host commands through the pinned PHP runtime
  *
  * @phpstan-param list<string> $args
+ * @phpstan-param Closure(): never $showHelp
  */
-function dispatch(string $tool, string $action, array $args): void
+function dispatch(string $tool, string $action, array $args, Closure $showHelp): void
 {
     $source = dirname(__DIR__);
     if ($tool === 'https') {
@@ -85,6 +92,7 @@ function dispatch(string $tool, string $action, array $args): void
         if ($action === 'plan' || $action === 'ensure') {
             [$o, $rest] = options(
                 $args,
+                $showHelp,
                 $action === 'plan' ? ['--primary', '--remove'] : [],
                 [
                     '--project-root', '--worktree', '--task',
@@ -143,7 +151,7 @@ function dispatch(string $tool, string $action, array $args): void
         'status', 'down', 'remove' => [[], [], []],
         default => throw new RuntimeException('Unknown ingress action; see ./bin/ingress --help'),
     };
-    [$o, $rest] = options($args, $flags, $values, $repeat);
+    [$o, $rest] = options($args, $showHelp, $flags, $values, $repeat);
     Native::require($rest === [], 'Unexpected ingress arguments');
     switch ($action) {
         case 'setup':

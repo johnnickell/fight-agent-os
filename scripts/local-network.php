@@ -31,12 +31,22 @@ $usage = [
         '{setup|renew|restore|status|remove} --ingress [--worktree SELECTOR]'
     ])
 ];
-if (array_intersect(['-h', '--help'], array_slice($arguments, 2)) !== [] || $action === '') {
-    fwrite($action === '' ? STDERR : STDOUT, 'Usage: ./bin/'.$tool.' '.($usage[$tool] ?? '')."\n");
-    exit($action === '' ? 2 : 0);
+$args = array_slice($arguments, 3);
+$showHelp = static function (int $status = 0) use ($tool, $usage): never {
+    fwrite($status === 0 ? STDOUT : STDERR, 'Usage: ./bin/'.$tool.' '.($usage[$tool] ?? '')."\n");
+    exit($status);
+};
+if ($action === '') {
+    $showHelp(2);
+}
+if (
+    in_array($action, LOCAL_NETWORK_HELP_FLAGS, true)
+    || (count($args) === 1 && in_array($args[0], LOCAL_NETWORK_HELP_FLAGS, true))
+) {
+    $showHelp();
 }
 try {
-    dispatch($tool, $action, array_slice($arguments, 3));
+    dispatch($tool, $action, $args, $showHelp);
 } catch (RuntimeException $error) {
     fwrite(STDERR, $tool.' operation incomplete: '.$error->getMessage()."\n");
     exit(1);
