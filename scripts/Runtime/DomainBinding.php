@@ -10,12 +10,16 @@ namespace Fight\Runtime;
  * Reads and maintains runtime enrollment in the existing local-domain registry
  *
  * @phpstan-type Binding array{id: string, task: string|null, host: string, mailpit?: string|false}
- * @phpstan-type Project array{namespace: string, bindings: array<string,Binding>}
+ * @phpstan-type Project array{
+ *     namespace: string, bindings: array<string,Binding>, app?: string, reserved?: list<string>,
+ *     repository_id?: string, primary_project?: string
+ * }
  * @phpstan-type Registry array{version: int, projects: array<string,Project>}
  */
 final class DomainBinding
 {
     private const ZONE = 'local\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}';
+    private const TASK_LABEL = 'task-[0-9]{5}-[a-f0-9]{10}';
 
     /**
      * Identifies the enrolled namespace for a valid primary or task name
@@ -24,13 +28,23 @@ final class DomainBinding
     {
         if (
             strlen($host) > 253
-            || preg_match('/^(?:task-[0-9]{5}-[a-f0-9]{10}\.)?('.self::ZONE.')$/D', $host, $match) !== 1
             || preg_match('/\.(?:test|localhost|local)$/D', $host)
         ) {
             return null;
         }
 
-        return $match[1];
+        if (preg_match('/^'.self::ZONE.'$/D', $host) === 1) {
+            return $host;
+        }
+        if (
+            preg_match('/^([a-z0-9-]{1,63})\.('.self::ZONE.')$/D', $host, $match) === 1
+            && (self::appSlug($match[1]) || preg_match('/^'.self::TASK_LABEL.'(?:-(.+))?$/D', $match[1], $task)
+                && (!isset($task[1]) || self::appSlug($task[1])))
+        ) {
+            return $match[2];
+        }
+
+        return null;
     }
 
     /**
@@ -41,7 +55,7 @@ final class DomainBinding
         $zone = self::namespace($host);
         $mail = ($host === $zone ? 'mail.' : 'mail-').$host;
 
-        return $zone !== null && strlen($mail) <= 253 ? $mail : null;
+        return $zone !== null && strlen($mail) <= 253 && strpos($mail, '.') <= 63 ? $mail : null;
     }
 
     /**
@@ -65,7 +79,10 @@ final class DomainBinding
         if ($project === null) {
             return null;
         }
-        [$key, , $id] = self::native($installation);
+        [$key, , $id, $common] = self::native($installation);
+        if (isset($project['repository_id'])) {
+            self::qualifyRepository($project, $installation, $key === '.' ? $id : self::marker($common)[1]);
+        }
         $binding = $project['bindings'][$key] ?? null;
         Native::require(
             $binding === null || $binding['id'] === $id || ($remove && $installation->isolated),
@@ -133,7 +150,14 @@ final class DomainBinding
             }
             Native::require($installation->isolated, 'Assign the primary checkout explicitly with plan --primary');
             [, , $id] = self::native($installation);
-            $next = self::desired($installation, $project['namespace'], false, $task, $id ?? Native::uuid());
+            $next = self::desired(
+                $installation,
+                $project['namespace'],
+                false,
+                $task,
+                $id ?? Native::uuid(),
+                app: $project['app'] ?? null
+            );
             self::persist($supplier, $data, $installation, $project['namespace'], $next);
 
             return $next;
@@ -174,7 +198,8 @@ final class DomainBinding
         bool $primary,
         ?string $task,
         string $id,
-        ?bool $mailpit = null
+        ?bool $mailpit = null,
+        ?string $app = null
     ): array {
         Native::require(self::uuid($id), 'Invalid Checkout UUID');
         if ($primary) {
@@ -194,7 +219,7 @@ final class DomainBinding
             );
         }
 
-        $binding = ['id' => $id, 'task' => $task, 'host' => self::host($zone, $task, $id)];
+        $binding = ['id' => $id, 'task' => $task, 'host' => self::host($zone, $task, $id, $app)];
         Native::require(!$mailpit || self::mailHost($binding['host']) !== null, 'Invalid derived Mailpit inbox name');
 
         return $mailpit === null ? $binding : $binding + ['mailpit' => $mailpit ? $installation->project : false];
@@ -239,7 +264,6 @@ final class DomainBinding
         if ($next === null) {
             unset($data['projects'][$root]['bindings'][$key]);
         } else {
-            Native::require($id === null || $id === $next['id'], 'Checkout identity is immutable');
             foreach ($data['projects'] as $peerRoot => $peer) {
                 foreach ($peer['bindings'] as $otherKey => $other) {
                     Native::require(
@@ -249,15 +273,7 @@ final class DomainBinding
                     );
                 }
             }
-            if ($id === null) {
-                $stream = @fopen($marker, 'xb');
-                Native::require(is_resource($stream), 'Cannot exclusively create Checkout identity');
-                try {
-                    Native::require(fwrite($stream, $next['id']."\n") === 37, 'Cannot write Checkout identity');
-                } finally {
-                    fclose($stream);
-                }
-            }
+            self::claim($marker, $id, $next['id']);
             $data['projects'][$root]['bindings'][$key] = $next;
         }
         self::write($supplier, $data);
@@ -266,17 +282,19 @@ final class DomainBinding
     /**
      * Validates established namespaces and rejects overlapping peers
      *
-     * @param array<string,array{namespace: string, bindings: array<string,Binding>}> $projects
+     * @param array<string,Project> $projects
      */
     public static function qualifyZone(array $projects, string $root, string $zone): void
     {
         Native::require(self::namespace($zone) === $zone, 'Initial enrollment requires --namespace local.{domain}');
-        foreach ($projects as $peerRoot => $project) {
+        $enrolled = $projects[$root]['namespace'] ?? null;
+        Native::require($enrolled === null || $enrolled === $zone, 'Cannot retarget an enrolled namespace');
+        foreach ($projects as $project) {
             $peer = $project['namespace'];
             Native::require(
-                $peerRoot === $root ? $peer === $zone : ($zone !== $peer
-                && !str_ends_with($zone, '.'.$peer) && !str_ends_with($peer, '.'.$zone)),
-                'Cannot retarget an enrolled namespace or overlap a peer'
+                $zone === $peer ? $enrolled === $zone : !str_ends_with($zone, '.'.$peer)
+                    && !str_ends_with($peer, '.'.$zone),
+                'Cannot overlap a peer namespace'
             );
         }
     }
@@ -313,7 +331,7 @@ final class DomainBinding
     /**
      * Reads and validates the shared registry before returning any binding
      *
-     * @return array{version: int, projects: array<string,array{namespace: string, bindings: array<string,Binding>}>}
+     * @return Registry
      */
     public static function inventory(string $supplier): array
     {
@@ -323,28 +341,55 @@ final class DomainBinding
             $document = Native::read($path);
             $object = json_decode($document, flags: JSON_THROW_ON_ERROR);
             Native::require(
-                is_object($object) && ($object->version ?? null) === 1 && is_object($object->projects ?? null),
+                is_object($object) && in_array($object->version ?? null, [1, 2], true)
+                && is_object($object->projects ?? null),
                 'Unknown host registry; inspect before mutation'
             );
             foreach (get_object_vars($object->projects) as $project) {
                 Native::require(is_object($project) && is_object($project->bindings ?? null), 'Invalid project entry');
+                Native::require(
+                    !property_exists($project, 'reserved') || is_array($project->reserved),
+                    'Invalid reservations'
+                );
             }
             $data = json_decode($document, true, flags: JSON_THROW_ON_ERROR);
         }
-        $zones = $hosts = $ids = [];
+        $zones = $apps = $hosts = $ids = [];
         foreach ($data['projects'] as $root => $project) {
             $zone = $project['namespace'] ?? '';
             Native::require(
                 is_string($zone) && self::namespace($zone) === $zone && is_string($root) && str_starts_with($root, '/'),
                 'Invalid registered project'
             );
-            foreach ($zones as $peer) {
-                Native::require(
-                    $zone !== $peer && !str_ends_with($zone, '.'.$peer) && !str_ends_with($peer, '.'.$zone),
-                    'Duplicate or overlapping project namespaces'
-                );
+            $app = $project['app'] ?? null;
+            Native::require(!array_key_exists('app', $project) || ($data['version'] === 2
+                && is_string($app) && !array_key_exists('reserved', $project)), 'Invalid assigned project');
+            if ($app === null) {
+                foreach ($zones as $peer => $_owner) {
+                    Native::require($zone !== $peer && !str_ends_with($zone, '.'.$peer)
+                        && !str_ends_with($peer, '.'.$zone), 'Duplicate or overlapping zone owners');
+                }
+                $zones[$zone] = $root;
             }
-            $zones[] = $zone;
+            $reserved = $project['reserved'] ?? [];
+            $shared = $app !== null || array_key_exists('reserved', $project);
+            $repoId = $project['repository_id'] ?? null;
+            $primaryProject = $project['primary_project'] ?? null;
+            if ($shared) {
+                $validOwnership = $data['version'] === 2 && is_string($repoId) && self::uuid($repoId)
+                    && is_string($primaryProject) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $primaryProject) === 1;
+            } else {
+                $validOwnership = !array_key_exists('repository_id', $project)
+                    && !array_key_exists('primary_project', $project);
+            }
+            Native::require($validOwnership, 'Invalid shared-zone repository or primary Compose identity');
+            foreach ($app === null ? $reserved : [$app] as $slug) {
+                Native::require(
+                    is_string($slug) && self::validApp($zone, $slug) && !isset($apps[$zone][$slug]),
+                    'Invalid or conflicting app slug'
+                );
+                $apps[$zone][$slug] = true;
+            }
             foreach ($project['bindings'] as $key => $binding) {
                 $id = $binding['id'] ?? '';
                 $host = $binding['host'] ?? '';
@@ -355,9 +400,11 @@ final class DomainBinding
                 Native::require(
                     is_string($id) && self::uuid($id) && is_string($host) && is_array($binding)
                     && array_key_exists('task', $binding) && ($binding['task'] === null || is_string($binding['task']))
-                    && $host === self::host($zone, $binding['task'], $id) && !isset($hosts[$host]) && !isset($ids[$id])
+                    && $host === self::host($zone, $binding['task'], $id, $app)
+                    && !isset($hosts[$host]) && !isset($ids[$id])
                     && self::administrativeKey((string) $key)
                     && (($key === '.') === ($binding['task'] === null))
+                    && ($key !== '.' || !$shared || $id === $repoId)
                     && (!array_key_exists('mailpit', $binding) || $validInbox),
                     'Invalid or conflicting Checkout registration'
                 );
@@ -365,13 +412,71 @@ final class DomainBinding
             }
         }
 
+        foreach ($apps as $zone => $_slugs) {
+            Native::require(isset($zones[$zone]), 'Assigned app has no enrolled zone owner');
+        }
+
+        return $data;
+    }
+
+    /**
+     * Adds a new assignment or reservation without changing any checkout binding
+     *
+     * @phpstan-param Registry $data
+     * @phpstan-return Registry
+     */
+    public static function withApp(
+        array $data,
+        Installation $owner,
+        string $slug,
+        ?Installation $app,
+        ?string $appId
+    ): array {
+        $project = $data['projects'][$owner->main] ?? null;
+        Native::require($project !== null && !isset($project['app']), 'Select the enrolled zone owner');
+        $ownerId = self::native($owner)[2];
+        Native::require($ownerId !== null, 'Shared zones require the enrolled primary checkout identity');
+        self::qualifyRepository($project, $owner, $ownerId);
+        $zone = $project['namespace'];
+        $appRoot = $app?->main;
+        Native::require(self::validApp($zone, $slug), 'Invalid or overlength app slug');
+        Native::require($appRoot === null || !isset($data['projects'][$appRoot]), 'App repository already enrolled');
+        Native::require(!in_array($slug, $project['reserved'] ?? [], true), 'App slug is reserved');
+        foreach ($data['projects'] as $peer) {
+            Native::require(
+                $peer['namespace'] !== $zone || ($peer['app'] ?? null) !== $slug,
+                'App slug already assigned'
+            );
+        }
+        $data['version'] = 2;
+        $project['repository_id'] = $ownerId;
+        $project['primary_project'] = $owner->project;
+        $project['reserved'] ??= [];
+        if ($app === null) {
+            $project['reserved'][] = $slug;
+        } else {
+            $currentId = self::native($app)[2];
+            Native::require(
+                $appId !== null && self::uuid($appId) && ($currentId === null || $currentId === $appId),
+                'Invalid assignee repository identity'
+            );
+            $data['projects'][$app->main] = [
+                'namespace'       => $zone,
+                'app'             => $slug,
+                'repository_id'   => $appId,
+                'primary_project' => $app->project,
+                'bindings'        => []
+            ];
+        }
+        $data['projects'][$owner->main] = $project;
+
         return $data;
     }
 
     /**
      * Reads the Checkout identifier from its native Git directory
      *
-     * @return array{string,string,string|null}
+     * @return array{string,string,string|null,string}
      */
     public static function native(Installation $installation): array
     {
@@ -380,12 +485,26 @@ final class DomainBinding
         $common = Native::canonical($commonPath);
         $admin = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
         Native::require(Native::beneath($admin, $common), 'Git administrative directory is outside this repository');
-        $marker = $admin.'/fight-local-checkout-id';
-        Native::require(!is_link($marker), 'Aliased Checkout identity refused');
-        $id = file_exists($marker) ? trim(Native::read($marker)) : null;
-        Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');
+        [$marker, $id] = self::marker($admin);
 
-        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id];
+        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id, $common];
+    }
+
+    /**
+     * Writes the planned native identity without replacing an existing marker
+     */
+    public static function claim(string $marker, ?string $previous, string $id): void
+    {
+        Native::require($previous === null || $previous === $id, 'Checkout identity is immutable');
+        if ($previous === null) {
+            $stream = @fopen($marker, 'xb');
+            Native::require(is_resource($stream), 'Cannot exclusively create Checkout identity');
+            try {
+                Native::require(fwrite($stream, $id."\n") === 37, 'Cannot write Checkout identity');
+            } finally {
+                fclose($stream);
+            }
+        }
     }
 
     /**
@@ -393,21 +512,75 @@ final class DomainBinding
      *
      * @phpstan-param Registry $data
      */
-    private static function write(string $supplier, array $data): void
+    public static function write(string $supplier, array $data): void
     {
         Native::writePrivate(self::registry($supplier), self::document($data)."\n");
     }
 
     /**
+     * Checks the enrolled repository and primary runtime, using the primary binding at initial opt-in
+     *
+     * @phpstan-param Project $project
+     */
+    private static function qualifyRepository(array $project, Installation $installation, ?string $id): void
+    {
+        $expected = $project['repository_id'] ?? $project['bindings']['.']['id'] ?? null;
+        Native::require(
+            $expected !== null && $id === $expected,
+            'Enrolled repository identity is missing or changed; explicitly re-enroll the repository'
+        );
+        $primaryProject = $project['primary_project'] ?? $installation->project;
+        Native::require(
+            $installation->isolated || $primaryProject === $installation->project,
+            'Enrolled primary Compose project changed; explicitly re-enroll the repository'
+        );
+    }
+
+    /**
+     * Reads a native marker from the selected Git directory
+     *
+     * @return array{string,string|null}
+     */
+    private static function marker(string $admin): array
+    {
+        $marker = $admin.'/fight-local-checkout-id';
+        Native::require(!is_link($marker), 'Aliased Checkout identity refused');
+        $id = file_exists($marker) ? trim(Native::read($marker)) : null;
+        Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');
+
+        return [$marker, $id];
+    }
+
+    /**
+     * Checks an app label with room for the standard TASK prefix
+     */
+    private static function appSlug(string $slug): bool
+    {
+        return preg_match('/^[a-z0-9](?:[a-z0-9-]{0,39}[a-z0-9])?$/D', $slug) === 1
+            && $slug !== 'local' && $slug !== 'mail' && !str_starts_with($slug, 'mail-')
+            && !preg_match('/^'.self::TASK_LABEL.'(?:-|$)/D', $slug);
+    }
+
+    /**
+     * Qualifies a slug for both primary and longest TASK names in this zone
+     */
+    private static function validApp(string $zone, string $slug): bool
+    {
+        return self::appSlug($slug) && strlen('task-00000-0000000000-'.$slug.'.'.$zone) <= 253;
+    }
+
+    /**
      * Derives the exact name from the namespace and native Checkout UUID
      */
-    private static function host(string $zone, ?string $task, string $id): string
+    private static function host(string $zone, ?string $task, string $id, ?string $app): string
     {
         Native::require(
             $task === null || preg_match('/^TASK-[0-9]{5}$/D', $task) === 1,
             'Expected an actual TASK-NNNNN identity'
         );
-        $host = $task === null ? $zone : strtolower($task).'-'.substr(hash('sha256', $id), 0, 10).'.'.$zone;
+        $suffix = $app === null ? '' : '-'.$app;
+        $label = $task === null ? $app : strtolower($task).'-'.substr(hash('sha256', $id), 0, 10).$suffix;
+        $host = $label === null ? $zone : $label.'.'.$zone;
         Native::require(self::namespace($host) === $zone, 'Invalid registered hostname');
 
         return $host;

@@ -56,7 +56,7 @@ final class IngressClient
         $installation = Installation::resolve($root, $selector);
         Native::require($installation->main === $root, 'Project root must be the canonical checkout');
         if ($installation->isolated) {
-            if ($preview) {
+            if ($preview || str_starts_with($selector ?? '', '/')) {
                 Native::require($selector === $installation->checkout, 'Use the exact registered consumer checkout');
             }
             $installation->verifyLinkedCheckout();

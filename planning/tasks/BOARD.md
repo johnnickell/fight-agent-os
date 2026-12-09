@@ -43,7 +43,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | [TICKET-00161 — Use matching Gruvbox themes in Pi and agnoster](../tickets/00161-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
 
@@ -303,7 +303,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | [TICKET-00162 — Complete the built-in Herdr palette set](../tickets/00162-TICKET.md) | ready-for-agent | [TASK-00679](00679-TASK.md) | — |
-| — | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | — (standalone chore) | ready-for-agent | [TASK-00684](00684-TASK.md) | — |
 
 ## Owner decision needed
 
@@ -750,4 +749,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-agent-os/pull/393) |
 | — | [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | — (standalone chore) | done | — | [PR #419](https://github.com/johnnickell/fight-agent-os/pull/419) |
 | — | [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | — (standalone chore) | done | — | [PR #424](https://github.com/johnnickell/fight-agent-os/pull/424) |
+| — | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | — (standalone chore) | done | — | [PR #425](https://github.com/johnnickell/fight-agent-os/pull/425) |
 <!-- /planning:board -->

@@ -133,7 +133,7 @@ final readonly class LocalDns
     private function desired(): array
     {
         $inventory = DomainBinding::inventory($this->supplier);
-        $zones = array_column($inventory['projects'], 'namespace');
+        $zones = array_values(array_unique(array_column($inventory['projects'], 'namespace')));
         sort($zones);
         $corefile = '';
         foreach ($zones as $zone) {

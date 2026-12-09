@@ -14,6 +14,7 @@ $usage = [
             'plan [--primary|--task TASK-NNNNN|--remove] [--mailpit on|off]',
             '[--namespace NAME] [--project-root PATH] [--worktree SELECTOR]'
         ]),
+        'plan --app-slug SLUG [--project-root ZONE_OWNER_PATH] [--app-project-root APP_PATH]',
         'ensure [--project-root PATH] [--worktree SELECTOR] [--task TASK-NNNNN]',
         'apply PLAN | status | install'
     ]),

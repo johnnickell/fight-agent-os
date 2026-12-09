@@ -167,10 +167,11 @@ final class IngressPreview
                     'entrypoint'  => ['nginx'],
                     'command'     => ['-c', '/etc/fight-preview/nginx.conf', '-g', 'daemon off;'],
                     'environment' => [
-                        'FIGHT_LOCAL_INGRESS' => '1',
-                        'VIRTUAL_HOST'        => $host,
-                        'VIRTUAL_PROTO'       => 'https',
-                        'VIRTUAL_PORT'        => '8443'
+                        'FIGHT_LOCAL_INGRESS'  => '1',
+                        'FIGHT_LOCAL_CHECKOUT' => $binding['id'] ?? '',
+                        'VIRTUAL_HOST'         => $host,
+                        'VIRTUAL_PROTO'        => 'https',
+                        'VIRTUAL_PORT'         => '8443'
                     ],
                     'networks'    => [self::INGRESS_NETWORK],
                     'volumes'     => [

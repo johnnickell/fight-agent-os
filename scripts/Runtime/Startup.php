@@ -44,7 +44,7 @@ final class Startup
             return Native::process([...$args, '--profile', 'https', 'build'], $checkout, $env)[0];
         }
         if ($isolated || $shared) {
-            Ingress::prepare($installation, $host, $mailpit ? $registration['id'] : null);
+            Ingress::prepare($installation, $host, $registration['id'] ?? null, $mailpit);
             $args = $installation->compose($shared);
             $url = 'https://'.$host;
         } else {

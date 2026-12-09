@@ -124,8 +124,12 @@ final class Ingress
     /**
      * Writes only the selected application's owned gateway override
      */
-    public static function prepare(Installation $installation, string $host, ?string $mailpitCheckout = null): void
-    {
+    public static function prepare(
+        Installation $installation,
+        string $host,
+        ?string $bindingId = null,
+        bool $mailpit = false
+    ): void {
         self::ready($installation->main);
         $certs = self::checkLeaf($installation->main, $host);
         $state = $installation->isolated ? $installation->state() : self::state($installation->main).'/main';
@@ -140,7 +144,7 @@ final class Ingress
         ]));
         // Always replace the dedicated config, including when a later startup does not offer Mailpit.
         $mailConfig = '';
-        if ($mailpitCheckout !== null) {
+        if ($mailpit) {
             $inbox = DomainBinding::mailHost($host);
             Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
             self::checkLeaf($installation->main, $inbox);
@@ -168,7 +172,8 @@ final class Ingress
                     'VIRTUAL_HOST'           => $host,
                     'VIRTUAL_PORT'           => '8443',
                     'VIRTUAL_PROTO'          => 'https',
-                    'FIGHT_MAILPIT_CHECKOUT' => $mailpitCheckout ?? ''
+                    'FIGHT_LOCAL_CHECKOUT'   => $bindingId ?? '',
+                    'FIGHT_MAILPIT_CHECKOUT' => $mailpit ? $bindingId : ''
                 ],
                 'networks'    => ['default', 'ingress'],
                 'volumes'     => [
