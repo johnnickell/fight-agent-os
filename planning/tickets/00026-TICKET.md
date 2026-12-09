@@ -93,7 +93,7 @@ Emergency redaction is narrow, attributed and tombstoned; it never becomes ordin
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00085](../tasks/00085-TASK.md) | Establish event-sourced Wayfinder planning authority | ready-for-agent |
+| [TASK-00085](../tasks/00085-TASK.md) | Establish event-sourced Wayfinder planning authority | done |
 | [TASK-00086](../tasks/00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | ready-for-agent |
 | [TASK-00087](../tasks/00087-TASK.md) | Version research notes and prototype evidence | ready-for-agent |
 | [TASK-00088](../tasks/00088-TASK.md) | Create and revise EPIC and TICKET artifacts | ready-for-agent |
