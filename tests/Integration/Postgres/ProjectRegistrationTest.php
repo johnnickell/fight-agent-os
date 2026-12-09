@@ -10,6 +10,9 @@ use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
 use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Planning\WayfinderMap\WayfinderMapId;
+use App\Domain\Planning\WayfinderTicket\Event\WayfinderTicketCreated;
+use App\Domain\Planning\WayfinderTicket\WayfinderTicketId;
 use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutId;
@@ -124,9 +127,11 @@ final class ProjectRegistrationTest extends TestCase
             'postgres' => 'pdo_pgsql', 'postgresql' => 'pdo_pgsql'
         ]))->parse($url));
         $guard->assertConnected($this->connection, $expected);
-        $this->connection->executeStatement(
-            'TRUNCATE users, roles, permissions, workspaces, reference_generation_limits CASCADE'
-        );
+        $this->connection->executeStatement(<<<'SQL'
+TRUNCATE users, roles, permissions, workspaces, reference_generation_limits,
+    event_store_events, wayfinder_payloads CASCADE
+SQL);
+        $this->connection->executeStatement('UPDATE event_store_global_position SET position = 0 WHERE singleton = 1');
         foreach (['DATABASE_URL', 'APP_ACCESS_TOKEN_CONFIG'] as $name) {
             $this->environment[$name] = getenv($name);
         }
@@ -1967,6 +1972,147 @@ SQL);
     }
 
     /**
+     * Creates and inspects Wayfinder records through independent Project-scoped operations
+     */
+    public function testWayfinderCreationHistoryAndAdmission(): void
+    {
+        $project = $this->assertResponse($this->request('POST', '', $this->input('wayfinder')), 201, 'register');
+        $path = '/'.$project['data']['project_id'].'/wayfinder';
+        $mapInput = ['slug' => 'Decision', 'destination' => 'Resolve a question', 'done_condition' => 'One result'];
+        $this->assertResponse($this->request('GET', $path.'/maps', authenticated: false), 401, 'wayfinder-list');
+        $created = $this->assertResponse($this->request('POST', $path.'/maps', $mapInput), 201, 'wayfinder-create-map');
+        self::assertSame(['id'], array_keys($created['data']));
+        $mapId = $created['data']['id'];
+        $mapPath = $path.'/maps/'.$mapId;
+        $this->assertResponse($this->request('POST', $path.'/maps', $mapInput), 409, 'wayfinder-create-map');
+        $ticketInput = ['question' => 'Synthetic question marker', 'boundary' => 'This Project'];
+        $this->assertResponse(
+            $this->request('POST', $mapPath.'/tickets', $ticketInput + ['reference' => 'WF-099']),
+            400,
+            'wayfinder-create-ticket'
+        );
+        $created = $this->assertResponse(
+            $this->request('POST', $mapPath.'/tickets', $ticketInput),
+            201,
+            'wayfinder-create-ticket'
+        );
+        self::assertSame(['id'], array_keys($created['data']));
+        $ticketId = $created['data']['id'];
+        $page = $this->assertResponse($this->request('GET', $path.'/maps'), 200, 'wayfinder-list')['data'];
+        self::assertSame([['id' => $mapId, 'slug' => 'decision', 'version' => 1]], $page['maps']);
+        $map = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data'];
+        self::assertSame([['id' => $ticketId, 'reference' => 'WF-001', 'version' => 1]], $map['tickets']);
+        $detail = $this->assertResponse(
+            $this->request('GET', $path.'/tickets/'.$ticketId),
+            200,
+            'wayfinder-ticket'
+        )['data'];
+        self::assertSame($ticketInput['question'], $detail['question']);
+        self::assertSame($mapId, $detail['map_id']);
+        $history = $detail['history'][0];
+        self::assertSame('planning.wayfinder_ticket_created', $history['name']);
+        self::assertSame($this->actor->getId()->toString(), $history['actor_id']);
+        foreach (['content_key', 'content_digest', 'payload', $ticketInput['question']] as $hidden) {
+            self::assertStringNotContainsString($hidden, json_encode($history, JSON_THROW_ON_ERROR));
+        }
+        $this->assertResponse(
+            $this->request('GET', '/'.ProjectId::generate().'/wayfinder/maps'),
+            404,
+            'wayfinder-list'
+        );
+        $this->assertResponse(
+            $this->request('POST', '/'.$project['data']['project_id'].'/archives', ['expected_revision' => 1]),
+            200,
+            'archive'
+        );
+        $this->assertResponse($this->request('GET', $mapPath), 404, 'wayfinder-map');
+        $this->assertResponse(
+            $this->request('POST', $mapPath.'/tickets', $ticketInput),
+            404,
+            'wayfinder-create-ticket'
+        );
+        $this->revokeOperation('READ_WAYFINDER', custom: false);
+        $this->assertResponse($this->request('GET', $mapPath), 403, 'wayfinder-map');
+    }
+
+    /**
+     * Serializes independent competing slug, identity and reference claims without orphan effects
+     */
+    public function testWayfinderCompetingCreates(): void
+    {
+        $project = $this->assertResponse($this->request('POST', '', $this->input('wayfinder-race')), 201, 'register');
+        $scope = [
+            'workspace_id' => $this->workspace->toString(),
+            'project_id'   => $project['data']['project_id'],
+            'actor_kind'   => 'user',
+            'actor_id'     => $this->actor->getId()->toString()
+        ];
+        $map = $scope + ['slug' => 'competing-map', 'destination' => 'A decision', 'done_condition' => 'One result'];
+        $first = WayfinderMapId::generate()->toString();
+        $second = WayfinderMapId::generate()->toString();
+        $a = array_replace($this->workerInput([]), [
+            'mode'    => 'wayfinder_map',
+            'command' => $map + ['map_id' => $first]
+        ]);
+        $b = array_replace($a, ['command' => $map + ['map_id' => $second]]);
+        $statuses = array_column($this->compete([$a, $b]), 'status');
+        sort($statuses);
+        self::assertSame([201, 409], $statuses);
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM wayfinder_maps'));
+        $ticket = $scope + [
+            'map_id'   => $this->connection->fetchOne('SELECT id FROM wayfinder_maps'),
+            'question' => 'Which independent create succeeds?',
+            'boundary' => 'This map'
+        ];
+        $id = WayfinderTicketId::generate()->toString();
+        $a = array_replace($a, ['mode' => 'wayfinder_ticket', 'command' => $ticket + ['ticket_id' => $id]]);
+        $statuses = array_column($this->compete([$a, $a]), 'status');
+        sort($statuses);
+        self::assertSame([201, 409], $statuses);
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT allocated FROM wayfinder_ticket_counters'));
+        $workers = [];
+        for ($i = 0; $i < 2; $i++) {
+            $workers[] = array_replace($a, [
+                'command' => $ticket + ['ticket_id' => WayfinderTicketId::generate()->toString()]
+            ]);
+        }
+        self::assertSame([201, 201], array_column($this->compete($workers), 'status'));
+        self::assertSame([1, 2, 3], array_map(intval(...), $this->connection->fetchFirstColumn(
+            'SELECT reference_number FROM wayfinder_tickets ORDER BY reference_number'
+        )));
+        self::assertSame(3, (int) $this->connection->fetchOne('SELECT allocated FROM wayfinder_ticket_counters'));
+        foreach (['event_store_events', 'wayfinder_creation_audit', 'wayfinder_payloads'] as $table) {
+            self::assertSame(4, (int) $this->connection->fetchOne('SELECT count(*) FROM '.$table));
+        }
+    }
+
+    /**
+     * Recovers current state through an authorized read after a committed ticket response fails
+     */
+    public function testWayfinderLostCreateResponseRetainsReference(): void
+    {
+        $project = $this->assertResponse($this->request('POST', '', $this->input('wayfinder-lost')), 201, 'register');
+        $path = '/'.$project['data']['project_id'].'/wayfinder/maps';
+        $input = ['slug' => 'Recover', 'destination' => 'Find current state', 'done_condition' => 'Read the ticket'];
+        $map = $this->assertResponse($this->request('POST', $path, $input), 201, 'wayfinder-create-map');
+        $mapPath = $path.'/'.$map['data']['id'];
+        $ticketInput = ['question' => 'Where is the committed ticket?', 'boundary' => 'This Project'];
+        $this->projectReplyLost = WayfinderTicketCreated::class;
+        $failed = $this->request('POST', $mapPath.'/tickets', $ticketInput);
+        $this->assertResponse($failed, 500, 'wayfinder-create-ticket');
+        $this->projectReplyLost = null;
+        $current = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data']['tickets'];
+        self::assertCount(1, $current);
+        self::assertSame('WF-001', $current[0]['reference']);
+        $created = $this->request('POST', $mapPath.'/tickets', $ticketInput);
+        $this->assertResponse($created, 201, 'wayfinder-create-ticket');
+        $after = $this->assertResponse($this->request('GET', $mapPath), 200, 'wayfinder-map')['data']['tickets'];
+        self::assertSame(['WF-001', 'WF-002'], array_column($after, 'reference'));
+        self::assertSame($current[0]['id'], $after[0]['id']);
+        self::assertNotSame($current[0]['id'], $after[1]['id']);
+    }
+
+    /**
      * Refuses repeated nested keys before source interpretation
      */
     public function testNestedDuplicateKeys(): void
@@ -2057,6 +2203,11 @@ JSON);
             'history' => ['/projects/{project_id}/history', 'get'],
             'match' => ['/projects/{project_id}/checkout-match', 'post'],
             'relink' => ['/projects/{project_id}/checkout-relinks', 'post'],
+            'wayfinder-create-map' => ['/projects/{project_id}/wayfinder/maps', 'post'],
+            'wayfinder-create-ticket' => ['/projects/{project_id}/wayfinder/maps/{map_id}/tickets', 'post'],
+            'wayfinder-list' => ['/projects/{project_id}/wayfinder/maps', 'get'],
+            'wayfinder-map' => ['/projects/{project_id}/wayfinder/maps/{map_id}', 'get'],
+            'wayfinder-ticket' => ['/projects/{project_id}/wayfinder/tickets/{ticket_id}', 'get'],
             'reference' => ['/references', 'post'], default => throw new \LogicException('Unknown operation')
         };
         (new ValidatorBuilder())->fromJson($json)->getResponseValidator()->validate(

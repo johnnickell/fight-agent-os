@@ -7,6 +7,9 @@ namespace Tests\Support;
 use App\Adapter\Console\BootstrapWorkspaceCommand;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Application\Workspace\Checkout\CheckoutObserver;
+use App\Domain\Planning\WayfinderCreationConflict;
+use App\Domain\Planning\WayfinderMap\Command\CreateWayfinderMap;
+use App\Domain\Planning\WayfinderTicket\Command\CreateWayfinderTicket;
 use App\Domain\Workspace\Project\Command\RegisterProject;
 use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\InitialWorkspaceAlreadyExists;
@@ -105,6 +108,17 @@ final class ProjectRaceWorker
                 echo json_encode([
                     'status' => $status, 'workspace_id' => $workspaceId->toString()
                 ], JSON_THROW_ON_ERROR)."\n";
+            } elseif (in_array($input['mode'], ['wayfinder_map', 'wayfinder_ticket'], true)) {
+                self::barrier('ready');
+                $type = $input['mode'] === 'wayfinder_map' ? CreateWayfinderMap::class : CreateWayfinderTicket::class;
+                $command = $type::fromArray($input['command']);
+                try {
+                    $container->get(CommandBus::class)->execute($command);
+                    $status = 201;
+                } catch (WayfinderCreationConflict) {
+                    $status = 409;
+                }
+                echo json_encode(['status' => $status], JSON_THROW_ON_ERROR)."\n";
             } else {
                 if (($input['barrier'] ?? '') === 'admitted') {
                     $commandBus = $container->get(CommandBus::class);

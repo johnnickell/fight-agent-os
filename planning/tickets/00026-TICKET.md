@@ -47,7 +47,9 @@ Wayfinder and TASK dependencies, and cross-Project TASK dependencies within the 
 
 ## Validation and permissions
 
-Allocate human references atomically per Project and artifact kind and never reuse them. A WayfinderTicket has
+Allocate human references atomically per Project and artifact kind and never reuse committed references.
+For WF tickets the counter commits with the ticket; an unexposed tentative number may be selected again after
+rollback. A WayfinderTicket has
 one map, a requirement TICKET one EPIC, and a TASK zero or one TICKET only under the existing standalone rules.
 Maps close only with resolved/delegated fog and approved handoff; WayfinderTickets require synthesized resolution;
 TICKET and EPIC completion follows [automatic parent completion](../CONVENTIONS.md#automatic-parent-completion)

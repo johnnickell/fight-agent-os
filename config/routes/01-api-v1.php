@@ -50,6 +50,11 @@ use App\Adapter\Http\Action\Api\V1\Users\GetUserAction;
 use App\Adapter\Http\Action\Api\V1\Users\ListUsersAction;
 use App\Adapter\Http\Action\Api\V1\Users\RestoreUserAction;
 use App\Adapter\Http\Action\Api\V1\Validations\ReadValidationAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\CreateWayfinderMapAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\CreateWayfinderTicketAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderMapAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\GetWayfinderTicketAction;
+use App\Adapter\Http\Action\Api\V1\Wayfinder\ListWayfinderMapsAction;
 use App\Adapter\Http\Action\Documentation\ReadPrivateOpenApiAction;
 use App\Adapter\Http\Action\Documentation\ReadSwaggerBootstrapAction;
 use App\Adapter\Http\Middleware\Api\Auth\ActivationAdmission;
@@ -142,6 +147,16 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         '/workspaces/{workspace_id}/projects/{project_id}/history',
         \App\Adapter\Http\Action\Api\V1\Projects\ListProjectHistoryAction::class.':handle'
     )->setName('api.v1.projects.history');
+    $wayfinder = '/workspaces/{workspace_id}/projects/{project_id}/wayfinder';
+    $api->post($wayfinder.'/maps', CreateWayfinderMapAction::class.':handle')
+        ->setName('api.v1.wayfinder.maps.create');
+    $api->get($wayfinder.'/maps', ListWayfinderMapsAction::class.':handle')->setName('api.v1.wayfinder.maps.list');
+    $api->get($wayfinder.'/maps/{map_id}', GetWayfinderMapAction::class.':handle')
+        ->setName('api.v1.wayfinder.maps.get');
+    $api->post($wayfinder.'/maps/{map_id}/tickets', CreateWayfinderTicketAction::class.':handle')
+        ->setName('api.v1.wayfinder.tickets.create');
+    $api->get($wayfinder.'/tickets/{ticket_id}', GetWayfinderTicketAction::class.':handle')
+        ->setName('api.v1.wayfinder.tickets.get');
     $api->get('/workspaces/{workspace_id}/projects/{project_id}', GetProjectAction::class.':handle')
         ->setName('api.v1.projects.get');
     $api->get('/workspaces/{workspace_id}/projects', ListProjectsAction::class.':handle')

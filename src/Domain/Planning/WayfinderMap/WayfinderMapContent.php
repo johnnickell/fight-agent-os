@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Domain\Planning\WayfinderMap;
 
+use App\Domain\Planning\PlanningNarrative;
+use InvalidArgumentException;
+
 /**
  * Class WayfinderMapContent
  *
@@ -21,8 +24,12 @@ final readonly class WayfinderMapContent
      */
     public function __construct(string $destination, string $doneCondition)
     {
-        $this->destination = self::normalize($destination);
-        $this->doneCondition = self::normalize($doneCondition);
+        try {
+            $this->destination = PlanningNarrative::normalize($destination);
+            $this->doneCondition = PlanningNarrative::normalize($doneCondition);
+        } catch (InvalidArgumentException $exception) {
+            throw new WayfinderMapInputRejected('Invalid Wayfinder map content.', previous: $exception);
+        }
     }
 
     /**
@@ -34,22 +41,5 @@ final readonly class WayfinderMapContent
             ['destination' => $this->destination, 'done_condition' => $this->doneCondition],
             JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
         ));
-    }
-
-    /**
-     * Normalizes line endings and outer whitespace without removing Markdown
-     */
-    private static function normalize(string $section): string
-    {
-        if (strlen($section) > 16000 || preg_match('//u', $section) !== 1) {
-            throw new WayfinderMapInputRejected('Invalid Wayfinder map content.');
-        }
-
-        $section = trim(str_replace(["\r\n", "\r"], "\n", $section), " \t\n");
-        if ($section === '' || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $section) === 1) {
-            throw new WayfinderMapInputRejected('Invalid Wayfinder map content.');
-        }
-
-        return $section;
     }
 }

@@ -39,6 +39,12 @@ Acceptance criteria, evidence references, use cases, and similar subordinate con
 
 Every aggregate root has a typed Fight Common `UniqueId` generated through `Uuid::comb()`. WF, EPIC, TICKET, and TASK records also have immutable human references allocated atomically per repository and artifact kind. References are never reused, including after archive or an abandoned create attempt; idempotent create commands return their original identity and reference on retry. Existing Markdown references survive migration while WF-011 mints internal IDs. Maps use internal IDs plus mutable repository-unique slugs rather than a new displayed MAP sequence.
 
+**TASK-00085 amendment — WF reference allocation:** A WF number is allocated when the ticket commits.
+The Project/kind counter rolls back with the ticket, so an unexposed tentative number may be selected again.
+A committed reference is never reused, including after archive or a lost response. This supersedes the original
+abandoned-create wording above for WF references. Ordinary Wayfinder creates use fresh authorized reads after
+a lost response, not original-result replay, as specified in [TICKET-00026](../../tickets/00026-TICKET.md).
+
 Repository ownership and human references never change. A WF ticket has one owning map, a requirement TICKET one EPIC, and an implementation TASK zero or one TICKET according to the existing standalone bug/chore rules. Same-repository reparenting is an explicit, revision-checked event with reason, hierarchy validation, and impact preview. Terminal records must be reopened first, and active execution or delivery links require human confirmation. A cross-repository move creates a new record plus explicit supersession/link evidence rather than rewriting identity or history.
 
 ### Event authority and consistency
