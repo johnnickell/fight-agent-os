@@ -94,12 +94,13 @@ export class ApiClient {
     path: string,
     body: Readonly<Record<string, unknown>>,
     csrfProof: string,
-    decode: ResponseDecoder<T>
+    decode: ResponseDecoder<T>,
+    onDispatch?: () => void
   ): Promise<ApiResult<T>> {
     if (!/^[1-9][0-9]{0,9}\.[a-f0-9]{64}$/.test(csrfProof))
       return Promise.resolve(apiFailure('protocol'));
-    return this.#request(path, decode, {}, { method: 'POST', body, csrfProof }).catch(() =>
-      apiFailure('system')
+    return this.#request(path, decode, {}, { method: 'POST', body, csrfProof, onDispatch }).catch(
+      () => apiFailure('system')
     );
   }
 
@@ -128,6 +129,7 @@ export class ApiClient {
       body: Readonly<Record<string, unknown>> | null;
       csrfProof?: string;
       successStatus?: 200 | 201;
+      onDispatch?: (() => void) | undefined;
     }>,
     rawJson = false
   ): Promise<ApiResult<T>> {
@@ -182,7 +184,7 @@ export class ApiClient {
     }
     let response: Response;
     try {
-      response = await this.#fetch(`${this.#basePath}${path}${query}`, {
+      const init: RequestInit = {
         method: mutation?.method ?? 'GET',
         headers,
         ...(mutation && mutation.body !== null ? { body: JSON.stringify(mutation.body) } : {}),
@@ -192,7 +194,9 @@ export class ApiClient {
         redirect: 'error',
         referrerPolicy: 'no-referrer',
         ...(options.signal ? { signal: options.signal } : {})
-      });
+      };
+      mutation?.onDispatch?.();
+      response = await this.#fetch(`${this.#basePath}${path}${query}`, init);
     } catch {
       return apiFailure('network');
     }

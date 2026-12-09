@@ -46,6 +46,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -541,6 +543,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 14 | [TASK-00598](00598-TASK.md) | Integrate the shared frontend candidate into the Symfony skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #391](https://github.com/johnnickell/fight-agent-os/pull/391) |
 | 15 | [TASK-00015](00015-TASK.md) | Persist password-reset grants and terminal succession | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #21](https://github.com/johnnickell/fight-agent-os/pull/21) |
 | 15 | [TASK-00599](00599-TASK.md) | Publish the first shared frontend package and scoped skeleton handoff | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #400](https://github.com/johnnickell/fight-agent-os/pull/400) |
+| 15 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | — (standalone bug) | done | — | [PR #430](https://github.com/johnnickell/fight-agent-os/pull/430) |
 | 16 | [TASK-00016](00016-TASK.md) | Establish atomic audit evidence and package delivery persistence | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #24](https://github.com/johnnickell/fight-agent-os/pull/24) |
 | 17 | [TASK-00017](00017-TASK.md) | Accept the browser-authentication security-profile ADR | [TICKET-00010 — Establish safe versioned HTTP API delivery](../tickets/00010-TICKET.md) | done | — | [PR #26](https://github.com/johnnickell/fight-agent-os/pull/26) |
 | 17 | [TASK-00116](00116-TASK.md) | Reconcile the real access-control API and security work plan | — (standalone chore) | done | — | [PR #28](https://github.com/johnnickell/fight-agent-os/pull/28) |

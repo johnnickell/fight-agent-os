@@ -72,6 +72,46 @@ describe('activation transport and volatile session ownership', () => {
     }
   });
 
+  it.each([
+    ['an invalid success body', () => jsonResponse({})],
+    [
+      'a generic server error',
+      () => jsonResponse({ status: 'error', message: 'Internal server error.' }, 500, false)
+    ],
+    [
+      'service unavailable',
+      () => jsonResponse({ status: 'error', message: 'Service unavailable.' }, 503, false)
+    ],
+    [
+      'an explicitly uncertain result',
+      () =>
+        jsonResponse(
+          {
+            status: 'error',
+            message: 'Recovery outcome uncertain. Read invitation status before another operation.'
+          },
+          503,
+          false
+        )
+    ]
+  ] as const)('retires the submission after %s', async (_case, response) => {
+    const pending = deferred<Response>();
+    const post = vi.fn(() => pending.promise);
+    const deps = activationDependencies(post);
+    const values = { password: 'marker', passwordConfirmation: 'marker' };
+    const onUnconfirmed = vi.fn();
+    const result = deps.service.submit(values, onUnconfirmed);
+    expect(await deps.service.submit(values)).toMatchObject({ error: { kind: 'cancelled' } });
+    pending.resolve(response());
+    expect(await result).toMatchObject({ error: { kind: 'uncertain' } });
+    expect(onUnconfirmed).toHaveBeenCalledOnce();
+    expect(deps.service.usable()).toBe(false);
+    expect(deps.tokens.getAccessToken()).toBeNull();
+    expect(await deps.service.submit(values)).toMatchObject({ error: { kind: 'conflict' } });
+    expect(post).toHaveBeenCalledOnce();
+    deps.service.dispose();
+  });
+
   it('does not restore memory authority after unmount even if a server mutation completes', async () => {
     const pending = deferred<Response>();
     const deps = activationDependencies(() => pending.promise);
