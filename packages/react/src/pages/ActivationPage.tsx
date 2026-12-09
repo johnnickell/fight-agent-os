@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useBrand, usePageTitle } from '../components/Brand.js';
 import { Button } from '../components/Button.js';
@@ -31,6 +31,23 @@ function LinkRecovery() {
   );
 }
 
+function UnconfirmedActivation() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <>
+      <h2 ref={heading} tabIndex={-1}>
+        Activation outcome unconfirmed
+      </h2>
+      <p>
+        Activation may already have completed. Go to sign-in to check your access. If you cannot
+        sign in, contact your administrator.
+      </p>
+      <AccountLink to="signIn">Go to sign-in</AccountLink>
+    </>
+  );
+}
+
 export function ActivationPage({
   service,
   schemas
@@ -41,7 +58,7 @@ export function ActivationPage({
   const [schema, setSchema] = useState<PublicSchema | null>(null);
   const [state, setState] = useState<'loading' | 'unavailable' | 'ready'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [complete, setComplete] = useState(false);
+  const [outcome, setOutcome] = useState<'complete' | 'unconfirmed' | null>(null);
   const { name } = useBrand();
   usePageTitle('Activate invitation');
   useEffect(() => {
@@ -63,7 +80,9 @@ export function ActivationPage({
       <h1 id="activation-heading">Make it yours.</h1>
       <p className="activation-introduction">One invitation. Your own secure account.</p>
       <div className="activation-panel">
-        {complete ? (
+        {outcome === 'unconfirmed' ? (
+          <UnconfirmedActivation />
+        ) : outcome === 'complete' ? (
           <>
             <ContentState
               kind="success"
@@ -91,7 +110,12 @@ export function ActivationPage({
             }}
           />
         ) : (
-          <ActivationForm schema={schema} service={service} onSuccess={() => setComplete(true)} />
+          <ActivationForm
+            schema={schema}
+            service={service}
+            onSuccess={() => setOutcome('complete')}
+            onUnconfirmed={() => setOutcome('unconfirmed')}
+          />
         )}
       </div>
       <p className="activation-footnote">Invite-only access. No public registration.</p>
@@ -102,16 +126,18 @@ export function ActivationPage({
 function ActivationForm({
   schema,
   service,
-  onSuccess
+  onSuccess,
+  onUnconfirmed
 }: {
   schema: PublicSchema;
   service: ActivationService;
   onSuccess: () => void;
+  onUnconfirmed: () => void;
 }) {
   const form = usePublicForm({
     schema,
     initialValues: { password: '', passwordConfirmation: '' },
-    submit: (values) => service.submit(values),
+    submit: (values) => service.submit(values, onUnconfirmed),
     onSuccess,
     failureMessage
   });

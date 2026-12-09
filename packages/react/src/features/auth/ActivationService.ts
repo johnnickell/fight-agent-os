@@ -13,6 +13,7 @@ export class ActivationService {
   readonly #credential: ActivationCredential;
   readonly #tokens: MemoryAccessToken;
   #active = true;
+  #submitting = false;
 
   constructor(
     api: ApiClient,
@@ -30,36 +31,58 @@ export class ActivationService {
     return this.#credential.current() !== null;
   }
 
-  async submit(values: Readonly<Record<string, string>>): Promise<ApiResult<true>> {
+  async submit(
+    values: Readonly<Record<string, string>>,
+    onUnconfirmed?: () => void
+  ): Promise<ApiResult<true>> {
     const material = this.#credential.current();
     if (!material || !this.#active) return apiFailure('conflict');
-    const bootstrap = this.#csrf.current() ?? null;
-    const proof = bootstrap
-      ? { ok: true as const, value: bootstrap }
-      : await this.#csrf.bootstrap();
-    if (!proof.ok) return proof;
-    if (!this.#active) return apiFailure('cancelled');
-    const startedAt = performance.now();
-    const result = await this.#api.post(
-      '/auth/activate',
-      {
-        user_id: material.userId,
-        credential: material.credential,
-        password: values.password ?? '',
-        password_confirmation: values.passwordConfirmation ?? ''
-      },
-      proof.value.proof,
-      decodeSessionAccess
-    );
-    if (result.ok) {
-      this.#credential.clear();
-      this.#csrf.clear();
-      if (this.#active) this.#tokens.accept(result.value.accessToken, startedAt);
-      return { ok: true, value: true, correlationId: result.correlationId };
+    if (this.#submitting) return apiFailure('cancelled');
+    this.#submitting = true;
+    try {
+      const bootstrap = this.#csrf.current();
+      const proof = bootstrap
+        ? { ok: true as const, value: bootstrap }
+        : await this.#csrf.bootstrap();
+      if (!proof.ok) return proof;
+      if (!this.#active) return apiFailure('cancelled');
+      const startedAt = performance.now();
+      let dispatched = false;
+      const result = await this.#api.post(
+        '/auth/activate',
+        {
+          user_id: material.userId,
+          credential: material.credential,
+          password: values.password ?? '',
+          password_confirmation: values.passwordConfirmation ?? ''
+        },
+        proof.value.proof,
+        decodeSessionAccess,
+        () => {
+          dispatched = true;
+        }
+      );
+      if (result.ok) {
+        this.#credential.clear();
+        this.#csrf.clear();
+        if (this.#active) this.#tokens.accept(result.value.accessToken, startedAt);
+        return { ok: true, value: true, correlationId: result.correlationId };
+      }
+      if (
+        dispatched &&
+        ['network', 'protocol', 'system', 'unavailable', 'uncertain'].includes(result.error.kind)
+      ) {
+        this.#credential.clear();
+        this.#csrf.clear();
+        if (this.#active) onUnconfirmed?.();
+        return apiFailure('uncertain', result.error.correlationId);
+      }
+      if (['conflict', 'gone', 'not-found'].includes(result.error.kind)) this.#credential.clear();
+      if (result.error.kind === 'authorization') this.#csrf.clear();
+      return result;
+    } finally {
+      this.#submitting = false;
     }
-    if (['conflict', 'gone', 'not-found'].includes(result.error.kind)) this.#credential.clear();
-    if (result.error.kind === 'authorization') this.#csrf.clear();
-    return result;
   }
 
   dispose(): void {

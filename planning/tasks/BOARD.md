@@ -21,7 +21,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 15 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | — (standalone bug) | in-progress | — | — |
 
 ## Ready Frontier
 
