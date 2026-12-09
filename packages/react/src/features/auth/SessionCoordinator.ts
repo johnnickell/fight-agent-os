@@ -42,6 +42,7 @@ type SignalBody =
         | 'terminal'
         | 'refresh-unconfirmed'
         | 'invalidate'
+        | 'login-started'
         | 'authority-changed'
         | 'logout'
         | 'password-change'
@@ -106,7 +107,7 @@ export class SessionCoordinator {
   #foreground = true;
   #currentSessionId: string | null = null;
   #realtimeGrant: string | null = null;
-  readonly #realtimeGrantListeners = new Set<() => void>();
+  readonly #realtimeGrantListeners = new Set<{ listener: () => void }>();
   readonly #sessionListeners = new Set<() => void>();
 
   constructor(dependencies: {
@@ -151,8 +152,9 @@ export class SessionCoordinator {
 
   /** Notifies only on grant changes; read the current value with getRealtimeGrant. */
   subscribeRealtimeGrant = (listener: () => void): (() => void) => {
-    if (this.#active) this.#realtimeGrantListeners.add(listener);
-    return () => this.#realtimeGrantListeners.delete(listener);
+    const subscription = { listener };
+    if (this.#active) this.#realtimeGrantListeners.add(subscription);
+    return () => this.#realtimeGrantListeners.delete(subscription);
   };
 
   /** One cold restoration or explicit retry; terminal/logout barriers require explicit login. */
@@ -279,6 +281,7 @@ export class SessionCoordinator {
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
     this.#send({ kind: 'invalidate' });
+    this.#send({ kind: 'login-started' });
     this.#setRealtimeGrant(null);
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     const result = await this.#login.submit(values, remember);
@@ -443,6 +446,7 @@ export class SessionCoordinator {
       if (message.kind === 'refresh-unconfirmed') this.#untrackedUnconfirmed = message;
       if (
         message.kind !== 'invalidate' &&
+        message.kind !== 'login-started' &&
         message.kind !== 'authority-changed' &&
         message.kind !== 'logout' &&
         message.kind !== 'terminal' &&
@@ -487,6 +491,11 @@ export class SessionCoordinator {
     }
     if (message.kind === 'authority-changed') {
       this.#signal(this.#tokens.getAccessToken() ? 'authority-changed' : 'refresh-started');
+      return;
+    }
+    if (message.kind === 'login-started') {
+      // Invalidation fences access; only account replacement clears a grant kept during refresh.
+      this.#setRealtimeGrant(null);
       return;
     }
     if (message.kind === 'invalidate') {
@@ -618,9 +627,10 @@ export class SessionCoordinator {
   #setRealtimeGrant(grant: string | null): void {
     if (this.#realtimeGrant === grant) return;
     this.#realtimeGrant = grant;
-    for (const listener of this.#realtimeGrantListeners) {
+    for (const subscription of [...this.#realtimeGrantListeners]) {
+      if (!this.#realtimeGrantListeners.has(subscription)) continue;
       try {
-        listener();
+        subscription.listener();
       } catch {
         // Host observers must not interrupt credential adoption or clearing.
       }

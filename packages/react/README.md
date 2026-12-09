@@ -60,10 +60,11 @@ update();
 
 `null` means the current session has no usable `rtt` field. Login and successful refresh replace the grant,
 including removing it if the new token has no grant. Sign-out and terminal clearing remove it immediately.
-A pending or recoverably failed refresh retains the previous grant; this does not extend its validity. Reading or
-observing the grant makes no request and starts no extra refresh loop. Treat it as an opaque credential for the
-realtime consumer only, not as proof of API permission. Do not persist or log it. The API never returns the outer
-access JWT.
+A pending or recoverably failed refresh alone retains the previous grant; this does not extend its validity.
+An explicit login attempt removes the previous grant, including in same-origin tabs that receive the login
+notice, even during or after a failed refresh. Reading or observing the grant makes no request and starts no
+extra refresh loop. Treat it as an opaque credential for the realtime consumer only, not as proof of API
+permission. Do not persist or log it. The API never returns the outer access JWT.
 
 ## Backend and local setup
 

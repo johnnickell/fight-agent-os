@@ -479,7 +479,11 @@ describe('public account realtime grant', () => {
     });
   }
 
-  function liveSession() {
+  function mockGrantRequests() {
+    const login = vi.fn<() => Response | Promise<Response>>(() =>
+      access({ rtt: 'synthetic-first' })
+    );
+    const refresh = vi.fn<() => Response | Promise<Response>>();
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       switch (input) {
         case '/api/v1/auth/csrf': {
@@ -487,7 +491,7 @@ describe('public account realtime grant', () => {
           return jsonResponse({ proof: `${expiry}.${'a'.repeat(64)}`, expires_at: expiry });
         }
         case '/api/v1/auth/login':
-          return access({ rtt: 'synthetic-first' });
+          return login();
         case '/api/v1/auth/refresh':
           return refresh();
         case '/api/v1/auth/logout':
@@ -503,7 +507,10 @@ describe('public account realtime grant', () => {
           throw new Error('Unexpected account request');
       }
     });
-    const refresh = vi.fn<() => Response | Promise<Response>>();
+    return { fetch, login, refresh };
+  }
+
+  function liveSession(requests = mockGrantRequests()) {
     const { authority, coordinator } = createAccountSession(runtime, () => ({
       clear: vi.fn(),
       dispose: vi.fn()
@@ -512,9 +519,8 @@ describe('public account realtime grant', () => {
     const observed: (string | null)[] = [];
     const unsubscribe = subscribeRealtimeGrant(() => observed.push(getRealtimeGrant()));
     return {
+      ...requests,
       coordinator,
-      fetch,
-      refresh,
       getRealtimeGrant,
       observed,
       unsubscribe,
@@ -583,6 +589,114 @@ describe('public account realtime grant', () => {
       expect(session.coordinator.getSnapshot()).toEqual({ status: 'terminal' });
       expect(session.getRealtimeGrant()).toBeNull();
       expect(session.observed).toEqual(['synthetic-first', null]);
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it.each(['failed', 'pending'] as const)(
+    'retires the previous grant on peer replacement with a %s local refresh',
+    async (status) => {
+      const channels = new Set<TestChannel>();
+      class TestChannel {
+        onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+
+        constructor() {
+          channels.add(this);
+        }
+
+        postMessage(data: unknown) {
+          for (const peer of channels) {
+            if (peer !== this)
+              queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
+          }
+        }
+
+        close() {
+          channels.delete(this);
+        }
+      }
+      vi.stubGlobal('isSecureContext', true);
+      vi.stubGlobal('BroadcastChannel', TestChannel);
+      const requests = mockGrantRequests();
+      const first = liveSession(requests);
+      const peer = liveSession(requests);
+      const started = deferred<void>();
+      const response = deferred<Response>();
+      const loginStarted = deferred<void>();
+      const loginResponse = deferred<Response>();
+      const unavailable = () =>
+        jsonResponse({ status: 'error', message: 'Unavailable' }, 503, false);
+      try {
+        expect(await first.signIn()).toMatchObject({ ok: true });
+        requests.refresh.mockImplementationOnce(() => {
+          started.resolve();
+          return response.promise;
+        });
+        const pending = first.coordinator.restore();
+        await started.promise;
+        if (status === 'failed') {
+          response.resolve(unavailable());
+          expect(await pending).toMatchObject({ ok: false });
+          expect(first.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+
+          requests.refresh.mockImplementationOnce(unavailable);
+          expect(await peer.coordinator.restore()).toMatchObject({ ok: false });
+          expect(first.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+          expect(requests.refresh).toHaveBeenCalledTimes(2);
+        }
+        expect(first.getRealtimeGrant()).toBe('synthetic-first');
+        expect(first.observed).toEqual(['synthetic-first']);
+
+        requests.login.mockImplementationOnce(() => {
+          loginStarted.resolve();
+          return loginResponse.promise;
+        });
+        const replacement = peer.coordinator.submit({ email: 'replacement@example.test' }, false);
+        await loginStarted.promise;
+        expect(first.getRealtimeGrant()).toBeNull();
+        expect(first.observed).toEqual(['synthetic-first', null]);
+
+        if (status === 'pending') {
+          response.resolve(access({ rtt: 'synthetic-late' }));
+          expect(await pending).toMatchObject({ ok: false });
+          expect(first.getRealtimeGrant()).toBeNull();
+          expect(first.observed).toEqual(['synthetic-first', null]);
+        }
+        loginResponse.resolve(access({ rtt: 'synthetic-replacement' }));
+        expect(await replacement).toMatchObject({ ok: true });
+        expect(peer.getRealtimeGrant()).toBe('synthetic-replacement');
+        expect(requests.refresh).toHaveBeenCalledTimes(status === 'failed' ? 2 : 1);
+      } finally {
+        first.dispose();
+        peer.dispose();
+        response.resolve(unavailable());
+        loginResponse.resolve(unavailable());
+      }
+    }
+  );
+
+  it('notifies only eligible subscriptions and honors an unsubscribe during delivery', async () => {
+    const session = liveSession();
+    const late = vi.fn();
+    const removed = vi.fn();
+    const subscribe = session.coordinator.subscribeRealtimeGrant;
+    try {
+      const stopFirst = subscribe(() => {
+        stopFirst();
+        stopRemoved();
+        subscribe(late);
+        subscribe(removed);
+      });
+      const stopRemoved = subscribe(removed);
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      expect(late).not.toHaveBeenCalled();
+      expect(removed).not.toHaveBeenCalled();
+
+      session.refresh.mockReturnValueOnce(access({ rtt: 'synthetic-next' }));
+      expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+      expect(late).toHaveBeenCalledOnce();
+      expect(removed).toHaveBeenCalledOnce();
     } finally {
       session.dispose();
     }
