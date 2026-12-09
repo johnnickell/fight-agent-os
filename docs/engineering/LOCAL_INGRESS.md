@@ -237,7 +237,7 @@ nor rendering allocates a QA worktree; neither produces a ready URL. QA up/down 
 
 For a Human QA checkout, retire it with `./bin/qa down /absolute/qa/checkout`. For engineering or qualification
 worktrees, use this order for explicit retirement. Ordinary stop or down only affects the runtime and
-keeps the saved inbox opt-in.
+keeps saved inbox and browser tool opt-ins.
 
 1. Run `./bin/down --worktree /absolute/registered/checkout`. Verify that the selected gateway, routes,
    containers (including Mailpit) and disposable storage are gone, without touching peers.
@@ -366,6 +366,46 @@ Use [optional local domains](LOCAL_DOMAINS.md) for explicit primary and TASK/che
 registration beneath each enrolled `local.{domain}`, automatic enrolled-checkout
 registration during startup, project base/wildcard leaves and Fight-owned scoped DNS.
 DockerProxy is optional. Unenrolled projects retain their direct/`.localhost` paths.
+
+### Named browser tools
+
+[Authorize an exact tool URL](LOCAL_DOMAINS.md#opt-in-to-a-named-https-tool) only after the matching supplier
+and project gateway are available. Use compatible operator tools and adopt the updated supplier for its
+existing mode through the supplier owner. In external mode the front door must already pass through the exact TLS name. In Herd mode follow the
+scoped include procedure for opt-in and opt-out; keep every peer block and the shared zone leaf. No new DNS
+or CA enrollment is needed. Framework starters and the generic app preview do not offer named tools.
+
+For projects implementing the gateway contract:
+
+1. In the selected checkout's `etc/local-tooling.json`, add an `https_tools` list, e.g. `["s3"]`. Each name
+   is a unique lowercase DNS label starting with a letter. `local`, `mail`, `mail-*`, `task` and `task-*`
+   are reserved. The fully derived hostname must also fit DNS length limits. The declaration contains no
+   upstream address or port.
+2. From the supplier, read the exact checkout binding with `bin/local-domain ensure --project-root
+   /absolute/canonical/app` (for a TASK add `--worktree /absolute/checkout --task TASK-NNNNN`). Use the
+   approved plan's exact URL, the binding `id`, and the `tools` entries matching this Compose project.
+   Render the tool server only for a still-declared, authorized tool offered by this startup. Advertise
+   those names, comma-separated without spaces, as `FIGHT_LOCAL_TOOLS` on the same `https` service, and
+   set `FIGHT_LOCAL_CHECKOUT` to the binding ID. Keep `VIRTUAL_HOST` set to the **app** name and use
+   `FIGHT_LOCAL_INGRESS=1`, `VIRTUAL_PROTO=https` and `VIRTUAL_PORT=8443`. Compose must label the gateway
+   with its exact working directory and project. An offer by itself grants no route.
+3. Give each tool its own exact-name server on 8443 with the project base/wildcard leaf and existing CA.
+   Match raw Host and TLS SNI exactly and reject non-origin-form requests, as in the
+   [Mailpit server template](../../etc/docker/https/mailpit.conf.tmpl). Use the
+   [closed header list](../../etc/docker/ingress/proxy-headers.conf), and preserve the tool's same-origin
+   and access protections. Configure a fixed private backend for the declared UI in the project gateway;
+   never look up a service or URL from the requested name. Keep the tool on the checkout's private network
+   with no host ports, and provide no default or app fallback. Named tool routes forward ordinary browser
+   HTTP only; they do not forward WebSocket upgrades or non-HTTP ports. Validate with `nginx -t` before
+   offering the route. Size the gateway's Nginx `server_names_hash_bucket_size` for the supported name length.
+
+First confirm the exact registered name and saved choice with `bin/local-domain status`, then inspect the
+selected gateway's offer and private backend. `bin/ingress status` probes each rendered tool's HTTPS root
+and lists verified tool origins separately from application and inbox origins. Open the exact URL using
+normal DNS and browser trust; a successful root probe alone does not qualify the browser UI. For a stopped
+or withdrawn name, confirm no route and check that the app, peer tools and inboxes still respond. To retire
+an enrolled checkout, remove the binding and its tool choices while the checkout is registered, then follow
+[scoped retirement](#scoped-task-preparation-and-retirement). Do not remove the shared zone leaf.
 
 <a id="primary-mailpit-inbox"></a>
 

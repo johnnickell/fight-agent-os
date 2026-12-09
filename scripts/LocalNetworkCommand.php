@@ -88,7 +88,9 @@ function dispatch(string $tool, string $action, array $args): void
                 $action === 'plan' ? ['--primary', '--remove'] : [],
                 [
                     '--project-root', '--worktree', '--task',
-                    ...($action === 'plan' ? ['--namespace', '--mailpit', '--app-slug', '--app-project-root'] : [])
+                    ...($action === 'plan' ? [
+                        '--namespace', '--mailpit', '--tool', '--tool-state', '--app-slug', '--app-project-root'
+                    ] : [])
                 ]
             );
             Native::require($rest === [], 'Unexpected local-domain arguments');
@@ -109,7 +111,9 @@ function dispatch(string $tool, string $action, array $args): void
                     $o['--task'] ?? null,
                     isset($o['--primary']),
                     isset($o['--remove']),
-                    $o['--mailpit'] ?? null
+                    $o['--mailpit'] ?? null,
+                    $o['--tool'] ?? null,
+                    $o['--tool-state'] ?? null
                 );
             } else {
                 echo Native::json(DomainBinding::ensure($target, $o['--task'] ?? null, false, $supplier))."\n";
