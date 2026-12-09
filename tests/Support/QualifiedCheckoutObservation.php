@@ -18,10 +18,14 @@ use Closure;
 final class QualifiedCheckoutObservation implements CheckoutObserver
 {
     public bool $replacePrimary = false;
+    public bool $replaceCommon = false;
     public string $rootLocator = 'root:sample';
     public string $siblingPath = 'sibling';
     public string $primaryPath = 'checkout';
-    public string $sourceLocator = 'https://example.test/sample.git';
+    public ?string $sourceLocator = 'https://example.test/sample.git';
+    public ?string $secondSource = null;
+    public bool $hasMarker = false;
+    public string $activation = 'initial';
 
     /**
      * Constructs QualifiedCheckoutObservation
@@ -47,27 +51,41 @@ final class QualifiedCheckoutObservation implements CheckoutObserver
         $primary = $relativePath !== $this->siblingPath;
         $checkout = $relativePath === 'clone' ? 'clone' : $this->primaryPath;
         $common = $mount.'/'.$checkout.'/.git';
-        $commonObject = $checkout === 'clone' ? 'clone' : 'checkout';
-        $object = $primary ? ($this->replacePrimary ? 'replacement' : $relativePath) : 'sibling';
+        $commonObject = $checkout === 'clone' ? 'clone' : ($this->replaceCommon ? 'replacement' : 'checkout');
+        $object = match (true) {
+            !$primary => 'sibling',
+            $this->replacePrimary => 'replacement',
+            $checkout === 'clone' => 'clone',
+            default => 'checkout'
+        };
+        $admin = $primary ? $common : $common.'/worktrees/sibling';
 
+        $remotes = [];
+        foreach (['origin' => $this->sourceLocator, 'upstream' => $this->secondSource] as $name => $locator) {
+            if ($locator !== null) {
+                $remotes[] = ['name' => $name, 'kind' => 'url', 'locator' => $locator];
+            }
+        }
         $evidence = new CheckoutEvidence(
             $rootLocator,
             $mount,
             $mount.'/'.$relativePath,
             $common,
-            $primary ? $common : $common.'/worktrees/sibling',
-            'private-mount-observation',
+            $admin,
+            'private-mount-observation-'.$this->activation,
             'private-object-'.$object,
-            false,
+            $this->hasMarker,
             $checkout === 'clone' ? [] : [$mount.'/'.($primary ? $this->siblingPath : $this->primaryPath)],
             [],
-            [['name' => 'origin', 'kind' => 'url', 'locator' => $this->sourceLocator]],
+            $remotes,
             $primary ? 'branch' : 'detached',
             new CheckoutContinuity(
                 '/private-host/'.$checkout.'/.git',
                 '/private-host/'.$relativePath,
-                hash('sha256', $rootLocator.':'.$commonObject),
-                hash('sha256', $object)
+                hash('sha256', $rootLocator.':'.$this->activation.':'.$commonObject),
+                hash('sha256', $object.':'.$admin),
+                hash('sha256', $object),
+                hash('sha256', $commonObject)
             ),
             $primary ? 'main' : null
         );

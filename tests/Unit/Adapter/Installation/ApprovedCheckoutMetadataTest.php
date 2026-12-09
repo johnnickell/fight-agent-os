@@ -63,6 +63,9 @@ final class ApprovedCheckoutMetadataTest extends TestCase
         self::assertNotNull($linked?->continuity);
         self::assertSame(self::HOST.self::COMMON, $original->continuity->commonPath);
         self::assertSame($original->continuity->commonPath, $linked->continuity->commonPath);
+        self::assertNotNull($original->continuity->commonDirectoryIdentity);
+        self::assertSame($original->continuity->commonDirectoryIdentity, $linked->continuity->commonDirectoryIdentity);
+        self::assertNotSame($original->continuity->commonDirectoryIdentity, $linked->continuity->directoryIdentity);
         self::assertSame(self::HOST.'/original', $original->continuity->worktreePath);
         self::assertSame(self::HOST.'/linked', $linked->continuity->worktreePath);
         self::assertSame('feature/main', $original->branch);
@@ -71,6 +74,30 @@ final class ApprovedCheckoutMetadataTest extends TestCase
         self::assertSame(1, $linked->availableLinkedWorktrees);
         self::assertSame(2, $linked->unavailableLinkedWorktrees);
         self::assertStringNotContainsString('feature/main', $original->canonical());
+    }
+
+    /**
+     * Keeps independent directory evidence stable across a change of locator
+     */
+    public function testDirectoryObservationDoesNotDependOnLocator(): void
+    {
+        $this->ordinary();
+        $observer = $this->observer();
+        $host = HostId::generate();
+        $before = $observer->observe($host, 'root:sample', 'original')?->continuity;
+        self::assertNotNull($before);
+        self::assertNotNull($before->directoryIdentity);
+
+        $renamed = [];
+        foreach ($this->entries as $path => $contents) {
+            $renamed[$path === '' ? '' : '/moved'.substr($path, strlen('/original'))] = $contents;
+        }
+        $this->entries = $renamed;
+        $after = $observer->observe($host, 'root:sample', 'moved')?->continuity;
+        self::assertNotNull($after);
+        self::assertSame($before->commonIdentity, $after->commonIdentity);
+        self::assertSame($before->directoryIdentity, $after->directoryIdentity);
+        self::assertNotSame($before->worktreeIdentity, $after->worktreeIdentity);
     }
 
     /**

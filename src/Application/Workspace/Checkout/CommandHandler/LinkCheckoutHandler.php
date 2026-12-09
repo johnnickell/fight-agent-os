@@ -80,7 +80,8 @@ final readonly class LinkCheckoutHandler implements CommandHandler
                     $project->id,
                     $host->id,
                     $continuity->commonPath,
-                    $continuity->commonIdentity
+                    $continuity->commonIdentity,
+                    commonDirectoryIdentity: $continuity->commonDirectoryIdentity
                 );
                 $this->checkoutRepository->add($checkout);
             } else {
@@ -93,7 +94,8 @@ final readonly class LinkCheckoutHandler implements CommandHandler
                 $command->relativePath,
                 $continuity->worktreePath,
                 $continuity->worktreeIdentity,
-                $evidence->approvalIdentity
+                $evidence->approvalIdentity,
+                directoryIdentity: $continuity->directoryIdentity
             );
             $this->worktreeRepository->add($worktree);
             $this->checkoutLinkAudit->linked($worktree, $isNew, $command->actorId, $this->clock->now());

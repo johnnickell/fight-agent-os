@@ -20,6 +20,11 @@ interface CheckoutRepository
     public function at(HostId $hostId, string $commonPath): ?Checkout;
 
     /**
+     * Finds a retained common-directory observation on the Host, including superseded history
+     */
+    public function observed(HostId $hostId, string $commonIdentity): ?Checkout;
+
+    /**
      * Adds a Checkout with a unique Host locator and activation-bound common-directory observation
      */
     public function add(Checkout $checkout): void;
@@ -28,4 +33,14 @@ interface CheckoutRepository
      * Advances the physical revision only for the exact current active Project
      */
     public function advanceProjectRevision(Project $project): void;
+
+    /**
+     * Updates one confirmed common-directory locator without releasing the Checkout identity
+     */
+    public function relink(Checkout $checkout): void;
+
+    /**
+     * Releases the superseded common-directory location while retaining its identity and locator
+     */
+    public function supersede(Checkout $checkout): void;
 }

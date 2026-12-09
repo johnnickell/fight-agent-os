@@ -24,6 +24,16 @@ interface ProjectRepository
     public function getById(WorkspaceId $workspaceId, ProjectId $projectId): ?Project;
 
     /**
+     * Reads and locks the Project before changing lifecycle, source or admitting downstream references
+     */
+    public function lock(WorkspaceId $workspaceId, ProjectId $projectId): ?Project;
+
+    /**
+     * Persists a source or lifecycle transition and updates exactly its corresponding claims
+     */
+    public function saveTransition(Project $before, Project $after): void;
+
+    /**
      * Returns a deterministic bounded slice ordered by creation time then identity
      *
      * @return list<Project>
@@ -39,4 +49,15 @@ interface ProjectRepository
      * Checks canonical active source membership without disclosing the owning Project
      */
     public function hasActiveSource(WorkspaceId $workspaceId, SourceDescriptor $source): bool;
+
+    /**
+     * Counts distinct active sources' owners without disclosing their identities
+     *
+     * @phpstan-param list<SourceDescriptor> $sources
+     */
+    public function countActiveSourceOwners(
+        WorkspaceId $workspaceId,
+        array $sources,
+        ?ProjectId $excludeProject = null
+    ): int;
 }

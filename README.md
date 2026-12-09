@@ -23,8 +23,10 @@ React/TypeScript.
   Permissions pages use the same authority model for custom-role changes and read-only permission browsing.
   Production qualification remains separate.
 - **Planning:** Markdown records are authoritative, organized as EPIC → TICKET → TASK. Workspace
-  bootstrap, Project registration, and [confirmed checkout linking and Worktree designation](docs/engineering/REPOSITORY_REGISTRATION.md#confirm-list-and-designate-physical-links)
-  are implemented. Browser Planning and database cutover remain planned.
+  bootstrap, Project registration, confirmed checkout linking and Worktree designation are implemented.
+  The [Project API](docs/engineering/REPOSITORY_REGISTRATION.md#reconcile-a-checkout-or-change-a-registration)
+  explains checkout matches, supports confirmed relinking and source changes, and archives or restores registrations
+  without deleting local files. Browser Planning and database cutover remain planned.
 - **Agent tooling:** the Pi package provides terminal presentation, workflow roles, local skills and
   stage coordination. Complete managed execution, isolation, accounting and recovery remain under
   development; a worktree or workflow role is not a security sandbox.

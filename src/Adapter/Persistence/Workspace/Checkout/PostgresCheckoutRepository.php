@@ -44,7 +44,9 @@ final readonly class PostgresCheckoutRepository implements CheckoutRepository
             ProjectId::fromString($row['project_id']),
             HostId::fromString($row['host_id']),
             $row['common_path'],
-            $row['common_identity']
+            $row['common_identity'],
+            $row['common_path_key'] === null,
+            $row['common_directory_identity']
         );
     }
 
@@ -64,16 +66,30 @@ final readonly class PostgresCheckoutRepository implements CheckoutRepository
     /**
      * @inheritDoc
      */
+    public function observed(HostId $hostId, string $commonIdentity): ?Checkout
+    {
+        $row = $this->connection->fetchAssociative(
+            'SELECT * FROM checkouts WHERE host_id = ? AND common_identity = ?',
+            [$hostId->toString(), $commonIdentity]
+        );
+
+        return $row === false ? null : self::restore($row);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function add(Checkout $checkout): void
     {
         try {
             $inserted = $this->connection->executeStatement(<<<'SQL'
-INSERT INTO checkouts (id, workspace_id, project_id, host_id, common_path, common_path_key, common_identity)
-VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_checkout_host_location DO NOTHING
+INSERT INTO checkouts (id, workspace_id, project_id, host_id, common_path, common_path_key,
+                       common_identity, common_directory_identity)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_checkout_host_location DO NOTHING
 SQL, [
                 $checkout->id->toString(), $checkout->workspaceId->toString(), $checkout->projectId->toString(),
                 $checkout->hostId->toString(), $checkout->commonPath, hash('sha256', $checkout->commonPath),
-                $checkout->commonIdentity
+                $checkout->commonIdentity, $checkout->commonDirectoryIdentity
             ]);
         } catch (UniqueConstraintViolationException $exception) {
             if (str_contains($exception->getMessage(), 'unique constraint "uq_checkout_host_observation"')) {
@@ -82,6 +98,40 @@ SQL, [
             throw $exception;
         }
         if ($inserted !== 1) {
+            throw new ProjectConflict('checkout_claim');
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function relink(Checkout $checkout): void
+    {
+        try {
+            $updated = $this->connection->update('checkouts', [
+                'common_path'               => $checkout->commonPath,
+                'common_path_key'           => hash('sha256', $checkout->commonPath),
+                'common_identity'           => $checkout->commonIdentity,
+                'common_directory_identity' => $checkout->commonDirectoryIdentity
+            ], ['id' => $checkout->id->toString(), 'project_id' => $checkout->projectId->toString()]);
+        } catch (UniqueConstraintViolationException) {
+            throw new ProjectConflict('checkout_claim');
+        }
+        if ($updated !== 1) {
+            throw new ProjectConflict('checkout_claim');
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function supersede(Checkout $checkout): void
+    {
+        $updated = $this->connection->executeStatement(
+            'UPDATE checkouts SET common_path_key = NULL WHERE id = ? AND common_path_key IS NOT NULL',
+            [$checkout->id->toString()]
+        );
+        if ($updated !== 1) {
             throw new ProjectConflict('checkout_claim');
         }
     }

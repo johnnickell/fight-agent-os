@@ -13,11 +13,9 @@ use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Driver\PgSQL\Exception as PgSqlException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Query\QueryBuilder;
 use Doctrine\DBAL\Result;
@@ -41,13 +39,12 @@ final class PostgresProjectRepositoryTest extends TestCase
         $row = $this->row($workspace, $project);
         $connection = $this->createMock(Connection::class);
         $scope = [$workspace->toString(), $project->toString()];
+        $row['source_snapshot'] = json_encode([
+            ['source_role' => 'equivalent', 'source_key' => $this->source('mirror')->key()],
+            ['source_role' => 'primary', 'source_key' => $this->source('primary')->key()]
+        ], JSON_THROW_ON_ERROR);
         $connection->expects(self::once())->method('fetchAssociative')->with(self::anything(), $scope)
             ->willReturn($row);
-        $connection->expects(self::once())->method('fetchAllAssociative')->with(self::anything(), $scope)
-            ->willReturn([
-                ['source_role' => 'equivalent', 'source_key' => $this->source('mirror')->key()],
-                ['source_role' => 'primary', 'source_key' => $this->source('primary')->key()]
-            ]);
 
         $restored = (new PostgresProjectRepository($connection))->getById($workspace, $project);
 
@@ -77,7 +74,11 @@ final class PostgresProjectRepositoryTest extends TestCase
         $second = ProjectId::generate();
         $result = $this->createStub(Result::class);
         $result->method('fetchAllAssociative')->willReturn([
-            $this->row($workspace, $first), $this->row($workspace, $second)
+            $this->row($workspace, $first),
+            [...$this->row($workspace, $second), 'source_snapshot' => json_encode([
+                ['source_role' => 'primary', 'source_key' => $this->source('b')->key()],
+                ['source_role' => 'equivalent', 'source_key' => $this->source('c')->key()]
+            ], JSON_THROW_ON_ERROR)]
         ]);
         $connection = $this->createMock(Connection::class);
         $connection->method('createQueryBuilder')->willReturn(new QueryBuilder($connection));
@@ -86,22 +87,6 @@ final class PostgresProjectRepositoryTest extends TestCase
             static fn (string $sql): bool => str_contains($sql, 'WHERE workspace_id = :workspace ')
                 && preg_match('/ORDER BY created_at(?: ASC)?, id(?: ASC)? LIMIT 2 OFFSET 3\z/', $sql) === 1
         ), ['workspace' => $workspace->toString()])->willReturn($result);
-        $connection->expects(self::once())->method('fetchAllAssociative')->with(
-            self::anything(),
-            [$workspace->toString(), [$first->toString(), $second->toString()]],
-            [ParameterType::STRING, ArrayParameterType::STRING]
-        )->willReturn([
-            [
-                'project_id'  => $second->toString(),
-                'source_role' => 'primary',
-                'source_key'  => $this->source('b')->key()
-            ],
-            [
-                'project_id'  => $second->toString(),
-                'source_role' => 'equivalent',
-                'source_key'  => $this->source('c')->key()
-            ]
-        ]);
 
         $page = new PostgresProjectRepository($connection)->slice($workspace, 3, 2);
         self::assertSame([$first->toString(), $second->toString()], array_map(
@@ -183,7 +168,7 @@ final class PostgresProjectRepositoryTest extends TestCase
         $project = ProjectId::generate();
         $connection = $this->createMock(Connection::class);
         $connection->method('fetchAssociative')->willReturn([
-            ...$this->row($workspace, $project), 'lifecycle' => 'archived'
+            ...$this->row($workspace, $project), 'lifecycle' => 'unknown'
         ]);
         $connection->expects(self::never())->method('fetchAllAssociative');
 
@@ -200,9 +185,11 @@ final class PostgresProjectRepositoryTest extends TestCase
         $workspace = WorkspaceId::generate();
         $project = ProjectId::generate();
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchAssociative')->willReturn($this->row($workspace, $project));
-        $connection->method('fetchAllAssociative')->willReturn([
-            ['source_role' => 'primary', 'source_key' => '{"type":"unknown","locator":"private-value"}']
+        $connection->method('fetchAssociative')->willReturn([
+            ...$this->row($workspace, $project),
+            'source_snapshot' => json_encode([
+                ['source_role' => 'primary', 'source_key' => '{"type":"unknown","locator":"private-value"}']
+            ], JSON_THROW_ON_ERROR)
         ]);
 
         $this->expectException(LogicException::class);
@@ -289,6 +276,43 @@ final class PostgresProjectRepositoryTest extends TestCase
     }
 
     /**
+     * Keeps a competing restore's source-claim failure within the Project conflict contract
+     */
+    public function testRestoreReportsCompetingSourceClaim(): void
+    {
+        $project = $this->project();
+        $before = $project->archive(1, false, $project->updatedBy, $project->updatedAt->modify('+1 second'));
+        $after = $before->restore(2, 1, $before->updatedBy, $before->updatedAt->modify('+1 second'));
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->expects(self::once())->method('update')->willReturn(1);
+        $connection->expects(self::once())->method('executeStatement')->willThrowException(
+            new UniqueConstraintViolationException(new PgSqlException(
+                'duplicate key value violates unique constraint "uq_workspace_project_active_source"',
+                '23505'
+            ), null)
+        );
+        try {
+            new PostgresProjectRepository($connection)->saveTransition($before, $after);
+            self::fail('Expected the competing source claim to refuse restore.');
+        } catch (ProjectConflict $conflict) {
+            self::assertSame('source', $conflict->reason);
+        }
+    }
+
+    /**
+     * Refuses a Project lock without the owning transaction
+     */
+    public function testCannotLockWithoutTransaction(): void
+    {
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(false);
+        $connection->expects(self::never())->method('fetchAssociative');
+        $this->expectException(\LogicException::class);
+        new PostgresProjectRepository($connection)->lock(WorkspaceId::generate(), ProjectId::generate());
+    }
+
+    /**
      * Distinguishes Project claims from unrelated storage constraints
      *
      * @return iterable<string, array{string, ?string}>
@@ -298,6 +322,114 @@ final class PostgresProjectRepositoryTest extends TestCase
         yield 'slug' => ['uq_workspace_project_active_slug', 'slug'];
         yield 'source' => ['uq_workspace_project_active_source', 'source'];
         yield 'unrelated' => ['projects_pkey', null];
+    }
+
+    /**
+     * Counts distinct scoped claimants and excludes the Project being changed
+     */
+    public function testClaimOwnerCountExcludesTheSelectedProject(): void
+    {
+        $project = $this->project();
+        $keys = array_map(static fn (SourceDescriptor $source): string => $source->key(), $project->sources->all());
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('fetchOne')->with(
+            self::stringContains('AND project_id <> ?'),
+            [$project->workspaceId->toString(), $keys, $project->id->toString()]
+        )->willReturn('2');
+        $repository = new PostgresProjectRepository($connection);
+        self::assertSame(0, $repository->countActiveSourceOwners($project->workspaceId, []));
+        self::assertSame(2, $repository->countActiveSourceOwners(
+            $project->workspaceId,
+            $project->sources->all(),
+            $project->id
+        ));
+    }
+
+    /**
+     * Locks and restores the same Project's sources without treating upstream evidence as an equivalent
+     */
+    public function testLockRestoresTheQualifiedSourceRoles(): void
+    {
+        $project = $this->project();
+        $workspaceId = $project->workspaceId;
+        $scope = [$workspaceId->toString(), $project->id->toString()];
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $connection->expects(self::once())->method('fetchAssociative')->with(self::stringContains('FOR UPDATE'), $scope)
+            ->willReturn($this->row($workspaceId, $project->id));
+        $connection->expects(self::once())->method('fetchAllAssociative')->with(self::anything(), $scope)->willReturn([
+            ['source_role' => 'upstream', 'source_key' => $this->source('upstream')->key()],
+            ['source_role' => 'primary', 'source_key' => $this->source('primary')->key()]
+        ]);
+        $current = new PostgresProjectRepository($connection)->lock($workspaceId, $project->id);
+        self::assertNotNull($current);
+        self::assertEquals([$this->source('primary')], $current->sources->all());
+        self::assertEquals($this->source('upstream'), $current->sources->upstream);
+    }
+
+    /**
+     * Distinguishes claim replacement and release, and makes no claim writes after stale expected state
+     */
+    #[DataProvider('transitionWrites')]
+    public function testScopedTransitionClaimWrites(string $transition): void
+    {
+        $before = $this->project();
+        $at = $before->updatedAt->modify('+1 second');
+        $after = match ($transition) {
+            'archive' => $before->archive(1, false, $before->updatedBy, $at),
+            default   => $before->changeSource(
+                new ProjectSources($this->source('new'), upstream: $this->source('upstream')),
+                1,
+                1,
+                $before->updatedBy,
+                $at
+            )
+        };
+        $connection = $this->createMock(Connection::class);
+        $connection->method('isTransactionActive')->willReturn(true);
+        $scope = ['workspace_id' => $before->workspaceId->toString(), 'project_id' => $before->id->toString()];
+        $connection->expects(self::once())->method('update')->with('projects', self::callback(
+            static fn (array $changes): bool => $changes['source_revision'] === $after->sourceRevision
+                && $changes['lifecycle_revision'] === $after->lifecycleRevision
+                && $changes['lifecycle'] === $after->lifecycle->value
+        ), [
+            'workspace_id'       => $scope['workspace_id'],
+            'id'                 => $scope['project_id'],
+            'source_revision'    => 1,
+            'lifecycle_revision' => 1,
+            'metadata_revision'  => 1
+        ])->willReturn($transition === 'stale' ? 0 : 1);
+        $connection->expects($transition === 'source' ? self::once() : self::never())->method('delete')
+            ->with('project_sources', $scope)->willReturn(2);
+        $roles = [];
+        $connection->expects($transition === 'source' ? self::exactly(2) : self::never())->method('insert')
+            ->willReturnCallback(static function (string $table, array $row) use ($scope, &$roles): int {
+                self::assertSame('project_sources', $table);
+                self::assertSame($scope, array_intersect_key($row, $scope));
+                $roles[$row['source_role']] = $row['active'];
+
+                return 1;
+            });
+        $connection->expects($transition === 'archive' ? self::once() : self::never())->method('executeStatement')
+            ->with(self::stringContains("source_role <> 'upstream'"), [false, ...array_values($scope)])
+            ->willReturn(2);
+        if ($transition === 'stale') {
+            $this->expectException(ProjectConflict::class);
+        }
+        new PostgresProjectRepository($connection)->saveTransition($before, $after);
+        self::assertSame($transition === 'source' ? ['primary' => 1, 'upstream' => 0] : [], $roles);
+    }
+
+    /**
+     * Supplies write outcomes with different claim effects
+     *
+     * @return iterable<array{string}>
+     */
+    public static function transitionWrites(): iterable
+    {
+        yield ['source'];
+        yield ['archive'];
+        yield ['stale'];
     }
 
     /**
@@ -327,6 +459,7 @@ final class PostgresProjectRepositoryTest extends TestCase
             'workspace_id'       => $workspace->toString(),
             'display_name'       => 'Project Alpha',
             'canonical_slug'     => 'project-alpha',
+            'source_snapshot'    => '[]',
             'lifecycle'          => 'active',
             'created_by'         => UserId::generate()->toString(),
             'updated_by'         => UserId::generate()->toString(),

@@ -112,7 +112,9 @@ final readonly class ApprovedRootCheckoutObserver implements CheckoutObserver
                     $root->hostLocator($common),
                     $root->hostLocator($worktree),
                     hash('sha256', serialize([$rootObservation, $commonIdentity])),
-                    hash('sha256', serialize([$worktreeIdentity, $admin, $adminIdentity]))
+                    hash('sha256', serialize([$worktreeIdentity, $admin, $adminIdentity])),
+                    hash('sha256', $worktreeIdentity),
+                    hash('sha256', $commonIdentity)
                 ),
                 $branch[1] ?? null
             );

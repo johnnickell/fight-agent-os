@@ -5,12 +5,15 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Workspace\Worktree;
 
 use App\Adapter\Persistence\Workspace\Checkout\PostgresCheckoutRepository;
+use App\Domain\Workspace\Checkout\CheckoutId;
+use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Worktree\Worktree;
 use App\Domain\Workspace\Worktree\WorktreeId;
 use App\Domain\Workspace\Worktree\WorktreeRepository;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 
 /**
  * Class PostgresWorktreeRepository
@@ -21,7 +24,7 @@ final readonly class PostgresWorktreeRepository implements WorktreeRepository
 {
     private const SELECT = <<<'SQL'
 SELECT c.*, w.id AS worktree_id, w.root_locator, w.relative_path, w.worktree_path, w.worktree_identity,
-       w.approval_identity, w.designated
+       w.approval_identity, w.designated, w.directory_identity
 FROM worktrees w JOIN checkouts c ON c.id = w.checkout_id WHERE w.project_id = ?
 SQL;
 
@@ -49,6 +52,32 @@ SQL;
     /**
      * @inheritDoc
      */
+    public function locationClaimant(HostId $hostId, string $worktreePath): ?WorktreeId
+    {
+        $id = $this->connection->fetchOne(
+            'SELECT id FROM worktrees WHERE host_id = ? AND worktree_path_key = ?',
+            [$hostId->toString(), hash('sha256', $worktreePath)]
+        );
+
+        return $id === false ? null : WorktreeId::fromString($id);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function observed(CheckoutId $checkoutId, string $worktreeIdentity): ?WorktreeId
+    {
+        $id = $this->connection->fetchOne(
+            'SELECT id FROM worktrees WHERE checkout_id = ? AND worktree_identity = ?',
+            [$checkoutId->toString(), $worktreeIdentity]
+        );
+
+        return $id === false ? null : WorktreeId::fromString($id);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function forProject(ProjectId $projectId): array
     {
         return array_map(self::restore(...), $this->connection->fetchAllAssociative(
@@ -65,8 +94,8 @@ SQL;
         // The Project revision update serializes links before this statement checks existing claims.
         $inserted = $this->connection->executeStatement(<<<'SQL'
 INSERT INTO worktrees (id, project_id, host_id, checkout_id, root_locator, relative_path,
-                       worktree_path, worktree_path_key, worktree_identity, approval_identity)
-SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+                       worktree_path, worktree_path_key, worktree_identity, approval_identity, directory_identity)
+SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 WHERE NOT EXISTS (SELECT 1 FROM worktrees WHERE checkout_id = ? AND worktree_identity = ?)
 ON CONFLICT ON CONSTRAINT uq_worktree_host_location DO NOTHING
 SQL, [
@@ -80,6 +109,7 @@ SQL, [
             hash('sha256', $worktree->worktreePath),
             $worktree->worktreeIdentity,
             $worktree->approvalIdentity,
+            $worktree->directoryIdentity,
             $worktree->checkout->id->toString(),
             $worktree->worktreeIdentity
         ]);
@@ -108,6 +138,44 @@ SQL, [
     }
 
     /**
+     * @inheritDoc
+     */
+    public function relink(Worktree $worktree): void
+    {
+        try {
+            $updated = $this->connection->executeStatement(<<<'SQL'
+UPDATE worktrees SET root_locator = ?, relative_path = ?, worktree_path = ?, worktree_path_key = ?,
+    worktree_identity = ?, approval_identity = ?, directory_identity = ?
+WHERE id = ? AND checkout_id = ? AND NOT EXISTS (
+    SELECT 1 FROM worktrees WHERE checkout_id = ? AND id <> ? AND worktree_identity = ?
+)
+SQL, [
+                $worktree->rootLocator, $worktree->relativePath, $worktree->worktreePath,
+                hash('sha256', $worktree->worktreePath), $worktree->worktreeIdentity, $worktree->approvalIdentity,
+                $worktree->directoryIdentity, $worktree->id->toString(), $worktree->checkout->id->toString(),
+                $worktree->checkout->id->toString(), $worktree->id->toString(), $worktree->worktreeIdentity
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            throw new ProjectConflict('worktree_claim');
+        }
+        if ($updated !== 1) {
+            throw new ProjectConflict('worktree_claim');
+        }
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function releaseLocations(CheckoutId $checkoutId): void
+    {
+        $this->connection->update(
+            'worktrees',
+            ['worktree_path_key' => null],
+            ['checkout_id' => $checkoutId->toString()]
+        );
+    }
+
+    /**
      * Restores a linked Worktree and the Checkout it shares
      *
      * @param array<string, mixed> $row
@@ -122,7 +190,8 @@ SQL, [
             $row['worktree_path'],
             $row['worktree_identity'],
             $row['approval_identity'],
-            (bool) $row['designated']
+            (bool) $row['designated'],
+            $row['directory_identity']
         );
     }
 }

@@ -25,7 +25,10 @@ use App\Adapter\Http\Action\Api\V1\Invitations\ReadInvitationStatusAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\ResendInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\RetryInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Me\ReadCurrentPrincipalAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ArchiveProjectAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ChangeProjectSourceAction;
 use App\Adapter\Http\Action\Api\V1\Projects\DesignateWorktreeAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ExplainCheckoutMatchAction;
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
 use App\Adapter\Http\Action\Api\V1\Projects\LinkCheckoutAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectCheckoutsAction;
@@ -33,6 +36,8 @@ use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectConflictsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\RegisterProjectAction;
+use App\Adapter\Http\Action\Api\V1\Projects\RelinkCheckoutAction;
+use App\Adapter\Http\Action\Api\V1\Projects\RestoreProjectAction;
 use App\Adapter\Http\Action\Api\V1\References\GenerateExceptionalReferenceAction;
 use App\Adapter\Http\Action\Api\V1\Sessions\ListOwnedSessionsAction;
 use App\Adapter\Http\Action\Api\V1\Sessions\ListUserSessionsAction;
@@ -107,6 +112,14 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         '/workspaces/{workspace_id}/projects/{project_id}/checkout-preview',
         PreviewCheckoutLinkAction::class.':handle'
     )->setName('api.v1.projects.checkout-preview');
+    $api->post(
+        '/workspaces/{workspace_id}/projects/{project_id}/checkout-match',
+        ExplainCheckoutMatchAction::class.':handle'
+    )->setName('api.v1.projects.checkout-match');
+    $api->post(
+        '/workspaces/{workspace_id}/projects/{project_id}/checkout-relinks',
+        RelinkCheckoutAction::class.':handle'
+    )->setName('api.v1.projects.checkout-relinks');
     $api->get('/workspaces/{workspace_id}/projects/{project_id}/checkouts', ListProjectCheckoutsAction::class.':handle')
         ->setName('api.v1.projects.checkouts.list');
     $api->post('/workspaces/{workspace_id}/projects/{project_id}/checkouts', LinkCheckoutAction::class.':handle')
@@ -115,6 +128,20 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         '/workspaces/{workspace_id}/projects/{project_id}/designated-worktree',
         DesignateWorktreeAction::class.':handle'
     )->setName('api.v1.projects.checkouts.designate');
+    $api->post('/workspaces/{workspace_id}/projects/{project_id}/archives', ArchiveProjectAction::class.':handle')
+        ->setName('api.v1.projects.archive');
+    $api->post('/workspaces/{workspace_id}/projects/{project_id}/restores', RestoreProjectAction::class.':handle')
+        ->setName('api.v1.projects.restore');
+    $api->put('/workspaces/{workspace_id}/projects/{project_id}/source', ChangeProjectSourceAction::class.':handle')
+        ->setName('api.v1.projects.source');
+    $api->post(
+        '/workspaces/{workspace_id}/projects/{project_id}/source-preview',
+        \App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectSourceChangeAction::class.':handle'
+    )->setName('api.v1.projects.source-preview');
+    $api->get(
+        '/workspaces/{workspace_id}/projects/{project_id}/history',
+        \App\Adapter\Http\Action\Api\V1\Projects\ListProjectHistoryAction::class.':handle'
+    )->setName('api.v1.projects.history');
     $api->get('/workspaces/{workspace_id}/projects/{project_id}', GetProjectAction::class.':handle')
         ->setName('api.v1.projects.get');
     $api->get('/workspaces/{workspace_id}/projects', ListProjectsAction::class.':handle')

@@ -175,11 +175,93 @@ canonical Host locations, not the root name or the container mount path. Reappro
 another name cannot create a second link. If the same verified activation observes an already linked Git common
 directory at a new Host location, fresh confirmation still returns `409`, even for another Project. The original
 link remains unavailable at its saved location; its IDs, history and designation do not change. This check does
-not compare across activations. Reused filesystem IDs can evade observation of replacement. Manual reconfirmation
-is future TASK-00080 work.
+not compare across activations. Reused filesystem IDs can evade observation of replacement. To reconfirm an
+unavailable link explicitly, see [reconcile a checkout](#reconcile-a-checkout-or-change-a-registration).
 
 Apply `Version20261206020424` before running this code. If pre-existing duplicate observations prevent migration,
 stop and preserve both records and their history; the migration does not choose a winner or delete anything.
+
+## Reconcile a checkout or change a registration
+
+These versioned operations are relative to `/api/v1/workspaces/{workspace_id}/projects/{project_id}`.
+They require current initial Workspace administrator scope as well as the named operation permission.
+Apply the managed permission policy for the new operations; earlier permissions do not imply them.
+See the [checkout reconciliation flow](repository-registration/README.md#checkout-reconciliation-flow) for the preview, confirmation and
+PostgreSQL transaction boundaries.
+
+| Operation | Permission | Result |
+|---|---|---|
+| `POST /checkout-match` | `EXPLAIN_CHECKOUT_MATCH` | Read-only outcome and next action for an approved Host/root/path; optionally select a retained `worktree_id` to preview a relink |
+| `POST /checkout-relinks` | `RELINK_PROJECT_CHECKOUTS` | Reconfirms a retained link using the same location fields, its `worktree_id`, `expected_revision`, opaque `confirmation` and explicit `confirm: true` |
+| `POST /source-preview` | `CHANGE_PROJECT_SOURCE` | Normalizes proposed sources and reports whether another active Project claims any primary or equivalent source |
+| `GET /history` | `READ_PROJECTS` | Lists audited source changes, archives and restores with safe before/after facts, actor and revisions |
+| `PUT /source` | `CHANGE_PROJECT_SOURCE` | Replaces source descriptors with `expected_revision` (source), `expected_lifecycle_revision`, explicit `primary_source` (null to clear) and `reason` |
+| `POST /archives` | `ARCHIVE_PROJECTS` | Archives the registration at `expected_revision` (lifecycle), retaining its physical links, designation and history |
+| `POST /restores` | `RESTORE_PROJECTS` | Restores the exact claims at `expected_revision` (lifecycle) and `expected_source_revision`, or fails without reactivation |
+
+The matcher first checks the approved read-only root and current Git evidence. It never uses a directory,
+Project name, slug or branch label for authority:
+
+| Evidence | Result |
+|---|---|
+| Existing link and matching live evidence | Resolve existing IDs; no write |
+| Same qualified common directory, different unclaimed working tree | Resolve its Checkout; linking the new Worktree still requires confirmation |
+| Unique selected source, including an approved equivalent | Propose a new link; another clone needs new physical IDs |
+| Selected source-free Project and no remote evidence | Require explicit link confirmation; no source match was inferred |
+| Missing, changed, competing or upstream evidence | Hold the link or require explicit source review; never transfer it |
+| Retained Worktree and qualified move/remount | Show old and proposed approved relative paths; require an expiring confirmation for that exact change |
+| Separate Git objects at the retained primary locator in the same verified activation | With the old Worktree explicitly selected, offer `confirm_replacement` only if no Checkout on the Host holds the candidate common-directory observation. Confirmation creates a new Checkout and Worktree while keeping all former links as unavailable history. |
+| Selected relink targets a Git common directory claimed by another Checkout or a working directory claimed by another Worktree, even under the same Project | Report `physical_claim_conflict` without a confirmation, proposed changes or claimant details. Recheck both claims on confirmation. The selected link can keep its own claims; released historical claims do not block it. |
+| A proposed link conflicts with a retained path or recorded Git observation | Withhold consent, even for an unavailable Worktree. Releasing a historical location frees the path, not its recorded Git observation. A move or remount can reuse its own observations, but not another link's. |
+| A Git common-directory observation is already recorded on this Host, or the Worktree observation is already recorded under the shared Checkout | Withhold first-link consent even at a different path. Match directs an observed move for the same Project to reconciliation and refuses another Project's observation without naming the holder. Confirmation rechecks both locations and the relevant recorded observations; PostgreSQL still guards concurrent writes. |
+| Existing marker, unqualified root, or another Project's physical claim | Refuse without exposing marker bytes, raw Git errors, private paths or another Project's identity |
+
+Reconciliation updates only PostgreSQL. A move or remount preserves Checkout/Worktree IDs and the saved
+designation, appends locator history, and does not repair Git paths. The `relink_impact` lists the selected
+Worktree at its proposed locator and each sibling at its retained locator, including which Worktree remains
+designated. Only the selected link is reconfirmed. A sibling on an old activation of the same root is
+`unavailable`; `unverified` means the proposal did not establish sibling access. Neither status authorizes use
+or fallback to the selected Worktree. A replacement proposal shows `replacement_impact`: every Worktree of
+that Checkout, its ID and approved relative locator, retained designation, and unavailable state after
+replacement. Confirmation binds the exact impact list and proposal revision. A confirmed replacement releases the
+old location claims but retains all old rows, locators, audit and designation. The list marks those rows
+`superseded: true`. Designation does not move to the replacement: select an available Worktree separately if needed.
+`GET /checkouts` includes the latest 25 link, designation and reconciliation changes, newest first.
+Older records that predate safe locator storage return null locator fields, not raw Host paths.
+
+A new activation never automatically restores use. An unchanged locator on a new activation can only be
+manually reconfirmed when the Worktree and Git admin observations also match. For a linked Worktree, the admin
+and common directories are separate: the recorded and fresh common-directory object observations must also
+match across the activation change. If either observation is missing or they differ, that proposal is refused.
+The primary Worktree already observes the common directory as its admin directory. A move still needs the same
+qualified common directory, an independently matching working-directory observation and no qualified observation
+at the former location. Older links are not backfilled by assumption. A legitimately reconfirmed link can record
+fresh evidence. These checks detect observed changes;
+they are not durable object identity or proof against filesystem ID reuse. Never reuse a
+Checkout ID for a known replacement clone. Git metadata alone cannot distinguish a marker-free byte copy
+from a separate new checkout; either requires explicit consent and new identities, never adoption of the old ID.
+
+`equivalent_sources` are additional active claims. `upstream_source` records the source from which this Project
+is a fork; it never grants equivalence or consumes the upstream's claim. Source changes retain before/after
+facts, actor and a bounded reason (`locator_changed`, `equivalence_changed`, `upstream_changed`, `correction`).
+The source preview accepts the same source fields as the change, including explicit `primary_source: null`
+when clearing sources. It returns current lifecycle and revisions; it excludes the selected Project's own claims
+and never identifies another claimant. A preview does not reserve a claim. For an archived Project, a reported
+claim affects future restore even though the Project can still revise its inactive source evidence.
+
+`GET /history` returns source and lifecycle transitions, newest first, for active and archived Projects.
+Use `offset` and `limit` to read further pages; the default page size is 25, with a maximum of 100.
+New changes can shift page boundaries. Historical checkout changes are read separately under `/checkouts`.
+The API acknowledges mutations without returning protected detail. Use a fresh authorized detail, history or
+checkout read after an uncertain response rather than repeating a command blindly.
+
+Archived Projects remain inspectable. Link, relink and designation cannot create new authority while archived;
+existing physical claims remain held. Archived Project detail reports `restore_conflicts.slug` and
+`restore_conflicts.source` without identifying any claimant. Restore competes for the original active slug
+and source claims in one transaction; an advisory preview is not a reservation. The Project row lock and `Project::isActive()` are the contract for future Planning and Execution
+reference creation, including TICKET-00025, TICKET-00026, TICKET-00028 and TICKET-00029. Reference owners must
+lock that same Project row, check active state and commit the new association on the same transaction. They must
+also register their nonterminal reference checks with `ProjectArchiveReferences`. No such owner is installed yet.
 
 ## Source facts, claims and recovery
 

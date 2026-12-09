@@ -3,12 +3,16 @@
 declare(strict_types=1);
 
 use App\Adapter\Http\Action\Api\V1\Projects\DesignateWorktreeAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ExplainCheckoutMatchAction;
 use App\Adapter\Http\Action\Api\V1\Projects\LinkCheckoutAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectCheckoutsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
+use App\Adapter\Http\Action\Api\V1\Projects\RelinkCheckoutAction;
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
+use App\Adapter\Http\Responder\Api\V1\Projects\CheckoutMatchResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\PreviewCheckoutLinkResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\ProjectCheckoutsResponder;
+use App\Adapter\Http\Responder\Api\V1\Projects\ProjectMutationResponder;
 use App\Adapter\Installation\ApprovedRootAccess;
 use App\Adapter\Installation\ApprovedRootCheckoutObserver;
 use App\Adapter\Installation\ReadOnlyGitConfig;
@@ -19,11 +23,14 @@ use App\Application\Workspace\Checkout\CheckoutLinkAudit;
 use App\Application\Workspace\Checkout\CheckoutLinkConfirmation;
 use App\Application\Workspace\Checkout\CheckoutObserver;
 use App\Application\Workspace\Checkout\CommandHandler\LinkCheckoutHandler;
+use App\Application\Workspace\Checkout\CommandHandler\RelinkCheckoutHandler;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
+use App\Application\Workspace\Checkout\QueryHandler\ExplainCheckoutMatchHandler;
 use App\Application\Workspace\Checkout\QueryHandler\ListProjectCheckoutsHandler;
 use App\Application\Workspace\Checkout\QueryHandler\PreviewCheckoutLinkHandler;
 use App\Application\Workspace\Worktree\CommandHandler\DesignateWorktreeHandler;
 use App\Domain\Workspace\Checkout\CheckoutRepository;
+use App\Domain\Workspace\Checkout\Query\ExplainCheckoutMatch;
 use App\Domain\Workspace\Checkout\Query\ListProjectCheckouts;
 use App\Domain\Workspace\Checkout\Query\PreviewCheckoutLink;
 use App\Domain\Workspace\Host\HostRepository;
@@ -55,7 +62,9 @@ return static function (Container $container): void {
             $container->get(ProjectRepository::class),
             $container->get(HostRepository::class),
             $container->get(CheckoutObserver::class),
-            $container->get(CheckoutLinkConfirmation::class)
+            $container->get(CheckoutLinkConfirmation::class),
+            $container->get(CheckoutRepository::class),
+            $container->get(WorktreeRepository::class)
         ));
     $container->set(PreviewCheckoutLinkHandler::class, static fn(Container $container): PreviewCheckoutLinkHandler =>
         new PreviewCheckoutLinkHandler($container->get(InspectCheckoutLink::class)));
@@ -69,9 +78,13 @@ return static function (Container $container): void {
         new ListProjectCheckoutsHandler(
             $c->get(ProjectRepository::class),
             $c->get(WorktreeRepository::class),
-            $c->get(InspectCheckoutLink::class)
+            $c->get(InspectCheckoutLink::class),
+            $c->get(CheckoutLinkAudit::class)
         ));
+    $container->set(ExplainCheckoutMatchHandler::class, static fn(Container $c): ExplainCheckoutMatchHandler =>
+        new ExplainCheckoutMatchHandler($c->get(InspectCheckoutLink::class)));
     $container->get('messaging.query.router')->registerHandlers([
+        ExplainCheckoutMatch::class => ExplainCheckoutMatchHandler::class,
         PreviewCheckoutLink::class  => PreviewCheckoutLinkHandler::class,
         ListProjectCheckouts::class => ListProjectCheckoutsHandler::class
     ]);
@@ -95,7 +108,18 @@ return static function (Container $container): void {
             $c->get(EventDispatcher::class),
             $c->get(Clock::class)
         ));
+    $container->set(RelinkCheckoutHandler::class, static fn(Container $c): RelinkCheckoutHandler =>
+        new RelinkCheckoutHandler(
+            $c->get(InspectCheckoutLink::class),
+            $c->get(CheckoutRepository::class),
+            $c->get(WorktreeRepository::class),
+            $c->get(CheckoutLinkAudit::class),
+            $c->get(TransactionalUnitOfWork::class),
+            $c->get(EventDispatcher::class),
+            $c->get(Clock::class)
+        ));
     $container->get('messaging.command.router')->registerHandlers([
+        RelinkCheckoutHandler::commandRegistration()    => RelinkCheckoutHandler::class,
         LinkCheckoutHandler::commandRegistration()      => LinkCheckoutHandler::class,
         DesignateWorktreeHandler::commandRegistration() => DesignateWorktreeHandler::class
     ]);
@@ -114,6 +138,20 @@ return static function (Container $container): void {
             $c->get(QueryBus::class),
             $c->get(ProjectWorkspaceAdmission::class),
             $c->get(ProjectCheckoutsResponder::class)
+        ));
+    $container->set(CheckoutMatchResponder::class, static fn(Container $c): CheckoutMatchResponder =>
+        new CheckoutMatchResponder($c->get(JSendResponseFactory::class)));
+    $container->set(ExplainCheckoutMatchAction::class, static fn(Container $c): ExplainCheckoutMatchAction =>
+        new ExplainCheckoutMatchAction(
+            $c->get(QueryBus::class),
+            $c->get(ProjectWorkspaceAdmission::class),
+            $c->get(CheckoutMatchResponder::class)
+        ));
+    $container->set(RelinkCheckoutAction::class, static fn(Container $c): RelinkCheckoutAction =>
+        new RelinkCheckoutAction(
+            $c->get(CommandBus::class),
+            $c->get(ProjectWorkspaceAdmission::class),
+            $c->get(ProjectMutationResponder::class)
         ));
     foreach ([LinkCheckoutAction::class, DesignateWorktreeAction::class] as $action) {
         $container->set($action, static fn(Container $c): LinkCheckoutAction|DesignateWorktreeAction =>

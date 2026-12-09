@@ -88,15 +88,15 @@ use OpenApi\Attributes as OA;
     additionalProperties: false,
     required: [
         'workspace_id', 'project_id', 'display_name', 'slug', 'lifecycle', 'primary_source', 'equivalent_sources',
-        'metadata_revision', 'source_revision', 'lifecycle_revision', 'actor_type', 'created_by', 'updated_by',
-        'created_at', 'updated_at'
+        'upstream_source', 'metadata_revision', 'source_revision', 'lifecycle_revision', 'actor_type',
+        'created_by', 'updated_by', 'created_at', 'updated_at', 'restore_conflicts'
     ],
     properties: [
         new OA\Property(property: 'workspace_id', type: 'string', format: 'uuid'),
         new OA\Property(property: 'project_id', type: 'string', format: 'uuid'),
         new OA\Property(property: 'display_name', type: 'string'),
         new OA\Property(property: 'slug', type: 'string'),
-        new OA\Property(property: 'lifecycle', type: 'string', enum: ['active']),
+        new OA\Property(property: 'lifecycle', type: 'string', enum: ['active', 'archived']),
         new OA\Property(
             property: 'primary_source',
             type: 'object',
@@ -109,9 +109,26 @@ use OpenApi\Attributes as OA;
             maxItems: 7,
             items: new OA\Items(ref: '#/components/schemas/ProjectSource')
         ),
+        new OA\Property(
+            property: 'upstream_source',
+            type: 'object',
+            nullable: true,
+            allOf: [new OA\Schema(ref: '#/components/schemas/ProjectSource')]
+        ),
         new OA\Property(property: 'metadata_revision', type: 'integer', minimum: 1),
         new OA\Property(property: 'source_revision', type: 'integer', minimum: 1),
         new OA\Property(property: 'lifecycle_revision', type: 'integer', minimum: 1),
+        new OA\Property(
+            property: 'restore_conflicts',
+            description: 'Advisory restore conflicts for archived Project detail only.',
+            type: 'object',
+            nullable: true,
+            additionalProperties: false,
+            required: ['slug', 'source'],
+            properties: [
+                new OA\Property(property: 'slug', type: 'boolean'), new OA\Property(property: 'source', type: 'boolean')
+            ]
+        ),
         new OA\Property(property: 'actor_type', type: 'string', enum: ['user']),
         new OA\Property(property: 'created_by', type: 'string', format: 'uuid'),
         new OA\Property(property: 'updated_by', type: 'string', format: 'uuid'),
@@ -160,15 +177,19 @@ final readonly class ProjectData implements Arrayable
             'project_id'         => $view->projectId->toString(),
             'display_name'       => $view->displayName,
             'slug'               => $view->slug,
-            'lifecycle'          => 'active',
+            'lifecycle'          => $view->lifecycle->value,
             'primary_source'     => $view->primarySource?->toArray(),
             'equivalent_sources' => array_map(
                 static fn(SourceDescriptor $source): array => $source->toArray(),
                 $view->equivalentSources
             ),
+            'upstream_source'    => $view->upstreamSource?->toArray(),
             'metadata_revision'  => $view->metadataRevision,
             'source_revision'    => $view->sourceRevision,
             'lifecycle_revision' => $view->lifecycleRevision,
+            'restore_conflicts'  => $view->restoreConflicts === null ? null : [
+                'slug' => $view->restoreConflicts->slugClaimed, 'source' => $view->restoreConflicts->sourceClaimed
+            ],
             'actor_type'         => 'user',
             'created_by'         => $view->createdBy->toString(),
             'updated_by'         => $view->updatedBy->toString(),

@@ -36,7 +36,14 @@ final class PostgresCheckoutLinkTest extends TestCase
     {
         $row = $this->row();
         $connection = $this->createStub(Connection::class);
-        $connection->method('fetchAssociative')->willReturnOnConsecutiveCalls(false, $row, false, $row);
+        $connection->method('fetchAssociative')->willReturnOnConsecutiveCalls(
+            false,
+            $row,
+            false,
+            array_replace($row, ['common_path_key' => null]),
+            false,
+            $row
+        );
         $connection->method('fetchAllAssociative')->willReturn([$row, array_replace($row, ['designated' => false])]);
         $checkouts = new PostgresCheckoutRepository($connection);
         $worktrees = new PostgresWorktreeRepository($connection);
@@ -49,6 +56,12 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertNotNull($checkout);
         self::assertSame($row['id'], $checkout->id->toString());
         self::assertSame($row['common_identity'], $checkout->commonIdentity);
+        self::assertSame($row['common_directory_identity'], $checkout->commonDirectoryIdentity);
+        self::assertNull($checkouts->observed($host, str_repeat('c', 64)));
+        $retained = $checkouts->observed($host, $row['common_identity']);
+        self::assertNotNull($retained);
+        self::assertTrue($retained->superseded);
+        self::assertEquals($checkout->id, $retained->id);
         $absentWorktree = $worktrees->get($project, $worktree);
         self::assertNull($absentWorktree);
         $linked = $worktrees->get($project, $worktree);
@@ -99,19 +112,23 @@ final class PostgresCheckoutLinkTest extends TestCase
             'checkout' => $checkouts->add($worktree->checkout),
             'worktree' => $worktrees->add($worktree),
             'designation' => $worktrees->designate($worktree),
+            'supersede' => $checkouts->supersede($worktree->checkout),
             default => $checkouts->advanceProjectRevision($project)
         };
         self::assertSame(match ($effect) {
             'checkout' => [[
                 $row['id'], $row['workspace_id'], $row['project_id'], $row['host_id'],
-                $row['common_path'], hash('sha256', $row['common_path']), $row['common_identity']
+                $row['common_path'], hash('sha256', $row['common_path']), $row['common_identity'],
+                $row['common_directory_identity']
             ]],
             'worktree' => [[
                 $row['worktree_id'], $row['project_id'], $row['host_id'], $row['id'], $row['root_locator'],
                 $row['relative_path'], $row['worktree_path'], hash('sha256', $row['worktree_path']),
-                $row['worktree_identity'], $row['approval_identity'], $row['id'], $row['worktree_identity']
+                $row['worktree_identity'], $row['approval_identity'], $row['directory_identity'],
+                $row['id'], $row['worktree_identity']
             ]],
             'designation' => [[$row['project_id']], [$row['project_id'], $row['worktree_id']]],
+            'supersede' => [[$row['id']]],
             default => [[
                 $row['workspace_id'], $row['project_id'], $project->checkoutRevision,
                 $project->metadataRevision, $project->sourceRevision, $project->lifecycleRevision
@@ -126,7 +143,7 @@ final class PostgresCheckoutLinkTest extends TestCase
      */
     public static function writeOutcomes(): iterable
     {
-        foreach (['checkout', 'worktree', 'designation', 'revision'] as $effect) {
+        foreach (['checkout', 'worktree', 'designation', 'revision', 'supersede'] as $effect) {
             yield $effect.' wins' => [$effect, $effect === 'designation' ? [1, 1] : [1], false];
             yield $effect.' loses' => [$effect, $effect === 'designation' ? [1, 0] : [0], true];
         }
@@ -162,6 +179,24 @@ final class PostgresCheckoutLinkTest extends TestCase
     }
 
     /**
+     * Returns the typed holder of a Worktree location or observation, or no claim
+     */
+    public function testReadWorktreeClaims(): void
+    {
+        $host = HostId::generate();
+        $claimant = WorktreeId::generate();
+        $connection = $this->createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn($claimant->toString(), false, $claimant->toString(), false);
+        $worktrees = new PostgresWorktreeRepository($connection);
+
+        self::assertEquals($claimant, $worktrees->locationClaimant($host, '/approved/claimed'));
+        self::assertNull($worktrees->locationClaimant($host, '/approved/unclaimed'));
+        $checkout = CheckoutId::generate();
+        self::assertEquals($claimant, $worktrees->observed($checkout, str_repeat('a', 64)));
+        self::assertNull($worktrees->observed($checkout, str_repeat('b', 64)));
+    }
+
+    /**
      * Audits initial locators once, sibling links independently, and designation with actor attribution
      */
     public function testRequiredAudit(): void
@@ -176,11 +211,14 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertNotNull($worktree);
         $actor = UserId::generate();
         $now = new DateTimeImmutable('2026-11-07T12:00:00.654321+00:00');
-        $expected = ['checkout_linked', 'worktree_linked', 'worktree_linked', 'worktree_designated'];
-        $connection->expects(self::exactly(4))->method('insert')->willReturnCallback(
+        $expected = [
+            'checkout_linked', 'worktree_linked', 'worktree_linked', 'worktree_designated',
+            'checkout_relinked', 'worktree_relinked', 'checkout_superseded'
+        ];
+        $connection->expects(self::exactly(count($expected)))->method('insert')->willReturnCallback(
             static function (string $table, array $record) use (&$expected, $row, $actor, $now): int {
                 $action = array_shift($expected);
-                $common = $action === 'checkout_linked';
+                $common = str_starts_with($action, 'checkout_');
                 self::assertSame('checkout_link_history', $table);
                 self::assertSame([
                     'worktree_id'     => $row['worktree_id'],
@@ -188,6 +226,8 @@ final class PostgresCheckoutLinkTest extends TestCase
                     'action'          => $action,
                     'locator'         => $row[$common ? 'common_path' : 'worktree_path'],
                     'evidence_digest' => $row[$common ? 'common_identity' : 'worktree_identity'],
+                    'root_locator'    => $row['root_locator'],
+                    'relative_path'   => $row['relative_path'],
                     'occurred_at'     => $now->format('Y-m-d H:i:s.uP')
                 ], $record);
 
@@ -198,31 +238,146 @@ final class PostgresCheckoutLinkTest extends TestCase
         $audit->linked($worktree, true, $actor, $now);
         $audit->linked($worktree, false, $actor, $now);
         $audit->designated($worktree, $actor, $now);
+        $audit->relinked($worktree, $actor, $now);
+        $audit->superseded($worktree, $actor, $now);
+    }
+
+    /**
+     * Reads recent history for one Project without returning private locators or fingerprints
+     */
+    public function testRecentAuditReturnsSafeHistory(): void
+    {
+        $row = $this->row();
+        $at = new DateTimeImmutable('2026-11-07T12:00:00.654321+00:00');
+        $actor = UserId::generate();
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('fetchAllAssociative')
+            ->with(self::stringContains('WHERE w.project_id = ?'), [$row['project_id']])
+            ->willReturn([array_replace($row, [
+                'checkout_id' => $row['id'],
+                'actor_id'    => $actor->toString(),
+                'action'      => 'checkout_superseded',
+                'occurred_at' => $at->format('Y-m-d H:i:s.uP')
+            ])]);
+        $history = new PostgresCheckoutLinkAudit($connection)->recent(ProjectId::fromString($row['project_id']));
+
+        self::assertCount(1, $history);
+        self::assertEquals([
+            CheckoutId::fromString($row['id']), WorktreeId::fromString($row['worktree_id']), $actor,
+            'checkout_superseded', $at, $row['root_locator'], $row['relative_path']
+        ], array_values(get_object_vars($history[0])));
+    }
+
+    /**
+     * Moves only scoped locators and reports lost claims instead of a successful relink
+     */
+    #[DataProvider('relinkOutcomes')]
+    public function testRelinkWrites(bool $checkout, string $outcome): void
+    {
+        $row = $this->row();
+        $connection = $this->createMock(Connection::class);
+        $repository = new PostgresWorktreeRepository($connection);
+        $connection->method('fetchAssociative')->willReturn($row);
+        $worktree = $repository->get(
+            ProjectId::fromString($row['project_id']),
+            WorktreeId::fromString($row['worktree_id'])
+        );
+        self::assertNotNull($worktree);
+        if ($checkout) {
+            $statement = $connection->expects(self::once())->method('update')->with('checkouts', [
+                'common_path'               => $row['common_path'],
+                'common_path_key'           => hash('sha256', $row['common_path']),
+                'common_identity'           => $row['common_identity'],
+                'common_directory_identity' => $row['common_directory_identity']
+            ], ['id' => $row['id'], 'project_id' => $row['project_id']]);
+        } else {
+            $statement = $connection->expects(self::once())->method('executeStatement')->with(
+                self::stringContains('WHERE id = ? AND checkout_id = ?'),
+                [
+                    $row['root_locator'], $row['relative_path'], $row['worktree_path'],
+                    hash('sha256', $row['worktree_path']), $row['worktree_identity'], $row['approval_identity'],
+                    $row['directory_identity'], $row['worktree_id'], $row['id'], $row['id'], $row['worktree_id'],
+                    $row['worktree_identity']
+                ]
+            );
+        }
+        if ($outcome === 'duplicate') {
+            $statement->willThrowException(new UniqueConstraintViolationException(
+                new PgSqlException('claim', '23505'),
+                null
+            ));
+        } else {
+            $statement->willReturn($outcome === 'applied' ? 1 : 0);
+        }
+        if ($outcome !== 'applied') {
+            $this->expectException(ProjectConflict::class);
+        }
+        if ($checkout) {
+            new PostgresCheckoutRepository($connection)->relink($worktree->checkout);
+        } else {
+            $repository->relink($worktree);
+        }
+    }
+
+    /**
+     * Supplies the conditional write and uniqueness outcomes for both physical claims
+     *
+     * @return iterable<array{bool,string}>
+     */
+    public static function relinkOutcomes(): iterable
+    {
+        foreach ([true, false] as $checkout) {
+            foreach (['applied', 'absent', 'duplicate'] as $outcome) {
+                yield [$checkout, $outcome];
+            }
+        }
+    }
+
+    /**
+     * Releases a superseded Checkout's path claims without changing Worktree history or designation
+     */
+    public function testReleaseLocationsClearsOnlyClaims(): void
+    {
+        $checkoutId = CheckoutId::generate();
+        $connection = $this->createMock(Connection::class);
+        $connection->expects(self::once())->method('update')->with(
+            'worktrees',
+            ['worktree_path_key' => null],
+            ['checkout_id' => $checkoutId->toString()]
+        )->willReturn(2);
+
+        new PostgresWorktreeRepository($connection)->releaseLocations($checkoutId);
     }
 
     /**
      * Supplies one private physical-link record
      *
      * @return array{id: string, workspace_id: string, project_id: string, host_id: string, common_path: string,
-     *     common_identity: string, worktree_id: string, root_locator: string, relative_path: string,
-     *     worktree_path: string, worktree_identity: string, approval_identity: string, designated: bool}
+     *     common_identity: string, common_directory_identity: string, common_path_key: string,
+     *     worktree_id: string, root_locator: string,
+     *     relative_path: string,
+     *     worktree_path: string, worktree_identity: string, approval_identity: string, directory_identity: string,
+     *     designated: bool}
      */
     private function row(): array
     {
         return [
-            'id'                => CheckoutId::generate()->toString(),
-            'workspace_id'      => WorkspaceId::generate()->toString(),
-            'project_id'        => ProjectId::generate()->toString(),
-            'host_id'           => HostId::generate()->toString(),
-            'common_path'       => '/approved/primary/.git',
-            'common_identity'   => str_repeat('a', 64),
-            'worktree_id'       => WorktreeId::generate()->toString(),
-            'root_locator'      => 'root:approved',
-            'relative_path'     => 'linked',
-            'worktree_path'     => '/approved/linked',
-            'worktree_identity' => str_repeat('b', 64),
-            'approval_identity' => str_repeat('c', 64),
-            'designated'        => true
+            'id'                        => CheckoutId::generate()->toString(),
+            'workspace_id'              => WorkspaceId::generate()->toString(),
+            'project_id'                => ProjectId::generate()->toString(),
+            'host_id'                   => HostId::generate()->toString(),
+            'common_path'               => '/approved/primary/.git',
+            'common_identity'           => str_repeat('a', 64),
+            'common_directory_identity' => str_repeat('e', 64),
+            'common_path_key'           => hash('sha256', '/host/project/.git'),
+            'worktree_id'               => WorktreeId::generate()->toString(),
+            'root_locator'              => 'root:approved',
+            'relative_path'             => 'linked',
+            'worktree_path'             => '/approved/linked',
+            'worktree_identity'         => str_repeat('b', 64),
+            'approval_identity'         => str_repeat('c', 64),
+            'directory_identity'        => str_repeat('d', 64),
+            'designated'                => true
         ];
     }
 }

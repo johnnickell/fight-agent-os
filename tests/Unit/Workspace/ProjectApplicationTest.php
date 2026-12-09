@@ -5,21 +5,27 @@ declare(strict_types=1);
 namespace Tests\Unit\Workspace;
 
 use App\Application\Workspace\Project\CommandHandler\RegisterProjectHandler;
+use App\Application\Workspace\Project\ProjectChangeAudit;
 use App\Application\Workspace\Project\ProjectRegistrationAudit;
 use App\Application\Workspace\Project\QueryHandler\GetProjectByIdHandler;
+use App\Application\Workspace\Project\QueryHandler\ListProjectHistoryHandler;
 use App\Application\Workspace\Project\QueryHandler\ListProjectsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectConflictsHandler;
+use App\Application\Workspace\Project\QueryHandler\PreviewProjectSourceChangeHandler;
 use App\Domain\Workspace\Project\Command\RegisterProject;
 use App\Domain\Workspace\Project\Event\ProjectRegistered;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
+use App\Domain\Workspace\Project\ProjectLifecycle;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\ProjectSources;
 use App\Domain\Workspace\Project\Query\GetProjectById;
+use App\Domain\Workspace\Project\Query\ListProjectHistory;
 use App\Domain\Workspace\Project\Query\ListProjects;
 use App\Domain\Workspace\Project\Query\PreviewProjectConflicts;
+use App\Domain\Workspace\Project\Query\PreviewProjectSourceChange;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
@@ -138,8 +144,92 @@ final class ProjectApplicationTest extends TestCase
             'updatedAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
             'metadataRevision'  => 1,
             'sourceRevision'    => 1,
-            'lifecycleRevision' => 1
+            'lifecycleRevision' => 1,
+            'lifecycle'         => ProjectLifecycle::ACTIVE,
+            'upstreamSource'    => null,
+            'restoreConflicts'  => null
         ], get_object_vars($view));
+    }
+
+    /**
+     * Keeps an archived Project inspectable and reveals only whether its retained claims are taken
+     */
+    public function testArchivedProjectDetailPreviewsRestoreConflicts(): void
+    {
+        $command = $this->command();
+        $now = $this->clock()->now();
+        $archived = Project::register(
+            $command->projectId,
+            $command->workspaceId,
+            $command->metadata,
+            $command->sources,
+            $command->actorId,
+            $now
+        )->archive(1, false, $command->actorId, $now);
+        $projects = $this->createMock(ProjectRepository::class);
+        $projects->expects(self::once())->method('getById')->with($archived->workspaceId, $archived->id)
+            ->willReturn($archived);
+        $projects->expects(self::once())->method('hasActiveSlug')
+            ->with($archived->workspaceId, $archived->metadata->slug)->willReturn(false);
+        $projects->expects(self::once())->method('countActiveSourceOwners')
+            ->with($archived->workspaceId, $archived->sources->all())->willReturn(1);
+        $view = new GetProjectByIdHandler($projects)->handle(QueryMessage::create(
+            new GetProjectById($archived->workspaceId, $archived->id)
+        ));
+        self::assertSame($archived->id, $view->projectId);
+        self::assertSame(ProjectLifecycle::ARCHIVED, $view->lifecycle);
+        self::assertNotNull($view->restoreConflicts);
+        self::assertFalse($view->restoreConflicts->slugClaimed);
+        self::assertTrue($view->restoreConflicts->sourceClaimed);
+    }
+
+    /**
+     * Refuses absent Projects and unrelated queries before reading private history or claims
+     */
+    #[DataProvider('unavailableReconciliationReads')]
+    public function testReconciliationReadRefusesMissingScope(bool $history, bool $wrongMessage): void
+    {
+        $command = $this->command();
+        $projects = $this->createMock(ProjectRepository::class);
+        $projects->expects($wrongMessage ? self::never() : self::once())->method('getById')
+            ->with($command->workspaceId, $command->projectId)->willReturn(null);
+        $projects->expects(self::never())->method('countActiveSourceOwners');
+        $audit = $this->createMock(ProjectChangeAudit::class);
+        $audit->expects(self::never())->method('slice');
+        $handler = match ($history) {
+            true    => new ListProjectHistoryHandler($projects, $audit),
+            false   => new PreviewProjectSourceChangeHandler($projects)
+        };
+        $query = match (true) {
+            $wrongMessage => new FindInitialWorkspace(),
+            $history => new ListProjectHistory($command->workspaceId, $command->projectId),
+            default => new PreviewProjectSourceChange($command->workspaceId, $command->projectId, $command->sources)
+        };
+
+        $this->expectException($wrongMessage ? \InvalidArgumentException::class : ResourceNotFound::class);
+        $handler->handle(QueryMessage::create($query));
+    }
+
+    /**
+     * Supplies absent-scope and mismatched-message cases for reconciliation reads
+     *
+     * @return iterable<array{bool,bool}>
+     */
+    public static function unavailableReconciliationReads(): iterable
+    {
+        foreach ([true, false] as $history) {
+            yield [$history, true];
+            yield [$history, false];
+        }
+    }
+
+    /**
+     * Refuses an invalid history page before a repository can read it
+     */
+    public function testRejectsUnboundedHistory(): void
+    {
+        $this->expectException(ProjectInputRejected::class);
+        new ListProjectHistory(WorkspaceId::generate(), ProjectId::generate(), 0, 101);
     }
 
     /**
@@ -176,7 +266,10 @@ final class ProjectApplicationTest extends TestCase
             'updatedAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
             'metadataRevision'  => 1,
             'sourceRevision'    => 1,
-            'lifecycleRevision' => 1
+            'lifecycleRevision' => 1,
+            'lifecycle'         => ProjectLifecycle::ACTIVE,
+            'upstreamSource'    => null,
+            'restoreConflicts'  => null
         ], get_object_vars($page->items[0]));
         self::assertTrue($page->hasMore);
         self::assertSame([2, 1], [$page->offset, $page->limit]);

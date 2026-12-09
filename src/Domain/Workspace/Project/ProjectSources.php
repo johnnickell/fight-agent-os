@@ -19,8 +19,11 @@ final readonly class ProjectSources
      *
      * @phpstan-param list<SourceDescriptor> $equivalent
      */
-    public function __construct(public ?SourceDescriptor $primary = null, array $equivalent = [])
-    {
+    public function __construct(
+        public ?SourceDescriptor $primary = null,
+        array $equivalent = [],
+        public ?SourceDescriptor $upstream = null
+    ) {
         if (count($equivalent) > 7 || ($primary === null && $equivalent !== [])) {
             throw new ProjectInputRejected();
         }
@@ -31,8 +34,42 @@ final readonly class ProjectSources
             }
             $keys[$source->key()] = true;
         }
+        if ($upstream !== null && ($primary === null || isset($keys[$upstream->key()]))) {
+            throw new ProjectInputRejected();
+        }
         usort($equivalent, static fn(SourceDescriptor $a, SourceDescriptor $b): int => strcmp($a->key(), $b->key()));
         $this->equivalent = $equivalent;
+    }
+
+    /**
+     * Reconstitutes stored, normalized descriptors
+     *
+     * @param array<string, mixed> $data
+     */
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            $data['primary'] === null ? null : SourceDescriptor::reconstitute($data['primary']),
+            array_values(array_map(SourceDescriptor::reconstitute(...), $data['equivalent'])),
+            $data['upstream'] === null ? null : SourceDescriptor::reconstitute($data['upstream'])
+        );
+    }
+
+    /**
+     * Returns normalized descriptors and keeps the upstream outside the claim set
+     *
+     * @return array<string, mixed>
+     */
+    public function toArray(): array
+    {
+        return [
+            'primary'    => $this->primary?->toArray(),
+            'equivalent' => array_map(
+                static fn(SourceDescriptor $source): array => $source->toArray(),
+                $this->equivalent
+            ),
+            'upstream'   => $this->upstream?->toArray()
+        ];
     }
 
     /**

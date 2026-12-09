@@ -27,8 +27,26 @@ final readonly class Checkout
         public ProjectId $projectId,
         public HostId $hostId,
         public string $commonPath,
-        public string $commonIdentity
+        public string $commonIdentity,
+        public bool $superseded = false,
+        public ?string $commonDirectoryIdentity = null
     ) {
+    }
+
+    /**
+     * Updates common-directory evidence without replacing the Checkout identity
+     */
+    public function reconfirm(CheckoutContinuity $observation): self
+    {
+        return new self(
+            $this->id,
+            $this->workspaceId,
+            $this->projectId,
+            $this->hostId,
+            $observation->commonPath,
+            $observation->commonIdentity,
+            commonDirectoryIdentity: $observation->commonDirectoryIdentity
+        );
     }
 
     /**

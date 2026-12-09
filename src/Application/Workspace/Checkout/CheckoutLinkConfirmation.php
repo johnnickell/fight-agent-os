@@ -8,6 +8,7 @@ use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
+use App\Domain\Workspace\Worktree\Worktree;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use InvalidArgumentException;
@@ -35,23 +36,35 @@ final readonly class CheckoutLinkConfirmation
 
     /**
      * Issues an opaque proof that expires ten minutes after inspection
+     *
+     * @phpstan-param list<CheckoutLinkImpact> $impact
      */
-    public function issue(UserId $actorId, Project $project, Host $host, CheckoutEvidence $evidence): string
-    {
+    public function issue(
+        UserId $actorId,
+        Project $project,
+        Host $host,
+        CheckoutEvidence $evidence,
+        ?Worktree $existing = null,
+        array $impact = []
+    ): string {
         $expires = $this->clock->now()->getTimestamp() + self::LIFETIME;
 
-        return $expires.'.'.$this->mac($expires, $actorId, $project, $host, $evidence);
+        return $expires.'.'.$this->mac($expires, $actorId, $project, $host, $evidence, $existing, $impact);
     }
 
     /**
      * Rejects an expired or changed proposal before any link is persisted
+     *
+     * @phpstan-param list<CheckoutLinkImpact> $impact
      */
     public function require(
         string $confirmation,
         UserId $actorId,
         Project $project,
         Host $host,
-        CheckoutEvidence $evidence
+        CheckoutEvidence $evidence,
+        ?Worktree $existing = null,
+        array $impact = []
     ): void {
         if (!preg_match('/\A([0-9]{1,11})\.([a-f0-9]{64})\z/', $confirmation, $parts)) {
             throw new ProjectConflict('checkout_confirmation');
@@ -60,7 +73,10 @@ final readonly class CheckoutLinkConfirmation
         $now = $this->clock->now()->getTimestamp();
         if (
             $expires <= $now || $expires > $now + self::LIFETIME
-            || !hash_equals($this->mac($expires, $actorId, $project, $host, $evidence), $parts[2])
+            || !hash_equals(
+                $this->mac($expires, $actorId, $project, $host, $evidence, $existing, $impact),
+                $parts[2]
+            )
         ) {
             throw new ProjectConflict('checkout_confirmation');
         }
@@ -68,18 +84,27 @@ final readonly class CheckoutLinkConfirmation
 
     /**
      * Computes the signature for server-owned confirmation facts and operation scope
+     *
+     * @phpstan-param list<CheckoutLinkImpact> $impact
      */
     private function mac(
         int $expires,
         UserId $actorId,
         Project $project,
         Host $host,
-        CheckoutEvidence $evidence
+        CheckoutEvidence $evidence,
+        ?Worktree $existing,
+        array $impact
     ): string {
         return hash_hmac('sha256', serialize([
-            'LINK_PROJECT_CHECKOUTS', $expires, $actorId->toString(), $project->workspaceId->toString(),
+            $existing === null ? 'LINK_PROJECT_CHECKOUTS' : 'RELINK_PROJECT_CHECKOUTS',
+            $expires, $actorId->toString(), $project->workspaceId->toString(),
             $project->id->toString(), $project->metadataRevision, $project->sourceRevision, $project->lifecycleRevision,
-            $project->checkoutRevision, $host->id->toString(), $host->revision, $evidence->canonical()
+            $project->checkoutRevision, $host->id->toString(), $host->revision,
+            $evidence->canonical(), $existing, array_map(static fn(CheckoutLinkImpact $link): array => [
+                $link->worktreeId->toString(), $link->rootLocator, $link->relativePath,
+                $link->availabilityAfter, $link->designated
+            ], $impact)
         ]), $this->key);
     }
 }
