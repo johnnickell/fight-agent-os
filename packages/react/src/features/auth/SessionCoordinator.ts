@@ -50,6 +50,25 @@ type SignalBody =
 type Round = { id: string; generation: number; started: number; abort: AbortController };
 const success = (): ApiResult<true> => ({ ok: true, value: true, correlationId: null });
 
+// The outer token has already been admitted by the session. This is projection, not authorization.
+function readRealtimeGrant(token: string | null): string | null {
+  const payload = token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+      c.charCodeAt(0)
+    );
+    const claims: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (typeof claims === 'object' && claims !== null && Object.hasOwn(claims, 'rtt')) {
+      const grant = (claims as Record<string, unknown>).rtt;
+      if (typeof grant === 'string' && grant.length > 0) return grant;
+    }
+  } catch {
+    // Optional claim decoding cannot affect the established access-token contract.
+  }
+  return null;
+}
+
 function refreshDeadline(result: ApiResult<true>): AuthDeadline | undefined {
   if (result.ok) return;
   const { kind } = result.error;
@@ -86,6 +105,8 @@ export class SessionCoordinator {
   #lastClock: number;
   #foreground = true;
   #currentSessionId: string | null = null;
+  #realtimeGrant: string | null = null;
+  readonly #realtimeGrantListeners = new Set<() => void>();
   readonly #sessionListeners = new Set<() => void>();
 
   constructor(dependencies: {
@@ -124,6 +145,15 @@ export class SessionCoordinator {
     return () => this.#listeners.delete(listener);
   };
   getSnapshot = (): SessionState => this.#state;
+
+  /** Reads only the current optional, opaque realtime credential. */
+  getRealtimeGrant = (): string | null => this.#realtimeGrant;
+
+  /** Notifies only on grant changes; read the current value with getRealtimeGrant. */
+  subscribeRealtimeGrant = (listener: () => void): (() => void) => {
+    if (this.#active) this.#realtimeGrantListeners.add(listener);
+    return () => this.#realtimeGrantListeners.delete(listener);
+  };
 
   /** One cold restoration or explicit retry; terminal/logout barriers require explicit login. */
   restore = (): Promise<ApiResult<true>> => {
@@ -249,6 +279,8 @@ export class SessionCoordinator {
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
     this.#send({ kind: 'invalidate' });
+    this.#setRealtimeGrant(null);
+    if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     const result = await this.#login.submit(values, remember);
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     if (result.ok && this.#tokens.getAccessToken()) {
@@ -572,7 +604,27 @@ export class SessionCoordinator {
   }
   #publish(status: SessionState['status'], deadline?: AuthDeadline): void {
     this.#state = Object.freeze({ status, ...(deadline ? { refreshDeadline: deadline } : {}) });
+    if (status === 'authenticated')
+      this.#setRealtimeGrant(readRealtimeGrant(this.#tokens.getAccessToken()));
+    else if (
+      status === 'anonymous' ||
+      status === 'terminal' ||
+      status === 'logout' ||
+      status === 'unknown'
+    )
+      this.#setRealtimeGrant(null);
     this.#notify();
+  }
+  #setRealtimeGrant(grant: string | null): void {
+    if (this.#realtimeGrant === grant) return;
+    this.#realtimeGrant = grant;
+    for (const listener of this.#realtimeGrantListeners) {
+      try {
+        listener();
+      } catch {
+        // Host observers must not interrupt credential adoption or clearing.
+      }
+    }
   }
   #notify(): void {
     for (const listener of this.#listeners) listener();
@@ -627,6 +679,8 @@ export class SessionCoordinator {
     }
     this.#session.dispose();
     this.#login.dispose();
+    this.#setRealtimeGrant(null);
+    this.#realtimeGrantListeners.clear();
     this.#listeners.clear();
     this.#sessionListeners.clear();
   };

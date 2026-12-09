@@ -40,8 +40,16 @@ try {
     join(temporary, 'consumer.tsx'),
     `
 import { createAccountSession, LoginPage } from '@fight-systems/react-foundation/account';
+import type { AccountSession } from '@fight-systems/react-foundation/account';
 import { BrandProvider, PageHeading, ShellLayout } from '@fight-systems/react-foundation/controls';
 import '@fight-systems/react-foundation/styles.css';
+export function observeRealtimeGrant(session: AccountSession, update: (grant: string | null) => void): () => void {
+  const { getRealtimeGrant, subscribeRealtimeGrant } = session.coordinator;
+  const read = () => update(getRealtimeGrant());
+  const unsubscribe = subscribeRealtimeGrant(read);
+  read();
+  return unsubscribe;
+}
 export function Account() {
   const session = createAccountSession({ schemaVersion: 2, apiBasePath: '/api/v1' }, () => ({ clear() {}, dispose() {} }));
   return <BrandProvider brand={{ name: 'Harbor Desk' }}><ShellLayout><PageHeading>Sign in</PageHeading><LoginPage service={session.coordinator} schemas={session.schemas} /></ShellLayout></BrandProvider>;
