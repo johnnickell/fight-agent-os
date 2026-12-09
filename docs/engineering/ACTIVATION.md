@@ -42,8 +42,16 @@ runs `PasswordSetting` before package activation.
 Current field and dependency generations invalidate errors after edits, A→B→A, schema replacement/reset and
 unmount. Unchanged neighboring errors survive. Obsolete non-field rejections are also discarded after edits.
 An observed mutation success is never discarded merely because the user edited or reset a form. Success and
-terminal invalid-link outcomes remove the password form and clear transient grant ownership. Retryable policy,
-throttle, metadata and system failures retain only volatile state; there is no automatic mutation retry.
+terminal invalid-link outcomes remove the password form and clear transient grant ownership. If the activation
+request enters the browser transport but its response is lost, malformed or otherwise unconfirmed, the shared
+React journey clears the grant and CSRF proof and removes the password form. It says activation may already
+have completed and points to the host's sign-in path without claiming a session or sending another activation.
+The package requires a public sign-in destination before offering a password form. Agent OS supplies `/login`;
+other hosts supply their own public destination through `AccountLinksProvider`. The uncertainty view links to
+the public path validated for that submission even if the mapping disappears while it is pending. Hosts must
+keep that path usable without a session until the mounted journey ends.
+Definitive validation, throttle and pre-dispatch preparation failures remain distinct and can still be corrected
+or retried explicitly as appropriate.
 
 ## Request, admission and response contract
 

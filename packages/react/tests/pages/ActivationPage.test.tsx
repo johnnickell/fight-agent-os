@@ -1,4 +1,8 @@
-import { ActivationPage, apiFailure } from '@fight-systems/react-foundation/account';
+import {
+  AccountLinksProvider,
+  ActivationPage,
+  apiFailure
+} from '@fight-systems/react-foundation/account';
 import {
   activationDependencies,
   activationSchemaSource,
@@ -88,24 +92,117 @@ describe('production invitation form', () => {
     deps.service.dispose();
   });
 
-  it('presents specific safe common-password feedback, invalidates it on edits and never displays arbitrary server text', async () => {
-    const deps = activationDependencies(() =>
-      Promise.resolve(
+  it.each(['custom sign-in', 'withdrawn sign-in'])(
+    'retires the form after a lost response and does not replay on Enter with %s',
+    async (navigation) => {
+      const pending = deferred<Response>();
+      const post = vi.fn(() => pending.promise);
+      const deps = activationDependencies(post);
+      const user = userEvent.setup();
+      const withSignIn = (available: boolean) => (
+        <AccountLinksProvider
+          resolve={(to) =>
+            available && to === 'signIn'
+              ? { href: '/welcome/sign-in', requirements: [{ kind: 'public' }] }
+              : null
+          }
+        >
+          <ActivationPage {...deps} />
+        </AccountLinksProvider>
+      );
+      const { rerender } = render(withSignIn(true));
+      const password = await screen.findByLabelText('New password (required)');
+      const confirmation = screen.getByLabelText('Confirm new password (required)');
+      fill();
+      await user.click(confirmation);
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(post).toHaveBeenCalledOnce());
+      fireEvent.change(password, { target: { value: 'Edited while pending!9' } });
+      fireEvent.change(confirmation, { target: { value: 'Edited while pending!9' } });
+      if (navigation === 'withdrawn sign-in') rerender(withSignIn(false));
+      await act(async () => {
+        pending.reject(new TypeError('Synthetic transport loss'));
+        await pending.promise.catch(() => undefined);
+      });
+
+      await user.keyboard('{Enter}');
+      expect(post).toHaveBeenCalledOnce();
+      expect(screen.getByText(/activation may already have completed/i)).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Activation outcome unconfirmed' })).toHaveFocus();
+      expect(password).not.toBeInTheDocument();
+      expect(confirmation).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Activate account' })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Go to sign-in' })).toHaveAttribute(
+        'href',
+        '/welcome/sign-in'
+      );
+      expect(deps.credential.current()).toBeNull();
+      expect(deps.tokens.getAccessToken()).toBeNull();
+      deps.service.dispose();
+    }
+  );
+
+  it('does not offer an activation form when the host omits the sign-in destination', async () => {
+    const post = vi.fn();
+    const deps = activationDependencies(post);
+    const user = userEvent.setup();
+    render(
+      <AccountLinksProvider resolve={() => null}>
+        <ActivationPage {...deps} />
+      </AccountLinksProvider>
+    );
+    expect(await screen.findByText('Activation is unavailable')).toBeVisible();
+    expect(screen.getByText(/contact your administrator/i)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Go to sign-in' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('New password (required)')).not.toBeInTheDocument();
+    await user.keyboard('{Enter}');
+    expect(post).not.toHaveBeenCalled();
+    deps.service.dispose();
+  });
+
+  it('keeps the form retryable when CSRF preparation fails before dispatch', async () => {
+    const post = vi.fn().mockResolvedValue(complete());
+    const csrf = vi.fn().mockRejectedValueOnce(new TypeError('Synthetic preparation failure'));
+    const deps = activationDependencies(post, undefined, csrf);
+    render(<ActivationPage {...deps} />);
+    const password = await screen.findByLabelText('New password (required)');
+    fill();
+    await userEvent.click(screen.getByRole('button', { name: 'Activate account' }));
+    expect(await screen.findByText('Activation not completed')).toBeVisible();
+    expect(screen.queryByText(/activation may already have completed/i)).not.toBeInTheDocument();
+    expect(password).toHaveValue('Éclair! ٩ Test');
+    expect(deps.service.usable()).toBe(true);
+    expect(post).not.toHaveBeenCalled();
+    deps.service.dispose();
+  });
+
+  it('presents specific safe common-password feedback, then accepts a correction', async () => {
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce(
         jsonResponse(
           { status: 'fail', data: { fields: { 'body.password': [passwordGuidance] } } },
           422,
           false
         )
       )
-    );
+      .mockResolvedValueOnce(complete());
+    const deps = activationDependencies(post);
     render(<ActivationPage {...deps} />);
     const password = await screen.findByLabelText('New password (required)');
     fill();
     fireEvent.click(screen.getByRole('button', { name: 'Activate account' }));
     await waitFor(() => expect(password).toHaveAttribute('aria-invalid', 'true'));
     expect(password).toHaveAccessibleDescription(/Known-common passwords cannot be used/);
+    expect(password).toHaveFocus();
     fireEvent.change(password, { target: { value: 'Changed password!9' } });
     expect(password).not.toHaveAttribute('aria-invalid');
+    fireEvent.change(screen.getByLabelText('Confirm new password (required)'), {
+      target: { value: 'Changed password!9' }
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Activate account' }));
+    expect(await screen.findByText('Account activated')).toBeVisible();
+    expect(post).toHaveBeenCalledTimes(2);
     deps.service.dispose();
   });
 

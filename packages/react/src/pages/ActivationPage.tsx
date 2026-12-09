@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { useBrand, usePageTitle } from '../components/Brand.js';
 import { Button } from '../components/Button.js';
 import { ContentState } from '../components/ContentState.js';
 import { TextField } from '../components/forms/TextField.js';
 import { Notice } from '../components/Notice.js';
-import { AccountLink } from '../features/auth/AccountLinks.js';
+import { AccountLink, useAccountLinks } from '../features/auth/AccountLinks.js';
+import { evaluateAccess } from '../features/authority/evaluateAccess.js';
 import { usePublicForm } from '../features/validation/usePublicForm.js';
 
 import type { ApiFailure } from '../api/ApiResult.js';
@@ -31,6 +32,21 @@ function LinkRecovery() {
   );
 }
 
+function UnconfirmedActivation({ signInHref }: { signInHref: string }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), []);
+  return (
+    <>
+      <h2 ref={heading} tabIndex={-1}>
+        Activation outcome unconfirmed
+      </h2>
+      <p>Activation may already have completed.</p>
+      <p>Try signing in to check your access. If that fails, contact your administrator.</p>
+      <a href={signInHref}>Go to sign-in</a>
+    </>
+  );
+}
+
 export function ActivationPage({
   service,
   schemas
@@ -41,12 +57,20 @@ export function ActivationPage({
   const [schema, setSchema] = useState<PublicSchema | null>(null);
   const [state, setState] = useState<'loading' | 'unavailable' | 'ready'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [complete, setComplete] = useState(false);
+  const [outcome, setOutcome] = useState<
+    { kind: 'complete' } | { kind: 'unconfirmed'; signInHref: string } | null
+  >(null);
   const { name } = useBrand();
+  const signIn = useAccountLinks()('signIn');
+  const signInHref =
+    signIn && evaluateAccess({ status: 'unknown' }, signIn.requirements) === 'allowed'
+      ? signIn.href
+      : null;
+  const canRecover = signInHref !== null;
   usePageTitle('Activate invitation');
   useEffect(() => {
     const controller = new AbortController();
-    if (service.usable()) {
+    if (canRecover && service.usable()) {
       void schemas.load('invitation_activation', controller.signal).then((result) => {
         if (controller.signal.aborted) return;
         if (result.ok) {
@@ -56,14 +80,16 @@ export function ActivationPage({
       });
     }
     return () => controller.abort();
-  }, [service, schemas, attempt]);
+  }, [service, schemas, attempt, canRecover]);
   return (
     <section className="activation-page" aria-labelledby="activation-heading">
       <p className="activation-eyebrow">{name}</p>
       <h1 id="activation-heading">Make it yours.</h1>
       <p className="activation-introduction">One invitation. Your own secure account.</p>
       <div className="activation-panel">
-        {complete ? (
+        {outcome?.kind === 'unconfirmed' ? (
+          <UnconfirmedActivation signInHref={outcome.signInHref} />
+        ) : outcome?.kind === 'complete' ? (
           <>
             <ContentState
               kind="success"
@@ -74,6 +100,12 @@ export function ActivationPage({
           </>
         ) : !service.usable() ? (
           <LinkRecovery />
+        ) : !canRecover ? (
+          <ContentState
+            kind="error"
+            title="Activation is unavailable"
+            message="Contact your administrator to activate your account."
+          />
         ) : state === 'loading' ? (
           <ContentState
             kind="loading"
@@ -91,7 +123,12 @@ export function ActivationPage({
             }}
           />
         ) : (
-          <ActivationForm schema={schema} service={service} onSuccess={() => setComplete(true)} />
+          <ActivationForm
+            schema={schema}
+            service={service}
+            onSuccess={() => setOutcome({ kind: 'complete' })}
+            onUnconfirmed={() => setOutcome({ kind: 'unconfirmed', signInHref })}
+          />
         )}
       </div>
       <p className="activation-footnote">Invite-only access. No public registration.</p>
@@ -102,16 +139,18 @@ export function ActivationPage({
 function ActivationForm({
   schema,
   service,
-  onSuccess
+  onSuccess,
+  onUnconfirmed
 }: {
   schema: PublicSchema;
   service: ActivationService;
   onSuccess: () => void;
+  onUnconfirmed: () => void;
 }) {
   const form = usePublicForm({
     schema,
     initialValues: { password: '', passwordConfirmation: '' },
-    submit: (values) => service.submit(values),
+    submit: (values) => service.submit(values, onUnconfirmed),
     onSuccess,
     failureMessage
   });
