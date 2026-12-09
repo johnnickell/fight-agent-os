@@ -19,6 +19,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class ApiResponseBoundary implements MiddlewareInterface
 {
+    public const string CORRELATION_ATTRIBUTE = 'correlation_id';
+
     /**
      * Constructs ApiResponseBoundary
      */
@@ -64,7 +66,10 @@ final readonly class ApiResponseBoundary implements MiddlewareInterface
                 }
             }
         };
-        $response = $this->safeErrors->process($request->withAttribute('correlation_id', $correlationId), $guard);
+        $response = $this->safeErrors->process(
+            $request->withAttribute(self::CORRELATION_ATTRIBUTE, $correlationId),
+            $guard
+        );
         if ($guard->clearSessionCookies) {
             $response = BrowserSessionCookies::clear($response);
         }

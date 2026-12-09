@@ -37,5 +37,8 @@
     {"id": "01a2517a-fa56-42bf-853c-b0f79b110277", "name": "RESTORE_PROJECTS", "tier": "ADMIN_SAFE"},
     {"id": "01a2517a-fa56-4846-a7d5-3318a1ca2c96", "name": "CHANGE_PROJECT_SOURCE", "tier": "ADMIN_SAFE"},
     {"id": "01a2517a-fa56-497c-b435-eaf03d60a143", "name": "EXPLAIN_CHECKOUT_MATCH", "tier": "SUPER_ADMIN_ONLY"},
-    {"id": "01a2517a-fa56-41ad-bf41-8602bc50f3d3", "name": "RELINK_PROJECT_CHECKOUTS", "tier": "SUPER_ADMIN_ONLY"}
+    {"id": "01a2517a-fa56-41ad-bf41-8602bc50f3d3", "name": "RELINK_PROJECT_CHECKOUTS", "tier": "SUPER_ADMIN_ONLY"},
+    {"id": "01a25b25-e63c-4e19-b3a7-c56f4893305e", "name": "READ_WAYFINDER", "tier": "ADMIN_SAFE"},
+    {"id": "01a25b25-e63c-443a-baa8-9653552c4ecd", "name": "CREATE_WAYFINDER_MAPS", "tier": "ADMIN_SAFE"},
+    {"id": "01a25b25-e63c-4f5e-acad-ec7c733cf558", "name": "CREATE_WAYFINDER_TICKETS", "tier": "ADMIN_SAFE"}
 ]
