@@ -35,6 +35,7 @@ reserves its namespace; edit it only while no consumers or resolver enrollment r
 ### Share an enrolled zone with another repository
 
 Only the local operator can make this change. Select the exact canonical path of the enrolled zone owner.
+Before sharing a zone for the first time, bind the owner's primary checkout with `plan --primary` and apply.
 For example, Home keeps `https://local.nickell.app`, and the assigned Jobs repository gets
 `https://jobs.local.nickell.app`. Neither a DNS result nor the wildcard certificate grants a route.
 
@@ -63,15 +64,19 @@ and the standard TASK label and its suffixed forms cannot be used as app slugs. 
 cannot be claimed again; existing enrollments cannot be moved into a zone through assignment. Ordinary
 `--namespace` enrollment cannot share or overlap an existing zone.
 
-Assignment enrolls the repository but binds no checkout and starts no services. Run `plan --project-root
-/absolute/nickell-jobs --primary` and apply it to bind the primary checkout. Use the existing worktree flow
-with the assigned repo as `--project-root`. The native checkout label remains
+Assignment enrolls the repository but binds no hostname and starts no services. Apply saves both repositories'
+primary Git UUIDs and Compose project names. It creates the assignee's UUID in its native Git metadata if needed;
+preview makes no change to either repository. Later binding checks that UUID without pinning the repository to
+an old commit. A replacement repository at the same path or a changed primary Compose project requires explicit
+re-enrollment by the local operator; do not copy an old identity marker into a replacement. Run
+`plan --project-root /absolute/nickell-jobs --primary` and apply it to bind the primary checkout. Use the
+existing worktree flow with the assigned repo as `--project-root`. The native checkout label remains
 `task-{five-digit TASK number}-{10 lowercase hexadecimal characters}`. The zone owner's worktree uses
 `{wt-slug}.local.{domain}`; an assigned app's worktree uses `{wt-slug}-{app-slug}.local.{domain}`. Both
 are one label beneath the zone. They reuse the same DNS enrollment and base/wildcard leaf; neither changes
 when you add an assignment. The supplier routes only a matching running gateway from the binding's own
-checkout. Down or retire one worktree using its own repository and exact checkout, never the zone owner's
-runtime or the shared DNS, trust, or certificate.
+checkout and expected Compose project. Down or retire one worktree using its own repository and exact
+checkout, never the zone owner's runtime or the shared DNS, trust, or certificate.
 
 ### Opt in to a Mailpit inbox
 

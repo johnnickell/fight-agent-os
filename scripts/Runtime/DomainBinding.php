@@ -11,7 +11,8 @@ namespace Fight\Runtime;
  *
  * @phpstan-type Binding array{id: string, task: string|null, host: string, mailpit?: string|false}
  * @phpstan-type Project array{
- *     namespace: string, bindings: array<string,Binding>, app?: string, reserved?: list<string>
+ *     namespace: string, bindings: array<string,Binding>, app?: string, reserved?: list<string>,
+ *     repository_id?: string, primary_project?: string
  * }
  * @phpstan-type Registry array{version: int, projects: array<string,Project>}
  */
@@ -78,7 +79,10 @@ final class DomainBinding
         if ($project === null) {
             return null;
         }
-        [$key, , $id] = self::native($installation);
+        [$key, , $id, $common] = self::native($installation);
+        if (isset($project['repository_id'])) {
+            self::qualifyRepository($project, $installation, $key === '.' ? $id : self::marker($common)[1]);
+        }
         $binding = $project['bindings'][$key] ?? null;
         Native::require(
             $binding === null || $binding['id'] === $id || ($remove && $installation->isolated),
@@ -260,7 +264,6 @@ final class DomainBinding
         if ($next === null) {
             unset($data['projects'][$root]['bindings'][$key]);
         } else {
-            Native::require($id === null || $id === $next['id'], 'Checkout identity is immutable');
             foreach ($data['projects'] as $peerRoot => $peer) {
                 foreach ($peer['bindings'] as $otherKey => $other) {
                     Native::require(
@@ -270,15 +273,7 @@ final class DomainBinding
                     );
                 }
             }
-            if ($id === null) {
-                $stream = @fopen($marker, 'xb');
-                Native::require(is_resource($stream), 'Cannot exclusively create Checkout identity');
-                try {
-                    Native::require(fwrite($stream, $next['id']."\n") === 37, 'Cannot write Checkout identity');
-                } finally {
-                    fclose($stream);
-                }
-            }
+            self::claim($marker, $id, $next['id']);
             $data['projects'][$root]['bindings'][$key] = $next;
         }
         self::write($supplier, $data);
@@ -377,7 +372,17 @@ final class DomainBinding
                 $zones[$zone] = $root;
             }
             $reserved = $project['reserved'] ?? [];
-            Native::require(!array_key_exists('reserved', $project) || $data['version'] === 2, 'Unknown reservations');
+            $shared = $app !== null || array_key_exists('reserved', $project);
+            $repoId = $project['repository_id'] ?? null;
+            $primaryProject = $project['primary_project'] ?? null;
+            if ($shared) {
+                $validOwnership = $data['version'] === 2 && is_string($repoId) && self::uuid($repoId)
+                    && is_string($primaryProject) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $primaryProject) === 1;
+            } else {
+                $validOwnership = !array_key_exists('repository_id', $project)
+                    && !array_key_exists('primary_project', $project);
+            }
+            Native::require($validOwnership, 'Invalid shared-zone repository or primary Compose identity');
             foreach ($app === null ? $reserved : [$app] as $slug) {
                 Native::require(
                     is_string($slug) && self::validApp($zone, $slug) && !isset($apps[$zone][$slug]),
@@ -399,6 +404,7 @@ final class DomainBinding
                     && !isset($hosts[$host]) && !isset($ids[$id])
                     && self::administrativeKey((string) $key)
                     && (($key === '.') === ($binding['task'] === null))
+                    && ($key !== '.' || !$shared || $id === $repoId)
                     && (!array_key_exists('mailpit', $binding) || $validInbox),
                     'Invalid or conflicting Checkout registration'
                 );
@@ -419,11 +425,20 @@ final class DomainBinding
      * @phpstan-param Registry $data
      * @phpstan-return Registry
      */
-    public static function withApp(array $data, string $owner, string $slug, ?string $appRoot): array
-    {
-        $project = $data['projects'][$owner] ?? null;
+    public static function withApp(
+        array $data,
+        Installation $owner,
+        string $slug,
+        ?Installation $app,
+        ?string $appId
+    ): array {
+        $project = $data['projects'][$owner->main] ?? null;
         Native::require($project !== null && !isset($project['app']), 'Select the enrolled zone owner');
+        $ownerId = self::native($owner)[2];
+        Native::require($ownerId !== null, 'Shared zones require the enrolled primary checkout identity');
+        self::qualifyRepository($project, $owner, $ownerId);
         $zone = $project['namespace'];
+        $appRoot = $app?->main;
         Native::require(self::validApp($zone, $slug), 'Invalid or overlength app slug');
         Native::require($appRoot === null || !isset($data['projects'][$appRoot]), 'App repository already enrolled');
         Native::require(!in_array($slug, $project['reserved'] ?? [], true), 'App slug is reserved');
@@ -434,14 +449,26 @@ final class DomainBinding
             );
         }
         $data['version'] = 2;
-        // Even an assignment with no reservations opts the owning zone into exact binding checks.
+        $project['repository_id'] = $ownerId;
+        $project['primary_project'] = $owner->project;
         $project['reserved'] ??= [];
-        if ($appRoot === null) {
+        if ($app === null) {
             $project['reserved'][] = $slug;
         } else {
-            $data['projects'][$appRoot] = ['namespace' => $zone, 'app' => $slug, 'bindings' => []];
+            $currentId = self::native($app)[2];
+            Native::require(
+                $appId !== null && self::uuid($appId) && ($currentId === null || $currentId === $appId),
+                'Invalid assignee repository identity'
+            );
+            $data['projects'][$app->main] = [
+                'namespace'       => $zone,
+                'app'             => $slug,
+                'repository_id'   => $appId,
+                'primary_project' => $app->project,
+                'bindings'        => []
+            ];
         }
-        $data['projects'][$owner] = $project;
+        $data['projects'][$owner->main] = $project;
 
         return $data;
     }
@@ -449,7 +476,7 @@ final class DomainBinding
     /**
      * Reads the Checkout identifier from its native Git directory
      *
-     * @return array{string,string,string|null}
+     * @return array{string,string,string|null,string}
      */
     public static function native(Installation $installation): array
     {
@@ -458,12 +485,26 @@ final class DomainBinding
         $common = Native::canonical($commonPath);
         $admin = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
         Native::require(Native::beneath($admin, $common), 'Git administrative directory is outside this repository');
-        $marker = $admin.'/fight-local-checkout-id';
-        Native::require(!is_link($marker), 'Aliased Checkout identity refused');
-        $id = file_exists($marker) ? trim(Native::read($marker)) : null;
-        Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');
+        [$marker, $id] = self::marker($admin);
 
-        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id];
+        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id, $common];
+    }
+
+    /**
+     * Writes the planned native identity without replacing an existing marker
+     */
+    public static function claim(string $marker, ?string $previous, string $id): void
+    {
+        Native::require($previous === null || $previous === $id, 'Checkout identity is immutable');
+        if ($previous === null) {
+            $stream = @fopen($marker, 'xb');
+            Native::require(is_resource($stream), 'Cannot exclusively create Checkout identity');
+            try {
+                Native::require(fwrite($stream, $id."\n") === 37, 'Cannot write Checkout identity');
+            } finally {
+                fclose($stream);
+            }
+        }
     }
 
     /**
@@ -474,6 +515,40 @@ final class DomainBinding
     public static function write(string $supplier, array $data): void
     {
         Native::writePrivate(self::registry($supplier), self::document($data)."\n");
+    }
+
+    /**
+     * Checks the enrolled repository and primary runtime, using the primary binding at initial opt-in
+     *
+     * @phpstan-param Project $project
+     */
+    private static function qualifyRepository(array $project, Installation $installation, ?string $id): void
+    {
+        $expected = $project['repository_id'] ?? $project['bindings']['.']['id'] ?? null;
+        Native::require(
+            $expected !== null && $id === $expected,
+            'Enrolled repository identity is missing or changed; explicitly re-enroll the repository'
+        );
+        $primaryProject = $project['primary_project'] ?? $installation->project;
+        Native::require(
+            $installation->isolated || $primaryProject === $installation->project,
+            'Enrolled primary Compose project changed; explicitly re-enroll the repository'
+        );
+    }
+
+    /**
+     * Reads a native marker from the selected Git directory
+     *
+     * @return array{string,string|null}
+     */
+    private static function marker(string $admin): array
+    {
+        $marker = $admin.'/fight-local-checkout-id';
+        Native::require(!is_link($marker), 'Aliased Checkout identity refused');
+        $id = file_exists($marker) ? trim(Native::read($marker)) : null;
+        Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');
+
+        return [$marker, $id];
     }
 
     /**

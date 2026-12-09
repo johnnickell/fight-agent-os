@@ -24,12 +24,12 @@
 {{ if and (kindIs "map" $project) (eq $project.namespace $certHost) }}
 {{ $suffix := "" }}
 {{ $primary := $certHost }}
+{{ $sharedProject := or (hasKey $project "app") (hasKey $project "reserved") }}
+{{ if $sharedProject }}{{ $shared = true }}{{ end }}
 {{ if hasKey $project "app" }}
-{{ $shared = true }}
 {{ $suffix = printf "-%s" $project.app }}
 {{ $primary = printf "%s.%s" $project.app $certHost }}
 {{ end }}
-{{ if hasKey $project "reserved" }}{{ $shared = true }}{{ end }}
 {{ if kindIs "map" $project.bindings }}
 {{ range $key, $binding := $project.bindings }}
 {{ if and (kindIs "map" $binding) (or (eq $binding.host $host) (and $claim (eq $binding.id $claim))) }}
@@ -37,7 +37,9 @@
 {{ if and (eq $binding.host $host) (eq $binding.id $claim) (regexMatch "^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" $claim)
     (or (eq $service "https") (eq $service "fight-https-preview"))
     (hasPrefix "/" $root) (hasPrefix "/" $checkout) (eq (clean $root) $root) (eq (clean $checkout) $checkout) }}
-{{ $main := and (eq $key ".") (hasKey $binding "task") (kindIs "invalid" $binding.task) (eq $checkout $root) (eq $host $primary) }}
+{{ $primaryRuntime := or (not $sharedProject) (and (kindIs "string" $project.primary_project)
+    (eq $project.primary_project $compose) (eq $project.repository_id $claim)) }}
+{{ $main := and (eq $key ".") (hasKey $binding "task") (kindIs "invalid" $binding.task) (eq $checkout $root) (eq $host $primary) $primaryRuntime }}
 {{ $task := and (regexMatch "^worktrees/[^/]+$" $key) (ne $key "worktrees/.") (ne $key "worktrees/..")
     (kindIs "string" $binding.task) (regexMatch "^TASK-[0-9]{5}$" $binding.task) (ne $root $checkout)
     (eq $host (printf "%s-%s%s.%s" (lower $binding.task) (trunc 10 (sha256sum $claim)) $suffix $certHost))
