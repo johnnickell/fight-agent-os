@@ -841,6 +841,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 break;
             case 'remount-legacy-common':
             case 'remount-missing-common':
+            case 'remount-observation-conflict-common':
             case 'remount-verified-common':
                 $candidate = new CheckoutContinuity(
                     $initial->commonPath,
@@ -862,6 +863,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'legacy-move':
             case 'different-directory':
             case 'changed-move-impact':
+            case 'move-worktree-observation-conflict':
             case 'retained-claim-at-move-destination':
             case 'common-claim-after-preview':
             case 'worktree-claim-after-preview':
@@ -901,6 +903,8 @@ final class CheckoutLinkInspectionTest extends TestCase
                 break;
             case 'retained':
             case 'replacement':
+            case 'replacement-observation-conflict':
+            case 'replacement-observation-after-preview':
             case 'changed-impact':
             case 'unverified-relink':
                 $candidate = new CheckoutContinuity(
@@ -993,7 +997,31 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $initial->commonIdentity
             ));
         }
+        if (in_array($case, [
+            'replacement-observation-conflict', 'replacement-observation-after-preview',
+            'remount-observation-conflict-common'
+        ], true)) {
+            $other = new Checkout(
+                CheckoutId::generate(),
+                $this->host->workspaceId,
+                ProjectId::generate(),
+                $this->host->id,
+                '/host/separate/.git',
+                $candidate->commonIdentity
+            );
+            $checkouts->method('observed')->willReturn(
+                $case === 'replacement-observation-after-preview' ? null : $other,
+                $other
+            );
+        } elseif (in_array($case, ['move', 'remount'], true)) {
+            $checkouts->method('observed')->willReturn($checkout);
+        }
         $trees = $this->createStub(WorktreeRepository::class);
+        if ($case === 'move-worktree-observation-conflict') {
+            $trees->method('observed')->willReturn(WorktreeId::generate());
+        } elseif (in_array($case, ['remount', 'remount-verified-common'], true)) {
+            $trees->method('observed')->willReturn($old->id);
+        }
         if ($case === 'worktree-claim-after-preview') {
             $trees->method('locationClaimant')->willReturn(null, WorktreeId::generate());
         } elseif ($case === 'sibling-worktree-claim') {
@@ -1075,7 +1103,10 @@ final class CheckoutLinkInspectionTest extends TestCase
             self::assertNull($view->checkoutId);
             self::assertNull($view->worktreeId);
         }
-        if ($case === 'retained-claim-at-move-destination') {
+        if (in_array($case, [
+            'retained-claim-at-move-destination', 'replacement-observation-conflict',
+            'remount-observation-conflict-common', 'move-worktree-observation-conflict'
+        ], true)) {
             self::assertSame('inspect_registration', $view->nextAction);
             self::assertNull($view->checkoutId);
             self::assertNull($view->worktreeId);
@@ -1095,7 +1126,8 @@ final class CheckoutLinkInspectionTest extends TestCase
         }
         $consentCases = [
             'move', 'replacement', 'remount', 'remount-verified-common', 'stale-relink',
-            'changed-impact', 'changed-move-impact', 'common-claim-after-preview', 'worktree-claim-after-preview'
+            'changed-impact', 'changed-move-impact', 'common-claim-after-preview', 'worktree-claim-after-preview',
+            'replacement-observation-after-preview'
         ];
         if (!in_array($case, $consentCases, true)) {
             self::assertNull($view->confirmation);
@@ -1118,7 +1150,9 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         self::assertEquals($command, RelinkCheckout::fromArray($command->toArray()));
         $order = new ArrayObject();
-        $claimChanged = in_array($case, ['common-claim-after-preview', 'worktree-claim-after-preview'], true);
+        $claimChanged = in_array($case, [
+            'common-claim-after-preview', 'worktree-claim-after-preview', 'replacement-observation-after-preview'
+        ], true);
         $stale = $claimChanged || in_array($case, ['stale-relink', 'changed-impact', 'changed-move-impact'], true);
         $uow = $this->createMock(TransactionalUnitOfWork::class);
         $uow->expects($stale ? self::never() : self::once())->method('commitTransactional')->willReturnCallback(
@@ -1192,6 +1226,10 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['different-directory', 'refused', 'relink_identity_unverified'];
         yield ['retained', 'confirmation_required', 'retained_location_needs_reconciliation'];
         yield ['replacement', 'confirmation_required', 'replacement_checkout_candidate'];
+        yield ['replacement-observation-conflict', 'refused', 'physical_claim_conflict'];
+        yield ['replacement-observation-after-preview', 'confirmation_required', 'replacement_checkout_candidate'];
+        yield ['remount-observation-conflict-common', 'refused', 'physical_claim_conflict'];
+        yield ['move-worktree-observation-conflict', 'refused', 'physical_claim_conflict'];
         yield ['changed-impact', 'confirmation_required', 'replacement_checkout_candidate'];
         yield ['changed-move-impact', 'confirmation_required', 'moved_link'];
         yield ['unverified-relink', 'refused', 'relink_identity_unverified'];

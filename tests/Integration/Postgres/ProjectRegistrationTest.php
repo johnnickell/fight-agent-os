@@ -1433,6 +1433,24 @@ SQL);
         self::assertSame('available', $replacement['availability']);
         self::assertFalse($replacement['designated']);
         $this->assertResponse($this->request('POST', $suffix.'/checkout-relinks', $confirm), 409, 'relink');
+
+        // The superseded Checkout retains its common-directory observation, even without a path claim.
+        $observer->replacePrimary = $observer->replaceCommon = false;
+        $before = $read();
+        $events = $this->checkoutEvents;
+        $refusal = $this->assertResponse($this->request('POST', $suffix.'/checkout-match', [
+            ...$candidate, 'worktree_id' => $replacement['worktree_id']
+        ]), 200, 'match')['data'];
+        self::assertSame('refused', $refusal['outcome']);
+        self::assertSame('physical_claim_conflict', $refusal['reason']);
+        self::assertSame('inspect_registration', $refusal['next_action']);
+        foreach (['confirmation', 'checkout_id', 'worktree_id'] as $field) {
+            self::assertNull($refusal[$field]);
+        }
+        self::assertSame([], $refusal['replacement_impact']);
+        self::assertSame([], $refusal['relink_impact']);
+        self::assertSame($before, $read());
+        self::assertSame($events, $this->checkoutEvents);
     }
 
     /**

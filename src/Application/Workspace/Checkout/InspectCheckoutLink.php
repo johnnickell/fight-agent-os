@@ -218,6 +218,9 @@ final readonly class InspectCheckoutLink
                 }
             }
 
+            if ($this->hasRelinkObservationConflict($host, $continuity, $reconfirmed)) {
+                return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
+            }
             $impact = self::linkImpact($target, $reconfirmed, $worktrees);
 
             return new CheckoutMatchView(
@@ -344,7 +347,10 @@ final readonly class InspectCheckoutLink
             $impact
         );
         $claimed = $this->checkoutRepository?->at($host->id, $continuity->commonPath);
-        if ($this->hasRelinkClaimConflict($existing, $host, $continuity, $claimed)) {
+        if (
+            $this->hasRelinkClaimConflict($existing, $host, $continuity, $claimed)
+            || $this->hasRelinkObservationConflict($host, $continuity, $reconfirmed)
+        ) {
             throw new ProjectConflict('physical_claim_conflict');
         }
         if ($reconfirmed !== null) {
@@ -477,6 +483,27 @@ final readonly class InspectCheckoutLink
         $claimant = $this->workingPathClaimant($host, $candidate);
 
         return $claimant !== null && !$claimant->equals($selected->id);
+    }
+
+    /**
+     * Checks observation claims for the actual write: a fresh Checkout or updates to the selected links
+     */
+    private function hasRelinkObservationConflict(
+        Host $host,
+        CheckoutContinuity $candidate,
+        ?Worktree $reconfirmed
+    ): bool {
+        $observedCheckout = $this->checkoutRepository?->observed($host->id, $candidate->commonIdentity);
+        if ($reconfirmed === null) {
+            // Supersession releases paths, not the recorded common-directory observation.
+            return $observedCheckout !== null;
+        }
+        if ($observedCheckout !== null && !$observedCheckout->id->equals($reconfirmed->checkout->id)) {
+            return true;
+        }
+        $observedWorktree = $this->worktreeRepository?->observed($reconfirmed->checkout->id, $candidate->worktreeIdentity);
+
+        return $observedWorktree !== null && !$observedWorktree->equals($reconfirmed->id);
     }
 
     /**
