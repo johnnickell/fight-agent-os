@@ -23,7 +23,7 @@ $usage = [
         'setup [--front-door independent|herd|external] [--https-port PORT]',
         'up --bind-ports | down | status | remove',
         'certificate --certificate-action ACTION [--consumer-root PATH] [--worktree SELECTOR]',
-        'preview --consumer-root PATH [--worktree PATH]',
+        'preview --consumer-root PATH [--worktree PATH] [--expect-binding UUID:HOST]',
         'herd-config [--include-worktree PATH] [--consumer-root PATH]'
     ]),
     'https'        => implode("\n  ", [

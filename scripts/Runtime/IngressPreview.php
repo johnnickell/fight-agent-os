@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use RuntimeException;
+
 /**
  * Class IngressPreview
  *
@@ -18,7 +20,7 @@ final class IngressPreview
     /**
      * Qualifies the private backend and runs the exact-name preview
      */
-    public static function up(string $supplier, string $root, ?string $selector): void
+    public static function up(string $supplier, string $root, ?string $selector, ?string $expectedBinding): void
     {
         $target = IngressClient::target($root, $selector, preview: true);
         $checkout = $target->checkout;
@@ -30,7 +32,18 @@ final class IngressPreview
         Native::require(is_string($service) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $service) === 1
             && is_string($network) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $network) === 1
             && is_int($port) && $port >= 1 && $port <= 65535, 'Invalid project preview profile');
-        $binding = DomainBinding::current($target, $supplier);
+        $recovery = '; run local-domain ensure again for the selected checkout';
+        try {
+            $binding = DomainBinding::current($target, $supplier);
+        } catch (RuntimeException $error) {
+            if ($expectedBinding === null) {
+                throw $error;
+            }
+            throw new RuntimeException($error->getMessage().$recovery, previous: $error);
+        }
+        // Compare only with a validated row for this checkout, never use caller input as an origin.
+        $matches = $binding !== null && $expectedBinding === $binding['id'].':'.$binding['host'];
+        Native::require($expectedBinding === null || $matches, 'Enrolled preview binding mismatch'.$recovery);
         Native::require($target->isolated || $binding !== null, 'Enroll the primary domain before preview');
         $host = $binding['host'] ?? $project.'.localhost';
         Ingress::ready($supplier);

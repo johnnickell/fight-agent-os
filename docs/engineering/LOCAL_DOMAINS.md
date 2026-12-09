@@ -170,6 +170,8 @@ names require `--task`. Shared workflow environment creation uses this same wrap
 Main enrollment opts primary startup into shared HTTPS. Unenrolled framework apps
 retain ordinary local startup; no configured provider is required for that path.
 Configured-but-unavailable providers fail explicitly rather than silently changing origin.
+Framework startup that uses `bin/local-domain ensure` to configure an enrolled origin must
+[pass the returned binding to preview](ingress-preview/README.md#require-the-enrolled-binding).
 
 Explicitly authorized work without a TASK may instead select an unbound Agent OS linked checkout with
 `--unregistered-worktree` on each runtime setup/start command. This retains its deterministic

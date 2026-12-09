@@ -138,7 +138,7 @@ function dispatch(string $tool, string $action, array $args): void
         'setup' => [[], ['--front-door', '--https-port'], []],
         'up' => [['--bind-ports'], [], []],
         'certificate' => [[], ['--certificate-action', '--worktree', '--consumer-root'], []],
-        'preview' => [[], ['--worktree', '--consumer-root'], []],
+        'preview' => [[], ['--worktree', '--consumer-root', '--expect-binding'], []],
         'herd-config' => [[], [], ['--include-worktree', '--consumer-root']],
         'status', 'down', 'remove' => [[], [], []],
         default => throw new RuntimeException('Unknown ingress action; see ./bin/ingress --help'),
@@ -165,7 +165,12 @@ function dispatch(string $tool, string $action, array $args): void
             break;
         case 'preview':
             Native::require(isset($o['--consumer-root']), 'Project preview requires --consumer-root');
-            IngressPreview::up($supplier, $o['--consumer-root'], $o['--worktree'] ?? null);
+            IngressPreview::up(
+                $supplier,
+                $o['--consumer-root'],
+                $o['--worktree'] ?? null,
+                $o['--expect-binding'] ?? null
+            );
             break;
         case 'herd-config':
             IngressControl::herd($supplier, $o['--include-worktree'] ?? [], $o['--consumer-root'] ?? []);
