@@ -48,7 +48,7 @@ final class Ingress
      */
     public static function certificates(string $main, string $host): string
     {
-        $zone = DomainBinding::namespace($host) ?? DomainBinding::mailNamespace($host);
+        $zone = DomainBinding::certificateNamespace($host);
         Native::require($zone !== null || preg_match(
             '/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.localhost$/D',
             $host
@@ -71,7 +71,7 @@ final class Ingress
             Native::canonical($directory) === $directory && !is_link($directory),
             'Aliased certificate directory refused'
         );
-        $zone = DomainBinding::namespace($host) ?? DomainBinding::mailNamespace($host);
+        $zone = DomainBinding::certificateNamespace($host);
         $cert = $directory.'/localhost.pem';
         $key = $directory.'/localhost-key.pem';
         $ca = self::state($main).'/certs/rootCA.pem';
@@ -212,7 +212,7 @@ final class Ingress
             $connection = ['--connect-to', $host.':443:127.0.0.1:'.$port];
             self::probe($main, 'https://'.$host, $connection, true, $preview, $retry, $mailpit);
         }
-        self::probe($main, 'https://'.$host, !$mailpit && DomainBinding::namespace($host) === null ? [
+        self::probe($main, 'https://'.$host, DomainBinding::certificateNamespace($host) === null ? [
             '--resolve',
             $host.':443:127.0.0.1'
         ] : [], true, $preview, $retry, $mailpit);

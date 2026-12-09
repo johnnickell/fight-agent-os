@@ -3,6 +3,7 @@
 {{ $zonePattern := "local\\.([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}" }}
 {{ $label := "[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?" }}
 {{ $claims := groupBy (where $ "Env.FIGHT_LOCAL_INGRESS" "1") "Env.VIRTUAL_HOST" }}
+{{ $toolRoutes := dict }}{{ $toolCounts := dict }}
 {{ range $host, $containers := $claims }}
 {{ $base := regexMatch (printf "^%s$" $zonePattern) $host }}
 {{ $child := regexMatch (printf "^%s\\.%s$" $label $zonePattern) $host }}
@@ -14,9 +15,10 @@
 {{ $gateway := index $containers 0 }}
 {{ if and $gateway.State.Running (or (eq $gateway.State.Health.Status "") (eq $gateway.State.Health.Status "healthy")) (eq $gateway.Env.VIRTUAL_PROTO "https") (eq $gateway.Env.VIRTUAL_PORT "8443") (exists (printf "/etc/nginx/certs/%s/localhost.pem" $certHost)) (exists (printf "/etc/nginx/certs/%s/localhost-key.pem" $certHost)) (exists "/etc/nginx/certs/rootCA.pem") }}
 {{ $shared := false }}{{ $allowed := false }}{{ $inbox := false }}{{ $matches := 0 }}
+{{ $tools := dict }}
+{{ $compose := index $gateway.Labels "com.docker.compose.project" }}
 {{ if and $localDomain (kindIs "map" $registry) (or (eq ($registry.version | toString) "1") (eq ($registry.version | toString) "2")) (kindIs "map" $registry.projects) }}
 {{ $checkout := index $gateway.Labels "com.docker.compose.project.working_dir" }}
-{{ $compose := index $gateway.Labels "com.docker.compose.project" }}
 {{ $service := index $gateway.Labels "com.docker.compose.service" }}
 {{ $mailClaim := $gateway.Env.FIGHT_MAILPIT_CHECKOUT }}
 {{ $claim := coalesce $gateway.Env.FIGHT_LOCAL_CHECKOUT $mailClaim "" }}
@@ -47,6 +49,9 @@
 {{ if or $main $task }}
 {{ $allowed = true }}
 {{ $inbox = and (eq $service "https") (eq $claim $mailClaim) (kindIs "string" $binding.mailpit) (eq $binding.mailpit $compose) }}
+{{ if and (eq $service "https") (eq $claim $gateway.Env.FIGHT_LOCAL_CHECKOUT) (kindIs "map" $binding.tools) }}
+{{ $tools = $binding.tools }}
+{{ end }}
 {{ end }}
 {{ end }}
 {{ end }}
@@ -72,11 +77,30 @@ server {
 {{ if and $inbox (eq $matches 1) (le (len $mailHost) 253) (le (len (regexReplaceAll "\\..*$" $mailHost "")) 63) (not (index $claims $mailHost)) }}
 {{ template "https" (dict "host" $mailHost "certHost" $certHost "ip" $network.IP "mailpit" true) }}
 {{ end }}
+{{ if and $allowed (eq $matches 1) }}
+{{ range $name, $project := $tools }}
+{{ if and (kindIs "string" $project) (eq $project $compose)
+    (regexMatch "^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$" $name)
+    (not (regexMatch "^(local$|mail(-|$)|task(-|$))" $name))
+    (has $name (splitList "," (default "" $gateway.Env.FIGHT_LOCAL_TOOLS))) }}
+{{ $toolHost := printf "%s-%s" $name $host }}
+{{ if $base }}{{ $toolHost = printf "%s.%s" $name $host }}{{ end }}
+{{ if and (le (len $toolHost) 253) (le (len (regexReplaceAll "\\..*$" $toolHost "")) 63) (not (index $claims $toolHost)) }}
+{{ $_ := set $toolCounts $toolHost (add1 (index $toolCounts $toolHost)) }}
+{{ $_ := set $toolRoutes $toolHost (dict "host" $toolHost "certHost" $certHost "ip" $network.IP "mailpit" false) }}
 {{ end }}
 {{ end }}
 {{ end }}
 {{ end }}
 {{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+{{ end }}
+
+{{ range $name, $route := $toolRoutes }}
+{{ if eq (int (index $toolCounts $name)) 1 }}{{ template "https" $route }}{{ end }}
 {{ end }}
 
 {{ define "https" }}

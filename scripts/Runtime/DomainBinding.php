@@ -9,7 +9,9 @@ namespace Fight\Runtime;
  *
  * Reads and maintains runtime enrollment in the existing local-domain registry
  *
- * @phpstan-type Binding array{id: string, task: string|null, host: string, mailpit?: string|false}
+ * @phpstan-type Binding array{
+ *     id: string, task: string|null, host: string, mailpit?: string|false, tools?: array<string,string>
+ * }
  * @phpstan-type Project array{
  *     namespace: string, bindings: array<string,Binding>, app?: string, reserved?: list<string>,
  *     repository_id?: string, primary_project?: string
@@ -66,6 +68,20 @@ final class DomainBinding
         $app = substr($host, 5);
 
         return str_starts_with($host, 'mail') && self::mailHost($app) === $host ? self::namespace($app) : null;
+    }
+
+    /**
+     * Identifies a covering base/wildcard leaf without authorizing the hostname
+     */
+    public static function certificateNamespace(string $host): ?string
+    {
+        $zone = self::namespace($host);
+        if ($zone !== null || strlen($host) > 253) {
+            return $zone;
+        }
+        $pattern = '/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.('.self::ZONE.')$/D';
+
+        return preg_match($pattern, $host, $match) === 1 ? self::namespace($match[1]) : null;
     }
 
     /**
@@ -247,11 +263,13 @@ final class DomainBinding
         }
         $label = 'label=com.docker.compose.project='.$installation->project;
         $ids = Native::lines(Native::text(['docker', 'ps', '-q', '--filter', $label], $root));
-        $previousProject = $current['mailpit'] ?? false;
-        if ($previousProject && $previousProject !== $installation->project) {
-            $ids = array_unique([...$ids, ...Native::lines(Native::text([
-                'docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project='.$previousProject
-            ], $root))]);
+        $previousProjects = array_unique([$current['mailpit'] ?? false, ...array_values($current['tools'] ?? [])]);
+        foreach ($previousProjects as $previousProject) {
+            if ($previousProject && $previousProject !== $installation->project) {
+                $ids = array_unique([...$ids, ...Native::lines(Native::text([
+                    'docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project='.$previousProject
+                ], $root))]);
+            }
         }
         foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $root) as $item) {
             $service = $item['Config']['Labels']['com.docker.compose.service'] ?? null;
@@ -273,8 +291,9 @@ final class DomainBinding
                     );
                 }
             }
-            self::claim($marker, $id, $next['id']);
             $data['projects'][$root]['bindings'][$key] = $next;
+            DomainTool::inventory($data['projects']);
+            self::claim($marker, $id, $next['id']);
         }
         self::write($supplier, $data);
     }
@@ -408,6 +427,18 @@ final class DomainBinding
                     && (!array_key_exists('mailpit', $binding) || $validInbox),
                     'Invalid or conflicting Checkout registration'
                 );
+                if (array_key_exists('tools', $binding)) {
+                    Native::require(
+                        is_array($binding['tools']) && $binding['tools'] !== [],
+                        'Invalid browser tool bindings'
+                    );
+                    foreach ($binding['tools'] as $name => $compose) {
+                        Native::require(is_string($name) && is_string($compose) && preg_match(
+                            $key === '.' ? '/^[a-z0-9][a-z0-9-]*$/D' : '/^fight-wt-[a-f0-9]{12}$/D',
+                            $compose
+                        ) === 1, 'Invalid browser tool runtime identity');
+                    }
+                }
                 $hosts[$host] = $ids[$id] = true;
             }
         }
@@ -415,6 +446,8 @@ final class DomainBinding
         foreach ($apps as $zone => $_slugs) {
             Native::require(isset($zones[$zone]), 'Assigned app has no enrolled zone owner');
         }
+
+        DomainTool::inventory($data['projects']);
 
         return $data;
     }
@@ -469,6 +502,7 @@ final class DomainBinding
             ];
         }
         $data['projects'][$owner->main] = $project;
+        DomainTool::inventory($data['projects']);
 
         return $data;
     }
