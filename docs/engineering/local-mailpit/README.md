@@ -22,9 +22,11 @@ For a Compose consumer that offers a Mailpit inbox:
    app and inbox names rendered before offering the inbox.
 4. Use [the gateway server template](../../../etc/docker/https/mailpit.conf.tmpl) and the
    [closed proxy header list](../../../etc/docker/ingress/proxy-headers.conf) (`proxy-headers.inc` in the gateway
-   configuration directory). Substitute `@HOST@` only with `mail.` plus the primary app host or `mail-` plus
-   the full TASK app host. Share the
-   existing project leaf/key with the app server. Keep `mailcatcher` on the checkout's private Compose network
+   configuration directory). Set `@HOST@` to the hostname from `mailpit_url` in the exact checkout's binding
+   plan, without `https://`. Use the printed name, not a name derived from `VIRTUAL_HOST`. The zone owner's
+   primary inbox uses `mail.` before the app host. An assigned primary or any TASK inbox uses `mail-` before
+   the full app host. For example, `jobs.local.nickell.example` has inbox URL `https://mail-jobs.local.nickell.example`.
+   Share the existing project leaf/key with the app server. Keep `mailcatcher` on the checkout's private Compose network
    only, without any port mappings. The gateway joins both networks and uses only the fixed private
    `mailcatcher:8025` HTTP service; Mailpit's SMTP stays private at 1025. Do not use that alias for any other
    service or attach a Mailpit container to shared ingress.
