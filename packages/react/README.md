@@ -60,8 +60,8 @@ update();
 
 `null` means the current session has no usable `rtt` field. Login and successful refresh replace the grant,
 including removing it if the new token has no grant. Sign-out and terminal clearing remove it immediately.
-A pending or recoverably failed refresh retains the previous grant, including when another tab sends a
-recognized refresh notice. This does not extend the grant's validity or keep the access token usable.
+A pending or recoverably failed refresh retains the previous grant, including when another tab using
+this version starts the refresh. This does not extend the grant's validity or keep the access token usable.
 An explicit login attempt removes the previous grant, including in same-origin tabs that receive the login
 notice, even during or after a failed refresh. An older notice that cannot distinguish a refresh from
 account replacement also clears the grant. Reading or observing the grant makes no request and starts no

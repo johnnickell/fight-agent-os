@@ -595,7 +595,13 @@ describe('public account realtime grant', () => {
     }
   });
 
-  function usePeerChannels({ omitRequests = false } = {}) {
+  function usePeerChannels({
+    omitRequests = false,
+    deferNotice
+  }: {
+    omitRequests?: boolean;
+    deferNotice?: (notice: { sender: string; kind: string }, deliver: () => void) => void;
+  } = {}) {
     const channels = new Set<TestChannel>();
     class TestChannel {
       onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
@@ -605,11 +611,17 @@ describe('public account realtime grant', () => {
       }
 
       postMessage(data: unknown) {
-        if (omitRequests && (data as { kind: string }).kind === 'request') return;
-        for (const peer of channels) {
-          if (peer !== this)
-            queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
-        }
+        const notice = data as { sender: string; kind: string };
+        if (omitRequests && notice.kind === 'request') return;
+        const deliver = () => {
+          for (const peer of channels) {
+            if (peer !== this)
+              queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
+          }
+        };
+        if (deferNotice && (notice.kind === 'invalidate' || notice.kind === 'refresh-started'))
+          deferNotice(notice, deliver);
+        else deliver();
       }
 
       close() {
@@ -678,6 +690,66 @@ describe('public account realtime grant', () => {
     }
   });
 
+  it('keeps the grant through interleaved peer refresh notices at replay capacity', async () => {
+    const notices = new Map<string, (() => void)[]>();
+    const PeerChannel = usePeerChannels({
+      omitRequests: true,
+      deferNotice: ({ sender }, deliver) => {
+        const pending = notices.get(sender) ?? [];
+        pending.push(deliver);
+        notices.set(sender, pending);
+      }
+    });
+    const requests = mockGrantRequests();
+    requests.refresh.mockImplementation(unavailable);
+    const recipient = liveSession(requests);
+    const history = new PeerChannel();
+    const peers: ReturnType<typeof liveSession>[] = [];
+    try {
+      expect(await recipient.signIn()).toMatchObject({ ok: true });
+      notices.clear(); // Observe only notices from the refreshes below, not the initial login.
+      for (let index = 0; index < 64; index++) {
+        history.postMessage({
+          version: 1,
+          sender: crypto.randomUUID().replaceAll('-', ''),
+          sequence: 1,
+          kind: 'authority-changed'
+        });
+      }
+      for (let index = 0; index < 65; index++) peers.push(liveSession(requests));
+      await Promise.all(
+        peers.map(async (peer) => {
+          expect(await peer.coordinator.restore()).toMatchObject({ ok: false });
+          peer.dispose();
+        })
+      );
+      expect(notices.size).toBe(65);
+
+      // Deliver each sender's first notice before any follow-up, preserving order within each sender.
+      for (const [first] of notices.values()) first?.();
+      await Promise.resolve();
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(
+        await recipient.transport.getProtectedJson(
+          '/reports/summary',
+          () => true,
+          new AbortController().signal
+        )
+      ).toEqual(apiFailure('authentication'));
+      const pendingRecipient = recipient.coordinator.restore();
+      for (const [, ...remaining] of notices.values()) for (const deliver of remaining) deliver();
+      expect(await pendingRecipient).toMatchObject({ ok: false });
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(recipient.observed).toEqual(['synthetic-first']);
+      expect([...notices.values()].every((pending) => pending.length === 1)).toBe(true);
+    } finally {
+      history.close();
+      recipient.dispose();
+      for (const peer of peers) peer.dispose();
+    }
+  });
+
   it('clears a retained grant on an ambiguous legacy notice', async () => {
     const LegacyPeer = usePeerChannels();
     const session = liveSession();
@@ -692,7 +764,7 @@ describe('public account realtime grant', () => {
       legacyPeer.postMessage({
         version: 1,
         sender: crypto.randomUUID().replaceAll('-', ''),
-        sequence: 1,
+        sequence: 2,
         kind: 'invalidate'
       });
       await cleared.promise;

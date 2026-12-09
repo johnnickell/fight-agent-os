@@ -41,9 +41,7 @@ type SignalBody =
       kind:
         | 'terminal'
         | 'refresh-unconfirmed'
-        | 'refresh-started'
         | 'invalidate'
-        | 'login-started'
         | 'authority-changed'
         | 'logout'
         | 'password-change'
@@ -51,6 +49,9 @@ type SignalBody =
     };
 type Round = { id: string; generation: number; started: number; abort: AbortController };
 const success = (): ApiResult<true> => ({ ok: true, value: true, correlationId: null });
+// Legacy tabs accept any hex sender and increasing sequence but generate UUIDv4 only.
+// UUIDv8 senders use even invalidate sequences for refresh and odd ones for replacement.
+const grantAwareSenderVersion = '8';
 
 // The outer token has already been admitted by the session. This is projection, not authorization.
 function readRealtimeGrant(token: string | null): string | null {
@@ -94,7 +95,6 @@ export class SessionCoordinator {
   readonly #sender: string;
   readonly #listeners = new Set<() => void>();
   readonly #peers = new Map<string, number>();
-  readonly #untrackedRefreshes = new Map<string, number>();
   #untrackedUnconfirmed: { sender: string; sequence: number } | undefined;
   readonly #requests = new Set<string>();
   #state: SessionState = Object.freeze({ status: 'unknown' });
@@ -138,7 +138,8 @@ export class SessionCoordinator {
     this.#coldAnonymous = dependencies.coldAnonymous ?? false;
     this.#now = dependencies.now ?? (() => performance.now());
     this.#id = dependencies.id ?? (() => crypto.randomUUID().replaceAll('-', ''));
-    this.#sender = this.#id();
+    const sender = this.#id();
+    this.#sender = `${sender.slice(0, 12)}${grantAwareSenderVersion}${sender.slice(13)}`;
     this.#lastClock = this.#now();
     if (this.#channel) this.#channel.onmessage = (event) => this.#receive(event.data);
   }
@@ -256,7 +257,7 @@ export class SessionCoordinator {
   }
 
   async #rotate(round: Round): Promise<ApiResult<true>> {
-    this.#send({ kind: 'refresh-started' });
+    this.#invalidatePeers('refresh');
     let result = await this.#boundedRefresh(round.abort.signal);
     if (!this.#current(round)) return apiFailure('cancelled');
     if (!result.ok && result.error.kind === 'conflict') {
@@ -282,8 +283,7 @@ export class SessionCoordinator {
     this.#barrier = true;
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
-    this.#send({ kind: 'invalidate' });
-    this.#send({ kind: 'login-started' });
+    this.#invalidatePeers('login');
     this.#setRealtimeGrant(null);
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     const result = await this.#login.submit(values, remember);
@@ -438,17 +438,6 @@ export class SessionCoordinator {
     if (!this.#peers.has(message.sender) && this.#peers.size >= 64) {
       // Bound replay bookkeeping, not fail-closed safety signals from later tabs.
       // Untracked senders can remove authority, but cannot supply credentials or progress.
-      // Match the legacy companion without admitting the sender to credential replay tracking.
-      const refresh = this.#untrackedRefreshes.get(message.sender);
-      if (refresh !== undefined && message.sequence >= refresh) {
-        this.#untrackedRefreshes.delete(message.sender);
-        if (message.kind === 'invalidate' && message.sequence === refresh) return;
-      }
-      if (message.kind === 'refresh-started') {
-        // If too many pairs are pending, let the unclassified legacy notice fence access.
-        if (this.#untrackedRefreshes.size >= 64) return;
-        this.#untrackedRefreshes.set(message.sender, message.sequence);
-      }
       const unconfirmed = this.#untrackedUnconfirmed;
       if (
         message.kind === 'terminal' &&
@@ -459,8 +448,6 @@ export class SessionCoordinator {
       if (message.kind === 'refresh-unconfirmed') this.#untrackedUnconfirmed = message;
       if (
         message.kind !== 'invalidate' &&
-        message.kind !== 'refresh-started' &&
-        message.kind !== 'login-started' &&
         message.kind !== 'authority-changed' &&
         message.kind !== 'logout' &&
         message.kind !== 'terminal' &&
@@ -507,13 +494,9 @@ export class SessionCoordinator {
       this.#signal(this.#tokens.getAccessToken() ? 'authority-changed' : 'refresh-started');
       return;
     }
-    if (message.kind === 'login-started') {
-      // Invalidation fences access; only account replacement clears a grant kept during refresh.
-      this.#setRealtimeGrant(null);
-      return;
-    }
-    if (message.kind === 'invalidate' || message.kind === 'refresh-started') {
-      const keepGrant = message.kind === 'refresh-started';
+    if (message.kind === 'invalidate') {
+      const keepGrant =
+        message.sender[12] === grantAwareSenderVersion && message.sequence % 2 === 0;
       this.#currentSessionId = null;
       this.#tokens.clear();
       // Peer context changes must fence deferred cookie mutations, not only token adoption.
@@ -582,6 +565,10 @@ export class SessionCoordinator {
         if (this.#active && !this.#barrier) void this.restore();
       }, this.#tokens.remaining());
   }
+  #invalidatePeers(cause: 'refresh' | 'login'): void {
+    if ((this.#sequence + 1) % 2 !== (cause === 'refresh' ? 0 : 1)) ++this.#sequence;
+    this.#send({ kind: 'invalidate' });
+  }
   #send(body: SignalBody): void {
     const message: SessionMessage = {
       version: 1,
@@ -592,7 +579,6 @@ export class SessionCoordinator {
     this.#post(message);
     // Older tabs ignore the new kinds. Tracked current tabs already applied this sequence.
     if (message.kind === 'refresh-unconfirmed') this.#post({ ...message, kind: 'terminal' });
-    if (message.kind === 'refresh-started') this.#post({ ...message, kind: 'invalidate' });
   }
   #post(message: SessionMessage): void {
     try {
