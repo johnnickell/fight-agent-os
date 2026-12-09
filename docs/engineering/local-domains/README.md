@@ -1,23 +1,22 @@
-# Local registration flow
+# Shared-zone enrollment and routing
 
-![Local registration flow](registration-flow.png)
+![Shared-zone enrollment and routing](registration-flow.png)
 
 [Editable Python](registration-flow.py) · [Owning feature](../LOCAL_DOMAINS.md)
 
-The diagram shows the flow introduced at `2039880887829f7e7981df7098b17ddb6953ad34`. Its supplier labels
-refer to the original Python files; the current PHP implementation follows the same flow. Dotted directed edges are
-runtime operations, not static dependencies or verified deployment. Step 4 describes framework
-consumers; Fight's own runtime selects its enrolled origin through its native shared HTTPS path.
+The diagram traces the implementation at `f4f3285db4e998b78b49a5b1d615fc31697d5cf4`.
+Dotted arrows are runtime operations, not static dependencies. Steps 1–2 change enrollment; steps 3–5 bind
+and route a checkout separately. Both inputs to step 5 must agree. Use `git show <revision>:<path>` to retrieve
+the exact source; the links below navigate the maintained files.
 
-| Arrow | Current supplier source | Inspected meaning |
+| Arrow | Supplier source | Inspected meaning |
 | --- | --- | --- |
-| 1, 2a, 2b | [IngressClient.php](../../../scripts/Runtime/IngressClient.php), `install`; [`bin/local-domain`](../../../bin/local-domain), `ensure` | Optional user-local pointer; the caller can also select an explicit supplier and fails if that supplier is unavailable |
-| 3 | [DomainBinding.php](../../../scripts/Runtime/DomainBinding.php), `ensure` and `persist`; [DomainCommand.php](../../../scripts/Runtime/DomainCommand.php), `apply` | Unenrolled project returns no binding; enrolled checkout validates native identity and TASK before atomic registry update |
-| 4 | [`bin/ingress`](../../../bin/ingress), `preview`; [IngressPreview.php](../../../scripts/Runtime/IngressPreview.php), `up` | Consumer starts its own app first; preview requires actual service, supplier and certificate readiness |
+| 1 | [`bin/local-domain`](../../../bin/local-domain); [`LocalNetworkCommand.php`](../../../scripts/LocalNetworkCommand.php); [`DomainCommand::planApp`](../../../scripts/Runtime/DomainCommand.php) | The operator selects the exact enrolled owner and either an assignee repo or a reservation. Preview writes a plan, not an enrollment. |
+| 2 | [`DomainCommand::apply`](../../../scripts/Runtime/DomainCommand.php); [`DomainBinding::withApp`](../../../scripts/Runtime/DomainBinding.php) | Apply rechecks the plan and preserves the owner and assignee identities in v2. It reserves or assigns a slug without binding a hostname or starting a service. |
+| 3–4 | [`DomainCommand::plan` / `apply`](../../../scripts/Runtime/DomainCommand.php); [`DomainBinding::ensure` / `current` / `persist`](../../../scripts/Runtime/DomainBinding.php) | Bind the primary explicitly or select an actual TASK worktree. The saved repository identity must still match; only an assignee adds its app slug. |
+| 5a | [`Ingress.php`](../../../scripts/Runtime/Ingress.php); [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) | The supplier reads the registry to qualify the exact host, checkout and expected runtime. A reservation supplies no binding. |
+| 5b | [`Startup.php`](../../../scripts/Runtime/Startup.php); [`IngressPreview::up`](../../../scripts/Runtime/IngressPreview.php); [`routes.tmpl`](../../../etc/docker/ingress/routes.tmpl) | The selected gateway offers its host and binding ID; Compose records its checkout path and project. The template matches those inputs before rendering a route. |
 
-The framework copies of `ingress_client.py` use the same interface. Their runtime wrappers call
-`ensure` before preparation and `preview` after normal startup; build-only setup does not start a gateway.
-No-provider and unenrolled ordinary startup remain available. Registration is distinct from DNS,
-certificate issuance/trust, gateway startup, and ordinary browser readiness. Those paths, HTTP request
-routing, failure branches within atomic persistence, and future browser Project creation are omitted.
-No hosted service writes a workstation registry. This source trace proves no acceptance or deployment.
+This view omits optional supplier discovery, ordinary startup without enrollment, legacy routing, Mailpit,
+retirement, DNS, leaf preparation, trust and front-door passthrough. It traces source, not a deployment or a
+trusted-browser result.
