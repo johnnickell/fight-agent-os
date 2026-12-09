@@ -98,7 +98,7 @@ Use actual packed/published dependencies rather than symlink-only success or imp
 | [TASK-00602](../tasks/00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | ready-for-agent |
 | [TASK-00603](../tasks/00603-TASK.md) | Adopt the shared React frontend in the CodeIgniter skeleton | ready-for-agent |
 | [TASK-00659](../tasks/00659-TASK.md) | Manage roles from the Users list | done |
-| [TASK-00691](../tasks/00691-TASK.md) | Expose the current realtime grant from the public account session | in-progress |
+| [TASK-00691](../tasks/00691-TASK.md) | Expose the current realtime grant from the public account session | done |
 <!-- /planning:children -->
 
 ## Decisions and progress

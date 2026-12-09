@@ -693,6 +693,6 @@
 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | done | — |
 | [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | ready-for-agent | — |
-| [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | in-progress | [TICKET-00144](../tickets/00144-TICKET.md) |
+| [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | ready-for-agent | — |
 <!-- /planning:records -->
