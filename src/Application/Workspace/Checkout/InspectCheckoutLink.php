@@ -498,10 +498,11 @@ final readonly class InspectCheckoutLink
             // Supersession releases paths, not the recorded common-directory observation.
             return $observedCheckout !== null;
         }
-        if ($observedCheckout !== null && !$observedCheckout->id->equals($reconfirmed->checkout->id)) {
+        $checkoutId = $reconfirmed->checkout->id;
+        if ($observedCheckout !== null && !$observedCheckout->id->equals($checkoutId)) {
             return true;
         }
-        $observedWorktree = $this->worktreeRepository?->observed($reconfirmed->checkout->id, $candidate->worktreeIdentity);
+        $observedWorktree = $this->worktreeRepository?->observed($checkoutId, $candidate->worktreeIdentity);
 
         return $observedWorktree !== null && !$observedWorktree->equals($reconfirmed->id);
     }

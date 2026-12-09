@@ -997,10 +997,11 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $initial->commonIdentity
             ));
         }
-        if (in_array($case, [
+        $otherCheckoutCases = [
             'replacement-observation-conflict', 'replacement-observation-after-preview',
             'remount-observation-conflict-common'
-        ], true)) {
+        ];
+        if (in_array($case, $otherCheckoutCases, true)) {
             $other = new Checkout(
                 CheckoutId::generate(),
                 $this->host->workspaceId,
@@ -1103,10 +1104,11 @@ final class CheckoutLinkInspectionTest extends TestCase
             self::assertNull($view->checkoutId);
             self::assertNull($view->worktreeId);
         }
-        if (in_array($case, [
+        $conflictCases = [
             'retained-claim-at-move-destination', 'replacement-observation-conflict',
             'remount-observation-conflict-common', 'move-worktree-observation-conflict'
-        ], true)) {
+        ];
+        if (in_array($case, $conflictCases, true)) {
             self::assertSame('inspect_registration', $view->nextAction);
             self::assertNull($view->checkoutId);
             self::assertNull($view->worktreeId);
