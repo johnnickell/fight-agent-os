@@ -46,6 +46,9 @@ terminal invalid-link outcomes remove the password form and clear transient gran
 request enters the browser transport but its response is lost, malformed or otherwise unconfirmed, the shared
 React journey clears the grant and CSRF proof and removes the password form. It says activation may already
 have completed and points to the host's sign-in path without claiming a session or sending another activation.
+The package requires a public sign-in destination before offering a password form. Agent OS supplies `/login`;
+other hosts supply their own public destination through `AccountLinksProvider`. If the host withdraws that
+mapping after dispatch, the uncertainty view directs the user to their administrator without guessing a route.
 Definitive validation, throttle and pre-dispatch preparation failures remain distinct and can still be corrected
 or retried explicitly as appropriate.
 

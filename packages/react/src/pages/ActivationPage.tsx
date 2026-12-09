@@ -5,7 +5,8 @@ import { Button } from '../components/Button.js';
 import { ContentState } from '../components/ContentState.js';
 import { TextField } from '../components/forms/TextField.js';
 import { Notice } from '../components/Notice.js';
-import { AccountLink } from '../features/auth/AccountLinks.js';
+import { AccountLink, useAccountLinks } from '../features/auth/AccountLinks.js';
+import { evaluateAccess } from '../features/authority/evaluateAccess.js';
 import { usePublicForm } from '../features/validation/usePublicForm.js';
 
 import type { ApiFailure } from '../api/ApiResult.js';
@@ -31,7 +32,7 @@ function LinkRecovery() {
   );
 }
 
-function UnconfirmedActivation() {
+function UnconfirmedActivation({ signInHref }: { signInHref: string | null }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   return (
@@ -39,11 +40,15 @@ function UnconfirmedActivation() {
       <h2 ref={heading} tabIndex={-1}>
         Activation outcome unconfirmed
       </h2>
-      <p>
-        Activation may already have completed. Go to sign-in to check your access. If you cannot
-        sign in, contact your administrator.
-      </p>
-      <AccountLink to="signIn">Go to sign-in</AccountLink>
+      <p>Activation may already have completed.</p>
+      {signInHref ? (
+        <>
+          <p>Try signing in to check your access. If that fails, contact your administrator.</p>
+          <a href={signInHref}>Go to sign-in</a>
+        </>
+      ) : (
+        <p>Contact your administrator to check your access.</p>
+      )}
     </>
   );
 }
@@ -60,10 +65,16 @@ export function ActivationPage({
   const [attempt, setAttempt] = useState(0);
   const [outcome, setOutcome] = useState<'complete' | 'unconfirmed' | null>(null);
   const { name } = useBrand();
+  const signIn = useAccountLinks()('signIn');
+  const signInHref =
+    signIn && evaluateAccess({ status: 'unknown' }, signIn.requirements) === 'allowed'
+      ? signIn.href
+      : null;
+  const canRecover = signInHref !== null;
   usePageTitle('Activate invitation');
   useEffect(() => {
     const controller = new AbortController();
-    if (service.usable()) {
+    if (canRecover && service.usable()) {
       void schemas.load('invitation_activation', controller.signal).then((result) => {
         if (controller.signal.aborted) return;
         if (result.ok) {
@@ -73,7 +84,7 @@ export function ActivationPage({
       });
     }
     return () => controller.abort();
-  }, [service, schemas, attempt]);
+  }, [service, schemas, attempt, canRecover]);
   return (
     <section className="activation-page" aria-labelledby="activation-heading">
       <p className="activation-eyebrow">{name}</p>
@@ -81,7 +92,7 @@ export function ActivationPage({
       <p className="activation-introduction">One invitation. Your own secure account.</p>
       <div className="activation-panel">
         {outcome === 'unconfirmed' ? (
-          <UnconfirmedActivation />
+          <UnconfirmedActivation signInHref={signInHref} />
         ) : outcome === 'complete' ? (
           <>
             <ContentState
@@ -93,6 +104,12 @@ export function ActivationPage({
           </>
         ) : !service.usable() ? (
           <LinkRecovery />
+        ) : !canRecover ? (
+          <ContentState
+            kind="error"
+            title="Activation is unavailable"
+            message="Contact your administrator to activate your account."
+          />
         ) : state === 'loading' ? (
           <ContentState
             kind="loading"

@@ -1,4 +1,8 @@
-import { ActivationPage, apiFailure } from '@fight-systems/react-foundation/account';
+import {
+  AccountLinksProvider,
+  ActivationPage,
+  apiFailure
+} from '@fight-systems/react-foundation/account';
 import {
   activationDependencies,
   activationSchemaSource,
@@ -88,35 +92,76 @@ describe('production invitation form', () => {
     deps.service.dispose();
   });
 
-  it('retires the form after a lost activation response and does not replay on Enter', async () => {
-    const pending = deferred<Response>();
-    const post = vi.fn(() => pending.promise);
+  it.each(['custom sign-in', 'withdrawn sign-in'])(
+    'retires the form after a lost response and does not replay on Enter with %s',
+    async (navigation) => {
+      const pending = deferred<Response>();
+      const post = vi.fn(() => pending.promise);
+      const deps = activationDependencies(post);
+      const user = userEvent.setup();
+      const withSignIn = (available: boolean) => (
+        <AccountLinksProvider
+          resolve={(to) =>
+            available && to === 'signIn'
+              ? { href: '/welcome/sign-in', requirements: [{ kind: 'public' }] }
+              : null
+          }
+        >
+          <ActivationPage {...deps} />
+        </AccountLinksProvider>
+      );
+      const { rerender } = render(withSignIn(true));
+      const password = await screen.findByLabelText('New password (required)');
+      const confirmation = screen.getByLabelText('Confirm new password (required)');
+      fill();
+      await user.click(confirmation);
+      await user.keyboard('{Enter}');
+      await waitFor(() => expect(post).toHaveBeenCalledOnce());
+      fireEvent.change(password, { target: { value: 'Edited while pending!9' } });
+      fireEvent.change(confirmation, { target: { value: 'Edited while pending!9' } });
+      if (navigation === 'withdrawn sign-in') rerender(withSignIn(false));
+      await act(async () => {
+        pending.reject(new TypeError('Synthetic transport loss'));
+        await pending.promise.catch(() => undefined);
+      });
+
+      await user.keyboard('{Enter}');
+      expect(post).toHaveBeenCalledOnce();
+      expect(screen.getByText(/activation may already have completed/i)).toBeVisible();
+      expect(screen.getByRole('heading', { name: 'Activation outcome unconfirmed' })).toHaveFocus();
+      expect(password).not.toBeInTheDocument();
+      expect(confirmation).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Activate account' })).not.toBeInTheDocument();
+      if (navigation === 'withdrawn sign-in') {
+        expect(screen.queryByText(/go to sign-in/i)).not.toBeInTheDocument();
+        expect(screen.getByText('Contact your administrator to check your access.')).toBeVisible();
+      } else {
+        expect(screen.getByRole('link', { name: 'Go to sign-in' })).toHaveAttribute(
+          'href',
+          '/welcome/sign-in'
+        );
+      }
+      expect(deps.credential.current()).toBeNull();
+      expect(deps.tokens.getAccessToken()).toBeNull();
+      deps.service.dispose();
+    }
+  );
+
+  it('does not offer an activation form when the host omits the sign-in destination', async () => {
+    const post = vi.fn();
     const deps = activationDependencies(post);
     const user = userEvent.setup();
-    render(<ActivationPage {...deps} />);
-    const password = await screen.findByLabelText('New password (required)');
-    const confirmation = screen.getByLabelText('Confirm new password (required)');
-    fill();
-    await user.click(confirmation);
+    render(
+      <AccountLinksProvider resolve={() => null}>
+        <ActivationPage {...deps} />
+      </AccountLinksProvider>
+    );
+    expect(await screen.findByText('Activation is unavailable')).toBeVisible();
+    expect(screen.getByText(/contact your administrator/i)).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Go to sign-in' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('New password (required)')).not.toBeInTheDocument();
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(post).toHaveBeenCalledOnce());
-    fireEvent.change(password, { target: { value: 'Edited while pending!9' } });
-    fireEvent.change(confirmation, { target: { value: 'Edited while pending!9' } });
-    await act(async () => {
-      pending.reject(new TypeError('Synthetic transport loss'));
-      await pending.promise.catch(() => undefined);
-    });
-
-    await user.keyboard('{Enter}');
-    expect(post).toHaveBeenCalledOnce();
-    expect(screen.getByText(/activation may already have completed/i)).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Activation outcome unconfirmed' })).toHaveFocus();
-    expect(password).not.toBeInTheDocument();
-    expect(confirmation).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Activate account' })).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to sign-in' })).toHaveAttribute('href', '/login');
-    expect(deps.credential.current()).toBeNull();
-    expect(deps.tokens.getAccessToken()).toBeNull();
+    expect(post).not.toHaveBeenCalled();
     deps.service.dispose();
   });
 
