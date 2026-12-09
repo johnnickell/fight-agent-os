@@ -8,6 +8,8 @@ namespace Fight\Runtime;
  * Class DomainCommand
  *
  * Previews and applies explicit checkout registration changes
+ *
+ * @phpstan-import-type Binding from DomainBinding
  */
 final class DomainCommand
 {
@@ -21,7 +23,9 @@ final class DomainCommand
         ?string $task,
         bool $primary,
         bool $remove,
-        ?string $mailpit
+        ?string $mailpit,
+        ?string $tool,
+        ?string $toolState
     ): void {
         $data = DomainBinding::inventory($supplier);
         $zone ??= $data['projects'][$target->main]['namespace'] ?? '';
@@ -47,6 +51,23 @@ final class DomainCommand
             $enable,
             $data['projects'][$target->main]['app'] ?? null
         );
+        Native::require(
+            ($tool === null && $toolState === null) || (!$remove && $mailpit === null && $tool !== null
+                && in_array($toolState, ['on', 'off'], true) && $current !== null),
+            'Select --tool NAME --tool-state on|off for an enrolled checkout, separately from Mailpit or removal'
+        );
+        $choice = $tool === null ? null : [
+            'name'        => $tool,
+            'state'       => $toolState,
+            'declaration' => $toolState === 'on' ? DomainTool::declaration($target, $tool) : null
+        ];
+        if ($desired !== null) {
+            $desired = self::withTools($target, $current, $desired, $choice);
+            $projects = $data['projects'];
+            $projects[$target->main] ??= ['namespace' => $zone, 'bindings' => []];
+            $projects[$target->main]['bindings'][$key] = $desired;
+            DomainTool::inventory($projects);
+        }
         $willBeEnabled = (bool) ($desired['mailpit'] ?? false);
         $proposal = [
             'version'   => 1,
@@ -59,7 +80,8 @@ final class DomainCommand
             'head'      => Native::text(['git', 'rev-parse', 'HEAD'], $target->checkout),
             'previous'  => hash('sha256', DomainBinding::document($data)),
             'marker'    => $id,
-            'desired'   => $desired
+            'desired'   => $desired,
+            'tool'      => $choice
         ];
         $path = self::plans($supplier).'/'.Native::uuid().'.json';
         Native::writePrivate($path, Native::json($proposal, JSON_PRETTY_PRINT)."\n");
@@ -67,7 +89,13 @@ final class DomainCommand
         if ($wasEnabled !== $willBeEnabled) {
             $effects[] = $willBeEnabled ? 'Authorize the Mailpit HTTPS inbox' : 'Withdraw Mailpit HTTPS authorization';
         }
-        $inbox = DomainBinding::mailHost($desired['host'] ?? $current['host'] ?? '');
+        $host = $desired['host'] ?? $current['host'] ?? '';
+        $inbox = DomainBinding::mailHost($host);
+        $toolUrl = null;
+        if ($choice !== null) {
+            $toolUrl = 'https://'.DomainTool::host($choice['name'], $host);
+            $effects = [$toolState === 'on' ? 'Authorize the selected browser tool' : 'Withdraw tool authorization'];
+        }
         echo Native::json([
             'plan'                       => $path,
             'checkout'                   => $target->checkout,
@@ -76,6 +104,9 @@ final class DomainCommand
             'mailpit_url'                => $inbox === null ? null : 'https://'.$inbox,
             'mailpit_previously_enabled' => $wasEnabled,
             'mailpit_enabled'            => $willBeEnabled,
+            'tool_url'                   => $toolUrl,
+            'previous_tool_urls'         => self::toolUrls($current),
+            'next_tool_urls'             => self::toolUrls($desired),
             'effects'                    => $effects,
             'separate_operations'        => ['DNS enrollment', 'Project leaf preparation', 'Supplier and app startup']
         ], JSON_PRETTY_PRINT)."\n";
@@ -165,8 +196,13 @@ final class DomainCommand
             );
             $zone = $proposal['namespace'];
             $desired = $proposal['desired'];
+            $choice = $proposal['tool'] ?? null;
+            Native::require(
+                $choice === null || ($desired !== null && is_array($choice)),
+                'Invalid browser tool plan'
+            );
             if ($desired !== null) {
-                Native::require($desired === DomainBinding::desired(
+                $recomputed = DomainBinding::desired(
                     $target,
                     $zone,
                     $desired['task'] === null,
@@ -174,12 +210,73 @@ final class DomainCommand
                     $desired['id'],
                     isset($desired['mailpit']) ? $desired['mailpit'] !== false : null,
                     $data['projects'][$root]['app'] ?? null
-                ), 'Invalid planned binding');
+                );
+                $current = DomainBinding::current($target, $supplier);
+                Native::require(
+                    $desired === self::withTools($target, $current, $recomputed, $choice),
+                    'Invalid planned binding'
+                );
             }
             DomainBinding::persist($supplier, $data, $target, $zone, $desired);
             Native::require(unlink($path), 'Registration applied but consumed plan could not be removed');
         });
         echo "Local registration applied; DNS, trust, proxy and application state were not changed.\n";
+    }
+
+    /**
+     * Changes only the selected tool, preserving the exact origins of existing authorizations
+     *
+     * @phpstan-param Binding|null $current
+     * @phpstan-param Binding $desired
+     * @phpstan-param array<array-key,mixed>|null $choice
+     * @phpstan-return Binding
+     */
+    private static function withTools(Installation $target, ?array $current, array $desired, ?array $choice): array
+    {
+        $tools = $current['tools'] ?? [];
+        Native::require(
+            ($tools === [] && $choice === null) || ($current !== null && $current['host'] === $desired['host']),
+            'Bind the checkout first; withdraw existing browser tools before changing its hostname'
+        );
+        if ($choice !== null) {
+            Native::require(
+                ($current['mailpit'] ?? null) === ($desired['mailpit'] ?? null),
+                'Plan the browser tool change separately from Mailpit'
+            );
+            $name = $choice['name'] ?? null;
+            $state = $choice['state'] ?? null;
+            Native::require(is_string($name) && in_array($state, ['on', 'off'], true), 'Invalid browser tool plan');
+            DomainTool::host($name, $desired['host']);
+            if ($state === 'on') {
+                Native::require(
+                    DomainTool::declaration($target, $name) === ($choice['declaration'] ?? null),
+                    'Browser tool declaration changed since preview; prepare a fresh plan'
+                );
+                $tools[$name] = $target->project;
+            } else {
+                if (!isset($tools[$name])) {
+                    DomainTool::declaration($target, $name);
+                }
+                unset($tools[$name]);
+            }
+        }
+        ksort($tools);
+
+        return $tools === [] ? $desired : $desired + ['tools' => $tools];
+    }
+
+    /**
+     * Lists the exact authorized tool URLs for approval and retirement
+     *
+     * @phpstan-param Binding|null $binding
+     * @return list<string>
+     */
+    private static function toolUrls(?array $binding): array
+    {
+        return $binding === null ? [] : array_map(
+            static fn (string $host): string => 'https://'.$host,
+            array_keys(DomainTool::routes($binding))
+        );
     }
 
     /**
