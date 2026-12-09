@@ -24,18 +24,61 @@ Preview the exact namespace and checkout, then apply the returned plan path:
 ./bin/local-domain apply /absolute/path/printed/by/plan.json
 ```
 
-For another application add `--project-root /absolute/canonical/app`. Each app
-chooses its own domain; framework starters ship no invented public domain. To bind
+For another application add `--project-root /absolute/canonical/app`. Projects that do not share a zone
+choose their own domain; framework starters ship no invented public domain. To bind
 an isolated checkout explicitly, replace `--primary` with `--worktree /exact/path
 --task TASK-NNNNN`. The actual TASK record must exist in that checkout. Only one
 checkout may own the base name. Preview/remove retires one binding, preserving
 project enrollment, trust and application data. Empty project enrollment still
 reserves its namespace; edit it only while no consumers or resolver enrollment remain.
 
+### Share an enrolled zone with another repository
+
+Only the local operator can make this change. Select the exact canonical path of the enrolled zone owner.
+For example, Home keeps `https://local.nickell.app`, and the assigned Jobs repository gets
+`https://jobs.local.nickell.app`. Neither a DNS result nor the wildcard certificate grants a route.
+
+Before the first assignment or reservation, arrange a compatible rollout with the supplier owner. Upgrade
+registry readers and gateway launchers, including the zone owner's, and adopt the matching ingress supplier
+for its existing front-door mode. The first apply upgrades the existing registry to version 2; old readers
+reject it. Refresh the zone owner's running gateways with compatible launchers before enabling shared-zone
+checks, so they offer their binding ID. Do not restart or reconfigure shared services as part of registration.
+For an external front door, qualify exact-name TLS passthrough for each intended name. In Herd mode, render
+and review the owned include using the [scoped ingress procedure](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement).
+
+```sh
+./bin/local-domain plan --project-root /absolute/nickell-home \
+  --app-slug jobs --app-project-root /absolute/nickell-jobs
+./bin/local-domain apply /absolute/path/printed/by/plan.json
+
+# Reserve without enrolling a repository or creating a route:
+./bin/local-domain plan --project-root /absolute/nickell-home --app-slug recipes
+./bin/local-domain apply /absolute/path/printed/by/plan.json
+```
+
+Confirm the owner, namespace, slug, target repository (or no target), and derived names before apply. A slug
+is one lowercase DNS label, up to 41 characters and short enough to keep the longest derived hostname
+within 253 characters. It starts and ends with a letter or digit. `local`, Mailpit names (`mail` and `mail-*`),
+and the standard TASK label and its suffixed forms cannot be used as app slugs. A reserved or assigned slug
+cannot be claimed again; existing enrollments cannot be moved into a zone through assignment. Ordinary
+`--namespace` enrollment cannot share or overlap an existing zone.
+
+Assignment enrolls the repository but binds no checkout and starts no services. Run `plan --project-root
+/absolute/nickell-jobs --primary` and apply it to bind the primary checkout. Use the existing worktree flow
+with the assigned repo as `--project-root`. The native checkout label remains
+`task-{five-digit TASK number}-{10 lowercase hexadecimal characters}`. The zone owner's worktree uses
+`{wt-slug}.local.{domain}`; an assigned app's worktree uses `{wt-slug}-{app-slug}.local.{domain}`. Both
+are one label beneath the zone. They reuse the same DNS enrollment and base/wildcard leaf; neither changes
+when you add an assignment. The supplier routes only a matching running gateway from the binding's own
+checkout. Down or retire one worktree using its own repository and exact checkout, never the zone owner's
+runtime or the shared DNS, trust, or certificate.
+
 ### Opt in to a Mailpit inbox
 
 Every binding defaults to off, including existing TASK bindings. The primary name is `https://mail.local.{domain}`;
 for `https://{wt-slug}.local.{domain}`, the inbox is `https://mail-{wt-slug}.local.{domain}`.
+For an assigned app whose runtime already supports inboxes, `mail-` prefixes its full app label, if the
+result fits DNS limits. A generic project preview does not offer Mailpit.
 Before applying the first worktree inbox choice (`on` or `off`), follow the
 [ingress rollout order](LOCAL_INGRESS.md#mailpit-inboxes). Older registry readers reject a worktree inbox
 setting even when it is off, so update the operator and consumer readers and the matching supplier before apply.
@@ -127,7 +170,7 @@ only the separate `fight-local-dns` Compose project. `check` exercises a disposa
 UDP/TCP resolver without changing the installed service. `status`, `up` and `down`
 inspect or operate that service independently. `enrollment` prints narrow macOS
 resolver commands for human execution. Re-plan/apply after namespace enrollment;
-adding a checkout beneath an existing wildcard zone needs no DNS refresh.
+adding a checkout beneath an existing wildcard zone needs no DNS refresh. An app assignment or reservation in that zone needs no DNS refresh either.
 Scoped resolver enrollment is a separate explicit workstation operation. Never
 intercept a public top-level domain, change global DNS or install CA trust silently.
 The base and one-level names resolve locally; routes exist only for exact running

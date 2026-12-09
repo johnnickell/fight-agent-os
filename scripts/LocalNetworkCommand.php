@@ -86,11 +86,22 @@ function dispatch(string $tool, string $action, array $args): void
             [$o, $rest] = options(
                 $args,
                 $action === 'plan' ? ['--primary', '--remove'] : [],
-                ['--project-root', '--worktree', '--task', ...($action === 'plan' ? ['--namespace', '--mailpit'] : [])]
+                [
+                    '--project-root', '--worktree', '--task',
+                    ...($action === 'plan' ? ['--namespace', '--mailpit', '--app-slug', '--app-project-root'] : [])
+                ]
             );
             Native::require($rest === [], 'Unexpected local-domain arguments');
             $target = IngressClient::target($o['--project-root'] ?? $supplier, $o['--worktree'] ?? null);
-            if ($action === 'plan') {
+            if (isset($o['--app-slug'])) {
+                $allowed = ['--app-slug', '--app-project-root', '--project-root'];
+                Native::require(
+                    array_diff(array_keys($o), $allowed) === [],
+                    'Preview the app separately from any checkout binding or namespace change'
+                );
+                DomainCommand::planApp($supplier, $target, $o['--app-slug'], $o['--app-project-root'] ?? null);
+            } elseif ($action === 'plan') {
+                Native::require(!isset($o['--app-project-root']), 'An app repository requires --app-slug');
                 DomainCommand::plan(
                     $supplier,
                     $target,
