@@ -169,6 +169,7 @@ final class WayfinderUseCasesTest extends TestCase
             $this->clock(),
             $events
         );
+        self::assertSame($command::class, $handler::commandRegistration());
         $handler->handle($message);
     }
 
