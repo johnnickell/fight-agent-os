@@ -86,7 +86,7 @@ function dispatch(string $tool, string $action, array $args): void
             [$o, $rest] = options(
                 $args,
                 $action === 'plan' ? ['--primary', '--remove'] : [],
-                ['--project-root', '--worktree', '--task', ...($action === 'plan' ? ['--namespace'] : [])]
+                ['--project-root', '--worktree', '--task', ...($action === 'plan' ? ['--namespace', '--mailpit'] : [])]
             );
             Native::require($rest === [], 'Unexpected local-domain arguments');
             $target = IngressClient::target($o['--project-root'] ?? $supplier, $o['--worktree'] ?? null);
@@ -97,7 +97,8 @@ function dispatch(string $tool, string $action, array $args): void
                     $o['--namespace'] ?? null,
                     $o['--task'] ?? null,
                     isset($o['--primary']),
-                    isset($o['--remove'])
+                    isset($o['--remove']),
+                    $o['--mailpit'] ?? null
                 );
             } else {
                 echo Native::json(DomainBinding::ensure($target, $o['--task'] ?? null, false, $supplier))."\n";

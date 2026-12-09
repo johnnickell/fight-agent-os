@@ -55,7 +55,9 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
    If full-test/reload privilege is genuinely unavailable, report exact names/include/digest and retain their leaves;
    that hold does not block independent Docker/source effects. Any required recovery setup uses the same
    runbook's explicit exact-name preparation, never silent infrastructure enrollment.
-   Then use [`bin/runtime finish`](../../../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
+   For an enrolled worktree, [retire and verify the exact domain binding](../../../docs/engineering/LOCAL_DOMAINS.md#retire-a-worktree-binding)
+   after down, while the checkout is still registered. An unconfirmed result holds source only. Then use
+   [`bin/runtime finish`](../../../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
    for an eligible delivered feature worktree. It qualifies and removes the four disposable dependency installs
    by directory; do not delete them separately or recreate a reference install. Report any hold and verified
    partial effects. The shared guarded remover qualifies source, ref, other private data, consumers and filesystem

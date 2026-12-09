@@ -10,7 +10,10 @@ $arguments = $argv ?? [];
 [, $tool, $action] = array_pad($arguments, 3, '');
 $usage = [
     'local-domain' => implode("\n  ", [
-        'plan [--primary|--task TASK-NNNNN|--remove] [--namespace NAME] [--project-root PATH] [--worktree SELECTOR]',
+        implode(' ', [
+            'plan [--primary|--task TASK-NNNNN|--remove] [--mailpit on|off]',
+            '[--namespace NAME] [--project-root PATH] [--worktree SELECTOR]'
+        ]),
         'ensure [--project-root PATH] [--worktree SELECTOR] [--task TASK-NNNNN]',
         'apply PLAN | status | install'
     ]),

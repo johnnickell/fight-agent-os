@@ -463,11 +463,13 @@ observes actual settled exit and continues from the canonical safe checkout. Whe
 run `./bin/runtime check-consumers --worktree "$checkout"` after task down and before disposing of ignored
 output. A writable parent bind calls for this check. Retain the checkout on an observed consumer or
 incomplete inspection and record the diagnostic. For other targets follow [live consumer qualification](#qualify-live-consumers).
-When the check passes, invoke the target's guarded `bin/runtime finish` directly. The delivered task
-checkout includes all its ignored contents. First record required outcomes outside it. See the
-[resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task)
-when coordinator cleanup is authorized and available. This is resource retirement, not implementation or
-acceptance. Docker teardown still precedes source/config retirement; keep every ownership, hook and data guard.
+Before invoking the target's guarded `bin/runtime finish`, follow the
+[resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task). For an enrolled worktree,
+[retire and verify the exact binding](LOCAL_DOMAINS.md#retire-a-worktree-binding) after down and while the
+checkout is still registered. If binding absence cannot be confirmed, record a source-only hold; do not run
+`finish` to remove the checkout. Independently eligible Docker and ingress cleanup can still proceed.
+Record required outcomes outside the disposable checkout before retiring source. This is resource retirement,
+not implementation or acceptance; keep every ownership, hook and data guard.
 
 Use a fresh cleanup-only Land worker only when delegation is required and the owning stage route admits its
 checkout. Build's `stage-target-changed` means its recorded stage checkout/base differs from the new request;
@@ -477,8 +479,8 @@ coordinator should complete cleanup directly through the same guarded operation 
 alone does not prove that source/config removal is unsafe. If role/tool restrictions prevent that operation,
 retain the affected resources and report the exact missing capability and recovery owner. Never bypass a denial.
 
-Verify filesystem, worktree registration, runtime/config and deleted-or-retained ref postconditions before
-reporting completion. Preserve dependency-warning scope in the existing handoff: temporary minimum-lane
+Verify binding absence and the filesystem, worktree registration, runtime/config and deleted-or-retained
+ref postconditions before reporting completion. Preserve dependency-warning scope in the existing handoff: temporary minimum-lane
 advisories and ordinary dependency results are separate evidence, not an extra cleanup gate or a claim of repair.
 Only genuine unresolved holds warrant a finite recovery command; unchanged holds do not warrant repeated attempts.
 
@@ -567,7 +569,8 @@ existing authority. Do not dispatch that continuation from the removal candidate
 coordinator, or return an already-ended worker-cwd hold as a human prerequisite.
 Record exact publication/cancellation disposition in the existing TASK/PR and handoff, not a lifecycle ledger.
 Use the [shared resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task): task down first,
-then source-qualified Worktrunk removal from the safe checkout. There is no resource `complete` receipt.
+then confirm the exact domain binding is absent while source is registered, then source-qualified Worktrunk
+removal from the safe checkout. There is no resource `complete` receipt.
 Only Worktrunk removes the qualified isolated checkout/local ref: the owning command uses explicit-target
 `wt remove --foreground --format=json --yes` with closed stdin ONLY through the shared guarded remover.
 Immediately before the effect it inspects complete effective pre/post-remove hooks in canonical AND target

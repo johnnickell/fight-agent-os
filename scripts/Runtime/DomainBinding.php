@@ -9,7 +9,7 @@ namespace Fight\Runtime;
  *
  * Reads and maintains runtime enrollment in the existing local-domain registry
  *
- * @phpstan-type Binding array{id: string, task: string|null, host: string}
+ * @phpstan-type Binding array{id: string, task: string|null, host: string, mailpit?: string|false}
  * @phpstan-type Project array{namespace: string, bindings: array<string,Binding>}
  * @phpstan-type Registry array{version: int, projects: array<string,Project>}
  */
@@ -31,6 +31,27 @@ final class DomainBinding
         }
 
         return $match[1];
+    }
+
+    /**
+     * Derives the exact Mailpit name from a valid enrolled app host
+     */
+    public static function mailHost(string $host): ?string
+    {
+        $zone = self::namespace($host);
+        $mail = ($host === $zone ? 'mail.' : 'mail-').$host;
+
+        return $zone !== null && strlen($mail) <= 253 ? $mail : null;
+    }
+
+    /**
+     * Identifies the certificate namespace for a derived inbox name
+     */
+    public static function mailNamespace(string $host): ?string
+    {
+        $app = substr($host, 5);
+
+        return str_starts_with($host, 'mail') && self::mailHost($app) === $host ? self::namespace($app) : null;
     }
 
     /**
@@ -152,7 +173,8 @@ final class DomainBinding
         string $zone,
         bool $primary,
         ?string $task,
-        string $id
+        string $id,
+        ?bool $mailpit = null
     ): array {
         Native::require(self::uuid($id), 'Invalid Checkout UUID');
         if ($primary) {
@@ -172,7 +194,10 @@ final class DomainBinding
             );
         }
 
-        return ['id' => $id, 'task' => $task, 'host' => self::host($zone, $task, $id)];
+        $binding = ['id' => $id, 'task' => $task, 'host' => self::host($zone, $task, $id)];
+        Native::require(!$mailpit || self::mailHost($binding['host']) !== null, 'Invalid derived Mailpit inbox name');
+
+        return $mailpit === null ? $binding : $binding + ['mailpit' => $mailpit ? $installation->project : false];
     }
 
     /**
@@ -197,6 +222,12 @@ final class DomainBinding
         }
         $label = 'label=com.docker.compose.project='.$installation->project;
         $ids = Native::lines(Native::text(['docker', 'ps', '-q', '--filter', $label], $root));
+        $previousProject = $current['mailpit'] ?? false;
+        if ($previousProject && $previousProject !== $installation->project) {
+            $ids = array_unique([...$ids, ...Native::lines(Native::text([
+                'docker', 'ps', '-q', '--filter', 'label=com.docker.compose.project='.$previousProject
+            ], $root))]);
+        }
         foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $root) as $item) {
             $service = $item['Config']['Labels']['com.docker.compose.service'] ?? null;
             Native::require(
@@ -317,10 +348,19 @@ final class DomainBinding
             foreach ($project['bindings'] as $key => $binding) {
                 $id = $binding['id'] ?? '';
                 $host = $binding['host'] ?? '';
-                Native::require(is_string($id) && self::uuid($id) && is_string($host) && is_array($binding)
+                $mailpit = $binding['mailpit'] ?? null;
+                $validInbox = $mailpit === false || (is_string($host) && is_string($mailpit)
+                    && preg_match($key === '.' ? '/^[a-z0-9][a-z0-9-]*$/D' : '/^fight-wt-[a-f0-9]{12}$/D', $mailpit)
+                    && self::mailHost($host) !== null);
+                Native::require(
+                    is_string($id) && self::uuid($id) && is_string($host) && is_array($binding)
                     && array_key_exists('task', $binding) && ($binding['task'] === null || is_string($binding['task']))
                     && $host === self::host($zone, $binding['task'], $id) && !isset($hosts[$host]) && !isset($ids[$id])
-                    && self::administrativeKey((string) $key), 'Invalid or conflicting Checkout registration');
+                    && self::administrativeKey((string) $key)
+                    && (($key === '.') === ($binding['task'] === null))
+                    && (!array_key_exists('mailpit', $binding) || $validInbox),
+                    'Invalid or conflicting Checkout registration'
+                );
                 $hosts[$host] = $ids[$id] = true;
             }
         }

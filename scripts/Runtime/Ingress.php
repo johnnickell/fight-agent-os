@@ -48,7 +48,7 @@ final class Ingress
      */
     public static function certificates(string $main, string $host): string
     {
-        $zone = DomainBinding::namespace($host);
+        $zone = DomainBinding::namespace($host) ?? DomainBinding::mailNamespace($host);
         Native::require($zone !== null || preg_match(
             '/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.localhost$/D',
             $host
@@ -71,7 +71,7 @@ final class Ingress
             Native::canonical($directory) === $directory && !is_link($directory),
             'Aliased certificate directory refused'
         );
-        $zone = DomainBinding::namespace($host);
+        $zone = DomainBinding::namespace($host) ?? DomainBinding::mailNamespace($host);
         $cert = $directory.'/localhost.pem';
         $key = $directory.'/localhost-key.pem';
         $ca = self::state($main).'/certs/rootCA.pem';
@@ -124,7 +124,7 @@ final class Ingress
     /**
      * Writes only the selected application's owned gateway override
      */
-    public static function prepare(Installation $installation, string $host): void
+    public static function prepare(Installation $installation, string $host, ?string $mailpitCheckout = null): void
     {
         self::ready($installation->main);
         $certs = self::checkLeaf($installation->main, $host);
@@ -138,6 +138,20 @@ final class Ingress
             'SERVER_NAME localhost' => 'SERVER_NAME '.$host,
             'server_name localhost' => 'server_name '.$host
         ]));
+        // Always replace the dedicated config, including when a later startup does not offer Mailpit.
+        $mailConfig = '';
+        if ($mailpitCheckout !== null) {
+            $inbox = DomainBinding::mailHost($host);
+            Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
+            self::checkLeaf($installation->main, $inbox);
+            $mailConfig = strtr(Native::read($installation->checkout.'/etc/docker/https/mailpit.conf.tmpl'), [
+                '@HOST@' => $inbox
+            ]);
+            Native::writePrivate($gateway.'/proxy-headers.inc', Native::read(
+                $installation->checkout.'/etc/docker/ingress/proxy-headers.conf'
+            ));
+        }
+        Native::writePrivate($gateway.'/mailpit.conf', $mailConfig);
         $assets = $installation->outputPath($installation->checkout.'/var/client/check');
         Native::mkdir($assets);
         $origin = [
@@ -150,10 +164,11 @@ final class Ingress
         $services = [
             'https'       => [
                 'environment' => [
-                    'FIGHT_LOCAL_INGRESS' => '1',
-                    'VIRTUAL_HOST'        => $host,
-                    'VIRTUAL_PORT'        => '8443',
-                    'VIRTUAL_PROTO'       => 'https'
+                    'FIGHT_LOCAL_INGRESS'    => '1',
+                    'VIRTUAL_HOST'           => $host,
+                    'VIRTUAL_PORT'           => '8443',
+                    'VIRTUAL_PROTO'          => 'https',
+                    'FIGHT_MAILPIT_CHECKOUT' => $mailpitCheckout ?? ''
                 ],
                 'networks'    => ['default', 'ingress'],
                 'volumes'     => [
@@ -186,15 +201,16 @@ final class Ingress
     public static function live(string $main, string $host, bool $preview = false, bool $retry = true): void
     {
         self::checkLeaf($main, $host);
+        $mailpit = DomainBinding::mailNamespace($host) !== null;
         [$front, $port] = self::listeners(self::model($main));
         if ($front === 'herd') {
             $connection = ['--connect-to', $host.':443:127.0.0.1:'.$port];
-            self::probe($main, 'https://'.$host, $connection, true, $preview, $retry);
+            self::probe($main, 'https://'.$host, $connection, true, $preview, $retry, $mailpit);
         }
-        self::probe($main, 'https://'.$host, DomainBinding::namespace($host) === null ? [
+        self::probe($main, 'https://'.$host, !$mailpit && DomainBinding::namespace($host) === null ? [
             '--resolve',
             $host.':443:127.0.0.1'
-        ] : [], true, $preview, $retry);
+        ] : [], true, $preview, $retry, $mailpit);
     }
 
     /**
@@ -233,9 +249,10 @@ final class Ingress
         array $connection,
         bool $noProxy,
         bool $preview = false,
-        bool $retry = true
+        bool $retry = true,
+        bool $mailpit = false
     ): void {
-        foreach ($preview ? ['/'] : ['/', '/api/v1/auth/csrf'] as $path) {
+        foreach ($mailpit ? ['/', '/readyz'] : ($preview ? ['/'] : ['/', '/api/v1/auth/csrf']) as $path) {
             Native::run([
                 'curl',
                 ...($noProxy ? [
@@ -411,6 +428,7 @@ final class Ingress
                     'volumes'      => [
                         self::mount($socket, '/tmp/docker.sock'),
                         self::mount($state.'/routes.tmpl', '/etc/docker-gen/routes.tmpl'),
+                        self::mount($state, '/run/fight-ingress'),
                         self::mount($state.'/routes', '/etc/nginx/routes', false),
                         self::mount($state.'/certs', '/etc/nginx/certs')
                     ]

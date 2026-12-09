@@ -44,7 +44,7 @@ final class RuntimeCommand
         $positionals = [];
         $flags = match ($action) {
             'setup' => ['--unregistered-worktree'],
-            'up' => ['--unregistered-worktree', '--build-only', '--shared-ingress'],
+            'up' => ['--unregistered-worktree', '--build-only', '--shared-ingress', '--mailpit-inbox'],
             default => [],
         };
         $values = match ($action) {

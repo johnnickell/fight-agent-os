@@ -144,7 +144,10 @@ execution. Report the original receipt separately from fresh evidence.
 Default **five shared repair cycles** across Review and QA; explicit positive allowance may be up to ten.
 Consume before an Engineer repair; initial implementation is not a repair. New processes/QA failures/resumed
 invocations never reset it. After the last cycle allow its Review/QA/Land if passing; remaining blockers need a
-human decision. Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
+human decision. To extend the current run, the operator enters `/fight-repair-limit TASK-NNNNN TOTAL` in the
+same Pi Build session. Record the new total in the ledger and carry the existing usage forward. The command
+starts no worker. Debit one cycle on the next Engineer repair, then obtain fresh independent Review and QA.
+Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.
 
 ## Finish the effects
 
@@ -158,15 +161,17 @@ down hook, without persistent approval. Unknown/user/changed hooks hold source o
 do not return a routine known-hook approval request to the operator. If original Land itself consumes source,
 observe its actual exit. From the canonical safe checkout run the target's
 `./bin/runtime check-consumers --worktree "$checkout"` when supported, even when a shared container mounts
-the parent read-write. On success, run the target's guarded finish. For Agent OS it qualifies and removes
-eligible dependency installs itself; do not delete them separately. Other ignored output is a separate hold
+the parent read-write. A successful check is not permission to skip other source-removal prerequisites.
+For Agent OS, guarded finish qualifies and removes eligible dependency installs itself; do not delete them
+separately. Other ignored output is a separate hold
 unless its ownership and disposal are already qualified. On failure, report the exact target and diagnostic.
 For targets without the command, use the [existing consumer qualification](../../../docs/engineering/LANDING.md#qualify-live-consumers).
 Verify task ingress retirement through that same runbook: app down removes its route; only scoped owned
 front-door blocks are unloaded with a full test/graceful reload before referenced leaf removal. Preserve peers
 and the shared supplier; report exact loaded/pending names and privilege holds separately from Docker/source.
 Follow [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation):
-finish through the target's guarded resource operation when coordinator cleanup is authorized and available.
+complete the applicable binding retirement and verification before the target's guarded finish. Unconfirmed
+binding absence holds source only. Continue when coordinator cleanup is authorized and available.
 Use a fresh cleanup-only Land worker only when required and admitted, with the same pinned model/ledger and
 ordinary trusted stage entry. A `stage-target-changed` refusal does not require another user cleanup prompt
 when direct coordinator cleanup remains available; never reset stage history or switch executors to evade it.

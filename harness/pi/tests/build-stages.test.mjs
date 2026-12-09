@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { prepareStage, runStage } from '../src/build/stages.mjs';
 import { bindStageSession, closeWorkflow, stageDefinitions, stageIdentity, isSdkSession,
   publishWorkflow, sessionWorkflow, stageBinding, rememberSdkSession } from '../src/build/authority.mjs';
-import { stageHistory } from '../src/build/history.mjs';
+import { repairAllowance, stageHistory } from '../src/build/history.mjs';
 import { WorkflowAccess } from '../src/workflow/access.mjs';
 import { SubagentObserver } from '../src/observation/subagents.mjs';
 
@@ -176,6 +176,34 @@ test('shared repairs and exact role pins survive assessor changes and reload ent
   assert.throws(() => stageHistory(entries, { ...request, role: 'qa', repair: true, repairsUsed: 3 }), /accounting-invalid/);
   assert.throws(() => stageHistory([entry({ ...request, executionSettled: false })], request), /unreconciled/);
   assert.throws(() => stageHistory(entries, { ...request, checkout: '/other' }), /target-changed/);
+});
+
+test('only a native allowance for the last settled Build attempt extends the shared budget', t => {
+  const f = fixture(t), manager = f.ctx.sessionManager;
+  const previous = { ...f.request, role: 'reviewer', workflow: 'build', executionSettled: true,
+    parent: manager.getSessionId(), repairLimit: 5, repairsUsed: 5 };
+  const request = { ...previous, role: 'engineer', repair: true, repairLimit: 6, repairsUsed: 6 };
+  const entry = { type: 'custom', id: 'review-entry', customType: 'fight-build-sdk-attempt-v1', data: previous };
+  f.entries.push(entry);
+  assert.throws(() => stageHistory(f.entries, request), /accounting-changed/);
+  assert.throws(() => repairAllowance(f.ctx, f.request.task, 6), /operator/);
+  f.ctx.mode = 'tui';
+  assert.throws(() => repairAllowance(f.ctx, f.request.task, 11), /limit/);
+  const approval = repairAllowance(f.ctx, f.request.task, 6);
+  f.entries.push({ type: 'custom', customType: 'fight-build-repair-allowance-v1', data: approval });
+  for (const patch of [{ repairLimit: 7 }, { repairsUsed: 1 }, { workflow: 'sync' }, { head: 'other' },
+    { context: '/other' }, { repair: false, role: 'qa', repairsUsed: 5 }]) {
+    assert.throws(() => stageHistory(f.entries, { ...request, ...patch }, manager.getSessionId()), /accounting-changed/);
+  }
+  assert.throws(() => stageHistory(f.entries, request, 'another-host-session'), /accounting-changed/);
+  stageHistory(f.entries, request, manager.getSessionId());
+  const later = { ...entry, id: 'sixth', data: request };
+  f.entries.push(later);
+  stageHistory(f.entries, { ...request, role: 'reviewer', repair: false });
+  assert.throws(() => stageHistory(f.entries, { ...request, repairsUsed: 7, repairLimit: 7 }), /accounting-changed/);
+  assert.equal(entry.data.repairsUsed, 5);
+  later.data = { ...request, executionSettled: false };
+  assert.throws(() => repairAllowance(f.ctx, f.request.task, 7), /unreconciled/);
 });
 
 function engine(f, behavior = 'completed', deferPromise = false) {

@@ -32,6 +32,53 @@ checkout may own the base name. Preview/remove retires one binding, preserving
 project enrollment, trust and application data. Empty project enrollment still
 reserves its namespace; edit it only while no consumers or resolver enrollment remain.
 
+### Opt in to a Mailpit inbox
+
+Every binding defaults to off, including existing TASK bindings. The primary name is `https://mail.local.{domain}`;
+for `https://{wt-slug}.local.{domain}`, the inbox is `https://mail-{wt-slug}.local.{domain}`.
+Before applying the first worktree inbox choice (`on` or `off`), follow the
+[ingress rollout order](LOCAL_INGRESS.md#mailpit-inboxes). Older registry readers reject a worktree inbox
+setting even when it is off, so update the operator and consumer readers and the matching supplier before apply.
+
+Use the existing namespace (add `--namespace local.{domain}` for initial enrollment). For a different project,
+also add `--project-root /absolute/canonical/app` to `plan`:
+
+```sh
+./bin/local-domain plan --worktree /absolute/checkout --task TASK-NNNNN --mailpit on
+./bin/local-domain apply /absolute/path/printed/by/plan.json
+```
+
+For the primary inbox, use `plan --primary --mailpit on` instead. Confirm the exact checkout, `mailpit_url`,
+and previous and next state before applying. The choice is tied to that binding and native Compose project;
+neither peer checkouts nor ordinary registration inherit or change it. Stop only the selected TLS gateway
+before applying a changed binding. DNS, certificates, trust and running containers are unchanged by apply.
+The runtime must separately offer the inbox; see the [ingress runbook](LOCAL_INGRESS.md#mailpit-inboxes).
+
+Use the same selection with `--mailpit off` and apply the fresh plan to withdraw only the inbox authorization.
+A normal stop or worktree down withdraws reachability without removing the choice. To remove the whole
+binding instead, follow [explicit retirement](#retire-a-worktree-binding). No alias or custom upstream is accepted.
+
+### Retire a worktree binding
+
+After [scoped worktree down](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds, run this from a
+compatible Fight supplier checkout while the selected worktree is still registered:
+
+```sh
+./bin/local-domain plan --remove --worktree /absolute/registered/checkout
+```
+
+For a different project add `--project-root /absolute/canonical/app` to `plan`. Confirm the exact `checkout`,
+`previous_host` and `mailpit_url`, and check that `next_host` is null. Run
+`./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. Then use
+`./bin/local-domain status` from the same supplier to confirm that the selected binding is absent and peer
+bindings remain before removing source. On resume, check status first: a confirmed absent binding needs no
+new removal. If the plan is stale and the exact binding remains, preview it again. A failed or uncertain
+removal holds source only until a successful inventory confirms absence. Keep the checkout registered; an
+inventory error is not absence. This removes the app binding and any saved inbox opt-in for that
+checkout. It does not remove the project enrollment, DNS, trust or shared project leaf.
+
+### Plan safety
+
 Plans bind registry digest, native Git identity and HEAD. Apply refuses stale plans,
 collisions, overlapping project zones, aliases and changes under a running gateway.
 Checkout UUIDs live in native Git metadata; moving a worktree retains its name.
