@@ -1,6 +1,6 @@
 # Release the shared React package
 
-The first destination is `@fight-systems/react-foundation@0.1.0` on `https://registry.npmjs.org/`, with public access. This is separate from Agent OS and Composer releases. [Consumer setup and scope](../../../packages/react/README.md) and the [changelog](../../../packages/react/CHANGELOG.md) ship in the archive.
+Publish `@fight-systems/react-foundation` to `https://registry.npmjs.org/` with public access. This is separate from Agent OS and Composer releases. Use `/skill:release react-foundation <version>` in Pi to coordinate [preparation and independent acceptance](../../../.pi/skills/release/references/react-foundation.md). [Consumer setup and scope](../../../packages/react/README.md) and the [changelog](../../../packages/react/CHANGELOG.md) ship in the archive.
 
 ## Prepare exact bytes without uploading
 
@@ -25,7 +25,7 @@ For ongoing releases, configure npm for the exact GitHub owner, repository, work
 
 ## After separate upload approval
 
-The release owner publishes only the approved `.tgz`, not a working directory, after confirming the name/version is not already recorded. After a publish or an uncertain result, use read-only `npm view @fight-systems/react-foundation@0.1.0 dist --json --registry=https://registry.npmjs.org/` and retrieve it with `npm pack @fight-systems/react-foundation@0.1.0 --ignore-scripts --registry=https://registry.npmjs.org/` in an empty directory. Compare name/version, registry integrity, archive SHA-256 and the packaged files against the approved artifact. If unavailable or inconsistent, the owner resolves the registry outcome; do not replay an uncertain upload or overwrite a version. If a version exists with different bytes, stop and resolve with the owner rather than treating it as the approved release.
+The release owner publishes only the approved `.tgz`, not a working directory, after confirming the name/version is not already recorded. After a publish or an uncertain result, use read-only `npm view "@fight-systems/react-foundation@$version" dist --json --registry=https://registry.npmjs.org/` and retrieve it with `npm pack "@fight-systems/react-foundation@$version" --ignore-scripts --registry=https://registry.npmjs.org/` in an empty directory. Set `version` to the approved exact version, not a range or dist-tag. Compare name/version, registry integrity, archive SHA-256 and the packaged files against the approved artifact. If unavailable or inconsistent, the owner resolves the registry outcome; do not replay an uncertain upload or overwrite a version. If a version exists with different bytes, stop and resolve with the owner rather than treating it as the approved release.
 
 Install the exact registry version in an authorized Fight Agent OS checkout. Compare the lockfile identity and build through the public exports, then exercise affected real browser/API behavior. Keep these results separate from local archive qualification. Do not report release completion before retrieval, content comparison and Agent OS checks. A Symfony install is not required for release completion.
 
