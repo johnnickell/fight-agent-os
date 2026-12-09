@@ -187,21 +187,26 @@ final class IngressControl
         foreach (self::hosts($supplier, $supplier) as $host) {
             unset($preview[$host]);
         }
-        $applications = $inboxes = [];
+        $applications = $inboxes = $tools = [];
+        $toolNames = DomainTool::inventory(DomainBinding::inventory($supplier)['projects']);
         foreach ($hosts as $host) {
-            Ingress::live($supplier, $host, preview: isset($preview[$host]), retry: false);
-            if (DomainBinding::mailNamespace($host) === null) {
+            $tool = isset($toolNames[$host]);
+            Ingress::live($supplier, $host, preview: $tool || isset($preview[$host]), retry: false);
+            if ($tool) {
+                $tools[] = 'https://'.$host;
+            } elseif (DomainBinding::mailNamespace($host) === null) {
                 $applications[] = 'https://'.$host;
             } else {
                 $inboxes[] = 'https://'.$host;
             }
         }
         echo Native::json([
-            'services_ready'               => true,
-            'verified_application_origins' => $applications,
-            'verified_mailpit_origins'     => $inboxes,
-            'trust_client'                 => 'curl default store',
-            'config'                       => Ingress::state($supplier).'/compose.json'
+            'services_ready'                => true,
+            'verified_application_origins'  => $applications,
+            'verified_mailpit_origins'      => $inboxes,
+            'verified_browser_tool_origins' => $tools,
+            'trust_client'                  => 'curl default store',
+            'config'                        => Ingress::state($supplier).'/compose.json'
         ])."\n";
     }
 
@@ -225,6 +230,11 @@ final class IngressControl
                 $inbox = DomainBinding::mailHost($bound);
                 Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
                 $hosts[] = $inbox;
+            }
+            foreach ($binding === null ? [] : DomainTool::routes($binding) as $tool => $project) {
+                if ($project === $target->project) {
+                    $hosts[] = $tool;
+                }
             }
             if ($bound !== null || $target->isolated || $root === $supplier) {
                 $hosts[] = $bound ?? $target->project.'.localhost';

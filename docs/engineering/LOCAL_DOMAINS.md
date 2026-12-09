@@ -106,6 +106,29 @@ Use the same selection with `--mailpit off` and apply the fresh plan to withdraw
 A normal stop or worktree down withdraws reachability without removing the choice. To remove the whole
 binding instead, follow [explicit retirement](#retire-a-worktree-binding). No alias or custom upstream is accepted.
 
+### Opt in to a named HTTPS tool
+
+Bind the checkout first. Its `etc/local-tooling.json` must declare the tool, and its gateway must offer it
+for that startup. Both are separate from the operator's authorization. No route is enabled by default.
+
+```sh
+./bin/local-domain plan --project-root /absolute/canonical/app --primary --tool s3 --tool-state on
+./bin/local-domain apply /absolute/path/printed/by/plan.json
+```
+
+For a TASK, replace `--primary` with `--worktree /absolute/registered/checkout --task TASK-NNNNN`.
+Check the exact `checkout`, `tool_url`, and previous and next tool URL lists before applying. The primary
+gets `https://s3.local.{domain}` and a TASK gets `https://s3-{wt-slug}.local.{domain}`. An assigned child
+appends its slug before the zone, for example `https://s3-jobs.local.nickell.app` or
+`https://s3-task-00022-a1b2c3d4e5-jobs.local.nickell.app`.
+Names that collide with an app assignment, reservation, or another tool authorization are refused. Mailpit
+keeps its own names and flags. Tool plans accept a single declared label, not an alias, address or port.
+
+Stop the selected gateway before applying a change. To disable just that tool, preview and apply with
+`--tool-state off`; this still works if the project removed the declaration. Restart using the project's
+supported gateway command. Stopping the gateway alone leaves the saved choice intact. See [gateway
+setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
+
 ### Retire a worktree binding
 
 After [scoped worktree down](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds, run this from a
@@ -116,13 +139,13 @@ compatible Fight supplier checkout while the selected worktree is still register
 ```
 
 For a different project add `--project-root /absolute/canonical/app` to `plan`. Confirm the exact `checkout`,
-`previous_host` and `mailpit_url`, and check that `next_host` is null. Run
+`previous_host`, `mailpit_url` and `previous_tool_urls`, and check that `next_host` is null and `next_tool_urls` is empty. Run
 `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. Then use
 `./bin/local-domain status` from the same supplier to confirm that the selected binding is absent and peer
 bindings remain before removing source. On resume, check status first: a confirmed absent binding needs no
 new removal. If the plan is stale and the exact binding remains, preview it again. A failed or uncertain
 removal holds source only until a successful inventory confirms absence. Keep the checkout registered; an
-inventory error is not absence. This removes the app binding and any saved inbox opt-in for that
+inventory error is not absence. This removes the app binding and any saved inbox and browser tool opt-ins for that
 checkout. It does not remove the project enrollment, DNS, trust or shared project leaf.
 
 ### Plan safety

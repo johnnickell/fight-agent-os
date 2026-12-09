@@ -11,7 +11,7 @@ $arguments = $argv ?? [];
 $usage = [
     'local-domain' => implode("\n  ", [
         implode(' ', [
-            'plan [--primary|--task TASK-NNNNN|--remove] [--mailpit on|off]',
+            'plan [--primary|--task TASK-NNNNN|--remove] [--mailpit on|off | --tool NAME --tool-state on|off]',
             '[--namespace NAME] [--project-root PATH] [--worktree SELECTOR]'
         ]),
         'plan --app-slug SLUG [--project-root ZONE_OWNER_PATH] [--app-project-root APP_PATH]',
