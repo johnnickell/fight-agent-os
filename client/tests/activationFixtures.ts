@@ -56,7 +56,8 @@ export function jsonResponse(data: unknown, status = 200, success = true) {
 
 export function activationDependencies(
   post: ApiTransport,
-  schema?: () => Response | Promise<Response>
+  schema?: () => Response | Promise<Response>,
+  csrf?: () => Response | Promise<Response>
 ) {
   const credential = new ActivationCredential({
     userId: crypto.randomUUID(),
@@ -72,7 +73,7 @@ export function activationDependencies(
         if (url.endsWith('/auth/csrf')) {
           const expiry = Math.floor(Date.now() / 1000) + 900;
           return Promise.resolve(
-            jsonResponse({ proof: `${expiry}.${'c'.repeat(64)}`, expires_at: expiry })
+            csrf?.() ?? jsonResponse({ proof: `${expiry}.${'c'.repeat(64)}`, expires_at: expiry })
           );
         }
         return post(url, init);

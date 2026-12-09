@@ -26,8 +26,10 @@ These are specific amendments, not removal of PostgreSQL, migration or credentia
 
 - Replace the ORM-specific universal boundary with generic `TransactionalUnitOfWork`, invoked by the registered
   owning CommandHandler around aggregate persistence and required audit/justified intent. Qualified Common
-  Doctrine and DBAL-only implementations are alternatives for actual needs. All participants still use the exact
-  owning connection; no nested/second transaction authority, repository commit or independent flush is permitted.
+  Doctrine and DBAL-only implementations are alternatives for actual needs. All participants use the same
+  connection. The handler's unit of work alone commits or rolls back the transaction. Participants may use
+  savepoints on that connection: releasing a savepoint does not commit, and the handler can still roll back all
+  writes. A second unit of work, an independent commit, or an independent flush is not allowed.
   DBAL-only availability must be qualified in TASK-00572; it is not supplied by this amendment.
 - Repositories remain collection-like aggregate persistence boundaries. Complete-state comparisons, uniqueness,
   coupled authority/session writes, reference integrity, grant succession and claim/outcome fences remain actual
@@ -114,9 +116,8 @@ pretend that their writes belong to the caller's transaction.
 
 `DoctrineTransactionalUnitOfWork::commitTransactional()` is the canonical transaction boundary. The Application
 handler or justified orchestrator invokes it once around all required state, audit, and durable-intent writes. Its
-`EntityManager::wrapInTransaction()` flushes and commits on success and rolls back on failure. Nested transactional
-execution remains an error; repositories neither begin nor commit transactions and must not call `flush()` as an
-independent completion boundary.
+`EntityManager::wrapInTransaction()` flushes and commits on success and rolls back on failure. See the
+[amendment above](#epic-00023-transaction-and-admission-amendment--task-00564) for the current transaction contract.
 
 Fight Access Control `v0.2.0` handlers type the deprecated Fight Common `UnitOfWork`, although inspected handlers
 call only `commitTransactional()`. Until a tagged package release accepts `TransactionalUnitOfWork`, composition
