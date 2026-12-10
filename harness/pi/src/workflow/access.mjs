@@ -17,10 +17,14 @@ const skillRole = skill => ({ work: 'engineer', review: 'reviewer', qa: 'qa', la
 const subject = value => typeof value === 'string' && /^(TASK|TICKET|EPIC|WF)-\d{3,5}$/.test(value);
 const releaseVersion = value => typeof value === 'string' && value.length <= 96 ?
   /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?)$/.exec(value)?.[1] ?? null : null;
+const reactFoundationTarget = 'react-foundation';
+const releaseSubject = value => typeof value === 'string' && releaseVersion(
+  value.startsWith(`${reactFoundationTarget} `) ? value.slice(reactFoundationTarget.length + 1) : value
+) !== null;
 const releaseAssessor = skill => skill === 'review' || skill === 'qa';
 const scopedSubject = (skill, value) => skill === 'sync' || skill === 'writing-for-agents' ?
-  typeof value === 'string' && /^TASK-\d{5}$/.test(value) : skill === 'release' ? releaseVersion(value) !== null :
-  (releaseAssessor(skill) && typeof value === 'string' && value.startsWith('release ') && releaseVersion(value.slice(8)) !== null) ||
+  typeof value === 'string' && /^TASK-\d{5}$/.test(value) : skill === 'release' ? releaseSubject(value) :
+  (releaseAssessor(skill) && typeof value === 'string' && value.startsWith('release ') && releaseSubject(value.slice(8))) ||
   subject(value) || (!['work', 'review', 'qa', 'land', 'build'].includes(skill) &&
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(value));
 /** Bind workflow responsibilities to a launcher or explicit operator, never model-authored input */
@@ -97,16 +101,19 @@ export class WorkflowAccess {
     const checkoutOption = sync ? null : /(?:^|\s)--checkout\s+(.+)$/.exec(args);
     const releaseAssessment = releaseAssessor(skill) && /^\s*release(?:\s|$)/.test(args);
     const subjectText = args.slice(0, checkoutOption?.index);
+    const releaseArgs = subjectText.trim().split(/\s+/).slice(releaseAssessment ? 1 : 0);
+    const reactFoundation = (skill === 'release' || releaseAssessment) && releaseArgs[0] === reactFoundationTarget;
     const selectionText = skill === 'build' ? subjectText : args;
     const taskId = sync ? syncInput[1] : skill === 'writing-for-agents' ?
       subjectText.match(/\bTASK-\d{5}\b/)?.[0] ?? null :
       skill === 'land' ? subjectText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ?? null :
       skill === 'release' || releaseAssessment ? (() => {
-      const version = args.trim().split(/\s+/)[releaseAssessment ? 1 : 0];
-      if (!version && !releaseAssessment) return null;
-      const normalized = releaseVersion(version);
-      if (!normalized) throw new Unavailable('workflow-subject-required');
-      return releaseAssessment ? 'release ' + normalized : normalized;
+      const normalized = releaseVersion(reactFoundation ? releaseArgs[1] : args.trim().split(/\s+/)[releaseAssessment ? 1 : 0]);
+      if (!normalized) {
+        if (!args.trim() && !releaseAssessment) return null;
+        throw new Unavailable('workflow-subject-required');
+      }
+      return `${releaseAssessment ? 'release ' : ''}${reactFoundation ? `${reactFoundationTarget} ` : ''}${normalized}`;
     })() : selectionText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ??
       (/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}(?:\s|$)/.exec(selectionText)?.[0].trim() ?? null);
     if (taskId !== null && !scopedSubject(skill, taskId)) throw new Unavailable('workflow-subject-required');
@@ -115,7 +122,8 @@ export class WorkflowAccess {
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
     this.requested = { taskId, checkout: checkout ? resolve(checkout) :
       resolvesCheckout(skill) && taskId !== null ? null : this.defaultCheckout,
-      mode: sync ? 'default' : /\b(query|trace)\b/.test(selectionText) ? 'query' :
+      mode: reactFoundation ? (skill === 'release' && releaseArgs[2] === 'status' ? 'status' : 'default') :
+        sync ? 'default' : /\b(query|trace)\b/.test(selectionText) ? 'query' :
         /\b(status|preview|dry-run)\b/.test(selectionText) ? 'status' : 'default' };
     try { this.select(skill, persist); } finally { this.requested = undefined; }
     return true;
