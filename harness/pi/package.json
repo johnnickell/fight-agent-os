@@ -8,7 +8,7 @@
   "keywords": ["pi-package"],
   "engines": {"node": ">=22"},
   "bin": {"fight-workspace": "bin/fight-workspace", "fight-local": "bin/fight-local"},
-  "files": ["bin/", "src/", "agents/", "profiles/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/",  "SUBAGENTS.md", "README.md", "WORKSPACE.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
+  "files": ["bin/", "src/", "agents/", "profiles/", "themes/", "agnoster/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/",  "SUBAGENTS.md", "README.md", "WORKSPACE.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
   "scripts": {"test": "node --test tests/*.test.mjs"},
   "dependencies": {
     "croner": "^10.0.1",
@@ -19,5 +19,5 @@
     "@earendil-works/pi-tui": "*",
     "typebox": "*"
   },
-  "pi": {"subagents": {"agents": ["./agents"]}, "extensions": ["./src/build-stages-extension.ts", "./src/subagents-extension.ts", "./src/header-extension.ts", "./src/workflow-extension.ts", "./src/tool-policy-extension.ts", "./src/rtk-extension.ts", "./src/native-observation-extension.ts", "./src/herdr-workspace-extension.ts"]}
+  "pi": {"themes": ["./themes"], "subagents": {"agents": ["./agents"]}, "extensions": ["./src/build-stages-extension.ts", "./src/subagents-extension.ts", "./src/header-extension.ts", "./src/workflow-extension.ts", "./src/tool-policy-extension.ts", "./src/rtk-extension.ts", "./src/native-observation-extension.ts", "./src/herdr-workspace-extension.ts"]}
 }

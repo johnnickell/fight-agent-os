@@ -92,6 +92,48 @@ Missing mappings/stack/custody stay unavailable, never silently fall back to mai
 conversation context. `/fight-workspace [open|close]` provides manual open/recovery and companion-only close.
 See [workspace ownership, controls and recovery](WORKSPACE.md).
 
+### Match Herdr's Gruvbox colors
+
+With this version of the Fight package loaded, open Pi's `/settings` → **Theme**. Note your current
+selection (including both entries if you use Automatic), then choose a single theme:
+
+| Herdr palette | Pi theme | agnoster palette file |
+|---|---|---|
+| Gruvbox Dark | `fight-gruvbox-dark` | [`agnoster/fight-gruvbox-dark.zsh`](agnoster/fight-gruvbox-dark.zsh) |
+| Gruvbox Light | `fight-gruvbox-light` | [`agnoster/fight-gruvbox-light.zsh`](agnoster/fight-gruvbox-light.zsh) |
+
+Pi saves the selection immediately. If the updated package is already configured but the themes are missing,
+check that the package's themes aren't filtered out, then use `/reload` to rediscover them. If the pane
+inherits its background from your terminal, use a matching dark or light terminal background too. Neither
+Pi nor agnoster reads or changes the Herdr selection.
+
+In a zsh shell already running Oh My Zsh's `agnoster`, save your current prompt colors **once** before
+trying either palette. Source the file from the loaded Fight package's `harness/pi` directory (or the
+installed package root). Replace the path below and use `fight-gruvbox-light.zsh` for the light pair:
+
+```zsh
+fight_agnoster_previous=$(typeset -p -m 'AGNOSTER_*_(BG|FG)')
+source /absolute/path/to/harness/pi/agnoster/fight-gruvbox-dark.zsh
+```
+
+The next prompt uses the new colors. The files use agnoster's existing `AGNOSTER_*` color settings and
+leave its segments, symbols and hooks unchanged. They require zsh and an agnoster version that supports
+those settings. Use a truecolor terminal and agnoster's usual Powerline-compatible font. Upstream segments
+with hard-coded colors, such as Terraform, are unchanged.
+
+To restore, select your earlier Pi theme (or Automatic with its earlier pair) in `/settings`. In the same
+zsh shell, restore the declarations you saved above:
+
+```zsh
+eval "$fight_agnoster_previous"
+unset fight_agnoster_previous
+```
+
+Evaluate only the declarations saved from your own shell above. These commands need no dotfile edits or
+restarts. If you want the prompt palette in future shells, you can manually add the `source` line after
+Oh My Zsh loads agnoster in your `.zshrc`; remove that line to undo it for future shells. Do not re-source
+all of `.zshrc` to preview or restore a live prompt. Ordinary Pi still works outside Herdr.
+
 ### Install the global workspace command
 
 A Pi package install does **not** put `fight-workspace` on PATH. Only an explicit operator action installs the
