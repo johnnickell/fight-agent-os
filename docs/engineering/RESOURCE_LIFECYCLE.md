@@ -183,6 +183,8 @@ rerender the existing owned include with `./bin/ingress herd-config --consumer-r
 `--consumer-root` for all projects that need to remain routed and carry forward any existing explicit
 `--include-worktree` selections. Inspect, install, syntax-check and reload the owned Herd include as usual.
 Preview checks the exact-name HTTPS root through the selected front door before printing its URL.
+For enrolled startup, [pass the binding returned by `local-domain ensure`](ingress-preview/README.md#require-the-enrolled-binding)
+to require the same checkout and hostname at preview time.
 
 The preview adds a TLS gateway and a private relay to the selected Compose project. Shared ingress
 verifies TLS to the gateway. The gateway sends HTTP through a Unix socket to the relay, which connects

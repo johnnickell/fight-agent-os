@@ -688,7 +688,7 @@
 | [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | done | — |
 | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | done | — |
 | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | done | — |
-| [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | ready-for-agent | — |
+| [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | done | — |
 | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | ready-for-agent | — |
 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | done | — |
 | [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
