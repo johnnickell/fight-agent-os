@@ -1,4 +1,31 @@
-# Framework preview request path
+# Framework HTTPS preview
+
+## Require the enrolled binding
+
+When starter startup uses the JSON from `./bin/local-domain ensure` to configure an enrolled origin,
+pass that same result's `id` and `host` to preview. Use the same Fight supplier, canonical project root
+and checkout for both commands (`--project-root` for `ensure`, `--consumer-root` for `preview`). For
+example, with `binding_id` and `binding_host` read from that non-null JSON result:
+
+```sh
+./bin/ingress preview --consumer-root "$project_root" --worktree "$checkout" \
+  --expect-binding "$binding_id:$binding_host"
+```
+
+For the primary checkout, omit `--worktree` from both commands. Pass the exact `UUID:HOST`, without a
+scheme, port or normalization. Preview checks both fields against the current binding for the selected
+native checkout. The expectation cannot claim a hostname. A match uses the registered `https://HOST`
+and prints a ready URL only after the normal HTTPS probe succeeds.
+
+If the current binding is missing or its `UUID:HOST` does not match the supplied value, preview exits
+nonzero with `Enrolled preview binding mismatch` on stderr. Invalid arguments or errors resolving the
+checkout or registry also stop preview. Preview does not write configuration, change the gateway, print a
+ready URL or fall back to `.localhost` on those errors. Stop startup, resolve the intended binding again with `local-domain ensure`,
+and reconcile the app's origin before retrying with the fresh result. Do not automatically retry with a new
+origin or without the expectation. When deliberately previewing an unbound linked checkout, omit
+`--expect-binding` to keep the existing `<project>.localhost` path. A null `ensure` result is not an enrolled binding.
+
+## Request path
 
 ![HTTPS passes through shared ingress and the TLS gateway; only the private relay connects to the backend](preview-flow.png)
 

@@ -23,7 +23,7 @@ $usage = [
         'setup [--front-door independent|herd|external] [--https-port PORT]',
         'up --bind-ports | down | status | remove',
         'certificate --certificate-action ACTION [--consumer-root PATH] [--worktree SELECTOR]',
-        'preview --consumer-root PATH [--worktree PATH]',
+        'preview --consumer-root PATH [--worktree PATH] [--expect-binding UUID:HOST]',
         'herd-config [--include-worktree PATH] [--consumer-root PATH]'
     ]),
     'https'        => implode("\n  ", [
@@ -31,12 +31,22 @@ $usage = [
         '{setup|renew|restore|status|remove} --ingress [--worktree SELECTOR]'
     ])
 ];
-if (array_intersect(['-h', '--help'], array_slice($arguments, 2)) !== [] || $action === '') {
-    fwrite($action === '' ? STDERR : STDOUT, 'Usage: ./bin/'.$tool.' '.($usage[$tool] ?? '')."\n");
-    exit($action === '' ? 2 : 0);
+$args = array_slice($arguments, 3);
+$showHelp = static function (int $status = 0) use ($tool, $usage): never {
+    fwrite($status === 0 ? STDOUT : STDERR, 'Usage: ./bin/'.$tool.' '.($usage[$tool] ?? '')."\n");
+    exit($status);
+};
+if ($action === '') {
+    $showHelp(2);
+}
+if (
+    in_array($action, LOCAL_NETWORK_HELP_FLAGS, true)
+    || (count($args) === 1 && in_array($args[0], LOCAL_NETWORK_HELP_FLAGS, true))
+) {
+    $showHelp();
 }
 try {
-    dispatch($tool, $action, array_slice($arguments, 3));
+    dispatch($tool, $action, $args, $showHelp);
 } catch (RuntimeException $error) {
     fwrite(STDERR, $tool.' operation incomplete: '.$error->getMessage()."\n");
     exit(1);
