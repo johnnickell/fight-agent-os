@@ -4,7 +4,9 @@ Use for `/skill:release <version>`, `/skill:review release <version>` and `/skil
 target repository. A release is a review/QA subject without an implementation TASK. This protocol owns release
 identity, report paths and routing; the target owns substantive requirements, gates and publication authority.
 Resolve [target project context](../../../../docs/engineering/PROJECT_CONTEXT.md) first. Skill-provider planning,
-application standards and verification receipts are not target facts.
+application standards and verification receipts are not target facts. For `release react-foundation <version>`,
+apply the [React Foundation procedure](react-foundation.md) for all three roles: release coordination, Review and QA.
+After standalone assessment use `Next: /skill:release react-foundation <version> resume` with the actual version.
 
 ## Frame and freeze the subject
 

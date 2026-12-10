@@ -47,7 +47,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -754,5 +753,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | — (standalone chore) | done | — | [PR #425](https://github.com/johnnickell/fight-agent-os/pull/425) |
 | — | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | — (standalone chore) | done | — | [PR #427](https://github.com/johnnickell/fight-agent-os/pull/427) |
 | — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | done | — | [PR #433](https://github.com/johnnickell/fight-agent-os/pull/433) |
+| — | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | — (standalone chore) | done | — | [PR #435](https://github.com/johnnickell/fight-agent-os/pull/435) |
 | — | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #434](https://github.com/johnnickell/fight-agent-os/pull/434) |
 <!-- /planning:board -->

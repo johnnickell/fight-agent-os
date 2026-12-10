@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepare or resume a versioned package release, coordinating independent review, applicable QA, certification, human signing, publication and Packagist verification.
+description: Prepare, inspect or resume a Composer package or React Foundation release, including independent assessment and approval before publication.
 ---
 
 # Release
@@ -8,6 +8,10 @@ description: Prepare or resume a versioned package release, coordinating indepen
 Use for a package release in the **current target repository**, including a release already partly completed.
 Examples: `/skill:release 0.5.0`, `/skill:release 0.4.0 status`, or
 `/skill:release 0.4.0 resume after signing`. These arguments describe intent, not a shell command to evaluate.
+
+For `/skill:release react-foundation <version> [status|resume]`, use the
+[React Foundation release procedure](references/react-foundation.md) instead of the Composer stages below.
+Version-first invocations continue to use the existing Composer procedure.
 `status` is read-only apart from permitted ignored evidence. A bare version requests preparation and continuation
 within the user's existing authorization; it does not approve every external effect. Ask for a missing version
 before release mutations. Normalize an optional `v` prefix; validate against the target's supported version syntax.
