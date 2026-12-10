@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Exposes the optional realtime grant through the public account session coordinator, with change notifications and an unsubscribe function. The outer access JWT is not exposed by this API.
+
 ## 0.1.0 — first release candidate
 
 - Exposes compiled `account`, `controls`, and `styles.css` entry points for React 19 and Bootstrap 5, with TypeScript declarations.

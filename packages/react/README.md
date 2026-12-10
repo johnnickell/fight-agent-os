@@ -43,6 +43,31 @@ If you mount `ActivationJourney` or `ActivationPage`, serve a sign-in page reach
 
 The server still authorizes requests and supplies the current principal. The library expects the Fight browser HTTP v1 transport at same-origin `/api/v1`, including public validation schemas, CSRF proofs, cookie-backed continuity and protected JSON. It neither installs endpoints nor grants any role or permission. The session factory uses the qualified browser transport, not a consumer-provided URL, headers, or fetch override. It owns memory-only credentials, a single authority cache, and terminal retirement. Do not persist credentials or the principal projection.
 
+### Follow the optional realtime grant
+
+Use `session.coordinator.getRealtimeGrant()` to read the current grant (`string | null`). Use
+`subscribeRealtimeGrant(listener)` to be notified when that value changes, and call the returned function to
+unsubscribe. The listener takes no arguments and does not run at subscription time; read the initial value
+separately. In React, pass these two methods to `useSyncExternalStore` with `() => null` as the server snapshot.
+
+```ts
+const { getRealtimeGrant, subscribeRealtimeGrant } = session.coordinator;
+const update = () => setLocalRealtimeCredential(getRealtimeGrant()); // Host-owned, memory only
+const unsubscribe = subscribeRealtimeGrant(update);
+update();
+// Call unsubscribe when the host stops observing.
+```
+
+`null` means the current session has no usable `rtt` field. Login and successful refresh replace the grant,
+including removing it if the new token has no grant. Sign-out and terminal clearing remove it immediately.
+A pending or recoverably failed refresh retains the previous grant, including when another tab using
+this version starts the refresh. This does not extend the grant's validity or keep the access token usable.
+An explicit login attempt removes the previous grant, including in same-origin tabs that receive the login
+notice, even during or after a failed refresh. An older notice that cannot distinguish a refresh from
+account replacement also clears the grant. Reading or observing the grant makes no request and starts no
+extra refresh loop. Treat it as an opaque credential for the realtime consumer only, not as proof of API
+permission. Do not persist or log it. The API never returns the outer access JWT.
+
 ## Backend and local setup
 
 Use the same-origin Fight browser HTTP API v1 at `/api/v1` and boot schema version `2` (not an npm or Composer version). Both TASK-00598 reference hosts used Fight Access Control `v0.11.0` and Fight Common `v1.5.1` in this integration; these are the backend baseline for `0.1.0`, not a supported range of untested releases. The reference frontend used React/React DOM `19.3.0`, TypeScript `6.0.3`, and esbuild `0.28.2`. The package declares React peers `^19.0.0`; other tool or backend versions need their own compatibility check.
