@@ -1,9 +1,13 @@
 # Changelog
 
-## 0.1.1
+## 0.2.0
 
+- The public account session exposes the optional realtime grant through `getRealtimeGrant()` and `subscribeRealtimeGrant()`. Reading or observing it does not make requests or start another refresh loop. The grant stays in memory. A recoverable refresh failure keeps it, but sign-out, terminal clearing, account replacement and a successful refresh without a grant remove it. See the README for subscription and mixed-version tab behavior. Do not persist or log the grant.
 - When a sent invitation activation cannot be confirmed, the activation form clears the local invitation and password fields and prevents another submission. It explains that activation may already have completed and directs the user to sign in.
-- **Host migration:** If your resolver omitted `signIn` in `0.1.0`, map it to a public sign-in page before upgrading. The default resolver works when `/login` is public. The activation form no longer opens without that destination; a protected sign-in page does not qualify. Keep sign-in reachable without a session while the journey is mounted. No import, CSS token or API change is required. Confirmed success, correctable validation errors and failures before submission stay distinct.
+- **Host migration:** If your resolver omitted `signIn` in `0.1.0`, map it to a public sign-in page before upgrading. Use the default resolver only if `/login` is public. Without a public sign-in destination, the activation form does not open. Keep that destination reachable without a session while the journey is mounted. Imports, CSS tokens and the server API are unchanged.
+- If you call `ActivationService.submit` directly, handle an `uncertain` result by offering sign-in instead of resubmitting. The service accepts an optional callback for this result. Confirmed success, correctable validation errors and failures before dispatch remain distinct. The `ApiClient.post` type also adds an optional dispatch callback; existing callers need not pass it.
+- Signing out in one tab immediately clears local access in the other tabs. Those tabs show that server sign-out is unconfirmed; only the initiating tab can confirm it from the server response.
+- After a different account signs in and is verified, Users, Active Sessions and invitation detail can make fresh reads without a page reload, subject to the new account's permissions. Refreshing permissions for the same account still does not replay a refused read.
 
 ## 0.1.0 — first release candidate
 

@@ -49,6 +49,28 @@ type SignalBody =
     };
 type Round = { id: string; generation: number; started: number; abort: AbortController };
 const success = (): ApiResult<true> => ({ ok: true, value: true, correlationId: null });
+// Legacy tabs accept any hex sender and increasing sequence but generate UUIDv4 only.
+// UUIDv8 senders use even invalidate sequences for refresh and odd ones for replacement.
+const grantAwareSenderVersion = '8';
+
+// The outer token has already been admitted by the session. This is projection, not authorization.
+function readRealtimeGrant(token: string | null): string | null {
+  const payload = token?.split('.')[1];
+  if (!payload) return null;
+  try {
+    const bytes = Uint8Array.from(atob(payload.replaceAll('-', '+').replaceAll('_', '/')), (c) =>
+      c.charCodeAt(0)
+    );
+    const claims: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (typeof claims === 'object' && claims !== null && Object.hasOwn(claims, 'rtt')) {
+      const grant = (claims as Record<string, unknown>).rtt;
+      if (typeof grant === 'string' && grant.length > 0) return grant;
+    }
+  } catch {
+    // Optional claim decoding cannot affect the established access-token contract.
+  }
+  return null;
+}
 
 function refreshDeadline(result: ApiResult<true>): AuthDeadline | undefined {
   if (result.ok) return;
@@ -86,6 +108,8 @@ export class SessionCoordinator {
   #lastClock: number;
   #foreground = true;
   #currentSessionId: string | null = null;
+  #realtimeGrant: string | null = null;
+  readonly #realtimeGrantListeners = new Set<{ listener: () => void }>();
   readonly #sessionListeners = new Set<() => void>();
 
   constructor(dependencies: {
@@ -114,7 +138,8 @@ export class SessionCoordinator {
     this.#coldAnonymous = dependencies.coldAnonymous ?? false;
     this.#now = dependencies.now ?? (() => performance.now());
     this.#id = dependencies.id ?? (() => crypto.randomUUID().replaceAll('-', ''));
-    this.#sender = this.#id();
+    const sender = this.#id();
+    this.#sender = `${sender.slice(0, 12)}${grantAwareSenderVersion}${sender.slice(13)}`;
     this.#lastClock = this.#now();
     if (this.#channel) this.#channel.onmessage = (event) => this.#receive(event.data);
   }
@@ -124,6 +149,16 @@ export class SessionCoordinator {
     return () => this.#listeners.delete(listener);
   };
   getSnapshot = (): SessionState => this.#state;
+
+  /** Reads only the current optional, opaque realtime credential. */
+  getRealtimeGrant = (): string | null => this.#realtimeGrant;
+
+  /** Notifies only on grant changes; read the current value with getRealtimeGrant. */
+  subscribeRealtimeGrant = (listener: () => void): (() => void) => {
+    const subscription = { listener };
+    if (this.#active) this.#realtimeGrantListeners.add(subscription);
+    return () => this.#realtimeGrantListeners.delete(subscription);
+  };
 
   /** One cold restoration or explicit retry; terminal/logout barriers require explicit login. */
   restore = (): Promise<ApiResult<true>> => {
@@ -222,7 +257,7 @@ export class SessionCoordinator {
   }
 
   async #rotate(round: Round): Promise<ApiResult<true>> {
-    this.#send({ kind: 'invalidate' });
+    this.#invalidatePeers('refresh');
     let result = await this.#boundedRefresh(round.abort.signal);
     if (!this.#current(round)) return apiFailure('cancelled');
     if (!result.ok && result.error.kind === 'conflict') {
@@ -248,7 +283,9 @@ export class SessionCoordinator {
     this.#barrier = true;
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
-    this.#send({ kind: 'invalidate' });
+    this.#invalidatePeers('login');
+    this.#setRealtimeGrant(null);
+    if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     const result = await this.#login.submit(values, remember);
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     if (result.ok && this.#tokens.getAccessToken()) {
@@ -458,6 +495,8 @@ export class SessionCoordinator {
       return;
     }
     if (message.kind === 'invalidate') {
+      const keepGrant =
+        message.sender[12] === grantAwareSenderVersion && message.sequence % 2 === 0;
       this.#currentSessionId = null;
       this.#tokens.clear();
       // Peer context changes must fence deferred cookie mutations, not only token adoption.
@@ -472,8 +511,11 @@ export class SessionCoordinator {
       }
       if (this.#state.status === 'authenticated') {
         this.#retire();
-        this.#publish('unknown');
+        this.#publish('unknown', undefined, keepGrant);
         if (!this.#barrier) void this.restore();
+      } else if (!keepGrant) {
+        // An older sender may be replacing the account; its notice cannot tell us which.
+        this.#setRealtimeGrant(null);
       }
       return;
     }
@@ -523,6 +565,10 @@ export class SessionCoordinator {
         if (this.#active && !this.#barrier) void this.restore();
       }, this.#tokens.remaining());
   }
+  #invalidatePeers(cause: 'refresh' | 'login'): void {
+    if ((this.#sequence + 1) % 2 !== (cause === 'refresh' ? 0 : 1)) ++this.#sequence;
+    this.#send({ kind: 'invalidate' });
+  }
   #send(body: SignalBody): void {
     const message: SessionMessage = {
       version: 1,
@@ -531,7 +577,7 @@ export class SessionCoordinator {
       ...body
     };
     this.#post(message);
-    // Older tabs ignore the new kind. Current tabs already applied this same sequence.
+    // Older tabs ignore the new kinds. Tracked current tabs already applied this sequence.
     if (message.kind === 'refresh-unconfirmed') this.#post({ ...message, kind: 'terminal' });
   }
   #post(message: SessionMessage): void {
@@ -570,9 +616,30 @@ export class SessionCoordinator {
   #signal(signal: AuthoritySignal): void {
     void this.#authority?.signal(signal);
   }
-  #publish(status: SessionState['status'], deadline?: AuthDeadline): void {
+  #publish(status: SessionState['status'], deadline?: AuthDeadline, keepGrant = false): void {
     this.#state = Object.freeze({ status, ...(deadline ? { refreshDeadline: deadline } : {}) });
+    if (status === 'authenticated')
+      this.#setRealtimeGrant(readRealtimeGrant(this.#tokens.getAccessToken()));
+    else if (
+      status === 'anonymous' ||
+      status === 'terminal' ||
+      status === 'logout' ||
+      (status === 'unknown' && !keepGrant)
+    )
+      this.#setRealtimeGrant(null);
     this.#notify();
+  }
+  #setRealtimeGrant(grant: string | null): void {
+    if (this.#realtimeGrant === grant) return;
+    this.#realtimeGrant = grant;
+    for (const subscription of [...this.#realtimeGrantListeners]) {
+      if (!this.#realtimeGrantListeners.has(subscription)) continue;
+      try {
+        subscription.listener();
+      } catch {
+        // Host observers must not interrupt credential adoption or clearing.
+      }
+    }
   }
   #notify(): void {
     for (const listener of this.#listeners) listener();
@@ -627,6 +694,8 @@ export class SessionCoordinator {
     }
     this.#session.dispose();
     this.#login.dispose();
+    this.#setRealtimeGrant(null);
+    this.#realtimeGrantListeners.clear();
     this.#listeners.clear();
     this.#sessionListeners.clear();
   };

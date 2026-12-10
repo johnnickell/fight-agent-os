@@ -9,7 +9,7 @@ import {
 import { jsonResponse } from '@fixtures/activationFixtures';
 import { deferred } from '@fixtures/apiFixtures';
 import { principal } from '@fixtures/authorityFixtures';
-import { loginSuccess } from '@fixtures/loginFixtures';
+import { loginRejected, loginSuccess } from '@fixtures/loginFixtures';
 import { ApiClient } from '@fixtures/transport';
 import { directoryPage, directoryResponse, directoryUser } from '@fixtures/userDirectoryFixtures';
 import { act, renderHook } from '@testing-library/react';
@@ -464,4 +464,437 @@ describe('account document lifecycle', () => {
     void act(() => document.dispatchEvent(new Event('visibilitychange')));
     expect(foreground).not.toHaveBeenCalled();
   });
+});
+
+describe('public account realtime grant', () => {
+  function access(claims: Record<string, unknown>) {
+    const payload = btoa(JSON.stringify(claims))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
+    return jsonResponse({
+      access_token: `header.${payload}.signature`,
+      issued_at: 1000,
+      expires_at: 1900
+    });
+  }
+
+  function mockGrantRequests() {
+    const login = vi.fn<() => Response | Promise<Response>>(() =>
+      access({ rtt: 'synthetic-first' })
+    );
+    const refresh = vi.fn<() => Response | Promise<Response>>();
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      switch (input) {
+        case '/api/v1/auth/csrf': {
+          const expiry = Math.floor(Date.now() / 1000) + 900;
+          return jsonResponse({ proof: `${expiry}.${'a'.repeat(64)}`, expires_at: expiry });
+        }
+        case '/api/v1/auth/login':
+          return login();
+        case '/api/v1/auth/refresh':
+          return refresh();
+        case '/api/v1/auth/logout':
+          return jsonResponse(null);
+        case '/api/v1/me':
+          return jsonResponse({
+            user_id: principal.userId,
+            email: principal.email,
+            roles: principal.roles,
+            permissions: principal.permissions
+          });
+        default:
+          throw new Error('Unexpected account request');
+      }
+    });
+    return { fetch, login, refresh };
+  }
+
+  function liveSession(requests = mockGrantRequests()) {
+    const { authority, coordinator, transport } = createAccountSession(runtime, () => ({
+      clear: vi.fn(),
+      dispose: vi.fn()
+    }));
+    const { getRealtimeGrant, subscribeRealtimeGrant } = coordinator;
+    const observed: (string | null)[] = [];
+    const unsubscribe = subscribeRealtimeGrant(() => observed.push(getRealtimeGrant()));
+    return {
+      ...requests,
+      coordinator,
+      transport,
+      getRealtimeGrant,
+      observed,
+      unsubscribe,
+      signIn: () => coordinator.submit({ email: principal.email }, false),
+      dispose: () => {
+        coordinator.dispose();
+        authority.dispose();
+      }
+    };
+  }
+
+  it('reads and follows only grant changes through login and refresh without requesting anything itself', async () => {
+    const session = liveSession();
+    try {
+      expect(session.getRealtimeGrant()).toBeNull();
+      expect(session.observed).toEqual([]);
+      expect(session.fetch).not.toHaveBeenCalled();
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      expect(session.getRealtimeGrant()).toBe('synthetic-first');
+
+      session.refresh.mockReturnValueOnce(access({ rtt: 'synthetic-first', other: 'changed' }));
+      expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+      expect(session.observed).toEqual(['synthetic-first']);
+
+      session.refresh.mockReturnValueOnce(access({ rtt: 'synthetic-next' }));
+      expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+      expect(session.getRealtimeGrant()).toBe('synthetic-next');
+
+      session.refresh.mockReturnValueOnce(access({}));
+      expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+      expect(session.getRealtimeGrant()).toBeNull();
+      expect(session.observed).toEqual(['synthetic-first', 'synthetic-next', null]);
+
+      session.unsubscribe();
+      session.refresh.mockReturnValueOnce(access({ rtt: 'synthetic-later' }));
+      expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+      expect(session.getRealtimeGrant()).toBe('synthetic-later');
+      expect(session.observed).toHaveLength(3);
+      expect(session.refresh).toHaveBeenCalledTimes(4);
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it('preserves the grant during a pending or failed recoverable refresh, then clears on terminal rejection', async () => {
+    const session = liveSession();
+    const started = deferred<undefined>();
+    const response = deferred<Response>();
+    try {
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      session.refresh.mockImplementationOnce(() => {
+        started.resolve(undefined);
+        return response.promise;
+      });
+      const pending = session.coordinator.restore();
+      await started.promise;
+      expect(session.getRealtimeGrant()).toBe('synthetic-first');
+      response.resolve(jsonResponse({ status: 'error', message: 'Unavailable' }, 503, false));
+      expect(await pending).toMatchObject({ ok: false });
+      expect(session.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+      expect(session.getRealtimeGrant()).toBe('synthetic-first');
+      expect(session.observed).toEqual(['synthetic-first']);
+
+      session.refresh.mockReturnValueOnce(loginRejected());
+      expect(await session.coordinator.restore()).toEqual(apiFailure('authentication'));
+      expect(session.coordinator.getSnapshot()).toEqual({ status: 'terminal' });
+      expect(session.getRealtimeGrant()).toBeNull();
+      expect(session.observed).toEqual(['synthetic-first', null]);
+    } finally {
+      session.dispose();
+    }
+  });
+
+  function usePeerChannels({
+    omitRequests = false,
+    deferNotice
+  }: {
+    omitRequests?: boolean;
+    deferNotice?: (notice: { sender: string; kind: string }, deliver: () => void) => void;
+  } = {}) {
+    const channels = new Set<TestChannel>();
+    class TestChannel {
+      onmessage: ((event: MessageEvent<unknown>) => void) | null = null;
+
+      constructor() {
+        channels.add(this);
+      }
+
+      postMessage(data: unknown) {
+        const notice = data as { sender: string; kind: string };
+        if (omitRequests && notice.kind === 'request') return;
+        const deliver = () => {
+          for (const peer of channels) {
+            if (peer !== this)
+              queueMicrotask(() => peer.onmessage?.(new MessageEvent('message', { data })));
+          }
+        };
+        if (deferNotice && (notice.kind === 'invalidate' || notice.kind === 'refresh-started'))
+          deferNotice(notice, deliver);
+        else deliver();
+      }
+
+      close() {
+        channels.delete(this);
+      }
+    }
+    vi.stubGlobal('isSecureContext', true);
+    vi.stubGlobal('BroadcastChannel', TestChannel);
+    return TestChannel;
+  }
+
+  const unavailable = () => jsonResponse({ status: 'error', message: 'Unavailable' }, 503, false);
+
+  it.each([0, 64])('keeps the grant after %i prior senders and a peer refresh', async (count) => {
+    // Withhold the initial token challenge so the peer actually sends a refresh notice.
+    usePeerChannels({ omitRequests: true });
+    const requests = mockGrantRequests();
+    const recipient = liveSession(requests);
+    const peer = liveSession(requests);
+    const recipientStarted = deferred<void>();
+    const peerResponse = deferred<Response>();
+    const recipientResponse = deferred<Response>();
+    try {
+      expect(await recipient.signIn()).toMatchObject({ ok: true });
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'authenticated' });
+      for (let index = 0; index < count; index++) {
+        const sibling = liveSession(requests);
+        sibling.coordinator.authorityChanged();
+        sibling.dispose();
+      }
+      requests.refresh.mockReturnValueOnce(peerResponse.promise).mockImplementationOnce(() => {
+        recipientStarted.resolve();
+        return recipientResponse.promise;
+      });
+      const pendingPeer = peer.coordinator.restore();
+      await recipientStarted.promise;
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'restoring' });
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(recipient.observed).toEqual(['synthetic-first']);
+      expect(
+        await recipient.transport.getProtectedJson(
+          '/reports/summary',
+          () => true,
+          new AbortController().signal
+        )
+      ).toEqual(apiFailure('authentication'));
+
+      const pendingRecipient = recipient.coordinator.restore();
+      peerResponse.resolve(unavailable());
+      recipientResponse.resolve(unavailable());
+      expect(await pendingPeer).toMatchObject({ ok: false });
+      expect(await pendingRecipient).toMatchObject({ ok: false });
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(recipient.observed).toEqual(['synthetic-first']);
+
+      requests.refresh.mockReturnValueOnce(access({}));
+      expect(await recipient.coordinator.restore()).toMatchObject({ ok: true });
+      expect(recipient.getRealtimeGrant()).toBeNull();
+      expect(recipient.observed).toEqual(['synthetic-first', null]);
+    } finally {
+      recipient.dispose();
+      peer.dispose();
+      peerResponse.resolve(unavailable());
+      recipientResponse.resolve(unavailable());
+    }
+  });
+
+  it('keeps the grant through interleaved peer refresh notices at replay capacity', async () => {
+    const notices = new Map<string, (() => void)[]>();
+    const PeerChannel = usePeerChannels({
+      omitRequests: true,
+      deferNotice: ({ sender }, deliver) => {
+        const pending = notices.get(sender) ?? [];
+        pending.push(deliver);
+        notices.set(sender, pending);
+      }
+    });
+    const requests = mockGrantRequests();
+    requests.refresh.mockImplementation(unavailable);
+    const recipient = liveSession(requests);
+    const history = new PeerChannel();
+    const peers: ReturnType<typeof liveSession>[] = [];
+    try {
+      expect(await recipient.signIn()).toMatchObject({ ok: true });
+      notices.clear(); // Observe only notices from the refreshes below, not the initial login.
+      for (let index = 0; index < 64; index++) {
+        history.postMessage({
+          version: 1,
+          sender: crypto.randomUUID().replaceAll('-', ''),
+          sequence: 1,
+          kind: 'authority-changed'
+        });
+      }
+      for (let index = 0; index < 65; index++) peers.push(liveSession(requests));
+      await Promise.all(
+        peers.map(async (peer) => {
+          expect(await peer.coordinator.restore()).toMatchObject({ ok: false });
+          peer.dispose();
+        })
+      );
+      expect(notices.size).toBe(65);
+
+      // Deliver each sender's first notice before any follow-up, preserving order within each sender.
+      for (const [first] of notices.values()) first?.();
+      await Promise.resolve();
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(
+        await recipient.transport.getProtectedJson(
+          '/reports/summary',
+          () => true,
+          new AbortController().signal
+        )
+      ).toEqual(apiFailure('authentication'));
+      const pendingRecipient = recipient.coordinator.restore();
+      for (const [, ...remaining] of notices.values()) for (const deliver of remaining) deliver();
+      expect(await pendingRecipient).toMatchObject({ ok: false });
+      expect(recipient.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+      expect(recipient.getRealtimeGrant()).toBe('synthetic-first');
+      expect(recipient.observed).toEqual(['synthetic-first']);
+      expect([...notices.values()].every((pending) => pending.length === 1)).toBe(true);
+    } finally {
+      history.close();
+      recipient.dispose();
+      for (const peer of peers) peer.dispose();
+    }
+  });
+
+  it('clears a retained grant on an ambiguous legacy notice', async () => {
+    const LegacyPeer = usePeerChannels();
+    const session = liveSession();
+    const legacyPeer = new LegacyPeer();
+    try {
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      session.refresh.mockImplementationOnce(unavailable);
+      expect(await session.coordinator.restore()).toMatchObject({ ok: false });
+      expect(session.getRealtimeGrant()).toBe('synthetic-first');
+      const cleared = deferred<void>();
+      session.coordinator.subscribeRealtimeGrant(cleared.resolve);
+      legacyPeer.postMessage({
+        version: 1,
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 2,
+        kind: 'invalidate'
+      });
+      await cleared.promise;
+      expect(session.getRealtimeGrant()).toBeNull();
+      expect(session.observed).toEqual(['synthetic-first', null]);
+      expect(session.refresh).toHaveBeenCalledOnce();
+    } finally {
+      legacyPeer.close();
+      session.dispose();
+    }
+  });
+
+  it.each(['failed', 'pending'] as const)(
+    'retires the previous grant on peer replacement with a %s local refresh',
+    async (status) => {
+      usePeerChannels();
+      const requests = mockGrantRequests();
+      const first = liveSession(requests);
+      const peer = liveSession(requests);
+      const started = deferred<void>();
+      const response = deferred<Response>();
+      const loginStarted = deferred<void>();
+      const loginResponse = deferred<Response>();
+      try {
+        expect(await first.signIn()).toMatchObject({ ok: true });
+        requests.refresh.mockImplementationOnce(() => {
+          started.resolve();
+          return response.promise;
+        });
+        const pending = first.coordinator.restore();
+        await started.promise;
+        if (status === 'failed') {
+          response.resolve(unavailable());
+          expect(await pending).toMatchObject({ ok: false });
+          expect(first.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+
+          requests.refresh.mockImplementationOnce(unavailable);
+          expect(await peer.coordinator.restore()).toMatchObject({ ok: false });
+          expect(first.coordinator.getSnapshot()).toEqual({ status: 'network-degraded' });
+          expect(requests.refresh).toHaveBeenCalledTimes(2);
+        }
+        expect(first.getRealtimeGrant()).toBe('synthetic-first');
+        expect(first.observed).toEqual(['synthetic-first']);
+
+        requests.login.mockImplementationOnce(() => {
+          loginStarted.resolve();
+          return loginResponse.promise;
+        });
+        const replacement = peer.coordinator.submit({ email: 'replacement@example.test' }, false);
+        await loginStarted.promise;
+        expect(first.getRealtimeGrant()).toBeNull();
+        expect(first.observed).toEqual(['synthetic-first', null]);
+
+        if (status === 'pending') {
+          response.resolve(access({ rtt: 'synthetic-late' }));
+          expect(await pending).toMatchObject({ ok: false });
+          expect(first.getRealtimeGrant()).toBeNull();
+          expect(first.observed).toEqual(['synthetic-first', null]);
+        }
+        loginResponse.resolve(access({ rtt: 'synthetic-replacement' }));
+        expect(await replacement).toMatchObject({ ok: true });
+        expect(peer.getRealtimeGrant()).toBe('synthetic-replacement');
+        expect(requests.refresh).toHaveBeenCalledTimes(status === 'failed' ? 2 : 1);
+      } finally {
+        first.dispose();
+        peer.dispose();
+        response.resolve(unavailable());
+        loginResponse.resolve(unavailable());
+      }
+    }
+  );
+
+  it('notifies only eligible subscriptions and honors an unsubscribe during delivery', async () => {
+    const session = liveSession();
+    const late = vi.fn();
+    const removed = vi.fn();
+    const subscribe = session.coordinator.subscribeRealtimeGrant;
+    try {
+      const stopFirst = subscribe(() => {
+        stopFirst();
+        stopRemoved();
+        subscribe(late);
+        subscribe(removed);
+      });
+      const stopRemoved = subscribe(removed);
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      expect(late).not.toHaveBeenCalled();
+      expect(removed).not.toHaveBeenCalled();
+
+      session.refresh.mockReturnValueOnce(access({ rtt: 'synthetic-next' }));
+      expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+      expect(late).toHaveBeenCalledOnce();
+      expect(removed).toHaveBeenCalledOnce();
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it.each(['logout', 'dispose'] as const)(
+    'clears immediately on %s despite a throwing observer',
+    async (end) => {
+      const session = liveSession();
+      try {
+        session.coordinator.subscribeRealtimeGrant(() => {
+          throw new Error('Host observer failed');
+        });
+        expect(await session.signIn()).toMatchObject({ ok: true });
+        const result = session.coordinator[end]();
+        expect(session.getRealtimeGrant()).toBeNull();
+        expect(session.observed).toEqual(['synthetic-first', null]);
+        if (result) expect(await result).toMatchObject({ ok: true });
+      } finally {
+        session.dispose();
+      }
+    }
+  );
+
+  it.each([() => access({ rtt: 42 }), loginSuccess])(
+    'treats unusable optional claim data as absent without rejecting the session',
+    async (unusable) => {
+      const session = liveSession();
+      try {
+        expect(await session.signIn()).toMatchObject({ ok: true });
+        session.refresh.mockReturnValueOnce(unusable());
+        expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+        expect(session.getRealtimeGrant()).toBeNull();
+        expect(session.observed).toEqual(['synthetic-first', null]);
+      } finally {
+        session.dispose();
+      }
+    }
+  );
 });

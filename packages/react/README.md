@@ -2,7 +2,7 @@
 
 Shared controls, branding, and human-account screens for Fight applications. The ES module package uses React and React DOM 19, Bootstrap 5, React-Bootstrap, and strict TypeScript. The host supplies one copy of each React peer. Do not bring in Tailwind or a second styling system.
 
-This guide is for `0.1.1`. Once that exact version is available on the public npm registry, install it with `npm install --save-exact @fight-systems/react-foundation@0.1.1`. Before publication, install the reviewed `.tgz` by passing its path to `npm install --save-exact` instead. Commit the host manifest and lockfile together. Installing the library does not install account endpoints or provision users.
+This guide is for `0.2.0`. Once that exact version is available on the public npm registry, install it with `npm install --save-exact @fight-systems/react-foundation@0.2.0`. Before publication, install the reviewed `.tgz` by passing its path to `npm install --save-exact` instead. Commit the host manifest and lockfile together. Installing the library does not install account endpoints or provision users.
 
 ## Use the public entry points
 
@@ -39,9 +39,34 @@ The hook creates the session after mount and returns `null` before setup and aft
 
 An intent owner can clear a host's pending destination at session retirement. Supply `AccountLinksProvider` to map semantic destinations such as `signIn`, `account`, and `invitation` to trusted same-origin paths and applicable display requirements. A destination can be omitted except where a journey requires it. The host still owns routing, outlet admission, and navigation. The credential readers follow the existing `/activate` and `/reset-password/complete` link and fragment contract.
 
-If you mount `ActivationJourney` or `ActivationPage`, serve a sign-in page reachable without a session. In `0.1.0`, a host could omit the `signIn` mapping and still show the activation form. Before upgrading to `0.1.1`, add a public `signIn` mapping if your resolver omitted it. Use the default resolver only if the host serves `/login` publicly; otherwise map `signIn` to the host's own public path. Missing mappings and protected sign-in pages both leave the activation form unavailable. The journey uses the validated path from submission for unconfirmed-result recovery, even if the resolver later changes or omits it. Keep that path usable without a session for the life of the mounted journey, including while the request is pending and while the recovery link is displayed.
+If you mount `ActivationJourney` or `ActivationPage`, serve a sign-in page reachable without a session. In `0.1.0`, a host could omit the `signIn` mapping and still show the activation form. Before upgrading to `0.2.0`, add a public `signIn` mapping if your resolver omitted it. Use the default resolver only if the host serves `/login` publicly; otherwise map `signIn` to the host's own public path. Missing mappings and protected sign-in pages both leave the activation form unavailable. The journey uses the validated path from submission for unconfirmed-result recovery, even if the resolver later changes or omits it. Keep that path usable without a session for the life of the mounted journey, including while the request is pending and while the recovery link is displayed.
 
 The server still authorizes requests and supplies the current principal. The library expects the Fight browser HTTP v1 transport at same-origin `/api/v1`, including public validation schemas, CSRF proofs, cookie-backed continuity and protected JSON. It neither installs endpoints nor grants any role or permission. The session factory uses the qualified browser transport, not a consumer-provided URL, headers, or fetch override. It owns memory-only credentials, a single authority cache, and terminal retirement. Do not persist credentials or the principal projection.
+
+### Follow the optional realtime grant
+
+Use `session.coordinator.getRealtimeGrant()` to read the current grant (`string | null`). Use
+`subscribeRealtimeGrant(listener)` to be notified when that value changes, and call the returned function to
+unsubscribe. The listener takes no arguments and does not run at subscription time; read the initial value
+separately. In React, pass these two methods to `useSyncExternalStore` with `() => null` as the server snapshot.
+
+```ts
+const { getRealtimeGrant, subscribeRealtimeGrant } = session.coordinator;
+const update = () => setLocalRealtimeCredential(getRealtimeGrant()); // Host-owned, memory only
+const unsubscribe = subscribeRealtimeGrant(update);
+update();
+// Call unsubscribe when the host stops observing.
+```
+
+`null` means the current session has no usable `rtt` field. Login and successful refresh replace the grant,
+including removing it if the new token has no grant. Sign-out and terminal clearing remove it immediately.
+A pending or recoverably failed refresh retains the previous grant, including when another tab using
+this version starts the refresh. This does not extend the grant's validity or keep the access token usable.
+An explicit login attempt removes the previous grant, including in same-origin tabs that receive the login
+notice, even during or after a failed refresh. An older notice that cannot distinguish a refresh from
+account replacement also clears the grant. Reading or observing the grant makes no request and starts no
+extra refresh loop. Treat it as an opaque credential for the realtime consumer only, not as proof of API
+permission. Do not persist or log it. The API never returns the outer access JWT.
 
 ## Backend and local setup
 

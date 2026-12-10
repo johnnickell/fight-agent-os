@@ -1,6 +1,6 @@
 {
   "name": "@fight-systems/react-foundation",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Shared React and Bootstrap controls, branding, and human-account screens for Fight applications",
   "type": "module",
   "license": "MIT",
