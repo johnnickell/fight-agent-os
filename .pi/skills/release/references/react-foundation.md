@@ -44,7 +44,7 @@ A workspace link or the pack check's extracted sample consumer is not the Agent 
 consumer inputs and install evidence separate from release source, restore the ordinary checkout/install and
 record the host checkout, runtime, artifact and actual results.
 
-For 0.1.1, [TASK-00688](../../../../planning/tasks/00688-TASK.md) supplies the activation contract. Use the
+For the 0.2.0 exercise, [TASK-00688](../../../../planning/tasks/00688-TASK.md) supplies the activation contract. Use the
 installed artifact in Agent OS with synthetic inputs. Intercept the sent request so no activation credential
 reaches PHP. Lose the response, verify the uncertainty and sign-in path, that the invitation/password form
 is cleared and retired, and that Enter does not cause another POST. Also check confirmed success, correctable
@@ -54,9 +54,11 @@ interception. Record limitations and never capture secrets. The reports must ass
 ## Stop at the upload decision or verify authorized publication
 
 After both current independent reports accept the retained bytes, report **ready for upload**, including
-package, version, public registry, archive path, SHA-256 and evidence paths. This is the 0.1.1 exercise stop:
-in a fresh native release session use `status`, then `resume`; both identify the same archive and acceptance.
-Record the actual session and observations, not an instruction walkthrough. Neither command authorizes upload.
+package, version, public registry, archive path, SHA-256 and evidence paths. For the 0.2.0 exercise, in a fresh
+native session run `/skill:release react-foundation 0.2.0 status` and then
+`/skill:release react-foundation 0.2.0 resume` before upload. Both must identify the same archive and acceptance
+at this stop. Record the actual session and observations, not an instruction walkthrough. Neither command
+authorizes upload.
 
 For separate publication, require explicit upload approval for the exact package, version, registry and
 SHA-256. Recheck bytes, approval, publisher identity and live version state before the authorized publisher
