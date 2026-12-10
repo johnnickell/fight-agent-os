@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Workspace\Project\CommandHandler;
+namespace App\Application\Workspace\CommandHandler\Project;
 
 use App\Application\Workspace\Project\ProjectRegistrationAudit;
 use App\Domain\Workspace\Project\Command\RegisterProject;

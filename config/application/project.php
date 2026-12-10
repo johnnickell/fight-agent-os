@@ -13,7 +13,7 @@ use App\Adapter\Http\Responder\Api\V1\Projects\PreviewProjectConflictsResponder;
 use App\Adapter\Http\Responder\Api\V1\Projects\RegisterProjectResponder;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRegistrationAudit;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
-use App\Application\Workspace\Project\CommandHandler\RegisterProjectHandler;
+use App\Application\Workspace\CommandHandler\Project\RegisterProjectHandler;
 use App\Application\Workspace\Project\ProjectRegistrationAudit;
 use App\Application\Workspace\Project\QueryHandler\GetProjectByIdHandler;
 use App\Application\Workspace\Project\QueryHandler\ListProjectsHandler;

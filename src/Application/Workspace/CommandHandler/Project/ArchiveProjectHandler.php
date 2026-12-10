@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Workspace\Project\CommandHandler;
+namespace App\Application\Workspace\CommandHandler\Project;
 
+use App\Application\Workspace\Project\ProjectArchiveReferences;
 use App\Application\Workspace\Project\ProjectChangeAudit;
-use App\Domain\Workspace\Project\Command\ChangeProjectSource;
-use App\Domain\Workspace\Project\Event\ProjectSourceChanged;
+use App\Domain\Workspace\Project\Command\ArchiveProject;
+use App\Domain\Workspace\Project\Event\ProjectArchived;
 use App\Domain\Workspace\Project\ProjectRepository;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -17,14 +18,14 @@ use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use InvalidArgumentException;
 
 /**
- * Class ChangeProjectSourceHandler
+ * Class ArchiveProjectHandler
  *
- * Change Project source evidence and commits its required audit before announcing success
+ * Archive a Project and commits its required audit before announcing success
  */
-final readonly class ChangeProjectSourceHandler implements CommandHandler
+final readonly class ArchiveProjectHandler implements CommandHandler
 {
     /**
-     * Constructs ChangeProjectSourceHandler
+     * Constructs ArchiveProjectHandler
      *
      * Receives the shared transaction, audit and aggregate capabilities
      */
@@ -33,7 +34,8 @@ final readonly class ChangeProjectSourceHandler implements CommandHandler
         private ProjectChangeAudit $projectChangeAudit,
         private TransactionalUnitOfWork $transactionalUnitOfWork,
         private Clock $clock,
-        private EventDispatcher $eventDispatcher
+        private EventDispatcher $eventDispatcher,
+        private ProjectArchiveReferences $projectArchiveReferences
     ) {
     }
 
@@ -42,7 +44,7 @@ final readonly class ChangeProjectSourceHandler implements CommandHandler
      */
     public static function commandRegistration(): string
     {
-        return ChangeProjectSource::class;
+        return ArchiveProject::class;
     }
 
     /**
@@ -51,7 +53,7 @@ final readonly class ChangeProjectSourceHandler implements CommandHandler
     public function handle(CommandMessage $commandMessage): void
     {
         $command = $commandMessage->payload();
-        if (!$command instanceof ChangeProjectSource) {
+        if (!$command instanceof ArchiveProject) {
             throw new InvalidArgumentException('Unexpected Project command.');
         }
         $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
@@ -59,16 +61,15 @@ final readonly class ChangeProjectSourceHandler implements CommandHandler
             if ($before === null) {
                 throw new ResourceNotFound();
             }
-            $after = $before->changeSource(
-                $command->sources,
+            $after = $before->archive(
                 $command->expectedRevision,
-                $command->expectedLifecycleRevision,
+                $this->projectArchiveReferences->hasOpen($before->id),
                 $command->actorId,
                 $this->clock->now()
             );
             $this->projectRepository->saveTransition($before, $after);
-            $this->projectChangeAudit->record($before, $after, $command->reason);
+            $this->projectChangeAudit->record($before, $after);
         });
-        $this->eventDispatcher->trigger(new ProjectSourceChanged($command->workspaceId, $command->projectId));
+        $this->eventDispatcher->trigger(new ProjectArchived($command->workspaceId, $command->projectId));
     }
 }

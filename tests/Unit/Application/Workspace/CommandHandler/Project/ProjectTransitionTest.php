@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Workspace;
+namespace Tests\Unit\Application\Workspace\CommandHandler\Project;
 
-use App\Application\Workspace\Project\CommandHandler\ArchiveProjectHandler;
-use App\Application\Workspace\Project\CommandHandler\ChangeProjectSourceHandler;
-use App\Application\Workspace\Project\CommandHandler\RestoreProjectHandler;
+use App\Application\Workspace\CommandHandler\Project\ArchiveProjectHandler;
+use App\Application\Workspace\CommandHandler\Project\ChangeProjectSourceHandler;
+use App\Application\Workspace\CommandHandler\Project\RestoreProjectHandler;
 use App\Application\Workspace\Project\ProjectArchiveReferences;
 use App\Application\Workspace\Project\ProjectChangeAudit;
 use App\Application\Workspace\Project\ProjectReferenceOwner;
