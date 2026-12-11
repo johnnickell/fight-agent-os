@@ -101,18 +101,20 @@ Load this version of the Fight package, then choose the pair that matches your H
 | Gruvbox Dark | `fight-gruvbox-dark` | [`agnoster/fight-gruvbox-dark.zsh`](agnoster/fight-gruvbox-dark.zsh) |
 | Gruvbox Light | `fight-gruvbox-light` | [`agnoster/fight-gruvbox-light.zsh`](agnoster/fight-gruvbox-light.zsh) |
 
-**Pi.** Choose which settings file to edit:
+**Pi.** When starting a new Pi session, run one of these commands:
 
-- If your trusted project's `.pi/settings.json` sets `theme`, edit that file and leave your user
-  settings alone. If you cannot edit the project settings, leave the override in place. Don't use
-  the picker to change it: the project value takes precedence, but the picker saves to user settings.
-- Otherwise, edit your Pi user `settings.json` (normally `~/.pi/agent/settings.json`).
+```sh
+pi --use-theme fight-gruvbox-dark
+pi --use-theme fight-gruvbox-light
+```
 
-Note the exact `theme` value, or note that the key is missing. Change only `theme` to the name from
-the table and run `/reload`. If Pi can't find the theme, check that the package's themes aren't
-filtered out. To restore, put back the exact saved value in the same file (include both names,
-such as `light/dark`, for Automatic), or remove the `theme` key if it was missing. Run `/reload`
-again; no restart is needed.
+`--use-theme` takes precedence over saved user and trusted project theme preferences for that
+launch only. It does not save a preference or change any running session. To use your normal look
+again, start a separate session with `pi` and omit the flag. Pi then uses its normal settings,
+including Automatic if configured. No reload or restart of an existing session is needed.
+
+These commands require a Pi installation that lists `--use-theme` in `pi --help`. If Pi cannot find
+the theme, check that the Fight package is loaded and its themes are not filtered out.
 
 If the pane inherits its background from your terminal, use a matching dark or light terminal
 background too. Neither Pi nor agnoster reads or changes the Herdr selection.

@@ -15,16 +15,16 @@ agnoster prompt without waiting for automatic theme tracking.
 ## Solution and boundaries
 
 Ship hand-tuned Gruvbox Dark and Gruvbox Light themes for Pi and matching agnoster prompt colors.
-Document manual selection and how to restore previous settings. Do not change personal dotfiles,
-restart sessions automatically, or require Herdr for ordinary Pi use. Other palettes and automatic
-tracking are separate requirements.
+Document how to choose a palette when starting a new Pi session and how to select and restore colors
+in the running agnoster shell. Leave saved Pi preferences and existing sessions alone. Ordinary Pi
+does not require Herdr. Other palettes and automatic tracking are separate requirements.
 
 ## Use cases
 
 | Use case | Commands | Queries | Events | Expected side effects |
 |---|---|---|---|---|
-| Select a Gruvbox pair | Use native Pi theme selection and the documented agnoster palette selection | No Herdr lookup needed | No automatic tracking | Only the explicitly selected colors change |
-| Restore a previous look | Follow the documented steps to restore the prior selections | None | None | The previous Pi and prompt settings take effect |
+| Select a Gruvbox pair | Start a new Pi session with a native theme override and source the matching agnoster palette | No Herdr lookup needed | No automatic tracking | The override applies only to the new Pi session; the shell changes only prompt colors |
+| Return to the previous look | Start a separate Pi session without the override and restore the saved agnoster colors in the shell | None | None | Pi uses its normal settings; the shell returns to its prior prompt colors |
 
 ## Validation and permissions
 
