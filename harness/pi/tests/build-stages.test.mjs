@@ -194,11 +194,13 @@ test('only a native allowance for the last settled Build attempt extends the sha
   assert.throws(() => repairAllowance(f.ctx, f.request.task, 10), /limit/);
   const approval = repairAllowance(f.ctx, f.request.task, 15);
   f.entries.push({ type: 'custom', customType: 'fight-build-repair-allowance-v1', data: approval });
+  const qa = { repair: false, role: 'qa', repairsUsed: 10 };
   for (const patch of [{ repairLimit: 16 }, { repairsUsed: 1 }, { workflow: 'sync' }, { head: 'other' },
-    { context: '/other' }, { repair: false, role: 'qa', repairsUsed: 10 }]) {
+    { context: '/other' }, { ...qa, repairLimit: 10 }, { ...qa, head: 'other' }]) {
     assert.throws(() => validate(patch), /accounting-changed/);
   }
   assert.throws(() => stageHistory(f.entries, request, 'another-host-session'), /accounting-changed/);
+  validate(qa);
   validate();
   const later = { ...entry, id: 'eleventh', data: request };
   f.entries.push(later);

@@ -48,8 +48,9 @@ export function stageHistory(entries, request, parentSession) {
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
-  if (previous && (previous.repairLimit !== request.repairLimit || (request.repair && approval))) {
-    if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || !request.repair || previous.workflow !== 'build' ||
+  // The next stage carries the approved total even when it does not spend a repair.
+  if (previous && (previous.repairLimit !== request.repairLimit || approval)) {
+    if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
         previous.head !== request.head || previous.context !== request.context || approval.limit !== request.repairLimit ||
         approval.previousLimit !== previous.repairLimit || approval.repairsUsed !== previous.repairsUsed ||
         request.repairLimit <= previous.repairLimit) throw new Error('stage-repair-accounting-changed');

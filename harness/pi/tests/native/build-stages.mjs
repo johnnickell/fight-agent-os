@@ -263,11 +263,16 @@ const repairs = async () => {
     ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
     assert.equal(owner.sessionId, parent);
     assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), saved);
+    const qa10 = await dispatch(owner, 'qa-10', 'qa', 10, 15);
+    assert.equal(qa10.repairLimit - qa10.repairsUsed, 5);
+    assert.equal((await command(owner, 'TASK-00561 12')).level, 'warning');
+    assert.deepEqual(approvals(owner), saved.filter(entry => entry.customType === allowance));
     const repair11 = await dispatch(owner, 'repair-11', 'engineer', 11, 15, true);
     assert.equal(repair11.repairLimit - repair11.repairsUsed, 4);
     const newAttempts = entries(owner).filter(entry => entry.customType === attempt).slice(before.filter(entry => entry.customType === attempt).length);
-    assert.deepEqual(newAttempts.map(entry => [entry.data.attempt, entry.data.repairsUsed, entry.data.executionSettled]),
-      [[repair11.attempt, 11, false], [repair11.attempt, 11, true]]);
+    assert.deepEqual(newAttempts.map(entry => [entry.data.attempt, entry.data.repairsUsed, entry.data.repairLimit, entry.data.executionSettled]),
+      [[qa10.attempt, 10, 15, false], [qa10.attempt, 10, 15, true],
+        [repair11.attempt, 11, 15, false], [repair11.attempt, 11, 15, true]]);
     const review11 = await dispatch(owner, 'review-11', 'reviewer', 11, 15);
     for (const total of [31, 32]) {
       const increased = await command(owner, `TASK-00561 ${total}`);
