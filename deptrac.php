@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Deptrac\Deptrac\Contract\Config\Collector\BoolConfig;
 use Deptrac\Deptrac\Contract\Config\Collector\ClassLikeConfig;
 use Deptrac\Deptrac\Contract\Config\Collector\DirectoryConfig;
 use Deptrac\Deptrac\Contract\Config\Collector\PhpInteralConfig;
@@ -16,6 +17,19 @@ return static function (DeptracConfig $config): void {
         static fn (string $path): string => str_starts_with($path, '/') ? $path : __DIR__.'/'.$path,
         explode(PATH_SEPARATOR, $configuredPaths)
     );
+
+    // Vendor is not scanned as source. Use Composer's optimized class map to identify actual PSR interfaces.
+    $classMap = require __DIR__.'/vendor/composer/autoload_classmap.php';
+    $psrInterfaces = [];
+    foreach (array_keys($classMap) as $class) {
+        if (is_string($class) && str_starts_with($class, 'Psr\\') && interface_exists($class)) {
+            $psrInterfaces[] = $class;
+        }
+    }
+    if ($psrInterfaces === []) {
+        throw new RuntimeException('PSR interfaces are missing from the optimized Composer class map.');
+    }
+    $psrInterface = ClassLikeConfig::create('^(?:'.implode('|', $psrInterfaces).')$');
 
     $config
         ->paths(...$paths)
@@ -38,19 +52,16 @@ return static function (DeptracConfig $config): void {
             $accessControlApplication = Layer::withName('Access Control Application')->collectors(
                 ClassLikeConfig::create('^Fight\\AccessControl\\Application\\')
             ),
-            $commonDomain = Layer::withName('Fight Common Domain')->collectors(
-                ClassLikeConfig::create('^Fight\\Common\\Domain\\')
+            $accessControlAdapter = Layer::withName('Access Control Adapter')->collectors(
+                ClassLikeConfig::create('^Fight\\AccessControl\\Adapter\\')
             ),
-            $commonApplication = Layer::withName('Fight Common Application')->collectors(
-                ClassLikeConfig::create('^Fight\\Common\\Application\\')
-            ),
-            $commonAdapter = Layer::withName('Fight Common Adapter')->collectors(
-                ClassLikeConfig::create('^Fight\\Common\\Adapter\\')
-            ),
+            $common = Layer::withName('Fight Common')->collectors(ClassLikeConfig::create('^Fight\\Common\\')),
+            $psr = Layer::withName('PSR interfaces')->collectors($psrInterface),
             $infrastructure = Layer::withName('Infrastructure')->collectors(
                 ClassLikeConfig::create(
-                    '^(?:cebe|Doctrine|GuzzleHttp|JsonSchema|Lcobucci|League|Monolog|OpenApi|Psr|Slim|Symfony|Twig)\\'
-                )
+                    '^(?:cebe|Doctrine|GuzzleHttp|JsonSchema|Lcobucci|League|Monolog|OpenApi|Slim|Symfony|Twig)\\'
+                ),
+                BoolConfig::create([ClassLikeConfig::create('^Psr\\')], [$psrInterface])
             ),
             $phpInternals = Layer::withName('PHP internals')->collectors(
                 PhpInteralConfig::create('.*')
@@ -60,7 +71,7 @@ return static function (DeptracConfig $config): void {
             Ruleset::forLayer($domain)->accesses(
                 $domain,
                 $accessControlDomain,
-                $commonDomain,
+                $common,
                 $phpInternals
             ),
             Ruleset::forLayer($application)->accesses(
@@ -68,8 +79,8 @@ return static function (DeptracConfig $config): void {
                 $domain,
                 $accessControlDomain,
                 $accessControlApplication,
-                $commonDomain,
-                $commonApplication,
+                $common,
+                $psr,
                 $phpInternals
             ),
             Ruleset::forLayer($adapter)->accesses(
@@ -78,9 +89,9 @@ return static function (DeptracConfig $config): void {
                 $domain,
                 $accessControlDomain,
                 $accessControlApplication,
-                $commonDomain,
-                $commonApplication,
-                $commonAdapter,
+                $accessControlAdapter,
+                $common,
+                $psr,
                 $infrastructure,
                 $phpInternals
             ),
@@ -90,17 +101,17 @@ return static function (DeptracConfig $config): void {
                 $adapter,
                 $accessControlDomain,
                 $accessControlApplication,
-                $commonDomain,
-                $commonApplication,
-                $commonAdapter,
+                $accessControlAdapter,
+                $common,
+                $psr,
                 $infrastructure,
                 $phpInternals
             ),
             Ruleset::forLayer($accessControlDomain),
             Ruleset::forLayer($accessControlApplication),
-            Ruleset::forLayer($commonDomain),
-            Ruleset::forLayer($commonApplication),
-            Ruleset::forLayer($commonAdapter),
+            Ruleset::forLayer($accessControlAdapter),
+            Ruleset::forLayer($common),
+            Ruleset::forLayer($psr),
             Ruleset::forLayer($infrastructure),
             Ruleset::forLayer($phpInternals)
         )

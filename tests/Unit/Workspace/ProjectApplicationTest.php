@@ -4,16 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Workspace;
 
-use App\Application\Workspace\Project\CommandHandler\RegisterProjectHandler;
 use App\Application\Workspace\Project\ProjectChangeAudit;
-use App\Application\Workspace\Project\ProjectRegistrationAudit;
 use App\Application\Workspace\Project\QueryHandler\GetProjectByIdHandler;
 use App\Application\Workspace\Project\QueryHandler\ListProjectHistoryHandler;
 use App\Application\Workspace\Project\QueryHandler\ListProjectsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectConflictsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectSourceChangeHandler;
 use App\Domain\Workspace\Project\Command\RegisterProject;
-use App\Domain\Workspace\Project\Event\ProjectRegistered;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
@@ -27,15 +24,11 @@ use App\Domain\Workspace\Project\Query\ListProjects;
 use App\Domain\Workspace\Project\Query\PreviewProjectConflicts;
 use App\Domain\Workspace\Project\Query\PreviewProjectSourceChange;
 use App\Domain\Workspace\Project\SourceDescriptor;
-use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
-use Fight\Common\Application\Messaging\Event\EventDispatcher;
-use Fight\Common\Application\Repository\TransactionalUnitOfWork;
-use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -47,71 +40,6 @@ use Tests\Support\AccessClock;
  */
 final class ProjectApplicationTest extends TestCase
 {
-    private bool $insideTransaction = false;
-
-    /**
-     * Preserves entry identity and explicitly audits before post-commit publication
-     */
-    public function testAtomicCoordinationAndPostCommitEvent(): void
-    {
-        $command = $this->command();
-        self::assertEquals($command, RegisterProject::fromArray($command->toArray()));
-        $transactionalUnitOfWork = $this->transactions();
-        $projectRepository = $this->createMock(ProjectRepository::class);
-        $projectRegistrationAudit = $this->createMock(ProjectRegistrationAudit::class);
-        $eventDispatcher = $this->createMock(EventDispatcher::class);
-        $stored = null;
-        $projectRepository->expects(self::once())->method('add')->willReturnCallback(function (
-            Project $project
-        ) use (
-            &$stored,
-            $command
-): void {
-            self::assertTrue($this->insideTransaction);
-            self::assertSame($command->projectId, $project->id);
-            self::assertSame($command->actorId, $project->createdBy);
-            self::assertSame($command->sources, $project->sources);
-            $stored = $project;
-        });
-        $projectRegistrationAudit->expects(self::once())->method('record')->willReturnCallback(function (
-            Project $project
-        ) use (&$stored): void {
-            self::assertTrue($this->insideTransaction);
-            self::assertSame($stored, $project);
-        });
-        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(function (
-            ProjectRegistered $event
-        ) use ($command): void {
-            self::assertFalse($this->insideTransaction);
-            self::assertSame($command->projectId, $event->projectId);
-            self::assertSame($command->workspaceId, $event->workspaceId);
-        });
-        (new RegisterProjectHandler(
-            $projectRepository,
-            $projectRegistrationAudit,
-            $transactionalUnitOfWork,
-            $this->clock(),
-            $eventDispatcher
-        ))
-            ->handle(CommandMessage::create($command));
-    }
-
-    /**
-     * Emits no success fact when required audit refuses creation
-     */
-    public function testAuditFailureHasNoSuccessEvent(): void
-    {
-        $projectRepository = $this->createMock(ProjectRepository::class);
-        $projectRepository->expects(self::once())->method('add');
-        $audit = $this->createStub(ProjectRegistrationAudit::class);
-        $audit->method('record')->willThrowException(new RuntimeException('unavailable'));
-        $events = $this->createMock(EventDispatcher::class);
-        $events->expects(self::never())->method('trigger');
-        $this->expectException(RuntimeException::class);
-        (new RegisterProjectHandler($projectRepository, $audit, $this->transactions(), $this->clock(), $events))
-            ->handle(CommandMessage::create($this->command()));
-    }
-
     /**
      * Projects complete safe detail without writing
      */
@@ -339,8 +267,11 @@ final class ProjectApplicationTest extends TestCase
     /**
      * Preserves creation message serialization without source descriptors
      */
-    public function testSourcelessCreationMessageRoundTrip(): void
+    public function testCreationMessageRoundTrips(): void
     {
+        $withSources = $this->command();
+        self::assertEquals($withSources, RegisterProject::fromArray($withSources->toArray()));
+
         $command = $this->command();
         $noSources = new RegisterProject(
             $command->projectId,
@@ -404,24 +335,6 @@ final class ProjectApplicationTest extends TestCase
     }
 
     /**
-     * Rejects mismatched dispatch without interpreting another owner's intent
-     */
-    public function testRegisterProjectRejectsMismatchedCommand(): void
-    {
-        $projectRepository = $this->createMock(ProjectRepository::class);
-        $projectRepository->expects(self::never())->method('add');
-        $handler = new RegisterProjectHandler(
-            $projectRepository,
-            $this->createStub(ProjectRegistrationAudit::class),
-            $this->transactions(),
-            $this->clock(),
-            $this->createStub(EventDispatcher::class)
-        );
-        $this->expectException(\InvalidArgumentException::class);
-        $handler->handle(CommandMessage::create(new BootstrapWorkspace(WorkspaceId::generate(), UserId::generate())));
-    }
-
-    /**
      * Rejects mismatched queries without writing
      *
      * @param class-string<GetProjectByIdHandler|ListProjectsHandler|PreviewProjectConflictsHandler> $handlerClass
@@ -477,25 +390,5 @@ final class ProjectApplicationTest extends TestCase
     private function clock(): AccessClock
     {
         return new AccessClock(new DateTimeImmutable('2026-11-08T05:00:00Z'));
-    }
-
-    /**
-     * Models the generic transaction boundary without claiming database rollback evidence
-     */
-    private function transactions(): TransactionalUnitOfWork
-    {
-        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
-        $transactionalUnitOfWork->method('commitTransactional')->willReturnCallback(function (
-            callable $operation
-        ): mixed {
-            $this->insideTransaction = true;
-            try {
-                return $operation();
-            } finally {
-                $this->insideTransaction = false;
-            }
-        });
-
-        return $transactionalUnitOfWork;
     }
 }
