@@ -769,5 +769,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | done | — | [PR #433](https://github.com/johnnickell/fight-agent-os/pull/433) |
 | — | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | — (standalone chore) | done | — | [PR #435](https://github.com/johnnickell/fight-agent-os/pull/435) |
 | — | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #434](https://github.com/johnnickell/fight-agent-os/pull/434) |
-| — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | — |
+| — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #442](https://github.com/johnnickell/fight-agent-os/pull/442) |
 <!-- /planning:board -->
