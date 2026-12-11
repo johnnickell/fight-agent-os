@@ -53,7 +53,7 @@ Pi checks when `contextTokens > contextWindow - reserveTokens`, not at equality.
 | Model context window | Pi's automatic threshold check | Fight's default timing |
 |---|---|---|
 | 500,000 | Above 240,000 | Notice at 180,000 and recommendation at 210,000 on a qualified, aligned profile |
-| 400,000 | Above 140,000 | Mismatch holds the Fight tiers; Pi still checks |
+| 400,000 | Above 140,000 | With a 64,000-token output limit, Fight holds its tiers: its 192,000 request target does not match Pi's 140,000 boundary |
 | 260,000 or less | Can check as soon as usage is positive | Insufficient headroom holds the Fight tiers |
 
 **Check your model's window before using a user-wide reserve.** A reserve at least as large as the window
