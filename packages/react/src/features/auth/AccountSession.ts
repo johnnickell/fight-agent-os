@@ -22,10 +22,13 @@ import { SessionService } from './SessionService.js';
 
 import type { ApiConfiguration } from '../../ApiConfiguration.js';
 
+export type AccountSessionOptions = Readonly<{ realtimeRenewalLeadMs?: number }>;
+
 /** Constructs the sole volatile credential/principal graph for the mounted application context */
 export function createAccountSession<T extends { clear(): void; dispose(): void }>(
   runtime: ApiConfiguration,
-  createIntent: (cache: AuthorityCache) => T
+  createIntent: (cache: AuthorityCache) => T,
+  options: AccountSessionOptions = {}
 ) {
   const tokens = new MemoryAccessToken();
   const api = new ApiClient(runtime, { accessTokens: tokens });
@@ -46,6 +49,7 @@ export function createAccountSession<T extends { clear(): void; dispose(): void 
     authority,
     clearIntent: () => intent.clear(),
     coldAnonymous: true,
+    ...options,
     session: new SessionService(api, csrf, tokens),
     login: new LoginService(api, csrf, tokens),
     ...browserSessionPlatform()
