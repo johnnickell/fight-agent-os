@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '../components/Button.js';
 import { ContentState } from '../components/ContentState.js';
@@ -17,7 +17,7 @@ function failureMessage(failure: ApiFailure): string {
     return 'Password change was not accepted. Check your current password and try again.';
   if (failure.error.kind === 'rate-limited')
     return 'Too many attempts. Wait 15 minutes before trying again.';
-  return 'Password change is not confirmed. A system or network failure may still have completed it. Try signing in before submitting again.';
+  return 'The password change request could not be completed. Check your session before trying again.';
 }
 
 export default function PasswordChangePage({
@@ -31,10 +31,14 @@ export default function PasswordChangePage({
   const [state, setState] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [attempt, setAttempt] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
+  const unconfirmed = useSyncExternalStore(service.subscribe, service.unconfirmed);
+  const feedback = unconfirmed
+    ? 'Your password may have changed. Sign out using the account menu, then sign in again before changing it.'
+    : failure;
   const failureRegion = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (failure) failureRegion.current?.focus();
-  }, [failure]);
+    if (feedback) failureRegion.current?.focus();
+  }, [feedback]);
   const [formGeneration, setFormGeneration] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -55,14 +59,14 @@ export default function PasswordChangePage({
         this one.
       </p>
       <div className="activation-panel">
-        {failure && (
+        {feedback && (
           <div ref={failureRegion} tabIndex={-1} role="region" aria-label="Password change result">
             <Notice tone="danger" title="Password change not confirmed" announce="assertive">
-              {failure} Password fields have been cleared.
+              {feedback} Password fields have been cleared.
             </Notice>
           </div>
         )}
-        {state === 'loading' ? (
+        {unconfirmed ? null : state === 'loading' ? (
           <ContentState
             kind="loading"
             title="Preparing secure change"
@@ -118,7 +122,8 @@ function PasswordChangeForm({
       /* The service terminal barrier removes the entire protected form. */
     },
     failureMessage: (failure) => {
-      if (failure.error.kind !== 'validation') onFailure(failure);
+      if (failure.error.kind !== 'validation' && failure.error.kind !== 'uncertain')
+        onFailure(failure);
       return failureMessage(failure);
     }
   });

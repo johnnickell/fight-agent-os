@@ -19,6 +19,13 @@ describe('authenticated password-change service', () => {
     expect((await d.service.submit(values)).ok).toBe(false);
     expect(post).not.toHaveBeenCalled();
     await d.authority.load();
+    d.tokens.clear();
+    expect((await d.service.submit(values)).ok).toBe(false);
+    expect(post).not.toHaveBeenCalled();
+    expect(d.service.unconfirmed()).toBe(false);
+    // Rebuild ordinary authority after the existing authentication-failure handling.
+    d.tokens.accept('synthetic.access.signature', performance.now());
+    await d.authority.beginAuthentication().acceptCredentials();
     expect((await d.service.submit(values)).ok).toBe(true);
     expect(post).toHaveBeenCalledOnce();
     const [url, init] = post.mock.calls[0] ?? [];
@@ -176,15 +183,21 @@ describe('authenticated password-change service', () => {
       d.authority.dispose();
     }
   );
-  it('does not accept token-shaped or extra response authority', async () => {
-    const d = passwordChangeDependencies(() =>
+  it('retires a token-shaped response without accepting its authority or announcing success', async () => {
+    const post = vi.fn(() =>
       Promise.resolve(jsonResponse({ changed: true, access_token: 'synthetic' }))
     );
+    const terminal = vi.fn();
+    const d = passwordChangeDependencies(post, undefined, terminal);
     await d.authority.load();
     expect(await d.service.submit(values)).toMatchObject({
       ok: false,
-      error: { kind: 'protocol' }
+      error: { kind: 'uncertain' }
     });
+    d.service.clearCompletion();
+    expect((await d.service.submit(values)).ok).toBe(false);
+    expect(post).toHaveBeenCalledOnce();
+    expect(terminal).not.toHaveBeenCalled();
     expect(d.service.completed()).toBe(false);
     d.authority.dispose();
   });
