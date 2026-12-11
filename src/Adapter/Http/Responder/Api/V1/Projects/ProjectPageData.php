@@ -55,11 +55,11 @@ final readonly class ProjectPageData implements Arrayable
         return [
             'items'    => array_map(
                 static fn(ProjectView $view): array => (new ProjectData($view))->toArray(),
-                $this->projectPage->items
+                $this->projectPage->getItems()
             ),
-            'has_more' => $this->projectPage->hasMore,
-            'offset'   => $this->projectPage->offset,
-            'limit'    => $this->projectPage->limit
+            'has_more' => $this->projectPage->hasMore(),
+            'offset'   => $this->projectPage->getOffset(),
+            'limit'    => $this->projectPage->getLimit()
         ];
     }
 }

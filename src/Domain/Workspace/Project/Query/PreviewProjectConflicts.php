@@ -21,9 +21,9 @@ final readonly class PreviewProjectConflicts implements Query
      * Constructs PreviewProjectConflicts
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectMetadata $metadata,
-        public ProjectSources $sources
+        private WorkspaceId $workspaceId,
+        private ProjectMetadata $metadata,
+        private ProjectSources $sources
     ) {
     }
 
@@ -49,13 +49,37 @@ final readonly class PreviewProjectConflicts implements Query
     {
         return [
             'workspace_id'       => $this->workspaceId->toString(),
-            'display_name'       => $this->metadata->displayName,
-            'slug'               => $this->metadata->slug,
-            'primary_source'     => $this->sources->primary?->toArray(),
+            'display_name'       => $this->metadata->getDisplayName(),
+            'slug'               => $this->metadata->getSlug(),
+            'primary_source'     => $this->sources->getPrimary()?->toArray(),
             'equivalent_sources' => array_map(
                 static fn(SourceDescriptor $source): array => $source->toArray(),
-                $this->sources->equivalent
+                $this->sources->getEquivalent()
             )
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the metadata
+     */
+    public function getMetadata(): ProjectMetadata
+    {
+        return $this->metadata;
+    }
+
+    /**
+     * Returns the sources
+     */
+    public function getSources(): ProjectSources
+    {
+        return $this->sources;
     }
 }

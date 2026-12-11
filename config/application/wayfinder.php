@@ -107,7 +107,7 @@ return static function (Container $container): void {
     $container->set(WayfinderAdmission::class, static fn(Container $container): WayfinderAdmission =>
         new WayfinderAdmission(
             $container->get(ProjectWorkspaceAdmission::class),
-            $container->get(ProjectRepository::class)
+            $container->get(QueryBus::class)
         ));
     $container->set(WayfinderResponder::class, static fn(Container $container): WayfinderResponder =>
         new WayfinderResponder($container->get(JSendResponseFactory::class)));

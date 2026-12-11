@@ -81,7 +81,7 @@ final readonly class ListWayfinderMapsAction
 
         return $this->responder->maps($this->queryBus->fetch(new ListWayfinderMaps(
             $project->getWorkspaceId(),
-            $project->getId(),
+            $project->getProjectId(),
             WayfinderInput::pagination($request, 'Slug')
         )));
     }

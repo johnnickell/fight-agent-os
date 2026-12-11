@@ -16,8 +16,16 @@ final class ProjectConflict extends DomainException
     /**
      * Constructs ProjectConflict
      */
-    public function __construct(public readonly string $reason)
+    public function __construct(private readonly string $reason)
     {
         parent::__construct('Project conflicts.');
+    }
+
+    /**
+     * Returns the reason
+     */
+    public function getReason(): string
+    {
+        return $this->reason;
     }
 }

@@ -119,6 +119,7 @@ $excludedMethods = [
     'Application/Security/Csrf/QueryHandler/GetCsrfProofHandler'                            => 'queryRegistration',
     'Application/Security/Session/QueryHandler/ListOwnedSessionsHandler'                    => 'queryRegistration',
     'Application/Workspace/CommandHandler/Project/RegisterProjectHandler'                   => 'commandRegistration',
+    'Application/Workspace/Project/QueryHandler/FindActiveProjectByIdHandler'               => 'queryRegistration',
     'Application/Workspace/Project/QueryHandler/GetProjectByIdHandler'                      => 'queryRegistration',
     'Application/Workspace/Project/QueryHandler/ListProjectsHandler'                        => 'queryRegistration',
     'Application/Workspace/Project/QueryHandler/PreviewProjectConflictsHandler'             => 'queryRegistration',

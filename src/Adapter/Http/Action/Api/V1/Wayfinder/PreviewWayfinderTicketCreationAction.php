@@ -64,7 +64,7 @@ final readonly class PreviewWayfinderTicketCreationAction
 
         return $this->responder->preview($this->queryBus->fetch(new PreviewWayfinderTicketCreation(
             $project->getWorkspaceId(),
-            $project->getId(),
+            $project->getProjectId(),
             WayfinderInput::mapId($request),
             WayfinderInput::ticketCreation($request)
         )));

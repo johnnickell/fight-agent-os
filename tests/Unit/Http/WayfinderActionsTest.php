@@ -23,6 +23,7 @@ use App\Application\Planning\WayfinderMap\View\WayfinderMapSummary;
 use App\Application\Planning\WayfinderMap\View\WayfinderMapView;
 use App\Application\Planning\WayfinderTicket\View\WayfinderTicketSummary;
 use App\Application\Planning\WayfinderTicket\View\WayfinderTicketView;
+use App\Application\Workspace\Project\QueryHandler\FindActiveProjectByIdHandler;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Planning\PlanningActor;
@@ -41,19 +42,22 @@ use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\ProjectSources;
+use App\Domain\Workspace\Project\Query\FindActiveProjectById;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\RuleViolation;
@@ -61,6 +65,8 @@ use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Messaging\MessageId;
+use Fight\Common\Domain\Messaging\Query\Query;
+use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -247,15 +253,27 @@ final class WayfinderActionsTest extends TestCase
     }
 
     /**
-     * Does not return views for an absent scoped Project
+     * Does not return views for an absent or archived Project
      */
-    public function testUnknownProjectDoesNotDispatchAQuery(): void
+    #[DataProvider('unavailableProjects')]
+    public function testUnavailableProjectDoesNotDispatchAWayfinderQuery(string $availability): void
     {
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::never())->method('fetch');
-        $action = new ListWayfinderMapsAction($queries, $this->admission(false), $this->responder);
+        $action = new ListWayfinderMapsAction($queries, $this->admission($availability), $this->responder);
         $this->expectException(ResourceNotFound::class);
         $action->handle($this->request());
+    }
+
+    /**
+     * Supplies Project states that must look unavailable to Wayfinder
+     *
+     * @return iterable<array{string}>
+     */
+    public static function unavailableProjects(): iterable
+    {
+        yield ['absent'];
+        yield ['archived'];
     }
 
     /**
@@ -380,23 +398,31 @@ final class WayfinderActionsTest extends TestCase
     /**
      * Uses real admission with isolated current identities and scope
      */
-    private function admission(bool $available = true): WayfinderAdmission
+    private function admission(string $availability = 'active'): WayfinderAdmission
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->with(self::isInstanceOf(FindInitialWorkspace::class))
-            ->willReturn(new WorkspaceView($this->project->getWorkspaceId(), $this->at));
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($this->actor);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getById')->willReturn(
-            Role::defineManaged($this->managedRole, RoleName::fromString('ROLE_SUPER_ADMIN'), [], $this->at)
-        );
+        $project = match ($availability) {
+            'absent'   => null,
+            'archived' => $this->project->archive(1, false, $this->actor->getId(), $this->at),
+            default    => $this->project
+        };
         $projects = $this->createMock(ProjectRepository::class);
         $projects->expects(self::once())->method('getById')
-            ->with($this->project->getWorkspaceId(), $this->project->getId())
-            ->willReturn($available ? $this->project : null);
+            ->with($this->project->getWorkspaceId(), $this->project->getId())->willReturn($project);
+        $projects->expects(self::never())->method('hasActiveSlug');
+        $projects->expects(self::never())->method('countActiveSourceOwners');
+        $handler = new FindActiveProjectByIdHandler($projects);
+        $queries = $this->createStub(QueryBus::class);
+        $queries->method('fetch')->willReturnCallback(fn (Query $query): mixed => match (true) {
+            $query instanceof FindInitialWorkspace => new WorkspaceView($this->project->getWorkspaceId(), $this->at),
+            $query instanceof GetRoleById => RoleView::fromRole(
+                Role::defineManaged($this->managedRole, RoleName::fromString('ROLE_SUPER_ADMIN'), [], $this->at)
+            ),
+            $query instanceof GetUserById => UserView::fromUser($this->actor),
+            $query instanceof FindActiveProjectById => $handler->handle(QueryMessage::create($query)),
+            default => self::fail('Unexpected admission query.')
+        });
 
-        return new WayfinderAdmission(new ProjectWorkspaceAdmission($queries, $users, $roles), $projects);
+        return new WayfinderAdmission(new ProjectWorkspaceAdmission($queries), $queries);
     }
 
     /**

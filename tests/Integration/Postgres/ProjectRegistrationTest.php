@@ -905,7 +905,7 @@ SQL);
             $this->container->get(TransactionalUnitOfWork::class)->commitTransactional($insert);
             self::fail('The write must refuse a retained observation, even at a different path.');
         } catch (ProjectConflict $conflict) {
-            self::assertSame($reason, $conflict->reason);
+            self::assertSame($reason, $conflict->getReason());
         }
     }
 
@@ -1801,7 +1801,7 @@ SQL);
             );
             self::fail('Final constraint accepted');
         } catch (ProjectConflict $failure) {
-            self::assertSame($kind, $failure->reason);
+            self::assertSame($kind, $failure->getReason());
         } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
             self::assertSame('unknown', $kind);
         }

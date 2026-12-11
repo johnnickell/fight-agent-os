@@ -28,8 +28,8 @@ final readonly class GetProjectResponder
     {
         $checkoutCollection = sprintf(
             '/api/v1/workspaces/%s/projects/%s/checkouts',
-            $projectView->workspaceId->toString(),
-            $projectView->projectId->toString()
+            $projectView->getWorkspaceId()->toString(),
+            $projectView->getProjectId()->toString()
         );
 
         return $this->responses->fromEnvelope(

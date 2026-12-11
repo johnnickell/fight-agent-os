@@ -5,16 +5,10 @@ declare(strict_types=1);
 namespace App\Adapter\Http\Action\Api\V1\References;
 
 use App\Adapter\Http\Api\V1\Projects\ProjectInput;
+use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\References\GenerateExceptionalReferenceResponder;
 use App\Adapter\Reference\ExceptionalReferences;
-use App\Domain\Authorization\InstallationManagedPolicy;
-use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
-use Fight\Common\Application\Error\Exception\PermissionDenied;
-use Fight\Common\Application\Messaging\Query\QueryBus;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -30,9 +24,7 @@ final readonly class GenerateExceptionalReferenceAction
      */
     public function __construct(
         private ExceptionalReferences $exceptionalReferences,
-        private QueryBus $queryBus,
-        private UserRepository $userRepository,
-        private RoleRepository $roleRepository,
+        private ProjectWorkspaceAdmission $projectWorkspaceAdmission,
         private GenerateExceptionalReferenceResponder $responder
     ) {
     }
@@ -71,19 +63,8 @@ final readonly class GenerateExceptionalReferenceAction
     {
         // ApiActionSecurity has authenticated this request and admitted the independent operation permission.
         $authentication = ProjectInput::authentication($request);
-        $workspaceId = ProjectInput::workspace($request);
-        $initial = $this->queryBus->fetch(new FindInitialWorkspace());
-        $roleId = RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID);
-        $role = $this->roleRepository->getById($roleId);
-        $user = $this->userRepository->getById($authentication->getUserId());
-        if (
-            $initial === null || !$initial->id->equals($workspaceId) || $user === null
-            || $role === null || !$role->isManaged() || $role->getName()->toString() !== 'ROLE_SUPER_ADMIN'
-            || !$user->hasRole($roleId)
-        ) {
-            throw new PermissionDenied();
-        }
+        $actorId = $this->projectWorkspaceAdmission->require($authentication, ProjectInput::workspace($request));
 
-        return $this->responder->respond($this->exceptionalReferences->generate($authentication->getUserId()));
+        return $this->responder->respond($this->exceptionalReferences->generate($actorId));
     }
 }

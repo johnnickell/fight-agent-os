@@ -143,11 +143,11 @@ final readonly class ProjectReconciliationReadsResponder
     public function sourcePreview(ProjectSourceChangePreview $preview): ResponseInterface
     {
         return $this->respond([
-            'sources'            => $preview->sources->toArray(),
-            'lifecycle'          => $preview->lifecycle->value,
-            'source_revision'    => $preview->sourceRevision,
-            'lifecycle_revision' => $preview->lifecycleRevision,
-            'source_claimed'     => $preview->sourceClaimed
+            'sources'            => $preview->getSources()->toArray(),
+            'lifecycle'          => $preview->getLifecycle()->value,
+            'source_revision'    => $preview->getSourceRevision(),
+            'lifecycle_revision' => $preview->getLifecycleRevision(),
+            'source_claimed'     => $preview->isSourceClaimed()
         ]);
     }
 
@@ -158,22 +158,22 @@ final readonly class ProjectReconciliationReadsResponder
     {
         return $this->respond([
             'items'    => array_map(static fn (ProjectChange $item): array => [
-                'kind'            => match ($item->after) {
+                'kind'            => match ($item->getAfter()) {
                     ProjectLifecycle::ACTIVE => 'restored',
                     ProjectLifecycle::ARCHIVED => 'archived',
                     default => 'source_changed'
                 },
-                'actor_id'        => $item->actorId->toString(),
-                'at'              => $item->at->format('Y-m-d\TH:i:s.uP'),
-                'before_revision' => $item->beforeRevision,
-                'after_revision'  => $item->afterRevision,
-                'before'          => self::state($item->before),
-                'after'           => self::state($item->after),
-                'reason'          => $item->reason?->value
-            ], $page->items),
-            'offset'   => $page->offset,
-            'limit'    => $page->limit,
-            'has_more' => $page->hasMore
+                'actor_id'        => $item->getActorId()->toString(),
+                'at'              => $item->getAt()->format('Y-m-d\TH:i:s.uP'),
+                'before_revision' => $item->getBeforeRevision(),
+                'after_revision'  => $item->getAfterRevision(),
+                'before'          => self::state($item->getBefore()),
+                'after'           => self::state($item->getAfter()),
+                'reason'          => $item->getReason()?->value
+            ], $page->getItems()),
+            'offset'   => $page->getOffset(),
+            'limit'    => $page->getLimit(),
+            'has_more' => $page->hasMore()
         ]);
     }
 

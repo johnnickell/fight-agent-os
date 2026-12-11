@@ -18,7 +18,7 @@ final readonly class ProjectMetadata
     /**
      * Constructs ProjectMetadata
      */
-    public function __construct(public string $displayName, public string $slug)
+    public function __construct(private string $displayName, private string $slug)
     {
         if (
             !preg_match('//u', $displayName) || mb_strlen($displayName) < 1 || mb_strlen($displayName) > 120
@@ -29,5 +29,21 @@ final readonly class ProjectMetadata
         ) {
             throw new ProjectInputRejected();
         }
+    }
+
+    /**
+     * Returns the display name
+     */
+    public function getDisplayName(): string
+    {
+        return $this->displayName;
+    }
+
+    /**
+     * Returns the slug
+     */
+    public function getSlug(): string
+    {
+        return $this->slug;
     }
 }

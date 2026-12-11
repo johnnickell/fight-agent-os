@@ -23,11 +23,11 @@ final readonly class RegisterProject implements Command
      * Constructs RegisterProject
      */
     public function __construct(
-        public ProjectId $projectId,
-        public WorkspaceId $workspaceId,
-        public UserId $actorId,
-        public ProjectMetadata $metadata,
-        public ProjectSources $sources
+        private ProjectId $projectId,
+        private WorkspaceId $workspaceId,
+        private UserId $actorId,
+        private ProjectMetadata $metadata,
+        private ProjectSources $sources
     ) {
     }
 
@@ -57,13 +57,53 @@ final readonly class RegisterProject implements Command
             'project_id'         => $this->projectId->toString(),
             'workspace_id'       => $this->workspaceId->toString(),
             'actor_id'           => $this->actorId->toString(),
-            'display_name'       => $this->metadata->displayName,
-            'slug'               => $this->metadata->slug,
-            'primary_source'     => $this->sources->primary?->toArray(),
+            'display_name'       => $this->metadata->getDisplayName(),
+            'slug'               => $this->metadata->getSlug(),
+            'primary_source'     => $this->sources->getPrimary()?->toArray(),
             'equivalent_sources' => array_map(
                 static fn(SourceDescriptor $source): array => $source->toArray(),
-                $this->sources->equivalent
+                $this->sources->getEquivalent()
             )
         ];
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the actor ID
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the metadata
+     */
+    public function getMetadata(): ProjectMetadata
+    {
+        return $this->metadata;
+    }
+
+    /**
+     * Returns the sources
+     */
+    public function getSources(): ProjectSources
+    {
+        return $this->sources;
     }
 }

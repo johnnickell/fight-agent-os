@@ -18,7 +18,7 @@ final readonly class ProjectRestored implements Event
     /**
      * Constructs ProjectRestored
      */
-    public function __construct(public WorkspaceId $workspaceId, public ProjectId $projectId)
+    public function __construct(private WorkspaceId $workspaceId, private ProjectId $projectId)
     {
     }
 

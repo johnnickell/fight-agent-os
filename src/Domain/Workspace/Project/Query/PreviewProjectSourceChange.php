@@ -22,9 +22,9 @@ final readonly class PreviewProjectSourceChange implements Query
      * Carries normalized proposed source evidence in Project scope
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public ProjectSources $sources
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private ProjectSources $sources
     ) {
     }
 
@@ -50,5 +50,29 @@ final readonly class PreviewProjectSourceChange implements Query
             'project_id'   => $this->projectId->toString(),
             'sources'      => $this->sources->toArray()
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the sources
+     */
+    public function getSources(): ProjectSources
+    {
+        return $this->sources;
     }
 }
