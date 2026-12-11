@@ -22,6 +22,7 @@ It restricts its documented shell routes, not native file access or SDK OS calls
 Native automatic/manual compaction and exact-session resume use Pi's session history, not Jev or a parallel
 checkpoint store. Follow [verified continuation](COMPACTION.md) to retain required facts and revalidate current
 workflow/operation authority; missing evidence and uncertain effects pause dependent work without replay.
+To change when Pi checks for automatic compaction, see the [fixed reserve opt-in](COMPACTION.md#opt-in-to-a-fixed-260000-token-reserve).
 The runbook records tested capabilities, separate measurements and unqualified paths, not guaranteed recall.
 
 ## Prerequisites
