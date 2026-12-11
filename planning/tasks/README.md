@@ -703,7 +703,7 @@
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | ready-for-agent | — |
 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | ready-for-agent | — |
 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
-| [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | ready-for-agent | [TICKET-00144](../tickets/00144-TICKET.md) |
+| [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | ready-for-agent | — |
 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | ready-for-agent | — |
 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | ready-for-agent | — |

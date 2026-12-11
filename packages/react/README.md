@@ -68,6 +68,44 @@ account replacement also clears the grant. Reading or observing the grant makes 
 extra refresh loop. Treat it as an opaque credential for the realtime consumer only, not as proof of API
 permission. Do not persist or log it. The API never returns the outer access JWT.
 
+#### Renew early and check whether grants can overlap
+
+A backend that supports handoff must issue `rtt` and a matching `rtt_binding` object in the signed outer
+access token returned by both login and refresh. Bind the metadata to the exact grant being issued:
+
+| Field in `rtt_binding` | Backend contract |
+| --- | --- |
+| `issued_at`, `expires_at` | Positive integer Unix milliseconds for the realtime grant, not the outer access token or the time a tab receives it. Expiry must follow issuance. Mint a new grant and timing on refresh. |
+| `session`, `principal` | Stable, nonempty identifiers for the server session and principal. A replacement session must have a different identifier, even for the same principal. |
+| `audience`, `topics` | Stable, nonempty identifiers for the exact hub audience and effective topic permissions. Use a canonical value for each, and change it whenever that scope changes; do not send a partial list or a wildcard stand-in. |
+
+Use exact strings without surrounding whitespace. The entire encoded access token, including the grant and its
+metadata, must fit the existing 2048-character limit. The session does not inspect the contents of `rtt`.
+Keep the browser clock reasonably synchronized with the issuer. The hub, not the browser, must stop accepting
+and serving the old grant at expiry.
+
+To opt in, pass `{ realtimeRenewalLeadMs: 10_000 }` as the third argument to `createAccountSession`.
+With valid metadata, the existing session timer aims to refresh that long before expiry, capped at half the
+issued grant lifetime and never later than the ordinary access refresh. A late peer reply does not restart the
+issuer's clock. The session reevaluates the deadline on resume; it cannot guarantee timely renewal while a
+browser is suspended, offline or waiting for a server response. Omit the option to keep the existing refresh
+cadence. Comparison is available with valid metadata even without early renewal. A peer login notice
+retires the previous handles. A fresh, accepted reply with valid metadata from the tab that sent that
+login notice can establish the new grant; a reply to the retired challenge cannot. Without that
+confirmation, comparison stays unavailable until a successful local login or refresh.
+
+Use `captureRealtimeGrant()` before starting a stream and keep the returned `RealtimeGrant` handle only in
+memory. Pass its opaque `credential` to your stream adapter. On notification, capture the next handle, then
+call `canOverlapRealtimeGrants(previous, next)` **immediately before** opening a replacement alongside the old
+stream. If it returns `false`, close the old stream before attempting a replacement; if `next` is `null`, there
+is no comparable credential to hand off. Use handles from the same mounted session, not copies. Recheck after
+any asynchronous step before relying on overlap. The same subscription still only notifies when the opaque
+credential changes; it is not an expiry notification.
+
+A `true` result means the session can compare two currently valid grants with the same server-issued bindings.
+It neither opens a stream nor authorizes subscriptions or refetches. The starter still owns the handoff,
+hub configuration, authorized refetch, and stream cleanup on expiry, sign-out or account replacement.
+
 ## Backend and local setup
 
 Use the same-origin Fight browser HTTP API v1 at `/api/v1` and boot schema version `2` (not an npm or Composer version). Both TASK-00598 reference hosts used Fight Access Control `v0.11.0` and Fight Common `v1.5.1` in this integration; these are the backend baseline for `0.1.0`, not a supported range of untested releases. The reference frontend used React/React DOM `19.3.0`, TypeScript `6.0.3`, and esbuild `0.28.2`. The package declares React peers `^19.0.0`; other tool or backend versions need their own compatibility check.
