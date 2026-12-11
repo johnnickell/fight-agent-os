@@ -2,7 +2,7 @@
 id: TICKET-00161
 epic: EPIC-00031
 title: Use matching Gruvbox themes in Pi and agnoster
-status: ready-for-agent
+status: done
 ---
 
 # Use matching Gruvbox themes in Pi and agnoster
@@ -42,7 +42,7 @@ restore the previous look using the documented steps. Ordinary Pi remains availa
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00679](../tasks/00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | ready-for-agent |
+| [TASK-00679](../tasks/00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
