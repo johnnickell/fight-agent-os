@@ -117,12 +117,15 @@ Call `fight_build_stage` with:
 - `repairLimit` and `repairsUsed` from the **existing** shared ledger; `repair: true` only for an Engineer repair,
   with that cycle already consumed. Initial Work is not a repair. Assessors/Land carry unchanged usage and false.
 
-For an operator-approved increase after stage history exists, use `/fight-repair-limit TASK-NNNNN TOTAL` in
-the original native Build session once its worker has settled. The command records the new total (up to ten)
-against the latest settled attempt. The next Engineer repair uses the same candidate and context, charges one
-cycle, and carries the amended total into subsequent stages. From a different interactive session, the command
-uses the TASK's stage receipts to locate saved Build history and prints the session ID, repair count and shell
-command to resume it. If several Builds match, choose the intended run. A rejected preflight launches no worker.
+Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the original
+native Build session or resume that exact session. Enter a whole number larger than the current approved total
+that Pi can store exactly. The starting maximum of ten does not cap operator-approved extensions. The command
+appends approval against the latest settled attempt, shows the used, approved and available counts, and starts no
+worker. The next Engineer repair uses the same candidate and context, charges one cycle, and carries the amended
+total into later stages. Keep the original session: a new or forked host cannot adopt an extended total above the
+starting maximum. From a different interactive session, the command uses the TASK's stage receipts to locate saved
+Build history and prints the session ID, repair count and shell command to resume it. If several Builds match,
+choose the intended run. A rejected preflight launches no worker.
 
 [PROJECT_CONTEXT](../../docs/engineering/PROJECT_CONTEXT.md) resolves target facts; the host does not impose Agent
 OS planning paths/status words/branch prefixes on another target. It requires matching registered repository,

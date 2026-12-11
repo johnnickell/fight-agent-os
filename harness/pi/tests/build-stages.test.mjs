@@ -181,29 +181,33 @@ test('shared repairs and exact role pins survive assessor changes and reload ent
 test('only a native allowance for the last settled Build attempt extends the shared budget', t => {
   const f = fixture(t), manager = f.ctx.sessionManager;
   const previous = { ...f.request, role: 'reviewer', workflow: 'build', executionSettled: true,
-    parent: manager.getSessionId(), repairLimit: 5, repairsUsed: 5 };
-  const request = { ...previous, role: 'engineer', repair: true, repairLimit: 6, repairsUsed: 6 };
+    parent: manager.getSessionId(), repairLimit: 10, repairsUsed: 10 };
+  const request = { ...previous, role: 'engineer', repair: true, repairLimit: 15, repairsUsed: 11 };
+  const validate = patch => stageHistory(f.entries, { ...request, ...patch }, manager.getSessionId());
   const entry = { type: 'custom', id: 'review-entry', customType: 'fight-build-sdk-attempt-v1', data: previous };
   f.entries.push(entry);
-  assert.throws(() => stageHistory(f.entries, request), /accounting-changed/);
-  assert.throws(() => repairAllowance(f.ctx, f.request.task, 6), /operator/);
+  assert.throws(() => validate(), /accounting-changed/);
+  assert.throws(() => validate({ repairLimit: 10 }), /accounting-invalid/);
+  assert.throws(() => validate({ repairLimit: Number.MAX_SAFE_INTEGER + 1 }), /accounting-invalid/);
+  assert.throws(() => repairAllowance(f.ctx, f.request.task, 15), /operator/);
   f.ctx.mode = 'tui';
-  assert.throws(() => repairAllowance(f.ctx, f.request.task, 11), /limit/);
-  const approval = repairAllowance(f.ctx, f.request.task, 6);
+  assert.throws(() => repairAllowance(f.ctx, f.request.task, 10), /limit/);
+  const approval = repairAllowance(f.ctx, f.request.task, 15);
   f.entries.push({ type: 'custom', customType: 'fight-build-repair-allowance-v1', data: approval });
-  for (const patch of [{ repairLimit: 7 }, { repairsUsed: 1 }, { workflow: 'sync' }, { head: 'other' },
-    { context: '/other' }, { repair: false, role: 'qa', repairsUsed: 5 }]) {
-    assert.throws(() => stageHistory(f.entries, { ...request, ...patch }, manager.getSessionId()), /accounting-changed/);
+  for (const patch of [{ repairLimit: 16 }, { repairsUsed: 1 }, { workflow: 'sync' }, { head: 'other' },
+    { context: '/other' }, { repair: false, role: 'qa', repairsUsed: 10 }]) {
+    assert.throws(() => validate(patch), /accounting-changed/);
   }
   assert.throws(() => stageHistory(f.entries, request, 'another-host-session'), /accounting-changed/);
-  stageHistory(f.entries, request, manager.getSessionId());
-  const later = { ...entry, id: 'sixth', data: request };
+  validate();
+  const later = { ...entry, id: 'eleventh', data: request };
   f.entries.push(later);
-  stageHistory(f.entries, { ...request, role: 'reviewer', repair: false });
-  assert.throws(() => stageHistory(f.entries, { ...request, repairsUsed: 7, repairLimit: 7 }), /accounting-changed/);
-  assert.equal(entry.data.repairsUsed, 5);
+  validate({ role: 'reviewer', repair: false });
+  assert.throws(() => validate({ role: 'reviewer', repair: false, context: '/other-run' }), /accounting-changed/);
+  assert.throws(() => validate({ repairsUsed: 12, repairLimit: 16 }), /accounting-changed/);
+  assert.equal(entry.data.repairsUsed, 10);
   later.data = { ...request, executionSettled: false };
-  assert.throws(() => repairAllowance(f.ctx, f.request.task, 7), /unreconciled/);
+  assert.throws(() => repairAllowance(f.ctx, f.request.task, 16), /unreconciled/);
 });
 
 function engine(f, behavior = 'completed', deferPromise = false) {

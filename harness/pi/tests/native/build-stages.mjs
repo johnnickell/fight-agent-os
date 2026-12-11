@@ -5,7 +5,7 @@ import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -22,7 +22,7 @@ const load = path => import(pathToFileURL(path));
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
-const { stageBinding, sessionWorkflow, publishWorkflow } = await load(join(harness, 'src/build/authority.mjs'));
+const { stageBinding, sessionWorkflow, publishWorkflow, rememberSdkSession } = await load(join(harness, 'src/build/authority.mjs'));
 const { WorkflowAccess } = await load(join(harness, 'src/workflow/access.mjs'));
 const { SubagentObserver } = await load(join(harness, 'src/observation/subagents.mjs'));
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -49,14 +49,14 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
     record: join(root, 'work-items/assigned.md'), head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
-async function create() {
+async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir)) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
     noSkills: true, noThemes: true, noPromptTemplates: true });
   await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
-    sessionManager: sdk.SessionManager.create(root, settingsData.sessionDir) });
+    sessionManager });
   events.on('subagents:started', event => { starts++; currentId = event.id; });
   await session.bindExtensions({ onError: error => errors.push(error.message) });
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.flags.has('fight-build-stages')).length, 0);
@@ -198,6 +198,109 @@ try {
     engineStarts: starts, scriptedRequests: requests, externalRequests: 0 }, null, 2) + '\n');
   console.log(`PASS: 7 fresh role/repair sessions; ${cases.length} boundary cases; ${frames.length} passive frames; controlled only`);
 } finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
+// Call the registered command handler with controlled mode and UI. This is not terminal input
+// or human approval; the session file, tool argument validation and SDK dispatch are real.
+const repairs = async () => {
+  const allowance = 'fight-build-repair-allowance-v1', attempt = 'fight-build-sdk-attempt-v1';
+  const entries = owner => owner.sessionManager.getEntries();
+  const approvals = owner => entries(owner).filter(entry => entry.customType === allowance);
+  const command = async (owner, args, mode = 'tui') => {
+    const runner = owner.extensionRunner, notices = [];
+    const context = runner.createCommandContext();
+    await runner.getCommand('fight-repair-limit').handler(args, { ...context, mode,
+      ui: { ...context.ui, notify: (message, level) => notices.push({ level, message }) } });
+    assert.equal(notices.length, 1);
+    return notices[0];
+  };
+  const dispatch = async (owner, name, role, used, limit, repair = false) => {
+    const request = { ...fresh(name, role, used, repair), repairLimit: limit };
+    const before = starts;
+    faux.setResponses([() => ai.fauxAssistantMessage('Controlled repair allowance probe.')]);
+    const result = await call(owner, 'fight_build_stage', request);
+    assert.equal(result.isError, false, text(result));
+    const outcome = JSON.parse(readFileSync(join(request.attempt, 'sdk-outcome.json')));
+    assert.equal(starts, before + 1);
+    assert.equal(outcome.executionSettled, true);
+    assert.equal(outcome.acceptance, false);
+    assert.equal(outcome.repairsUsed, used);
+    assert.equal(outcome.repairLimit, limit);
+    return outcome;
+  };
+  const manager = sdk.SessionManager.create(root, settingsData.sessionDir);
+  manager.appendMessage({ role: 'user', content: 'Disposable legacy Build history.', timestamp: Date.now() });
+  const parent = manager.getSessionId();
+  for (let used = 5; used <= 10; used++) {
+    const limit = used === 5 ? 5 : 10;
+    if (used === 6) {
+      const previous = manager.getEntries().at(-1);
+      manager.appendCustomEntry(allowance, { task: previous.data.task, afterEntry: previous.id, previousLimit: 5, repairsUsed: 5, limit });
+    }
+    for (const role of ['engineer', 'reviewer']) {
+      const request = fresh(`legacy-${role}-${used}`, role, used, role === 'engineer');
+      manager.appendCustomEntry(attempt, { ...request, workflow: 'build', parent, repairLimit: limit, executionSettled: true });
+    }
+  }
+  let { session: owner } = await create(manager), finalAttempt;
+  try {
+    await refused(owner, { ...fresh('exhausted', 'engineer', 11, true), repairLimit: 10 }, /accounting-invalid/, 'exhausted legacy Build');
+    await refused(owner, { ...fresh('unapproved', 'engineer', 11, true), repairLimit: 15 }, /accounting-changed/, 'tool cannot approve an increase');
+    const before = entries(owner).filter(entry => [attempt, allowance].includes(entry.customType));
+    for (const args of ['15', 'TASK-00561 -1', 'TASK-00561 +15', 'TASK-00561 1.5', 'TASK-00561 1e2',
+      'TASK-00561 15 extra', 'TASK-00561 0', 'TASK-00561 10', 'TASK-00561 9007199254740993', 'TASK-99999 15']) {
+      assert.equal((await command(owner, args)).level, 'warning', args);
+    }
+    assert.equal((await command(owner, 'TASK-00561 15', 'rpc')).level, 'warning');
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), before);
+    const beforeApproval = starts, notice = await command(owner, 'TASK-00561 15');
+    assert.equal(starts, beforeApproval);
+    assert.equal(notice.level, 'info', notice.message);
+    assert.match(notice.message, /10 repairs used.*Approved total 15.*5 available/);
+    for (const total of [14, 15]) assert.equal((await command(owner, `TASK-00561 ${total}`)).level, 'warning');
+    assert.deepEqual(entries(owner).filter(entry => entry.customType === attempt), before.filter(entry => entry.customType === attempt));
+    const file = manager.getSessionFile(), saved = [...before, approvals(owner).at(-1)];
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), saved);
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
+    assert.equal(owner.sessionId, parent);
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), saved);
+    const repair11 = await dispatch(owner, 'repair-11', 'engineer', 11, 15, true);
+    assert.equal(repair11.repairLimit - repair11.repairsUsed, 4);
+    const newAttempts = entries(owner).filter(entry => entry.customType === attempt).slice(before.filter(entry => entry.customType === attempt).length);
+    assert.deepEqual(newAttempts.map(entry => [entry.data.attempt, entry.data.repairsUsed, entry.data.executionSettled]),
+      [[repair11.attempt, 11, false], [repair11.attempt, 11, true]]);
+    const review11 = await dispatch(owner, 'review-11', 'reviewer', 11, 15);
+    for (const total of [31, 32]) {
+      const increased = await command(owner, `TASK-00561 ${total}`);
+      assert.equal(increased.level, 'info', increased.message);
+    }
+    for (const stale of [15, 31]) await refused(owner, { ...fresh(`stale-${stale}`, 'engineer', 12, true), repairLimit: stale },
+      /accounting-changed/, `not the latest approved total: ${stale}`);
+    const repair12 = await dispatch(owner, 'repair-12', 'engineer', 12, 32, true);
+    assert.equal(repair12.repairLimit - repair12.repairsUsed, 20);
+    await dispatch(owner, 'review-12', 'reviewer', 12, 32);
+    await dispatch(owner, 'qa-12', 'qa', 12, 32);
+    finalAttempt = await dispatch(owner, 'land-12', 'land', 12, 32);
+    const ledger = entries(owner).filter(entry => [attempt, allowance].includes(entry.customType));
+    assert.deepEqual(ledger.slice(0, saved.length), saved);
+    assert.deepEqual(approvals(owner).map(entry => [entry.data.repairsUsed, entry.data.limit]), [[5, 10], [10, 15], [11, 31], [11, 32]]);
+    assert.equal(ledger.find(entry => entry.id === approvals(owner).at(-1).data.afterEntry).data.attempt, review11.attempt);
+    rememberSdkSession(owner.sessionManager);
+    assert.equal((await command(owner, 'TASK-00561 33')).level, 'warning', 'an SDK agent cannot use even the owning history');
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), ledger);
+    writeFileSync(join(evidence, 'repair-allowance.json'), JSON.stringify({ controlledOnly: true, sdk: sdk.VERSION,
+      session: parent, ledger }, null, 2) + '\n');
+  } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
+  const { session: other } = await create();
+  try {
+    assert.equal((await command(other, 'TASK-00561 15')).level, 'warning');
+    await refused(other, { ...fresh('other-build', 'engineer', 11, true), repairLimit: 15 }, /accounting-changed/, 'another Build has no approval');
+    other.sessionManager.appendCustomEntry(attempt, finalAttempt);
+    await refused(other, { ...fresh('copied-build', 'reviewer', 12), repairLimit: 32 }, /accounting-changed/, 'another Build cannot copy an extended total');
+    assert.deepEqual(approvals(other), []);
+  } finally { await other.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); other.dispose(); }
+  console.log('PASS: controlled repair command, legacy history, exact resume, stage accounting and authority');
+};
+await repairs();
 for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
 ({ session } = await create());
 try { await refused(session, fresh('without-build'), /build-authority-required/, 'ordinary unassigned parent cannot dispatch'); }

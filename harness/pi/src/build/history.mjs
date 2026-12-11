@@ -2,19 +2,23 @@ import { isSdkSession, sessionWorkflow } from './authority.mjs';
 
 const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 const allowanceType = 'fight-build-repair-allowance-v1';
+const startingRepairMaximum = 10;
+const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
+  entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
 
 export function repairAllowance(ctx, task, limit) {
   const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
   if (ctx.mode !== 'tui' || isSdkSession(manager) || workflow?.skill !== 'build' || workflow.mode !== 'default' ||
       workflow.role !== 'qa' || workflow.taskId !== task) throw new Error('build-repair-operator-required');
-  const attempts = manager.getEntries().filter(attemptEntry);
+  const entries = manager.getEntries(), attempts = entries.filter(attemptEntry);
   if (attempts.length && attempts.at(-1).data.executionSettled !== true) throw new Error('stage-execution-unreconciled');
   const entry = attempts.findLast(item => item.data.task === task), previous = entry?.data;
   if (!entry?.id || previous.workflow !== 'build' || previous.executionSettled !== true ||
       previous.parent !== manager.getSessionId() || (workflow.checkout !== null && workflow.checkout !== previous.checkout)) {
     throw new Error('build-repair-history-required');
   }
-  if (!Number.isSafeInteger(limit) || limit <= previous.repairLimit || limit > 10) throw new Error('build-repair-limit-invalid');
+  const approvedTotal = approvalAfter(entries, task, entry)?.limit ?? previous.repairLimit;
+  if (!Number.isSafeInteger(limit) || limit <= approvedTotal) throw new Error('build-repair-limit-invalid');
   return { task, afterEntry: entry.id, previousLimit: previous.repairLimit, repairsUsed: previous.repairsUsed, limit };
 }
 
@@ -25,22 +29,26 @@ export function stageHistory(entries, request, parentSession) {
   if (prior.at(-1)?.data.executionSettled !== true && prior.length) throw new Error('stage-execution-unreconciled');
   const taskEntries = prior.filter(entry => entry.data.task === request.task);
   const same = taskEntries.map(entry => entry.data);
-  const previous = same.at(-1);
+  const latest = taskEntries.at(-1), previous = latest?.data;
   // Keep the original intake across stage retries in this Sync run.
   const intake = same.find(entry => entry.workflow === 'sync' && entry.context === request.context);
   if (request.workflow === 'sync' && intake &&
       ['pr', 'baseBranch', 'baseHead', 'publishedHead'].some(key => intake.sync?.[key] !== request.sync?.[key])) {
     throw new Error('sync-pr-subject-changed');
   }
-  if (!Number.isSafeInteger(request.repairLimit) || request.repairLimit < 1 || request.repairLimit > 10 ||
+  if (!Number.isSafeInteger(request.repairLimit) || request.repairLimit < 1 ||
       !Number.isSafeInteger(request.repairsUsed) || request.repairsUsed < 0 || request.repairsUsed > request.repairLimit ||
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');
   if (previous && request.repairsUsed !== previous.repairsUsed + (request.repair ? 1 : 0)) {
     throw new Error('stage-repair-accounting-changed');
   }
-  if (previous && previous.repairLimit !== request.repairLimit) {
-    const approval = entries.findLast(entry => entry.type === 'custom' && entry.customType === allowanceType &&
-      entry.data.task === request.task && entry.data.afterEntry === taskEntries.at(-1).id)?.data;
+  // An extended total belongs to the owning Build, not to a fresh or forked coordinator.
+  if (request.repairLimit > startingRepairMaximum &&
+      (!previous || previous.parent !== parentSession || previous.context !== request.context)) {
+    throw new Error('stage-repair-accounting-changed');
+  }
+  const approval = latest && approvalAfter(entries, request.task, latest);
+  if (previous && (previous.repairLimit !== request.repairLimit || (request.repair && approval))) {
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || !request.repair || previous.workflow !== 'build' ||
         previous.head !== request.head || previous.context !== request.context || approval.limit !== request.repairLimit ||
         approval.previousLimit !== previous.repairLimit || approval.repairsUsed !== previous.repairsUsed ||
