@@ -691,7 +691,7 @@
 | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | done | — |
 | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | ready-for-agent | — |
 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | done | — |
-| [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
+| [TASK-00689](00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | done | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | done | — |
 | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | done | — |
@@ -711,4 +711,6 @@
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | ready-for-agent | — |
+| [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | needs-info | — |
+| [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | ready-for-agent | — |
 <!-- /planning:records -->
