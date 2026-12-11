@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `ResetCompletionJourney` and `PasswordChangePage` clear the password fields and block resubmission when a sent request cannot be confirmed. Reset completion also clears the reset link and offers sign-in. Password change stays blocked during the same mounted sign-in context and asks the user to sign out and sign in again. Preparation failures and definitive, correctable rejections still allow another attempt. Confirmed success is unchanged; no host workaround is needed.
+- `ResetCompletionJourney` and `PasswordChangePage` clear the password fields and block resubmission when a sent request cannot be confirmed. Reset completion also clears the reset link and offers sign-in. Password change stays blocked after the app reopens and restores the old sign-in. The account session uses a marker with no credentials or account details and clears it on a successful new sign-in, not on cookie restoration. Preparation failures and definitive, correctable rejections still allow another attempt. Confirmed success is unchanged; no host workaround is needed.
 
 ## 0.2.0
 
