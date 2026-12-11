@@ -2,6 +2,8 @@
 
 Wayfinder maps and tickets have separate PostgreSQL event streams. The API previews creation, creates records and
 reads their current state and history. It does not replace existing Markdown records or switch a Project's planning authority.
+The [HTTP admission flow](../project-registration/README.md#http-admission-flow) shows the Workspace and active
+Project checks that run before the Wayfinder operation is dispatched.
 
 ## Ticket creation flow
 
