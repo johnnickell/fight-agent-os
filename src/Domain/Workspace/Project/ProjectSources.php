@@ -12,7 +12,7 @@ namespace App\Domain\Workspace\Project;
 final readonly class ProjectSources
 {
     /** @var list<SourceDescriptor> */
-    public array $equivalent;
+    private array $equivalent;
 
     /**
      * Constructs ProjectSources
@@ -20,9 +20,9 @@ final readonly class ProjectSources
      * @phpstan-param list<SourceDescriptor> $equivalent
      */
     public function __construct(
-        public ?SourceDescriptor $primary = null,
+        private ?SourceDescriptor $primary = null,
         array $equivalent = [],
-        public ?SourceDescriptor $upstream = null
+        private ?SourceDescriptor $upstream = null
     ) {
         if (count($equivalent) > 7 || ($primary === null && $equivalent !== [])) {
             throw new ProjectInputRejected();
@@ -80,5 +80,31 @@ final readonly class ProjectSources
     public function all(): array
     {
         return $this->primary === null ? [] : [$this->primary, ...$this->equivalent];
+    }
+
+    /**
+     * Returns the equivalent source descriptors
+     *
+     * @return list<SourceDescriptor>
+     */
+    public function getEquivalent(): array
+    {
+        return $this->equivalent;
+    }
+
+    /**
+     * Returns the primary source descriptor
+     */
+    public function getPrimary(): ?SourceDescriptor
+    {
+        return $this->primary;
+    }
+
+    /**
+     * Returns the upstream source descriptor
+     */
+    public function getUpstream(): ?SourceDescriptor
+    {
+        return $this->upstream;
     }
 }

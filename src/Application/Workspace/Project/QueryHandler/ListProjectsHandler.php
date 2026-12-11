@@ -41,13 +41,17 @@ final readonly class ListProjectsHandler implements QueryHandler
         if (!$query instanceof ListProjects) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
-        $projects = $this->projectRepository->slice($query->workspaceId, $query->offset, $query->limit + 1);
+        $projects = $this->projectRepository->slice(
+            $query->getWorkspaceId(),
+            $query->getOffset(),
+            $query->getLimit() + 1
+        );
 
         return new ProjectPage(
-            array_map(ProjectView::fromProject(...), array_slice($projects, 0, $query->limit)),
-            count($projects) > $query->limit,
-            $query->offset,
-            $query->limit
+            array_map(ProjectView::fromProject(...), array_slice($projects, 0, $query->getLimit())),
+            count($projects) > $query->getLimit(),
+            $query->getOffset(),
+            $query->getLimit()
         );
     }
 }

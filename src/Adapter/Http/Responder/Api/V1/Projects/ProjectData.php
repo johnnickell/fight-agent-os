@@ -172,29 +172,32 @@ final readonly class ProjectData implements Arrayable
     {
         $view = $this->projectView;
 
+        $restoreConflicts = $view->getRestoreConflicts();
+
         return [
-            'workspace_id'       => $view->workspaceId->toString(),
-            'project_id'         => $view->projectId->toString(),
-            'display_name'       => $view->displayName,
-            'slug'               => $view->slug,
-            'lifecycle'          => $view->lifecycle->value,
-            'primary_source'     => $view->primarySource?->toArray(),
+            'workspace_id'       => $view->getWorkspaceId()->toString(),
+            'project_id'         => $view->getProjectId()->toString(),
+            'display_name'       => $view->getDisplayName(),
+            'slug'               => $view->getSlug(),
+            'lifecycle'          => $view->getLifecycle()->value,
+            'primary_source'     => $view->getPrimarySource()?->toArray(),
             'equivalent_sources' => array_map(
                 static fn(SourceDescriptor $source): array => $source->toArray(),
-                $view->equivalentSources
+                $view->getEquivalentSources()
             ),
-            'upstream_source'    => $view->upstreamSource?->toArray(),
-            'metadata_revision'  => $view->metadataRevision,
-            'source_revision'    => $view->sourceRevision,
-            'lifecycle_revision' => $view->lifecycleRevision,
-            'restore_conflicts'  => $view->restoreConflicts === null ? null : [
-                'slug' => $view->restoreConflicts->slugClaimed, 'source' => $view->restoreConflicts->sourceClaimed
+            'upstream_source'    => $view->getUpstreamSource()?->toArray(),
+            'metadata_revision'  => $view->getMetadataRevision(),
+            'source_revision'    => $view->getSourceRevision(),
+            'lifecycle_revision' => $view->getLifecycleRevision(),
+            'restore_conflicts'  => $restoreConflicts === null ? null : [
+                'slug'   => $restoreConflicts->isSlugClaimed(),
+                'source' => $restoreConflicts->isSourceClaimed()
             ],
             'actor_type'         => 'user',
-            'created_by'         => $view->createdBy->toString(),
-            'updated_by'         => $view->updatedBy->toString(),
-            'created_at'         => $view->createdAt->format('Y-m-d\TH:i:s.uP'),
-            'updated_at'         => $view->updatedAt->format('Y-m-d\TH:i:s.uP')
+            'created_by'         => $view->getCreatedBy()->toString(),
+            'updated_by'         => $view->getUpdatedBy()->toString(),
+            'created_at'         => $view->getCreatedAt()->format('Y-m-d\TH:i:s.uP'),
+            'updated_at'         => $view->getUpdatedAt()->format('Y-m-d\TH:i:s.uP')
         ];
     }
 }

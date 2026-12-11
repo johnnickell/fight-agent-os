@@ -282,8 +282,9 @@ SQL;
         foreach ($sources->all() as $index => $source) {
             $this->addSource($project, $source, $index === 0 ? 'primary' : 'equivalent');
         }
-        if ($sources->upstream !== null) {
-            $this->addSource($project, $sources->upstream, 'upstream');
+        $upstream = $sources->getUpstream();
+        if ($upstream !== null) {
+            $this->addSource($project, $upstream, 'upstream');
         }
     }
 

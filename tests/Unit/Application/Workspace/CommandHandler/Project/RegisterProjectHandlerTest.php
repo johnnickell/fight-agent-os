@@ -49,9 +49,9 @@ final class RegisterProjectHandlerTest extends TestCase
             $command
         ): void {
             self::assertTrue($this->insideTransaction);
-            self::assertSame($command->projectId, $project->getId());
-            self::assertSame($command->actorId, $project->getCreatedBy());
-            self::assertSame($command->sources, $project->getSources());
+            self::assertSame($command->getProjectId(), $project->getId());
+            self::assertSame($command->getActorId(), $project->getCreatedBy());
+            self::assertSame($command->getSources(), $project->getSources());
             $stored = $project;
         });
         $projectRegistrationAudit->expects(self::once())->method('record')->willReturnCallback(function (
@@ -64,8 +64,10 @@ final class RegisterProjectHandlerTest extends TestCase
             ProjectRegistered $event
         ) use ($command): void {
             self::assertFalse($this->insideTransaction);
-            self::assertSame($command->projectId, $event->projectId);
-            self::assertSame($command->workspaceId, $event->workspaceId);
+            self::assertSame([
+                'workspace_id' => $command->getWorkspaceId()->toString(),
+                'project_id'   => $command->getProjectId()->toString()
+            ], $event->toArray());
         });
         (new RegisterProjectHandler(
             $projectRepository,

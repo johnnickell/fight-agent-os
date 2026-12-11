@@ -22,10 +22,10 @@ final readonly class ListProjectHistory implements Query
      * Validates the page independently of the entry adapter
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public int $offset = 0,
-        public int $limit = 25
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private int $offset = 0,
+        private int $limit = 25
     ) {
         if ($offset < 0 || $offset > 100000 || $limit < 1 || $limit > 100) {
             throw new ProjectInputRejected();
@@ -56,5 +56,37 @@ final readonly class ListProjectHistory implements Query
             'offset'       => $this->offset,
             'limit'        => $this->limit
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the offset
+     */
+    public function getOffset(): int
+    {
+        return $this->offset;
+    }
+
+    /**
+     * Returns the limit
+     */
+    public function getLimit(): int
+    {
+        return $this->limit;
     }
 }

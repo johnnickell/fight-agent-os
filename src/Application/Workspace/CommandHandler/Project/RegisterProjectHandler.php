@@ -54,17 +54,17 @@ final readonly class RegisterProjectHandler implements CommandHandler
         }
         $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
             $project = Project::register(
-                $command->projectId,
-                $command->workspaceId,
-                $command->metadata,
-                $command->sources,
-                $command->actorId,
+                $command->getProjectId(),
+                $command->getWorkspaceId(),
+                $command->getMetadata(),
+                $command->getSources(),
+                $command->getActorId(),
                 $this->clock->now()
             );
             $this->projectRepository->add($project);
             $this->projectRegistrationAudit->record($project);
         });
         // Failure here is post-commit uncertainty, never proof that creation rolled back.
-        $this->eventDispatcher->trigger(new ProjectRegistered($command->workspaceId, $command->projectId));
+        $this->eventDispatcher->trigger(new ProjectRegistered($command->getWorkspaceId(), $command->getProjectId()));
     }
 }

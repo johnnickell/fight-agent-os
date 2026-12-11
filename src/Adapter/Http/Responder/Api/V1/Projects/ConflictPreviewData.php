@@ -50,8 +50,8 @@ final readonly class ConflictPreviewData implements Arrayable
     public function toArray(): array
     {
         return ['conflicts' => [
-            ...($this->projectConflicts->slugClaimed ? ['slug'] : []),
-            ...($this->projectConflicts->sourceClaimed ? ['source'] : [])
+            ...($this->projectConflicts->isSlugClaimed() ? ['slug'] : []),
+            ...($this->projectConflicts->isSourceClaimed() ? ['source'] : [])
         ]];
     }
 }

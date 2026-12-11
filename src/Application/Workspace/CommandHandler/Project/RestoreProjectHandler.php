@@ -55,19 +55,19 @@ final readonly class RestoreProjectHandler implements CommandHandler
             throw new InvalidArgumentException('Unexpected Project command.');
         }
         $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
-            $before = $this->projectRepository->lock($command->workspaceId, $command->projectId);
+            $before = $this->projectRepository->lock($command->getWorkspaceId(), $command->getProjectId());
             if ($before === null) {
                 throw new ResourceNotFound();
             }
             $after = $before->restore(
-                $command->expectedRevision,
-                $command->expectedSourceRevision,
-                $command->actorId,
+                $command->getExpectedRevision(),
+                $command->getExpectedSourceRevision(),
+                $command->getActorId(),
                 $this->clock->now()
             );
             $this->projectRepository->saveTransition($before, $after);
             $this->projectChangeAudit->record($before, $after);
         });
-        $this->eventDispatcher->trigger(new ProjectRestored($command->workspaceId, $command->projectId));
+        $this->eventDispatcher->trigger(new ProjectRestored($command->getWorkspaceId(), $command->getProjectId()));
     }
 }

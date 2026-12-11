@@ -57,19 +57,19 @@ final readonly class ArchiveProjectHandler implements CommandHandler
             throw new InvalidArgumentException('Unexpected Project command.');
         }
         $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
-            $before = $this->projectRepository->lock($command->workspaceId, $command->projectId);
+            $before = $this->projectRepository->lock($command->getWorkspaceId(), $command->getProjectId());
             if ($before === null) {
                 throw new ResourceNotFound();
             }
             $after = $before->archive(
-                $command->expectedRevision,
+                $command->getExpectedRevision(),
                 $this->projectArchiveReferences->hasOpen($before->getId()),
-                $command->actorId,
+                $command->getActorId(),
                 $this->clock->now()
             );
             $this->projectRepository->saveTransition($before, $after);
             $this->projectChangeAudit->record($before, $after);
         });
-        $this->eventDispatcher->trigger(new ProjectArchived($command->workspaceId, $command->projectId));
+        $this->eventDispatcher->trigger(new ProjectArchived($command->getWorkspaceId(), $command->getProjectId()));
     }
 }

@@ -48,21 +48,21 @@ final readonly class ListProjectHistoryHandler implements QueryHandler
         if (!$query instanceof ListProjectHistory) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
-        if ($this->projectRepository->getById($query->workspaceId, $query->projectId) === null) {
+        if ($this->projectRepository->getById($query->getWorkspaceId(), $query->getProjectId()) === null) {
             throw new ResourceNotFound();
         }
         $items = $this->projectChangeAudit->slice(
-            $query->workspaceId,
-            $query->projectId,
-            $query->offset,
-            $query->limit + 1
+            $query->getWorkspaceId(),
+            $query->getProjectId(),
+            $query->getOffset(),
+            $query->getLimit() + 1
         );
 
         return new ProjectHistoryPage(
-            array_slice($items, 0, $query->limit),
-            count($items) > $query->limit,
-            $query->offset,
-            $query->limit
+            array_slice($items, 0, $query->getLimit()),
+            count($items) > $query->getLimit(),
+            $query->getOffset(),
+            $query->getLimit()
         );
     }
 }

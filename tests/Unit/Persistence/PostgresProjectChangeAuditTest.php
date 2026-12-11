@@ -81,16 +81,22 @@ final class PostgresProjectChangeAuditTest extends TestCase
             array_column($rows, 'action')
         );
         [$restore, $archive, $change] = $audit->slice($before->getWorkspaceId(), $before->getId(), 0, 10);
-        self::assertSame([ProjectLifecycle::ARCHIVED, ProjectLifecycle::ACTIVE], [$restore->before, $restore->after]);
-        self::assertSame([ProjectLifecycle::ACTIVE, ProjectLifecycle::ARCHIVED], [$archive->before, $archive->after]);
-        self::assertSame([1, 2], [$archive->beforeRevision, $archive->afterRevision]);
-        self::assertSame([2, 3], [$restore->beforeRevision, $restore->afterRevision]);
-        self::assertEquals($before->getSources(), $change->before);
-        self::assertEquals($sources, $change->after);
-        self::assertEquals($actor, $change->actorId);
-        self::assertEquals($sourceChanged->getUpdatedAt(), $change->at);
-        self::assertSame(SourceChangeReason::LOCATOR_CHANGED, $change->reason);
-        self::assertNull($archive->reason);
+        self::assertSame(
+            [ProjectLifecycle::ARCHIVED, ProjectLifecycle::ACTIVE],
+            [$restore->getBefore(), $restore->getAfter()]
+        );
+        self::assertSame(
+            [ProjectLifecycle::ACTIVE, ProjectLifecycle::ARCHIVED],
+            [$archive->getBefore(), $archive->getAfter()]
+        );
+        self::assertSame([1, 2], [$archive->getBeforeRevision(), $archive->getAfterRevision()]);
+        self::assertSame([2, 3], [$restore->getBeforeRevision(), $restore->getAfterRevision()]);
+        self::assertEquals($before->getSources(), $change->getBefore());
+        self::assertEquals($sources, $change->getAfter());
+        self::assertEquals($actor, $change->getActorId());
+        self::assertEquals($sourceChanged->getUpdatedAt(), $change->getAt());
+        self::assertSame(SourceChangeReason::LOCATOR_CHANGED, $change->getReason());
+        self::assertNull($archive->getReason());
     }
 
     /**

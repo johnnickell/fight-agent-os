@@ -8,11 +8,12 @@ use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 
 /**
@@ -25,11 +26,8 @@ final readonly class ProjectWorkspaceAdmission
     /**
      * Constructs ProjectWorkspaceAdmission
      */
-    public function __construct(
-        private QueryBus $queryBus,
-        private UserRepository $userRepository,
-        private RoleRepository $roleRepository
-    ) {
+    public function __construct(private QueryBus $queryBus)
+    {
     }
 
     /**
@@ -39,16 +37,29 @@ final readonly class ProjectWorkspaceAdmission
     {
         $initial = $this->queryBus->fetch(new FindInitialWorkspace());
         $roleId = RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID);
-        $role = $this->roleRepository->getById($roleId);
-        $user = $this->userRepository->getById($authentication->getUserId());
+        $userId = $authentication->getUserId();
+        try {
+            $role = $this->queryBus->fetch(new GetRoleById($roleId));
+        } catch (ResourceNotFound) {
+            $role = null;
+        }
+        try {
+            $user = $this->queryBus->fetch(new GetUserById($userId));
+        } catch (ResourceNotFound) {
+            $user = null;
+        }
         if (
             $initial === null || !$initial->id->equals($workspaceId) || $user === null
             || $role === null || !$role->isManaged() || $role->getName()->toString() !== 'ROLE_SUPER_ADMIN'
-            || !$user->hasRole($roleId)
         ) {
             throw new PermissionDenied();
         }
+        foreach ($user->getRoleIds() as $assignedRole) {
+            if ($assignedRole->equals($roleId)) {
+                return $userId;
+            }
+        }
 
-        return $authentication->getUserId();
+        throw new PermissionDenied();
     }
 }

@@ -16,7 +16,7 @@ final readonly class GetProjectById implements Query
     /**
      * Constructs GetProjectById
      */
-    public function __construct(public WorkspaceId $workspaceId, public ProjectId $projectId)
+    public function __construct(private WorkspaceId $workspaceId, private ProjectId $projectId)
     {
     }
 
@@ -34,5 +34,21 @@ final readonly class GetProjectById implements Query
     public function toArray(): array
     {
         return ['workspace_id' => $this->workspaceId->toString(), 'project_id' => $this->projectId->toString()];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
     }
 }

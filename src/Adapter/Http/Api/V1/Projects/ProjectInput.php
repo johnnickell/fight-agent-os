@@ -144,8 +144,8 @@ final readonly class ProjectInput
         }
 
         return new ProjectSources(
-            $sources->primary,
-            $sources->equivalent,
+            $sources->getPrimary(),
+            $sources->getEquivalent(),
             $upstream === null ? null : SourceDescriptor::fromInput((array) $upstream)
         );
     }

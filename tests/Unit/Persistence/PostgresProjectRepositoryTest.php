@@ -269,7 +269,7 @@ final class PostgresProjectRepositoryTest extends TestCase
             (new PostgresProjectRepository($connection))->add($this->project());
             self::fail('Expected persistence to reject the conflicting Project.');
         } catch (ProjectConflict $conflict) {
-            self::assertSame($reason, $conflict->reason);
+            self::assertSame($reason, $conflict->getReason());
         } catch (UniqueConstraintViolationException $exception) {
             self::assertNull($reason);
             self::assertSame($failure, $exception);
@@ -297,7 +297,7 @@ final class PostgresProjectRepositoryTest extends TestCase
             new PostgresProjectRepository($connection)->saveTransition($before, $after);
             self::fail('Expected the competing source claim to refuse restore.');
         } catch (ProjectConflict $conflict) {
-            self::assertSame('source', $conflict->reason);
+            self::assertSame('source', $conflict->getReason());
         }
     }
 
@@ -368,7 +368,7 @@ final class PostgresProjectRepositoryTest extends TestCase
         $current = new PostgresProjectRepository($connection)->lock($workspaceId, $project->getId());
         self::assertNotNull($current);
         self::assertEquals([$this->source('primary')], $current->getSources()->all());
-        self::assertEquals($this->source('upstream'), $current->getSources()->upstream);
+        self::assertEquals($this->source('upstream'), $current->getSources()->getUpstream());
     }
 
     /**

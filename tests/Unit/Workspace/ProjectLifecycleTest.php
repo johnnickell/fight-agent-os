@@ -79,7 +79,7 @@ final class ProjectLifecycleTest extends TestCase
             };
             self::fail('Expected a Project conflict');
         } catch (ProjectConflict $conflict) {
-            self::assertSame($expected, $conflict->reason);
+            self::assertSame($expected, $conflict->getReason());
         }
     }
 

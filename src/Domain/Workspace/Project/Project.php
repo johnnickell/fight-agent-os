@@ -109,7 +109,7 @@ final readonly class Project
      */
     public function getDisplayName(): string
     {
-        return $this->metadata->displayName;
+        return $this->metadata->getDisplayName();
     }
 
     /**
@@ -117,7 +117,7 @@ final readonly class Project
      */
     public function getSlug(): string
     {
-        return $this->metadata->slug;
+        return $this->metadata->getSlug();
     }
 
     /**
@@ -133,7 +133,7 @@ final readonly class Project
      */
     public function hasSourceClaims(): bool
     {
-        return $this->sources->primary !== null;
+        return $this->sources->getPrimary() !== null;
     }
 
     /**
@@ -155,7 +155,7 @@ final readonly class Project
      */
     public function matchesUpstream(SourceDescriptor $source): bool
     {
-        return $this->sources->upstream?->key() === $source->key();
+        return $this->sources->getUpstream()?->key() === $source->key();
     }
 
     /**

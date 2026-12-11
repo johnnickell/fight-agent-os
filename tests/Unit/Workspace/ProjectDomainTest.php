@@ -46,14 +46,17 @@ final class ProjectDomainTest extends TestCase
         self::assertFalse($workspace->equals(ProjectId::fromString($workspace->toString())));
         self::assertSame($projectId, $project->getId());
         $view = ProjectView::fromProject($project);
-        self::assertSame($workspace, $view->workspaceId);
-        self::assertSame($projectId, $view->projectId);
-        self::assertSame([1, 1, 1], [$view->metadataRevision, $view->sourceRevision, $view->lifecycleRevision]);
-        self::assertSame($actor, $view->createdBy);
-        self::assertSame($actor, $view->updatedBy);
-        self::assertSame($now, $view->createdAt);
-        self::assertNull($view->primarySource);
-        self::assertSame([], $view->equivalentSources);
+        self::assertSame($workspace, $view->getWorkspaceId());
+        self::assertSame($projectId, $view->getProjectId());
+        self::assertSame(
+            [1, 1, 1],
+            [$view->getMetadataRevision(), $view->getSourceRevision(), $view->getLifecycleRevision()]
+        );
+        self::assertSame($actor, $view->getCreatedBy());
+        self::assertSame($actor, $view->getUpdatedBy());
+        self::assertSame($now, $view->getCreatedAt());
+        self::assertNull($view->getPrimarySource());
+        self::assertSame([], $view->getEquivalentSources());
         self::assertEquals($project, Project::reconstitute(
             $projectId,
             $workspace,
@@ -78,7 +81,7 @@ final class ProjectDomainTest extends TestCase
     {
         $conflict = new ProjectConflict('name');
 
-        self::assertSame('name', $conflict->reason);
+        self::assertSame('name', $conflict->getReason());
         self::assertSame('Project conflicts.', $conflict->getMessage());
     }
 
@@ -282,7 +285,7 @@ final class ProjectDomainTest extends TestCase
             'type' => 'git_network_v1', 'locator' => 'https://github.com/upstream/project'
         ]);
         self::assertNotSame($fork->key(), $upstream->key());
-        self::assertSame(80, strlen((new ProjectMetadata('Équipe', str_repeat('a', 80)))->slug));
+        self::assertSame(80, strlen((new ProjectMetadata('Équipe', str_repeat('a', 80)))->getSlug()));
     }
 
     /**
