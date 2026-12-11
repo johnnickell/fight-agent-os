@@ -35,7 +35,7 @@ Jev timing and expanded history remain deferred.
 | [TASK-00168](../tasks/00168-TASK.md) | Enforce staged compaction at safe session boundaries | done |
 | [TASK-00169](../tasks/00169-TASK.md) | Evaluate compaction timing with Jev after each eligible turn | needs-info |
 | [TASK-00170](../tasks/00170-TASK.md) | Inspect compaction history and annotate recovery incidents | needs-info |
-| [TASK-00689](../tasks/00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | ready-for-agent |
+| [TASK-00689](../tasks/00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
