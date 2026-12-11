@@ -710,4 +710,5 @@
 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | ready-for-agent | — |
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
+| [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | ready-for-agent | — |
 <!-- /planning:records -->
