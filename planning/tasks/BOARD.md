@@ -54,6 +54,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00689](00689-TASK.md) | Enable staged compaction by default in Fight Pi sessions | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
