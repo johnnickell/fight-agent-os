@@ -27,6 +27,14 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | — (standalone chore) | ready-for-agent | — | — |
+| 2 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | ready-for-agent | — | — |
+| 3 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | — (standalone bug) | ready-for-agent | — | — |
+| 4 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | ready-for-agent | — | — |
+| 5 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | — (standalone chore) | ready-for-agent | — | — |
+| 6 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | — (standalone chore) | ready-for-agent | — | — |
+| 7 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | — (standalone chore) | ready-for-agent | — | — |
+| 8 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | — (standalone chore) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 17 | [TASK-00601](00601-TASK.md) | Adopt the shared React frontend in the Laravel skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 | 18 | [TASK-00602](00602-TASK.md) | Adopt the shared React frontend in the Yii skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
