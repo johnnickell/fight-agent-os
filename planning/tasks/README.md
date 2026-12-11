@@ -695,4 +695,12 @@
 | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | done | — |
 | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | done | — |
+| [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | ready-for-agent | — |
+| [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | ready-for-agent | — |
+| [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | ready-for-agent | — |
+| [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | ready-for-agent | — |
+| [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | ready-for-agent | — |
+| [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | ready-for-agent | — |
+| [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | ready-for-agent | — |
+| [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
 <!-- /planning:records -->
