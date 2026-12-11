@@ -72,8 +72,8 @@ final class WayfinderUseCasesTest extends TestCase
             $this->time
         );
         $this->mapCommand = new CreateWayfinderMap(
-            $this->project->workspaceId,
-            $this->project->id,
+            $this->project->getWorkspaceId(),
+            $this->project->getId(),
             WayfinderMapId::generate(),
             new PlanningActor($userId),
             new WayfinderMapSlug('Next'),
@@ -81,13 +81,13 @@ final class WayfinderUseCasesTest extends TestCase
         );
         $this->map = WayfinderMap::create(
             $this->mapCommand->getMapId(),
-            $this->project->id,
+            $this->project->getId(),
             $this->mapCommand->getSlug(),
             $this->mapCommand->getContent()
         );
         $this->ticketCommand = new CreateWayfinderTicket(
-            $this->project->workspaceId,
-            $this->project->id,
+            $this->project->getWorkspaceId(),
+            $this->project->getId(),
             $this->mapCommand->getMapId(),
             WayfinderTicketId::generate(),
             new PlanningActor(AgentId::generate()),

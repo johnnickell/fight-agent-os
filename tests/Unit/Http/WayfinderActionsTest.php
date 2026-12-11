@@ -129,8 +129,8 @@ final class WayfinderActionsTest extends TestCase
             &$id,
             $ticket
         ): void {
-            self::assertSame($this->project->id, $command->getProjectId());
-            self::assertSame($this->project->workspaceId, $command->getWorkspaceId());
+            self::assertSame($this->project->getId(), $command->getProjectId());
+            self::assertSame($this->project->getWorkspaceId(), $command->getWorkspaceId());
             self::assertEquals($this->actor->getId(), $command->getActor()->getId());
             self::assertNull($command->getCorrelationId());
             self::assertSame(str_repeat('a', 32), $command->getRequestCorrelationId());
@@ -186,8 +186,8 @@ final class WayfinderActionsTest extends TestCase
         $queries->expects(self::once())->method('fetch')->willReturnCallback(function (
             PreviewWayfinderMapCreation|PreviewWayfinderTicketCreation $query
         ) use ($ticket): WayfinderCreationPreview {
-            self::assertSame($this->project->id, $query->getProjectId());
-            self::assertSame($this->project->workspaceId, $query->getWorkspaceId());
+            self::assertSame($this->project->getId(), $query->getProjectId());
+            self::assertSame($this->project->getWorkspaceId(), $query->getWorkspaceId());
             if ($ticket) {
                 self::assertInstanceOf(PreviewWayfinderTicketCreation::class, $query);
                 self::assertEquals($this->map, $query->getMapId());
@@ -264,8 +264,8 @@ final class WayfinderActionsTest extends TestCase
     #[DataProvider('readKinds')]
     public function testReadResponse(string $kind): void
     {
-        $workspace = $this->project->workspaceId;
-        $project = $this->project->id;
+        $workspace = $this->project->getWorkspaceId();
+        $project = $this->project->getId();
         $map = new WayfinderMapSummary($this->map, 'path', 1);
         $ticket = new WayfinderTicketSummary($this->ticket, new WayfinderReference(4), 1);
         $mapData = ['id' => $this->map->toString(), 'slug' => 'path', 'version' => 1];
@@ -384,7 +384,7 @@ final class WayfinderActionsTest extends TestCase
     {
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::once())->method('fetch')->with(self::isInstanceOf(FindInitialWorkspace::class))
-            ->willReturn(new WorkspaceView($this->project->workspaceId, $this->at));
+            ->willReturn(new WorkspaceView($this->project->getWorkspaceId(), $this->at));
         $users = $this->createStub(UserRepository::class);
         $users->method('getById')->willReturn($this->actor);
         $roles = $this->createStub(RoleRepository::class);
@@ -392,7 +392,8 @@ final class WayfinderActionsTest extends TestCase
             Role::defineManaged($this->managedRole, RoleName::fromString('ROLE_SUPER_ADMIN'), [], $this->at)
         );
         $projects = $this->createMock(ProjectRepository::class);
-        $projects->expects(self::once())->method('getById')->with($this->project->workspaceId, $this->project->id)
+        $projects->expects(self::once())->method('getById')
+            ->with($this->project->getWorkspaceId(), $this->project->getId())
             ->willReturn($available ? $this->project : null);
 
         return new WayfinderAdmission(new ProjectWorkspaceAdmission($queries, $users, $roles), $projects);
@@ -405,8 +406,8 @@ final class WayfinderActionsTest extends TestCase
     {
         $route = $this->createStub(RouteInterface::class);
         $route->method('getArgument')->willReturnMap([
-            ['workspace_id', null, $this->project->workspaceId->toString()],
-            ['project_id', null, $this->project->id->toString()],
+            ['workspace_id', null, $this->project->getWorkspaceId()->toString()],
+            ['project_id', null, $this->project->getId()->toString()],
             ['map_id', null, $this->map->toString()],
             ['ticket_id', null, $ticket ?? $this->ticket->toString()]
         ]);

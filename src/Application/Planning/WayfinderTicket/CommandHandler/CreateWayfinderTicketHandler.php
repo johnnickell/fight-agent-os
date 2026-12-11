@@ -68,14 +68,14 @@ final readonly class CreateWayfinderTicketHandler implements CommandHandler
             if ($project === null || !$project->isActive()) {
                 throw new ResourceNotFound();
             }
-            $parent = $this->wayfinderMapRepository->lockActiveMap($project->id, $command->getMapId());
+            $parent = $this->wayfinderMapRepository->lockActiveMap($project->getId(), $command->getMapId());
             if ($parent === null) {
                 throw new ResourceNotFound();
             }
             $ticket = WayfinderTicket::create(
                 $command->getTicketId(),
                 $parent,
-                $this->wayfinderTicketRepository->nextReference($project->id),
+                $this->wayfinderTicketRepository->nextReference($project->getId()),
                 $command->getContent()
             );
             $event = WayfinderCreationMessage::create(
@@ -87,7 +87,7 @@ final readonly class CreateWayfinderTicketHandler implements CommandHandler
                 $command->getRequestCorrelationId()
             );
             $this->wayfinderTicketRepository->addTicket($ticket, $event);
-            $this->wayfinderCreationAudit->record($command->getWorkspaceId(), $project->id, $event);
+            $this->wayfinderCreationAudit->record($command->getWorkspaceId(), $project->getId(), $event);
 
             return $event;
         };

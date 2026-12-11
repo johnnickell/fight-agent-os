@@ -66,8 +66,8 @@ final readonly class CreateWayfinderMapAction
         [$slug, $content] = WayfinderInput::mapCreation($request);
         $mapId = WayfinderMapId::generate();
         $this->commandBus->execute(new CreateWayfinderMap(
-            $project->workspaceId,
-            $project->id,
+            $project->getWorkspaceId(),
+            $project->getId(),
             $mapId,
             new PlanningActor($actor),
             $slug,

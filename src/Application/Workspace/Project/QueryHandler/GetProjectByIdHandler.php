@@ -51,8 +51,11 @@ final readonly class GetProjectByIdHandler implements QueryHandler
             return ProjectView::fromProject($project);
         }
         $conflicts = new ProjectConflicts(
-            $this->projectRepository->hasActiveSlug($project->workspaceId, $project->metadata->slug),
-            $this->projectRepository->countActiveSourceOwners($project->workspaceId, $project->sources->all()) > 0
+            $this->projectRepository->hasActiveSlug($project->getWorkspaceId(), $project->getSlug()),
+            $this->projectRepository->countActiveSourceOwners(
+                $project->getWorkspaceId(),
+                $project->getSources()->all()
+            ) > 0
         );
 
         return ProjectView::fromProject($project, $conflicts);

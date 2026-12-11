@@ -52,14 +52,14 @@ final readonly class PreviewProjectSourceChangeHandler implements QueryHandler
         $owners = $this->projectRepository->countActiveSourceOwners(
             $query->workspaceId,
             $query->sources->all(),
-            $project->id
+            $project->getId()
         );
 
         return new ProjectSourceChangePreview(
             $query->sources,
-            $project->lifecycle,
-            $project->sourceRevision,
-            $project->lifecycleRevision,
+            $project->getLifecycle(),
+            $project->getSourceRevision(),
+            $project->getLifecycleRevision(),
             $owners > 0
         );
     }

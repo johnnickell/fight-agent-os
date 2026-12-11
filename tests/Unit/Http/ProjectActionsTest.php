@@ -778,7 +778,7 @@ final class ProjectActionsTest extends TestCase
                 1,
                 2,
                 new ProjectSources(),
-                $project->sources,
+                $project->getSources(),
                 SourceChangeReason::LOCATOR_CHANGED
             ),
             new ProjectChange($actor, $this->at, 1, 2, ProjectLifecycle::ACTIVE, ProjectLifecycle::ARCHIVED)

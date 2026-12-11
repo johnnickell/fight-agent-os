@@ -98,9 +98,9 @@ final readonly class CheckoutLinkConfirmation
     ): string {
         return hash_hmac('sha256', serialize([
             $existing === null ? 'LINK_PROJECT_CHECKOUTS' : 'RELINK_PROJECT_CHECKOUTS',
-            $expires, $actorId->toString(), $project->workspaceId->toString(),
-            $project->id->toString(), $project->metadataRevision, $project->sourceRevision, $project->lifecycleRevision,
-            $project->checkoutRevision, $host->id->toString(), $host->revision,
+            $expires, $actorId->toString(), $project->getWorkspaceId()->toString(),
+            $project->getId()->toString(), $project->getMetadataRevision(), $project->getSourceRevision(),
+            $project->getLifecycleRevision(), $project->getCheckoutRevision(), $host->id->toString(), $host->revision,
             $evidence->canonical(), $existing, array_map(static fn(CheckoutLinkImpact $link): array => [
                 $link->worktreeId->toString(), $link->rootLocator, $link->relativePath,
                 $link->availabilityAfter, $link->designated

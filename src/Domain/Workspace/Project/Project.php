@@ -20,19 +20,19 @@ final readonly class Project
      * Constructs Project
      */
     private function __construct(
-        public ProjectId $id,
-        public WorkspaceId $workspaceId,
-        public ProjectMetadata $metadata,
-        public ProjectSources $sources,
-        public UserId $createdBy,
-        public UserId $updatedBy,
-        public DateTimeImmutable $createdAt,
-        public DateTimeImmutable $updatedAt,
-        public int $metadataRevision,
-        public int $sourceRevision,
-        public int $lifecycleRevision,
-        public int $checkoutRevision = 1,
-        public ProjectLifecycle $lifecycle = ProjectLifecycle::ACTIVE
+        private ProjectId $id,
+        private WorkspaceId $workspaceId,
+        private ProjectMetadata $metadata,
+        private ProjectSources $sources,
+        private UserId $createdBy,
+        private UserId $updatedBy,
+        private DateTimeImmutable $createdAt,
+        private DateTimeImmutable $updatedAt,
+        private int $metadataRevision,
+        private int $sourceRevision,
+        private int $lifecycleRevision,
+        private int $checkoutRevision = 1,
+        private ProjectLifecycle $lifecycle = ProjectLifecycle::ACTIVE
     ) {
         if (min($metadataRevision, $sourceRevision, $lifecycleRevision, $checkoutRevision) < 1) {
             throw new LogicException('Invalid persisted Project revisions.');
@@ -86,6 +86,148 @@ final readonly class Project
             $checkoutRevision,
             $lifecycle
         );
+    }
+
+    /**
+     * Returns the Project identity
+     */
+    public function getId(): ProjectId
+    {
+        return $this->id;
+    }
+
+    /**
+     * Returns the owning Workspace identity
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the registered display name
+     */
+    public function getDisplayName(): string
+    {
+        return $this->metadata->displayName;
+    }
+
+    /**
+     * Returns the canonical slug used for Workspace claims
+     */
+    public function getSlug(): string
+    {
+        return $this->metadata->slug;
+    }
+
+    /**
+     * Returns the registered source descriptors for reads and current-state mapping
+     */
+    public function getSources(): ProjectSources
+    {
+        return $this->sources;
+    }
+
+    /**
+     * Reports whether the Project claims any source
+     */
+    public function hasSourceClaims(): bool
+    {
+        return $this->sources->primary !== null;
+    }
+
+    /**
+     * Reports whether the descriptor matches a primary or equivalent source claim
+     */
+    public function claimsSource(SourceDescriptor $source): bool
+    {
+        foreach ($this->sources->all() as $claim) {
+            if ($claim->key() === $source->key()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Reports whether the descriptor is the upstream, which is not a Project claim
+     */
+    public function matchesUpstream(SourceDescriptor $source): bool
+    {
+        return $this->sources->upstream?->key() === $source->key();
+    }
+
+    /**
+     * Returns the registration actor
+     */
+    public function getCreatedBy(): UserId
+    {
+        return $this->createdBy;
+    }
+
+    /**
+     * Returns the actor who last updated the Project
+     */
+    public function getUpdatedBy(): UserId
+    {
+        return $this->updatedBy;
+    }
+
+    /**
+     * Returns the registration time
+     */
+    public function getCreatedAt(): DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    /**
+     * Returns the last Project update time
+     */
+    public function getUpdatedAt(): DateTimeImmutable
+    {
+        return $this->updatedAt;
+    }
+
+    /**
+     * Returns the current metadata revision
+     */
+    public function getMetadataRevision(): int
+    {
+        return $this->metadataRevision;
+    }
+
+    /**
+     * Returns the current source revision
+     */
+    public function getSourceRevision(): int
+    {
+        return $this->sourceRevision;
+    }
+
+    /**
+     * Returns the current lifecycle revision
+     */
+    public function getLifecycleRevision(): int
+    {
+        return $this->lifecycleRevision;
+    }
+
+    /**
+     * Returns the current checkout revision
+     */
+    public function getCheckoutRevision(): int
+    {
+        return $this->checkoutRevision;
+    }
+
+    /**
+     * Returns the current lifecycle state
+     */
+    public function getLifecycle(): ProjectLifecycle
+    {
+        return $this->lifecycle;
     }
 
     /**

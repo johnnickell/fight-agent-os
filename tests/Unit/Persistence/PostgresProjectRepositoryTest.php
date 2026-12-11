@@ -49,18 +49,19 @@ final class PostgresProjectRepositoryTest extends TestCase
         $restored = (new PostgresProjectRepository($connection))->getById($workspace, $project);
 
         self::assertNotNull($restored);
-        self::assertSame($project->toString(), $restored->id->toString());
-        self::assertSame($workspace->toString(), $restored->workspaceId->toString());
-        self::assertSame('project-alpha', $restored->metadata->slug);
-        $revisions = [$restored->metadataRevision, $restored->sourceRevision, $restored->lifecycleRevision];
-        self::assertSame([2, 3, 4], $revisions);
-        self::assertSame(5, $restored->checkoutRevision);
-        self::assertSame($row['created_by'], $restored->createdBy->toString());
-        self::assertSame($row['updated_by'], $restored->updatedBy->toString());
-        self::assertEquals(new DateTimeImmutable('2026-10-21T12:00:00.123456Z'), $restored->updatedAt);
+        self::assertSame($project->toString(), $restored->getId()->toString());
+        self::assertSame($workspace->toString(), $restored->getWorkspaceId()->toString());
+        self::assertSame('project-alpha', $restored->getSlug());
+        self::assertSame([2, 3, 4], [
+            $restored->getMetadataRevision(), $restored->getSourceRevision(), $restored->getLifecycleRevision()
+        ]);
+        self::assertSame(5, $restored->getCheckoutRevision());
+        self::assertSame($row['created_by'], $restored->getCreatedBy()->toString());
+        self::assertSame($row['updated_by'], $restored->getUpdatedBy()->toString());
+        self::assertEquals(new DateTimeImmutable('2026-10-21T12:00:00.123456Z'), $restored->getUpdatedAt());
         self::assertSame(['primary', 'mirror'], array_map(
             static fn (SourceDescriptor $source): string => (string) $source->toArray()['repository'],
-            $restored->sources->all()
+            $restored->getSources()->all()
         ));
     }
 
@@ -90,11 +91,11 @@ final class PostgresProjectRepositoryTest extends TestCase
 
         $page = new PostgresProjectRepository($connection)->slice($workspace, 3, 2);
         self::assertSame([$first->toString(), $second->toString()], array_map(
-            static fn (Project $project): string => $project->id->toString(),
+            static fn (Project $project): string => $project->getId()->toString(),
             $page
         ));
-        self::assertSame([], $page[0]->sources->all());
-        self::assertEquals([$this->source('b'), $this->source('c')], $page[1]->sources->all());
+        self::assertSame([], $page[0]->getSources()->all());
+        self::assertEquals([$this->source('b'), $this->source('c')], $page[1]->getSources()->all());
     }
 
     /**
@@ -236,17 +237,17 @@ final class PostgresProjectRepositoryTest extends TestCase
 
         (new PostgresProjectRepository($connection))->add($project);
 
-        self::assertSame($project->id->toString(), $claims['projects'][0]['id']);
+        self::assertSame($project->getId()->toString(), $claims['projects'][0]['id']);
         self::assertSame('project-alpha', $claims['projects'][0]['canonical_slug']);
         self::assertSame(['primary', 'equivalent'], array_column($claims['project_sources'], 'source_role'));
         self::assertSame([
             $this->source('primary')->key(), $this->source('mirror')->key()
         ], array_column($claims['project_sources'], 'source_key'));
-        self::assertSame([$project->id->toString(), $project->id->toString()], array_column(
+        self::assertSame([$project->getId()->toString(), $project->getId()->toString()], array_column(
             $claims['project_sources'],
             'project_id'
         ));
-        self::assertSame([$project->workspaceId->toString(), $project->workspaceId->toString()], array_column(
+        self::assertSame([$project->getWorkspaceId()->toString(), $project->getWorkspaceId()->toString()], array_column(
             $claims['project_sources'],
             'workspace_id'
         ));
@@ -281,8 +282,8 @@ final class PostgresProjectRepositoryTest extends TestCase
     public function testRestoreReportsCompetingSourceClaim(): void
     {
         $project = $this->project();
-        $before = $project->archive(1, false, $project->updatedBy, $project->updatedAt->modify('+1 second'));
-        $after = $before->restore(2, 1, $before->updatedBy, $before->updatedAt->modify('+1 second'));
+        $before = $project->archive(1, false, $project->getUpdatedBy(), $project->getUpdatedAt()->modify('+1 second'));
+        $after = $before->restore(2, 1, $before->getUpdatedBy(), $before->getUpdatedAt()->modify('+1 second'));
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
         $connection->expects(self::once())->method('update')->willReturn(1);
@@ -330,18 +331,21 @@ final class PostgresProjectRepositoryTest extends TestCase
     public function testClaimOwnerCountExcludesTheSelectedProject(): void
     {
         $project = $this->project();
-        $keys = array_map(static fn (SourceDescriptor $source): string => $source->key(), $project->sources->all());
+        $keys = array_map(
+            static fn (SourceDescriptor $source): string => $source->key(),
+            $project->getSources()->all()
+        );
         $connection = $this->createMock(Connection::class);
         $connection->expects(self::once())->method('fetchOne')->with(
             self::stringContains('AND project_id <> ?'),
-            [$project->workspaceId->toString(), $keys, $project->id->toString()]
+            [$project->getWorkspaceId()->toString(), $keys, $project->getId()->toString()]
         )->willReturn('2');
         $repository = new PostgresProjectRepository($connection);
-        self::assertSame(0, $repository->countActiveSourceOwners($project->workspaceId, []));
+        self::assertSame(0, $repository->countActiveSourceOwners($project->getWorkspaceId(), []));
         self::assertSame(2, $repository->countActiveSourceOwners(
-            $project->workspaceId,
-            $project->sources->all(),
-            $project->id
+            $project->getWorkspaceId(),
+            $project->getSources()->all(),
+            $project->getId()
         ));
     }
 
@@ -351,20 +355,20 @@ final class PostgresProjectRepositoryTest extends TestCase
     public function testLockRestoresTheQualifiedSourceRoles(): void
     {
         $project = $this->project();
-        $workspaceId = $project->workspaceId;
-        $scope = [$workspaceId->toString(), $project->id->toString()];
+        $workspaceId = $project->getWorkspaceId();
+        $scope = [$workspaceId->toString(), $project->getId()->toString()];
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
         $connection->expects(self::once())->method('fetchAssociative')->with(self::stringContains('FOR UPDATE'), $scope)
-            ->willReturn($this->row($workspaceId, $project->id));
+            ->willReturn($this->row($workspaceId, $project->getId()));
         $connection->expects(self::once())->method('fetchAllAssociative')->with(self::anything(), $scope)->willReturn([
             ['source_role' => 'upstream', 'source_key' => $this->source('upstream')->key()],
             ['source_role' => 'primary', 'source_key' => $this->source('primary')->key()]
         ]);
-        $current = new PostgresProjectRepository($connection)->lock($workspaceId, $project->id);
+        $current = new PostgresProjectRepository($connection)->lock($workspaceId, $project->getId());
         self::assertNotNull($current);
-        self::assertEquals([$this->source('primary')], $current->sources->all());
-        self::assertEquals($this->source('upstream'), $current->sources->upstream);
+        self::assertEquals([$this->source('primary')], $current->getSources()->all());
+        self::assertEquals($this->source('upstream'), $current->getSources()->upstream);
     }
 
     /**
@@ -374,24 +378,27 @@ final class PostgresProjectRepositoryTest extends TestCase
     public function testScopedTransitionClaimWrites(string $transition): void
     {
         $before = $this->project();
-        $at = $before->updatedAt->modify('+1 second');
+        $at = $before->getUpdatedAt()->modify('+1 second');
         $after = match ($transition) {
-            'archive' => $before->archive(1, false, $before->updatedBy, $at),
+            'archive' => $before->archive(1, false, $before->getUpdatedBy(), $at),
             default   => $before->changeSource(
                 new ProjectSources($this->source('new'), upstream: $this->source('upstream')),
                 1,
                 1,
-                $before->updatedBy,
+                $before->getUpdatedBy(),
                 $at
             )
         };
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
-        $scope = ['workspace_id' => $before->workspaceId->toString(), 'project_id' => $before->id->toString()];
+        $scope = [
+            'workspace_id' => $before->getWorkspaceId()->toString(),
+            'project_id'   => $before->getId()->toString()
+        ];
         $connection->expects(self::once())->method('update')->with('projects', self::callback(
-            static fn (array $changes): bool => $changes['source_revision'] === $after->sourceRevision
-                && $changes['lifecycle_revision'] === $after->lifecycleRevision
-                && $changes['lifecycle'] === $after->lifecycle->value
+            static fn (array $changes): bool => $changes['source_revision'] === $after->getSourceRevision()
+                && $changes['lifecycle_revision'] === $after->getLifecycleRevision()
+                && $changes['lifecycle'] === $after->getLifecycle()->value
         ), [
             'workspace_id'       => $scope['workspace_id'],
             'id'                 => $scope['project_id'],

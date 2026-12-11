@@ -247,7 +247,7 @@ SQL);
             fn() => $this->container->get(ProjectRepository::class)->add($project)
         );
 
-        return $project->id;
+        return $project->getId();
     }
 
     /**

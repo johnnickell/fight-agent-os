@@ -80,6 +80,6 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
             $this->checkoutLinkAudit->superseded($superseded, $command->actorId, $at);
             $this->checkoutLinkAudit->linked($replacement, true, $command->actorId, $at);
         });
-        $this->eventDispatcher->trigger(new CheckoutRelinked($project->id, $replacement->checkout->id));
+        $this->eventDispatcher->trigger(new CheckoutRelinked($project->getId(), $replacement->checkout->id));
     }
 }

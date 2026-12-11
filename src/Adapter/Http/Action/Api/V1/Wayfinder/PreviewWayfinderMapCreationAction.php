@@ -63,8 +63,8 @@ final readonly class PreviewWayfinderMapCreationAction
         [$slug, $content] = WayfinderInput::mapCreation($request);
 
         return $this->responder->preview($this->queryBus->fetch(new PreviewWayfinderMapCreation(
-            $project->workspaceId,
-            $project->id,
+            $project->getWorkspaceId(),
+            $project->getId(),
             $slug,
             $content
         )));

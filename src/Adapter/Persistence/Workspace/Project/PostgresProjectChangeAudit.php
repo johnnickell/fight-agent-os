@@ -44,28 +44,28 @@ final readonly class PostgresProjectChangeAudit implements ProjectChangeAudit
         }
         $sourceChanged = $reason !== null;
         if ($reason === null) {
-            $change = ['before' => $before->lifecycle->value, 'after' => $after->lifecycle->value];
+            $change = ['before' => $before->getLifecycle()->value, 'after' => $after->getLifecycle()->value];
             $action = $after->isActive() ? 'project_restored' : 'project_archived';
         } else {
             $change = [
-                'before' => $before->sources->toArray(),
-                'after'  => $after->sources->toArray(),
+                'before' => $before->getSources()->toArray(),
+                'after'  => $after->getSources()->toArray(),
                 'reason' => $reason->value
             ];
             $action = 'project_source_changed';
         }
         $this->connection->insert('workspace_audit', [
             'id'                   => MessageId::generate()->toString(),
-            'workspace_id'         => $after->workspaceId->toString(),
-            'project_id'           => $after->id->toString(),
+            'workspace_id'         => $after->getWorkspaceId()->toString(),
+            'project_id'           => $after->getId()->toString(),
             'actor_type'           => 'user',
-            'actor_id'             => $after->updatedBy->toString(),
+            'actor_id'             => $after->getUpdatedBy()->toString(),
             'action'               => $action,
-            'predecessor_revision' => $sourceChanged ? $before->sourceRevision : $before->lifecycleRevision,
-            'result_revision'      => $sourceChanged ? $after->sourceRevision : $after->lifecycleRevision,
+            'predecessor_revision' => $sourceChanged ? $before->getSourceRevision() : $before->getLifecycleRevision(),
+            'result_revision'      => $sourceChanged ? $after->getSourceRevision() : $after->getLifecycleRevision(),
             'result_code'          => 'changed',
             'project_change'       => json_encode($change, JSON_THROW_ON_ERROR),
-            'created_at'           => $after->updatedAt->format('Y-m-d H:i:s.uP')
+            'created_at'           => $after->getUpdatedAt()->format('Y-m-d H:i:s.uP')
         ]);
     }
 

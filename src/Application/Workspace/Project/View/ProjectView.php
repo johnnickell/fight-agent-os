@@ -49,22 +49,24 @@ final readonly class ProjectView
      */
     public static function fromProject(Project $project, ?ProjectConflicts $restoreConflicts = null): self
     {
+        $sources = $project->getSources();
+
         return new self(
-            $project->id,
-            $project->workspaceId,
-            $project->metadata->displayName,
-            $project->metadata->slug,
-            $project->sources->primary,
-            $project->sources->equivalent,
-            $project->createdBy,
-            $project->updatedBy,
-            $project->createdAt,
-            $project->updatedAt,
-            $project->metadataRevision,
-            $project->sourceRevision,
-            $project->lifecycleRevision,
-            $project->lifecycle,
-            $project->sources->upstream,
+            $project->getId(),
+            $project->getWorkspaceId(),
+            $project->getDisplayName(),
+            $project->getSlug(),
+            $sources->primary,
+            $sources->equivalent,
+            $project->getCreatedBy(),
+            $project->getUpdatedBy(),
+            $project->getCreatedAt(),
+            $project->getUpdatedAt(),
+            $project->getMetadataRevision(),
+            $project->getSourceRevision(),
+            $project->getLifecycleRevision(),
+            $project->getLifecycle(),
+            $sources->upstream,
             $restoreConflicts
         );
     }

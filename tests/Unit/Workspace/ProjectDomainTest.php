@@ -33,16 +33,18 @@ final class ProjectDomainTest extends TestCase
         $actor = UserId::generate();
         $now = new DateTimeImmutable('2026-10-20T12:00:00.123456+00:00');
         $projectId = ProjectId::generate();
+        $metadata = new ProjectMetadata('Project Alpha', 'project-alpha');
+        $sources = new ProjectSources();
         $project = Project::register(
             $projectId,
             $workspace,
-            new ProjectMetadata('Project Alpha', 'project-alpha'),
-            new ProjectSources(),
+            $metadata,
+            $sources,
             $actor,
             $now
         );
         self::assertFalse($workspace->equals(ProjectId::fromString($workspace->toString())));
-        self::assertSame($projectId, $project->id);
+        self::assertSame($projectId, $project->getId());
         $view = ProjectView::fromProject($project);
         self::assertSame($workspace, $view->workspaceId);
         self::assertSame($projectId, $view->projectId);
@@ -55,8 +57,8 @@ final class ProjectDomainTest extends TestCase
         self::assertEquals($project, Project::reconstitute(
             $projectId,
             $workspace,
-            $project->metadata,
-            $project->sources,
+            $metadata,
+            $sources,
             $actor,
             $actor,
             $now,
