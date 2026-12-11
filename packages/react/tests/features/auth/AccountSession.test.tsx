@@ -467,13 +467,17 @@ describe('account document lifecycle', () => {
 });
 
 describe('public account realtime grant', () => {
-  function access(claims: Record<string, unknown>) {
+  function tokenFor(claims: Record<string, unknown>) {
     const payload = btoa(JSON.stringify(claims))
       .replaceAll('+', '-')
       .replaceAll('/', '_')
       .replace(/=+$/, '');
+    return `header.${payload}.signature`;
+  }
+
+  function access(claims: Record<string, unknown>) {
     return jsonResponse({
-      access_token: `header.${payload}.signature`,
+      access_token: tokenFor(claims),
       issued_at: 1000,
       expires_at: 1900
     });
@@ -510,11 +514,12 @@ describe('public account realtime grant', () => {
     return { fetch, login, refresh };
   }
 
-  function liveSession(requests = mockGrantRequests()) {
-    const { authority, coordinator, transport } = createAccountSession(runtime, () => ({
-      clear: vi.fn(),
-      dispose: vi.fn()
-    }));
+  function liveSession(requests = mockGrantRequests(), realtimeRenewalLeadMs?: number) {
+    const { authority, coordinator, transport } = createAccountSession(
+      runtime,
+      () => ({ clear: vi.fn(), dispose: vi.fn() }),
+      realtimeRenewalLeadMs === undefined ? {} : { realtimeRenewalLeadMs }
+    );
     const { getRealtimeGrant, subscribeRealtimeGrant } = coordinator;
     const observed: (string | null)[] = [];
     const unsubscribe = subscribeRealtimeGrant(() => observed.push(getRealtimeGrant()));
@@ -597,10 +602,12 @@ describe('public account realtime grant', () => {
 
   function usePeerChannels({
     omitRequests = false,
-    deferNotice
+    deferNotice,
+    inspect
   }: {
     omitRequests?: boolean;
     deferNotice?: (notice: { sender: string; kind: string }, deliver: () => void) => void;
+    inspect?: (notice: { sender: string; kind: string; round?: string }) => void;
   } = {}) {
     const channels = new Set<TestChannel>();
     class TestChannel {
@@ -611,7 +618,8 @@ describe('public account realtime grant', () => {
       }
 
       postMessage(data: unknown) {
-        const notice = data as { sender: string; kind: string };
+        const notice = data as { sender: string; kind: string; round?: string };
+        inspect?.(notice);
         if (omitRequests && notice.kind === 'request') return;
         const deliver = () => {
           for (const peer of channels) {
@@ -634,6 +642,385 @@ describe('public account realtime grant', () => {
   }
 
   const unavailable = () => jsonResponse({ status: 'error', message: 'Unavailable' }, 503, false);
+  const issued = 1_800_000_000_000;
+  const binding = {
+    issued_at: issued,
+    expires_at: issued + 60_000,
+    session: 'session-one',
+    principal: 'principal-one',
+    audience: 'hub-one',
+    topics: 'topic-set-one'
+  };
+  const bound = (rtt: string, metadata: unknown = binding) => ({ rtt, rtt_binding: metadata });
+
+  function startClock() {
+    vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] });
+    vi.setSystemTime(issued);
+    vi.stubGlobal('isSecureContext', false);
+  }
+
+  it('uses the issuer deadline across tabs and ignores an otherwise usable peer reply once due', async () => {
+    startClock();
+    usePeerChannels();
+    const requests = mockGrantRequests();
+    const defaultTab = liveSession(requests);
+    let activeTab: ReturnType<typeof liveSession> | undefined;
+    try {
+      requests.login.mockReturnValueOnce(access(bound('synthetic-first')));
+      expect(await defaultTab.signIn()).toMatchObject({ ok: true });
+      await vi.advanceTimersByTimeAsync(30_000);
+      activeTab = liveSession(requests, 10_000);
+      const ready = activeTab.coordinator.restore();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await ready).toMatchObject({ ok: true });
+      expect(activeTab.getRealtimeGrant()).toBe('synthetic-first');
+      expect(requests.refresh).not.toHaveBeenCalled();
+
+      requests.refresh.mockImplementation(() =>
+        access(
+          bound('synthetic-next', {
+            ...binding,
+            issued_at: issued + 50_000,
+            expires_at: issued + 110_000
+          })
+        )
+      );
+      await vi.advanceTimersByTimeAsync(19_949);
+      expect(requests.refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(101);
+      expect(requests.refresh).toHaveBeenCalledOnce();
+      expect(activeTab.getRealtimeGrant()).toBe('synthetic-next');
+      expect(defaultTab.getRealtimeGrant()).toBe('synthetic-next');
+    } finally {
+      activeTab?.dispose();
+      defaultTab.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([true, false])('reevaluates on resume only when opted in (%s)', async (optIn) => {
+    startClock();
+    const requests = mockGrantRequests();
+    const session = liveSession(requests, optIn ? 10_000 : undefined);
+    try {
+      requests.login.mockReturnValueOnce(access(bound('synthetic-first')));
+      requests.refresh.mockImplementation(() =>
+        access(
+          bound('synthetic-next', {
+            ...binding,
+            issued_at: issued + 55_000,
+            expires_at: issued + 115_000
+          })
+        )
+      );
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      session.coordinator.pause();
+      await vi.advanceTimersByTimeAsync(55_000);
+      expect(requests.refresh).not.toHaveBeenCalled();
+      session.coordinator.resume();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(requests.refresh).toHaveBeenCalledTimes(optIn ? 1 : 0);
+    } finally {
+      session.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it('compares only distinct live handles from this session and rejects expired or copied handles', async () => {
+    startClock();
+    const session = liveSession();
+    const { captureRealtimeGrant, canOverlapRealtimeGrants } = session.coordinator;
+    try {
+      expect(captureRealtimeGrant()).toBeNull();
+      session.login.mockReturnValueOnce(access(bound('synthetic-first')));
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      const first = captureRealtimeGrant();
+      expect(first).toEqual({ credential: 'synthetic-first' });
+      session.refresh.mockReturnValueOnce(
+        access(
+          bound('synthetic-next', {
+            ...binding,
+            expires_at: issued + 120_000
+          })
+        )
+      );
+      expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+      const next = captureRealtimeGrant();
+      expect(canOverlapRealtimeGrants(first, next)).toBe(true);
+      expect(canOverlapRealtimeGrants(next, next)).toBe(false);
+      expect(canOverlapRealtimeGrants(null, next)).toBe(false);
+      expect(canOverlapRealtimeGrants({ credential: 'synthetic-first' }, next)).toBe(false);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(captureRealtimeGrant()).toBe(next);
+      expect(canOverlapRealtimeGrants(first, next)).toBe(false);
+    } finally {
+      session.dispose();
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['session', 'principal', 'audience', 'topics', 'missing', 'invalid'] as const)(
+    'rejects overlap after %s binding changes',
+    async (field) => {
+      startClock();
+      const session = liveSession();
+      const { captureRealtimeGrant, canOverlapRealtimeGrants } = session.coordinator;
+      try {
+        session.login.mockReturnValueOnce(access(bound('synthetic-first')));
+        expect(await session.signIn()).toMatchObject({ ok: true });
+        const first = captureRealtimeGrant();
+        const metadata =
+          field === 'missing'
+            ? null
+            : field === 'invalid'
+              ? { ...binding, expires_at: 'tomorrow' }
+              : { ...binding, [field]: 'changed' };
+        session.refresh.mockReturnValueOnce(access(bound('synthetic-next', metadata)));
+        expect(await session.coordinator.restore()).toMatchObject({ ok: true });
+        expect(session.getRealtimeGrant()).toBe('synthetic-next');
+        const next = captureRealtimeGrant();
+        if (field === 'missing' || field === 'invalid') expect(next).toBeNull();
+        else expect(next).not.toBeNull();
+        expect(canOverlapRealtimeGrants(first, next)).toBe(false);
+      } finally {
+        session.dispose();
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it.each(['sign-out', 'peer replacement'] as const)(
+    'retires overlap on %s even with a late peer reply',
+    async (reason) => {
+      startClock();
+      let round: string | undefined;
+      const Peer = usePeerChannels({
+        inspect(notice) {
+          if (notice.kind === 'request') round = notice.round;
+        }
+      });
+      const peer = new Peer();
+      const requests = mockGrantRequests();
+      const session = liveSession(requests, 10_000);
+      const { captureRealtimeGrant, canOverlapRealtimeGrants } = session.coordinator;
+      const sender = crypto.randomUUID().replaceAll('-', '');
+      try {
+        requests.login.mockReturnValueOnce(access(bound('synthetic-first')));
+        expect(await session.signIn()).toMatchObject({ ok: true });
+        const first = captureRealtimeGrant();
+        requests.refresh.mockReturnValueOnce(access(bound('synthetic-next')));
+        const renewal = session.coordinator.restore();
+        await vi.advanceTimersByTimeAsync(50);
+        expect(await renewal).toMatchObject({ ok: true });
+        const next = captureRealtimeGrant();
+        expect(canOverlapRealtimeGrants(first, next)).toBe(true);
+        const pending = session.coordinator.restore();
+        const lateRound = round;
+        expect(lateRound).toBeDefined();
+        if (reason === 'sign-out') await session.coordinator.logout();
+        else peer.postMessage({ version: 1, kind: 'invalidate', sender, sequence: 1 });
+        peer.postMessage({
+          version: 1,
+          kind: 'token',
+          sender,
+          sequence: 2,
+          round: lateRound,
+          token: tokenFor(bound('synthetic-late')),
+          remaining: 700_000
+        });
+        requests.refresh.mockImplementation(unavailable);
+        await vi.advanceTimersByTimeAsync(100);
+        expect(await pending).toMatchObject({ ok: false });
+        expect(captureRealtimeGrant()).toBeNull();
+        expect(canOverlapRealtimeGrants(first, next)).toBe(false);
+      } finally {
+        session.dispose();
+        peer.close();
+        vi.useRealTimers();
+      }
+    }
+  );
+
+  it.each([true, false])('captures a replacement peer grant (%s)', async (optIn) => {
+    startClock();
+    let round: string | undefined;
+    let deliverLogin: (() => void) | undefined;
+    const Peer = usePeerChannels({
+      deferNotice(notice, deliver) {
+        if (notice.kind === 'invalidate') deliverLogin = deliver;
+      },
+      inspect(notice) {
+        if (notice.kind === 'request') round = notice.round;
+      }
+    });
+    const history = new Peer();
+    const requests = mockGrantRequests();
+    const follower = liveSession(requests, optIn ? 10_000 : undefined);
+    const issuer = liveSession(requests);
+    const { captureRealtimeGrant, canOverlapRealtimeGrants } = follower.coordinator;
+    const replacement = { ...binding, session: 'session-two', principal: 'principal-two' };
+    try {
+      requests.login.mockReturnValueOnce(access(bound('synthetic-first')));
+      expect(await follower.signIn()).toMatchObject({ ok: true });
+      const first = captureRealtimeGrant();
+      expect(first).not.toBeNull();
+      const pending = follower.coordinator.restore();
+      const retiredRound = round;
+      expect(retiredRound).toBeDefined();
+      requests.login.mockReturnValueOnce(access(bound('synthetic-replacement', replacement)));
+      expect(await issuer.signIn()).toMatchObject({ ok: true });
+      if (!deliverLogin) throw new Error('Expected a peer login notice');
+      deliverLogin();
+      history.postMessage({
+        version: 1,
+        kind: 'token',
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 1,
+        round: retiredRound,
+        token: tokenFor(bound('synthetic-late')),
+        remaining: 700_000
+      });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await pending).toMatchObject({ ok: true });
+      expect(requests.refresh).not.toHaveBeenCalled();
+      expect(follower.getRealtimeGrant()).toBe('synthetic-replacement');
+      expect(follower.observed).not.toContain('synthetic-late');
+      const current = captureRealtimeGrant();
+      expect(current).toEqual({ credential: 'synthetic-replacement' });
+
+      issuer.dispose();
+      requests.refresh.mockReturnValueOnce(
+        access(
+          bound('synthetic-next', {
+            ...replacement,
+            issued_at: issued + 50_000,
+            expires_at: issued + 110_000
+          })
+        )
+      );
+      await vi.advanceTimersByTimeAsync(49_949);
+      expect(requests.refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(101);
+      expect(requests.refresh).toHaveBeenCalledTimes(optIn ? 1 : 0);
+      if (!optIn) {
+        const renewal = follower.coordinator.restore();
+        await vi.advanceTimersByTimeAsync(50);
+        expect(await renewal).toMatchObject({ ok: true });
+      }
+      const next = captureRealtimeGrant();
+      expect(canOverlapRealtimeGrants(current, next)).toBe(true);
+      expect(canOverlapRealtimeGrants(first, next)).toBe(false);
+    } finally {
+      issuer.dispose();
+      follower.dispose();
+      history.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps comparison fenced when a different peer answers the replacement challenge', async () => {
+    startClock();
+    let round: string | undefined;
+    const Peer = usePeerChannels({
+      inspect(notice) {
+        if (notice.kind === 'request') round = notice.round;
+      }
+    });
+    const history = new Peer();
+    const requests = mockGrantRequests();
+    const follower = liveSession(requests);
+    const issuer = liveSession(requests);
+    const login = deferred<Response>();
+    try {
+      requests.login.mockReturnValueOnce(access(bound('synthetic-first')));
+      expect(await follower.signIn()).toMatchObject({ ok: true });
+      const pending = follower.coordinator.restore();
+      const retiredRound = round;
+      requests.login.mockReturnValueOnce(login.promise);
+      const replacing = issuer.signIn();
+      await Promise.resolve();
+      expect(round).toBeDefined();
+      expect(round).not.toBe(retiredRound);
+      history.postMessage({
+        version: 1,
+        kind: 'token',
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 1,
+        round,
+        token: tokenFor(bound('synthetic-unconfirmed')),
+        remaining: 700_000
+      });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await pending).toMatchObject({ ok: true });
+      expect(requests.refresh).not.toHaveBeenCalled();
+      expect(follower.getRealtimeGrant()).toBe('synthetic-unconfirmed');
+      expect(follower.coordinator.captureRealtimeGrant()).toBeNull();
+      login.resolve(unavailable());
+      expect(await replacing).toMatchObject({ ok: false });
+    } finally {
+      login.resolve(unavailable());
+      issuer.dispose();
+      follower.dispose();
+      history.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the 2048-character limit with bindings on both local and peer delivery', async () => {
+    startClock();
+    const Peer = usePeerChannels({
+      inspect({ kind, round }) {
+        if (kind === 'request') challenge = round;
+      }
+    });
+    let challenge: string | undefined;
+    const peer = new Peer();
+    const requests = mockGrantRequests();
+    const session = liveSession(requests);
+    let restoringTab: ReturnType<typeof liveSession> | undefined;
+    const { captureRealtimeGrant, canOverlapRealtimeGrants } = session.coordinator;
+    const claims = (length: number) => ({ ...bound('synthetic-bounded'), pad: 'a'.repeat(length) });
+    const exact = Array.from({ length: 2048 }, (_, size) => size).find(
+      (size) => tokenFor(claims(size)).length === 2048
+    );
+    try {
+      if (exact === undefined) throw new Error('Fixture cannot produce the exact boundary');
+      const oversized = claims(exact + 1);
+      expect(tokenFor(oversized).length).toBeGreaterThan(2048);
+      requests.login.mockReturnValueOnce(access(claims(exact)));
+      expect(await session.signIn()).toMatchObject({ ok: true });
+      expect(captureRealtimeGrant()).not.toBeNull();
+      restoringTab = liveSession(requests);
+      const restore = restoringTab.coordinator.restore();
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await restore).toMatchObject({ ok: true });
+      expect(restoringTab.coordinator.captureRealtimeGrant()).not.toBeNull();
+      expect(requests.refresh).not.toHaveBeenCalled();
+      restoringTab.dispose();
+      const previous = captureRealtimeGrant();
+      const rejected = session.coordinator.restore();
+      expect(challenge).toBeDefined();
+      peer.postMessage({
+        version: 1,
+        kind: 'token',
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 1,
+        round: challenge,
+        token: tokenFor(oversized),
+        remaining: 700_000
+      });
+      requests.refresh.mockReturnValueOnce(access(oversized));
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await rejected).toMatchObject({ ok: false });
+      expect(requests.refresh).toHaveBeenCalledOnce();
+      expect(canOverlapRealtimeGrants(previous, { credential: 'synthetic-bounded' })).toBe(false);
+    } finally {
+      restoringTab?.dispose();
+      session.dispose();
+      peer.close();
+      vi.useRealTimers();
+    }
+  });
 
   it.each([0, 64])('keeps the grant after %i prior senders and a peer refresh', async (count) => {
     // Withhold the initial token challenge so the peer actually sends a refresh notice.
