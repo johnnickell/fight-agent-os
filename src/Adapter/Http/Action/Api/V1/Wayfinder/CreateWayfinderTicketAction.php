@@ -67,8 +67,8 @@ final readonly class CreateWayfinderTicketAction
         $content = WayfinderInput::ticketCreation($request);
         $ticketId = WayfinderTicketId::generate();
         $this->commandBus->execute(new CreateWayfinderTicket(
-            $project->workspaceId,
-            $project->id,
+            $project->getWorkspaceId(),
+            $project->getId(),
             WayfinderInput::mapId($request),
             $ticketId,
             new PlanningActor($actor),

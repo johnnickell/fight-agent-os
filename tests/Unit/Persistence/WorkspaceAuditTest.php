@@ -70,10 +70,10 @@ final class WorkspaceAuditTest extends TestCase
                 self::assertNotEmpty($row['id']);
                 unset($row['id']);
                 self::assertEquals([
-                    'workspace_id'         => $project->workspaceId->toString(),
-                    'project_id'           => $project->id->toString(),
+                    'workspace_id'         => $project->getWorkspaceId()->toString(),
+                    'project_id'           => $project->getId()->toString(),
                     'actor_type'           => 'user',
-                    'actor_id'             => $project->createdBy->toString(),
+                    'actor_id'             => $project->getCreatedBy()->toString(),
                     'action'               => 'project_registered',
                     'predecessor_revision' => 0,
                     'result_revision'      => 1,
@@ -105,8 +105,8 @@ final class WorkspaceAuditTest extends TestCase
             (new PostgresProjectRegistrationAudit($connection))->record($project);
         } else {
             (new PostgresWorkspaceBootstrapAudit($connection))->record(
-                new Workspace($project->workspaceId, $project->createdAt),
-                $project->createdBy
+                new Workspace($project->getWorkspaceId(), $project->getCreatedAt()),
+                $project->getCreatedBy()
             );
         }
     }

@@ -65,10 +65,13 @@ final readonly class DesignateWorktreeHandler implements CommandHandler
         if ($project === null) {
             throw new ResourceNotFound();
         }
-        if ($project->checkoutRevision !== $command->expectedRevision) {
+        if ($project->getCheckoutRevision() !== $command->expectedRevision) {
             throw new ProjectConflict('checkout_revision');
         }
-        $worktree = $this->worktreeRepository->get($project->id, $command->worktreeId) ?? throw new ResourceNotFound();
+        $worktree = $this->worktreeRepository->get(
+            $project->getId(),
+            $command->worktreeId
+        ) ?? throw new ResourceNotFound();
         if ($this->inspectCheckoutLink->available($worktree) === null) {
             throw new ProjectConflict('worktree_unavailable');
         }
@@ -77,6 +80,6 @@ final readonly class DesignateWorktreeHandler implements CommandHandler
             $this->worktreeRepository->designate($worktree);
             $this->checkoutLinkAudit->designated($worktree, $command->actorId, $this->clock->now());
         });
-        $this->eventDispatcher->trigger(new WorktreeDesignated($project->id, $worktree->id));
+        $this->eventDispatcher->trigger(new WorktreeDesignated($project->getId(), $worktree->id));
     }
 }

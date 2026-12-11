@@ -95,16 +95,16 @@ final class ProjectApplicationTest extends TestCase
             $now
         )->archive(1, false, $command->actorId, $now);
         $projects = $this->createMock(ProjectRepository::class);
-        $projects->expects(self::once())->method('getById')->with($archived->workspaceId, $archived->id)
+        $projects->expects(self::once())->method('getById')->with($archived->getWorkspaceId(), $archived->getId())
             ->willReturn($archived);
         $projects->expects(self::once())->method('hasActiveSlug')
-            ->with($archived->workspaceId, $archived->metadata->slug)->willReturn(false);
+            ->with($archived->getWorkspaceId(), $archived->getSlug())->willReturn(false);
         $projects->expects(self::once())->method('countActiveSourceOwners')
-            ->with($archived->workspaceId, $archived->sources->all())->willReturn(1);
+            ->with($archived->getWorkspaceId(), $archived->getSources()->all())->willReturn(1);
         $view = new GetProjectByIdHandler($projects)->handle(QueryMessage::create(
-            new GetProjectById($archived->workspaceId, $archived->id)
+            new GetProjectById($archived->getWorkspaceId(), $archived->getId())
         ));
-        self::assertSame($archived->id, $view->projectId);
+        self::assertSame($archived->getId(), $view->projectId);
         self::assertSame(ProjectLifecycle::ARCHIVED, $view->lifecycle);
         self::assertNotNull($view->restoreConflicts);
         self::assertFalse($view->restoreConflicts->slugClaimed);

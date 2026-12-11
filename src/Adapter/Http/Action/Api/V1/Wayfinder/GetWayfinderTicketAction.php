@@ -71,8 +71,8 @@ final readonly class GetWayfinderTicketAction
         [$project] = $this->admission->require($request);
 
         return $this->responder->ticket($this->queryBus->fetch(new GetWayfinderTicket(
-            $project->workspaceId,
-            $project->id,
+            $project->getWorkspaceId(),
+            $project->getId(),
             WayfinderInput::ticketId($request)
         )));
     }

@@ -76,8 +76,8 @@ final readonly class LinkCheckoutHandler implements CommandHandler
             if ($checkout === null) {
                 $checkout = new Checkout(
                     $command->checkoutId,
-                    $project->workspaceId,
-                    $project->id,
+                    $project->getWorkspaceId(),
+                    $project->getId(),
                     $host->id,
                     $continuity->commonPath,
                     $continuity->commonIdentity,
@@ -85,7 +85,7 @@ final readonly class LinkCheckoutHandler implements CommandHandler
                 );
                 $this->checkoutRepository->add($checkout);
             } else {
-                $checkout->requireMatches($project->id, $continuity);
+                $checkout->requireMatches($project->getId(), $continuity);
             }
             $worktree = new Worktree(
                 $command->worktreeId,
@@ -103,7 +103,7 @@ final readonly class LinkCheckoutHandler implements CommandHandler
             return [$checkout, $isNew];
         });
         if ($isNew) {
-            $this->eventDispatcher->trigger(new CheckoutLinked($project->id, $checkout->id));
+            $this->eventDispatcher->trigger(new CheckoutLinked($project->getId(), $checkout->id));
         }
         $this->eventDispatcher->trigger(new WorktreeLinked($checkout->id, $command->worktreeId));
     }

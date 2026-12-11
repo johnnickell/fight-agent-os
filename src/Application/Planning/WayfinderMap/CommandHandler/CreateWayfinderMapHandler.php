@@ -68,7 +68,7 @@ final readonly class CreateWayfinderMapHandler implements CommandHandler
             }
             $map = WayfinderMap::create(
                 $command->getMapId(),
-                $project->id,
+                $project->getId(),
                 $command->getSlug(),
                 $command->getContent()
             );
@@ -81,7 +81,7 @@ final readonly class CreateWayfinderMapHandler implements CommandHandler
                 $command->getRequestCorrelationId()
             );
             $this->wayfinderMapRepository->addMap($map, $event);
-            $this->wayfinderCreationAudit->record($command->getWorkspaceId(), $project->id, $event);
+            $this->wayfinderCreationAudit->record($command->getWorkspaceId(), $project->getId(), $event);
 
             return $event;
         };

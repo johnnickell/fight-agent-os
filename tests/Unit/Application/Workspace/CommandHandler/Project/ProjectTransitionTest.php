@@ -72,10 +72,10 @@ final class ProjectTransitionTest extends TestCase
         ]));
         $reason = $operation === 'source' ? SourceChangeReason::LOCATOR_CHANGED : null;
         $command = match ($operation) {
-            'source' => new ChangeProjectSource($project->workspaceId, $project->id, $actor, 1, 1, $sources,
+            'source' => new ChangeProjectSource($project->getWorkspaceId(), $project->getId(), $actor, 1, 1, $sources,
                 SourceChangeReason::LOCATOR_CHANGED),
-            'archive' => new ArchiveProject($project->workspaceId, $project->id, $actor, 1),
-            default => new RestoreProject($project->workspaceId, $project->id, $actor, 2, 1)
+            'archive' => new ArchiveProject($project->getWorkspaceId(), $project->getId(), $actor, 1),
+            default => new RestoreProject($project->getWorkspaceId(), $project->getId(), $actor, 2, 1)
         };
         $eventClass = match ($operation) {
             'source' => ProjectSourceChanged::class,
@@ -95,7 +95,7 @@ final class ProjectTransitionTest extends TestCase
             });
         $repository = $this->createMock(ProjectRepository::class);
         $repository->expects($outcome === 'wrong_command' ? self::never() : self::once())->method('lock')
-            ->with($project->workspaceId, $project->id)->willReturnCallback(
+            ->with($project->getWorkspaceId(), $project->getId())->willReturnCallback(
                 function () use ($outcome, $project): ?Project {
                     self::assertTrue($this->inside);
 
@@ -118,15 +118,15 @@ final class ProjectTransitionTest extends TestCase
             ): void {
                 self::assertTrue($this->inside);
                 self::assertSame($project, $before);
-                self::assertEquals($project->id, $after->id);
-                self::assertEquals($actor, $after->updatedBy);
-                self::assertEquals($at, $after->updatedAt);
+                self::assertEquals($project->getId(), $after->getId());
+                self::assertEquals($actor, $after->getUpdatedBy());
+                self::assertEquals($at, $after->getUpdatedAt());
                 self::assertSame($operation !== 'archive', $after->isActive());
-                self::assertEquals($operation === 'source' ? $sources : $before->sources, $after->sources);
-                self::assertSame($operation === 'source' ? 2 : 1, $after->sourceRevision);
+                self::assertEquals($operation === 'source' ? $sources : $before->getSources(), $after->getSources());
+                self::assertSame($operation === 'source' ? 2 : 1, $after->getSourceRevision());
                 self::assertSame(
-                    $operation === 'source' ? 1 : $before->lifecycleRevision + 1,
-                    $after->lifecycleRevision
+                    $operation === 'source' ? 1 : $before->getLifecycleRevision() + 1,
+                    $after->getLifecycleRevision()
                 );
                 $stored = $after;
             });
@@ -157,7 +157,8 @@ final class ProjectTransitionTest extends TestCase
                 self::assertFalse($this->inside);
                 self::assertInstanceOf($eventClass, $event);
                 self::assertSame([
-                    'workspace_id' => $project->workspaceId->toString(), 'project_id' => $project->id->toString()
+                    'workspace_id' => $project->getWorkspaceId()->toString(),
+                    'project_id'   => $project->getId()->toString()
                 ], $event->toArray());
                 self::assertEquals($event, $event::fromArray($event->toArray()));
                 if ($outcome === 'event_failure') {
@@ -185,7 +186,7 @@ final class ProjectTransitionTest extends TestCase
             $this->expectException($exception);
         }
         if ($outcome === 'wrong_command') {
-            $handler->handle(CommandMessage::create(new BootstrapWorkspace($project->workspaceId, $actor)));
+            $handler->handle(CommandMessage::create(new BootstrapWorkspace($project->getWorkspaceId(), $actor)));
 
             return;
         }

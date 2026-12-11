@@ -57,7 +57,7 @@ final readonly class ListProjectCheckoutsHandler implements QueryHandler
             throw new ResourceNotFound();
         }
         $worktrees = [];
-        foreach ($this->worktreeRepository->forProject($project->id) as $worktree) {
+        foreach ($this->worktreeRepository->forProject($project->getId()) as $worktree) {
             $evidence = $this->inspectCheckoutLink->available($worktree);
             $worktrees[] = new ProjectWorktreeView(
                 $worktree->checkout->id,
@@ -72,16 +72,16 @@ final readonly class ListProjectCheckoutsHandler implements QueryHandler
                 $evidence?->branch
             );
         }
-        $history = $this->checkoutLinkAudit->recent($project->id);
+        $history = $this->checkoutLinkAudit->recent($project->getId());
         $current = $this->projectRepository->getById($query->workspaceId, $query->projectId);
         if (
-            $current === null || $current->checkoutRevision !== $project->checkoutRevision
-            || $current->sourceRevision !== $project->sourceRevision
-            || $current->lifecycleRevision !== $project->lifecycleRevision
+            $current === null || $current->getCheckoutRevision() !== $project->getCheckoutRevision()
+            || $current->getSourceRevision() !== $project->getSourceRevision()
+            || $current->getLifecycleRevision() !== $project->getLifecycleRevision()
         ) {
             throw new ProjectConflict('checkout_revision');
         }
 
-        return new ProjectCheckoutsView($project->checkoutRevision, $worktrees, $history);
+        return new ProjectCheckoutsView($project->getCheckoutRevision(), $worktrees, $history);
     }
 }

@@ -20,7 +20,6 @@ use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
 use App\Domain\Workspace\Project\ProjectRepository;
-use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\Worktree;
 use App\Domain\Workspace\Worktree\WorktreeId;
@@ -137,14 +136,14 @@ final readonly class InspectCheckoutLink
                 'refused',
                 self::matchesSelected($reason) ? 'identity_unverified' : $reason,
                 'inspect_approved_location',
-                $project->checkoutRevision
+                $project->getCheckoutRevision()
             );
         }
-        $revision = $project->checkoutRevision;
+        $revision = $project->getCheckoutRevision();
         if ($evidence->hasMarker) {
             return new CheckoutMatchView('refused', $reason, 'inspect_marker_conflict', $revision);
         }
-        $worktrees = $this->worktreeRepository?->forProject($project->id) ?? [];
+        $worktrees = $this->worktreeRepository?->forProject($project->getId()) ?? [];
         $target = null;
         foreach ($worktrees as $worktree) {
             if ($worktree->matches($evidence) && self::matchesSelected($reason)) {
@@ -175,8 +174,8 @@ final readonly class InspectCheckoutLink
             $observed = $this->checkoutRepository?->observed($host->id, $continuity->commonIdentity);
         }
         if (
-            ($claimed !== null && !$claimed->projectId->equals($project->id))
-            || ($observed !== null && !$observed->projectId->equals($project->id))
+            ($claimed !== null && !$claimed->projectId->equals($project->getId()))
+            || ($observed !== null && !$observed->projectId->equals($project->getId()))
             || ($target !== null && $this->hasRelinkClaimConflict($target, $host, $continuity, $claimed))
         ) {
             return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
@@ -189,7 +188,7 @@ final readonly class InspectCheckoutLink
                 $reason = 'source_missing';
             } elseif (
                 $reason === CheckoutSourceMatch::OTHER_PROJECT->value
-                && $this->projectRepository->countActiveSourceOwners($project->workspaceId, $evidence->sources) > 1
+                && $this->projectRepository->countActiveSourceOwners($project->getWorkspaceId(), $evidence->sources) > 1
             ) {
                 $reason = 'multiple_active_source_matches';
             }
@@ -329,14 +328,17 @@ final readonly class InspectCheckoutLink
         $continuity = $evidence?->continuity;
         if (
             !self::matchesSelected($reason) || $host === null || $evidence === null || $continuity === null
-            || $this->confirmation === null || $project->checkoutRevision !== $command->expectedRevision
+            || $this->confirmation === null || $project->getCheckoutRevision() !== $command->expectedRevision
         ) {
             throw new ProjectConflict('checkout_confirmation');
         }
-        $existing = $this->worktreeRepository?->get($project->id, $command->worktreeId) ?? throw new ResourceNotFound();
+        $existing = $this->worktreeRepository?->get(
+            $project->getId(),
+            $command->worktreeId
+        ) ?? throw new ResourceNotFound();
         $replace = $existing->checkout->hostId->equals($host->id) && $existing->canBeReplacedBy($evidence);
         $reconfirmed = $replace ? null : $this->qualifyRelink($existing, $evidence, $host);
-        $impact = self::linkImpact($existing, $reconfirmed, $this->worktreeRepository->forProject($project->id));
+        $impact = self::linkImpact($existing, $reconfirmed, $this->worktreeRepository->forProject($project->getId()));
         $this->confirmation->require(
             $command->confirmation,
             $command->actorId,
@@ -358,8 +360,8 @@ final readonly class InspectCheckoutLink
         }
         $checkout = new Checkout(
             $command->replacementCheckoutId,
-            $project->workspaceId,
-            $project->id,
+            $project->getWorkspaceId(),
+            $project->getId(),
             $host->id,
             $continuity->commonPath,
             $continuity->commonIdentity,
@@ -452,7 +454,7 @@ final readonly class InspectCheckoutLink
     {
         $claimed = $this->checkoutRepository?->at($host->id, $candidate->commonPath);
         try {
-            $claimed?->requireMatches($project->id, $candidate);
+            $claimed?->requireMatches($project->getId(), $candidate);
         } catch (ProjectConflict) {
             return true;
         }
@@ -590,23 +592,19 @@ final readonly class InspectCheckoutLink
      */
     private function matchSources(Project $project, CheckoutEvidence $evidence): CheckoutSourceMatch
     {
-        if ($evidence->sources === [] && $project->sources->primary === null) {
+        if ($evidence->sources === [] && !$project->hasSourceClaims()) {
             return CheckoutSourceMatch::SOURCE_FREE_SELECTION;
         }
         $sourceMatch = CheckoutSourceMatch::NO_MATCH;
-        $selectedSources = array_map(
-            static fn(SourceDescriptor $source): string => $source->key(),
-            $project->sources->all()
-        );
         foreach ($evidence->sources as $source) {
-            if ($project->sources->upstream?->key() === $source->key()) {
+            if ($project->matchesUpstream($source)) {
                 return CheckoutSourceMatch::FORK_UPSTREAM;
             }
         }
         foreach ($evidence->sources as $source) {
-            if (in_array($source->key(), $selectedSources, true)) {
+            if ($project->claimsSource($source)) {
                 $sourceMatch = CheckoutSourceMatch::SELECTED_PROJECT;
-            } elseif ($this->projectRepository->hasActiveSource($project->workspaceId, $source)) {
+            } elseif ($this->projectRepository->hasActiveSource($project->getWorkspaceId(), $source)) {
                 return CheckoutSourceMatch::OTHER_PROJECT;
             }
         }

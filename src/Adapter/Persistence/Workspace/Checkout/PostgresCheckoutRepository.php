@@ -146,8 +146,8 @@ UPDATE projects SET checkout_revision = checkout_revision + 1
 WHERE workspace_id = ? AND id = ? AND lifecycle = 'active' AND checkout_revision = ?
   AND metadata_revision = ? AND source_revision = ? AND lifecycle_revision = ?
 SQL, [
-            $project->workspaceId->toString(), $project->id->toString(), $project->checkoutRevision,
-            $project->metadataRevision, $project->sourceRevision, $project->lifecycleRevision
+            $project->getWorkspaceId()->toString(), $project->getId()->toString(), $project->getCheckoutRevision(),
+            $project->getMetadataRevision(), $project->getSourceRevision(), $project->getLifecycleRevision()
         ]);
         if ($updated !== 1) {
             throw new ProjectConflict('checkout_revision');

@@ -116,7 +116,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $reader = new InspectCheckoutLink($this->projectRepository(), $this->hostRepository(), $observer);
         $query = new PreviewCheckoutLink(
             $this->host->workspaceId,
-            $this->project->id,
+            $this->project->getId(),
             $this->host->id,
             self::ROOT,
             self::PATH
@@ -147,7 +147,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         self::assertSame(PreviewCheckoutLink::class, PreviewCheckoutLinkHandler::queryRegistration());
         $this->expectException(InvalidArgumentException::class);
         new PreviewCheckoutLinkHandler($reader)->handle(QueryMessage::create(
-            new GetProjectById($this->host->workspaceId, $this->project->id)
+            new GetProjectById($this->host->workspaceId, $this->project->getId())
         ));
     }
 
@@ -160,11 +160,12 @@ final class CheckoutLinkInspectionTest extends TestCase
         $observer->expects(self::never())->method('observe');
         $projects = $this->createMock(ProjectRepository::class);
         $wrongScope = WorkspaceId::generate();
-        $projects->expects(self::once())->method('getById')->with($wrongScope, $this->project->id)->willReturn(null);
+        $projects->expects(self::once())->method('getById')->with($wrongScope, $this->project->getId())
+            ->willReturn(null);
         $reader = new InspectCheckoutLink($projects, $this->hostRepository(), $observer);
 
         $this->expectException(ResourceNotFound::class);
-        $reader->preview($wrongScope, $this->project->id, $this->host->id, self::ROOT, self::PATH);
+        $reader->preview($wrongScope, $this->project->getId(), $this->host->id, self::ROOT, self::PATH);
     }
 
     /**
@@ -184,7 +185,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             [$this->host->id, self::ROOT, "\xff", 'invalid_location']
         ];
         foreach ($cases as [$hostId, $root, $path, $reason]) {
-            $view = $reader->preview($this->host->workspaceId, $this->project->id, $hostId, $root, $path);
+            $view = $reader->preview($this->host->workspaceId, $this->project->getId(), $hostId, $root, $path);
             self::assertSame($reason, $view->reason);
             self::assertNull($view->worktree);
         }
@@ -201,7 +202,13 @@ final class CheckoutLinkInspectionTest extends TestCase
             'name' => $name, 'kind' => 'url', 'locator' => $locator
         ]]));
         $reader = new InspectCheckoutLink($this->projectRepository(), $this->hostRepository(), $observer);
-        $view = $reader->preview($this->host->workspaceId, $this->project->id, $this->host->id, self::ROOT, self::PATH);
+        $view = $reader->preview(
+            $this->host->workspaceId,
+            $this->project->getId(),
+            $this->host->id,
+            self::ROOT,
+            self::PATH
+        );
 
         self::assertSame('unsupported_evidence', $view->reason);
         self::assertNull($view->root);
@@ -237,7 +244,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $reader = $this->reader($evidence, $foreignClaim);
             $view = $reader->preview(
                 $this->host->workspaceId,
-                $this->project->id,
+                $this->project->getId(),
                 $this->host->id,
                 self::ROOT,
                 self::PATH
@@ -322,7 +329,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $claim = new Checkout(
                 CheckoutId::generate(),
                 $this->host->workspaceId,
-                $this->project->id,
+                $this->project->getId(),
                 $this->host->id,
                 $continuity->commonPath,
                 str_repeat('e', 64)
@@ -347,7 +354,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $shared = new Checkout(
                 CheckoutId::generate(),
                 $this->host->workspaceId,
-                $this->project->id,
+                $this->project->getId(),
                 $this->host->id,
                 $continuity->commonPath,
                 $continuity->commonIdentity
@@ -366,7 +373,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         $proposal = $reader->preview(
             $this->host->workspaceId,
-            $this->project->id,
+            $this->project->getId(),
             $this->host->id,
             self::ROOT,
             self::PATH,
@@ -379,7 +386,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         }
         $command = new LinkCheckout(
             $this->host->workspaceId,
-            $this->project->id,
+            $this->project->getId(),
             $this->host->id,
             CheckoutId::generate(),
             WorktreeId::generate(),
@@ -398,7 +405,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             }
             $withClaim = $reader->preview(
                 $this->host->workspaceId,
-                $this->project->id,
+                $this->project->getId(),
                 $this->host->id,
                 self::ROOT,
                 self::PATH,
@@ -442,7 +449,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $checkout = new Checkout(
             CheckoutId::generate(),
             $this->host->workspaceId,
-            $this->project->id,
+            $this->project->getId(),
             $this->host->id,
             $continuity->commonPath,
             $continuity->commonIdentity
@@ -467,7 +474,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         self::assertNull($this->reader(self::evidence([self::REMOTE], continuity: $replacement))->available($worktree));
         self::assertNull($this->reader(null)->available($worktree));
-        $checkout->requireMatches($this->project->id, $replacement);
+        $checkout->requireMatches($this->project->getId(), $replacement);
         $this->expectException(ProjectConflict::class);
         $checkout->requireMatches(ProjectId::generate(), $replacement);
     }
@@ -492,7 +499,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             new CheckoutLinkConfirmation($clock, str_repeat('a', 32))
         );
         $workspaceId = $this->host->workspaceId;
-        $projectId = $this->project->id;
+        $projectId = $this->project->getId();
         $hostId = $this->host->id;
         $checkoutId = CheckoutId::generate();
         $worktreeId = WorktreeId::generate();
@@ -622,8 +629,8 @@ final class CheckoutLinkInspectionTest extends TestCase
     {
         $clock = new AccessClock();
         $clock->time = $this->now;
-        $workspaceId = $this->project->workspaceId;
-        $projectId = $this->project->id;
+        $workspaceId = $this->project->getWorkspaceId();
+        $projectId = $this->project->getId();
         $worktreeId = WorktreeId::generate();
         $projects = $this->createStub(ProjectRepository::class);
         $projects->method('getById')->willReturnOnConsecutiveCalls(
@@ -726,8 +733,8 @@ final class CheckoutLinkInspectionTest extends TestCase
         $clock->time = $this->now;
         $evidence = self::evidence([self::REMOTE]);
         $preview = $this->reader($evidence)->preview(
-            $this->project->workspaceId,
-            $this->project->id,
+            $this->project->getWorkspaceId(),
+            $this->project->getId(),
             $this->host->id,
             self::ROOT,
             self::PATH,
@@ -786,7 +793,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $path = self::PATH;
         $remotes = [self::REMOTE];
         $oldEvidence = self::evidence($remotes, continuity: $initial);
-        $owner = $case === 'foreign-claim' ? ProjectId::generate() : $this->project->id;
+        $owner = $case === 'foreign-claim' ? ProjectId::generate() : $this->project->getId();
         $checkout = new Checkout(
             CheckoutId::generate(),
             $this->host->workspaceId,
@@ -883,7 +890,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                     $claim = new Checkout(
                         CheckoutId::generate(),
                         $this->host->workspaceId,
-                        $this->project->id,
+                        $this->project->getId(),
                         $this->host->id,
                         $candidate->commonPath,
                         str_repeat('e', 64)
@@ -948,16 +955,16 @@ final class CheckoutLinkInspectionTest extends TestCase
             $this->project = $this->project->archive(1, false, $this->actorId, $this->now);
         } elseif (in_array($case, ['fork', 'source-free'], true)) {
             $sources = $case === 'fork' ? new ProjectSources(
-                $this->project->sources->primary,
+                $this->project->getSources()->primary,
                 [],
                 SourceDescriptor::fromInput([
                     'type' => 'git_network_v1', 'locator' => 'https://example.test/upstream.git'
                 ])
             ) : new ProjectSources();
             $this->project = Project::register(
-                $this->project->id,
+                $this->project->getId(),
                 $this->host->workspaceId,
-                $this->project->metadata,
+                new ProjectMetadata($this->project->getDisplayName(), $this->project->getSlug()),
                 $sources,
                 $this->actorId,
                 $this->now
@@ -1046,7 +1053,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $otherCheckout = new Checkout(
                     CheckoutId::generate(),
                     $this->host->workspaceId,
-                    $this->project->id,
+                    $this->project->getId(),
                     $this->host->id,
                     '/host/separate/.git',
                     str_repeat('e', 64)
@@ -1078,7 +1085,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         $query = new ExplainCheckoutMatch(
             $this->host->workspaceId,
-            $this->project->id,
+            $this->project->getId(),
             $this->host->id,
             self::ROOT,
             $path,
@@ -1139,7 +1146,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         self::assertNotNull($view->confirmation);
         $command = new RelinkCheckout(
             $this->host->workspaceId,
-            $this->project->id,
+            $this->project->getId(),
             $this->host->id,
             $old->id,
             $this->actorId,
@@ -1165,7 +1172,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         $events = $this->createMock(EventDispatcher::class);
         $expected = new CheckoutRelinked(
-            $this->project->id,
+            $this->project->getId(),
             $case === 'replacement' ? $command->replacementCheckoutId : $old->checkout->id
         );
         $events->expects($stale ? self::never() : self::once())->method('trigger')->willReturnCallback(
@@ -1276,7 +1283,8 @@ final class CheckoutLinkInspectionTest extends TestCase
     {
         $repository = $this->createMock(ProjectRepository::class);
         $repository->expects(self::never())->method('add');
-        $repository->method('getById')->with($this->host->workspaceId, $this->project->id)->willReturn($this->project);
+        $repository->method('getById')->with($this->host->workspaceId, $this->project->getId())
+            ->willReturn($this->project);
         $repository->method('hasActiveSource')->with($this->host->workspaceId)->willReturn($foreignClaim);
 
         return $repository;

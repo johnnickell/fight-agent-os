@@ -80,8 +80,8 @@ final readonly class ListWayfinderMapsAction
         [$project] = $this->admission->require($request);
 
         return $this->responder->maps($this->queryBus->fetch(new ListWayfinderMaps(
-            $project->workspaceId,
-            $project->id,
+            $project->getWorkspaceId(),
+            $project->getId(),
             WayfinderInput::pagination($request, 'Slug')
         )));
     }

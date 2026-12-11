@@ -130,8 +130,8 @@ final class PostgresCheckoutLinkTest extends TestCase
             'designation' => [[$row['project_id']], [$row['project_id'], $row['worktree_id']]],
             'supersede' => [[$row['id']]],
             default => [[
-                $row['workspace_id'], $row['project_id'], $project->checkoutRevision,
-                $project->metadataRevision, $project->sourceRevision, $project->lifecycleRevision
+                $row['workspace_id'], $row['project_id'], $project->getCheckoutRevision(),
+                $project->getMetadataRevision(), $project->getSourceRevision(), $project->getLifecycleRevision()
             ]]
         }, $parameters);
     }

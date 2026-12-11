@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | ready-for-agent | — | — |
@@ -472,6 +471,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00652](00652-TASK.md) | Read refresh session state from one database snapshot | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | done | — | [PR #355](https://github.com/johnnickell/fight-agent-os/pull/355) |
 | 1 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | — (standalone bug) | done | — | [PR #401](https://github.com/johnnickell/fight-agent-os/pull/401) |
 | 1 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | — (standalone chore) | done | — | [PR #436](https://github.com/johnnickell/fight-agent-os/pull/436) |
+| 1 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | — (standalone chore) | done | — | [PR #439](https://github.com/johnnickell/fight-agent-os/pull/439) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |

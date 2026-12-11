@@ -63,7 +63,7 @@ final readonly class ArchiveProjectHandler implements CommandHandler
             }
             $after = $before->archive(
                 $command->expectedRevision,
-                $this->projectArchiveReferences->hasOpen($before->id),
+                $this->projectArchiveReferences->hasOpen($before->getId()),
                 $command->actorId,
                 $this->clock->now()
             );

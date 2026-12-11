@@ -53,18 +53,18 @@ SQL;
         }
         try {
             $this->connection->insert('projects', [
-                'id'                 => $project->id->toString(),
-                'workspace_id'       => $project->workspaceId->toString(),
-                'display_name'       => $project->metadata->displayName,
-                'canonical_slug'     => $project->metadata->slug,
+                'id'                 => $project->getId()->toString(),
+                'workspace_id'       => $project->getWorkspaceId()->toString(),
+                'display_name'       => $project->getDisplayName(),
+                'canonical_slug'     => $project->getSlug(),
                 'lifecycle'          => 'active',
-                'metadata_revision'  => $project->metadataRevision,
-                'source_revision'    => $project->sourceRevision,
-                'lifecycle_revision' => $project->lifecycleRevision,
-                'created_by'         => $project->createdBy->toString(),
-                'updated_by'         => $project->updatedBy->toString(),
-                'created_at'         => $project->createdAt->format('Y-m-d H:i:s.uP'),
-                'updated_at'         => $project->updatedAt->format('Y-m-d H:i:s.uP')
+                'metadata_revision'  => $project->getMetadataRevision(),
+                'source_revision'    => $project->getSourceRevision(),
+                'lifecycle_revision' => $project->getLifecycleRevision(),
+                'created_by'         => $project->getCreatedBy()->toString(),
+                'updated_by'         => $project->getUpdatedBy()->toString(),
+                'created_at'         => $project->getCreatedAt()->format('Y-m-d H:i:s.uP'),
+                'updated_at'         => $project->getUpdatedAt()->format('Y-m-d H:i:s.uP')
             ]);
             $this->addSources($project);
         } catch (UniqueConstraintViolationException $exception) {
@@ -108,25 +108,28 @@ SQL;
     public function saveTransition(Project $before, Project $after): void
     {
         $this->requireTransaction();
-        $scope = ['workspace_id' => $before->workspaceId->toString(), 'project_id' => $before->id->toString()];
+        $scope = [
+            'workspace_id' => $before->getWorkspaceId()->toString(),
+            'project_id'   => $before->getId()->toString()
+        ];
         try {
             $updated = $this->connection->update('projects', [
-                'lifecycle'          => $after->lifecycle->value,
-                'source_revision'    => $after->sourceRevision,
-                'lifecycle_revision' => $after->lifecycleRevision,
-                'updated_by'         => $after->updatedBy->toString(),
-                'updated_at'         => $after->updatedAt->format('Y-m-d H:i:s.uP')
+                'lifecycle'          => $after->getLifecycle()->value,
+                'source_revision'    => $after->getSourceRevision(),
+                'lifecycle_revision' => $after->getLifecycleRevision(),
+                'updated_by'         => $after->getUpdatedBy()->toString(),
+                'updated_at'         => $after->getUpdatedAt()->format('Y-m-d H:i:s.uP')
             ], [
                 'workspace_id'       => $scope['workspace_id'],
                 'id'                 => $scope['project_id'],
-                'source_revision'    => $before->sourceRevision,
-                'lifecycle_revision' => $before->lifecycleRevision,
-                'metadata_revision'  => $before->metadataRevision
+                'source_revision'    => $before->getSourceRevision(),
+                'lifecycle_revision' => $before->getLifecycleRevision(),
+                'metadata_revision'  => $before->getMetadataRevision()
             ]);
             if ($updated !== 1) {
                 throw new ProjectConflict('project_revision');
             }
-            if ($before->sourceRevision !== $after->sourceRevision) {
+            if ($before->getSourceRevision() !== $after->getSourceRevision()) {
                 $this->connection->delete('project_sources', $scope);
                 $this->addSources($after);
             } else {
@@ -275,11 +278,12 @@ SQL;
      */
     private function addSources(Project $project): void
     {
-        foreach ($project->sources->all() as $index => $source) {
+        $sources = $project->getSources();
+        foreach ($sources->all() as $index => $source) {
             $this->addSource($project, $source, $index === 0 ? 'primary' : 'equivalent');
         }
-        if ($project->sources->upstream !== null) {
-            $this->addSource($project, $project->sources->upstream, 'upstream');
+        if ($sources->upstream !== null) {
+            $this->addSource($project, $sources->upstream, 'upstream');
         }
     }
 
@@ -289,8 +293,8 @@ SQL;
     private function addSource(Project $project, SourceDescriptor $source, string $role): void
     {
         $this->connection->insert('project_sources', [
-            'workspace_id'       => $project->workspaceId->toString(),
-            'project_id'         => $project->id->toString(),
+            'workspace_id'       => $project->getWorkspaceId()->toString(),
+            'project_id'         => $project->getId()->toString(),
             'descriptor_version' => 1,
             'source_key'         => $source->key(),
             'source_role'        => $role,

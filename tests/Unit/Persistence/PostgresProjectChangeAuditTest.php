@@ -47,8 +47,8 @@ final class PostgresProjectChangeAuditTest extends TestCase
         $connection->expects(self::exactly(3))->method('insert')->willReturnCallback(
             static function (string $table, array $row) use ($before, $actor, &$rows): int {
                 self::assertSame('workspace_audit', $table);
-                self::assertSame($before->id->toString(), $row['project_id']);
-                self::assertSame($before->workspaceId->toString(), $row['workspace_id']);
+                self::assertSame($before->getId()->toString(), $row['project_id']);
+                self::assertSame($before->getWorkspaceId()->toString(), $row['workspace_id']);
                 self::assertSame($actor->toString(), $row['actor_id']);
                 self::assertSame('user', $row['actor_type']);
                 $change = json_decode($row['project_change'], true, flags: JSON_THROW_ON_ERROR);
@@ -64,7 +64,7 @@ final class PostgresProjectChangeAuditTest extends TestCase
         $connection->method('createQueryBuilder')->willReturn(new QueryBuilder($connection));
         $connection->expects(self::once())->method('executeQuery')->with(
             self::stringContains('workspace_id = :workspace AND project_id = :project'),
-            ['workspace' => $before->workspaceId->toString(), 'project' => $before->id->toString()]
+            ['workspace' => $before->getWorkspaceId()->toString(), 'project' => $before->getId()->toString()]
         )->willReturnCallback(function () use (&$rows): Result {
             $result = $this->createStub(Result::class);
             $result->method('fetchAllAssociative')->willReturn(array_reverse($rows));
@@ -80,15 +80,15 @@ final class PostgresProjectChangeAuditTest extends TestCase
             ['project_source_changed', 'project_archived', 'project_restored'],
             array_column($rows, 'action')
         );
-        [$restore, $archive, $change] = $audit->slice($before->workspaceId, $before->id, 0, 10);
+        [$restore, $archive, $change] = $audit->slice($before->getWorkspaceId(), $before->getId(), 0, 10);
         self::assertSame([ProjectLifecycle::ARCHIVED, ProjectLifecycle::ACTIVE], [$restore->before, $restore->after]);
         self::assertSame([ProjectLifecycle::ACTIVE, ProjectLifecycle::ARCHIVED], [$archive->before, $archive->after]);
         self::assertSame([1, 2], [$archive->beforeRevision, $archive->afterRevision]);
         self::assertSame([2, 3], [$restore->beforeRevision, $restore->afterRevision]);
-        self::assertEquals($before->sources, $change->before);
+        self::assertEquals($before->getSources(), $change->before);
         self::assertEquals($sources, $change->after);
         self::assertEquals($actor, $change->actorId);
-        self::assertEquals($sourceChanged->updatedAt, $change->at);
+        self::assertEquals($sourceChanged->getUpdatedAt(), $change->at);
         self::assertSame(SourceChangeReason::LOCATOR_CHANGED, $change->reason);
         self::assertNull($archive->reason);
     }

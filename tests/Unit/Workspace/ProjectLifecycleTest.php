@@ -41,16 +41,21 @@ final class ProjectLifecycleTest extends TestCase
         self::assertFalse($archived->isActive());
         self::assertFalse($changed->isActive());
         self::assertTrue($restored->isActive());
-        self::assertSame($project->id, $restored->id);
-        self::assertSame($project->metadata, $restored->metadata);
-        self::assertSame($project->createdBy, $restored->createdBy);
-        self::assertSame($actor, $restored->updatedBy);
-        self::assertSame($project->checkoutRevision, $restored->checkoutRevision);
-        $revisions = [$restored->metadataRevision, $restored->sourceRevision, $restored->lifecycleRevision];
-        self::assertSame([1, 2, 3], $revisions);
-        self::assertSame($replacement, $restored->sources);
+        self::assertSame($project->getId(), $restored->getId());
+        self::assertSame($project->getDisplayName(), $restored->getDisplayName());
+        self::assertSame($project->getSlug(), $restored->getSlug());
+        self::assertSame($project->getCreatedBy(), $restored->getCreatedBy());
+        self::assertSame($actor, $restored->getUpdatedBy());
+        self::assertSame($project->getCheckoutRevision(), $restored->getCheckoutRevision());
+        self::assertSame([1, 2, 3], [
+            $restored->getMetadataRevision(), $restored->getSourceRevision(), $restored->getLifecycleRevision()
+        ]);
+        self::assertSame($replacement, $restored->getSources());
         self::assertEquals($replacement, ProjectSources::fromArray($replacement->toArray()));
-        self::assertCount(2, $restored->sources->all());
+        self::assertCount(2, $restored->getSources()->all());
+        self::assertTrue($restored->claimsSource(self::source('mirror')));
+        self::assertFalse($restored->claimsSource(self::source('original')));
+        self::assertTrue($restored->matchesUpstream(self::source('original')));
     }
 
     /**
@@ -60,8 +65,8 @@ final class ProjectLifecycleTest extends TestCase
     public function testRefusesConflictingTransitions(string $operation, string $expected): void
     {
         $project = self::project();
-        $actor = $project->updatedBy;
-        $now = $project->updatedAt;
+        $actor = $project->getUpdatedBy();
+        $now = $project->getUpdatedAt();
         try {
             match ($operation) {
                 'archive with dependency'     => $project->archive(1, true, $actor, $now),
@@ -109,11 +114,12 @@ final class ProjectLifecycleTest extends TestCase
     {
         $project = self::project();
         $empty = $this->createMock(ProjectReferenceOwner::class);
-        $empty->expects(self::exactly(2))->method('hasNonterminalReferences')->with($project->id)->willReturn(false);
+        $empty->expects(self::exactly(2))->method('hasNonterminalReferences')->with($project->getId())
+            ->willReturn(false);
         $open = $this->createMock(ProjectReferenceOwner::class);
-        $open->expects(self::once())->method('hasNonterminalReferences')->with($project->id)->willReturn(true);
-        self::assertFalse(new ProjectArchiveReferences([$empty])->hasOpen($project->id));
-        self::assertTrue(new ProjectArchiveReferences([$empty, $open])->hasOpen($project->id));
+        $open->expects(self::once())->method('hasNonterminalReferences')->with($project->getId())->willReturn(true);
+        self::assertFalse(new ProjectArchiveReferences([$empty])->hasOpen($project->getId()));
+        self::assertTrue(new ProjectArchiveReferences([$empty, $open])->hasOpen($project->getId()));
     }
 
     /**

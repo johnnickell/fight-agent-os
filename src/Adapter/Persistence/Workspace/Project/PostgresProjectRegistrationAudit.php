@@ -32,15 +32,15 @@ final readonly class PostgresProjectRegistrationAudit implements ProjectRegistra
         }
         $this->connection->insert('workspace_audit', [
             'id'                   => MessageId::generate()->toString(),
-            'workspace_id'         => $project->workspaceId->toString(),
-            'project_id'           => $project->id->toString(),
+            'workspace_id'         => $project->getWorkspaceId()->toString(),
+            'project_id'           => $project->getId()->toString(),
             'actor_type'           => 'user',
-            'actor_id'             => $project->createdBy->toString(),
+            'actor_id'             => $project->getCreatedBy()->toString(),
             'action'               => 'project_registered',
             'predecessor_revision' => 0,
             'result_revision'      => 1,
             'result_code'          => 'created',
-            'created_at'           => $project->createdAt->format('Y-m-d H:i:s.uP')
+            'created_at'           => $project->getCreatedAt()->format('Y-m-d H:i:s.uP')
         ]);
     }
 }
