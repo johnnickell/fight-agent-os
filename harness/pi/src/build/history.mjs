@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { isSdkSession, sessionWorkflow } from './authority.mjs';
 
 const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
@@ -5,6 +6,15 @@ const allowanceType = 'fight-build-repair-allowance-v1';
 const startingRepairMaximum = 10;
 const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
+const missingEngineerOutput = attempt => attempt.role === 'engineer' && !attempt.settledCandidate;
+
+function atEngineerInput(attempt) {
+  try {
+    return execFileSync('git', ['-C', attempt.checkout, 'rev-parse', '--show-toplevel', 'HEAD'], {
+      encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, maxBuffer: 1024 * 1024,
+    }).trimEnd() === `${attempt.checkout}\n${attempt.head}`;
+  } catch { return false; }
+}
 
 export function repairAllowance(ctx, task, limit) {
   const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
@@ -19,6 +29,7 @@ export function repairAllowance(ctx, task, limit) {
   }
   const approvedTotal = approvalAfter(entries, task, entry)?.limit ?? previous.repairLimit;
   if (!Number.isSafeInteger(limit) || limit <= approvedTotal) throw new Error('build-repair-limit-invalid');
+  if (missingEngineerOutput(previous) && !atEngineerInput(previous)) throw new Error('build-repair-review-required');
   return { task, afterEntry: entry.id, previousLimit: previous.repairLimit, repairsUsed: previous.repairsUsed, limit };
 }
 
@@ -52,10 +63,14 @@ export function stageHistory(entries, request, parentSession) {
   if (previous && (previous.repairLimit !== request.repairLimit || approval)) {
     const { head, branch } = previous.settledCandidate ?? { head: previous.head };
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
-        head !== request.head || (branch !== undefined && branch !== request.branch) ||
-        previous.context !== request.context || approval.limit !== request.repairLimit ||
-        approval.previousLimit !== previous.repairLimit || approval.repairsUsed !== previous.repairsUsed ||
-        request.repairLimit <= previous.repairLimit) throw new Error('stage-repair-accounting-changed');
+        previous.context !== request.context || approval.previousLimit !== previous.repairLimit ||
+        approval.repairsUsed !== previous.repairsUsed || !Number.isSafeInteger(approval.limit) ||
+        approval.limit <= previous.repairLimit) throw new Error('stage-repair-accounting-changed');
+    // Leave a stranded legacy approval on its old entry. Only Review may advance at the unchanged total.
+    const reviewFirst = missingEngineerOutput(previous) && head !== request.head &&
+      request.role === 'reviewer' && !request.repair && request.repairLimit === previous.repairLimit;
+    if (!reviewFirst && (head !== request.head || (branch !== undefined && branch !== request.branch) ||
+        approval.limit !== request.repairLimit)) throw new Error('stage-repair-accounting-changed');
   }
   // A fresh coordinator carries the original ledger allowance, including prior
   // process stages. It never assumes a new session means zero consumed repairs.

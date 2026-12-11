@@ -121,11 +121,18 @@ Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NN
 native Build session or resume that exact session. Enter a whole number larger than the current approved total
 that Pi can store exactly. The starting maximum of ten does not cap operator-approved extensions. The command
 appends approval against the latest settled attempt, shows the used, approved and available counts, and starts no
-worker. The next Engineer repair uses the same candidate and context, charges one cycle, and carries the amended
-total into later stages. Keep the original session: a new or forked host cannot adopt an extended total above the
+worker. The next stage carries the amended total for the same candidate and context. Only an Engineer repair
+charges one cycle. Keep the original session: a new or forked host cannot adopt an extended total above the
 starting maximum. From a different interactive session, the command uses the TASK's stage receipts to locate saved
 Build history and prints the session ID, repair count and shell command to resume it. If several Builds match,
 choose the intended run. A rejected preflight launches no worker.
+
+If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
+the command defers approval. In the same Build, run ordinary independent Review of the current candidate with
+the last settled stage’s `repairLimit`, unchanged `repairsUsed`, and `repair: false`. Once Review settles,
+enter `/fight-repair-limit` again. If a previous version already recorded an increase against the old attempt,
+that entry stays in history but does not apply to the changed candidate. Review still uses the old total without
+spending a cycle. The operator can approve the originally requested total again against the settled Review.
 
 [PROJECT_CONTEXT](../../docs/engineering/PROJECT_CONTEXT.md) resolves target facts; the host does not impose Agent
 OS planning paths/status words/branch prefixes on another target. It requires matching registered repository,

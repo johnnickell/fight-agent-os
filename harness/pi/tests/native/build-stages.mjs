@@ -226,6 +226,60 @@ const repairs = async () => {
     assert.equal(outcome.repairLimit, limit);
     return outcome;
   };
+  // Older Engineers saved only their input head, even when they committed.
+  const legacyRequest = fresh('legacy-committing-engineer', 'engineer', 10, true);
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Legacy Engineer output');
+  const legacyHead = git('rev-parse', 'HEAD');
+  assert.notEqual(legacyHead, legacyRequest.head);
+  for (const pending of [false, true]) {
+    const label = pending ? 'legacy-pending' : 'legacy-unapproved';
+    const legacy = sdk.SessionManager.create(root, settingsData.sessionDir);
+    const legacyParent = legacy.getSessionId();
+    legacy.appendMessage({ role: 'user', content: 'Disposable legacy committing Engineer.', timestamp: Date.now() });
+    legacy.appendCustomEntry(attempt, { ...legacyRequest, workflow: 'build', parent: legacyParent,
+      repairLimit: 10, executionSettled: true });
+    if (pending) legacy.appendCustomEntry(allowance, { task: legacyRequest.task, afterEntry: legacy.getEntries().at(-1).id,
+      previousLimit: 10, repairsUsed: 10, limit: 15 });
+    const ledgerEntries = manager => manager.getEntries().filter(entry => [attempt, allowance].includes(entry.customType));
+    const saved = ledgerEntries(legacy);
+    const { session: legacyOwner } = await create(sdk.SessionManager.open(legacy.getSessionFile(), settingsData.sessionDir));
+    const ledger = () => ledgerEntries(legacyOwner.sessionManager);
+    try {
+      assert.equal(legacyOwner.sessionId, legacyParent);
+      const before = starts, notice = await command(legacyOwner, `TASK-00561 ${pending ? 16 : 15}`);
+      assert.equal(notice.level, 'warning', notice.message);
+      assert.match(notice.message, /independent Review.*current candidate/i);
+      assert.equal(starts, before);
+      assert.deepEqual(ledger(), saved);
+      await refused(legacyOwner, { ...fresh(`${label}-review-increased`, 'reviewer', 10), repairLimit: 15 },
+        /accounting-changed/, 'no increase applies to an unverified legacy output');
+      if (pending) {
+        await refused(legacyOwner, { ...fresh(`${label}-qa`, 'qa', 10), repairLimit: 10 },
+          /accounting-changed/, 'only independent Review can recover a legacy approval');
+        for (const [suffix, patch] of [['head', { head: '0'.repeat(40) }], ['branch', { branch: 'topic/other' }]]) {
+          await refused(legacyOwner, { ...fresh(`${label}-wrong-${suffix}`, 'reviewer', 10), repairLimit: 10, ...patch },
+            /candidate-changed/, `recovery Review still requires actual Git ${suffix}`);
+        }
+        await refused(legacyOwner, { ...fresh(`${label}-wrong-run`, 'reviewer', 10), repairLimit: 10, context: `${context}.other` },
+          /accounting-changed/, 'recovery Review cannot move to another run');
+      }
+      const reviewed = await dispatch(legacyOwner, `${label}-review`, 'reviewer', 10, 10);
+      assert.equal(reviewed.head, legacyHead);
+      assert.deepEqual(ledger().slice(0, saved.length), saved);
+      const approved = await command(legacyOwner, 'TASK-00561 15');
+      assert.equal(approved.level, 'info', approved.message);
+      assert.match(approved.message, /10 repairs used.*Approved total 15.*5 available/);
+      const latestApproval = approvals(legacyOwner).at(-1);
+      assert.equal(entries(legacyOwner).find(entry => entry.id === latestApproval.data.afterEntry).data.attempt, reviewed.attempt);
+      assert.equal(approvals(legacyOwner).length, pending ? 2 : 1);
+      await refused(legacyOwner, { ...fresh(`${label}-stale`, 'qa', 10), repairLimit: 10 },
+        /accounting-changed/, 'the old total is stale after approval against Review');
+      const repaired = await dispatch(legacyOwner, `${label}-repair`, 'engineer', 11, 15, true);
+      assert.equal(repaired.repairLimit - repaired.repairsUsed, 4);
+      writeFileSync(join(evidence, `${label}.json`), JSON.stringify({ controlledOnly: true, sdk: sdk.VERSION,
+        session: legacyParent, ledger: ledger() }, null, 2) + '\n');
+    } finally { await legacyOwner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); legacyOwner.dispose(); }
+  }
   const manager = sdk.SessionManager.create(root, settingsData.sessionDir);
   manager.appendMessage({ role: 'user', content: 'Disposable legacy Build history.', timestamp: Date.now() });
   const parent = manager.getSessionId();
