@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Tests\Unit\Workspace;
 
 use App\Application\Workspace\Project\ProjectChangeAudit;
+use App\Application\Workspace\Project\QueryHandler\FindActiveProjectByIdHandler;
 use App\Application\Workspace\Project\QueryHandler\GetProjectByIdHandler;
 use App\Application\Workspace\Project\QueryHandler\ListProjectHistoryHandler;
 use App\Application\Workspace\Project\QueryHandler\ListProjectsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectConflictsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectSourceChangeHandler;
+use App\Application\Workspace\Project\View\ProjectView;
 use App\Domain\Workspace\Project\Command\RegisterProject;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
@@ -18,6 +20,7 @@ use App\Domain\Workspace\Project\ProjectLifecycle;
 use App\Domain\Workspace\Project\ProjectMetadata;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Project\ProjectSources;
+use App\Domain\Workspace\Project\Query\FindActiveProjectById;
 use App\Domain\Workspace\Project\Query\GetProjectById;
 use App\Domain\Workspace\Project\Query\ListProjectHistory;
 use App\Domain\Workspace\Project\Query\ListProjects;
@@ -29,6 +32,7 @@ use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Messaging\Query\QueryHandler;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -47,36 +51,43 @@ final class ProjectApplicationTest extends TestCase
     {
         $command = $this->command();
         $project = Project::register(
-            $command->projectId,
-            $command->workspaceId,
-            $command->metadata,
-            $command->sources,
-            $command->actorId,
+            $command->getProjectId(),
+            $command->getWorkspaceId(),
+            $command->getMetadata(),
+            $command->getSources(),
+            $command->getActorId(),
             $this->clock()->now()
         );
         $projectRepository = $this->createMock(ProjectRepository::class);
         $projectRepository->expects(self::never())->method('add');
-        $projectRepository->method('getById')->with($command->workspaceId, $command->projectId)->willReturn($project);
-        $get = new GetProjectById($command->workspaceId, $command->projectId);
+        $projectRepository->method('getById')->with($command->getWorkspaceId(), $command->getProjectId())
+            ->willReturn($project);
+        $get = new GetProjectById($command->getWorkspaceId(), $command->getProjectId());
         $view = (new GetProjectByIdHandler($projectRepository))->handle(QueryMessage::create($get));
-        self::assertEquals([
-            'projectId'         => $command->projectId,
-            'workspaceId'       => $command->workspaceId,
-            'displayName'       => 'Project',
-            'slug'              => 'project',
-            'primarySource'     => $command->sources->primary,
-            'equivalentSources' => $command->sources->equivalent,
-            'createdBy'         => $command->actorId,
-            'updatedBy'         => $command->actorId,
-            'createdAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
-            'updatedAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
-            'metadataRevision'  => 1,
-            'sourceRevision'    => 1,
-            'lifecycleRevision' => 1,
-            'lifecycle'         => ProjectLifecycle::ACTIVE,
-            'upstreamSource'    => null,
-            'restoreConflicts'  => null
-        ], get_object_vars($view));
+        $this->assertProjectFacts($command, $view);
+    }
+
+    /**
+     * Checks the facts a Project read delivers to its caller
+     */
+    private function assertProjectFacts(RegisterProject $command, ProjectView $view): void
+    {
+        self::assertEquals($command->getProjectId(), $view->getProjectId());
+        self::assertEquals($command->getWorkspaceId(), $view->getWorkspaceId());
+        self::assertEquals('Project', $view->getDisplayName());
+        self::assertEquals('project', $view->getSlug());
+        self::assertEquals($command->getSources()->getPrimary(), $view->getPrimarySource());
+        self::assertEquals($command->getSources()->getEquivalent(), $view->getEquivalentSources());
+        self::assertEquals($command->getActorId(), $view->getCreatedBy());
+        self::assertEquals($command->getActorId(), $view->getUpdatedBy());
+        self::assertEquals(new DateTimeImmutable('2026-11-08T05:00:00Z'), $view->getCreatedAt());
+        self::assertEquals(new DateTimeImmutable('2026-11-08T05:00:00Z'), $view->getUpdatedAt());
+        self::assertEquals(1, $view->getMetadataRevision());
+        self::assertEquals(1, $view->getSourceRevision());
+        self::assertEquals(1, $view->getLifecycleRevision());
+        self::assertEquals(ProjectLifecycle::ACTIVE, $view->getLifecycle());
+        self::assertEquals(null, $view->getUpstreamSource());
+        self::assertEquals(null, $view->getRestoreConflicts());
     }
 
     /**
@@ -87,13 +98,13 @@ final class ProjectApplicationTest extends TestCase
         $command = $this->command();
         $now = $this->clock()->now();
         $archived = Project::register(
-            $command->projectId,
-            $command->workspaceId,
-            $command->metadata,
-            $command->sources,
-            $command->actorId,
+            $command->getProjectId(),
+            $command->getWorkspaceId(),
+            $command->getMetadata(),
+            $command->getSources(),
+            $command->getActorId(),
             $now
-        )->archive(1, false, $command->actorId, $now);
+        )->archive(1, false, $command->getActorId(), $now);
         $projects = $this->createMock(ProjectRepository::class);
         $projects->expects(self::once())->method('getById')->with($archived->getWorkspaceId(), $archived->getId())
             ->willReturn($archived);
@@ -104,11 +115,11 @@ final class ProjectApplicationTest extends TestCase
         $view = new GetProjectByIdHandler($projects)->handle(QueryMessage::create(
             new GetProjectById($archived->getWorkspaceId(), $archived->getId())
         ));
-        self::assertSame($archived->getId(), $view->projectId);
-        self::assertSame(ProjectLifecycle::ARCHIVED, $view->lifecycle);
-        self::assertNotNull($view->restoreConflicts);
-        self::assertFalse($view->restoreConflicts->slugClaimed);
-        self::assertTrue($view->restoreConflicts->sourceClaimed);
+        self::assertSame($archived->getId(), $view->getProjectId());
+        self::assertSame(ProjectLifecycle::ARCHIVED, $view->getLifecycle());
+        self::assertNotNull($view->getRestoreConflicts());
+        self::assertFalse($view->getRestoreConflicts()->isSlugClaimed());
+        self::assertTrue($view->getRestoreConflicts()->isSourceClaimed());
     }
 
     /**
@@ -120,7 +131,7 @@ final class ProjectApplicationTest extends TestCase
         $command = $this->command();
         $projects = $this->createMock(ProjectRepository::class);
         $projects->expects($wrongMessage ? self::never() : self::once())->method('getById')
-            ->with($command->workspaceId, $command->projectId)->willReturn(null);
+            ->with($command->getWorkspaceId(), $command->getProjectId())->willReturn(null);
         $projects->expects(self::never())->method('countActiveSourceOwners');
         $audit = $this->createMock(ProjectChangeAudit::class);
         $audit->expects(self::never())->method('slice');
@@ -130,8 +141,12 @@ final class ProjectApplicationTest extends TestCase
         };
         $query = match (true) {
             $wrongMessage => new FindInitialWorkspace(),
-            $history => new ListProjectHistory($command->workspaceId, $command->projectId),
-            default => new PreviewProjectSourceChange($command->workspaceId, $command->projectId, $command->sources)
+            $history => new ListProjectHistory($command->getWorkspaceId(), $command->getProjectId()),
+            default => new PreviewProjectSourceChange(
+                $command->getWorkspaceId(),
+                $command->getProjectId(),
+                $command->getSources()
+            )
         };
 
         $this->expectException($wrongMessage ? \InvalidArgumentException::class : ResourceNotFound::class);
@@ -167,40 +182,23 @@ final class ProjectApplicationTest extends TestCase
     {
         $command = $this->command();
         $project = Project::register(
-            $command->projectId,
-            $command->workspaceId,
-            $command->metadata,
-            $command->sources,
-            $command->actorId,
+            $command->getProjectId(),
+            $command->getWorkspaceId(),
+            $command->getMetadata(),
+            $command->getSources(),
+            $command->getActorId(),
             $this->clock()->now()
         );
         $projectRepository = $this->createMock(ProjectRepository::class);
         $projectRepository->expects(self::never())->method('add');
-        $list = new ListProjects($command->workspaceId, 2, 1);
-        $projectRepository->expects(self::once())->method('slice')->with($command->workspaceId, 2, 2)
+        $list = new ListProjects($command->getWorkspaceId(), 2, 1);
+        $projectRepository->expects(self::once())->method('slice')->with($command->getWorkspaceId(), 2, 2)
             ->willReturn([$project, $project]);
         $page = (new ListProjectsHandler($projectRepository))->handle(QueryMessage::create($list));
-        self::assertCount(1, $page->items);
-        self::assertEquals([
-            'projectId'         => $command->projectId,
-            'workspaceId'       => $command->workspaceId,
-            'displayName'       => 'Project',
-            'slug'              => 'project',
-            'primarySource'     => $command->sources->primary,
-            'equivalentSources' => $command->sources->equivalent,
-            'createdBy'         => $command->actorId,
-            'updatedBy'         => $command->actorId,
-            'createdAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
-            'updatedAt'         => new DateTimeImmutable('2026-11-08T05:00:00Z'),
-            'metadataRevision'  => 1,
-            'sourceRevision'    => 1,
-            'lifecycleRevision' => 1,
-            'lifecycle'         => ProjectLifecycle::ACTIVE,
-            'upstreamSource'    => null,
-            'restoreConflicts'  => null
-        ], get_object_vars($page->items[0]));
-        self::assertTrue($page->hasMore);
-        self::assertSame([2, 1], [$page->offset, $page->limit]);
+        self::assertCount(1, $page->getItems());
+        $this->assertProjectFacts($command, $page->getItems()[0]);
+        self::assertTrue($page->hasMore());
+        self::assertSame([2, 1], [$page->getOffset(), $page->getLimit()]);
     }
 
     /**
@@ -215,9 +213,9 @@ final class ProjectApplicationTest extends TestCase
         $page = (new ListProjectsHandler($projectRepository))->handle(QueryMessage::create(
             new ListProjects($workspaceId)
         ));
-        self::assertSame([], $page->items);
-        self::assertFalse($page->hasMore);
-        self::assertSame([0, 25], [$page->offset, $page->limit]);
+        self::assertSame([], $page->getItems());
+        self::assertFalse($page->hasMore());
+        self::assertSame([0, 25], [$page->getOffset(), $page->getLimit()]);
     }
 
     /**
@@ -227,14 +225,18 @@ final class ProjectApplicationTest extends TestCase
     public function testAdvisoryConflicts(bool $claimed): void
     {
         $command = $this->command();
-        $preview = new PreviewProjectConflicts($command->workspaceId, $command->metadata, $command->sources);
+        $preview = new PreviewProjectConflicts(
+            $command->getWorkspaceId(),
+            $command->getMetadata(),
+            $command->getSources()
+        );
         $projectRepository = $this->createMock(ProjectRepository::class);
         $projectRepository->expects(self::never())->method('add');
         $projectRepository->method('hasActiveSlug')->willReturn($claimed);
         $projectRepository->method('hasActiveSource')->willReturn($claimed);
         $conflicts = (new PreviewProjectConflictsHandler($projectRepository))->handle(QueryMessage::create($preview));
-        self::assertSame($claimed, $conflicts->slugClaimed);
-        self::assertSame($claimed, $conflicts->sourceClaimed);
+        self::assertSame($claimed, $conflicts->isSlugClaimed());
+        self::assertSame($claimed, $conflicts->isSourceClaimed());
     }
 
     /**
@@ -254,13 +256,19 @@ final class ProjectApplicationTest extends TestCase
     public function testReadMessageRoundTrips(): void
     {
         $command = $this->command();
-        $get = new GetProjectById($command->workspaceId, $command->projectId);
+        $get = new GetProjectById($command->getWorkspaceId(), $command->getProjectId());
         self::assertEquals($get, GetProjectById::fromArray($get->toArray()));
-        $list = new ListProjects($command->workspaceId, 2, 1);
+        $active = new FindActiveProjectById($command->getWorkspaceId(), $command->getProjectId());
+        self::assertEquals($active, FindActiveProjectById::fromArray($active->toArray()));
+        $list = new ListProjects($command->getWorkspaceId(), 2, 1);
         self::assertEquals($list, ListProjects::fromArray($list->toArray()));
-        $preview = new PreviewProjectConflicts($command->workspaceId, $command->metadata, $command->sources);
+        $preview = new PreviewProjectConflicts(
+            $command->getWorkspaceId(),
+            $command->getMetadata(),
+            $command->getSources()
+        );
         self::assertEquals($preview, PreviewProjectConflicts::fromArray($preview->toArray()));
-        $empty = new PreviewProjectConflicts($command->workspaceId, $command->metadata, new ProjectSources());
+        $empty = new PreviewProjectConflicts($command->getWorkspaceId(), $command->getMetadata(), new ProjectSources());
         self::assertEquals($empty, PreviewProjectConflicts::fromArray($empty->toArray()));
     }
 
@@ -274,10 +282,10 @@ final class ProjectApplicationTest extends TestCase
 
         $command = $this->command();
         $noSources = new RegisterProject(
-            $command->projectId,
-            $command->workspaceId,
-            $command->actorId,
-            $command->metadata,
+            $command->getProjectId(),
+            $command->getWorkspaceId(),
+            $command->getActorId(),
+            $command->getMetadata(),
             new ProjectSources()
         );
         self::assertEquals($noSources, RegisterProject::fromArray($noSources->toArray()));
@@ -337,7 +345,9 @@ final class ProjectApplicationTest extends TestCase
     /**
      * Rejects mismatched queries without writing
      *
-     * @param class-string<GetProjectByIdHandler|ListProjectsHandler|PreviewProjectConflictsHandler> $handlerClass
+     * @param string $handlerClass
+     *
+     * @phpstan-param class-string<QueryHandler> $handlerClass
      */
     #[DataProvider('mismatchedQueryHandlers')]
     public function testQueryRejectsMismatchedMessage(string $handlerClass): void
@@ -352,12 +362,11 @@ final class ProjectApplicationTest extends TestCase
     /**
      * Names every Project query rejection scenario
      *
-     * @return iterable<string, array{
-     *     class-string<GetProjectByIdHandler|ListProjectsHandler|PreviewProjectConflictsHandler>
-     * }>
+     * @return iterable<string, array{class-string<QueryHandler>}>
      */
     public static function mismatchedQueryHandlers(): iterable
     {
+        yield 'active lookup rejects initial Workspace lookup' => [FindActiveProjectByIdHandler::class];
         yield 'detail rejects initial Workspace lookup' => [GetProjectByIdHandler::class];
         yield 'pagination rejects initial Workspace lookup' => [ListProjectsHandler::class];
         yield 'conflict preview rejects initial Workspace lookup' => [PreviewProjectConflictsHandler::class];

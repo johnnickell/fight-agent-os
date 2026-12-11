@@ -16,7 +16,7 @@ final readonly class ListProjects implements Query
     /**
      * Constructs ListProjects
      */
-    public function __construct(public WorkspaceId $workspaceId, public int $offset = 0, public int $limit = 25)
+    public function __construct(private WorkspaceId $workspaceId, private int $offset = 0, private int $limit = 25)
     {
         if ($offset < 0 || $offset > 100000 || $limit < 1 || $limit > 100) {
             throw new ProjectInputRejected();
@@ -37,5 +37,29 @@ final readonly class ListProjects implements Query
     public function toArray(): array
     {
         return ['workspace_id' => $this->workspaceId->toString(), 'offset' => $this->offset, 'limit' => $this->limit];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the offset
+     */
+    public function getOffset(): int
+    {
+        return $this->offset;
+    }
+
+    /**
+     * Returns the limit
+     */
+    public function getLimit(): int
+    {
+        return $this->limit;
     }
 }

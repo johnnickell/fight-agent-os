@@ -42,7 +42,7 @@ final readonly class GetProjectByIdHandler implements QueryHandler
         if (!$query instanceof GetProjectById) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
-        $project = $this->projectRepository->getById($query->workspaceId, $query->projectId);
+        $project = $this->projectRepository->getById($query->getWorkspaceId(), $query->getProjectId());
         if ($project === null) {
             throw new ResourceNotFound();
         }

@@ -22,11 +22,11 @@ final readonly class RestoreProject implements Command
      * Carries the admitted human and expected state
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public UserId $actorId,
-        public int $expectedRevision,
-        public int $expectedSourceRevision
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private UserId $actorId,
+        private int $expectedRevision,
+        private int $expectedSourceRevision
     ) {
     }
 
@@ -56,5 +56,45 @@ final readonly class RestoreProject implements Command
             'expected_revision'        => $this->expectedRevision,
             'expected_source_revision' => $this->expectedSourceRevision
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the actor ID
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the expected revision
+     */
+    public function getExpectedRevision(): int
+    {
+        return $this->expectedRevision;
+    }
+
+    /**
+     * Returns the expected source revision
+     */
+    public function getExpectedSourceRevision(): int
+    {
+        return $this->expectedSourceRevision;
     }
 }

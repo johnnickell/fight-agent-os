@@ -401,7 +401,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $reader->confirm($command);
                 self::fail('Consent cannot grant an already claimed location or object.');
             } catch (ProjectConflict $conflict) {
-                self::assertSame('physical_claim_conflict', $conflict->reason);
+                self::assertSame('physical_claim_conflict', $conflict->getReason());
             }
             $withClaim = $reader->preview(
                 $this->host->workspaceId,
@@ -955,7 +955,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $this->project = $this->project->archive(1, false, $this->actorId, $this->now);
         } elseif (in_array($case, ['fork', 'source-free'], true)) {
             $sources = $case === 'fork' ? new ProjectSources(
-                $this->project->getSources()->primary,
+                $this->project->getSources()->getPrimary(),
                 [],
                 SourceDescriptor::fromInput([
                     'type' => 'git_network_v1', 'locator' => 'https://example.test/upstream.git'
@@ -1200,7 +1200,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             new RoutingCommandBus($commandRouter)->execute($command);
         } catch (ProjectConflict $conflict) {
             if ($claimChanged) {
-                self::assertSame('physical_claim_conflict', $conflict->reason);
+                self::assertSame('physical_claim_conflict', $conflict->getReason());
             }
             throw $conflict;
         }

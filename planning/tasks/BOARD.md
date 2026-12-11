@@ -27,7 +27,10 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | — (standalone chore) | ready-for-agent | — | — |
+| 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | ready-for-agent | — | — |
+| 4 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | — (standalone chore) | ready-for-agent | — | — |
+| 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | ready-for-agent | — | — |
+| 6 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | ready-for-agent | — | — |
@@ -54,16 +57,12 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00689](00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | ready-for-agent | [TASK-00702](00702-TASK.md) | — |
-| 4 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | — (standalone chore) | ready-for-agent | [TASK-00702](00702-TASK.md) | — |
-| 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | ready-for-agent | [TASK-00702](00702-TASK.md) | — |
-| 6 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | — (standalone chore) | ready-for-agent | [TASK-00702](00702-TASK.md) | — |
 | 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | [TASK-00703](00703-TASK.md), [TASK-00704](00704-TASK.md), [TASK-00705](00705-TASK.md), [TASK-00706](00706-TASK.md) | — |
 | 40 | [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the terminal | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00496](00496-TASK.md), [TASK-00498](00498-TASK.md) | — |
 | 41 | [TASK-00140](00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00139](00139-TASK.md), [TASK-00374](00374-TASK.md) | — |
@@ -493,6 +492,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00576](00576-TASK.md) | Correct trusted Console invitation assignment and bootstrap | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #296](https://github.com/johnnickell/fight-agent-os/pull/296) |
 | 2 | [TASK-00635](00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | done | — | [PR #362](https://github.com/johnnickell/fight-agent-os/pull/362) |
 | 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | done | — | [PR #403](https://github.com/johnnickell/fight-agent-os/pull/403) |
+| 2 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | — (standalone chore) | done | — | [PR #443](https://github.com/johnnickell/fight-agent-os/pull/443) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |
@@ -770,4 +770,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | done | — | [PR #433](https://github.com/johnnickell/fight-agent-os/pull/433) |
 | — | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | — (standalone chore) | done | — | [PR #435](https://github.com/johnnickell/fight-agent-os/pull/435) |
 | — | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #434](https://github.com/johnnickell/fight-agent-os/pull/434) |
+| — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #442](https://github.com/johnnickell/fight-agent-os/pull/442) |
 <!-- /planning:board -->

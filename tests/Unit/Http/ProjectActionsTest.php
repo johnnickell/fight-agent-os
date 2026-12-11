@@ -82,18 +82,21 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Adapter\Messaging\Query\Routing\InMemoryQueryRouter;
 use Fight\Common\Adapter\Messaging\Query\RoutingQueryBus;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Command\Command;
@@ -176,32 +179,40 @@ final class ProjectActionsTest extends TestCase
     /**
      * Does not charge an attempt or issue a reference for a different Workspace
      */
-    public function testReferenceAdmissionPrecedesQuotaConsumption(): void
+    #[DataProvider('referenceDenials')]
+    public function testReferenceAdmissionPrecedesQuotaConsumption(string $denial): void
     {
         $database = $this->createMock(Connection::class);
         $database->expects(self::never())->method('transactional');
+        $workspace = $denial === 'scope' ? WorkspaceId::generate() : $this->workspace;
 
         $this->expectException(PermissionDenied::class);
-        $this->referenceAction($database)->handle($this->request(WorkspaceId::generate()));
+        $this->referenceAction($database, $denial)->handle($this->request($workspace));
+    }
+
+    /**
+     * Supplies admission failures that must not consume quota
+     *
+     * @return iterable<array{string}>
+     */
+    public static function referenceDenials(): iterable
+    {
+        yield 'other Workspace' => ['scope'];
+        yield 'missing current role' => ['role'];
+        yield 'missing current user' => ['user'];
+        yield 'missing membership' => ['membership'];
     }
 
     /**
      * Uses real reference policy and response mapping with isolated authority and storage
      */
-    private function referenceAction(Connection $database): GenerateExceptionalReferenceAction
+    private function referenceAction(Connection $database, string $denial = ''): GenerateExceptionalReferenceAction
     {
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
-        $users = $this->createMock(UserRepository::class);
-        $users->expects(self::once())->method('getById')->with($this->actor->getId())->willReturn($this->actor);
-        $roles = $this->createMock(RoleRepository::class);
-        $role = Role::defineManaged($this->managedRole, RoleName::fromString('ROLE_SUPER_ADMIN'), [], $this->at);
-        $roles->expects(self::once())->method('getById')->with(self::equalTo($this->managedRole))->willReturn($role);
+        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'), $denial);
 
         return new GenerateExceptionalReferenceAction(
             new ExceptionalReferences($database, new AccessClock($this->at)),
-            $queries,
-            $users,
-            $roles,
+            $this->admission($queries),
             new GenerateExceptionalReferenceResponder($this->responses)
         );
     }
@@ -215,11 +226,11 @@ final class ProjectActionsTest extends TestCase
         $dispatched = null;
         $commands->expects(self::once())->method('execute')->willReturnCallback(
             function (RegisterProject $command) use (&$dispatched): void {
-                self::assertTrue($this->workspace->equals($command->workspaceId));
-                self::assertTrue($this->actor->getId()->equals($command->actorId));
-                self::assertSame('project-alpha', $command->metadata->slug);
-                self::assertSame([], $command->sources->all());
-                $dispatched = $command->projectId->toString();
+                self::assertTrue($this->workspace->equals($command->getWorkspaceId()));
+                self::assertTrue($this->actor->getId()->equals($command->getActorId()));
+                self::assertSame('project-alpha', $command->getMetadata()->getSlug());
+                self::assertSame([], $command->getSources()->all());
+                $dispatched = $command->getProjectId()->toString();
             }
         );
         $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
@@ -264,8 +275,8 @@ final class ProjectActionsTest extends TestCase
     {
         $queries = $this->queries(function (Query $query): ProjectView {
             self::assertInstanceOf(GetProjectById::class, $query);
-            self::assertTrue($this->workspace->equals($query->workspaceId));
-            self::assertTrue($this->project->equals($query->projectId));
+            self::assertTrue($this->workspace->equals($query->getWorkspaceId()));
+            self::assertTrue($this->project->equals($query->getProjectId()));
 
             return $this->view();
         });
@@ -309,8 +320,8 @@ final class ProjectActionsTest extends TestCase
     {
         $queries = $this->queries(function (Query $query): ProjectPage {
             self::assertInstanceOf(ListProjects::class, $query);
-            self::assertTrue($this->workspace->equals($query->workspaceId));
-            self::assertSame([0, 25], [$query->offset, $query->limit]);
+            self::assertTrue($this->workspace->equals($query->getWorkspaceId()));
+            self::assertSame([0, 25], [$query->getOffset(), $query->getLimit()]);
 
             return new ProjectPage([$this->view()], true, 0, 25);
         });
@@ -335,8 +346,8 @@ final class ProjectActionsTest extends TestCase
     {
         $queries = $this->queries(function (Query $query): ProjectConflicts {
             self::assertInstanceOf(PreviewProjectConflicts::class, $query);
-            self::assertTrue($this->workspace->equals($query->workspaceId));
-            self::assertSame('project-alpha', $query->metadata->slug);
+            self::assertTrue($this->workspace->equals($query->getWorkspaceId()));
+            self::assertSame('project-alpha', $query->getMetadata()->getSlug());
 
             return new ProjectConflicts(false, true);
         });
@@ -610,14 +621,14 @@ final class ProjectActionsTest extends TestCase
                 self::assertSame(3, $data['expected_revision']);
                 if ($operation === 'source') {
                     self::assertInstanceOf(ChangeProjectSource::class, $command);
-                    self::assertSame(2, $command->expectedLifecycleRevision);
-                    self::assertSame('team', $command->sources->primary?->toArray()['owner']);
-                    self::assertSame('origin', $command->sources->upstream?->toArray()['owner']);
-                    self::assertCount(1, $command->sources->all());
-                    self::assertSame('upstream_changed', $command->reason->value);
+                    self::assertSame(2, $command->getExpectedLifecycleRevision());
+                    self::assertSame('team', $command->getSources()->getPrimary()?->toArray()['owner']);
+                    self::assertSame('origin', $command->getSources()->getUpstream()?->toArray()['owner']);
+                    self::assertCount(1, $command->getSources()->all());
+                    self::assertSame('upstream_changed', $command->getReason()->value);
                 } elseif ($operation === 'restore') {
                     self::assertInstanceOf(RestoreProject::class, $command);
-                    self::assertSame(2, $command->expectedSourceRevision);
+                    self::assertSame(2, $command->getExpectedSourceRevision());
                 } elseif ($operation === 'archive') {
                     self::assertInstanceOf(ArchiveProject::class, $command);
                 } else {
@@ -838,12 +849,33 @@ final class ProjectActionsTest extends TestCase
      *
      * @param callable(Query): mixed $projectQuery
      */
-    private function queries(callable $projectQuery): QueryBus
+    private function queries(callable $projectQuery, string $denial = ''): QueryBus
     {
         $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(function (Query $query) use ($projectQuery): mixed {
+        $queries->method('fetch')->willReturnCallback(function (Query $query) use ($projectQuery, $denial): mixed {
             if ($query instanceof FindInitialWorkspace) {
                 return new WorkspaceView($this->workspace, $this->at);
+            }
+            if ($query instanceof GetRoleById) {
+                self::assertEquals($this->managedRole, $query->getRoleId());
+                if ($denial === 'role') {
+                    throw new ResourceNotFound('Unavailable role');
+                }
+
+                return RoleView::fromRole(
+                    Role::defineManaged($this->managedRole, RoleName::fromString('ROLE_SUPER_ADMIN'), [], $this->at)
+                );
+            }
+            if ($query instanceof GetUserById) {
+                self::assertEquals($this->actor->getId(), $query->getUserId());
+                if ($denial === 'user') {
+                    throw new ResourceNotFound('Unavailable user');
+                }
+                if ($denial === 'membership') {
+                    $this->actor->removeRole($this->managedRole, $this->at);
+                }
+
+                return UserView::fromUser($this->actor);
             }
 
             return $projectQuery($query);
@@ -857,13 +889,7 @@ final class ProjectActionsTest extends TestCase
      */
     private function admission(QueryBus $queries): ProjectWorkspaceAdmission
     {
-        $users = $this->createMock(UserRepository::class);
-        $users->expects(self::once())->method('getById')->with($this->actor->getId())->willReturn($this->actor);
-        $roles = $this->createMock(RoleRepository::class);
-        $role = Role::defineManaged($this->managedRole, RoleName::fromString('ROLE_SUPER_ADMIN'), [], $this->at);
-        $roles->expects(self::once())->method('getById')->with(self::equalTo($this->managedRole))->willReturn($role);
-
-        return new ProjectWorkspaceAdmission($queries, $users, $roles);
+        return new ProjectWorkspaceAdmission($queries);
     }
 
     /**

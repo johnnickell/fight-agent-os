@@ -18,7 +18,7 @@ final readonly class ProjectArchived implements Event
     /**
      * Constructs ProjectArchived
      */
-    public function __construct(public WorkspaceId $workspaceId, public ProjectId $projectId)
+    public function __construct(private WorkspaceId $workspaceId, private ProjectId $projectId)
     {
     }
 

@@ -41,15 +41,15 @@ final readonly class PreviewProjectConflictsHandler implements QueryHandler
             throw new InvalidArgumentException('Unexpected Project query.');
         }
         $sourceClaimed = false;
-        foreach ($query->sources->all() as $source) {
-            if ($this->projectRepository->hasActiveSource($query->workspaceId, $source)) {
+        foreach ($query->getSources()->all() as $source) {
+            if ($this->projectRepository->hasActiveSource($query->getWorkspaceId(), $source)) {
                 $sourceClaimed = true;
                 break;
             }
         }
 
         return new ProjectConflicts(
-            $this->projectRepository->hasActiveSlug($query->workspaceId, $query->metadata->slug),
+            $this->projectRepository->hasActiveSlug($query->getWorkspaceId(), $query->getMetadata()->getSlug()),
             $sourceClaimed
         );
     }

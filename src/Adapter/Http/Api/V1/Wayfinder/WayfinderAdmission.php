@@ -6,10 +6,11 @@ namespace App\Adapter\Http\Api\V1\Wayfinder;
 
 use App\Adapter\Http\Api\V1\Projects\ProjectInput;
 use App\Adapter\Http\Api\V1\Projects\ProjectWorkspaceAdmission;
-use App\Domain\Workspace\Project\Project;
-use App\Domain\Workspace\Project\ProjectRepository;
+use App\Application\Workspace\Project\View\ProjectView;
+use App\Domain\Workspace\Project\Query\FindActiveProjectById;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -24,21 +25,21 @@ final readonly class WayfinderAdmission
      */
     public function __construct(
         private ProjectWorkspaceAdmission $workspaceAdmission,
-        private ProjectRepository $projectRepository
+        private QueryBus $queryBus
     ) {
     }
 
     /**
      * Returns admitted Project and actor without granting the request authority over any other target
      *
-     * @return array{Project, UserId}
+     * @return array{ProjectView, UserId}
      */
     public function require(ServerRequestInterface $request): array
     {
         $workspaceId = ProjectInput::workspace($request);
         $actor = $this->workspaceAdmission->require(ProjectInput::authentication($request), $workspaceId);
-        $project = $this->projectRepository->getById($workspaceId, ProjectInput::project($request));
-        if ($project === null || !$project->isActive()) {
+        $project = $this->queryBus->fetch(new FindActiveProjectById($workspaceId, ProjectInput::project($request)));
+        if ($project === null) {
             throw new ResourceNotFound();
         }
 

@@ -24,13 +24,13 @@ final readonly class ChangeProjectSource implements Command
      * Carries the admitted human and expected state
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public UserId $actorId,
-        public int $expectedRevision,
-        public int $expectedLifecycleRevision,
-        public ProjectSources $sources,
-        public SourceChangeReason $reason
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private UserId $actorId,
+        private int $expectedRevision,
+        private int $expectedLifecycleRevision,
+        private ProjectSources $sources,
+        private SourceChangeReason $reason
     ) {
     }
 
@@ -64,5 +64,61 @@ final readonly class ChangeProjectSource implements Command
             'sources'                     => $this->sources->toArray(),
             'reason'                      => $this->reason->value
         ];
+    }
+
+    /**
+     * Returns the workspace ID
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the actor ID
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the expected revision
+     */
+    public function getExpectedRevision(): int
+    {
+        return $this->expectedRevision;
+    }
+
+    /**
+     * Returns the expected lifecycle revision
+     */
+    public function getExpectedLifecycleRevision(): int
+    {
+        return $this->expectedLifecycleRevision;
+    }
+
+    /**
+     * Returns the sources
+     */
+    public function getSources(): ProjectSources
+    {
+        return $this->sources;
+    }
+
+    /**
+     * Returns the reason
+     */
+    public function getReason(): SourceChangeReason
+    {
+        return $this->reason;
     }
 }

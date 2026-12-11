@@ -18,7 +18,7 @@ final readonly class ProjectSourceChanged implements Event
     /**
      * Constructs ProjectSourceChanged
      */
-    public function __construct(public WorkspaceId $workspaceId, public ProjectId $projectId)
+    public function __construct(private WorkspaceId $workspaceId, private ProjectId $projectId)
     {
     }
 

@@ -18,6 +18,7 @@ export * from './features/auth/LoginLocation.js';
 export * from './features/auth/LoginService.js';
 export * from './features/auth/MemoryAccessToken.js';
 export * from './features/auth/PasswordChangeService.js';
+export type { RealtimeGrant } from './features/auth/RealtimeGrant.js';
 export * from './features/auth/ResetCompletionJourney.js';
 export * from './features/auth/ResetCompletionService.js';
 export * from './features/auth/ResetCredential.js';

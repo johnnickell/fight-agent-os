@@ -56,6 +56,22 @@ separate identities and links. Source metadata never proves physical availabilit
 not rename today's commands, routes, permissions, markers or tables. Preserve the exact physical/source
 contracts in [ADR 0005](../../planning/adr/0005-repository-identity-and-link-consistency.md) as amended.
 
+The four Project CommandHandlers under `Application/Workspace/CommandHandler/Project` are the scoped
+placement pilot owned by [TASK-00692](../../planning/tasks/00692-TASK.md). The pilot does not move Domain,
+query handlers, Views, audit ports or other contexts.
+
+### Owned state and data
+
+Keep Agent OS-owned PHP state and data fields private, including those on aggregates, values, Commands,
+Queries, Events and Views. Use `readonly` when the owner does not change the value after construction.
+Expose typed reads only when a caller needs the fact. If the caller needs a decision, name that decision on
+its domain owner instead of asking callers to reconstruct it from fields. Preserve constructor contracts and
+explicit message arrays. Do not serialize a message by inspecting the object or its property layout.
+
+Enum cases, inherited framework contracts and upstream package fields are not Agent OS-owned fields. For an
+unavoidable compatibility exception in owned code, name the contract, its owner, and the evidence that requires
+the exception. Existing public properties alone do not establish a compatibility contract.
+
 ### Inward dependencies and canonical contracts
 
 Dependencies point `Adapter → Application → Domain`. Domain may use pure PHP and supported upstream Domain
@@ -73,7 +89,14 @@ reuse canonical identities, messages, repositories, capabilities, events and saf
 forwarding aliases. Dispatch public package commands/queries through configured buses, never private handler
 calls. Owned orchestration needs missing Agent OS behavior or real cross-owner coordination, observable
 input/outcome/failures and injected inward capabilities; do not invent a boundary to justify a wrapper.
-Actions may compose required package user/role queries; Responders map complete safe Views without fetching.
+Only registered CommandHandlers and QueryHandlers call aggregate repository interfaces in owned runtime code,
+including when the interface belongs to a package. Keep interfaces with their owners; adapter implementations,
+composition bindings and test doubles remain valid. Genuine audit, transaction, event-stream and runtime
+capability ports are not aggregate repositories. Do not rename a repository read as a forwarding service.
+
+Actions and their admission helpers may compose the necessary registered queries, including package user and
+role lookups. The entry adapter still owns authorization and safe failure mapping. Responders map complete safe
+Views without fetching.
 
 ### Handler-owned transactions and audit
 

@@ -64,7 +64,7 @@ final readonly class PreviewWayfinderMapCreationAction
 
         return $this->responder->preview($this->queryBus->fetch(new PreviewWayfinderMapCreation(
             $project->getWorkspaceId(),
-            $project->getId(),
+            $project->getProjectId(),
             $slug,
             $content
         )));

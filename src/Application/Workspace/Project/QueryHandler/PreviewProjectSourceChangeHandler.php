@@ -45,18 +45,18 @@ final readonly class PreviewProjectSourceChangeHandler implements QueryHandler
         if (!$query instanceof PreviewProjectSourceChange) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
-        $project = $this->projectRepository->getById($query->workspaceId, $query->projectId);
+        $project = $this->projectRepository->getById($query->getWorkspaceId(), $query->getProjectId());
         if ($project === null) {
             throw new ResourceNotFound();
         }
         $owners = $this->projectRepository->countActiveSourceOwners(
-            $query->workspaceId,
-            $query->sources->all(),
+            $query->getWorkspaceId(),
+            $query->getSources()->all(),
             $project->getId()
         );
 
         return new ProjectSourceChangePreview(
-            $query->sources,
+            $query->getSources(),
             $project->getLifecycle(),
             $project->getSourceRevision(),
             $project->getLifecycleRevision(),

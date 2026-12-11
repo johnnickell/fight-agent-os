@@ -14,7 +14,23 @@ final readonly class ProjectConflicts
     /**
      * Constructs ProjectConflicts
      */
-    public function __construct(public bool $slugClaimed, public bool $sourceClaimed)
+    public function __construct(private bool $slugClaimed, private bool $sourceClaimed)
     {
+    }
+
+    /**
+     * Reports whether another Project claims the slug
+     */
+    public function isSlugClaimed(): bool
+    {
+        return $this->slugClaimed;
+    }
+
+    /**
+     * Reports whether another Project claims a source
+     */
+    public function isSourceClaimed(): bool
+    {
+        return $this->sourceClaimed;
     }
 }

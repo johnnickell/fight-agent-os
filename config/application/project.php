@@ -15,6 +15,7 @@ use App\Adapter\Persistence\Workspace\Project\PostgresProjectRegistrationAudit;
 use App\Adapter\Persistence\Workspace\Project\PostgresProjectRepository;
 use App\Application\Workspace\CommandHandler\Project\RegisterProjectHandler;
 use App\Application\Workspace\Project\ProjectRegistrationAudit;
+use App\Application\Workspace\Project\QueryHandler\FindActiveProjectByIdHandler;
 use App\Application\Workspace\Project\QueryHandler\GetProjectByIdHandler;
 use App\Application\Workspace\Project\QueryHandler\ListProjectsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectConflictsHandler;
@@ -25,8 +26,6 @@ use App\Domain\Workspace\Project\Query\ListProjects;
 use App\Domain\Workspace\Project\Query\PreviewProjectConflicts;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -48,7 +47,10 @@ return static function (Container $container): void {
             $container->get(EventDispatcher::class)
         ));
     foreach (
-        [GetProjectByIdHandler::class, ListProjectsHandler::class, PreviewProjectConflictsHandler::class] as $handler
+        [
+            FindActiveProjectByIdHandler::class, GetProjectByIdHandler::class,
+            ListProjectsHandler::class, PreviewProjectConflictsHandler::class
+        ] as $handler
     ) {
         $container->set($handler, static fn(Container $container) =>
             new $handler($container->get(ProjectRepository::class)));
@@ -57,16 +59,13 @@ return static function (Container $container): void {
         RegisterProject::class => RegisterProjectHandler::class
     ]);
     $container->get('messaging.query.router')->registerHandlers([
-        GetProjectById::class          => GetProjectByIdHandler::class,
-        ListProjects::class            => ListProjectsHandler::class,
-        PreviewProjectConflicts::class => PreviewProjectConflictsHandler::class
+        FindActiveProjectByIdHandler::queryRegistration() => FindActiveProjectByIdHandler::class,
+        GetProjectById::class                             => GetProjectByIdHandler::class,
+        ListProjects::class                               => ListProjectsHandler::class,
+        PreviewProjectConflicts::class                    => PreviewProjectConflictsHandler::class
     ]);
     $container->set(ProjectWorkspaceAdmission::class, static fn(Container $container): ProjectWorkspaceAdmission =>
-        new ProjectWorkspaceAdmission(
-            $container->get(QueryBus::class),
-            $container->get(UserRepository::class),
-            $container->get(RoleRepository::class)
-        ));
+        new ProjectWorkspaceAdmission($container->get(QueryBus::class)));
     foreach (
         [
         RegisterProjectResponder::class, GetProjectResponder::class,
