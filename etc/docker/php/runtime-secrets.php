@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 /* Container-only configuration: never print private values or override invocation-specific test settings. */
 $runtimeSecrets = '/run/secrets/application';
 if (is_file($runtimeSecrets)) {
@@ -9,7 +11,11 @@ if (is_file($runtimeSecrets)) {
             throw new RuntimeException();
         }
         foreach ($runtimeValues as $runtimeName => $runtimeValue) {
-            if (!is_string($runtimeName) || !preg_match('/^[A-Z][A-Z0-9_]*$/D', $runtimeName) || !is_string($runtimeValue)) {
+            if (
+                !is_string($runtimeName)
+                || !preg_match('/^[A-Z][A-Z0-9_]*$/D', $runtimeName)
+                || !is_string($runtimeValue)
+            ) {
                 throw new RuntimeException();
             }
             if (getenv($runtimeName) === false || getenv($runtimeName) === '') {

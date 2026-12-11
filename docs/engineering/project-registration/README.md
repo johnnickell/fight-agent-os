@@ -30,7 +30,7 @@ they do not imply that every later revision has already been inspected.
 | Trace | Source and method | Meaning |
 |---|---|---|
 | S1 | [RegisterProjectAction](../../../src/Adapter/Http/Action/Api/V1/Projects/RegisterProjectAction.php), `handle()`; [RegisterProject](../../../src/Domain/Workspace/Project/Command/RegisterProject.php) | Validates/maps transport, derives trusted actor/Workspace scope and generates typed ProjectId before void dispatch; no mutable command result |
-| S2 | [RegisterProjectHandler](../../../src/Application/Workspace/Project/CommandHandler/RegisterProjectHandler.php), `handle()` | Checks message type and coordinates the supplied intent, without a second transport permission gate |
+| S2 | [RegisterProjectHandler](../../../src/Application/Workspace/CommandHandler/Project/RegisterProjectHandler.php), `handle()` | Checks message type and coordinates the supplied intent, without a second transport permission gate |
 | S3 | Same handler; [Project](../../../src/Domain/Workspace/Project/Project.php), `register()`; [ProjectRepository](../../../src/Domain/Workspace/Project/ProjectRepository.php), `add()` | Builds the root using the supplied ID/values and adds state/source claims, not an HTTP result |
 | S4 | Same handler; [ProjectRegistrationAudit](../../../src/Application/Workspace/Project/ProjectRegistrationAudit.php), `record()` | Explicit required audit collaborator; no inference from callback return, repository interception or success subscriber |
 | S5 | Same handler, `commitTransactional()`; [shared persistence composition](../../../config/common/persistence.php) | Common Doctrine UoW and EntityManager use the exact Connection also injected into Project persistence and required audit |
