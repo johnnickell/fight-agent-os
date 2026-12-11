@@ -212,10 +212,10 @@ const repairs = async () => {
     assert.equal(notices.length, 1);
     return notices[0];
   };
-  const dispatch = async (owner, name, role, used, limit, repair = false) => {
+  const dispatch = async (owner, name, role, used, limit, repair = false, responses = []) => {
     const request = { ...fresh(name, role, used, repair), repairLimit: limit };
     const before = starts;
-    faux.setResponses([() => ai.fauxAssistantMessage('Controlled repair allowance probe.')]);
+    faux.setResponses([...responses, () => ai.fauxAssistantMessage('Controlled repair allowance probe.')]);
     const result = await call(owner, 'fight_build_stage', request);
     assert.equal(result.isError, false, text(result));
     const outcome = JSON.parse(readFileSync(join(request.attempt, 'sdk-outcome.json')));
@@ -267,28 +267,52 @@ const repairs = async () => {
     assert.equal(qa10.repairLimit - qa10.repairsUsed, 5);
     assert.equal((await command(owner, 'TASK-00561 12')).level, 'warning');
     assert.deepEqual(approvals(owner), saved.filter(entry => entry.customType === allowance));
-    const repair11 = await dispatch(owner, 'repair-11', 'engineer', 11, 15, true);
+    const repair11 = await dispatch(owner, 'repair-11', 'engineer', 11, 15, true, [() =>
+      ai.fauxAssistantMessage([ai.fauxToolCall('bash', {
+        command: 'git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -m "Controlled Engineer repair"',
+      })], { stopReason: 'toolUse' })]);
+    const committedHead = git('rev-parse', 'HEAD');
+    assert.notEqual(committedHead, repair11.head);
+    assert.equal(git('rev-parse', 'HEAD^'), repair11.head);
     assert.equal(repair11.repairLimit - repair11.repairsUsed, 4);
     const newAttempts = entries(owner).filter(entry => entry.customType === attempt).slice(before.filter(entry => entry.customType === attempt).length);
     assert.deepEqual(newAttempts.map(entry => [entry.data.attempt, entry.data.repairsUsed, entry.data.repairLimit, entry.data.executionSettled]),
       [[qa10.attempt, 10, 15, false], [qa10.attempt, 10, 15, true],
         [repair11.attempt, 11, 15, false], [repair11.attempt, 11, 15, true]]);
-    const review11 = await dispatch(owner, 'review-11', 'reviewer', 11, 15);
     for (const total of [31, 32]) {
       const increased = await command(owner, `TASK-00561 ${total}`);
       assert.equal(increased.level, 'info', increased.message);
     }
-    for (const stale of [15, 31]) await refused(owner, { ...fresh(`stale-${stale}`, 'engineer', 12, true), repairLimit: stale },
+    const pendingReview = JSON.parse(JSON.stringify(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType))));
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
+    assert.equal(owner.sessionId, parent);
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), pendingReview);
+    for (const stale of [15, 31]) await refused(owner, { ...fresh(`stale-${stale}`, 'reviewer', 11), repairLimit: stale },
       /accounting-changed/, `not the latest approved total: ${stale}`);
+    await refused(owner, { ...fresh('engineer-input', 'reviewer', 11), head: repair11.head, repairLimit: 32 },
+      /accounting-changed/, 'the Engineer input is no longer the approved candidate');
+    await refused(owner, { ...fresh('other-branch', 'reviewer', 11), branch: 'topic/other', repairLimit: 32 },
+      /accounting-changed/, 'approval cannot transfer to another branch');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Unrelated change');
+    const driftedHead = git('rev-parse', 'HEAD');
+    try {
+      await refused(owner, { ...fresh('drifted-head', 'reviewer', 11), repairLimit: 32 },
+        /accounting-changed/, 'actual Git HEAD drifted after Engineer settlement');
+      await refused(owner, { ...fresh('settled-head-not-current', 'reviewer', 11), head: committedHead, repairLimit: 32 },
+        /candidate-changed/, 'the approved candidate must still match actual Git HEAD');
+    } finally { git('update-ref', 'HEAD', committedHead, driftedHead); }
+    const review11 = await dispatch(owner, 'review-11', 'reviewer', 11, 32);
+    assert.equal(review11.head, committedHead);
     const repair12 = await dispatch(owner, 'repair-12', 'engineer', 12, 32, true);
     assert.equal(repair12.repairLimit - repair12.repairsUsed, 20);
     await dispatch(owner, 'review-12', 'reviewer', 12, 32);
     await dispatch(owner, 'qa-12', 'qa', 12, 32);
     finalAttempt = await dispatch(owner, 'land-12', 'land', 12, 32);
     const ledger = entries(owner).filter(entry => [attempt, allowance].includes(entry.customType));
-    assert.deepEqual(ledger.slice(0, saved.length), saved);
+    assert.deepEqual(ledger.slice(0, pendingReview.length), pendingReview);
     assert.deepEqual(approvals(owner).map(entry => [entry.data.repairsUsed, entry.data.limit]), [[5, 10], [10, 15], [11, 31], [11, 32]]);
-    assert.equal(ledger.find(entry => entry.id === approvals(owner).at(-1).data.afterEntry).data.attempt, review11.attempt);
+    assert.equal(ledger.find(entry => entry.id === approvals(owner).at(-1).data.afterEntry).data.attempt, repair11.attempt);
     rememberSdkSession(owner.sessionManager);
     assert.equal((await command(owner, 'TASK-00561 33')).level, 'warning', 'an SDK agent cannot use even the owning history');
     assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), ledger);

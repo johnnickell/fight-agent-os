@@ -31,9 +31,13 @@ const authorized = (ctx, request) => {
       workflow.skill === 'build' && request.sync !== undefined) fail('stage-workflow-scope-invalid');
   return workflow.skill;
 };
+const candidateHead = request => {
+  const head = git(request.checkout, 'rev-parse', 'HEAD');
+  if (git(request.checkout, 'branch', '--show-current') !== request.branch) fail('stage-candidate-changed');
+  return head;
+};
 const candidate = request => {
-  if (git(request.checkout, 'rev-parse', 'HEAD') !== request.head ||
-      git(request.checkout, 'branch', '--show-current') !== request.branch) fail('stage-candidate-changed');
+  if (candidateHead(request) !== request.head) fail('stage-candidate-changed');
 };
 
 /** Preflight a fresh stage, never choose the next stage or accept its evidence */
@@ -189,7 +193,14 @@ export async function runStage(pi, ctx, request, options) {
     if (!unknown && !currentRun(record)) { unknown = true; cancel('stage-run-changed'); }
     executionSettled = !unknown && settled && !session?.isStreaming;
     if (session && !reason && !stageIdentity(session, parent, { settledLand: executionSettled })) binding.failure = 'stage-final-identity-mismatch';
-    const outcome = { ...identity, id, session: session?.sessionManager.getSessionId() ?? null,
+    // Capture the candidate while settling the bound Engineer, not later during approval or dispatch.
+    let settledCandidate;
+    if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
+        prepared.workflow === 'build' && prepared.role === 'engineer') {
+      if (git(request.checkout, 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-checkout-mismatch');
+      settledCandidate = { head: candidateHead(request), branch: request.branch };
+    }
+    const outcome = { ...identity, ...(settledCandidate && { settledCandidate }), id, session: session?.sessionManager.getSessionId() ?? null,
       effective: session ? { provider: session.model?.provider ?? null, model: session.model?.id ?? null, thinking: session.thinkingLevel ?? null } : null,
       admitted: binding?.admitted === true, upstreamStatus: record?.status ?? null,
       state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure ? 'error' : record?.status ?? 'uncertain',
