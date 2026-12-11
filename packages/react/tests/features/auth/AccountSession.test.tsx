@@ -841,6 +841,131 @@ describe('public account realtime grant', () => {
     }
   );
 
+  it.each([true, false])('captures a replacement peer grant (%s)', async (optIn) => {
+    startClock();
+    let round: string | undefined;
+    let deliverLogin: (() => void) | undefined;
+    const Peer = usePeerChannels({
+      deferNotice(notice, deliver) {
+        if (notice.kind === 'invalidate') deliverLogin = deliver;
+      },
+      inspect(notice) {
+        if (notice.kind === 'request') round = notice.round;
+      }
+    });
+    const history = new Peer();
+    const requests = mockGrantRequests();
+    const follower = liveSession(requests, optIn ? 10_000 : undefined);
+    const issuer = liveSession(requests);
+    const { captureRealtimeGrant, canOverlapRealtimeGrants } = follower.coordinator;
+    const replacement = { ...binding, session: 'session-two', principal: 'principal-two' };
+    try {
+      requests.login.mockReturnValueOnce(access(bound('synthetic-first')));
+      expect(await follower.signIn()).toMatchObject({ ok: true });
+      const first = captureRealtimeGrant();
+      expect(first).not.toBeNull();
+      const pending = follower.coordinator.restore();
+      const retiredRound = round;
+      expect(retiredRound).toBeDefined();
+      requests.login.mockReturnValueOnce(access(bound('synthetic-replacement', replacement)));
+      expect(await issuer.signIn()).toMatchObject({ ok: true });
+      if (!deliverLogin) throw new Error('Expected a peer login notice');
+      deliverLogin();
+      history.postMessage({
+        version: 1,
+        kind: 'token',
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 1,
+        round: retiredRound,
+        token: tokenFor(bound('synthetic-late')),
+        remaining: 700_000
+      });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await pending).toMatchObject({ ok: true });
+      expect(requests.refresh).not.toHaveBeenCalled();
+      expect(follower.getRealtimeGrant()).toBe('synthetic-replacement');
+      expect(follower.observed).not.toContain('synthetic-late');
+      const current = captureRealtimeGrant();
+      expect(current).toEqual({ credential: 'synthetic-replacement' });
+
+      issuer.dispose();
+      requests.refresh.mockReturnValueOnce(
+        access(
+          bound('synthetic-next', {
+            ...replacement,
+            issued_at: issued + 50_000,
+            expires_at: issued + 110_000
+          })
+        )
+      );
+      await vi.advanceTimersByTimeAsync(49_949);
+      expect(requests.refresh).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(101);
+      expect(requests.refresh).toHaveBeenCalledTimes(optIn ? 1 : 0);
+      if (!optIn) {
+        const renewal = follower.coordinator.restore();
+        await vi.advanceTimersByTimeAsync(50);
+        expect(await renewal).toMatchObject({ ok: true });
+      }
+      const next = captureRealtimeGrant();
+      expect(canOverlapRealtimeGrants(current, next)).toBe(true);
+      expect(canOverlapRealtimeGrants(first, next)).toBe(false);
+    } finally {
+      issuer.dispose();
+      follower.dispose();
+      history.close();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps comparison fenced when a different peer answers the replacement challenge', async () => {
+    startClock();
+    let round: string | undefined;
+    const Peer = usePeerChannels({
+      inspect(notice) {
+        if (notice.kind === 'request') round = notice.round;
+      }
+    });
+    const history = new Peer();
+    const requests = mockGrantRequests();
+    const follower = liveSession(requests);
+    const issuer = liveSession(requests);
+    const login = deferred<Response>();
+    try {
+      requests.login.mockReturnValueOnce(access(bound('synthetic-first')));
+      expect(await follower.signIn()).toMatchObject({ ok: true });
+      const pending = follower.coordinator.restore();
+      const retiredRound = round;
+      requests.login.mockReturnValueOnce(login.promise);
+      const replacing = issuer.signIn();
+      await Promise.resolve();
+      expect(round).toBeDefined();
+      expect(round).not.toBe(retiredRound);
+      history.postMessage({
+        version: 1,
+        kind: 'token',
+        sender: crypto.randomUUID().replaceAll('-', ''),
+        sequence: 1,
+        round,
+        token: tokenFor(bound('synthetic-unconfirmed')),
+        remaining: 700_000
+      });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(await pending).toMatchObject({ ok: true });
+      expect(requests.refresh).not.toHaveBeenCalled();
+      expect(follower.getRealtimeGrant()).toBe('synthetic-unconfirmed');
+      expect(follower.coordinator.captureRealtimeGrant()).toBeNull();
+      login.resolve(unavailable());
+      expect(await replacing).toMatchObject({ ok: false });
+    } finally {
+      login.resolve(unavailable());
+      issuer.dispose();
+      follower.dispose();
+      history.close();
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps the 2048-character limit with bindings on both local and peer delivery', async () => {
     startClock();
     const Peer = usePeerChannels({

@@ -96,7 +96,7 @@ export class SessionCoordinator {
   #grantHandle: RealtimeGrant | null = null;
   #grantBindings = new WeakMap<RealtimeGrant, GrantBinding>();
   #lastScheduledRenewal = 0;
-  #replacementPending = false;
+  #replacementPending: { loginPeer: string | null } | null = null;
   readonly #realtimeGrantListeners = new Set<{ listener: () => void }>();
   readonly #sessionListeners = new Set<() => void>();
 
@@ -109,7 +109,7 @@ export class SessionCoordinator {
     authority?: AuthorityCache;
     clearIntent?: () => void;
     coldAnonymous?: boolean;
-    realtimeRenewalLeadMs?: number;
+    realtimeRenewalLeadMs?: number | undefined;
     now?: () => number;
     id?: () => string;
   }) {
@@ -261,7 +261,7 @@ export class SessionCoordinator {
     if (result.ok) {
       if (this.#tokens.remaining() <= 0) result = apiFailure('network');
       else {
-        this.#replacementPending = false;
+        this.#replacementPending = null;
         this.#adopt();
         this.#answerRequests();
         return result;
@@ -313,7 +313,7 @@ export class SessionCoordinator {
     const generation = this.#generation;
     const attempt = this.#authority?.beginAuthentication();
     this.#invalidatePeers('login');
-    this.#replacementPending = false;
+    this.#replacementPending = null;
     this.#setRealtimeGrant(null);
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     const result = await this.#login.submit(values, remember);
@@ -525,9 +525,9 @@ export class SessionCoordinator {
       return;
     }
     if (message.kind === 'invalidate') {
-      const keepGrant =
-        message.sender[12] === grantAwareSenderVersion && message.sequence % 2 === 0;
-      if (!keepGrant) this.#replacementPending = true;
+      const grantAware = message.sender[12] === grantAwareSenderVersion;
+      const keepGrant = grantAware && message.sequence % 2 === 0;
+      if (!keepGrant) this.#replacementPending = { loginPeer: grantAware ? message.sender : null };
       this.#currentSessionId = null;
       this.#tokens.clear();
       // Peer context changes must fence deferred cookie mutations, not only token adoption.
@@ -560,13 +560,17 @@ export class SessionCoordinator {
     const elapsed = this.#now() - round.started;
     if (!Number.isFinite(elapsed) || elapsed < 0) return;
     const lead = this.#realtimeRenewalLeadMs;
+    const fromLoginPeer = this.#replacementPending?.loginPeer === message.sender;
+    const incoming =
+      lead !== undefined || fromLoginPeer ? readRealtimeGrant(message.token)?.binding : null;
+    const now = Date.now();
+    // The login peer can only answer the new challenge after its authentication barrier opens.
+    const confirmsReplacement = fromLoginPeer && incoming && grantValidAt(incoming, now);
     if (lead !== undefined) {
-      const incoming = readRealtimeGrant(message.token)?.binding;
       const current = this.#grantHandle && this.#grantBindings.get(this.#grantHandle);
-      const now = Date.now();
       // A peer reply is not a renewal when its issuer deadline is already due or older.
       if (
-        this.#replacementPending ||
+        (this.#replacementPending && !confirmsReplacement) ||
         (current && !incoming) ||
         (incoming &&
           (!grantValidAt(incoming, now) ||
@@ -586,6 +590,7 @@ export class SessionCoordinator {
       )
     )
       return;
+    if (confirmsReplacement) this.#replacementPending = null;
     this.#adopt();
     round.abort.abort();
   }

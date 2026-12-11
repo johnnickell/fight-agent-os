@@ -89,7 +89,10 @@ With valid metadata, the existing session timer aims to refresh that long before
 issued grant lifetime and never later than the ordinary access refresh. A late peer reply does not restart the
 issuer's clock. The session reevaluates the deadline on resume; it cannot guarantee timely renewal while a
 browser is suspended, offline or waiting for a server response. Omit the option to keep the existing refresh
-cadence. Comparison is available with valid metadata even without early renewal.
+cadence. Comparison is available with valid metadata even without early renewal. A peer login notice
+retires the previous handles. A fresh, accepted reply with valid metadata from the tab that sent that
+login notice can establish the new grant; a reply to the retired challenge cannot. Without that
+confirmation, comparison stays unavailable until a successful local login or refresh.
 
 Use `captureRealtimeGrant()` before starting a stream and keep the returned `RealtimeGrant` handle only in
 memory. Pass its opaque `credential` to your stream adapter. On notification, capture the next handle, then

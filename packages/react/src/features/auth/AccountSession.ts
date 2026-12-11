@@ -49,7 +49,7 @@ export function createAccountSession<T extends { clear(): void; dispose(): void 
     authority,
     clearIntent: () => intent.clear(),
     coldAnonymous: true,
-    ...options,
+    realtimeRenewalLeadMs: options.realtimeRenewalLeadMs,
     session: new SessionService(api, csrf, tokens),
     login: new LoginService(api, csrf, tokens),
     ...browserSessionPlatform()
