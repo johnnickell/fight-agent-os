@@ -53,7 +53,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | [TICKET-00162 — Complete the built-in Herdr palette set](../tickets/00162-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00689](00689-TASK.md) | Document and verify one-time opt-in for staged compaction | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00689](00689-TASK.md) | Offer one-time opt-in for staged compaction across models | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
