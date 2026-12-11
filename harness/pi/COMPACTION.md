@@ -28,12 +28,48 @@ This is model guidance, not a deterministic operation gate or an OS sandbox. The
   authority hold dependent actions. Use selective source repair only for a named missing fact or changed
   supporting source, not to recover authority or replay a tool.
 
-Compaction settings resolve global/project configuration and exact provider/model overrides. The native rule is
-`contextTokens > contextWindow - reserveTokens`; `keepRecentTokens` controls the retained-history cut. Native
-usage-backed context and character estimates can differ. Fight uses Pi's reported context usage as an estimate
-for notices, not as a replacement for native accounting or the native trigger. Terminal status keeps the last
-failure separate from current timing advice. Run-start guidance reports changes, not repeated notices. A failure
-or cancellation means no checkpoint was confirmed by that attempt; Pi may continue.
+## Opt in to a fixed 260,000-token reserve
+
+Add this setting to Pi's user `settings.json` (`~/.pi/agent/settings.json` by default) or the project's
+`.pi/settings.json` if Pi trusts that project. Merge it into the existing JSON; keep any other settings.
+Start a new Pi session after saving. Fight launch, setup and updates do not set this value. A participating
+Build child that loads the same settings uses the same value unless a more specific setting wins.
+
+```json
+{
+  "compaction": {
+    "reserveTokens": 260000
+  }
+}
+```
+
+Pi merges trusted project settings over user settings before looking up the exact `provider/modelId` in
+`compaction.modelOverrides`. A matching model reserve wins over the ordinary reserve, even if the model
+reserve came from user settings and the ordinary reserve came from the project. With neither setting, Pi uses
+its default. This opt-in does not change `compaction.enabled: false`; automatic compaction stays disabled.
+
+Pi checks when `contextTokens > contextWindow - reserveTokens`, not at equality. With this reserve:
+
+| Model context window | Pi's automatic threshold check | Fight's default timing |
+|---|---|---|
+| 500,000 | Above 240,000 | Notice at 180,000 and recommendation at 210,000 on a qualified, aligned profile |
+| 400,000 | Above 140,000 | Mismatch holds the Fight tiers; Pi still checks |
+| 260,000 or less | Can check as soon as usage is positive | Insufficient headroom holds the Fight tiers |
+
+**Check your model's window before using a user-wide reserve.** A reserve at least as large as the window
+leaves no positive threshold. A threshold check does not guarantee a summary; `keepRecentTokens` still controls
+how much recent history Pi retains. The fixed reserve does not align the Fight notices on every model.
+
+Ask `fight_compaction_timing` to `inspect` in the new session to see the model and the native boundary, or why
+Fight holds its tiers. To undo the opt-in, restore the previous `compaction.reserveTokens` value in the file you
+edited, or remove that key if it was absent. Keep the other settings, start a new session and inspect again.
+
+## Fight timing and safety holds
+
+Native usage-backed context and character estimates can differ. Fight uses Pi's reported context usage as an
+estimate for notices, not as a replacement for native accounting or the native trigger. Terminal status keeps
+the last failure separate from current timing advice. Run-start guidance reports changes, not repeated notices.
+A failure or cancellation means no checkpoint was confirmed by that attempt; Pi may continue.
 
 The Fight timing policy resolves absolute targets and distinguishes a current measured or estimated sample
 from an unavailable one. At a 500,000-token window with the qualified reserve, the defaults are
@@ -42,12 +78,10 @@ native boundary. Smaller windows cap the default request at 48% of the window an
 or the model's output limit, whichever is larger. The other defaults scale with that request target. The
 retention setting is independent. These budgets do not prove that a summary will fit or leave enough headroom.
 
-Fight only activates the staged tiers when the request target matches Pi's effective boundary. For a 500,000-token
-model targeting 240,000, an operator would set `compaction.modelOverrides["provider/modelId"].reserveTokens`
-to `260000` in the applicable Pi settings. For a 100,000-token window with a 60,000-token output limit, the
-defaults are 30,000 / 35,000 / 40,000 and the corresponding reserve is `60000`. Use `fight_compaction_timing`
-with `inspect` to verify the effective model, boundary and setting before relying on staged escalation. Fight
-never edits the settings. A mismatch holds all Fight tier actions and leaves native Pi unchanged: use the
+Fight only activates the staged tiers when the request target matches Pi's effective boundary. If you prefer to
+tune a single model, set `compaction.modelOverrides["provider/modelId"].reserveTokens` instead. For a
+100,000-token window with a 60,000-token output limit, the defaults are 30,000 / 35,000 / 40,000 and the
+corresponding reserve is `60000`. A mismatch holds all Fight tier actions and leaves native Pi unchanged: use the
 qualified native `/compact` and exact-session recovery above when the model and checkpoint are available.
 Unknown or unsafe limits are not fallback qualification. An aligned threshold means a native check, not a
 summary. Pi can silently skip automatic compaction when its retained-history setting leaves no eligible cut.
