@@ -691,7 +691,7 @@
 | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | done | — |
 | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | ready-for-agent | — |
 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | done | — |
-| [TASK-00689](00689-TASK.md) | Offer one-time opt-in for staged compaction across models | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
+| [TASK-00689](00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | ready-for-agent | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | done | — |
 | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | done | — |
