@@ -7,7 +7,7 @@ import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './targ
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
-  matchesRepairApproval, startingRepairMaximum } from './history.mjs';
+  matchesRepairApproval, stageHistory, startingRepairMaximum } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -235,7 +235,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
     checkpoint: saved.evidence.at(-1).id };
 }
 
-const unadmittedRevision = row => row.role === 'engineer' && row.executionSettled === true && row.admitted === false &&
+const unadmittedPublication = row => row.executionSettled === true && row.admitted === false &&
   row.session === null && row.effective === null && row.state === 'error' && row.reason === 'stage-publication-changed' &&
   row.acceptance === false && row.publicationAdmissionError && !row.publicationError && !row.settledCandidate &&
   row.repair === false;
@@ -249,18 +249,29 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   if (!completedLand(land) || !validReopening(land, reopening) || anchor === attempts.length - 1) {
     throw Error(last.publicationAdmissionError);
   }
-  const approval = approvalAfter(entries, land.task, attempts[anchor]);
-  if (approval && !matchesRepairApproval(approval, land)) throw Error('The reopened TASK repair allowance disagrees with Land');
-  for (let i = anchor + 1; i < attempts.length; i += 2) {
-    const outcome = attempts[i + 1]?.data;
-    if (!outcome || !unadmittedRevision(outcome) || outcome.revisionPublication !== undefined ||
-        !matchesDispatch(attempts[i].data, outcome) ||
-        ['workflow', 'parent', 'task', 'base', 'context', 'repairsUsed'].some(key => outcome[key] !== land[key]) ||
-        dirname(outcome.attempt) !== dirname(land.attempt) || outcome.repairLimit !== (approval?.limit ?? land.repairLimit) ||
-        outcome.checkout !== reopening.checkout || outcome.branch !== reopening.branch || outcome.head !== reopening.onto) {
-      throw Error('The unadmitted replacement does not match its dispatch and reopening checkpoint');
+  const mismatch = () => Error('The unadmitted replacement does not match its dispatch and reopening checkpoint');
+  let index = attempts.length - 1;
+  while (index > anchor && unadmittedPublication(attempts[index].data)) {
+    const outcome = attempts[index].data, dispatch = attempts[index - 1];
+    if (index - 1 <= anchor || !matchesDispatch(dispatch.data, outcome) || outcome.role !== last.role || outcome.head !== last.head ||
+        outcome.revisionPublication !== undefined || ['workflow', 'parent', 'task', 'base', 'context'].some(key => outcome[key] !== land[key]) ||
+        dirname(outcome.attempt) !== dirname(land.attempt) || outcome.checkout !== reopening.checkout || outcome.branch !== reopening.branch) {
+      throw mismatch();
     }
+    stageHistory(entries.slice(0, entries.indexOf(dispatch)), outcome, land.parent, undefined, reopening);
     checkReceipt(outcome);
+    index -= 2;
+  }
+  if (index === attempts.length - 1) throw mismatch();
+  if (index === anchor) {
+    if (last.role !== 'engineer' || last.head !== reopening.onto) throw mismatch();
+  } else {
+    const previous = attempts[index].data;
+    const { head, branch } = historyCandidate(previous);
+    if (!['reviewer', 'qa', 'land'].includes(last.role) || previous.executionSettled !== true || previous.admitted !== true ||
+        previous.state !== 'completed' || previous.role === 'land' || previous.checkout !== reopening.checkout ||
+        head !== last.head || branch !== last.branch) throw mismatch();
+    checkReceipt(previous);
   }
   return land;
 }
@@ -273,7 +284,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   if (previous.publicationAdmissionError) {
     // Only pre-bind refusals can leave the completed Land publication as the revision starting point.
     let index = attempts.length - 1;
-    while (index >= 0 && unadmittedRevision(attempts[index].data) && attempts[index].data.revisionPublication) {
+    while (index >= 0 && attempts[index].data.role === 'engineer' && unadmittedPublication(attempts[index].data) && attempts[index].data.revisionPublication) {
       const { data: row } = attempts[index--];
       if (!matchesDispatch(attempts[index--]?.data, row)) {
         throw new Error('The unadmitted revision outcome disagrees with its original dispatch');
@@ -399,7 +410,7 @@ export function prepareReopening(run, append, entries = []) {
   }
   requireRegisteredCheckout(base, { base, checkout: target.checkout });
   const candidate = readCandidate(target.checkout);
-  if (candidate.head !== data.onto || candidate.branch !== data.branch || git(target.checkout, 'status', '--porcelain')) {
+  if (candidate.head !== data.onto || candidate.branch !== data.branch || revisionEdits(target.checkout)) {
     throw Error('Replacement checkout differs from the saved clean preparation; preserve it and reconcile before dispatch');
   }
   return data;
@@ -445,10 +456,11 @@ export function checkPublicationStage(ctx, request, entries) {
             throw Error('The unadmitted replacement outcome disagrees with Pi history');
           }
         });
+        if (request.role !== previous.role) throw Error(`Retry the refused replacement stage: ${previous.role}`);
       }
       verifyReplacement(old, reopening);
       if (!latestEngineer) {
-        if (request.role !== 'engineer' || request.repair || request.head !== reopening.onto || git(request.checkout, 'status', '--porcelain')) {
+        if (request.role !== 'engineer' || request.repair || request.head !== reopening.onto || revisionEdits(request.checkout)) {
           throw Error('Only a fresh Engineer on the verified replacement base can start the reopened TASK');
         }
       } else {

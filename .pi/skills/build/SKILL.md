@@ -76,10 +76,12 @@ each replacement stage, Build rechecks the merged PR and the approved TASK on `o
 record implementation evidence and Land can close out the accepted TASK on the replacement branch; neither
 changes the upstream approval. If the upstream record is closed or superseded, preserve the candidate and
 resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
-before retrying. After interruption, use the same command and continue after the last verified effect. If a
-fresh replacement Engineer was refused before binding, resolve the conflict and enter the TASK-only command
-again. Pi rechecks the saved attempt and the current evidence before a new attempt can start in the same
-checkout. Missing or conflicting proof holds; do not reconstruct the old checkout, replay Land or start a second run. See the
+before retrying. After interruption, continue after the last verified effect. If the first replacement Engineer,
+Review, QA or Land was refused before binding and the refusal settled, resolve the conflict and enter the
+TASK-only command again. Pi checks the saved attempt and current proof before retrying only the stage that
+never started. Preserve unexpected files in the replacement checkout and reconcile them before the first
+Engineer starts. Missing or conflicting proof holds; do not reconstruct the old checkout, replay a settled
+stage or start a second run. See the
 [merged recovery checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`

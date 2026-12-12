@@ -630,6 +630,20 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.throws(() => stageHistory(entries, { ...request, repairsUsed: 0 }, row.parent, undefined, data), /accounting-changed/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'reviewer' }, entries), /fresh Engineer/);
   const binding = checkPublicationStage(ctx, request, entries);
+  await t.test('hidden untracked files hold preparation and first admission', () => {
+    const untracked = join(data.checkout, 'unexpected.txt');
+    git('config', '--local', 'status.showUntrackedFiles', 'no');
+    writeFileSync(untracked, 'Preserve this file.');
+    try {
+      assert.equal(git('-C', data.checkout, 'status', '--porcelain'), '');
+      assert.throws(() => prepareReopening(resumed, assert.fail), /saved clean preparation/);
+      assert.throws(binding.check, /verified replacement base/);
+      assert.equal(readFileSync(untracked, 'utf8'), 'Preserve this file.');
+    } finally {
+      rmSync(untracked);
+      git('config', '--local', '--unset', 'status.showUntrackedFiles');
+    }
+  });
   await t.test('a competing open PR appearing after recorded-publication preflight holds admission', async () => {
     oldBranchOpen = true;
     try {
@@ -711,6 +725,47 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const review = { ...request, role: 'reviewer', head: candidate };
   const reviewBinding = checkPublicationStage(ctx, review, replacementEntries);
   reviewBinding.check();
+  await t.test('a refused replacement Review resumes on the settled Engineer candidate', async () => {
+    const before = readFileSync(file, 'utf8');
+    const engineerAttempt = join(resumed.run, 'replacement-work');
+    const attempt = join(resumed.run, 'replacement-review-refusal');
+    const worked = { ...engineer, data: { ...engineer.data, attempt: engineerAttempt } };
+    const dispatched = { workflow: 'build', parent: row.parent, task: row.task, base: row.base,
+      context: row.context, checkout: data.checkout, branch: data.branch, head: candidate, attempt,
+      role: 'reviewer', repair: false, repairsUsed: 1, repairLimit: 5, executionSettled: false };
+    const refused = { ...dispatched, executionSettled: true, admitted: false, acceptance: false,
+      effective: null, session: null, state: 'error', reason: 'stage-publication-changed',
+      publicationAdmissionError: 'Historical competing PR' };
+    const saved = [worked, { ...entry, id: randomUUID(), data: dispatched }, { ...entry, id: randomUUID(), data: refused }];
+    const saveHistory = () => writeFileSync(file, before + saved.map(value => JSON.stringify(value) + '\n').join(''));
+    for (const outcome of [worked.data, refused]) {
+      mkdirSync(outcome.attempt);
+      writeFileSync(join(outcome.attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+    }
+    saveHistory();
+    const retry = [...entries, ...saved];
+    try {
+      oldBranchOpen = true;
+      assert.throws(reviewBinding.check, conflict);
+      oldBranchOpen = false;
+      const recovered = await resolve();
+      assert.deepEqual([recovered.previous, recovered.reopening, recovered.repairsUsed, recovered.limit], [refused, data, 1, 5]);
+      assert.doesNotThrow(() => stageHistory(retry, review, row.parent, undefined, data));
+      const again = checkPublicationStage(ctx, review, retry);
+      again.check();
+      assert.throws(() => checkPublicationStage(ctx, { ...review, role: 'qa' }, retry), /retry the refused replacement stage/i);
+      oldBranchOpen = true;
+      await assert.rejects(resolve, conflict);
+      assert.throws(again.check, conflict);
+      oldBranchOpen = false;
+      assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), candidate);
+      assert.equal(readFileSync(join(attempt, 'sdk-outcome.json'), 'utf8'), JSON.stringify(refused));
+    } finally {
+      oldBranchOpen = false;
+      writeFileSync(file, before);
+      for (const dir of [attempt, engineerAttempt]) rmSync(dir, { recursive: true });
+    }
+  });
   // Upstream re-closure between stages must hold, even after the coordinator has fetched it.
   remote = advance(`${b}^{tree}`, 'Close the TASK again on develop');
   git('update-ref', 'refs/remotes/origin/develop', remote);

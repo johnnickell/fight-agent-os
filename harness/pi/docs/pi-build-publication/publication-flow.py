@@ -40,7 +40,7 @@ with Diagram(
     admission >> Edge(label="4: replacement: recheck exact merge\nand open PRs on original branch") >> github
     admission >> Edge(label="4: replacement: check runnable TASK, live base\nand both live branch refs") >> git
     admission >> Edge(label="Stale base, changed TASK or conflicting evidence") >> hold
-    hold >> Edge(label="Settled refusal before binding:\nretry only after rechecking current proof", constraint="false") >> resume
+    hold >> Edge(label="Settled refusal before binding:\nrecheck current proof; retry only that stage", constraint="false") >> resume
     check >> Edge(label="Read Git evidence") >> git
     check >> Edge(label="Read open PR") >> github
     check >> Edge(label="Conflict / unverifiable") >> hold
