@@ -55,6 +55,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
