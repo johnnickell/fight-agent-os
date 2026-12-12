@@ -46,7 +46,9 @@ never start a replacement Build. See [recovery and ownership](../../../harness/p
 
 To revise an open PR after Land, stay in the **owning Pi terminal** and enter
 `/skill:build TASK-NNNNN --revise <request>` with the substantive change you want. Pi shows the exact PR,
-branch, published commit and pending edits. If Pi asks about pending edits, cancel or set them aside yourself
+branch, published commit and pending edits. If the old Land receipt did not record a publication, Pi also
+shows what changed since Land's input and asks whether to start new work from that exact head. Declining
+starts no worker. The choice does not accept the changes. If Pi asks about pending edits, cancel or set them aside yourself
 without discarding them, then confirm for Pi to recheck. Pi never moves, discards or includes those edits.
 If the original terminal has already exited, recover it by TASK ID as above, then enter the revision request
 there. Only older installed copies need a [one-time safe-boundary update](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption);
@@ -58,7 +60,9 @@ its receipt; if an observed digest disagrees, recover the original report before
 covers only the original work. While the PR is open, do not switch branches or PRs or replay Land. If the
 checkout is gone, an exact open PR can only be reported.
 
-For a **merged PR and a reopened TASK** on `origin/develop`, use the same TASK-only Build command. If Pi asks
+For a **merged PR**, `--revise` shows the next command without starting work. Use the TASK-only Build command
+to check `origin/develop`: a TASK still marked done is report-only, and only an approved reopened TASK can
+continue. If Pi asks
 about a missing session directory, choose **Continue** in the invoking repository, not **Fork**. Build verifies the
 merge and the committed runnable revision before preparing one replacement checkout in the original run. The
 old instruction to reuse that PR or checkout no longer describes the delivery. If the original selection pinned
@@ -72,8 +76,10 @@ each replacement stage, Build rechecks the merged PR and the approved TASK on `o
 record implementation evidence and Land can close out the accepted TASK on the replacement branch; neither
 changes the upstream approval. If the upstream record is closed or superseded, preserve the candidate and
 resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
-before retrying. After interruption, use the same command and continue after the last verified effect. Missing
-or conflicting proof holds; do not reconstruct the old checkout, replay Land or start a second run. See the
+before retrying. After interruption, use the same command and continue after the last verified effect. If a
+fresh replacement Engineer was refused before binding, resolve the conflict and enter the TASK-only command
+again. Pi rechecks the saved attempt and the current evidence before a new attempt can start in the same
+checkout. Missing or conflicting proof holds; do not reconstruct the old checkout, replay Land or start a second run. See the
 [merged recovery checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`

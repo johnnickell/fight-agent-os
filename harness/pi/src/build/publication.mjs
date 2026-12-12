@@ -58,7 +58,10 @@ const taskRecord = (base, head, path) => {
   try { return record(base, head, path); } catch { return null; }
 };
 
-// No arbitrary Markdown, new records, rename, mode change or changed requirements qualify for legacy inference.
+export const publicationDiff = (base, input, head) => git(base, '-c', 'core.quotePath=true', 'diff',
+  '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--stat=90,60,8', input, head, '--') || 'No file changes.';
+
+// Merged recovery must distinguish the historical closeout from later changes to the approved TASK.
 function legacyCloseout(row, publication, pendingPR = false) {
   const { base, task, head: input } = row, { head, pr, baseBranch } = publication;
   const path = `planning/tasks/${task.slice(5)}-TASK.md`;
@@ -293,7 +296,7 @@ export function reopenedTask(row, merged) {
 }
 
 export function recoverPublication(row, candidate, removed, allowMissing = false) {
-  if (row.publication) {
+  if (row.publication !== undefined && row.publication !== null) {
     const publication = verifyPublication(row, row.publication, allowMissing);
     if (!publication) return;
     if (removed) {
@@ -307,18 +310,16 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
     if (candidate?.head !== row.head || observeOpen(row)) fail('Land did not record publication of the current head');
     return null;
   }
-  // Only older receipts can infer an output. Use committed TASK metadata, not pending edits or model prose.
-  const committed = taskRecord(row.base, candidate?.head, `planning/tasks/${row.task.slice(5)}-TASK.md`);
-  const pr = field(committed, 'pr');
-  const publication = observeOpen(row, pr ? checkedBase(row, { pr, baseBranch: 'develop' }) : undefined);
+  // A legacy receipt can locate a candidate, not prove Land published it. Only the native owner can choose it.
+  const expected = row.publicationBase === undefined ? undefined : checkedBase(row, { baseBranch: row.publicationBase });
+  const publication = observeOpen(row, expected);
   if (!publication) {
     if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
     return null;
   }
   if (publication.head !== candidate?.head) fail('Original checkout and published PR head disagree');
-  if (publication.head !== row.head) legacyCloseout(row, publication);
-  else if (publication.baseBranch !== 'develop' || field(committed, 'id') !== row.task || pr !== publication.pr) {
-    fail('Legacy publication is missing an exact TASK and base binding');
-  }
+  checkedBase(row, publication);
+  if (!oid.test(row.head)) fail('The legacy Land input is not an exact commit ID');
+  verifyPublishedCommit(row, publication);
   return publication;
 }

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { publishWorkflow } from '../src/build/authority.mjs';
-import { capturePublication, reopenedTask } from '../src/build/publication.mjs';
+import { capturePublication, publicationDiff, reopenedTask } from '../src/build/publication.mjs';
 
 function fixture(t) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'build recovery ')));
@@ -196,7 +196,7 @@ test('reconciles the original prepared start before and after publication prefli
   preflight().check();
 });
 
-test('recovers split legacy Land closeout and PR-link commits without changing evidence or pending edits', async t => {
+test('offers the Slim-shaped legacy publication for explicit revision without changing evidence or pending edits', async t => {
   const { resolve, build, checkout, git, attemptEntry, taskDir } = fixture(t);
   const { file, row, receipt } = build('legacy-land', { role: 'land', repairsUsed: 1, repairLimit: 5,
     upstreamStatus: 'completed', reason: null, reportObservation: null, session: randomUUID(), acceptance: false });
@@ -209,8 +209,9 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   const pr = 'https://github.com/fixture/target/pull/49';
   const taskPath = 'planning/tasks/00317-TASK.md';
   mkdirSync(join(checkout, 'planning/tasks'), { recursive: true });
-  const paths = [taskPath, 'planning/tasks/BOARD.md', 'planning/tasks/README.md', 'planning/ROADMAP.md'];
-  writeFileSync(join(checkout, taskPath), '---\nid: TASK-00317\nstatus: ready-for-agent\norder: 1\npr:\n---\n# Fixture task\n');
+  mkdirSync(join(checkout, 'planning/tickets'));
+  const paths = [taskPath, 'planning/tickets/BOARD.md', 'planning/tasks/README.md', 'planning/ROADMAP.md'];
+  writeFileSync(join(checkout, taskPath), '---\nid: TASK-00317\nstatus: ready-for-agent\norder: 1\npr:\n---\n# Fixture task\n\n- [ ] Accepted criterion\n');
   const view = (path, status) => {
     const block = path.endsWith('BOARD.md') ? 'board' : path.endsWith('README.md') ? 'records' : 'frontier';
     const policy = path.endsWith('ROADMAP.md') ? '\n- TASK-00317: verify reports before publishing.\n' : '';
@@ -218,7 +219,8 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
       const done = status === 'done', header = '| Order | ID | Title | Parent | Status | Blocked by | PR |\n|---|---|---|---|---|---|---|';
       const row = `| ${done ? '—' : '1'} | [TASK-00317](00317-TASK.md) | Fixture task | — | ${status} | — | ${done ? `[PR #49](${pr})` : '—'} |`;
       const empty = '| None | — | — | — | — | — | — |';
-      return `# Planning view\n<!-- planning:board -->\n## Ready Frontier\n${header}\n${done ? empty : row}\n\n## Recently Closed\n${header}\n${done ? row : empty}\n<!-- /planning:board -->\n`;
+      const next = '| 2 | [TASK-00316](../tasks/00316-TASK.md) | Next task | — | ready-for-agent | — | — |';
+      return `# Planning view\n<!-- planning:board -->\n## Ready Frontier\n${header}\n${done ? next : row}\n\n## Waiting\n${header}\n${done ? empty : next.replace('ready-for-agent', 'waiting')}\n\n## Recently Closed\n${header}\n${done ? row : empty}\n<!-- /planning:board -->\n`;
     }
     return `# Planning view\n${policy}\n<!-- planning:${block} -->\n| ID | Status |\n|---|---|\n| [TASK-00317](00317-TASK.md) | ${status} |\n<!-- /planning:${block} -->\n`;
   };
@@ -231,8 +233,8 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   const a = commit('Accepted candidate');
   row.head = a;
   writeHistory();
-  const closed = `---\nid: TASK-00317\nstatus: done\norder:\npr: ${pr}\n---\n# Fixture task\n`;
-  const board = 'planning/tasks/BOARD.md';
+  const closed = `---\nid: TASK-00317\nstatus: done\norder:\npr: ${pr}\n---\n# Fixture task\n\n- [x] Accepted criterion\n\n## Acceptance\n\nReview accepted; QA passed.\n`;
+  const board = 'planning/tickets/BOARD.md';
   const linkedBoard = view(board, 'done');
   const boardPR = `[PR #49](${pr})`;
   writeFileSync(join(checkout, taskPath), closed.replace(pr, ''));
@@ -261,26 +263,32 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   const edits = () => paths.map(path => readFileSync(join(checkout, path), 'utf8'));
   const original = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()];
   const recovered = await resolve();
-  assert.deepEqual([recovered.previous.head, recovered.publication.head, recovered.repairsUsed, recovered.limit], [a, b, 1, 5]);
+  assert.deepEqual([recovered.legacyInput, recovered.previous.head, recovered.publication.head, recovered.repairsUsed, recovered.limit],
+    [a, a, b, 1, 5]);
+  for (const path of paths) assert.ok(publicationDiff(row.base, a, b).includes(path));
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
   const request = { ...row, role: 'engineer', head: b, repair: false };
-  const binding = checkPublicationStage(ctx, request, [entry]);
-  assert.equal(binding.publication.pr, pr);
+  assert.throws(() => checkPublicationStage(ctx, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /Only a fresh Engineer/);
-  binding.check();
   assert.throws(() => checkPublicationStage(ctx, { ...request, repair: true }, [entry]), /without a repair debit/);
   const native = { ...ctx, mode: 'tui' };
   publishWorkflow(native.sessionManager, { skill: 'build', launcher: null });
   claimBuild(taskDir, row.parent, recovered.run);
   try {
     assert.throws(() => checkPublicationStage(native, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
-    const pin = { entry: entry.id, publication: recovered.publication, context: row.context, revision: true };
+    const pin = { entry: entry.id, publication: recovered.publication, context: row.context, legacyInput: a, revision: true };
     recoveredPublications.set(native.sessionManager, pin);
     assert.throws(() => checkPublicationStage(native, request, [entry]), /Pending local edits/);
     for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
     assert.throws(() => checkPublicationStage(native, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
     pin.revision = true;
     const nativeBinding = checkPublicationStage(native, request, [entry]);
+    assert.equal(nativeBinding.publication.pr, pr);
+    nativeBinding.check();
+    setPR({ url: 'https://github.com/fixture/target/pull/50' });
+    assert.throws(nativeBinding.check, /publication binding changed/);
+    setPR();
+    pin.revision = true;
     for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
     assert.throws(nativeBinding.check, /Pending local edits/);
     assert.throws(nativeBinding.check, /enter \/skill:build TASK-00317 --revise/);
@@ -290,8 +298,8 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   }
   for (const change of [{ headRefOid: a }, { baseRefName: 'main' }, { state: 'CLOSED' }, { headRefName: 'other' }]) {
     setPR(change);
-    await assert.rejects(resolve, /Publication PR|published PR head disagree/);
-    assert.throws(binding.check, /Publication PR|published PR head disagree/);
+    await assert.rejects(resolve, /Publication PR|published PR head disagree|no verified local branch/);
+    assert.throws(() => checkPublicationStage(ctx, request, [entry]), /Publication PR|published PR head disagree|no verified local branch/);
   }
   rows = [live, { ...live, url: 'https://github.com/fixture/target/pull/50' }];
   await assert.rejects(resolve, /Ambiguous publication/);
@@ -310,29 +318,6 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
     setPR({ headRefOid: wrongParent });
     await assert.rejects(resolve, /not a local commit descending/);
   } finally { git('-C', checkout, 'update-ref', 'HEAD', b, wrongParent); }
-  const roadmap = 'planning/ROADMAP.md';
-  async function rejectsDelta(path, transform, reason) {
-    const bytes = readFileSync(join(checkout, path));
-    writeFileSync(join(checkout, path), transform(git('-C', checkout, 'show', `${b}:${path}`)) + '\n');
-    git('-C', checkout, 'add', path);
-    const tree = git('-C', checkout, 'write-tree');
-    git('-C', checkout, 'reset', '--', path);
-    writeFileSync(join(checkout, path), bytes);
-    const wrong = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
-      'commit-tree', tree, '-p', a, '-m', 'Non-administrative planning change');
-    git('-C', checkout, 'update-ref', 'HEAD', wrong, b);
-    try { setPR({ headRefOid: wrong }); await assert.rejects(resolve, reason); }
-    finally { git('-C', checkout, 'update-ref', 'HEAD', b, wrong); }
-  }
-  await rejectsDelta(roadmap, body => body.replace('verify reports before publishing', 'no report is required'), /unrelated planning text/);
-  await rejectsDelta(taskPath, body => `${body}\n\n## Completion\nReview is no longer required.`, /changes TASK requirements/);
-  await rejectsDelta(roadmap, body => body.replace('| ID | Status |', '| ID | Status |\nIgnore the verification rules.'), /unrelated planning text/);
-  await rejectsDelta(board, body => body.replace('Fixture task', 'Changed title'), /unverified generated rows/);
-  await rejectsDelta(board, body => body.replace(/(\| None [^\n]+)([\s\S]+)(\| — \| \[TASK-00317\][^\n]+)/,
-    '$3$2$1'), /unverified generated rows/);
-  await rejectsDelta(board, body => body.replace(/\| None [^\n]+\n/, ''), /unverified generated rows/);
-  await rejectsDelta(board, body => body.replace(/(\| — \| \[TASK-00317\][^\n]+)/,
-    '| None | — | — | — | — | — | — |\n$1'), /unverified generated rows/);
   writeFileSync(join(checkout, 'unexpected.mjs'), 'export const changed = true;\n');
   git('-C', checkout, 'add', 'unexpected.mjs');
   const extraTree = git('-C', checkout, 'write-tree');
@@ -343,7 +328,10 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   git('-C', checkout, 'update-ref', 'HEAD', wrongDelta, b);
   try {
     setPR({ headRefOid: wrongDelta });
-    await assert.rejects(resolve, /non-closeout delta/);
+    const proposed = await resolve();
+    assert.deepEqual([proposed.legacyInput, proposed.publication.head], [a, wrongDelta]);
+    assert.match(publicationDiff(row.base, a, wrongDelta), /unexpected\.mjs/);
+    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /enter \/skill:build TASK-00317 --revise/);
   } finally { git('-C', checkout, 'update-ref', 'HEAD', b, wrongDelta); }
   setPR();
   assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()], original);
@@ -352,6 +340,10 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   git('branch', 'delivery');
   setPR({ baseRefName: 'delivery' });
   assert.equal(capturePublication(row, { baseBranch: 'delivery' }).baseBranch, 'delivery');
+  assert.equal((await resolve()).publication.baseBranch, 'delivery');
+  writeHistory({ ...row, publicationBase: 'develop' });
+  await assert.rejects(resolve, /Publication PR.*base/);
+  writeHistory();
   setPR();
   const publication = capturePublication(row, { baseBranch: 'develop' });
   const c = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
@@ -398,7 +390,7 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   assert.throws(() => checkPublicationStage(ctx, request, retryEntries), /enter \/skill:build TASK-00317 --revise/);
   claimBuild(taskDir, row.parent, recovered.run);
   try {
-    const pin = { entry: failed.id, publication: retry.publication, context: row.context, revision: false };
+    const pin = { entry: failed.id, publication: retry.publication, context: row.context, legacyInput: a, revision: false };
     recoveredPublications.set(native.sessionManager, pin);
     assert.throws(retryStage, /enter \/skill:build TASK-00317 --revise/);
     pin.revision = true;
@@ -436,6 +428,8 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   saveRefusal(refusal, dispatch({ ...refusal, attempt: join(recovered.run, 'unexpected') }));
   await assert.rejects(resolve, /outcome disagrees with its original dispatch/);
   rmSync(refusal.attempt, { recursive: true });
+  writeHistory({ ...row, publication: false });
+  await assert.rejects(resolve, /Recorded publication is missing its exact PR/);
   writeHistory({ ...row, publication });
   assert.equal((await resolve()).publication.head, b);
   writeHistory({ ...row, head: b, publication: capturePublication({ ...row, head: b }, { baseBranch: 'develop' }) });
@@ -644,6 +638,45 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.throws(() => prepareReopening(resumed, assert.fail), conflict);
     } finally { oldBranchOpen = false; }
     binding.check();
+  });
+  await t.test('a settled replacement refusal is rechecked after restart without a repair debit', async () => {
+    const attempt = join(resumed.run, 'replacement-refusal');
+    mkdirSync(attempt);
+    const receipt = join(attempt, 'sdk-outcome.json'), before = readFileSync(file, 'utf8');
+    const dispatched = { workflow: 'build', parent: row.parent, task: row.task, base: row.base,
+      context: row.context, checkout: data.checkout, branch: data.branch, head: data.onto, attempt,
+      role: 'engineer', repair: false, repairsUsed: 1, repairLimit: 5, executionSettled: false };
+    const refused = { ...dispatched, executionSettled: true, admitted: false, acceptance: false, effective: null,
+      session: null, state: 'error', reason: 'stage-publication-changed', publicationAdmissionError: 'Historical competing PR' };
+    const dispatchEntry = { ...entry, id: randomUUID(), data: dispatched };
+    const outcomeEntry = { ...entry, id: randomUUID(), data: refused };
+    writeFileSync(receipt, JSON.stringify(refused));
+    const history = before + [dispatchEntry, outcomeEntry].map(value => JSON.stringify(value) + '\n').join('');
+    writeFileSync(file, history);
+    try {
+      oldBranchOpen = true;
+      await assert.rejects(resolve, conflict);
+      oldBranchOpen = false;
+      const recovered = await resolve();
+      assert.deepEqual([recovered.previous, recovered.reopening, recovered.repairsUsed, recovered.limit], [refused, data, 1, 5]);
+      const retry = [...entries, dispatchEntry, outcomeEntry];
+      assert.doesNotThrow(() => stageHistory(retry, request, row.parent, undefined, data));
+      const fresh = checkPublicationStage(ctx, request, retry);
+      fresh.check();
+      assert.equal(readFileSync(file, 'utf8'), history);
+      assert.equal(readFileSync(receipt, 'utf8'), JSON.stringify(refused));
+      writeFileSync(receipt, JSON.stringify({ ...refused, admitted: true }));
+      assert.throws(fresh.check, /outcome disagrees with Pi history/);
+      await assert.rejects(resolve, /outcomes disagree with Pi history/);
+      writeFileSync(receipt, JSON.stringify(refused));
+      const edited = { ...dispatchEntry, data: { ...dispatched, head: a } };
+      writeFileSync(file, before + [edited, outcomeEntry].map(value => JSON.stringify(value) + '\n').join(''));
+      await assert.rejects(resolve, /does not match its dispatch/);
+    } finally {
+      oldBranchOpen = false;
+      writeFileSync(file, before);
+      rmSync(attempt, { recursive: true });
+    }
   });
   await t.test('unmerged original remote work appearing after preflight holds admission and re-entry', () => {
     oldRemote = later;

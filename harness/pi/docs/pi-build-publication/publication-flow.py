@@ -17,7 +17,7 @@ with Diagram(
         resume = Node("workflow-extension.ts + repair-owner.mjs\nSame-session request or TASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
         admission = Node("stages.mjs + repair-owner.mjs\nEvery revision preflight and SDK admission\nRecheck receipt, target and publication", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
-        check = Node("publication.mjs\nVerify exact open PR head\nRetired at settlement: match origin-tracking ref\nLegacy: prove ancestry and administrative delta", nodeid="check")
+        check = Node("publication.mjs\nVerify exact open PR head\nRetired at settlement: match origin-tracking ref\nLegacy: prove ancestry and summarize the diff", nodeid="check")
         report = Node("Open without checkout, or TASK still done\nReport only; no replacement or stage", nodeid="report")
         merged = Node("publication.mjs + repair-owner.mjs\nProve exact merge, separate closeout and runnable TASK\nOld local and remote refs: absent or at a proved head\nUnder the lock, save before adding worktree", nodeid="merged")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
@@ -35,11 +35,12 @@ with Diagram(
     merged >> Edge(label="Still done") >> report
     merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
     merged >> Edge(label="Competing open PR, conflicting old ref\nor other unverified evidence") >> hold
-    resume >> Edge(label="3: owning-terminal revision request,\nexact open PR and clean checkout") >> admission
+    resume >> Edge(label="3: owning-terminal revision request\nConfirm legacy head; require clean checkout") >> admission
     admission >> Edge(label="4: retained: recheck exact open PR") >> check
     admission >> Edge(label="4: replacement: recheck exact merge\nand open PRs on original branch") >> github
     admission >> Edge(label="4: replacement: check runnable TASK, live base\nand both live branch refs") >> git
     admission >> Edge(label="Stale base, changed TASK or conflicting evidence") >> hold
+    hold >> Edge(label="Settled refusal before binding:\nretry only after rechecking current proof", constraint="false") >> resume
     check >> Edge(label="Read Git evidence") >> git
     check >> Edge(label="Read open PR") >> github
     check >> Edge(label="Conflict / unverifiable") >> hold

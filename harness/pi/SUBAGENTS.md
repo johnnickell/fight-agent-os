@@ -220,16 +220,13 @@ in `priorReport`. Where the old run observed a report digest, the bytes must mat
 or conflict with that observation, the coordinator must recover the original evidence before replacement. Copies
 are historical evidence, not verdicts for the revised commit.
 
-For an older settled outcome without publication evidence, recovery supports a same-repository GitHub PR
-into `develop` tied to the committed TASK record. If the published head differs from Land's input, it must
-descend from that input. Land may have closed the TASK and recorded the PR link in separate commits; recovery
-checks the final change, not the commit count, shape or messages. Only the TASK's `status`, `order` and `pr`
-metadata and recognized administrative
-rows in the generated Board, TASK index and Roadmap can change. If the closed TASK still appears on the Board,
-it belongs under `Recently Closed`, and empty sections must retain their generated placeholders. A TASK or PR
-mention does not make an authored line administrative. Even a new `Completion` section is prose the legacy
-receipt cannot verify. Pending edits are
-not publication evidence. If Pi reports conflicting history, a changed PR, unverified closeout or uncertain
+If the original Land receipt predates publication evidence, Pi verifies the settled attempt and matches the
+registered checkout and branch to a single open, same-repository PR for the TASK. Its exact head must descend
+from Land's input, and the base must match any recorded base. Pi cannot tell from the old receipt what Land
+published. It shows the exact PR head and a short summary of the committed changes since Land's input and
+asks the owner to confirm that starting point for new work. Inspect the full diff yourself if the summary
+isn't enough. This does not accept the changes, and TASK-only recovery does not confirm or start a revision.
+Pending edits are not publication evidence. If Pi reports conflicting history, a changed PR or uncertain
 execution, reconcile that evidence with the original owner before retrying. See the
 [publication and recovery flow](docs/pi-build-publication/README.md). If Pi
 reports another active owner, use that terminal; do not remove its lock to retry.
@@ -244,14 +241,17 @@ branch locally and at live `origin`. Either ref may be absent or at the proved L
 PR head. Build leaves both refs untouched. A local registration in another worktree, a different head, or an
 unverified remote stops recovery. Build names the remote ref or any competing open PR it finds; preserve
 that work and reconcile the original branch before retrying the same Build. A TASK still marked done stays
-closed. An unrelated or unverified merge, a closed-unmerged PR, no approved revision, or conflicting targets
-do not start work.
+closed. If you use `--revise` for a verified merged PR, Pi gives the TASK-only command instead of asking
+you to recover an open PR. An unrelated or unverified merge, a closed-unmerged PR, no approved revision,
+or conflicting targets do not start work.
 
 Pi keeps the owning session and writes one replacement checkpoint before creating the Git worktree. If Pi
 asks what to do with a missing working directory, choose **Continue** in the invoking repository; forking
 loses custody of the original intake. If the original selection pinned its checkout, use the exact `--checkout`
 command Pi displays to confirm the replacement. The checkpoint binds the revised TASK, current base and
 replacement branch. Re-entry checks the saved preparation and reuses it instead of creating another checkout.
+If the first replacement Engineer settles without binding, fix the named conflict and run the TASK-only
+command again. Pi checks the original dispatch, receipt, and current proof before starting a fresh attempt.
 At every replacement stage preflight and SDK admission, Pi checks the lock, original receipt, exact merged
 PR, absence of a competing open PR on the original branch, upstream TASK revision and replacement target.
 It repeats the live original-branch check and compares local `origin/develop` to the live remote. A stale
