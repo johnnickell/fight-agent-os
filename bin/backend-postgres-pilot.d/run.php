@@ -114,11 +114,14 @@ try {
     $step = 'creating the socket-free PHPUnit runner';
     $checkpoint();
     $url = 'postgresql://agent_os_test:'.$password.'@postgres_test:5432/agent_os_test';
+    // The suite checks that configured delivery keys never appear in its observable outputs.
+    $deliveryKey = bin2hex(random_bytes(32));
     $environment = array_replace($web['environment'], [
-        'APP_ENV'                    => 'test',
-        'DATABASE_URL'               => $url,
-        'TEST_DATABASE_URL'          => $url,
-        'TEST_DATABASE_ALLOWED_HOST' => 'postgres_test'
+        'APP_CREDENTIAL_DELIVERY_KEY' => $deliveryKey,
+        'APP_ENV'                     => 'test',
+        'DATABASE_URL'                => $url,
+        'TEST_DATABASE_URL'           => $url,
+        'TEST_DATABASE_ALLOWED_HOST'  => 'postgres_test'
     ]);
     $arguments = [
         ...$docker, 'create', '--name', $run.'-runner', '--label', $label, '--network', $network,
@@ -154,8 +157,8 @@ try {
     if ($logFile === false) {
         throw new RuntimeException('Cannot open the private runner log.');
     }
-    $emit = static function (string $text) use ($logFile, $password): void {
-        $text = str_replace($password, '[redacted]', $text);
+    $emit = static function (string $text) use ($logFile, $password, $deliveryKey): void {
+        $text = str_replace([$password, $deliveryKey], '[redacted]', $text);
         fwrite($logFile, $text);
         fwrite(STDOUT, $text);
     };
