@@ -20,10 +20,38 @@ final readonly class MembershipState
      * @phpstan-param 'confirmed'|'unconfirmed' $audit
      */
     public function __construct(
-        public ?UserId $knownUserId = null,
-        public string $assignment = 'unknown',
-        public string $audit = 'unconfirmed'
+        private ?UserId $knownUserId = null,
+        private string $assignment = 'unknown',
+        private string $audit = 'unconfirmed'
     ) {
+    }
+
+    /**
+     * Returns the observed user identity, if known
+     */
+    public function knownUserId(): ?UserId
+    {
+        return $this->knownUserId;
+    }
+
+    /**
+     * Returns the observed assignment status
+     *
+     * @return 'confirmed'|'missing'|'unknown'
+     */
+    public function assignment(): string
+    {
+        return $this->assignment;
+    }
+
+    /**
+     * Returns the observed audit status
+     *
+     * @return 'confirmed'|'unconfirmed'
+     */
+    public function audit(): string
+    {
+        return $this->audit;
     }
 
     /**

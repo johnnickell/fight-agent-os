@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Console;
 
-use App\Application\Authorization\IncompleteBootstrap;
+use App\Application\Bootstrap\IncompleteBootstrap;
 use App\Domain\Bootstrap\BootstrapProgress;
 use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -77,17 +77,17 @@ final class BootstrapSuperAdminCommand extends Command
                 $this->commandBus->execute($command);
                 $state = $this->bootstrapProgress->inspect($command);
             } catch (IncompleteBootstrap $failure) {
-                $state = $failure->state;
+                $state = $failure->state();
             }
             $result = [
                 'status'     => $state->isComplete() ? 'bootstrap_complete' : 'partial_or_uncertain',
-                'admission'  => $state->admission,
-                'invitation' => $state->invitation,
-                'assignment' => $state->assignment,
-                'audit'      => $state->audit
+                'admission'  => $state->admission(),
+                'invitation' => $state->invitation(),
+                'assignment' => $state->assignment(),
+                'audit'      => $state->audit()
             ];
-            if ($state->invitation === 'confirmed') {
-                $result['user_id'] = $command->userId->toString();
+            if ($state->invitation() === 'confirmed') {
+                $result['user_id'] = $command->userId()->toString();
             }
             if (!$state->isComplete()) {
                 $result['recovery'] = 'Inspect state; retry only without a Super Admin. Email conflicts stay failures.';

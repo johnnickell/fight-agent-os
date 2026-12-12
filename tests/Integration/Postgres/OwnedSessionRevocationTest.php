@@ -48,6 +48,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 use Tooling\OpenApi\Document;
 
 /**
@@ -98,9 +99,7 @@ final class OwnedSessionRevocationTest extends TestCase
         $container->set(AccessJwt::class, fn(): AccessJwt => $this->tokens->jwt);
         $container->set(AuthenticateAccessToken::class, fn(Container $c) => new AuthenticateAccessToken(
             $this->tokens->jwt,
-            $c->get(UserRepository::class),
-            $c->get(RefreshSessionRepository::class),
-            $this->tokens->clock
+            AuthorityQueries::withClock($c, $this->tokens->clock)
         ));
         $container->set(AuthoritativePrincipalResolver::class, fn(Container $c) => new AuthoritativePrincipalResolver(
             $c->get(UserRepository::class),

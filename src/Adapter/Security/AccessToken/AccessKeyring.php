@@ -16,10 +16,9 @@ use Throwable;
  */
 final readonly class AccessKeyring
 {
-    public string $issuer;
-    public string $audience;
-    public string $activeKid;
-
+    private string $issuer;
+    private string $audience;
+    private string $activeKid;
     /** @var array<string, array{secret: string, last_issued_at: ?int, verify_until: ?int}> */
     private array $keys;
 
@@ -116,6 +115,30 @@ final readonly class AccessKeyring
         } catch (Throwable) {
             throw new InvalidArgumentException('Invalid access-token configuration.');
         }
+    }
+
+    /**
+     * Returns the configured token issuer
+     */
+    public function issuer(): string
+    {
+        return $this->issuer;
+    }
+
+    /**
+     * Returns the configured token audience
+     */
+    public function audience(): string
+    {
+        return $this->audience;
+    }
+
+    /**
+     * Returns the active signing key identifier
+     */
+    public function activeKeyId(): string
+    {
+        return $this->activeKid;
     }
 
     /**

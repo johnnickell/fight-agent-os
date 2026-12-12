@@ -35,7 +35,7 @@ final class PasswordSettingTest extends TestCase
             $setting->requireAccepted('P@ssw0rd');
             self::fail('Expected common-password rejection.');
         } catch (PasswordRejected $failure) {
-            self::assertSame(PasswordRejection::COMMON_PASSWORD, $failure->reason);
+            self::assertSame(PasswordRejection::COMMON_PASSWORD, $failure->reason());
         }
         $candidate = " Distinct-Ωé42!e\u{0301} ";
         $setting->requireAccepted($candidate);

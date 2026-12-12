@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+set -eu
+cd "$(dirname "$0")/.."
+
+case "${1:-run}:$#" in
+  setup:1)
+    export COMPOSER_VENDOR_DIR="$PWD/var/postgres-pilot/vendor"
+    exec composer --working-dir=bin/backend-postgres-pilot.d install --no-interaction --no-scripts --no-plugins
+    ;;
+  run:0)
+    exec php bin/backend-postgres-pilot.d/run.php
+    ;;
+  *)
+    echo 'Usage: ./bin/backend-postgres-pilot [setup]' >&2
+    exit 2
+    ;;
+esac

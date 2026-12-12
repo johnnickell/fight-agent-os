@@ -73,10 +73,10 @@ final class ListOwnedSessionsTest extends TestCase
         $query = ListOwnedSessions::fromArray($input->toArray());
         $page = new ListOwnedSessionsHandler($queryBus, $presentation)->handle(QueryMessage::create($query));
 
-        self::assertSame($sessions, $page->sessions);
+        self::assertSame($sessions, $page->sessions());
         self::assertSame(
             $available ? BrowserFamily::FIREFOX : BrowserFamily::UNKNOWN,
-            $page->deviceFor($id)->browserFamily
+            $page->deviceFor($id)->browserFamily()
         );
     }
 

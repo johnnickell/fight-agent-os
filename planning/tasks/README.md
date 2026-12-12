@@ -689,7 +689,7 @@
 | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | done | — |
 | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | done | — |
 | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | done | — |
-| [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | ready-for-agent | — |
+| [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | done | — |
 | [TASK-00688](00688-TASK.md) | Handle unconfirmed invitation activation without retrying | done | — |
 | [TASK-00689](00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | done | [TICKET-00041](../tickets/00041-TICKET.md) |
 | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | done | — |
@@ -707,7 +707,7 @@
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | done | — |
 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | done | — |
-| [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | ready-for-agent | — |
+| [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | done | — |
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | done | — |

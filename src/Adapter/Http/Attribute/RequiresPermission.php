@@ -17,7 +17,15 @@ final readonly class RequiresPermission
     /**
      * Constructs RequiresPermission
      */
-    public function __construct(public string $name)
+    public function __construct(private string $name)
     {
+    }
+
+    /**
+     * Returns the declared permission name
+     */
+    public function name(): string
+    {
+        return $this->name;
     }
 }

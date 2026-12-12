@@ -6,8 +6,8 @@ namespace Tests\Unit\Bootstrap;
 
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Console\SafeConsoleApplication;
-use App\Application\Authorization\CommandHandler\BootstrapSuperAdminHandler;
-use App\Application\Authorization\IncompleteBootstrap;
+use App\Application\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
+use App\Application\Bootstrap\IncompleteBootstrap;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Authorization\TrustedOperator;
@@ -64,12 +64,12 @@ final class BootstrapTest extends TestCase
         self::assertSame([
             ReconcileManagedPolicy::class, InvitePendingUser::class, AssignRoleToUser::class
         ], $this->effects);
-        self::assertSame('refused', $this->runBootstrap($operation, $this->command())->admission);
+        self::assertSame('refused', $this->runBootstrap($operation, $this->command())->admission());
         self::assertCount(3, $this->effects);
         self::assertSame($command->toArray(), BootstrapSuperAdmin::fromArray($command->toArray())->toArray());
         $evidence = BootstrapEvidence::completed($command);
-        self::assertSame('bootstrap:'.$command->operator->operatorId, $evidence->actorId);
-        self::assertTrue($evidence->userId->equals($command->userId));
+        self::assertSame('bootstrap:'.$command->operator()->operatorId(), $evidence->actorId());
+        self::assertTrue($evidence->userId()->equals($command->userId()));
     }
 
     /**
@@ -78,7 +78,7 @@ final class BootstrapTest extends TestCase
     public function testPresenceQueryFailure(): void
     {
         $operation = $this->operation('presence');
-        self::assertSame('unknown', $this->runBootstrap($operation, $this->command())->admission);
+        self::assertSame('unknown', $this->runBootstrap($operation, $this->command())->admission());
         self::assertSame([], $this->effects);
     }
 
@@ -90,10 +90,10 @@ final class BootstrapTest extends TestCase
     {
         $result = $this->runBootstrap($this->operation($phase), $this->command());
         self::assertFalse($result->isComplete());
-        self::assertSame('admitted', $result->admission);
-        self::assertSame($invitation, $result->invitation);
-        self::assertSame($assignment, $result->assignment);
-        self::assertSame('unconfirmed', $result->audit);
+        self::assertSame('admitted', $result->admission());
+        self::assertSame($invitation, $result->invitation());
+        self::assertSame($assignment, $result->assignment());
+        self::assertSame('unconfirmed', $result->audit());
         if (in_array($phase, ['preview', 'role', 'wrong-role'], true)) {
             self::assertSame([ReconcileManagedPolicy::class], $this->effects);
         }
@@ -125,8 +125,8 @@ final class BootstrapTest extends TestCase
     public function testPartialAttemptDoesNotConsumeAdmission(): void
     {
         $operation = $this->operation('assign');
-        self::assertSame('missing', $this->runBootstrap($operation, $this->command())->assignment);
-        self::assertSame('admitted', $this->runBootstrap($operation, $this->command())->admission);
+        self::assertSame('missing', $this->runBootstrap($operation, $this->command())->assignment());
+        self::assertSame('admitted', $this->runBootstrap($operation, $this->command())->admission());
         self::assertCount(6, $this->effects);
     }
 
@@ -141,8 +141,8 @@ final class BootstrapTest extends TestCase
         $this->expectExceptionMessage('Unexpected bootstrap command.');
         $operation->execute(new InvitePendingUser(
             \Fight\AccessControl\Domain\AccessControl\Audit\SystemId::generate(),
-            $command->userId,
-            $command->email
+            $command->userId(),
+            $command->email()
         ));
     }
 
@@ -162,7 +162,7 @@ final class BootstrapTest extends TestCase
     {
         $command = $this->command();
         $this->expectException(InvalidArgumentException::class);
-        new BootstrapSuperAdmin($command->operator, $command->email, $command->operator->operatorId);
+        new BootstrapSuperAdmin($command->operator(), $command->email(), $command->operator()->operatorId());
     }
 
     /**
@@ -363,7 +363,7 @@ final class BootstrapTest extends TestCase
         try {
             $commandBus->execute($command);
         } catch (IncompleteBootstrap $failure) {
-            return $failure->state;
+            return $failure->state();
         }
 
         return $this->bootstrapProgress->inspect($command);

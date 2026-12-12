@@ -38,7 +38,7 @@ return static function (Container $container): void {
         $container->get(OwnedSessionsResponder::class)
     ));
     $container->set(RevokeUserSessionAction::class, static fn(Container $container) => new RevokeUserSessionAction(
-        $container->get(RefreshSessionRepository::class),
+        $container->get(QueryBus::class),
         $container->get(CommandBus::class),
         $container->get(SessionRevocationResponder::class)
     ));
@@ -56,7 +56,7 @@ return static function (Container $container): void {
     $container->set(SessionRevocationResponder::class, static fn(Container $container) =>
         new SessionRevocationResponder($container->get(JSendResponseFactory::class)));
     $container->set(RevokeOwnedSessionAction::class, static fn(Container $container) => new RevokeOwnedSessionAction(
-        $container->get(RefreshSessionRepository::class),
+        $container->get(QueryBus::class),
         $container->get(CommandBus::class),
         $container->get(SessionRevocationResponder::class)
     ));

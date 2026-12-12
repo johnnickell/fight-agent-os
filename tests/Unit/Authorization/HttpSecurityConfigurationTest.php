@@ -25,7 +25,7 @@ final class HttpSecurityConfigurationTest extends TestCase
 
         $policy = new HttpSecurityConfiguration(array_intersect_key($environment, array_flip($inputs)));
 
-        self::assertTrue($policy->production);
+        self::assertTrue($policy->isProduction());
     }
 
     /**
@@ -40,7 +40,7 @@ final class HttpSecurityConfigurationTest extends TestCase
             'APP_CREDENTIAL_DELIVERY_KEY' => false
         ] + self::productionEnvironment();
 
-        self::assertFalse((new HttpSecurityConfiguration($environment))->production);
+        self::assertFalse(new HttpSecurityConfiguration($environment)->isProduction());
     }
 
     /**

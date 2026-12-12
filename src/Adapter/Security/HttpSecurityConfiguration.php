@@ -15,7 +15,7 @@ use SensitiveParameter;
  */
 final readonly class HttpSecurityConfiguration
 {
-    public bool $production;
+    private bool $production;
 
     /**
      * Constructs HttpSecurityConfiguration
@@ -91,6 +91,14 @@ final readonly class HttpSecurityConfiguration
             'APP_CREDENTIAL_DELIVERY_ADAPTER', 'APP_BROWSER_ORIGIN', 'APP_ACTIVATION_ORIGIN', 'APP_ACTIVATION_PATH',
             'APP_PASSWORD_RESET_ORIGIN', 'APP_PASSWORD_RESET_PATH'
         ];
+    }
+
+    /**
+     * Reports whether production transport and header restrictions apply
+     */
+    public function isProduction(): bool
+    {
+        return $this->production;
     }
 
     /**

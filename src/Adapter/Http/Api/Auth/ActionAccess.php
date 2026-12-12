@@ -35,7 +35,7 @@ final readonly class ActionAccess
      *
      * @phpstan-param list<PermissionName> $permissions
      */
-    private function __construct(public bool $public, public array $permissions)
+    private function __construct(private bool $public, private array $permissions)
     {
     }
 
@@ -89,12 +89,30 @@ final readonly class ActionAccess
             $permissions = [];
             foreach ($required as $marker) {
                 $permission = $marker->newInstance();
-                $permissions[] = PermissionName::fromString($permission->name);
+                $permissions[] = PermissionName::fromString($permission->name());
             }
 
             return new self($public !== [], $permissions);
         } catch (Throwable) {
             throw new LogicException('Invalid API Action access declaration.');
         }
+    }
+
+    /**
+     * Reports whether the matched action is intentionally public
+     */
+    public function isPublic(): bool
+    {
+        return $this->public;
+    }
+
+    /**
+     * Returns the action's declared permission names
+     *
+     * @return list<PermissionName>
+     */
+    public function permissions(): array
+    {
+        return $this->permissions;
     }
 }

@@ -19,7 +19,7 @@ final readonly class BootstrapEvidence
      *
      * Captures the operator and target of a verified bootstrap
      */
-    private function __construct(public string $actorId, public UserId $userId)
+    private function __construct(private string $actorId, private UserId $userId)
     {
     }
 
@@ -28,6 +28,22 @@ final readonly class BootstrapEvidence
      */
     public static function completed(BootstrapSuperAdmin $command): self
     {
-        return new self($command->operator->auditActorId, $command->userId);
+        return new self($command->operator()->auditActorId(), $command->userId());
+    }
+
+    /**
+     * Returns the recorded audit actor
+     */
+    public function actorId(): string
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the invited administrator identity
+     */
+    public function userId(): UserId
+    {
+        return $this->userId;
     }
 }

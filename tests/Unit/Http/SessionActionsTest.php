@@ -13,6 +13,7 @@ use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
 use App\Adapter\Http\Responder\Api\V1\Sessions\OwnedSessionsResponder;
 use App\Adapter\Http\Responder\Api\V1\Sessions\SessionRevocationResponder;
+use App\Application\Security\Session\QueryHandler\GetSessionOwnerHandler;
 use App\Application\Security\Session\SessionPage;
 use App\Domain\Security\Session\Query\ListOwnedSessions;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
@@ -53,6 +54,7 @@ use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
 use Tests\Support\AccessClock;
+use Tests\Support\AuthorityQueries;
 use Throwable;
 
 /**
@@ -107,9 +109,9 @@ final class SessionActionsTest extends TestCase
         )]);
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::once())->method('fetch')->with(self::callback(
-            fn(ListOwnedSessions $query): bool => $query->userId->equals($this->actor->getId())
-                && $query->currentSessionId->equals($this->current->getId()) && $query->page === 2
-                && $query->perPage === 1
+            fn(ListOwnedSessions $query): bool => $query->userId()->equals($this->actor->getId())
+                && $query->currentSessionId()->equals($this->current->getId()) && $query->pagination()->page() === 2
+                && $query->pagination()->perPage() === 1
         ))->willReturn(new SessionPage(new ResultSet(2, 1, 2, $records)));
         $action = new ListOwnedSessionsAction($queries, new OwnedSessionsResponder($this->responses));
         $request = $this->request()->withAttribute(QueryString::class, ['page' => '2', 'per_page' => '1']);
@@ -224,7 +226,11 @@ final class SessionActionsTest extends TestCase
                 && $command->getCurrentSessionId()->equals($this->current->getId())
                 && $command->getTargetSessionId()->equals($target) && $command->getReason() === null
         ));
-        $action = new RevokeOwnedSessionAction($sessions, $commands, new SessionRevocationResponder($this->responses));
+        $action = new RevokeOwnedSessionAction(
+            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
+            $commands,
+            new SessionRevocationResponder($this->responses)
+        );
         $response = $action->handle($this->request('sessionId', $target->toString()));
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
@@ -252,7 +258,11 @@ final class SessionActionsTest extends TestCase
         $commands = $this->createMock(CommandBus::class);
         $commands->expects(self::never())->method('execute');
         $request = $this->request('sessionId', $case === 'invalid' ? 'invalid' : $target->toString());
-        $action = new RevokeOwnedSessionAction($sessions, $commands, new SessionRevocationResponder($this->responses));
+        $action = new RevokeOwnedSessionAction(
+            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
+            $commands,
+            new SessionRevocationResponder($this->responses)
+        );
         if ($case === 'unauthenticated') {
             $request = $request->withoutAttribute(CurrentPrincipalProvider::class);
         }
@@ -291,7 +301,11 @@ final class SessionActionsTest extends TestCase
                 && $command->getCurrentSessionId()->equals($this->current->getId())
                 && $command->getTargetSessionId()->equals($target) && $command->getReason()?->toString() === $reason
         ));
-        $action = new RevokeUserSessionAction($sessions, $commands, new SessionRevocationResponder($this->responses));
+        $action = new RevokeUserSessionAction(
+            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
+            $commands,
+            new SessionRevocationResponder($this->responses)
+        );
 
         $response = $action->handle($this->revocationRequest($owner->toString(), $target->toString(), $reason));
 
@@ -331,7 +345,11 @@ final class SessionActionsTest extends TestCase
         }
         $commands = $this->createMock(CommandBus::class);
         $commands->expects(self::never())->method('execute');
-        $action = new RevokeUserSessionAction($sessions, $commands, new SessionRevocationResponder($this->responses));
+        $action = new RevokeUserSessionAction(
+            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
+            $commands,
+            new SessionRevocationResponder($this->responses)
+        );
         $this->expectException($expected::class);
 
         $action->handle($request);
