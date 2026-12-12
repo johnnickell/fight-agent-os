@@ -229,12 +229,13 @@ reports another active owner, use that terminal; do not remove its lock to retry
 For a retired checkout and a **merged PR**, Build ties the hosted repository, base, PR head and merge commit
 back to the original Land receipt. For a legacy receipt it proves the earlier closeout from Git, not from a
 ledger note. It fetches `origin/develop` under the task lock and verifies that the merge is included and that
-its revised, runnable TASK record is still current. If the old branch survives at the proved Land closeout
-or the exact merged PR head, leave it in place; Build does not change it. Any other head or a branch still
-registered to another worktree stops recovery. Before saving a replacement, Build checks for an open PR on
-the original branch. If it finds a competing PR, it names the PR and stops; reconcile that delivery before
-retrying the same Build. A TASK still marked done stays closed. An unrelated or unverified merge, a
-closed-unmerged PR, no approved revision, or conflicting targets do not start work.
+its revised, runnable TASK record is still current. Before saving a replacement, Build checks the original
+branch locally and at live `origin`. Either ref may be absent or at the proved Land closeout or exact merged
+PR head. Build leaves both refs untouched. A local registration in another worktree, a different head, or an
+unverified remote stops recovery. Build names the remote ref or any competing open PR it finds; preserve
+that work and reconcile the original branch before retrying the same Build. A TASK still marked done stays
+closed. An unrelated or unverified merge, a closed-unmerged PR, no approved revision, or conflicting targets
+do not start work.
 
 Pi keeps the owning session and writes one replacement checkpoint before creating the Git worktree. If Pi
 asks what to do with a missing working directory, choose **Continue** in the invoking repository; forking
@@ -243,8 +244,8 @@ command Pi displays to confirm the replacement. The checkpoint binds the revised
 replacement branch. Re-entry checks the saved preparation and reuses it instead of creating another checkout.
 At every replacement stage preflight and SDK admission, Pi checks the lock, original receipt, exact merged
 PR, absence of a competing open PR on the original branch, upstream TASK revision and replacement target.
-It compares the local `origin/develop` to the live remote; a stale tracking ref holds until refreshed and
-reconciled. A verified base advance with the same TASK is not an upstream revision. Work's evidence and
+It repeats the live original-branch check and compares local `origin/develop` to the live remote. A stale
+tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not an upstream revision. Work's evidence and
 Land's authorized closeout on the replacement branch do not supersede upstream approval. A closed or changed upstream record holds the next dispatch without discarding
 saved work. A conflicting recorded open-PR subject also holds, even if the original checkout is gone.
 Keep the merged PR and its acceptance as history. Use unchanged repair accounting and role pins, fresh
