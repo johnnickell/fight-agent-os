@@ -27,6 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
 | 12 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | — (standalone chore) | ready-for-agent | — | — |
 | 13 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | — (standalone chore) | ready-for-agent | — | — |
@@ -49,12 +50,13 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00720](00720-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 2 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00720](00720-TASK.md) | — |
 | 40 | [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the terminal | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00496](00496-TASK.md), [TASK-00498](00498-TASK.md) | — |
 | 41 | [TASK-00140](00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00139](00139-TASK.md), [TASK-00374](00374-TASK.md) | — |
 | 42 | [TASK-00141](00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00140](00140-TASK.md), [TASK-00264](00264-TASK.md), [TASK-00377](00377-TASK.md) | — |

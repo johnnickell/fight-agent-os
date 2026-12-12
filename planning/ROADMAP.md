@@ -479,6 +479,7 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00030](epics/00030-EPIC.md) | Build and prove the Fight React design system | unassigned | ready-for-agent |
 | [EPIC-00031](epics/00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | herdr-companion-themes | done |
 | [EPIC-00032](epics/00032-EPIC.md) | Make Fight appearance easy to change and keep | coordinated-appearance-defaults | ready-for-agent |
+| [EPIC-00033](epics/00033-EPIC.md) | Finish isolated work without disturbing the main development stack | external-worktree-layout | ready-for-agent |
 <!-- /planning:epics -->
 
 ## Planning Frontier
