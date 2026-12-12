@@ -714,4 +714,5 @@
 | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | needs-info | — |
 | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | done | — |
 | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | ready-for-agent | — |
+| [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | ready-for-agent | — |
 <!-- /planning:records -->
