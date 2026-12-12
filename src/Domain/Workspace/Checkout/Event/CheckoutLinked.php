@@ -20,7 +20,7 @@ final readonly class CheckoutLinked implements Event
      *
      * Receives the committed IDs
      */
-    public function __construct(public ProjectId $projectId, public CheckoutId $checkoutId)
+    public function __construct(private ProjectId $projectId, private CheckoutId $checkoutId)
     {
     }
 

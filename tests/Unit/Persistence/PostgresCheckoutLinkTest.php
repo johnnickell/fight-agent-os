@@ -54,23 +54,23 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertNull($absentCheckout);
         $checkout = $checkouts->at($host, $row['common_path']);
         self::assertNotNull($checkout);
-        self::assertSame($row['id'], $checkout->id->toString());
-        self::assertSame($row['common_identity'], $checkout->commonIdentity);
-        self::assertSame($row['common_directory_identity'], $checkout->commonDirectoryIdentity);
+        self::assertSame($row['id'], $checkout->getId()->toString());
+        self::assertSame($row['common_identity'], $checkout->getCommonIdentity());
+        self::assertSame($row['common_directory_identity'], $checkout->getCommonDirectoryIdentity());
         self::assertNull($checkouts->observed($host, str_repeat('c', 64)));
         $retained = $checkouts->observed($host, $row['common_identity']);
         self::assertNotNull($retained);
-        self::assertTrue($retained->superseded);
-        self::assertEquals($checkout->id, $retained->id);
+        self::assertTrue($retained->isSuperseded());
+        self::assertEquals($checkout->getId(), $retained->getId());
         $absentWorktree = $worktrees->get($project, $worktree);
         self::assertNull($absentWorktree);
         $linked = $worktrees->get($project, $worktree);
         self::assertNotNull($linked);
-        self::assertSame($row['worktree_id'], $linked->id->toString());
-        self::assertEquals($checkout, $linked->checkout);
-        self::assertSame($row['approval_identity'], $linked->approvalIdentity);
-        self::assertTrue($linked->designated);
-        self::assertFalse($worktrees->forProject($project)[1]->designated);
+        self::assertSame($row['worktree_id'], $linked->getId()->toString());
+        self::assertEquals($checkout, $linked->getCheckout());
+        self::assertSame($row['approval_identity'], $linked->getApprovalIdentity());
+        self::assertTrue($linked->isDesignated());
+        self::assertFalse($worktrees->forProject($project)[1]->isDesignated());
     }
 
     /**
@@ -109,10 +109,10 @@ final class PostgresCheckoutLinkTest extends TestCase
             $this->expectException(ProjectConflict::class);
         }
         match ($effect) {
-            'checkout' => $checkouts->add($worktree->checkout),
+            'checkout' => $checkouts->add($worktree->getCheckout()),
             'worktree' => $worktrees->add($worktree),
             'designation' => $worktrees->designate($worktree),
-            'supersede' => $checkouts->supersede($worktree->checkout),
+            'supersede' => $checkouts->supersede($worktree->getCheckout()),
             default => $checkouts->advanceProjectRevision($project)
         };
         self::assertSame(match ($effect) {
@@ -265,7 +265,15 @@ final class PostgresCheckoutLinkTest extends TestCase
         self::assertEquals([
             CheckoutId::fromString($row['id']), WorktreeId::fromString($row['worktree_id']), $actor,
             'checkout_superseded', $at, $row['root_locator'], $row['relative_path']
-        ], array_values(get_object_vars($history[0])));
+        ], [
+            $history[0]->getCheckoutId(),
+            $history[0]->getWorktreeId(),
+            $history[0]->getActorId(),
+            $history[0]->getAction(),
+            $history[0]->getOccurredAt(),
+            $history[0]->getRootLocator(),
+            $history[0]->getRelativePath()
+        ]);
     }
 
     /**
@@ -313,7 +321,7 @@ final class PostgresCheckoutLinkTest extends TestCase
             $this->expectException(ProjectConflict::class);
         }
         if ($checkout) {
-            new PostgresCheckoutRepository($connection)->relink($worktree->checkout);
+            new PostgresCheckoutRepository($connection)->relink($worktree->getCheckout());
         } else {
             $repository->relink($worktree);
         }

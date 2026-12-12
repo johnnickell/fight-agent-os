@@ -22,14 +22,14 @@ final readonly class Checkout
      * Receives the durable identity and its confirmed locator evidence
      */
     public function __construct(
-        public CheckoutId $id,
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public HostId $hostId,
-        public string $commonPath,
-        public string $commonIdentity,
-        public bool $superseded = false,
-        public ?string $commonDirectoryIdentity = null
+        private CheckoutId $id,
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private HostId $hostId,
+        private string $commonPath,
+        private string $commonIdentity,
+        private bool $superseded = false,
+        private ?string $commonDirectoryIdentity = null
     ) {
     }
 
@@ -43,9 +43,9 @@ final readonly class Checkout
             $this->workspaceId,
             $this->projectId,
             $this->hostId,
-            $observation->commonPath,
-            $observation->commonIdentity,
-            commonDirectoryIdentity: $observation->commonDirectoryIdentity
+            $observation->getCommonPath(),
+            $observation->getCommonIdentity(),
+            commonDirectoryIdentity: $observation->getCommonDirectoryIdentity()
         );
     }
 
@@ -55,10 +55,93 @@ final readonly class Checkout
     public function requireMatches(ProjectId $projectId, CheckoutContinuity $observation): void
     {
         if (
-            !$this->projectId->equals($projectId) || $this->commonPath !== $observation->commonPath
-            || $this->commonIdentity !== $observation->commonIdentity
+            !$this->projectId->equals($projectId) || $this->commonPath !== $observation->getCommonPath()
+            || $this->commonIdentity !== $observation->getCommonIdentity()
         ) {
             throw new ProjectConflict('checkout_claim');
         }
+    }
+
+    /**
+     * Returns the id
+     */
+    public function getId(): CheckoutId
+    {
+        return $this->id;
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project id
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the host id
+     */
+    public function getHostId(): HostId
+    {
+        return $this->hostId;
+    }
+
+    /**
+     * Returns the common path
+     */
+    public function getCommonPath(): string
+    {
+        return $this->commonPath;
+    }
+
+    /**
+     * Returns the common identity
+     */
+    public function getCommonIdentity(): string
+    {
+        return $this->commonIdentity;
+    }
+
+    /**
+     * Returns the superseded
+     */
+    public function isSuperseded(): bool
+    {
+        return $this->superseded;
+    }
+
+    /**
+     * Returns the common directory identity
+     */
+    public function getCommonDirectoryIdentity(): ?string
+    {
+        return $this->commonDirectoryIdentity;
+    }
+
+    /**
+     * Returns the ordered facts used in v1 relink confirmation signatures
+     *
+     * @return array<string, mixed>
+     */
+    public function __serialize(): array
+    {
+        return [
+            'id'                      => $this->id,
+            'workspaceId'             => $this->workspaceId,
+            'projectId'               => $this->projectId,
+            'hostId'                  => $this->hostId,
+            'commonPath'              => $this->commonPath,
+            'commonIdentity'          => $this->commonIdentity,
+            'superseded'              => $this->superseded,
+            'commonDirectoryIdentity' => $this->commonDirectoryIdentity
+        ];
     }
 }

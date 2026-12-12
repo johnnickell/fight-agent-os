@@ -33,15 +33,15 @@ final readonly class PostgresHostEnrollmentAudit implements HostEnrollmentAudit
         }
         $this->connection->insert('host_enrollment_audit', [
             'id'                   => MessageId::generate()->toString(),
-            'workspace_id'         => $host->workspaceId->toString(),
-            'host_id'              => $host->id->toString(),
+            'workspace_id'         => $host->getWorkspaceId()->toString(),
+            'host_id'              => $host->getId()->toString(),
             'actor_type'           => 'installation_operator',
             'actor_id'             => $operatorId->toString(),
             'action'               => 'host_enrolled',
             'predecessor_revision' => 0,
-            'result_revision'      => $host->revision,
+            'result_revision'      => $host->getRevision(),
             'result_code'          => 'created',
-            'created_at'           => $host->enrolledAt->format('Y-m-d H:i:s.uP')
+            'created_at'           => $host->getEnrolledAt()->format('Y-m-d H:i:s.uP')
         ]);
     }
 }

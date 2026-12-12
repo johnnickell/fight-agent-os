@@ -52,28 +52,31 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
 
             $main = $observer->observe($host, 'root:sample', 'original');
             self::assertNotNull($main);
-            self::assertSame('original', $main->worktree);
-            self::assertSame('original/.git', $main->commonDirectory);
-            self::assertSame('branch', $main->headKind);
-            self::assertSame('main', $main->branch);
-            self::assertFalse($main->hasMarker);
-            self::assertCount(1, $main->sources);
-            self::assertSame(1, $main->availableLinkedWorktrees);
-            self::assertSame(1, $main->unavailableLinkedWorktrees);
+            self::assertSame('original', $main->getWorktree());
+            self::assertSame('original/.git', $main->getCommonDirectory());
+            self::assertSame('branch', $main->getHeadKind());
+            self::assertSame('main', $main->getBranch());
+            self::assertFalse($main->hasMarker());
+            self::assertCount(1, $main->getSources());
+            self::assertSame(1, $main->getAvailableLinkedWorktrees());
+            self::assertSame(1, $main->getUnavailableLinkedWorktrees());
 
             $other = $observer->observe($host, 'root:sample', 'linked');
             self::assertNotNull($other);
-            self::assertSame('detached', $other->headKind);
-            self::assertNull($other->branch);
-            self::assertSame($main->commonDirectory, $other->commonDirectory);
-            self::assertSame(1, $other->availableLinkedWorktrees);
-            self::assertSame(1, $other->unavailableLinkedWorktrees);
+            self::assertSame('detached', $other->getHeadKind());
+            self::assertNull($other->getBranch());
+            self::assertSame($main->getCommonDirectory(), $other->getCommonDirectory());
+            self::assertSame(1, $other->getAvailableLinkedWorktrees());
+            self::assertSame(1, $other->getUnavailableLinkedWorktrees());
             $clone = $observer->observe($host, 'root:sample', 'clone');
             self::assertNotNull($clone);
-            self::assertEquals($main->sources, $clone->sources);
-            self::assertSame($main->continuity?->commonPath, $other->continuity?->commonPath);
-            self::assertNotSame($main->continuity?->commonPath, $clone->continuity?->commonPath);
-            self::assertNotSame($main->continuity?->worktreePath, $clone->continuity?->worktreePath);
+            self::assertEquals($main->getSources(), $clone->getSources());
+            self::assertSame($main->getContinuity()?->getCommonPath(), $other->getContinuity()?->getCommonPath());
+            self::assertNotSame($main->getContinuity()?->getCommonPath(), $clone->getContinuity()?->getCommonPath());
+            self::assertNotSame(
+                $main->getContinuity()?->getWorktreePath(),
+                $clone->getContinuity()?->getWorktreePath()
+            );
             self::assertNull($observer->observe($host, 'root:sample', '../outside'));
             self::assertNull($observer->observe($host, 'root:sample', 'missing'));
             self::assertSame($initial, $this->snapshot($scratch));

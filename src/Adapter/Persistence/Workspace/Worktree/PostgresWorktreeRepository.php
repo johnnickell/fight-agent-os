@@ -99,19 +99,19 @@ SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
 WHERE NOT EXISTS (SELECT 1 FROM worktrees WHERE checkout_id = ? AND worktree_identity = ?)
 ON CONFLICT ON CONSTRAINT uq_worktree_host_location DO NOTHING
 SQL, [
-            $worktree->id->toString(),
-            $worktree->checkout->projectId->toString(),
-            $worktree->checkout->hostId->toString(),
-            $worktree->checkout->id->toString(),
-            $worktree->rootLocator,
-            $worktree->relativePath,
-            $worktree->worktreePath,
-            hash('sha256', $worktree->worktreePath),
-            $worktree->worktreeIdentity,
-            $worktree->approvalIdentity,
-            $worktree->directoryIdentity,
-            $worktree->checkout->id->toString(),
-            $worktree->worktreeIdentity
+            $worktree->getId()->toString(),
+            $worktree->getCheckout()->getProjectId()->toString(),
+            $worktree->getCheckout()->getHostId()->toString(),
+            $worktree->getCheckout()->getId()->toString(),
+            $worktree->getRootLocator(),
+            $worktree->getRelativePath(),
+            $worktree->getWorktreePath(),
+            hash('sha256', $worktree->getWorktreePath()),
+            $worktree->getWorktreeIdentity(),
+            $worktree->getApprovalIdentity(),
+            $worktree->getDirectoryIdentity(),
+            $worktree->getCheckout()->getId()->toString(),
+            $worktree->getWorktreeIdentity()
         ]);
         if ($inserted !== 1) {
             throw new ProjectConflict('worktree_claim');
@@ -123,14 +123,14 @@ SQL, [
      */
     public function designate(Worktree $worktree): void
     {
-        $projectId = $worktree->checkout->projectId->toString();
+        $projectId = $worktree->getCheckout()->getProjectId()->toString();
         $this->connection->executeStatement(
             'UPDATE worktrees SET designated = FALSE WHERE project_id = ? AND designated',
             [$projectId]
         );
         $selected = $this->connection->executeStatement(
             'UPDATE worktrees SET designated = TRUE WHERE project_id = ? AND id = ?',
-            [$projectId, $worktree->id->toString()]
+            [$projectId, $worktree->getId()->toString()]
         );
         if ($selected !== 1) {
             throw new ProjectConflict('worktree_unavailable');
@@ -150,10 +150,16 @@ WHERE id = ? AND checkout_id = ? AND NOT EXISTS (
     SELECT 1 FROM worktrees WHERE checkout_id = ? AND id <> ? AND worktree_identity = ?
 )
 SQL, [
-                $worktree->rootLocator, $worktree->relativePath, $worktree->worktreePath,
-                hash('sha256', $worktree->worktreePath), $worktree->worktreeIdentity, $worktree->approvalIdentity,
-                $worktree->directoryIdentity, $worktree->id->toString(), $worktree->checkout->id->toString(),
-                $worktree->checkout->id->toString(), $worktree->id->toString(), $worktree->worktreeIdentity
+                $worktree->getRootLocator(), $worktree->getRelativePath(), $worktree->getWorktreePath(),
+                hash('sha256', $worktree->getWorktreePath()),
+                $worktree->getWorktreeIdentity(),
+                $worktree->getApprovalIdentity(),
+                $worktree->getDirectoryIdentity(),
+                $worktree->getId()->toString(),
+                $worktree->getCheckout()->getId()->toString(),
+                $worktree->getCheckout()->getId()->toString(),
+                $worktree->getId()->toString(),
+                $worktree->getWorktreeIdentity()
             ]);
         } catch (UniqueConstraintViolationException) {
             throw new ProjectConflict('worktree_claim');

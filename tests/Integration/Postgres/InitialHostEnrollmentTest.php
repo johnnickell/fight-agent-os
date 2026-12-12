@@ -50,7 +50,7 @@ final class InitialHostEnrollmentTest extends TestCase
         $this->clock = new AccessClock(new DateTimeImmutable('2026-11-07T12:00:00.654321Z'));
         $this->command = new EnrollInitialHost(HostId::generate(), WorkspaceId::generate(), UserId::generate());
         $this->connection->insert('workspaces', [
-            'id'                => $this->command->workspaceId->toString(),
+            'id'                => $this->command->getWorkspaceId()->toString(),
             'installation_slot' => 'initial',
             'created_at'        => $this->clock->now()->format('Y-m-d H:i:s.uP')
         ]);
@@ -75,20 +75,20 @@ final class InitialHostEnrollmentTest extends TestCase
         $handler = $this->handler(new PostgresHostEnrollmentAudit($this->connection));
         self::assertNull((new PostgresHostRepository($this->connection))->findInitial());
         $handler->handle(CommandMessage::create($this->command));
-        $competing = new EnrollInitialHost(HostId::generate(), $this->command->workspaceId, UserId::generate());
+        $competing = new EnrollInitialHost(HostId::generate(), $this->command->getWorkspaceId(), UserId::generate());
         try {
             $handler->handle(CommandMessage::create($competing));
             self::fail('Competing enrollment took the initial slot');
         } catch (InitialHostAlreadyExists) {
             $host = $this->repository->findInitial();
             self::assertNotNull($host);
-            self::assertTrue($this->command->hostId->equals($host->id));
-            self::assertTrue($this->command->workspaceId->equals($host->workspaceId));
-            self::assertEquals($this->clock->now(), $host->enrolledAt);
-            self::assertSame(1, $host->revision);
-            self::assertSame([$this->command->operatorId->toString()], $this->connection->fetchFirstColumn(
+            self::assertTrue($this->command->getHostId()->equals($host->getId()));
+            self::assertTrue($this->command->getWorkspaceId()->equals($host->getWorkspaceId()));
+            self::assertEquals($this->clock->now(), $host->getEnrolledAt());
+            self::assertSame(1, $host->getRevision());
+            self::assertSame([$this->command->getOperatorId()->toString()], $this->connection->fetchFirstColumn(
                 'SELECT actor_id FROM host_enrollment_audit WHERE host_id = ?',
-                [$host->id->toString()]
+                [$host->getId()->toString()]
             ));
         }
     }

@@ -21,12 +21,12 @@ final readonly class CheckoutContinuity
      * Holds private comparison facts, not registration IDs
      */
     public function __construct(
-        public string $commonPath,
-        public string $worktreePath,
-        public string $commonIdentity,
-        public string $worktreeIdentity,
-        public ?string $directoryIdentity = null,
-        public ?string $commonDirectoryIdentity = null
+        private string $commonPath,
+        private string $worktreePath,
+        private string $commonIdentity,
+        private string $worktreeIdentity,
+        private ?string $directoryIdentity = null,
+        private ?string $commonDirectoryIdentity = null
     ) {
         foreach ([$commonPath, $worktreePath] as $path) {
             if (!str_starts_with($path, '/') || strlen($path) > 4096 || preg_match('/[\p{C}]/u', $path) !== 0) {
@@ -38,5 +38,70 @@ final readonly class CheckoutContinuity
                 throw new ProjectInputRejected();
             }
         }
+    }
+
+    /**
+     * Returns the common path
+     */
+    public function getCommonPath(): string
+    {
+        return $this->commonPath;
+    }
+
+    /**
+     * Returns the worktree path
+     */
+    public function getWorktreePath(): string
+    {
+        return $this->worktreePath;
+    }
+
+    /**
+     * Returns the common identity
+     */
+    public function getCommonIdentity(): string
+    {
+        return $this->commonIdentity;
+    }
+
+    /**
+     * Returns the worktree identity
+     */
+    public function getWorktreeIdentity(): string
+    {
+        return $this->worktreeIdentity;
+    }
+
+    /**
+     * Returns the directory identity
+     */
+    public function getDirectoryIdentity(): ?string
+    {
+        return $this->directoryIdentity;
+    }
+
+    /**
+     * Returns the common directory identity
+     */
+    public function getCommonDirectoryIdentity(): ?string
+    {
+        return $this->commonDirectoryIdentity;
+    }
+
+    /**
+     * Returns the ordered observation facts used in v1 confirmation signatures
+     *
+     * @return array<string, ?string>
+     */
+    public function __serialize(): array
+    {
+        return [
+            'commonPath'              => $this->commonPath,
+            'worktreePath'            => $this->worktreePath,
+            'commonIdentity'          => $this->commonIdentity,
+            'worktreeIdentity'        => $this->worktreeIdentity,
+            'directoryIdentity'       => $this->directoryIdentity,
+            'commonDirectoryIdentity' => $this->commonDirectoryIdentity
+        ];
     }
 }

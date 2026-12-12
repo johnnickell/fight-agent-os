@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Adapter\Persistence\Workspace\Checkout;
 
 use App\Application\Workspace\Checkout\CheckoutLinkAudit;
-use App\Application\Workspace\Checkout\CheckoutLinkChange;
+use App\Application\Workspace\Checkout\View\CheckoutLinkChange;
 use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Worktree\Worktree;
@@ -39,8 +39,8 @@ final readonly class PostgresCheckoutLinkAudit implements CheckoutLinkAudit
                 $actorId,
                 $at,
                 'checkout_linked',
-                $worktree->checkout->commonPath,
-                $worktree->checkout->commonIdentity
+                $worktree->getCheckout()->getCommonPath(),
+                $worktree->getCheckout()->getCommonIdentity()
             );
         }
         $this->record(
@@ -48,8 +48,8 @@ final readonly class PostgresCheckoutLinkAudit implements CheckoutLinkAudit
             $actorId,
             $at,
             'worktree_linked',
-            $worktree->worktreePath,
-            $worktree->worktreeIdentity
+            $worktree->getWorktreePath(),
+            $worktree->getWorktreeIdentity()
         );
     }
 
@@ -63,8 +63,8 @@ final readonly class PostgresCheckoutLinkAudit implements CheckoutLinkAudit
             $actorId,
             $at,
             'worktree_designated',
-            $worktree->worktreePath,
-            $worktree->worktreeIdentity
+            $worktree->getWorktreePath(),
+            $worktree->getWorktreeIdentity()
         );
     }
 
@@ -78,16 +78,16 @@ final readonly class PostgresCheckoutLinkAudit implements CheckoutLinkAudit
             $actorId,
             $at,
             'checkout_relinked',
-            $worktree->checkout->commonPath,
-            $worktree->checkout->commonIdentity
+            $worktree->getCheckout()->getCommonPath(),
+            $worktree->getCheckout()->getCommonIdentity()
         );
         $this->record(
             $worktree,
             $actorId,
             $at,
             'worktree_relinked',
-            $worktree->worktreePath,
-            $worktree->worktreeIdentity
+            $worktree->getWorktreePath(),
+            $worktree->getWorktreeIdentity()
         );
     }
 
@@ -101,8 +101,8 @@ final readonly class PostgresCheckoutLinkAudit implements CheckoutLinkAudit
             $actorId,
             $at,
             'checkout_superseded',
-            $worktree->checkout->commonPath,
-            $worktree->checkout->commonIdentity
+            $worktree->getCheckout()->getCommonPath(),
+            $worktree->getCheckout()->getCommonIdentity()
         );
     }
 
@@ -140,13 +140,13 @@ SQL, [$projectId->toString()]);
         string $evidence
     ): void {
         $this->connection->insert('checkout_link_history', [
-            'worktree_id'     => $worktree->id->toString(),
+            'worktree_id'     => $worktree->getId()->toString(),
             'actor_id'        => $actorId->toString(),
             'action'          => $action,
             'locator'         => $locator,
             'evidence_digest' => $evidence,
-            'root_locator'    => $worktree->rootLocator,
-            'relative_path'   => $worktree->relativePath,
+            'root_locator'    => $worktree->getRootLocator(),
+            'relative_path'   => $worktree->getRelativePath(),
             'occurred_at'     => $at->format('Y-m-d H:i:s.uP')
         ]);
     }

@@ -34,11 +34,10 @@ use App\Adapter\Http\Responder\Api\V1\Projects\ProjectReconciliationReadsRespond
 use App\Adapter\Http\Responder\Api\V1\Projects\RegisterProjectResponder;
 use App\Adapter\Http\Responder\Api\V1\References\GenerateExceptionalReferenceResponder;
 use App\Adapter\Reference\ExceptionalReferences;
-use App\Application\Workspace\Checkout\CheckoutLinkImpact;
-use App\Application\Workspace\Checkout\CheckoutLinkPreview;
-use App\Application\Workspace\Checkout\CheckoutMatchView;
-use App\Application\Workspace\Checkout\ProjectCheckoutsView;
-use App\Application\Workspace\Checkout\ProjectWorktreeView;
+use App\Application\Workspace\Checkout\View\CheckoutLinkImpact;
+use App\Application\Workspace\Checkout\View\CheckoutLinkPreview;
+use App\Application\Workspace\Checkout\View\CheckoutMatchView;
+use App\Application\Workspace\Checkout\View\ProjectCheckoutsView;
 use App\Application\Workspace\Project\ProjectChangeAudit;
 use App\Application\Workspace\Project\QueryHandler\ListProjectHistoryHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectSourceChangeHandler;
@@ -47,6 +46,7 @@ use App\Application\Workspace\Project\View\ProjectConflicts;
 use App\Application\Workspace\Project\View\ProjectPage;
 use App\Application\Workspace\Project\View\ProjectView;
 use App\Application\Workspace\Workspace\View\WorkspaceView;
+use App\Application\Workspace\Worktree\View\ProjectWorktreeView;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
@@ -414,12 +414,12 @@ final class ProjectActionsTest extends TestCase
         $commands = $this->createMock(CommandBus::class);
         $commands->expects($confirm ? self::once() : self::never())->method('execute')->willReturnCallback(
             function (LinkCheckout $command) use ($host, $proof): void {
-                self::assertEquals($this->workspace, $command->workspaceId);
-                self::assertEquals($this->project, $command->projectId);
-                self::assertEquals($host, $command->hostId);
-                self::assertEquals($this->actor->getId(), $command->actorId);
+                self::assertEquals($this->workspace, $command->getWorkspaceId());
+                self::assertEquals($this->project, $command->getProjectId());
+                self::assertEquals($host, $command->getHostId());
+                self::assertEquals($this->actor->getId(), $command->getActorId());
                 self::assertSame(['root:fixtures', '', $proof], [
-                    $command->rootLocator, $command->relativePath, $command->confirmation
+                    $command->getRootLocator(), $command->getRelativePath(), $command->getConfirmation()
                 ]);
             }
         );
@@ -462,11 +462,11 @@ final class ProjectActionsTest extends TestCase
         $valid = $validId && $revision >= 1 && $revision <= 2147483647;
         $commands->expects($valid ? self::once() : self::never())->method('execute')->willReturnCallback(
             function (DesignateWorktree $command) use ($worktree, $revision): void {
-                self::assertEquals($this->workspace, $command->workspaceId);
-                self::assertEquals($this->project, $command->projectId);
-                self::assertEquals($this->actor->getId(), $command->actorId);
-                self::assertEquals($worktree, $command->worktreeId);
-                self::assertSame($revision, $command->expectedRevision);
+                self::assertEquals($this->workspace, $command->getWorkspaceId());
+                self::assertEquals($this->project, $command->getProjectId());
+                self::assertEquals($this->actor->getId(), $command->getActorId());
+                self::assertEquals($worktree, $command->getWorktreeId());
+                self::assertSame($revision, $command->getExpectedRevision());
             }
         );
         $action = new DesignateWorktreeAction(
@@ -527,8 +527,8 @@ final class ProjectActionsTest extends TestCase
         );
         $queries = $this->queries(function (Query $query) use ($active, $retained): ProjectCheckoutsView {
             self::assertInstanceOf(ListProjectCheckouts::class, $query);
-            self::assertEquals($this->workspace, $query->workspaceId);
-            self::assertEquals($this->project, $query->projectId);
+            self::assertEquals($this->workspace, $query->getWorkspaceId());
+            self::assertEquals($this->project, $query->getProjectId());
 
             return new ProjectCheckoutsView(2, [$active, $retained], []);
         });
@@ -539,8 +539,8 @@ final class ProjectActionsTest extends TestCase
         );
         $expectedWorktrees = [
             [
-                'checkout_id'   => $active->checkoutId->toString(),
-                'worktree_id'   => $active->worktreeId->toString(),
+                'checkout_id'   => $active->getCheckoutId()->toString(),
+                'worktree_id'   => $active->getWorktreeId()->toString(),
                 'host_id'       => $host->toString(),
                 'root_locator'  => 'root:fixtures',
                 'relative_path' => 'checkout',
@@ -551,8 +551,8 @@ final class ProjectActionsTest extends TestCase
                 'branch'        => 'develop'
             ],
             [
-                'checkout_id'   => $retained->checkoutId->toString(),
-                'worktree_id'   => $retained->worktreeId->toString(),
+                'checkout_id'   => $retained->getCheckoutId()->toString(),
+                'worktree_id'   => $retained->getWorktreeId()->toString(),
                 'host_id'       => $host->toString(),
                 'root_locator'  => 'root:fixtures',
                 'relative_path' => 'checkout',
@@ -633,10 +633,10 @@ final class ProjectActionsTest extends TestCase
                     self::assertInstanceOf(ArchiveProject::class, $command);
                 } else {
                     self::assertInstanceOf(RelinkCheckout::class, $command);
-                    self::assertEquals($host, $command->hostId);
-                    self::assertEquals($worktree, $command->worktreeId);
+                    self::assertEquals($host, $command->getHostId());
+                    self::assertEquals($worktree, $command->getWorktreeId());
                     self::assertSame(['root:fixtures', '', $proof], [
-                        $command->rootLocator, $command->relativePath, $command->confirmation
+                        $command->getRootLocator(), $command->getRelativePath(), $command->getConfirmation()
                     ]);
                 }
             });
@@ -667,9 +667,9 @@ final class ProjectActionsTest extends TestCase
         $worktree = WorktreeId::generate();
         $queries = $this->queries(function (Query $query) use ($host, $worktree): CheckoutMatchView {
             self::assertInstanceOf(ExplainCheckoutMatch::class, $query);
-            self::assertEquals($host, $query->hostId);
-            self::assertEquals($this->project, $query->projectId);
-            self::assertEquals($this->actor->getId(), $query->actorId);
+            self::assertEquals($host, $query->getHostId());
+            self::assertEquals($this->project, $query->getProjectId());
+            self::assertEquals($this->actor->getId(), $query->getActorId());
             self::assertContains($worktree->toString(), $query->toArray());
 
             return new CheckoutMatchView('refused', 'ambiguous_source', 'select_source', 2);
