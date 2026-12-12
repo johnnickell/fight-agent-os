@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import shlex
 import stat
 import sys
@@ -17,10 +18,26 @@ from uuid import UUID
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Fingerprints of the full imported presets linked in the setup guide.
+# CLI name: (Herdr name, fingerprint for the two existing upstream imports).
+# All other presets are built from the matching Fight theme's colors.
 PALETTES = {
+    "catppuccin": ("catppuccin", None),
+    "catppuccin-latte": ("catppuccin-latte", None),
+    "tokyo-night": ("tokyo-night", None),
+    "tokyo-night-day": ("tokyo-night-day", None),
+    "dracula": ("dracula", None),
+    "nord": ("nord", None),
     "gruvbox-dark": ("gruvbox", "9a18077b49f0c0cbb3570c04f47a7c310dc2012e105d2982bcfc1ecacb0e95d2"),
     "gruvbox-light": ("gruvbox-light", "3b8afdc9a3efe871cd3b64a7002d99c2a3ad0b1642d50e4c7c19367be2a680c9"),
+    "one-dark": ("one-dark", None),
+    "one-light": ("one-light", None),
+    "solarized": ("solarized", None),
+    "solarized-light": ("solarized-light", None),
+    "kanagawa": ("kanagawa", None),
+    "kanagawa-lotus": ("kanagawa-lotus", None),
+    "rose-pine": ("rose-pine", None),
+    "rose-pine-dawn": ("rose-pine-dawn", None),
+    "vesper": ("vesper", None),
 }
 
 
@@ -173,8 +190,10 @@ def local_settings(palette, tomlkit):
         old = settings.get("theme", "")
         if not isinstance(old, str) or old == "system" or "/" in old:
             raise SetupError("Pi: first select one fixed theme in user settings (not System or Automatic)")
-        if not all(read_file(copy) == source.read_bytes() for copy, source in zip(theme_copies, theme_sources)):
-            raise SetupError(f"Pi: copy both Fight theme files from {ROOT / 'themes'} to {agent / 'themes'}")
+        source = ROOT / "themes" / f"fight-{palette}.json"
+        copy = agent / "themes" / source.name
+        if read_file(copy) != source.read_bytes():
+            raise SetupError(f"Pi: copy the matching Fight theme from {source} to {copy}")
         name = f"fight-{palette}"
         if old == name:
             return before
@@ -212,6 +231,25 @@ def components(color):
             (color.red, color.green, color.blue, color.alpha))] if color is not None else None
 
 
+def fight_preset(palette):
+    vars = json.loads((ROOT / "themes" / f"fight-{palette}.json").read_bytes())["vars"]
+    # The theme supplies one contrast-checked set of accents. Reuse them in both ANSI intensities.
+    ansi = ("base", "red", "green", "yellow", "blue", "purple", "aqua", "text",
+            "dim", "red", "green", "yellow", "blue", "purple", "aqua", "text")
+    roles = {f"Ansi {index} Color": role for index, role in enumerate(ansi)}
+    roles.update({"Background Color": "base", "Foreground Color": "text", "Bold Color": "text",
+                  "Cursor Color": "text", "Cursor Text Color": "base", "Cursor Guide Color": "panel",
+                  "Selection Color": "selection", "Selected Text Color": "text", "Link Color": "blue",
+                  "Badge Color": "accent"})
+    return {key: ["sRGB", *(round(value / 255, 6) for value in bytes.fromhex(vars[role][1:])), 1.0]
+            for key, role in roles.items()}
+
+
+def preset_plist(colors):
+    keys = ("Color Space", "Red Component", "Green Component", "Blue Component", "Alpha Component")
+    return plistlib.dumps({name: dict(zip(keys, color)) for name, color in colors.items()})
+
+
 def describe(before, after, observed):
     if observed == after:
         return "verified (already selected)" if before == after else "verified (updated)"
@@ -235,11 +273,17 @@ async def apply(connection, iterm2, palette, guid, files, results):
     prefs = iterm2.preferences
     if await prefs.async_get_preference(connection, prefs.PreferenceKey.LOAD_PREFS_FROM_CUSTOM_FOLDER):
         raise SetupError("iTerm2: profiles loaded from a custom preferences folder are not supported")
-    if palette not in await iterm2.ColorPreset.async_get_list(connection):
+    matches = (await iterm2.ColorPreset.async_get_list(connection)).count(palette)
+    if not matches:
         raise SetupError(f"iTerm2: import the matching {palette}.itermcolors preset first")
+    if matches != 1:
+        raise SetupError(f"iTerm2: more than one preset is named {palette}; keep only the matching import")
     preset = await iterm2.ColorPreset.async_get(connection, palette)
     colors = {color.key: components(color) for color in preset.values} if preset else {}
-    if hashlib.sha256(json.dumps(colors, sort_keys=True).encode()).hexdigest() != PALETTES[palette][1]:
+    fingerprint = PALETTES[palette][1]
+    expected = (hashlib.sha256(json.dumps(colors, sort_keys=True).encode()).hexdigest() == fingerprint
+                if fingerprint else colors == fight_preset(palette))
+    if not preset or len(colors) != len(preset.values) or not expected:
         raise SetupError(f"iTerm2: imported {palette} does not match the full preset in the setup guide")
 
     def saved_colors(snapshot):
@@ -277,7 +321,15 @@ async def apply(connection, iterm2, palette, guid, files, results):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("palette", choices=PALETTES)
-    palette = parser.parse_args().palette
+    parser.add_argument("--print-iterm-preset", action="store_true",
+                        help="output the matching Fight .itermcolors file without changing settings")
+    args = parser.parse_args()
+    palette = args.palette
+    if args.print_iterm_preset:
+        if PALETTES[palette][1]:
+            parser.error(f"import the upstream {palette}.itermcolors linked in the setup guide")
+        sys.stdout.buffer.write(preset_plist(fight_preset(palette)))
+        return 0
     results = dict.fromkeys(("iTerm2", "Herdr", "agnoster", "Pi"), "not attempted")
     try:
         if sys.platform != "darwin":

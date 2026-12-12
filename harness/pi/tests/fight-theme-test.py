@@ -7,9 +7,11 @@ import io
 import json
 import os
 from pathlib import Path
+import plistlib
 import runpy
 import shutil
 import subprocess
+import sys
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -132,6 +134,55 @@ class FightThemeTest(unittest.TestCase):
         self.assertEqual(dark_state, self.settings())
         self.assertEqual(3, self.profile.writes)
         self.assertTrue(all(path.is_symlink() for path in (self.herdr, self.agnoster, self.pi)))
+
+    def test_generated_presets_select_all_fifteen_palettes_and_load_the_matching_hook(self):
+        names = ("catppuccin", "catppuccin-latte", "tokyo-night", "tokyo-night-day", "dracula", "nord",
+                 "one-dark", "one-light", "solarized", "solarized-light", "kanagawa", "kanagawa-lotus",
+                 "rose-pine", "rose-pine-dawn", "vesper")
+        self.assertEqual(set(names) | {"gruvbox-dark", "gruvbox-light"}, set(COMMAND["PALETTES"]))
+        fingerprints = set()
+        for palette in names:
+            with self.subTest(palette=palette), patch.dict(COMMAND["PALETTES"], {palette: (palette, None)}):
+                preset = subprocess.run([sys.executable, str(ROOT / "bin/fight-theme"), "--print-iterm-preset", palette],
+                                        check=True, capture_output=True, timeout=10)
+                raw = plistlib.loads(preset.stdout)
+                self.assertEqual(26, len(raw))
+                colors = [iterm2.ColorPreset.Color(*(raw[key][f"{component} Component"] * 255
+                                                    for component in ("Red", "Green", "Blue", "Alpha")),
+                                                   iterm2.ColorSpace(raw[key]["Color Space"]), key) for key in raw]
+                self.presets[palette] = SimpleNamespace(values=colors)
+                status, output = self.command(palette)
+                self.assertEqual(0, status, output)
+                self.assertIn(f'name = "{palette}" # keep'.encode(), self.herdr.read_bytes())
+                self.assertEqual(f"{palette}\n", self.agnoster.read_text())
+                self.assertEqual(f"fight-{palette}", json.loads(self.pi.read_bytes())["theme"])
+                prompt = 'print -r -- "$AGNOSTER_DIR_BG/$AGNOSTER_DIR_FG"'
+                loaded = self.zsh(prompt)
+                direct = self.zsh(f"source '{ROOT / 'agnoster' / f'fight-{palette}.zsh'}'; {prompt}")
+                self.assertEqual(0, loaded.returncode, loaded.stderr)
+                self.assertRegex(loaded.stdout, r"^#[0-9a-f]{6}/#[0-9a-f]{6}\n$")
+                self.assertEqual(direct.stdout, loaded.stdout)
+                self.assertEqual({color.key: color for color in colors}, self.profile.colors)
+                fingerprints.add(preset.stdout)
+        self.assertEqual(15, self.profile.writes)
+        self.assertEqual(15, len(fingerprints))
+
+    def test_new_palette_refuses_missing_mismatched_or_ambiguous_presets_without_writes(self):
+        palette = "tokyo-night-day"
+        initial = self.settings()
+        # Import a different palette under the right name; a name match alone must not pass.
+        self.presets[palette] = self.presets["tokyo-night"]
+        cases = (([], "import the matching"), ([palette], "does not match the full preset"),
+                 ([palette, palette], "more than one preset"))
+        for names, message in cases:
+            with (self.subTest(names=names), patch.dict(COMMAND["PALETTES"], {palette: (palette, None)}),
+                  patch.object(iterm2.ColorPreset, "async_get_list", return_value=names)):
+                status, output = self.command(palette)
+                self.assertEqual(1, status, output)
+                self.assertIn(message, output)
+                self.assertEqual(initial, self.settings())
+                self.assertEqual({}, self.profile.colors)
+                self.assertEqual(0, self.profile.writes)
 
     def test_agnoster_cannot_overwrite_either_pi_theme_on_switch_or_repeat(self):
         themes = tuple(sorted((self.pi.parent / "themes").glob("*.json")))
@@ -363,7 +414,7 @@ class FightThemeTest(unittest.TestCase):
         initial = self.settings()
         status, output = self.command("gruvbox-light")
         self.assertEqual(1, status, output)
-        self.assertIn("Pi: copy both Fight theme files", output)
+        self.assertIn("Pi: copy the matching Fight theme", output)
         self.assertEqual(initial, self.settings())
         self.assertEqual(0, self.profile.writes)
 

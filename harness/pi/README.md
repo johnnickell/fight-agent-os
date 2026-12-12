@@ -93,10 +93,14 @@ Missing mappings/stack/custody stay unavailable, never silently fall back to mai
 conversation context. `/fight-workspace [open|close]` provides manual open/recovery and companion-only close.
 See [workspace ownership, controls and recovery](WORKSPACE.md).
 
-### Set matching Gruvbox defaults on macOS
+<a id="set-matching-gruvbox-defaults-on-macos"></a>
 
-`fight-theme gruvbox-dark` and `fight-theme gruvbox-light` set saved defaults for Herdr, iTerm2,
-Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either command:
+### Set matching theme defaults on macOS
+
+`fight-theme <palette>` sets saved defaults for Herdr, iTerm2, Oh My Zsh's agnoster prompt, and Pi.
+Use any of the 17 names in the [palette table](#match-herdrs-built-in-colors). The command name is
+Herdr's name except for Gruvbox Dark: use `fight-theme gruvbox-dark` for Herdr's `gruvbox`.
+Set up all four before running the command:
 
 1. Install Python 3.11 or newer, and make a private environment for the command:
 
@@ -123,8 +127,9 @@ Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either comma
    source '/absolute/checkout/harness/pi/agnoster/fight-theme.zsh' # fight-theme
    ```
 
-3. Copy both Gruvbox theme files from the same checkout to your Pi agent directory. The command
-   checks the copies against the checkout; installing the Fight package alone is not enough.
+3. Copy the Pi theme files you plan to use from the same checkout to your Pi agent directory.
+   The command checks the selected copy against the checkout; installing the Fight package alone
+   is not enough.
    If you use `PI_CODING_AGENT_DIR`, export the same absolute directory for Pi and `fight-theme`
    before copying. Use `export PI_CODING_AGENT_DIR="$HOME/path/to/agent"`, not a literal `~` or a
    relative path. Unset or empty uses `$HOME/.pi/agent`. If you normally launch Pi with `--agent-dir`,
@@ -132,20 +137,36 @@ Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either comma
 
    ```sh
    mkdir -p "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes"
-   cp '/absolute/checkout/harness/pi/themes/fight-gruvbox-dark.json' \
-     '/absolute/checkout/harness/pi/themes/fight-gruvbox-light.json' \
+   cp '/absolute/checkout/harness/pi/themes'/fight-*.json \
      "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes/"
    ```
 
-   If Pi already loads these two themes via the Fight package, [exclude those package copies](https://pi.dev/docs/latest/packages#select-package-resources)
+   If Pi already loads the themes you copy via the Fight package, [exclude those package copies](https://pi.dev/docs/latest/packages#select-package-resources)
    to avoid duplicate names. In Herdr, select a fixed theme with no custom color overrides. If Pi already
    has an explicit System or Automatic setting, choose a fixed user theme first. The command does not
    turn automatic modes off.
-4. In iTerm2, enable its Python API and grant the script permission if requested. Import the upstream
-   [gruvbox-dark.itermcolors][iterm-gruvbox-dark] and [gruvbox-light.itermcolors][iterm-gruvbox-light]
-   files using **Settings → Profiles → Colors → Color Presets → Import**. Keep the filenames as
-   shown; Fight checks every imported color against these files. Choose a regular local profile as
-   the default yourself. For that profile, turn off **Use separate colors for light and dark mode**.
+4. In iTerm2, enable its Python API and grant the script permission if requested. Use
+   **Settings → Profiles → Colors → Color Presets → Import** for each palette you plan to use:
+
+   - For Gruvbox, use the unchanged upstream [gruvbox-dark.itermcolors][iterm-gruvbox-dark] and
+     [gruvbox-light.itermcolors][iterm-gruvbox-light] files.
+   - For the other 15, make the `.itermcolors` file from the same Fight checkout. For example,
+     run this in a directory where you want to save the file:
+
+     ```sh
+     palette=tokyo-night-day
+     python3 '/absolute/checkout/harness/pi/bin/fight-theme' --print-iterm-preset "$palette" > "$palette.itermcolors"
+     ```
+
+     This only prints a preset. It does not connect to iTerm2 or change settings. The presets use
+     the colors from [Fight's existing Pi themes](themes/), adapted from [Herdr's palette][herdr-palette-inventory]
+     ([Apache 2.0][herdr-palette-license]). No third-party iTerm2 presets are bundled.
+
+   Keep the exact filename `<palette>.itermcolors`, using the same name as the command. If you
+   already imported a different preset with that name, remove or rename it before importing the
+   matching file. Fight refuses missing presets and checks every imported color instead of
+   substituting a similarly named preset. Choose a regular local profile as the default yourself.
+   For that profile, turn off **Use separate colors for light and dark mode**.
    Use **Other Actions → Save Profile as JSON** to find the profile's `Guid`. Export it in the shell
    that will run the command:
 
@@ -175,7 +196,7 @@ refused. Changing the variable after startup does not move agnoster's selection 
 with the new setup to use a different file. Herdr still uses the environment it inherits, not the
 hook's startup value.
 
-Run either command, then start new sessions normally. No existing sessions are restarted. Open
+Run `fight-theme <palette>` (for example, `fight-theme tokyo-night-day`), then start new sessions normally. No existing sessions are restarted. Open
 iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
 defaults is written. Each settings path, including a symlink, must point to its own intended file.
 The command checks all three local settings paths for overlap with the standard zsh startup and logout
@@ -183,12 +204,12 @@ files in `$HOME`, `ZDOTDIR`, and `/etc`, including `.zshenv`. It also protects t
 `$HOME/.local/bin/fight-theme` launcher, the Fight hook, palette files, and the checkout's command
 script. It does not run startup files or follow additional files they source. The command also
 refuses to replace an existing agnoster selection unless it contains
-exactly `gruvbox-dark` or `gruvbox-light` followed by a newline. For first use, leave the selection
+exactly one supported command palette name followed by a newline. For first use, leave the selection
 file absent; if the path points to a different file, fix the link instead of editing that file.
 Herdr and Pi settings are checked as TOML and JSON, not by whether they belong to the app.
 If a write or readback fails, inspect the per-target report, correct the problem, and rerun the same
 command. Changes already made are not rolled back.
-To go back to a non-Gruvbox look, restore the Herdr, iTerm2 and Pi settings manually, and remove the
+To stop using Fight defaults, restore the Herdr, iTerm2 and Pi settings manually, and remove the
 zsh hook line.
 
 [iterm-gruvbox-dark]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-dark.itermcolors
@@ -224,6 +245,7 @@ palettes and palettes added in later Herdr versions are not covered.
 | Vesper (`vesper`) | `fight-vesper` | [`fight-vesper.zsh`](agnoster/fight-vesper.zsh) |
 
 [herdr-palette-inventory]: https://github.com/ogulcancelik/herdr/blob/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01/src/config/theme.rs#L4-L23
+[herdr-palette-license]: https://github.com/ogulcancelik/herdr/blob/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01/LICENSE
 
 **Pi.** Start a new Pi session with `pi --use-theme` followed by the theme name from the table.
 For example, for Tokyo Night Day:
