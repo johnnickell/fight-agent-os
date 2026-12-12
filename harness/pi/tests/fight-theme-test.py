@@ -210,13 +210,74 @@ class FightThemeTest(unittest.TestCase):
                 with patch.dict("os.environ", passed, clear=True):
                     status, output = self.command("gruvbox-light")
                 self.assertEqual(1, status, output)
-                self.assertIn("not a Fight selection file", output)
-                self.assertIn(str(target.resolve()), output)
+                self.assertIn(f"overlaps required file {target}", output)
                 self.assertEqual(before, self.settings())
                 self.assertEqual(0, self.profile.writes)
                 fresh = self.wrapper_env()
                 self.assertEqual(passed["FIGHT_THEME_AGNOSTER_HOOK"], fresh["FIGHT_THEME_AGNOSTER_HOOK"])
                 self.assertEqual(str(startup), fresh["ZDOTDIR"])
+
+    def test_herdr_cannot_overwrite_zshenv(self):
+        home = self.zshrc.parent
+        startup = home / "startup"
+        startup.mkdir()
+        dark = self.command("gruvbox-dark")
+        self.assertEqual(0, dark[0], dark[1])
+        self.zshrc.rename(startup / ".zshrc")
+        alias = home / "override.toml"
+        self.env["HERDR_CONFIG_PATH"] = str(alias)
+        for directory in (home, startup):
+            with self.subTest(directory=directory):
+                if directory == home:
+                    del self.env["ZDOTDIR"]
+                else:
+                    self.env["ZDOTDIR"] = str(startup)
+                zshenv = directory / ".zshenv"
+                zshenv.write_text(f'ZDOTDIR="{startup}"\n')
+                alias.symlink_to(zshenv)
+                paths = (zshenv, startup / ".zshrc", self.herdr, self.agnoster, self.pi)
+                before = tuple(path.read_bytes() for path in paths)
+                writes = self.profile.writes
+                try:
+                    with patch.dict("os.environ", self.wrapper_env(), clear=True):
+                        status, output = self.command("gruvbox-light")
+                    self.assertEqual(1, status, output)
+                    self.assertIn(f"Herdr: settings file {alias} overlaps required file {zshenv}", output)
+                    self.assertTrue(all(f"{name}: not attempted" in output
+                                        for name in ("iTerm2", "Herdr", "agnoster", "Pi")))
+                    self.assertEqual(before, tuple(path.read_bytes() for path in paths))
+                    self.assertEqual(writes, self.profile.writes)
+                    fresh = self.zsh('printf "%s/%s\\n" "$AGNOSTER_DIR_BG" "$AGNOSTER_DIR_FG"')
+                    self.assertEqual(0, fresh.returncode)
+                    self.assertEqual("", fresh.stderr)
+                    self.assertEqual("#83a598/#282828\n", fresh.stdout)
+                finally:
+                    alias.unlink()
+                    zshenv.unlink()
+
+    def test_pi_cannot_overwrite_a_startup_file_that_parses_as_json(self):
+        zlogout = self.zshrc.with_name(".zlogout")
+        zlogout.write_bytes(self.pi.read_bytes())
+        self.pi.unlink()
+        self.pi.symlink_to(zlogout)
+        before = self.settings()
+        status, output = self.command("gruvbox-light")
+        self.assertEqual(1, status, output)
+        self.assertIn(f"Pi: settings file {self.pi} overlaps required file {zlogout}", output)
+        self.assertEqual(before, self.settings())
+        self.assertEqual(0, self.profile.writes)
+
+    def test_agnoster_cannot_create_a_startup_file_through_a_dangling_link(self):
+        zprofile = self.zshrc.with_name(".zprofile")
+        self.agnoster.symlink_to(zprofile)
+        before = self.settings()
+        status, output = self.command("gruvbox-light")
+        self.assertEqual(1, status, output)
+        self.assertIn(f"agnoster: settings file {self.agnoster} overlaps required file {zprofile}", output)
+        self.assertEqual(before, self.settings())
+        self.assertTrue(self.agnoster.is_symlink())
+        self.assertFalse(zprofile.exists())
+        self.assertEqual(0, self.profile.writes)
 
     def test_agnoster_refuses_unrecognized_selection_bytes(self):
         for contents in (b"", b"gruvbox-dark", b"gruvbox-dark\nunrelated\n", b"\xff\n"):

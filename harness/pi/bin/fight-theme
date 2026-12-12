@@ -187,7 +187,13 @@ def local_settings(palette, tomlkit):
         agnoster_change,
         FileChange.prepare("Pi", agent / "settings.json", pi_theme),
     ]
-    inputs = [zshrc, hook, Path(__file__), *agnoster_palettes, *theme_sources, *theme_copies]
+    # A home .zshenv can set ZDOTDIR before zsh reads the remaining files.
+    startup_names = ("zshenv", "zprofile", "zshrc", "zlogin", "zlogout")
+    startup_inputs = [directory / f".{name}" for directory in (home, startup) for name in startup_names]
+    startup_inputs.extend(Path("/etc") / name for name in startup_names)
+    startup_inputs.append(home / ".local/bin/fight-theme")
+    inputs = [hook, Path(__file__), *agnoster_palettes, *theme_sources, *theme_copies]
+    inputs.extend(path for path in startup_inputs if path.resolve().parent.is_dir())
     destinations = {destination_key(path): f"required file {path}" for path in inputs}
     for change in files:
         key = destination_key(change.path)

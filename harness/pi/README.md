@@ -178,8 +178,11 @@ hook's startup value.
 Run either command, then start new sessions normally. No existing sessions are restarted. Open
 iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
 defaults is written. Each settings path, including a symlink, must point to its own intended file.
-The command checks for overlap with `.zshrc`, the Fight hook, palette files, and the checkout's
-command script. It also refuses to replace an existing agnoster selection unless it contains
+The command checks all three local settings paths for overlap with the standard zsh startup and logout
+files in `$HOME`, `ZDOTDIR`, and `/etc`, including `.zshenv`. It also protects the documented
+`$HOME/.local/bin/fight-theme` launcher, the Fight hook, palette files, and the checkout's command
+script. It does not run startup files or follow additional files they source. The command also
+refuses to replace an existing agnoster selection unless it contains
 exactly `gruvbox-dark` or `gruvbox-light` followed by a newline. For first use, leave the selection
 file absent; if the path points to a different file, fix the link instead of editing that file.
 Herdr and Pi settings are checked as TOML and JSON, not by whether they belong to the app.
