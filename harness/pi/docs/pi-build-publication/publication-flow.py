@@ -3,11 +3,8 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "8d1fbfe887dc109ec406046e2cadaa8ac823110d"
-
 with Diagram(
-    "Pi Build publication and recovery | existing implementation\n"
-    f"Source: {REVISION}\n"
+    "Pi Build publication and recovery | TASK-00719\n"
     "Dotted arrows: ordered runtime calls and evidence flow | Traces: README.md",
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="TB",
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "16", "pad": "0.3", "ranksep": "0.8", "dpi": "120"},
@@ -17,10 +14,10 @@ with Diagram(
 ):
     with Cluster("Fight provider | coordinating Pi session"):
         land = Node("stages.mjs\nFirst Land preflight and settlement\nSave verified publication in the outcome", nodeid="land")
-        resume = Node("repair-owner.mjs\nTASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
+        resume = Node("workflow-extension.ts + repair-owner.mjs\nSame-session request or TASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
         admission = Node("stages.mjs + repair-owner.mjs\nRevision preflight and child admission\nRecheck prepared start, branch, PR and head", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
-        check = Node("publication.mjs\nVerify publication\nRetired at settlement: match origin-tracking ref\nLegacy: prove direct closeout and Board placement", nodeid="check")
+        check = Node("publication.mjs\nVerify publication\nRetired at settlement: match origin-tracking ref\nLegacy: prove ancestry and final closeout changes", nodeid="check")
         report = Node("Report verified publication only\nNo checkout selection or stage", nodeid="report")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
 
@@ -31,7 +28,7 @@ with Diagram(
     land >> Edge(label="1: check intended base and PR,\nthen observe settled head") >> check
     resume >> Edge(label="2: check recorded or\nlegacy publication") >> check
     resume >> Edge(label="Original path and registration absent;\nmatched receipt, local commit and live PR") >> report
-    resume >> Edge(label="3: eligible retained checkout only") >> admission
+    resume >> Edge(label="3: operator requests revision\nin the owning terminal; checkout is clean") >> admission
     admission >> Edge(label="4: recheck PR binding") >> check
     admission >> Edge(label="Prepared ledger conflict") >> hold
     check >> Edge(label="Read Git evidence") >> git
