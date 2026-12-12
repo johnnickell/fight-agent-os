@@ -89,8 +89,8 @@ def unique_object(pairs):
 def local_settings(palette, tomlkit):
     home = Path.home()
     xdg = os.environ.get("XDG_CONFIG_HOME")
-    config = Path(xdg or home / ".config")
-    if not config.is_absolute():
+    herdr_config = Path(xdg or home / ".config")
+    if not herdr_config.is_absolute():
         raise SetupError("XDG_CONFIG_HOME must be an absolute directory")
     herdr_override = os.environ.get("HERDR_CONFIG_PATH")
     if herdr_override is not None:
@@ -101,7 +101,7 @@ def local_settings(palette, tomlkit):
         # Unlike agnoster, Herdr resolves an empty XDG directory relative to where it starts.
         if xdg == "":
             raise SetupError("Herdr: XDG_CONFIG_HOME is empty; unset XDG_CONFIG_HOME or set an absolute HERDR_CONFIG_PATH")
-        herdr = config / "herdr/config.toml"
+        herdr = herdr_config / "herdr/config.toml"
     agent = Path(os.environ.get("PI_CODING_AGENT_DIR") or home / ".pi/agent")
     if not agent.is_absolute():
         raise SetupError("Pi: PI_CODING_AGENT_DIR must be an absolute directory; use $HOME instead of a literal ~")
@@ -125,6 +125,10 @@ def local_settings(palette, tomlkit):
     if os.environ.get("FIGHT_THEME_AGNOSTER_HOOK") != str(hook.resolve()):
         raise SetupError("agnoster: open a new interactive zsh with Oh My Zsh agnoster and the Fight hook active, "
                          "then run fight-theme there")
+    agnoster = Path(os.environ.get("FIGHT_THEME_AGNOSTER_SELECTION", ""))
+    if not agnoster.is_absolute():
+        raise SetupError("agnoster: XDG_CONFIG_HOME must be an absolute directory or unset when the hook loads; "
+                         "correct the startup setup and open a new interactive zsh")
 
     def herdr_theme(before):
         try:
@@ -164,7 +168,7 @@ def local_settings(palette, tomlkit):
 
     files = [
         FileChange.prepare("Herdr", herdr, herdr_theme),
-        FileChange.prepare("agnoster", config / "fight-theme/agnoster", lambda _: f"{palette}\n".encode()),
+        FileChange.prepare("agnoster", agnoster, lambda _: f"{palette}\n".encode()),
         FileChange.prepare("Pi", agent / "settings.json", pi_theme),
     ]
     if len({change.path for change in files} | {zshrc.resolve(), hook.resolve()}) != 5:

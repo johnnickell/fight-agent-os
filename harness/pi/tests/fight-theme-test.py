@@ -69,10 +69,7 @@ class FightThemeTest(unittest.TestCase):
                         PATH=f"{bin_dir}:/usr/bin:/bin", TERM="xterm-256color",
                         HERDR_CONFIG_PATH=str(self.herdr), PI_CODING_AGENT_DIR=str(agent),
                         FIGHT_THEME_ITERM_PROFILE_GUID=self.profile.guid)
-        shell = self.zsh("fight-theme FIGHT_THEME_AGNOSTER_HOOK")
-        self.assertEqual(0, shell.returncode, shell.stdout + shell.stderr)
-        self.enterContext(patch.dict("os.environ", {**self.env, "FIGHT_THEME_AGNOSTER_HOOK": shell.stdout.strip()},
-                                     clear=True))
+        self.enterContext(patch.dict("os.environ", self.wrapper_env(), clear=True))
         self.present = True
         self.presets = {}
         fingerprints = {}
@@ -134,6 +131,51 @@ class FightThemeTest(unittest.TestCase):
         return subprocess.run(["/bin/zsh", "-ic", command], cwd=self.zshrc.parent,
                               env={**self.env, **env}, capture_output=True, text=True, timeout=10)
 
+    def wrapper_env(self, command="fight-theme", **env):
+        shell = self.zsh(command, **env)
+        self.assertEqual(0, shell.returncode, shell.stdout + shell.stderr)
+        return dict(line.split("=", 1) for line in shell.stdout.splitlines())
+
+    def test_agnoster_uses_the_path_loaded_by_zsh_not_herdr_process_xdg(self):
+        home = self.zshrc.parent
+        startup = self.zshrc.read_text()
+        locations = (home / ".config", home / "cfg", home / "later")
+        herdr = [root / "herdr/config.toml" for root in locations]
+        agnoster = [root / "fight-theme/agnoster" for root in locations]
+        paths = (*herdr, *agnoster, self.herdr, self.pi)
+        colors = 'printf "%s/%s\\n" "$AGNOSTER_DIR_BG" "$AGNOSTER_DIR_FG"'
+        for label, assignment, invoke, herdr_index in (
+            ("relative", "XDG_CONFIG_HOME=cfg", "fight-theme", None),
+            ("absolute", 'XDG_CONFIG_HOME="$HOME/cfg"', "fight-theme", 0),
+            ("changed after startup", 'XDG_CONFIG_HOME="$HOME/cfg"',
+             'export XDG_CONFIG_HOME="$HOME/later"; fight-theme', 2),
+        ):
+            with self.subTest(label=label):
+                for path in (*herdr, *agnoster):
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text('[theme]\nname = "nord"\n' if path in herdr else "gruvbox-dark\n")
+                self.zshrc.write_text(f"unset XDG_CONFIG_HOME HERDR_CONFIG_PATH\n{assignment}\n{startup}")
+                before = tuple(path.read_bytes() for path in paths)
+                writes = self.profile.writes
+                passed = self.wrapper_env(invoke)
+                self.assertEqual(str(home / "later") if herdr_index == 2 else None, passed.get("XDG_CONFIG_HOME"))
+                with patch.dict("os.environ", passed, clear=True):
+                    status, output = self.command("gruvbox-light")
+                if herdr_index is None:
+                    self.assertEqual(1, status, output)
+                    self.assertIn("agnoster: XDG_CONFIG_HOME must be an absolute directory", output)
+                    self.assertEqual(before, tuple(path.read_bytes() for path in paths))
+                    self.assertEqual(writes, self.profile.writes)
+                else:
+                    self.assertEqual(0, status, output)
+                    self.assertEqual([b'[theme]\nname = "gruvbox-light"\n' if i == herdr_index else before[i]
+                                      for i in range(3)], [path.read_bytes() for path in herdr])
+                    self.assertEqual(["gruvbox-dark\n", "gruvbox-light\n", "gruvbox-dark\n"],
+                                     [path.read_text() for path in agnoster])
+                    shell = self.zsh(colors)
+                    self.assertEqual(0, shell.returncode, shell.stderr)
+                    self.assertEqual("#076678/#fbf1c7\n", shell.stdout)
+
     def test_pi_package_declaration_does_not_replace_copied_themes(self):
         shutil.rmtree(self.pi.parent / "themes")
         self.pi.write_text(json.dumps({"theme": "dark", "packages": [str(ROOT)]}))
@@ -169,7 +211,7 @@ class FightThemeTest(unittest.TestCase):
         self.assertIn("XDG_CONFIG_HOME must be an absolute directory", output)
         self.assertEqual(initial, self.settings())
         self.assertEqual(0, self.profile.writes)
-        with patch.dict("os.environ", XDG_CONFIG_HOME=""):
+        with patch.dict("os.environ", self.wrapper_env(XDG_CONFIG_HOME=""), clear=True):
             status, output = self.command("gruvbox-light")
         self.assertEqual(0, status, output)
         self.assertIn(b'name = "gruvbox-light"', self.herdr.read_bytes())
@@ -291,10 +333,10 @@ class FightThemeTest(unittest.TestCase):
             config.write_bytes(self.herdr.read_bytes())
             agnoster = root / "fight-theme/agnoster"
             agnoster.parent.mkdir(exist_ok=True)
-            with self.subTest(root=root), patch.dict("os.environ"):
-                del os.environ["HERDR_CONFIG_PATH"]
-                if root == home_cfg:
-                    del os.environ["XDG_CONFIG_HOME"]
+            if root == home_cfg:
+                self.zshrc.write_text("unset XDG_CONFIG_HOME\n" + self.zshrc.read_text())
+            passed = self.wrapper_env("unset HERDR_CONFIG_PATH; fight-theme")
+            with self.subTest(root=root), patch.dict("os.environ", passed, clear=True):
                 status, output = self.command("gruvbox-light")
                 self.assertEqual(0, status, output)
                 self.assertIn(b'name = "gruvbox-light"', config.read_bytes())

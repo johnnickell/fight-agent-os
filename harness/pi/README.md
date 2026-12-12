@@ -161,17 +161,19 @@ If you set `HERDR_CONFIG_PATH`, export the same absolute file path for `fight-th
 The command refuses empty or relative overrides: an empty override does not use the default, and a
 relative path depends on where Herdr starts. Without an override, leave `XDG_CONFIG_HOME` unset for
 `$HOME/.config/herdr/config.toml`, or export an absolute directory for `$XDG_CONFIG_HOME/herdr/config.toml`.
-The command refuses a relative `XDG_CONFIG_HOME` even with an absolute Herdr override because agnoster
-also uses that directory. With an exported empty `XDG_CONFIG_HOME` and no override, Herdr can read
+The command refuses a relative exported `XDG_CONFIG_HOME` even with an absolute Herdr override.
+With an exported empty `XDG_CONFIG_HOME` and no override, Herdr can read
 `herdr/config.toml` from the launch directory. Unset `XDG_CONFIG_HOME` or use an absolute `HERDR_CONFIG_PATH`
 before running `fight-theme`.
 A trusted project's `theme` setting or Pi's `--use-theme` flag overrides the saved user default.
 For zsh, start with `ZDOTDIR` unset for `$HOME/.zshrc`, or set it to an absolute startup directory
 before `.zshrc` loads (for example, in `.zshenv`). Empty and relative `ZDOTDIR` values are refused.
-The hook reads the selected palette from
-`${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`, so use the same config directory when
-running the command and starting zsh. For agnoster, an unset or empty `XDG_CONFIG_HOME` uses
-`$HOME/.config`; an empty value still requires the absolute Herdr override described above.
+For both tools, leave `XDG_CONFIG_HOME` unset or export an absolute directory before the agnoster
+hook loads. The hook reads and remembers `${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`.
+`fight-theme` updates that file even if zsh did not export the variable. A relative startup value is
+refused. Changing the variable after startup does not move agnoster's selection file; start a new zsh
+with the new setup to use a different file. Herdr still uses the environment it inherits, not the
+hook's startup value.
 
 Run either command, then start new sessions normally. No existing sessions are restarted. Open
 iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
