@@ -243,6 +243,27 @@ const unadmittedPublication = row => row.executionSettled === true && row.admitt
 const matchesDispatch = (dispatch, outcome) => dispatch?.executionSettled === false && dispatch.attempt === outcome.attempt &&
   Object.keys(dispatch).every(key => key === 'executionSettled' || isDeepStrictEqual(dispatch[key], outcome[key]));
 
+const matchesReplacementDispatch = (dispatch, outcome, reopening) => matchesDispatch(dispatch, outcome) &&
+  ['workflow', 'context', 'route', 'parent', 'task', 'attempt', 'role', 'checkout', 'base', 'branch', 'head',
+    'provider', 'model', 'thinking', 'requestDigest'].every(key => typeof dispatch[key] === 'string' && dispatch[key].length > 0) &&
+  dispatch.route === 'upstream-sdk-stage' && /^[0-9a-f]{40}$/.test(dispatch.head) && /^[0-9a-f]{64}$/.test(dispatch.requestDigest) &&
+  typeof dispatch.repair === 'boolean' && Number.isSafeInteger(dispatch.repairsUsed) && Number.isSafeInteger(dispatch.repairLimit) &&
+  (outcome.role !== 'land' || dispatch.publicationBase === reopening.merged.baseBranch);
+
+function replacementCandidate(stages, request, reopening) {
+  const engineer = stages.findLast(row => row.role === 'engineer' && row.admitted === true);
+  if (engineer?.executionSettled !== true || engineer.state !== 'completed' ||
+      engineer.settledCandidate?.head !== request.head || engineer.settledCandidate?.branch !== request.branch ||
+      request.head === reopening.onto || request.role === 'engineer' && !request.repair) {
+    throw Error('Use the changed replacement candidate from the latest settled Engineer');
+  }
+  const review = ['qa', 'land'].includes(request.role) ? stages.slice(stages.indexOf(engineer) + 1).findLast(row =>
+    row.role === 'reviewer' && row.admitted === true && row.executionSettled === true && row.state === 'completed' &&
+    row.head === request.head && row.branch === request.branch) : undefined;
+  if (['qa', 'land'].includes(request.role) && !review) throw Error('The reopened TASK needs fresh independent Review of this candidate');
+  return [engineer, review];
+}
+
 function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = () => {}) {
   const anchor = attempts.findIndex(entry => entry.id === reopening.afterEntry);
   const land = attempts[anchor]?.data, last = attempts.at(-1).data;
@@ -253,7 +274,8 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   let index = attempts.length - 1;
   while (index > anchor && unadmittedPublication(attempts[index].data)) {
     const outcome = attempts[index].data, dispatch = attempts[index - 1];
-    if (index - 1 <= anchor || !matchesDispatch(dispatch.data, outcome) || outcome.role !== last.role || outcome.head !== last.head ||
+    if (index - 1 <= anchor || !matchesReplacementDispatch(dispatch.data, outcome, reopening) ||
+        outcome.role !== last.role || outcome.head !== last.head ||
         outcome.revisionPublication !== undefined || ['workflow', 'parent', 'task', 'base', 'context'].some(key => outcome[key] !== land[key]) ||
         dirname(outcome.attempt) !== dirname(land.attempt) || outcome.checkout !== reopening.checkout || outcome.branch !== reopening.branch) {
       throw mismatch();
@@ -263,6 +285,17 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     index -= 2;
   }
   if (index === attempts.length - 1) throw mismatch();
+  // A settled assessor error on this candidate did not replace the verified Work or authorize delivery.
+  while (index > anchor && ['reviewer', 'qa'].includes(last.role) && attempts[index].data.state === 'error') {
+    const earlier = attempts[index].data, dispatch = attempts[index - 1].data;
+    if (index - 1 <= anchor || earlier.executionSettled !== true || earlier.admitted !== true || earlier.role !== last.role ||
+        earlier.checkout !== last.checkout || earlier.branch !== last.branch || earlier.head !== last.head ||
+        earlier.publicationError || earlier.publicationAdmissionError || !matchesReplacementDispatch(dispatch, earlier, reopening)) {
+      throw mismatch();
+    }
+    checkReceipt(earlier);
+    index -= 2;
+  }
   if (index === anchor) {
     if (last.role !== 'engineer' || last.head !== reopening.onto) throw mismatch();
   } else {
@@ -271,7 +304,9 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     if (!['reviewer', 'qa', 'land'].includes(last.role) || previous.executionSettled !== true || previous.admitted !== true ||
         previous.state !== 'completed' || previous.role === 'land' || previous.checkout !== reopening.checkout ||
         head !== last.head || branch !== last.branch) throw mismatch();
-    checkReceipt(previous);
+    const stages = attempts.slice(anchor + 1, index + 1).map(entry => entry.data).filter(row => row.checkout === reopening.checkout);
+    const proof = replacementCandidate(stages, last, reopening);
+    for (const row of new Set([previous, ...proof])) if (row) checkReceipt(row);
   }
   return land;
 }
@@ -464,12 +499,8 @@ export function checkPublicationStage(ctx, request, entries) {
           throw Error('Only a fresh Engineer on the verified replacement base can start the reopened TASK');
         }
       } else {
-        if (latestEngineer.settledCandidate?.head !== request.head || latestEngineer.settledCandidate?.branch !== request.branch ||
-            request.head === reopening.onto || request.role === 'engineer' && !request.repair) throw Error('Use the changed replacement candidate from the latest settled Engineer');
+        replacementCandidate(stages, request, reopening);
         git(old.base, 'merge-base', '--is-ancestor', reopening.onto, request.head);
-        const reviewed = stages.slice(stages.indexOf(latestEngineer) + 1).some(row => row.role === 'reviewer' &&
-          row.admitted === true && row.state === 'completed' && row.head === request.head);
-        if (['qa', 'land'].includes(request.role) && !reviewed) throw Error('The reopened TASK needs fresh independent Review of this candidate');
       }
     };
     check();

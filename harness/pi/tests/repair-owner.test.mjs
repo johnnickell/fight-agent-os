@@ -653,11 +653,12 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     } finally { oldBranchOpen = false; }
     binding.check();
   });
+  const dispatchIdentity = { route: 'upstream-sdk-stage', provider: 'fixture', model: 'fixture', thinking: 'medium', requestDigest: 'a'.repeat(64) };
   await t.test('a settled replacement refusal is rechecked after restart without a repair debit', async () => {
     const attempt = join(resumed.run, 'replacement-refusal');
     mkdirSync(attempt);
     const receipt = join(attempt, 'sdk-outcome.json'), before = readFileSync(file, 'utf8');
-    const dispatched = { workflow: 'build', parent: row.parent, task: row.task, base: row.base,
+    const dispatched = { ...dispatchIdentity, workflow: 'build', parent: row.parent, task: row.task, base: row.base,
       context: row.context, checkout: data.checkout, branch: data.branch, head: data.onto, attempt,
       role: 'engineer', repair: false, repairsUsed: 1, repairLimit: 5, executionSettled: false };
     const refused = { ...dispatched, executionSettled: true, admitted: false, acceptance: false, effective: null,
@@ -665,17 +666,19 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     const dispatchEntry = { ...entry, id: randomUUID(), data: dispatched };
     const outcomeEntry = { ...entry, id: randomUUID(), data: refused };
     writeFileSync(receipt, JSON.stringify(refused));
-    const history = before + [dispatchEntry, outcomeEntry].map(value => JSON.stringify(value) + '\n').join('');
-    writeFileSync(file, history);
+    const save = dispatch => writeFileSync(file, before + [dispatch, outcomeEntry].map(value => JSON.stringify(value) + '\n').join(''));
+    save(dispatchEntry);
+    const history = readFileSync(file, 'utf8');
     try {
+      const engineerRetry = { ...request, ...dispatchIdentity };
       oldBranchOpen = true;
       await assert.rejects(resolve, conflict);
       oldBranchOpen = false;
       const recovered = await resolve();
       assert.deepEqual([recovered.previous, recovered.reopening, recovered.repairsUsed, recovered.limit], [refused, data, 1, 5]);
       const retry = [...entries, dispatchEntry, outcomeEntry];
-      assert.doesNotThrow(() => stageHistory(retry, request, row.parent, undefined, data));
-      const fresh = checkPublicationStage(ctx, request, retry);
+      assert.doesNotThrow(() => stageHistory(retry, engineerRetry, row.parent, undefined, data));
+      const fresh = checkPublicationStage(ctx, engineerRetry, retry);
       fresh.check();
       assert.equal(readFileSync(file, 'utf8'), history);
       assert.equal(readFileSync(receipt, 'utf8'), JSON.stringify(refused));
@@ -683,9 +686,15 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.throws(fresh.check, /outcome disagrees with Pi history/);
       await assert.rejects(resolve, /outcomes disagree with Pi history/);
       writeFileSync(receipt, JSON.stringify(refused));
-      const edited = { ...dispatchEntry, data: { ...dispatched, head: a } };
-      writeFileSync(file, before + [edited, outcomeEntry].map(value => JSON.stringify(value) + '\n').join(''));
+      save({ ...dispatchEntry, data: { ...dispatched, head: a } });
       await assert.rejects(resolve, /does not match its dispatch/);
+      for (const field of ['head', 'requestDigest']) {
+        const incomplete = { ...dispatchEntry, data: { ...dispatched } };
+        delete incomplete.data[field];
+        save(incomplete);
+        await assert.rejects(resolve, /does not match its dispatch/);
+        assert.throws(() => checkPublicationStage(ctx, engineerRetry, [...entries, incomplete, outcomeEntry]), /does not match its dispatch/);
+      }
     } finally {
       oldBranchOpen = false;
       writeFileSync(file, before);
@@ -725,45 +734,72 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const review = { ...request, role: 'reviewer', head: candidate };
   const reviewBinding = checkPublicationStage(ctx, review, replacementEntries);
   reviewBinding.check();
-  await t.test('a refused replacement Review resumes on the settled Engineer candidate', async () => {
+  for (const role of ['reviewer', 'qa']) await t.test(`a refused replacement ${role} resumes on the settled Engineer candidate`, async () => {
     const before = readFileSync(file, 'utf8');
     const engineerAttempt = join(resumed.run, 'replacement-work');
     const attempt = join(resumed.run, 'replacement-review-refusal');
     const worked = { ...engineer, data: { ...engineer.data, attempt: engineerAttempt } };
-    const dispatched = { workflow: 'build', parent: row.parent, task: row.task, base: row.base,
+    const dispatched = { ...dispatchIdentity, workflow: 'build', parent: row.parent, task: row.task, base: row.base,
       context: row.context, checkout: data.checkout, branch: data.branch, head: candidate, attempt,
-      role: 'reviewer', repair: false, repairsUsed: 1, repairLimit: 5, executionSettled: false };
+      role, repair: false, repairsUsed: 1, repairLimit: 5, executionSettled: false };
     const refused = { ...dispatched, executionSettled: true, admitted: false, acceptance: false,
       effective: null, session: null, state: 'error', reason: 'stage-publication-changed',
       publicationAdmissionError: 'Historical competing PR' };
-    const saved = [worked, { ...entry, id: randomUUID(), data: dispatched }, { ...entry, id: randomUUID(), data: refused }];
+    const stageEntry = data => ({ ...entry, id: randomUUID(), data });
+    const prior = [worked];
+    if (role === 'qa') {
+      const reviewed = { ...dispatched, role: 'reviewer', attempt: join(resumed.run, 'replacement-review'),
+        executionSettled: true, admitted: true, state: 'completed' };
+      const qaDispatch = { ...dispatched, attempt: join(resumed.run, 'replacement-qa-error') };
+      const qaError = { ...qaDispatch, executionSettled: true, admitted: true, state: 'error' };
+      prior.push(stageEntry(reviewed), stageEntry(qaDispatch), stageEntry(qaError));
+    }
+    const saved = [...prior, stageEntry(dispatched), stageEntry(refused)];
     const saveHistory = () => writeFileSync(file, before + saved.map(value => JSON.stringify(value) + '\n').join(''));
-    for (const outcome of [worked.data, refused]) {
+    const completed = saved.map(entry => entry.data).filter(outcome => outcome.executionSettled);
+    for (const outcome of completed) {
       mkdirSync(outcome.attempt);
       writeFileSync(join(outcome.attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
     }
     saveHistory();
-    const retry = [...entries, ...saved];
+    const retry = [...entries, ...saved], retryRequest = { ...review, ...dispatchIdentity, role };
     try {
+      const preflight = checkPublicationStage(ctx, retryRequest, [...entries, ...prior]);
       oldBranchOpen = true;
-      assert.throws(reviewBinding.check, conflict);
+      assert.throws(preflight.check, conflict);
       oldBranchOpen = false;
       const recovered = await resolve();
       assert.deepEqual([recovered.previous, recovered.reopening, recovered.repairsUsed, recovered.limit], [refused, data, 1, 5]);
-      assert.doesNotThrow(() => stageHistory(retry, review, row.parent, undefined, data));
-      const again = checkPublicationStage(ctx, review, retry);
+      assert.doesNotThrow(() => stageHistory(retry, retryRequest, row.parent, undefined, data));
+      const again = checkPublicationStage(ctx, retryRequest, retry);
       again.check();
-      assert.throws(() => checkPublicationStage(ctx, { ...review, role: 'qa' }, retry), /retry the refused replacement stage/i);
+      const wrongRole = role === 'qa' ? 'land' : 'qa';
+      assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: wrongRole }, retry), /retry the refused replacement stage/i);
       oldBranchOpen = true;
       await assert.rejects(resolve, conflict);
       assert.throws(again.check, conflict);
       oldBranchOpen = false;
       assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), candidate);
       assert.equal(readFileSync(join(attempt, 'sdk-outcome.json'), 'utf8'), JSON.stringify(refused));
+      if (role === 'qa') {
+        const [, , failedDispatch, failedOutcome] = prior;
+        const uncertain = { ...failedOutcome, data: { ...failedOutcome.data, executionSettled: false, state: 'uncertain' } };
+        assert.throws(() => checkPublicationStage(ctx, retryRequest,
+          [...entries, ...prior.slice(0, 2), failedDispatch, uncertain, ...saved.slice(-2)]), /unreconciled|checkpoint/);
+        const retryAttempt = join(resumed.run, 'replacement-qa-refusal-again');
+        const repeated = { ...refused, attempt: retryAttempt };
+        mkdirSync(retryAttempt);
+        completed.push(repeated);
+        const additional = [stageEntry({ ...dispatched, attempt: retryAttempt }), stageEntry(repeated)];
+        writeFileSync(join(retryAttempt, 'sdk-outcome.json'), JSON.stringify(repeated));
+        appendFileSync(file, additional.map(value => JSON.stringify(value) + '\n').join(''));
+        assert.deepEqual((await resolve()).previous, repeated);
+        checkPublicationStage(ctx, retryRequest, [...retry, ...additional]).check();
+      }
     } finally {
       oldBranchOpen = false;
       writeFileSync(file, before);
-      for (const dir of [attempt, engineerAttempt]) rmSync(dir, { recursive: true });
+      for (const outcome of completed) rmSync(outcome.attempt, { recursive: true });
     }
   });
   // Upstream re-closure between stages must hold, even after the coordinator has fetched it.
