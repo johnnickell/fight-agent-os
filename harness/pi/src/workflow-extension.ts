@@ -121,7 +121,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     }
     workflow.resumeBuild({ entries, sessionId, checkpoint: run.checkpoint, task: run.task,
       target: run.previous?.checkout ?? run.checkout, cwd: ctx.cwd }, hasSkill, persistRole);
-    if (run.publication) recoveredPublications.set(manager, { entry: entries.findLast(attemptEntry)?.id, publication: run.publication });
+    if (run.publication) recoveredPublications.set(manager, { entry: entries.findLast(attemptEntry)?.id,
+      publication: run.publication, context: run.context, prepared: run.prepared });
     failure = undefined;
     publishWorkflow(manager, workflow);
   };

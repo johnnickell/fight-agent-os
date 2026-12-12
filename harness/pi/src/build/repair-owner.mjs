@@ -45,6 +45,18 @@ function preparedStart(run) {
   return { ...start, ledger, context };
 }
 
+function reconcilePreparedStart(run, ledger, attempts, { native, required = false }) {
+  const recorded = /^- Prepared start:/m.test(ledger) || attempts.some(({ data }) => Object.hasOwn(data, 'publication'));
+  if (!required && !(native && recorded)) {
+    return false; // Older native ledgers can predate prepared-start facts.
+  }
+  const prepared = preparedStart(run), first = attempts[0].data;
+  if (['checkout', 'branch', 'head', 'context', 'repairsUsed', 'repairLimit'].some(key => prepared[key] !== first[key])) {
+    throw new Error('the prepared ledger differs from the original dispatch');
+  }
+  return true;
+}
+
 export function checkPreparedStage(entries, request) {
   if (request.workflow !== 'build' || entries.some(entry => attemptEntry(entry) && entry.data.task === request.task)) return;
   const intakes = entries.filter(entry => entry.type === 'custom' && entry.customType === intakeType && entry.data.task === request.task);
@@ -163,17 +175,11 @@ export async function resolveBuild({ cwd, task, find, current }) {
       receipts.some(receipt => !isDeepStrictEqual(settled.get(receipt.attempt), receipt))) {
     hold('saved stage outcomes disagree with Pi history');
   }
-  let ledgerText;
+  let ledgerText, prepared;
   try { ledgerText = readDocument(ledger); readDocument(previous.context); }
   catch { hold('the ledger or project context is missing or unreadable'); }
-  if (intake && (Object.hasOwn(previous, 'publication') || /^- Prepared start:/m.test(ledgerText))) {
-    let prepared;
-    try { prepared = preparedStart(run); } catch (error) { hold(error.message); }
-    const first = related[0].data;
-    if (['checkout', 'branch', 'head', 'context', 'repairsUsed', 'repairLimit'].some(key => prepared[key] !== first[key])) {
-      hold('the prepared ledger differs from the original dispatch');
-    }
-  }
+  try { prepared = reconcilePreparedStart(run, ledgerText, related, { native: !!intake }); }
+  catch (error) { hold(error.message); }
   const approval = approvalAfter(saved.evidence, task, latest);
   const { repairsUsed, repairLimit } = previous;
   if (![repairsUsed, repairLimit].every(Number.isSafeInteger) || repairsUsed < 0 || repairLimit < 1 || repairsUsed > repairLimit ||
@@ -195,7 +201,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
   const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
   return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
     limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
-    ...(publication && { publication }), checkpoint: saved.evidence.at(-1).id };
+    ...(publication && { publication, prepared }), checkpoint: saved.evidence.at(-1).id };
 }
 
 function publicationCheckpoint(previous, cwd, hold) {
@@ -226,7 +232,8 @@ export const recoveredPublications = new WeakMap();
 
 export function checkPublicationStage(ctx, request, entries) {
   if (request.workflow !== 'build') return;
-  const latest = entries.findLast(entry => attemptEntry(entry) && entry.data.task === request.task);
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task);
+  const latest = attempts.at(-1);
   if (!latest) return;
   const previous = latest.data;
   const pinned = recoveredPublications.get(ctx.sessionManager);
@@ -236,13 +243,19 @@ export function checkPublicationStage(ctx, request, entries) {
       previous.context !== request.context || previous.checkout !== request.checkout || previous.base !== request.base) {
     hold('The publication belongs to another attempt, session or checkout');
   }
+  const run = dirname(request.context);
+  const native = entries.some(entry => entry.type === 'custom' && entry.customType === intakeType &&
+    entry.data.task === request.task && entry.data.run === run);
+  let required = pinned?.context === request.context && pinned.prepared;
   const check = () => {
-    let receipt;
+    let receipt, ledger;
     try {
-      readDocument(join(dirname(request.context), 'ledger.md'));
+      ledger = readDocument(join(run, 'ledger.md'));
       receipt = JSON.parse(readDocument(join(previous.attempt, 'sdk-outcome.json')));
     } catch { hold('The original ledger or SDK outcome is missing'); }
     if (!isDeepStrictEqual(receipt, previous)) hold('The original SDK outcome disagrees with Pi history');
+    try { required = reconcilePreparedStart(run, ledger, attempts, { native, required }); }
+    catch (error) { hold(error.message); }
     const observed = publicationCheckpoint(previous, ctx.cwd, hold);
     if (pinned?.entry === latest.id && !isDeepStrictEqual(pinned.publication, observed)) hold('The recovered publication binding changed');
     if (observed && (request.branch !== observed.branch || !observed.removed && readCandidate(request.checkout).branch !== observed.branch)) {

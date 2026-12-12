@@ -82,21 +82,34 @@ function legacyCloseout(row, publication) {
   if (before[2] !== after[2]) fail('Legacy publication changes TASK requirements or appends unverified prose');
   // Only exact TASK rows in known generated sections have mutable administrative cells.
   const link = new RegExp(`^\\[${task}\\]\\((?:tasks/)?${task.slice(5)}-TASK\\.md\\)$`);
+  const unverified = () => fail('Legacy publication changes unrelated planning text or unverified generated rows');
   const project = (ref, file) => {
-    const boardRows = new Set(), viewStatus = ref === input ? status : 'done';
+    const boardRows = [], viewStatus = ref === input ? status : 'done';
     const text = gitOutput(base, 'show', `${ref}:${file}`).replace(
       /^(<!-- planning:([\w-]+) -->)\r?\n([\s\S]*?)^(<!-- \/planning:\2 -->)\r?$/gm, (block, start, name, body, end) => {
         if (!views.get(file).includes(name)) return block;
-        const rows = body.split('\n').filter(line => {
-          if (name !== 'board') return true;
-          if (line.trim() === '| None | — | — | — | — | — | — |') return false;
-          const cells = line.trim().split('|').map(cell => cell.trim());
-          if (cells.length !== 9 || cells[0] !== '' || cells[8] !== '' || !link.test(cells[2]) ||
-              !['—', field(before, 'order'), order].includes(cells[1]) || cells[5] !== viewStatus ||
-              !['—', '', pr, `[PR #${pr.split('/').at(-1)}](${pr})`].includes(cells[7])) return true;
-          boardRows.add([cells[2], cells[3], cells[4], cells[6]].join('|'));
-          return false;
-        }).map(line => {
+        if (name === 'board') {
+          const projected = body.replace(/^## ([^\n]+)\n(\n?\| Order \|[^\n]+\n\|[-: |]+\n)((?:\|[^\n]+\n)*)/gm,
+            (table, section, header, rows) => {
+              if (header.split('\n').find(line => line.startsWith('|')).split('|').length !== 9) return table;
+              const empty = '| None | — | — | — | — | — | — |\n';
+              if (rows === empty) return `## ${section}\n${header}`;
+              if (!rows || rows.includes(empty)) unverified();
+              const kept = rows.split('\n').filter(line => {
+                const cells = line.trim().split('|').map(cell => cell.trim());
+                if (cells.length !== 9 || cells[0] !== '' || cells[8] !== '' || !link.test(cells[2]) ||
+                    !['—', field(before, 'order'), order].includes(cells[1]) || cells[5] !== viewStatus ||
+                    !['—', '', pr, `[PR #${pr.split('/').at(-1)}](${pr})`].includes(cells[7])) return true;
+                if (ref !== input && section !== 'Recently Closed') unverified();
+                boardRows.push([cells[2], cells[3], cells[4], cells[6]].join('|'));
+                return false;
+              });
+              return `## ${section}\n${header}${kept.join('\n')}`;
+            });
+          if (boardRows.length > 1) unverified();
+          return `${start}\n${projected}${end}`;
+        }
+        const rows = body.split('\n').map(line => {
           const cells = line.trim().split('|').map(cell => cell.trim());
           const index = cells.length === 4 ? 2 : 3;
           if (cells[0] !== '' || cells.at(-1) !== '' || !link.test(cells[1]) || cells[index] !== viewStatus) return line;
@@ -110,10 +123,8 @@ function legacyCloseout(row, publication) {
   if (changed.some(file => {
     if (!views.has(file)) return false;
     const old = project(input, file), next = project(head, file);
-    return old.text !== next.text || [...next.boardRows].some(row => !old.boardRows.has(row));
-  })) {
-    fail('Legacy publication changes unrelated planning text or unverified generated rows');
-  }
+    return old.text !== next.text || next.boardRows.some(row => !old.boardRows.includes(row));
+  })) unverified();
 }
 
 export function verifyPublication(row, expected) {
