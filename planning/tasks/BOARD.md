@@ -777,5 +777,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | — (standalone bug) | done | — | [PR #456](https://github.com/johnnickell/fight-agent-os/pull/456) |
 | — | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | — (standalone bug) | done | — | [PR #449](https://github.com/johnnickell/fight-agent-os/pull/449) |
 | — | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | — (standalone bug) | done | — | [PR #458](https://github.com/johnnickell/fight-agent-os/pull/458) |
-| — | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | — |
+| — | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | [PR #459](https://github.com/johnnickell/fight-agent-os/pull/459) |
 <!-- /planning:board -->
