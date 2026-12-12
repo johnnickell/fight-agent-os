@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
-import { relative } from 'node:path';
 import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './target.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
@@ -60,12 +59,11 @@ const taskRecord = (base, head, path) => {
 };
 
 // No arbitrary Markdown, new records, rename, mode change or changed requirements qualify for legacy inference.
-function legacyCloseout(row, publication) {
+function legacyCloseout(row, publication, pendingPR = false) {
   const { base, task, head: input } = row, { head, pr, baseBranch } = publication;
   const path = `planning/tasks/${task.slice(5)}-TASK.md`;
-  if (baseBranch !== 'develop' || git(base, 'rev-list', '--parents', '-n', '1', head) !== `${head} ${input}`) {
-    fail('Legacy publication is not a direct closeout on the supported base');
-  }
+  if (baseBranch !== 'develop') fail('Legacy publication is not on the supported base');
+  verifyPublishedCommit(row, publication);
   const views = new Map([['planning/ROADMAP.md', ['epics', 'frontier']], ['planning/tasks/BOARD.md', ['board']],
     ['planning/tasks/README.md', ['records']]]);
   const changes = git(base, 'diff', '--raw', '--no-renames', input, head).split('\n');
@@ -74,8 +72,8 @@ function legacyCloseout(row, publication) {
   const before = record(base, input, path), after = record(base, head, path);
   const status = field(before, 'status'), oldPR = field(before, 'pr');
   if (field(before, 'id') !== task || field(after, 'id') !== task || !status || field(after, 'status') !== 'done' ||
-      field(after, 'pr') !== pr || oldPR === undefined || oldPR && oldPR !== pr) {
-    fail('Legacy TASK closeout does not identify this open PR');
+      field(after, 'pr') !== (pendingPR ? '' : pr) || oldPR === undefined || oldPR && oldPR !== pr) {
+    fail('Legacy TASK closeout does not identify this PR');
   }
   const order = field(after, 'order');
   const stableFields = value => value.replace(/^(?:status|order|pr):[^\n]*\n?/gm, '');
@@ -250,12 +248,27 @@ export function reopenedTask(row, merged) {
   catch { throw Error('The original Land input and merged PR head are not verified in origin/develop'); }
   let published = row.publication?.head;
   if (!published) {
-    // The first-parent chain identifies the original closeout, not the later merged PR head.
-    const commits = git(base, 'rev-list', '--first-parent', '--max-count=101', `${row.head}..${merged.head}`).split('\n');
-    if (commits.length > 100) throw Error('Too many commits to infer the legacy Land closeout');
-    const direct = commits.at(-1);
-    published = field(taskRecord(base, row.head, path), 'status') === 'done' ? row.head : direct;
-    if (published !== row.head) legacyCloseout(row, { ...merged, head: published });
+    const before = taskRecord(base, row.head, path);
+    if (field(before, 'status') === 'done' && field(before, 'pr') === merged.pr) published = row.head;
+    else {
+      // Prove the administrative prefix in order; never skip an unexplained commit to find a later match.
+      const commits = git(base, 'rev-list', '--first-parent', '--max-count=101', merged.head).split('\n');
+      const input = commits.indexOf(row.head);
+      if (input < 0) throw Error('The Land input is not on the bounded first-parent history of the merged PR head');
+      const prefix = commits.slice(0, input).reverse();
+      for (const [index, head] of prefix.entries()) {
+        const pendingPR = field(taskRecord(base, head, path), 'pr') === '';
+        legacyCloseout(row, { ...merged, head }, pendingPR);
+        if (pendingPR) continue;
+        const next = prefix[index + 1] && taskRecord(base, prefix[index + 1], path);
+        if (field(next, 'status') === 'done' && next[2] === before[2]) {
+          throw Error('More than one commit could be the legacy Land closeout');
+        }
+        published = head;
+        break;
+      }
+      if (!published) throw Error('No verified legacy Land closeout identifies the merged PR');
+    }
   }
   const closed = taskRecord(base, published, path), current = taskRecord(base, onto, path);
   if (field(closed, 'id') !== task || field(closed, 'status') !== 'done' || field(closed, 'pr') !== merged.pr ||
@@ -297,7 +310,7 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
   // Only older receipts can infer an output. Use committed TASK metadata, not pending edits or model prose.
   const committed = taskRecord(row.base, candidate?.head, `planning/tasks/${row.task.slice(5)}-TASK.md`);
   const pr = field(committed, 'pr');
-  const publication = observeOpen(row, pr && { pr, baseBranch: 'develop' });
+  const publication = observeOpen(row, pr ? checkedBase(row, { pr, baseBranch: 'develop' }) : undefined);
   if (!publication) {
     if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
     return null;

@@ -3,11 +3,8 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "c5d0a41bae7024bcead85e31a268ec5f0eb43a24"
-
 with Diagram(
-    "Pi Build publication and recovery | existing implementation\n"
-    f"Source: {REVISION}\n"
+    "Pi Build publication and recovery | TASK-00717 and TASK-00719\n"
     "Dotted arrows: ordered runtime calls and evidence flow | Traces: README.md",
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="TB",
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "16", "pad": "0.3", "ranksep": "0.8", "dpi": "120"},
@@ -17,12 +14,12 @@ with Diagram(
 ):
     with Cluster("Fight provider | coordinating Pi session"):
         land = Node("stages.mjs\nFirst Land preflight and settlement\nSave verified publication in the outcome", nodeid="land")
-        resume = Node("repair-owner.mjs\nTASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
+        resume = Node("workflow-extension.ts + repair-owner.mjs\nSame-session request or TASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
         admission = Node("stages.mjs + repair-owner.mjs\nEvery revision preflight and SDK admission\nRecheck receipt, target and publication", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
-        check = Node("publication.mjs\nVerify publication\nRetired at settlement: match origin-tracking ref\nLegacy: prove direct closeout and Board placement", nodeid="check")
-        report = Node("Still open with no checkout, or TASK still done\nReport only; no replacement or stage", nodeid="report")
-        merged = Node("publication.mjs + repair-owner.mjs\nProve merged PR head, original closeout and reopened TASK\nOld local and remote refs: absent or at a proved head\nUnder the task lock, save preparation before Git add", nodeid="merged")
+        check = Node("publication.mjs\nVerify exact open PR head\nRetired at settlement: match origin-tracking ref\nLegacy: prove ancestry and administrative delta", nodeid="check")
+        report = Node("Open without checkout, or TASK still done\nReport only; no replacement or stage", nodeid="report")
+        merged = Node("publication.mjs + repair-owner.mjs\nProve exact merge, separate closeout and runnable TASK\nOld local and remote refs: absent or at a proved head\nUnder the lock, save before adding worktree", nodeid="merged")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
 
     git = Node("Git (local and origin)\nRegistration, exact refs, commit ancestry and diff", nodeid="git")
@@ -38,7 +35,7 @@ with Diagram(
     merged >> Edge(label="Still done") >> report
     merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
     merged >> Edge(label="Competing open PR, conflicting old ref\nor other unverified evidence") >> hold
-    resume >> Edge(label="3: retained checkout and open PR") >> admission
+    resume >> Edge(label="3: owning-terminal revision request,\nexact open PR and clean checkout") >> admission
     admission >> Edge(label="4: retained: recheck exact open PR") >> check
     admission >> Edge(label="4: replacement: recheck exact merge\nand open PRs on original branch") >> github
     admission >> Edge(label="4: replacement: check runnable TASK, live base\nand both live branch refs") >> git

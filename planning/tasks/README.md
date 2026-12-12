@@ -699,7 +699,7 @@
 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | done | — |
 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | done | — |
 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | wontfix | — |
-| [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | ready-for-agent | — |
+| [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | done | — |
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | ready-for-agent | — |
 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | ready-for-agent | — |
 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
@@ -720,4 +720,6 @@
 | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | done | — |
 | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | ready-for-agent | — |
+| [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | ready-for-agent | — |
+| [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | done | — |
 <!-- /planning:records -->

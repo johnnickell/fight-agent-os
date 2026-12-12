@@ -44,11 +44,14 @@ choosing the next unfinished step. Recovery spends no repair and needs no new ap
 an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
 never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
-If Land already published and the maintainer asks for a substantive revision, use the same command in a
-fresh ordinary Pi terminal after [safe adoption](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption).
-Name the requested revision and the same PR in the owning terminal. Use the published commit Pi verified,
-not Land's input. Preserve pending edits, the original reports, the role pins and the repair ledger. Start with
-fresh Engineer on the retained checkout and original branch, then obtain fresh independent Review,
+To revise an open PR after Land, stay in the **owning Pi terminal** and enter
+`/skill:build TASK-NNNNN --revise <request>` with the substantive change you want. Pi shows the exact PR,
+branch, published commit and pending edits. If Pi asks about pending edits, cancel or set them aside yourself
+without discarding them, then confirm for Pi to recheck. Pi never moves, discards or includes those edits.
+If the original terminal has already exited, recover it by TASK ID as above, then enter the revision request
+there. Only older installed copies need a [one-time safe-boundary update](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption);
+do not update a live run. Preserve the original reports, role pins and repair ledger. Start with fresh Engineer
+on the verified published commit, not Land's input. Keep the retained checkout and original branch. Then obtain fresh independent Review,
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
 its receipt; if an observed digest disagrees, recover the original report before dispatch. Prior acceptance

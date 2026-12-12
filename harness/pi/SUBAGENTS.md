@@ -202,12 +202,18 @@ If the original checkout is gone and the PR is still open, Build reports the ver
 selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
 holds. Reconcile the original evidence with its owner; do not recreate source or replay Land.
 
-For a revision, exit the original coordinator normally and use a fresh ordinary Pi terminal in the same
-repository with the reviewed provider copy loaded. Enter `/skill:build TASK-NNNNN` without options. Verify the
-same run and displayed repair count, then name the same PR and requested revision. Pi checks the publication
-and any recorded prepared start again before SDK dispatch and before binding the child. Recovery spends no
-repair; use the existing ledger rules for the subsequent Engineer stage. Do not replay Land or replace the Build. Review and applicable QA
-must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
+To revise the open PR, stay in the **owning Pi terminal** and enter
+`/skill:build TASK-NNNNN --revise <request>`. Pi shows the PR URL, branch, published commit and pending edits.
+If there are edits, cancel or set them aside yourself without discarding them and confirm to recheck. Pi
+starts no Engineer until the checkout is clean; it never moves or includes pending edits for you. If the
+original terminal has already exited, enter `/skill:build TASK-NNNNN` in an ordinary Pi terminal in the same
+repository first. Then enter the revision request in the reopened session. If that copy of the Harness lacks
+this support, follow the [one-time safe-boundary update](WORKFLOW.md#safe-boundary-adoption); do not update a
+live run. Pi rechecks the publication and any prepared start before SDK dispatch and again before binding the
+fresh Engineer. Recovery and the initial revision spend no repair. Do not replay Land or replace the Build.
+If a changed PR stops the Engineer before binding, restore the exact publication proof and use TASK-only
+recovery to check it. Then enter a fresh revision request in the owning terminal. This does not replay the
+refused attempt or debit a repair. Review and applicable QA must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
 All **open-PR** revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
 any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
 in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
@@ -216,7 +222,9 @@ are historical evidence, not verdicts for the revised commit.
 
 For an older settled outcome without publication evidence, recovery supports a same-repository GitHub PR
 into `develop` tied to the committed TASK record. If the published head differs from Land's input, it must
-have that input as its only parent. Only the TASK's `status`, `order` and `pr` metadata and recognized administrative
+descend from that input. Land may have closed the TASK and recorded the PR link in separate commits; recovery
+checks the final change, not the commit count, shape or messages. Only the TASK's `status`, `order` and `pr`
+metadata and recognized administrative
 rows in the generated Board, TASK index and Roadmap can change. If the closed TASK still appears on the Board,
 it belongs under `Recently Closed`, and empty sections must retain their generated placeholders. A TASK or PR
 mention does not make an authored line administrative. Even a new `Completion` section is prose the legacy
@@ -227,8 +235,10 @@ execution, reconcile that evidence with the original owner before retrying. See 
 reports another active owner, use that terminal; do not remove its lock to retry.
 
 For a retired checkout and a **merged PR**, Build ties the hosted repository, base, PR head and merge commit
-back to the original Land receipt. For a legacy receipt it proves the earlier closeout from Git, not from a
-ledger note. It fetches `origin/develop` under the task lock and verifies that the merge is included and that
+back to the original Land receipt. With no saved publication, it checks the administrative commits in order
+from Land's input. The status and PR link may have been recorded separately. If that history is ambiguous,
+Build holds rather than treating the later merged head as Land's closeout. It fetches `origin/develop` under
+the task lock and verifies that the merge is included and that
 its revised, runnable TASK record is still current. Before saving a replacement, Build checks the original
 branch locally and at live `origin`. Either ref may be absent or at the proved Land closeout or exact merged
 PR head. Build leaves both refs untouched. A local registration in another worktree, a different head, or an

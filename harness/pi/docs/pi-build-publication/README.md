@@ -1,29 +1,28 @@
 # Pi Build publication and recovery
 
-This view shows what Build verifies before it resumes a published task or starts a revised worker. It describes
-the recovery implementation at `c5d0a41bae7024bcead85e31a268ec5f0eb43a24`. See the
+This view shows how Build continues [an open PR in its owning terminal](../../../../planning/tasks/00719-TASK.md)
+or [a reopened TASK after a merge](../../../../planning/tasks/00717-TASK.md). See the
 [operator procedure](../../SUBAGENTS.md#outcomes-reports-and-recovery).
 
-![Build checks Git and the exact pull request. An exact open PR with no checkout is report-only. A verified merge and runnable TASK can prepare a replacement, unless the original branch has a competing PR or an unverified ref.](publication-flow.png)
+![Build checks Git and the exact pull request before resuming the retained checkout, preparing a replacement, or holding.](publication-flow.png)
 
-In the repository checkout, the [editable Python source](publication-flow.py) is beside this file. The Pi
-package ships this trace and the PNG, not the Python renderer source. Dotted arrows show runtime calls or
-requested evidence, not static dependencies. SDK means Pi's software development kit; `gh` is the GitHub CLI.
+The Pi package ships this trace and PNG. The repository also includes the [Python renderer](publication-flow.py).
+Dotted arrows show runtime calls or requested evidence, not static dependencies. SDK is Pi's software development kit;
+`gh` is the GitHub CLI.
 
-| Step | Source at the revision above | Verified source behavior |
+| Step | Source in this revision | Behavior |
 |---|---|---|
-| 1. First Land | [`stages.mjs`](../../src/build/stages.mjs) (`prepareStage`, `runStage`); [`publication.mjs`](../../src/build/publication.mjs) (`initialPublication`, `capturePublication`) | Build checks the target-policy base and any known open pull request (PR). At settled Land, it matches the local output to the exact open PR head and checks ancestry. If cleanup retired the worktree and local branch, the matching local `origin` tracking ref proves the output. |
-| 2. TASK-only resume | [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`resolveBuild`, `prepareReopening`); [`publication.mjs`](../../src/build/publication.mjs) (`recoverPublication`, `observeMerged`, `reopenedTask`) | Build matches Pi history, the settled receipt and any prepared start. A verified open PR with no checkout is report-only. A contradictory recorded subject holds before any merged-PR fallback. For a merged PR, Build checks for a competing open PR on the original branch and proves the original closeout and current runnable TASK revision from Git. It names a competing PR and stops before saving a replacement. It checks local Git and live `origin` for the original branch. It leaves either ref unchanged when absent or at the proved closeout or exact merged PR head. A different head, an unverified remote ref, or a local branch registered elsewhere holds. Under the lock it saves the replacement to the original session before adding the worktree. A TASK still marked done stays closed. |
-| 3–4. Revised child | [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`checkPublicationStage`); [`stages.mjs`](../../src/build/stages.mjs) (`beforeSessionStart`) | At each stage preflight and SDK admission, Build checks the selected branch and candidate. For an open PR it rechecks the retained publication. For a replacement it rechecks the lock, original receipt, exact merged PR, absence of a competing open PR on the original branch, runnable TASK on `origin/develop`, and live origin refs for `develop`, the original branch and the replacement. Work evidence and authorized Land closeout on the replacement branch are separate from upstream approval. A stale ref, unverified or unmerged original remote work, closed or changed TASK, or other conflict stops admission. |
-| 5. Prior report | [`stages.mjs`](../../src/build/stages.mjs) (`priorReportBytes`, `preserveReport`) | Build writes a verified byte copy in the private attempt before a fresh Review or QA worker can replace the canonical report. The copy is not a verdict for the revision. |
+| 1. First Land | [`stages.mjs`](../../src/build/stages.mjs) (`prepareStage`, `runStage`); [`publication.mjs`](../../src/build/publication.mjs) (`initialPublication`, `capturePublication`) | Build checks the target base and any known open PR. At settlement it matches the local output to the exact open PR head and checks ancestry. If cleanup retired the worktree and local branch, the matching local origin-tracking ref proves the output. |
+| 2a. Open PR | [`workflow-extension.ts`](../../src/workflow-extension.ts); [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`resolveBuild`, `publicationCheckpoint`); [`publication.mjs`](../../src/build/publication.mjs) (`recoverPublication`) | Build checks the original session, receipt and prepared start. For an older receipt it checks the bounded administrative delta at the exact open PR head. Without a checkout, matching recorded evidence is report-only. With one, TASK-only recovery can restore the session without dispatch; only an explicit revision in the owning terminal can start a fresh Engineer on the clean published head. A refusal before binding needs restored publication proof and a fresh request, not a replay. |
+| 2b. Merged PR | [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`resolveBuild`, `prepareReopening`); [`publication.mjs`](../../src/build/publication.mjs) (`observeMerged`, `reopenedTask`) | Build checks the exact merge and current runnable TASK. With no saved publication, it verifies the administrative commits in order from Land's input, including separate status and PR-link commits. It holds on ambiguous history and does not use the merged head as a substitute for closeout. It also holds on a competing open PR or conflicting original branch locally or at live `origin`. A TASK still marked done stays closed. Under the lock Build saves the replacement to the same session before creating its worktree. |
+| 3–4. Revised child | [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`checkPublicationStage`); [`stages.mjs`](../../src/build/stages.mjs) (`beforeSessionStart`) | Build rechecks proof at preflight and admission. The retained path stays on the exact open PR. The replacement path checks the lock, receipt, merged PR, absence of a competing open PR, current upstream TASK and live base and branch refs. Work evidence and Land closeout on the replacement branch do not change upstream approval. Conflicts stop admission. |
+| 5. Prior report | [`stages.mjs`](../../src/build/stages.mjs) (`priorReportBytes`, `preserveReport`) | Build writes a verified byte copy in the private attempt before a fresh Review or QA owner can replace the report. The copy is not a verdict for the revision. |
 
-To retrieve a cited file at the represented revision, run `git show c5d0a41bae7024bcead85e31a268ec5f0eb43a24:harness/pi/src/build/stages.mjs`, substituting its repository path.
-This source trace omits model selection, repair allowance changes, role initialization, Land's separate authorized
-writes and hosted checks. It does not establish independent acceptance, GitHub credential availability or live
-publication. The TASK's controlled Pi fixtures exercise the read and admission paths without a hosted write.
+To read matching source from history, use `git show <the revision containing this trace>:harness/pi/src/build/publication.mjs`,
+substituting the relevant repository path. This trace omits role and repair-allowance setup, authorized writes in
+Land and hosted checks. It does not establish independent acceptance or live publication.
 
-To render from the repository root, reuse the image from `./bin/diagrams setup` and mount this directory in
-its renderer. The command replaces the PNG next to the Python source.
+From the repository root, use the image prepared by `./bin/diagrams setup`. This command replaces the PNG:
 
 ```sh
 FIGHT_AGENT_OS_USER="$(id -u):$(id -g)" ./bin/runtime docker compose --profile diagrams run \
