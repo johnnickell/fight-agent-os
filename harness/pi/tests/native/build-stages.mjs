@@ -5,7 +5,7 @@ import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -22,7 +22,7 @@ const load = path => import(pathToFileURL(path));
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
-const { stageBinding, sessionWorkflow, publishWorkflow } = await load(join(harness, 'src/build/authority.mjs'));
+const { stageBinding, sessionWorkflow, publishWorkflow, rememberSdkSession } = await load(join(harness, 'src/build/authority.mjs'));
 const { WorkflowAccess } = await load(join(harness, 'src/workflow/access.mjs'));
 const { SubagentObserver } = await load(join(harness, 'src/observation/subagents.mjs'));
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -49,14 +49,14 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
     record: join(root, 'work-items/assigned.md'), head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
-async function create() {
+async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir)) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
     noSkills: true, noThemes: true, noPromptTemplates: true });
   await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
-    sessionManager: sdk.SessionManager.create(root, settingsData.sessionDir) });
+    sessionManager });
   events.on('subagents:started', event => { starts++; currentId = event.id; });
   await session.bindExtensions({ onError: error => errors.push(error.message) });
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.flags.has('fight-build-stages')).length, 0);
@@ -198,6 +198,246 @@ try {
     engineStarts: starts, scriptedRequests: requests, externalRequests: 0 }, null, 2) + '\n');
   console.log(`PASS: 7 fresh role/repair sessions; ${cases.length} boundary cases; ${frames.length} passive frames; controlled only`);
 } finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
+// Call the registered command handler with controlled mode and UI. This is not terminal input
+// or human approval; the session file, tool argument validation and SDK dispatch are real.
+const repairs = async () => {
+  const allowance = 'fight-build-repair-allowance-v1', attempt = 'fight-build-sdk-attempt-v1';
+  const entries = owner => owner.sessionManager.getEntries();
+  const approvals = owner => entries(owner).filter(entry => entry.customType === allowance);
+  const command = async (owner, args, mode = 'tui') => {
+    const runner = owner.extensionRunner, notices = [];
+    const context = runner.createCommandContext();
+    await runner.getCommand('fight-repair-limit').handler(args, { ...context, mode,
+      ui: { ...context.ui, notify: (message, level) => notices.push({ level, message }) } });
+    assert.equal(notices.length, 1);
+    return notices[0];
+  };
+  const dispatch = async (owner, name, role, used, limit, repair = false, responses = []) => {
+    const request = { ...fresh(name, role, used, repair), repairLimit: limit };
+    const before = starts;
+    faux.setResponses([...responses, () => ai.fauxAssistantMessage('Controlled repair allowance probe.')]);
+    const result = await call(owner, 'fight_build_stage', request);
+    assert.equal(result.isError, false, text(result));
+    const outcome = JSON.parse(readFileSync(join(request.attempt, 'sdk-outcome.json')));
+    assert.equal(starts, before + 1);
+    assert.equal(outcome.executionSettled, true);
+    assert.equal(outcome.acceptance, false);
+    assert.equal(outcome.repairsUsed, used);
+    assert.equal(outcome.repairLimit, limit);
+    return outcome;
+  };
+  // Older Engineers saved only their input head, even when they committed.
+  const { branch: _notRecorded, ...legacyRequest } = fresh('legacy-committing-engineer', 'engineer', 10, true);
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Legacy Engineer output');
+  const legacyHead = git('rev-parse', 'HEAD');
+  assert.notEqual(legacyHead, legacyRequest.head);
+  for (const pending of [false, true]) {
+    const label = pending ? 'legacy-pending' : 'legacy-unapproved';
+    const legacy = sdk.SessionManager.create(root, settingsData.sessionDir);
+    const legacyParent = legacy.getSessionId();
+    legacy.appendMessage({ role: 'user', content: 'Disposable legacy committing Engineer.', timestamp: Date.now() });
+    legacy.appendCustomEntry(attempt, { ...legacyRequest, workflow: 'build', parent: legacyParent,
+      repairLimit: 10, executionSettled: true });
+    if (pending) legacy.appendCustomEntry(allowance, { task: legacyRequest.task, afterEntry: legacy.getEntries().at(-1).id,
+      previousLimit: 10, repairsUsed: 10, limit: 15 });
+    const ledgerEntries = manager => manager.getEntries().filter(entry => [attempt, allowance].includes(entry.customType));
+    const saved = ledgerEntries(legacy);
+    const { session: legacyOwner } = await create(sdk.SessionManager.open(legacy.getSessionFile(), settingsData.sessionDir));
+    const ledger = () => ledgerEntries(legacyOwner.sessionManager);
+    try {
+      assert.equal(legacyOwner.sessionId, legacyParent);
+      const before = starts, notice = await command(legacyOwner, `TASK-00561 ${pending ? 16 : 15}`);
+      assert.equal(notice.level, 'warning', notice.message);
+      assert.match(notice.message, /independent Review.*current candidate/i);
+      assert.equal(starts, before);
+      assert.deepEqual(ledger(), saved);
+      await refused(legacyOwner, { ...fresh(`${label}-review-increased`, 'reviewer', 10), repairLimit: 15 },
+        /accounting-changed/, 'no increase applies to an unverified legacy output');
+      if (pending) {
+        await refused(legacyOwner, { ...fresh(`${label}-qa`, 'qa', 10), repairLimit: 10 },
+          /accounting-changed/, 'only independent Review can recover a legacy approval');
+        for (const [suffix, patch] of [['head', { head: '0'.repeat(40) }], ['branch', { branch: 'topic/other' }]]) {
+          await refused(legacyOwner, { ...fresh(`${label}-wrong-${suffix}`, 'reviewer', 10), repairLimit: 10, ...patch },
+            /candidate-changed/, `recovery Review still requires actual Git ${suffix}`);
+        }
+        await refused(legacyOwner, { ...fresh(`${label}-wrong-run`, 'reviewer', 10), repairLimit: 10, context: `${context}.other` },
+          /accounting-changed/, 'recovery Review cannot move to another run');
+      }
+      let retryHead = legacyHead;
+      if (pending) {
+        const request = { ...fresh(`${label}-failed-review`, 'reviewer', 10), repairLimit: 10 };
+        const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+        // Advance the disposable repo after preflight, before the SDK can bind the requested head.
+        registry.spawn = function (...args) {
+          git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Head moves before Review binds');
+          return spawn.apply(this, args);
+        };
+        let result;
+        try { result = await call(legacyOwner, 'fight_build_stage', request); }
+        finally { registry.spawn = spawn; }
+        assert.equal(result.isError, true, text(result));
+        const failed = JSON.parse(text(result));
+        assert.equal(failed.admitted, false);
+        assert.equal(failed.executionSettled, true);
+        assert.equal(failed.reason, 'stage-candidate-changed');
+        assert.equal(failed.head, legacyHead);
+        retryHead = git('rev-parse', 'HEAD');
+        assert.notEqual(retryHead, legacyHead);
+        const failedLedger = ledger(), beforeRetry = starts;
+        for (const head of [retryHead, legacyHead]) {
+          git('update-ref', 'HEAD', head);
+          try {
+            const denied = await command(legacyOwner, 'TASK-00561 15');
+            assert.equal(denied.level, 'warning', denied.message);
+            assert.match(denied.message, /retry independent Review.*unchanged usage/i);
+            assert.equal(starts, beforeRetry);
+            assert.deepEqual(ledger(), failedLedger);
+          } finally { git('update-ref', 'HEAD', retryHead); }
+        }
+      }
+      const reviewed = await dispatch(legacyOwner, `${label}-review`, 'reviewer', 10, 10);
+      assert.equal(reviewed.head, retryHead);
+      assert.deepEqual(ledger().slice(0, saved.length), saved);
+      if (pending) {
+        const reviewLedger = ledger(), beforeApproval = starts;
+        git('update-ref', 'HEAD', legacyHead, retryHead);
+        try {
+          const staleHead = await command(legacyOwner, 'TASK-00561 15');
+          assert.equal(staleHead.level, 'warning', staleHead.message);
+          assert.match(staleHead.message, /Review of the current candidate.*unchanged usage/);
+        } finally { git('update-ref', 'HEAD', retryHead, legacyHead); }
+        git('switch', '-c', 'topic/wrong-approval-branch');
+        try {
+          const staleBranch = await command(legacyOwner, 'TASK-00561 15');
+          assert.equal(staleBranch.level, 'warning', staleBranch.message);
+          assert.match(staleBranch.message, /recorded branch and commit/);
+        } finally { git('switch', reviewed.branch); }
+        assert.equal(starts, beforeApproval);
+        assert.deepEqual(ledger(), reviewLedger);
+      }
+      const approved = await command(legacyOwner, 'TASK-00561 15');
+      assert.equal(approved.level, 'info', approved.message);
+      assert.match(approved.message, /10 repairs used.*Approved total 15.*5 available/);
+      const latestApproval = approvals(legacyOwner).at(-1);
+      assert.equal(entries(legacyOwner).find(entry => entry.id === latestApproval.data.afterEntry).data.attempt, reviewed.attempt);
+      assert.equal(approvals(legacyOwner).length, pending ? 2 : 1);
+      await refused(legacyOwner, { ...fresh(`${label}-stale`, 'qa', 10), repairLimit: 10 },
+        /accounting-changed/, 'the old total is stale after approval against Review');
+      const repaired = await dispatch(legacyOwner, `${label}-repair`, 'engineer', 11, 15, true);
+      assert.equal(repaired.repairLimit - repaired.repairsUsed, 4);
+      writeFileSync(join(evidence, `${label}.json`), JSON.stringify({ controlledOnly: true, sdk: sdk.VERSION,
+        session: legacyParent, ledger: ledger() }, null, 2) + '\n');
+    } finally { await legacyOwner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); legacyOwner.dispose(); }
+  }
+  const manager = sdk.SessionManager.create(root, settingsData.sessionDir);
+  manager.appendMessage({ role: 'user', content: 'Disposable legacy Build history.', timestamp: Date.now() });
+  const parent = manager.getSessionId();
+  for (let used = 5; used <= 10; used++) {
+    const limit = used === 5 ? 5 : 10;
+    if (used === 6) {
+      const previous = manager.getEntries().at(-1);
+      manager.appendCustomEntry(allowance, { task: previous.data.task, afterEntry: previous.id, previousLimit: 5, repairsUsed: 5, limit });
+    }
+    for (const role of ['engineer', 'reviewer']) {
+      const { branch: _notRecorded, ...request } = fresh(`legacy-${role}-${used}`, role, used, role === 'engineer');
+      manager.appendCustomEntry(attempt, { ...request, workflow: 'build', parent, repairLimit: limit, executionSettled: true });
+    }
+  }
+  let { session: owner } = await create(manager), finalAttempt;
+  try {
+    await refused(owner, { ...fresh('exhausted', 'engineer', 11, true), repairLimit: 10 }, /accounting-invalid/, 'exhausted legacy Build');
+    await refused(owner, { ...fresh('unapproved', 'engineer', 11, true), repairLimit: 15 }, /accounting-changed/, 'tool cannot approve an increase');
+    const before = entries(owner).filter(entry => [attempt, allowance].includes(entry.customType));
+    for (const args of ['15', 'TASK-00561 -1', 'TASK-00561 +15', 'TASK-00561 1.5', 'TASK-00561 1e2',
+      'TASK-00561 15 extra', 'TASK-00561 0', 'TASK-00561 10', 'TASK-00561 9007199254740993', 'TASK-99999 15']) {
+      assert.equal((await command(owner, args)).level, 'warning', args);
+    }
+    assert.equal((await command(owner, 'TASK-00561 15', 'rpc')).level, 'warning');
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), before);
+    const beforeApproval = starts, notice = await command(owner, 'TASK-00561 15');
+    assert.equal(starts, beforeApproval);
+    assert.equal(notice.level, 'info', notice.message);
+    assert.match(notice.message, /10 repairs used.*Approved total 15.*5 available/);
+    for (const total of [14, 15]) assert.equal((await command(owner, `TASK-00561 ${total}`)).level, 'warning');
+    assert.deepEqual(entries(owner).filter(entry => entry.customType === attempt), before.filter(entry => entry.customType === attempt));
+    const file = manager.getSessionFile(), saved = [...before, approvals(owner).at(-1)];
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), saved);
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
+    assert.equal(owner.sessionId, parent);
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), saved);
+    git('switch', '-c', 'topic/other-legacy-branch');
+    try {
+      await refused(owner, { ...fresh('legacy-branch-drift', 'qa', 10), branch: 'topic/other-legacy-branch', repairLimit: 15 },
+        /accounting-changed/, 'approval pins the current branch when older history lacks one');
+    } finally { git('switch', 'topic/controlled-consumer'); }
+    const qa10 = await dispatch(owner, 'qa-10', 'qa', 10, 15);
+    assert.equal(qa10.repairLimit - qa10.repairsUsed, 5);
+    assert.equal((await command(owner, 'TASK-00561 12')).level, 'warning');
+    assert.deepEqual(approvals(owner), saved.filter(entry => entry.customType === allowance));
+    const repair11 = await dispatch(owner, 'repair-11', 'engineer', 11, 15, true, [() =>
+      ai.fauxAssistantMessage([ai.fauxToolCall('bash', {
+        command: 'git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -m "Controlled Engineer repair"',
+      })], { stopReason: 'toolUse' })]);
+    const committedHead = git('rev-parse', 'HEAD');
+    assert.notEqual(committedHead, repair11.head);
+    assert.equal(git('rev-parse', 'HEAD^'), repair11.head);
+    assert.equal(repair11.repairLimit - repair11.repairsUsed, 4);
+    const newAttempts = entries(owner).filter(entry => entry.customType === attempt).slice(before.filter(entry => entry.customType === attempt).length);
+    assert.deepEqual(newAttempts.map(entry => [entry.data.attempt, entry.data.repairsUsed, entry.data.repairLimit, entry.data.executionSettled]),
+      [[qa10.attempt, 10, 15, false], [qa10.attempt, 10, 15, true],
+        [repair11.attempt, 11, 15, false], [repair11.attempt, 11, 15, true]]);
+    for (const total of [31, 32]) {
+      const increased = await command(owner, `TASK-00561 ${total}`);
+      assert.equal(increased.level, 'info', increased.message);
+    }
+    const pendingReview = JSON.parse(JSON.stringify(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType))));
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
+    assert.equal(owner.sessionId, parent);
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), pendingReview);
+    for (const stale of [15, 31]) await refused(owner, { ...fresh(`stale-${stale}`, 'reviewer', 11), repairLimit: stale },
+      /accounting-changed/, `not the latest approved total: ${stale}`);
+    await refused(owner, { ...fresh('engineer-input', 'reviewer', 11), head: repair11.head, repairLimit: 32 },
+      /accounting-changed/, 'the Engineer input is no longer the approved candidate');
+    await refused(owner, { ...fresh('other-branch', 'reviewer', 11), branch: 'topic/other', repairLimit: 32 },
+      /accounting-changed/, 'approval cannot transfer to another branch');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Unrelated change');
+    const driftedHead = git('rev-parse', 'HEAD');
+    try {
+      await refused(owner, { ...fresh('drifted-head', 'reviewer', 11), repairLimit: 32 },
+        /accounting-changed/, 'actual Git HEAD drifted after Engineer settlement');
+      await refused(owner, { ...fresh('settled-head-not-current', 'reviewer', 11), head: committedHead, repairLimit: 32 },
+        /candidate-changed/, 'the approved candidate must still match actual Git HEAD');
+    } finally { git('update-ref', 'HEAD', committedHead, driftedHead); }
+    const review11 = await dispatch(owner, 'review-11', 'reviewer', 11, 32);
+    assert.equal(review11.head, committedHead);
+    const repair12 = await dispatch(owner, 'repair-12', 'engineer', 12, 32, true);
+    assert.equal(repair12.repairLimit - repair12.repairsUsed, 20);
+    await dispatch(owner, 'review-12', 'reviewer', 12, 32);
+    await dispatch(owner, 'qa-12', 'qa', 12, 32);
+    finalAttempt = await dispatch(owner, 'land-12', 'land', 12, 32);
+    const ledger = entries(owner).filter(entry => [attempt, allowance].includes(entry.customType));
+    assert.deepEqual(ledger.slice(0, pendingReview.length), pendingReview);
+    assert.deepEqual(approvals(owner).map(entry => [entry.data.repairsUsed, entry.data.limit]), [[5, 10], [10, 15], [11, 31], [11, 32]]);
+    assert.equal(ledger.find(entry => entry.id === approvals(owner).at(-1).data.afterEntry).data.attempt, repair11.attempt);
+    rememberSdkSession(owner.sessionManager);
+    assert.equal((await command(owner, 'TASK-00561 33')).level, 'warning', 'an SDK agent cannot use even the owning history');
+    assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), ledger);
+    writeFileSync(join(evidence, 'repair-allowance.json'), JSON.stringify({ controlledOnly: true, sdk: sdk.VERSION,
+      session: parent, ledger }, null, 2) + '\n');
+  } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
+  const { session: other } = await create();
+  try {
+    assert.equal((await command(other, 'TASK-00561 15')).level, 'warning');
+    await refused(other, { ...fresh('other-build', 'engineer', 11, true), repairLimit: 15 }, /accounting-changed/, 'another Build has no approval');
+    other.sessionManager.appendCustomEntry(attempt, finalAttempt);
+    await refused(other, { ...fresh('copied-build', 'reviewer', 12), repairLimit: 32 }, /accounting-changed/, 'another Build cannot copy an extended total');
+    assert.deepEqual(approvals(other), []);
+  } finally { await other.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); other.dispose(); }
+  console.log('PASS: controlled repair command, legacy history, exact resume, stage accounting and authority');
+};
+await repairs();
 for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
 ({ session } = await create());
 try { await refused(session, fresh('without-build'), /build-authority-required/, 'ordinary unassigned parent cannot dispatch'); }

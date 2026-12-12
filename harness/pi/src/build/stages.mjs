@@ -1,11 +1,11 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, sep } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, sep } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
 import { stageHistory } from './history.mjs';
+import { canonical, git, readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
 import { syncInstructions, syncScope } from './sync.mjs';
@@ -13,8 +13,6 @@ import { syncInstructions, syncScope } from './sync.mjs';
 const harness = fileURLToPath(new URL('../..', import.meta.url));
 const terminal = new Set(['completed', 'steered', 'aborted', 'stopped', 'error']);
 const fail = code => { throw new Error(code); };
-const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 5000, maxBuffer: 1024 * 1024 }).trim();
-const canonical = path => typeof path === 'string' && isAbsolute(path) && realpathSync(path) === path;
 const inside = (path, root) => path.startsWith(root + sep);
 const document = path => {
   if (!canonical(path)) fail('stage-context-path-invalid');
@@ -31,9 +29,13 @@ const authorized = (ctx, request) => {
       workflow.skill === 'build' && request.sync !== undefined) fail('stage-workflow-scope-invalid');
   return workflow.skill;
 };
+const candidateHead = request => {
+  const { head, branch } = readCandidate(request.checkout);
+  if (branch !== request.branch) fail('stage-candidate-changed');
+  return head;
+};
 const candidate = request => {
-  if (git(request.checkout, 'rev-parse', 'HEAD') !== request.head ||
-      git(request.checkout, 'branch', '--show-current') !== request.branch) fail('stage-candidate-changed');
+  if (candidateHead(request) !== request.head) fail('stage-candidate-changed');
 };
 
 /** Preflight a fresh stage, never choose the next stage or accept its evidence */
@@ -46,13 +48,8 @@ export function prepareStage(ctx, request, { registry }) {
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
-  if (!canonical(request.checkout) || git(request.checkout, 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-checkout-mismatch');
-  const registrations = git(ctx.cwd, 'worktree', 'list', '--porcelain', '-z').split('\0');
-  const common = cwd => realpathSync(git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
-  if (!registrations.includes(`worktree ${request.checkout}`) || common(ctx.cwd) !== common(request.checkout)) fail('stage-checkout-unregistered');
+  requireRegisteredCheckout(ctx.cwd, request);
   const base = request.base;
-  // Git lists the primary worktree first, even when invoked from a linked checkout.
-  if (registrations[0] !== `worktree ${base}` || !canonical(base) || common(base) !== common(request.checkout)) fail('stage-base-mismatch');
   if (!canonical(request.attempt) || !inside(request.attempt, join(base, '.runs/build', request.task))) fail('stage-attempt-outside-build');
   if (typeof request.branch !== 'string' || !request.branch || !/^[a-f0-9]{40}$/.test(request.head)) fail('stage-candidate-changed');
   candidate(request);
@@ -107,7 +104,7 @@ export async function runStage(pi, ctx, request, options) {
     thinking: request.thinking, instructions: prepared.instructions, requiredExtensions: prepared.requiredExtensions,
     sessionDir: join(request.attempt, 'sessions') };
   const identity = { workflow: prepared.workflow, sync: prepared.sync, context: request.context, route: 'upstream-sdk-stage', parent, task: request.task, attempt: request.attempt,
-    role: prepared.role, checkout: request.checkout, base: prepared.base, head: request.head,
+    role: prepared.role, checkout: request.checkout, base: prepared.base, branch: request.branch, head: request.head,
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest };
   let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
@@ -189,7 +186,14 @@ export async function runStage(pi, ctx, request, options) {
     if (!unknown && !currentRun(record)) { unknown = true; cancel('stage-run-changed'); }
     executionSettled = !unknown && settled && !session?.isStreaming;
     if (session && !reason && !stageIdentity(session, parent, { settledLand: executionSettled })) binding.failure = 'stage-final-identity-mismatch';
-    const outcome = { ...identity, id, session: session?.sessionManager.getSessionId() ?? null,
+    // Capture the candidate while settling the bound Engineer, not later during approval or dispatch.
+    let settledCandidate;
+    if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
+        prepared.workflow === 'build' && prepared.role === 'engineer') {
+      if (git(request.checkout, 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-checkout-mismatch');
+      settledCandidate = { head: candidateHead(request), branch: request.branch };
+    }
+    const outcome = { ...identity, ...(settledCandidate && { settledCandidate }), id, session: session?.sessionManager.getSessionId() ?? null,
       effective: session ? { provider: session.model?.provider ?? null, model: session.model?.id ?? null, thinking: session.thinkingLevel ?? null } : null,
       admitted: binding?.admitted === true, upstreamStatus: record?.status ?? null,
       state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure ? 'error' : record?.status ?? 'uncertain',
