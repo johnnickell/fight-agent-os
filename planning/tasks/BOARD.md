@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | — | — |
-| 8 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | ready-for-agent | — | — |
 | 11 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | — (standalone chore) | ready-for-agent | — | — |
@@ -526,6 +525,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 8 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | [TICKET-00142 — Share white-label React and Bootstrap account journeys](../tickets/00142-TICKET.md) | done | — | [PR #311](https://github.com/johnnickell/fight-agent-os/pull/311) |
 | 8 | [TASK-00641](00641-TASK.md) | Require the canonical base for Build reports | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | done | — | [PR #369](https://github.com/johnnickell/fight-agent-os/pull/369) |
 | 8 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | — (standalone bug) | done | — | [PR #413](https://github.com/johnnickell/fight-agent-os/pull/413) |
+| 8 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | done | — | [PR #463](https://github.com/johnnickell/fight-agent-os/pull/463) |
 | 9 | [TASK-00009](00009-TASK.md) | Accept the application ownership and orchestration ADR | [TICKET-00008 — Establish application ownership and orchestration boundaries](../tickets/00008-TICKET.md) | done | — | [PR #13](https://github.com/johnnickell/fight-agent-os/pull/13) |
 | 9 | [TASK-00572](00572-TASK.md) | Adopt Common DBAL transaction boundary for existing persistence | [TICKET-00133 — Adopt canonical transaction and audit contracts](../tickets/00133-TICKET.md) | done | — | [PR #253](https://github.com/johnnickell/fight-agent-os/pull/253) |
 | 9 | [TASK-00597](00597-TASK.md) | Browse Users through shared stateful tables and URL-backed queries | [TICKET-00143 — Browse shared stateful tables with restorable URL queries](../tickets/00143-TICKET.md) | done | — | [PR #316](https://github.com/johnnickell/fight-agent-os/pull/316) |

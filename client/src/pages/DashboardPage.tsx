@@ -94,7 +94,8 @@ export default function DashboardPage({ cache }: { cache: AuthorityCache }) {
             <p>
               Each shortcut is shown only for its own permission. Users opens the read-only
               directory; Invite User issues an ordinary invitation. Invitation Admin explains how to
-              open a pending user's status. Elevated issuance remains unavailable.
+              open a pending user's status. Elevated invitations are issued separately and require
+              both invitation and Super Admin assignment permissions and explicit confirmation.
             </p>
             <DestinationLinks
               cache={cache}

@@ -550,6 +550,10 @@ describe('authoritative frame transitions', () => {
         ).toBeVisible();
       else if (route.destination === 'roles' || route.destination === 'permissions')
         expect(await screen.findByText('Access denied')).toBeVisible();
+      else if (route.pathname === '/account')
+        expect(
+          screen.getByText(/If you have permission, review your active sessions/)
+        ).toBeVisible();
       else expect(screen.getByText(route.availability ?? '')).toBeVisible();
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'User Menu' }));
