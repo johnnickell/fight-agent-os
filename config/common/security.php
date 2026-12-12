@@ -6,13 +6,11 @@ use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Security\Password\Argon2idPasswords;
 use App\Application\Authorization\UnavailableEmailChangeAdministration;
 use Fight\AccessControl\Application\AccessControl\EmailChangeGrant\Service\EmailChangeAdministrationAuthorization;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Auth\Hmac\HmacRequestService;
 use Fight\Common\Application\Auth\RequestService;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\PasswordValidator;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Service\Container;
 use Symfony\Component\Validator\Validation;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
@@ -32,11 +30,7 @@ return static function (Container $container): void {
         return Validation::createValidator();
     });
     $container->set(InstallationPermissionAdmission::class, static fn(Container $container) =>
-        new InstallationPermissionAdmission(
-            $container->get(UserRepository::class),
-            $container->get(RoleRepository::class),
-            $container->get(PermissionRepository::class)
-        ));
+        new InstallationPermissionAdmission($container->get(QueryBus::class)));
     $container->set(
         EmailChangeAdministrationAuthorization::class,
         static fn(): EmailChangeAdministrationAuthorization => new UnavailableEmailChangeAdministration()

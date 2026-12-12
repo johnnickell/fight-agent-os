@@ -61,6 +61,7 @@ use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Tests\Support\AuthorityQueries;
 
 /**
  * Class AuthorityRepositoryTest
@@ -366,7 +367,11 @@ final class AuthorityRepositoryTest extends TestCase
             new AuthorizationReferenceFences($this->connection),
             new AuthenticationAuthorityFences($this->connection)
         );
-        $authority = new InstallationPermissionAdmission($users, $this->roles, $this->permissions);
+        $authority = new InstallationPermissionAdmission(AuthorityQueries::installation(
+            $users,
+            $this->roles,
+            $this->permissions
+        ));
         $readCallback = InstallationSessionAdministration::forRead($authority);
         $revokeCallback = InstallationSessionAdministration::forRevocation($authority);
         $emailCallback = new UnavailableEmailChangeAdministration();

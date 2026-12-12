@@ -56,8 +56,8 @@ final readonly class InviteOrdinaryUser implements Command
     public function toArray(): array
     {
         return [
-            'operator_id'    => $this->operator->operatorId->toString(),
-            'audit_actor_id' => $this->operator->auditActorId,
+            'operator_id'    => $this->operator->operatorId()->toString(),
+            'audit_actor_id' => $this->operator->auditActorId(),
             'email'          => $this->email->toString(),
             'user_id'        => $this->userId->toString(),
             'invocation_id'  => $this->invocationId->toString()

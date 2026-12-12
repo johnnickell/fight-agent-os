@@ -50,6 +50,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 use Tooling\OpenApi\Document;
 
 /**
@@ -97,9 +98,7 @@ final class UserLifecycleApiTest extends TestCase
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
         $container->set(AuthenticateAccessToken::class, static fn(Container $c) => new AuthenticateAccessToken(
             $tokens->jwt,
-            $c->get(UserRepository::class),
-            $c->get(RefreshSessionRepository::class),
-            $tokens->clock
+            AuthorityQueries::withClock($c, $tokens->clock)
         ));
         $container->set(AuthoritativePrincipalResolver::class, static fn(Container $c) =>
             new AuthoritativePrincipalResolver(

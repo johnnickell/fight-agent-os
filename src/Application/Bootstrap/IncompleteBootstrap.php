@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Authorization;
+namespace App\Application\Bootstrap;
 
 use App\Domain\Bootstrap\BootstrapState;
 use RuntimeException;
@@ -17,8 +17,16 @@ final class IncompleteBootstrap extends RuntimeException
     /**
      * Constructs IncompleteBootstrap
      */
-    public function __construct(public readonly BootstrapState $state)
+    public function __construct(private readonly BootstrapState $state)
     {
         parent::__construct('Bootstrap did not establish all required facts.');
+    }
+
+    /**
+     * Returns the observed bootstrap progress
+     */
+    public function state(): BootstrapState
+    {
+        return $this->state;
     }
 }

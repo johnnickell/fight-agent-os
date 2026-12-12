@@ -21,10 +21,10 @@ final readonly class ListOwnedSessions implements Query
      * Constructs ListOwnedSessions
      */
     public function __construct(
-        public UserId $userId,
-        public RefreshSessionId $currentSessionId,
-        public int $page,
-        public int $perPage
+        private UserId $userId,
+        private RefreshSessionId $currentSessionId,
+        private int $page,
+        private int $perPage
     ) {
         if ($page < 1 || $page > 1000 || $perPage < 1 || $perPage > 100) {
             throw new InvalidArgumentException('Invalid session pagination.');
@@ -65,6 +65,22 @@ final readonly class ListOwnedSessions implements Query
             'page'             => $this->page,
             'perPage'          => $this->perPage
         ];
+    }
+
+    /**
+     * Returns the requesting session owner
+     */
+    public function userId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
+     * Returns the requesting browser's session identity
+     */
+    public function currentSessionId(): RefreshSessionId
+    {
+        return $this->currentSessionId;
     }
 
     /**

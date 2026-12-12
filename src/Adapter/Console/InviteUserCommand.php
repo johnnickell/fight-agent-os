@@ -95,7 +95,7 @@ final class InviteUserCommand extends Command
             ConsoleUserOutput::failure(
                 $error,
                 $failure->state,
-                $operator->operatorId->toString(),
+                $operator->operatorId()->toString(),
                 InstallationManagedPolicy::USER_ROLE_ID,
                 self::FAILURE_MESSAGE
             );

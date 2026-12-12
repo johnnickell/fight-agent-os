@@ -43,8 +43,8 @@ VALUES (?, ?, ?, ?) ON CONFLICT (session_id) DO NOTHING
 SQL,
             [
                 $id->toString(),
-                $device->browserFamily->value,
-                $device->deviceClass->value,
+                $device->browserFamily()->value,
+                $device->deviceClass()->value,
                 RefreshSessionRecords::date($expiresAt)
             ]
         ));

@@ -83,7 +83,7 @@ final class OrdinaryInvitationTest extends TestCase
         self::assertInstanceOf(AssignRoleToUser::class, $this->effects[1]);
         self::assertInstanceOf(SystemId::class, $this->effects[0]->getActorId());
         self::assertInstanceOf(SystemId::class, $this->effects[1]->getActorId());
-        self::assertSame('console:'.$message->operator->operatorId, $this->evidence[0]->actorId);
+        self::assertSame('console:'.$message->operator->operatorId(), $this->evidence[0]->actorId);
         self::assertTrue($this->evidence[0]->userId->equals($message->userId));
         self::assertTrue($this->evidence[0]->roleId->equals($this->effects[1]->getRoleId()));
         self::assertSame($message->toArray(), InviteOrdinaryUser::fromArray($message->toArray())->toArray());

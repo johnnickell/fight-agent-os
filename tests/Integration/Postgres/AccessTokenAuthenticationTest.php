@@ -14,7 +14,9 @@ use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Persistence\Repository\PostgresRefreshSessionRepository;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
+use App\Application\Authorization\Permission\QueryHandler\GetPermissionByNameHandler;
 use App\Application\Authorization\PermissionGuard;
+use App\Application\Security\Session\QueryHandler\CheckAccessSessionHandler;
 use DateInterval;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -62,6 +64,7 @@ use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 
 /**
  * Proves real package issuance and request authentication against guarded PostgreSQL
@@ -219,9 +222,11 @@ final class AccessTokenAuthenticationTest extends TestCase
             try {
                 $context = new AuthenticateAccessToken(
                     $this->fixture->jwt,
-                    $this->users,
-                    $this->sessions,
-                    $this->fixture->clock
+                    AuthorityQueries::through(new CheckAccessSessionHandler(
+                        $this->users,
+                        $this->sessions,
+                        $this->fixture->clock
+                    ))
                 )->authenticate($tokens->getAccessToken()->toString());
             } catch (AuthenticationRequired) {
                 // Direct Bearer refusal must not hide a forbidden refresh rotation.
@@ -463,9 +468,14 @@ final class AccessTokenAuthenticationTest extends TestCase
         $users ??= $this->users;
         $permissions = $this->createStub(PermissionRepository::class);
 
+        $queryBus = AuthorityQueries::through(
+            new CheckAccessSessionHandler($users, $this->sessions, $this->fixture->clock),
+            new GetPermissionByNameHandler($permissions)
+        );
+
         return new ApiActionSecurity(
             new BearerCredential(),
-            new AuthenticateAccessToken($this->fixture->jwt, $users, $this->sessions, $this->fixture->clock),
+            new AuthenticateAccessToken($this->fixture->jwt, $queryBus),
             new AuthoritativePrincipalResolver(
                 $users,
                 $this->sessions,
@@ -473,7 +483,7 @@ final class AccessTokenAuthenticationTest extends TestCase
                 $permissions,
                 $this->fixture->clock
             ),
-            $permissions,
+            $queryBus,
             new PermissionGuard()
         );
     }

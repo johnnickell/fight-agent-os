@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace App\Adapter\Security\AccessToken;
 
+use App\Domain\Security\Session\Query\CheckAccessSession;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
-use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
-use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Auth\Security\TokenDecoder;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use SensitiveParameter;
 use Throwable;
 
@@ -28,9 +26,7 @@ final readonly class AuthenticateAccessToken
      */
     public function __construct(
         private TokenDecoder $tokens,
-        private UserRepository $users,
-        private RefreshSessionRepository $sessions,
-        private Clock $clock
+        private QueryBus $queryBus
     ) {
     }
 
@@ -43,22 +39,14 @@ final readonly class AuthenticateAccessToken
             $claims = $this->tokens->decode($token);
             $userId = UserId::fromString($claims['sub']);
             $sessionId = RefreshSessionId::fromString($claims['sid']);
-            $session = $this->sessions->getById($sessionId);
-            $user = $this->users->getById($userId);
-            $now = $this->clock->now();
-            if (
-                $user === null
-                || $session === null
-                || !$user->getId()->equals($userId)
-                || !$session->getId()->equals($sessionId)
-                || !$session->getUserId()->equals($userId)
-                || $user->getState() !== UserState::ACTIVE
-                || !$session->isUsableAt($now)
-                || $user->getAuthenticationVersion() !== $claims['auth_version']
-                || $session->getAuthenticationVersion() !== $claims['auth_version']
-                || $claims['iat'] < $session->getCreatedAt()->getTimestamp()
-                || $now->getTimestamp() >= $claims['exp']
-            ) {
+            $matches = $this->queryBus->fetch(new CheckAccessSession(
+                $userId,
+                $sessionId,
+                $claims['auth_version'],
+                $claims['iat'],
+                $claims['exp']
+            ));
+            if ($matches !== true) {
                 throw new AuthenticationRequired();
             }
 

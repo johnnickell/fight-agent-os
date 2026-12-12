@@ -15,11 +15,43 @@ final readonly class BootstrapState
      * Constructs BootstrapState
      */
     public function __construct(
-        public string $admission,
-        public string $invitation = 'unknown',
-        public string $assignment = 'unknown',
-        public string $audit = 'unconfirmed'
+        private string $admission,
+        private string $invitation = 'unknown',
+        private string $assignment = 'unknown',
+        private string $audit = 'unconfirmed'
     ) {
+    }
+
+    /**
+     * Returns the observed admission status
+     */
+    public function admission(): string
+    {
+        return $this->admission;
+    }
+
+    /**
+     * Returns the observed invitation status
+     */
+    public function invitation(): string
+    {
+        return $this->invitation;
+    }
+
+    /**
+     * Returns the observed assignment status
+     */
+    public function assignment(): string
+    {
+        return $this->assignment;
+    }
+
+    /**
+     * Returns the observed audit status
+     */
+    public function audit(): string
+    {
+        return $this->audit;
     }
 
     /**

@@ -11,6 +11,7 @@ use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Security\AccessToken\AccessJwt;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
 use App\Application\AccessControl\User\QueryHandler\ListDirectoryUsersHandler;
+use App\Domain\AccessControl\User\Query\ListDirectoryUsers;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
@@ -31,6 +32,8 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\ListUsers;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
@@ -50,6 +53,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 use Tests\Support\CatalogQueryProbe;
 use Tooling\OpenApi\Document;
 
@@ -98,9 +102,7 @@ final class UserDirectoryApiTest extends TestCase
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
         $container->set(AuthenticateAccessToken::class, static fn(Container $c) => new AuthenticateAccessToken(
             $tokens->jwt,
-            $c->get(UserRepository::class),
-            $c->get(RefreshSessionRepository::class),
-            $tokens->clock
+            AuthorityQueries::withClock($c, $tokens->clock)
         ));
         $container->set(AuthoritativePrincipalResolver::class, static fn(Container $c) =>
             new AuthoritativePrincipalResolver(
@@ -147,7 +149,9 @@ final class UserDirectoryApiTest extends TestCase
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
         $this->token = $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
-        $this->probe = new CatalogQueryProbe();
+        $this->probe = new CatalogQueryProbe([
+            ListDirectoryUsers::class, ListUsers::class, GetUserById::class, GetRoleById::class
+        ]);
         $container->get('messaging.query.bus')->addFilter($this->probe);
     }
 

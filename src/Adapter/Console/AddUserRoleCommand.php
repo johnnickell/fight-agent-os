@@ -92,7 +92,7 @@ final class AddUserRoleCommand extends Command
             ConsoleUserOutput::failure(
                 $error,
                 $failure->state,
-                $operator->operatorId->toString(),
+                $operator->operatorId()->toString(),
                 $roleId->toString(),
                 self::FAILURE_MESSAGE,
                 false

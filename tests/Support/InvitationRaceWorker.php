@@ -82,9 +82,7 @@ final class InvitationRaceWorker
                 $container->set(AuthenticateAccessToken::class, static fn(Container $c): AuthenticateAccessToken =>
                     new AuthenticateAccessToken(
                         $jwt,
-                        $c->get(UserRepository::class),
-                        $c->get(RefreshSessionRepository::class),
-                        $clock
+                        AuthorityQueries::withClock($c, $clock)
                     ));
                 $container->set(
                     AuthoritativePrincipalResolver::class,

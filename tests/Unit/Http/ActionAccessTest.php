@@ -22,11 +22,11 @@ final class ActionAccessTest extends TestCase
      */
     public function testActualActions(): void
     {
-        self::assertTrue(ActionAccess::inspect(CsrfBootstrapAction::class.':handle')->public);
-        self::assertTrue(ActionAccess::inspect(ReadValidationAction::class.':handle')->public);
+        self::assertTrue(ActionAccess::inspect(CsrfBootstrapAction::class.':handle')->isPublic());
+        self::assertTrue(ActionAccess::inspect(ReadValidationAction::class.':handle')->isPublic());
         $me = ActionAccess::inspect(ReadCurrentPrincipalAction::class.':handle');
-        self::assertFalse($me->public);
-        self::assertSame([], $me->permissions);
+        self::assertFalse($me->isPublic());
+        self::assertSame([], $me->permissions());
     }
 
     /**
@@ -35,10 +35,10 @@ final class ActionAccessTest extends TestCase
     public function testConjunctionWithoutConstruction(): void
     {
         $access = ActionAccess::inspect(PermissionDeclaration::class.':handle');
-        self::assertFalse($access->public);
+        self::assertFalse($access->isPublic());
         self::assertSame(['READ_USERS', 'READ_ROLES'], array_map(
             static fn($name): string => $name->toString(),
-            $access->permissions
+            $access->permissions()
         ));
     }
 

@@ -47,14 +47,14 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
             $subjectId = $payload['subject']['id'];
             $context = $payload;
         } else {
-            $actorId = (string) $evidence->actorId;
+            $actorId = $evidence instanceof BootstrapEvidence ? $evidence->actorId() : (string) $evidence->actorId;
             $action = match (true) {
                 $evidence instanceof BootstrapEvidence      => 'user.bootstrap_completed',
                 $evidence instanceof OperatorMembershipEvidence  => 'user.console_role_assigned',
                 $evidence instanceof InvitationRoleEvidence => 'user.invitation_role_confirmed'
             };
             $subjectType = 'user';
-            $subjectId = $evidence->userId->toString();
+            $subjectId = ($evidence instanceof BootstrapEvidence ? $evidence->userId() : $evidence->userId)->toString();
             // Keep historical facts; new operator confirmations identify their invocation.
             $context = $evidence instanceof BootstrapEvidence ? (object) [] : [
                 'role_id' => $evidence->roleId->toString(),

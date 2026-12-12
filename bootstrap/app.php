@@ -18,7 +18,7 @@ require sprintf('%s/vendor/autoload.php', dirname(__DIR__));
 $container = require sprintf('%s/config/services.php', dirname(__DIR__));
 
 // Validate the complete HTTP security graph before any route can serve a request.
-$production = $container->get(HttpSecurityConfiguration::class)->production;
+$production = $container->get(HttpSecurityConfiguration::class)->isProduction();
 $container->get(AuthAdmission::class);
 $container->get(ActivationAdmission::class);
 $container->get(InvitationRatePolicy::class);

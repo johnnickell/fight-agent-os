@@ -7,11 +7,11 @@ namespace App\Adapter\Http\Action\Api\V1\Sessions;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Sessions\SessionRevocationResponder;
+use App\Domain\Security\Session\Query\GetSessionOwner;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Command\RevokeSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionRevocationReasonException;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Attribute\Validation;
@@ -19,6 +19,7 @@ use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
@@ -37,7 +38,7 @@ final readonly class RevokeUserSessionAction
      * Constructs RevokeUserSessionAction
      */
     public function __construct(
-        private RefreshSessionRepository $refreshSessionRepository,
+        private QueryBus $queryBus,
         private CommandBus $commandBus,
         private SessionRevocationResponder $responder
     ) {
@@ -137,8 +138,8 @@ final readonly class RevokeUserSessionAction
             throw new PermissionDenied();
         }
         $targetId = RefreshSessionId::fromString($session);
-        $target = $this->refreshSessionRepository->getById($targetId);
-        if ($target === null || !$target->getUserId()->equals($targetUser)) {
+        $owner = $this->queryBus->fetch(new GetSessionOwner($targetId));
+        if (!$owner instanceof UserId || !$owner->equals($targetUser)) {
             throw new StateConflict();
         }
         $command = new RevokeSession(

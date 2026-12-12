@@ -249,6 +249,44 @@ final class PostgresRefreshSessionRepositoryTest extends TestCase
     }
 
     /**
+     * Matches browser cleanup by the current owner first, falling back only on a missing current digest
+     */
+    #[DataProvider('browserOwnershipCases')]
+    public function testBrowserOwnership(bool $current, bool $historical, bool $sameOwner, bool $matches): void
+    {
+        $row = $this->storedRow();
+        $credential = RefreshCredential::fromString(str_repeat('ab', 32));
+        $target = $sameOwner ? UserId::fromString($row['user_id']) : UserId::generate();
+        $connection = $this->connection(false);
+        $connection->expects(self::exactly($current ? 1 : 2))->method('executeQuery')->willReturnCallback(
+            function (string $sql, array $parameters) use ($row, $credential, $current, $historical): Result {
+                $used = str_contains($sql, 'SELECT refresh_session_id');
+                self::assertSame(['digest' => $credential->digest()], $parameters);
+                $result = $this->createStub(Result::class);
+                $result->method('fetchAssociative')->willReturn(($used ? $historical : $current) ? $row : false);
+
+                return $result;
+            }
+        );
+
+        self::assertSame($matches, $this->repository($connection)->matchesBrowserSession($credential, $target));
+    }
+
+    /**
+     * Supplies current, rotated, missing and foreign browser material
+     *
+     * @return iterable<string, array{bool, bool, bool, bool}>
+     */
+    public static function browserOwnershipCases(): iterable
+    {
+        yield 'current' => [true, false, true, true];
+        yield 'rotated' => [false, true, true, true];
+        yield 'missing' => [false, false, true, false];
+        yield 'foreign current' => [true, true, false, false];
+        yield 'foreign rotated' => [false, true, false, false];
+    }
+
+    /**
      * Applies identical active-session eligibility to the page, its total and the unbounded read
      */
     #[DataProvider('activeListingModes')]

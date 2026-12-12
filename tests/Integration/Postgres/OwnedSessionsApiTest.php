@@ -13,6 +13,7 @@ use App\Application\Security\Session\DeviceClass;
 use App\Application\Security\Session\DeviceDescriptor;
 use App\Application\Security\Session\SessionPresentation;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Security\Session\Query\ListOwnedSessions;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -48,6 +49,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 use Tests\Support\CatalogQueryProbe;
 use Tooling\OpenApi\Document;
 
@@ -96,9 +98,7 @@ final class OwnedSessionsApiTest extends TestCase
         $container->set(AccessJwt::class, fn(): AccessJwt => $this->tokens->jwt);
         $container->set(AuthenticateAccessToken::class, fn(Container $c) => new AuthenticateAccessToken(
             $this->tokens->jwt,
-            $c->get(UserRepository::class),
-            $c->get(RefreshSessionRepository::class),
-            $this->tokens->clock
+            AuthorityQueries::withClock($c, $this->tokens->clock)
         ));
         $container->set(AuthoritativePrincipalResolver::class, fn(Container $c) => new AuthoritativePrincipalResolver(
             $c->get(UserRepository::class),
@@ -126,7 +126,7 @@ final class OwnedSessionsApiTest extends TestCase
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
         $this->token = $this->tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
-        $this->probe = new CatalogQueryProbe();
+        $this->probe = new CatalogQueryProbe([ListOwnedSessions::class, ListActiveSessions::class]);
         $container->get('messaging.query.bus')->addFilter($this->probe);
     }
 
@@ -332,7 +332,7 @@ SQL);
             $this->session->getAbsoluteExpiresAt()->modify('+1 year')
         );
         $id = $this->session->getId()->toString();
-        self::assertSame('Chrome', $store->descriptors([$id])[$id]->browserFamily->value);
+        self::assertSame('Chrome', $store->descriptors([$id])[$id]->browserFamily()->value);
         self::assertSame([], $store->descriptors([]));
         $this->connection->executeStatement(
             'ALTER TABLE session_presentation ADD CONSTRAINT presentation_abort CHECK (FALSE) NOT VALID'

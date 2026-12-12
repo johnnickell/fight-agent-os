@@ -7,6 +7,7 @@ namespace App\Adapter\Persistence\Repository;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\PostgresAtomicOperation;
 use App\Adapter\Persistence\RefreshSessionRecords;
+use App\Domain\Security\Session\BrowserSessionOwnership;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
@@ -22,6 +23,7 @@ use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use LogicException;
+use SensitiveParameter;
 
 /**
  * Class PostgresRefreshSessionRepository
@@ -32,7 +34,7 @@ use LogicException;
  * revocation and both expiries at the supplied time. Replacement compares complete expected state and the exact
  * next revision before appending the superseded digest.
  */
-final readonly class PostgresRefreshSessionRepository implements RefreshSessionRepository
+final readonly class PostgresRefreshSessionRepository implements RefreshSessionRepository, BrowserSessionOwnership
 {
     /**
      * Constructs PostgresRefreshSessionRepository
@@ -102,7 +104,7 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
     /**
      * @inheritDoc
      */
-    public function getByCredential(RefreshCredential $refreshCredential): ?RefreshSession
+    public function getByCredential(#[SensitiveParameter] RefreshCredential $refreshCredential): ?RefreshSession
     {
         $row = $this->sessionSnapshot()
             ->where('credential_digest = :digest')
@@ -115,7 +117,7 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
     /**
      * @inheritDoc
      */
-    public function getByUsedCredential(RefreshCredential $refreshCredential): ?RefreshSession
+    public function getByUsedCredential(#[SensitiveParameter] RefreshCredential $refreshCredential): ?RefreshSession
     {
         $row = $this->sessionSnapshot()
             ->where(<<<'SQL'
@@ -125,6 +127,16 @@ final readonly class PostgresRefreshSessionRepository implements RefreshSessionR
             ->fetchAssociative();
 
         return $row === false ? null : RefreshSessionRecords::hydrate($row);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function matchesBrowserSession(#[SensitiveParameter] RefreshCredential $credential, UserId $userId): bool
+    {
+        $session = $this->getByCredential($credential) ?? $this->getByUsedCredential($credential);
+
+        return $session !== null && $session->getUserId()->equals($userId);
     }
 
     /**

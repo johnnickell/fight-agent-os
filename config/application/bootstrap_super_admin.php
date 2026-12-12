@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use App\Adapter\Console\BootstrapSuperAdminCommand;
 use App\Adapter\Persistence\Bootstrap\PostgresBootstrapProgress;
-use App\Application\Authorization\CommandHandler\BootstrapSuperAdminHandler;
+use App\Application\Bootstrap\CommandHandler\BootstrapSuperAdminHandler;
 use App\Domain\Authorization\ManagedPolicyCatalog;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Bootstrap\BootstrapProgress;

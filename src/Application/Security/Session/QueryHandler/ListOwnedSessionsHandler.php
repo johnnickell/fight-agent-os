@@ -46,9 +46,9 @@ final readonly class ListOwnedSessionsHandler implements QueryHandler
         $query = $queryMessage->payload();
         /** @var ResultSet<SessionView> $sessions */
         $sessions = $this->queryBus->fetch(new ListActiveSessions(
-            $query->userId,
-            $query->userId,
-            $query->currentSessionId,
+            $query->userId(),
+            $query->userId(),
+            $query->currentSessionId(),
             $query->pagination()
         ));
         $ids = [];

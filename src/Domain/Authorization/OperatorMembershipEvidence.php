@@ -37,6 +37,6 @@ final readonly class OperatorMembershipEvidence
         RoleId $roleId,
         Uuid $invocationId
     ): self {
-        return new self($operator->auditActorId, $userId, $roleId, $invocationId);
+        return new self($operator->auditActorId(), $userId, $roleId, $invocationId);
     }
 }

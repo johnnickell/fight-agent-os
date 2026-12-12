@@ -37,14 +37,14 @@ final class OperatorProgressTest extends TestCase
     public function testBootstrapDoesNotAttributeAnotherTarget(array|false $row, array $invitationAndAssignment): void
     {
         $command = $this->bootstrap();
-        $connection = $this->snapshot($command->userId, $row);
+        $connection = $this->snapshot($command->userId(), $row);
         $connection->expects(self::never())->method('fetchFirstColumn');
         $connection->expects(self::never())->method('fetchOne');
 
         $state = (new PostgresBootstrapProgress($connection))->inspect($command);
 
-        self::assertSame('unknown', $state->admission);
-        self::assertSame($invitationAndAssignment, [$state->invitation, $state->assignment]);
+        self::assertSame('unknown', $state->admission());
+        self::assertSame($invitationAndAssignment, [$state->invitation(), $state->assignment()]);
         self::assertFalse($state->isComplete());
     }
 
@@ -69,8 +69,8 @@ final class OperatorProgressTest extends TestCase
     public function testBootstrapRequiresExactRoleAndAudit(bool $extraRole, bool $completed): void
     {
         $command = $this->bootstrap();
-        $id = $command->userId->toString();
-        $connection = $this->snapshot($command->userId, ['email' => self::EMAIL, 'state' => 'pending_activation']);
+        $id = $command->userId()->toString();
+        $connection = $this->snapshot($command->userId(), ['email' => self::EMAIL, 'state' => 'pending_activation']);
         $roles = [InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID];
         if ($extraRole) {
             $roles[] = RoleId::generate()->toString();
@@ -79,15 +79,15 @@ final class OperatorProgressTest extends TestCase
             ->with(self::anything(), [$id])->willReturn($roles);
         $connection->expects(self::once())->method('fetchOne')->with(
             self::anything(),
-            [$command->operator->auditActorId, $id, 'user.bootstrap_completed']
+            [$command->operator()->auditActorId(), $id, 'user.bootstrap_completed']
         )->willReturn($completed ? 1 : false);
 
         $state = (new PostgresBootstrapProgress($connection))->inspect($command);
 
-        self::assertSame('confirmed', $state->invitation);
-        self::assertSame($extraRole ? 'missing' : 'confirmed', $state->assignment);
-        self::assertSame($completed ? 'admitted' : 'unknown', $state->admission);
-        self::assertSame($completed ? 'confirmed' : 'unconfirmed', $state->audit);
+        self::assertSame('confirmed', $state->invitation());
+        self::assertSame($extraRole ? 'missing' : 'confirmed', $state->assignment());
+        self::assertSame($completed ? 'admitted' : 'unknown', $state->admission());
+        self::assertSame($completed ? 'confirmed' : 'unconfirmed', $state->audit());
         self::assertSame(!$extraRole && $completed, $state->isComplete());
     }
 

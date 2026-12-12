@@ -56,8 +56,8 @@ final readonly class AddUserRole implements Command
     public function toArray(): array
     {
         return [
-            'operator_id'    => $this->operator->operatorId->toString(),
-            'audit_actor_id' => $this->operator->auditActorId,
+            'operator_id'    => $this->operator->operatorId()->toString(),
+            'audit_actor_id' => $this->operator->auditActorId(),
             'user_id'        => $this->userId->toString(),
             'role_id'        => $this->roleId->toString(),
             'invocation_id'  => $this->invocationId->toString()
