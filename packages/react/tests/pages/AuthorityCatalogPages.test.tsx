@@ -886,7 +886,8 @@ describe('authority catalog pages', () => {
       await waitFor(() =>
         expect(
           within(screen.getByRole('dialog')).getByText(
-            /1 confirmed\. READ_PROJECTS:.*1 not attempted/
+            `Confirmed: Add ${safe.name}. ${failure === 'denial' ? 'Rejected' : 'Could not confirm'}: Add ${denied.name}. Not sent: Add ${skipped.name}.`,
+            { exact: false }
           )
         ).toBeVisible()
       );
@@ -988,7 +989,11 @@ describe('authority catalog pages', () => {
       firstWrite.resolve(response({ revision: custom.revision }));
       return Promise.resolve();
     });
-    expect(await screen.findByText(/^1 confirmed\. 1 not attempted\./)).toBeVisible();
+    expect(
+      await screen.findByText(`Confirmed: Add ${safe.name}. Not sent: Add ${other.name}.`, {
+        exact: false
+      })
+    ).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: managed.name })).toBeVisible();
     expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(1);
@@ -1035,7 +1040,10 @@ describe('authority catalog pages', () => {
     });
     await waitFor(() =>
       expect(
-        within(screen.getByRole('dialog')).getByText(/^1 confirmed\. 1 not attempted\./)
+        within(screen.getByRole('dialog')).getByText(
+          `Confirmed: Remove ${safe.name}. Not sent: Remove ${other.name}.`,
+          { exact: false }
+        )
       ).toBeVisible()
     );
     const assignments = within(screen.getByRole('region', { name: 'Assigned permissions' }));

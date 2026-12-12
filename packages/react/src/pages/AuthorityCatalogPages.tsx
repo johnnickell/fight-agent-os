@@ -466,23 +466,37 @@ export function RolesPage({
         () => checkQuery() && admit({ ...first, role })
       );
       if (!current() || (!mounted.current && !finishApply && !onOutcome)) return;
-      const failed = changes[result.confirmed];
-      const unattempted = changes.length - result.attempted;
-      value =
-        result.failure && failed
-          ? {
-              error: true,
-              message: `${result.confirmed} confirmed. ${failed.permission.name}: ${resultNotice(result.failure).message} ${unattempted} not attempted.`
-            }
-          : unattempted
-            ? {
-                error: true,
-                message: `${result.confirmed} confirmed. ${unattempted} not attempted. Review current server state before trying again.`
-              }
-            : {
-                error: false,
-                message: `${result.confirmed} permission ${result.confirmed === 1 ? 'change' : 'changes'} confirmed.`
-              };
+      const { confirmed, attempted, failure } = result;
+      if (confirmed === changes.length) {
+        value = {
+          error: false,
+          message: `${confirmed} permission ${confirmed === 1 ? 'change' : 'changes'} confirmed.`
+        };
+      } else {
+        const describe = ({ kind, permission }: PermissionChange) =>
+          `${kind === 'grant' ? 'Add' : 'Remove'} ${permission.name}`;
+        const outcome: string[] = [];
+        if (confirmed)
+          outcome.push(`Confirmed: ${changes.slice(0, confirmed).map(describe).join(', ')}.`);
+        const unconfirmed = changes[confirmed];
+        if (attempted > confirmed && unconfirmed) {
+          const rejected =
+            failure &&
+            !failure.ok &&
+            ['conflict', 'not-found', 'authentication', 'authorization', 'validation'].includes(
+              failure.error.kind
+            );
+          outcome.push(`${rejected ? 'Rejected' : 'Could not confirm'}: ${describe(unconfirmed)}.`);
+        }
+        if (attempted < changes.length)
+          outcome.push(`Not sent: ${changes.slice(attempted).map(describe).join(', ')}.`);
+        outcome.push(
+          failure
+            ? resultNotice(failure).message
+            : 'Review current server state before trying again.'
+        );
+        value = { error: true, message: outcome.join(' ') };
+      }
       // A lost response may follow a commit. Reopen with a fresh read, not a replay.
       reinspect = checkQuery() ? role : undefined;
     } finally {

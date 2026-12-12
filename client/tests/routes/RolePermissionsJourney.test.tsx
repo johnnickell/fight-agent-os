@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ShellApplication } from '@/ShellApplication';
 
-import { deferred } from '../apiFixtures';
+import { deferred, jsonResponse } from '../apiFixtures';
 import { loginSuccess } from '../loginFixtures';
 import { directoryPage, directoryResponse } from '../userDirectoryFixtures';
 
@@ -56,11 +56,13 @@ function mount({
   partial,
   holdWrite = false,
   peerRefresh = false,
+  mixed = false,
   secondResponse = 'lost'
 }: {
   partial: boolean;
   holdWrite?: boolean;
   peerRefresh?: boolean;
+  mixed?: boolean;
   secondResponse?: 'lost' | 'conflict' | 'malformed';
 }) {
   const userId = crypto.randomUUID();
@@ -69,7 +71,7 @@ function mount({
   const refreshed = deferred<Response>();
   const peerPrincipal = deferred<Response>();
   const pendingWrite = deferred<void>();
-  const assigned = partial ? [] : [first];
+  const assigned = partial ? (mixed ? [third] : []) : [first];
   let reads = 0;
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (url.endsWith('/auth/csrf')) {
@@ -89,7 +91,7 @@ function mount({
     }
     if (init.method === 'PUT' && url === writePath(second)) {
       if (secondResponse === 'conflict')
-        return directoryResponse({ message: 'State conflict.' }, 409);
+        return jsonResponse({ status: 'fail', data: { message: 'State conflict.' } }, 409);
       if (secondResponse === 'malformed') return directoryResponse(null);
       throw new TypeError('Connection lost');
     }
@@ -204,6 +206,8 @@ function restore(address: string) {
 }
 
 const differentQuery = `${pathname}?page=1&per_page=25&sort=Created&order=desc`;
+const earlyStopNotice =
+  'Confirmed: Add VIEW_DASHBOARD. Not sent: Add READ_PROJECTS, Add REGISTER_PROJECTS. Review current server state before trying again.';
 
 afterEach(() => {
   observeRoles.mockClear();
@@ -216,8 +220,15 @@ describe('production role permission Apply journey', () => {
     'restores feedback and rereads assignments after the host clears access: %s',
     async (scenario) => {
       const partial = scenario !== 'successful revoke';
-      const view = mount(partial ? { partial, secondResponse: scenario } : { partial });
-      await apply(partial);
+      const view = mount(
+        partial ? { partial, mixed: true, secondResponse: scenario } : { partial }
+      );
+      if (partial) {
+        const { user, button } = await stage(true, role, [first, second]);
+        await user.click(await screen.findByRole('checkbox', { name: `Select ${third.name}` }));
+        await user.click(screen.getByRole('button', { name: 'Stage selected removals' }));
+        await user.click(button);
+      } else await apply(false);
       await waitFor(() => expect(view.principalReads()).toBe(2));
       // The actual session graph retires the projection; the host removes protected content.
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -228,8 +239,9 @@ describe('production role permission Apply journey', () => {
       expect(
         dialog.getByText(
           partial
-            ? /1 confirmed\. READ_PROJECTS:.*1 not attempted/
-            : '1 permission change confirmed.'
+            ? `Confirmed: Add VIEW_DASHBOARD. ${scenario === 'conflict' ? 'Rejected' : 'Could not confirm'}: Add READ_PROJECTS. Not sent: Remove REGISTER_PROJECTS.`
+            : '1 permission change confirmed.',
+          { exact: !partial }
         )
       ).toBeVisible();
       const assigned = within(dialog.getByRole('region', { name: 'Assigned permissions' }));
@@ -258,13 +270,13 @@ describe('production role permission Apply journey', () => {
       await waitFor(() => expect(view.principalReads()).toBe(2));
       await view.finishRefresh();
       if (kind === 'query') {
-        expect(await screen.findByText(/^1 confirmed\. 2 not attempted\./)).toBeVisible();
+        expect(await screen.findByText(earlyStopNotice)).toBeVisible();
         expect(window.location.search).toBe('?page=1&per_page=25&sort=Created&order=desc');
       } else {
         expect(await screen.findByRole('heading', { name: 'Permissions' })).toBeVisible();
         restore(pathname);
         await screen.findByRole('heading', { name: 'Roles' });
-        expect(screen.queryByText(/confirmed/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/Confirmed: Add VIEW_DASHBOARD/)).not.toBeInTheDocument();
       }
       expect(view.writes()).toEqual([['PUT', writePath(first), permissionIntent()]]);
       expect(view.membershipReads()).toBe(1);
@@ -303,7 +315,7 @@ describe('production role permission Apply journey', () => {
       await view.finishWrite();
       await waitFor(() => expect(view.principalReads()).toBe(3));
       await view.finishRefresh();
-      expect(await screen.findByText(/^1 confirmed\. 2 not attempted\./)).toBeVisible();
+      expect(await screen.findByText(earlyStopNotice)).toBeVisible();
       expect(view.writes()).toEqual([['PUT', writePath(first), permissionIntent()]]);
       if (restoreQuery) {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -345,7 +357,7 @@ describe('production role permission Apply journey', () => {
         const dialog = within(
           await screen.findByRole('dialog', { name: `Manage permissions: ${role.name}` })
         );
-        expect(dialog.getByText(/^1 confirmed\. 2 not attempted\./)).toBeVisible();
+        expect(dialog.getByText(earlyStopNotice)).toBeVisible();
         expect(
           await within(dialog.getByRole('region', { name: 'Assigned permissions' })).findByText(
             first.name
@@ -362,7 +374,7 @@ describe('production role permission Apply journey', () => {
       if (visit === 'new visit') {
         await view.finishWrite();
         await view.finishRefresh();
-        expect(screen.queryByText(/^1 confirmed\. 2 not attempted\./)).not.toBeInTheDocument();
+        expect(screen.queryByText(earlyStopNotice)).not.toBeInTheDocument();
         expect(view.membershipReads()).toBe(1);
       }
     }
@@ -394,7 +406,7 @@ describe('production role permission Apply journey', () => {
       if (kind === 'read access') await view.finishRefresh(['READ_ROLES']);
       else await view.finishRefresh(allowed, crypto.randomUUID());
       await screen.findByRole('rowheader', { name: role.name });
-      expect(screen.queryByText(/1 confirmed/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Confirmed: Add VIEW_DASHBOARD/)).not.toBeInTheDocument();
       expect(view.membershipReads()).toBe(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     }
