@@ -56,6 +56,20 @@ composed native replacement and retirement checkpoints. No layout action changes
 permission, workflow role, provider/model, enrollment or global settings.
 Model-invoked commands do not become trusted operator workflow selections. Native shell is not OS isolation.
 
+### Herdr palette changes do not set Pi or agnoster colors
+
+Use [manual Pi and agnoster selection](README.md#match-herdrs-built-in-colors) when you want them to
+match Herdr. Fight does not track the active Herdr palette. Herdr 0.9.5 can apply a new UI palette live
+with `herdr server reload-config`, but its reply reports whether the config applied, not which palette
+is active. The live snapshot and subscription schema do not expose a palette name or change event.
+The saved `[theme].name` is a preference, not a readout of what Herdr is rendering.
+
+In an isolated Herdr workspace, reloading Gruvbox Dark unchanged and switching to Dracula (also dark)
+returned the same reload status. The switch changed Herdr's UI colors, but pane queries returned the
+same terminal foreground, background and dark appearance. Pi 1.10.0 and the running zsh 5.9 agnoster
+prompt kept their manually selected colors. Pi's Automatic setting follows terminal appearance, not
+Herdr's named palette. See [TASK-00681](../../planning/tasks/00681-TASK.md#completion-notes) for the check.
+
 <a id="current-session-activity-in-herdr-task-00511-candidate"></a>
 
 ### Current-session activity in Herdr
