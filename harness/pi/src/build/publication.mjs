@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
 import { relative } from 'node:path';
-import { git, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './target.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -25,8 +25,7 @@ export const completedLand = row => row?.workflow === 'build' && row.role === 'l
 function observeOpen({ base, branch, task }, expected) {
   const repo = repoFor(base);
   if (!repo && !expected) return null;
-  const number = prUrl.exec(expected?.pr);
-  if (!repo || expected && number?.[1] !== repo) fail('Publication repository changed');
+  if (!repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) fail('Publication repository changed');
   const options = ['--repo', `github.com/${repo}`, '--json', fields];
   let rows;
   try {
@@ -34,28 +33,27 @@ function observeOpen({ base, branch, task }, expected) {
   } catch { fail('Publication could not be read from GitHub'); }
   if (!Array.isArray(rows) || rows.length > 1) fail('Ambiguous publication for the original branch');
   if (!rows.length) {
-    if (expected) fail('The original PR is no longer the open PR for this branch');
+    if (expected?.pr) fail('The original PR is no longer the open PR for this branch');
     return null;
   }
   const pr = rows[0];
   if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false ||
       pr.headRefName !== branch || !pr.baseRefName || pr.baseRefName === branch || !oid.test(pr.headRefOid) ||
-      !new RegExp(`\\b${task}\\b`).test(pr.title) || expected && (pr.url !== expected.pr || pr.baseRefName !== expected.baseBranch)) {
+      !new RegExp(`\\b${task}\\b`).test(pr.title) || expected?.pr && pr.url !== expected.pr ||
+      expected?.baseBranch && pr.baseRefName !== expected.baseBranch) {
     fail('Publication PR, repository, base or branch changed');
   }
   return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid };
 }
 
-function taskMetadata(base, head, path) {
-  try {
-    const block = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(git(base, 'show', `${head}:${path}`));
-    const field = key => {
-      const rows = [...(block?.[1] ?? '').matchAll(new RegExp(`^${key}:[ \\t]*(.*)$`, 'gm'))];
-      return rows.length === 1 ? rows[0][1].trim() : undefined;
-    };
-    return { id: field('id'), pr: field('pr'), status: field('status') };
-  } catch { return {}; }
-}
+const record = (base, head, path) => /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(gitOutput(base, 'show', `${head}:${path}`));
+const field = (record, key) => {
+  const rows = [...(record?.[1] ?? '').matchAll(new RegExp(`^${key}:[ \\t]*(.*)$`, 'gm'))];
+  return rows.length === 1 ? rows[0][1].trim() : undefined;
+};
+const taskRecord = (base, head, path) => {
+  try { return record(base, head, path); } catch { return null; }
+};
 
 // No arbitrary Markdown, new records, rename, mode change or changed requirements qualify for legacy inference.
 function legacyCloseout(row, publication) {
@@ -64,30 +62,57 @@ function legacyCloseout(row, publication) {
   if (baseBranch !== 'develop' || git(base, 'rev-list', '--parents', '-n', '1', head) !== `${head} ${input}`) {
     fail('Legacy publication is not a direct closeout on the supported base');
   }
-  const views = new Set(['planning/ROADMAP.md', 'planning/tasks/BOARD.md', 'planning/tasks/README.md']);
+  const views = new Map([['planning/ROADMAP.md', ['epics', 'frontier']], ['planning/tasks/BOARD.md', ['board']],
+    ['planning/tasks/README.md', ['records']]]);
   const changes = git(base, 'diff', '--raw', '--no-renames', input, head).split('\n');
   const changed = changes.map(line => /^:100644 100644 [\da-f]+ [\da-f]+ M\t(.+)$/.exec(line)?.[1]);
   if (!changed.includes(path) || changed.some(file => file !== path && !views.has(file))) fail('Legacy publication contains a non-closeout delta');
-  // Generated sections may refresh. Elsewhere a closeout can only change lines that identify this TASK or PR.
-  const subject = new RegExp(`\\b${task}\\b|\\b${task.slice(5)}-TASK\\.md\\b`);
-  const authored = (ref, file) => git(base, 'show', `${ref}:${file}`)
-    .replace(/^(<!-- planning:([\w-]+) -->)\r?\n[\s\S]*?^(<!-- \/planning:\2 -->)$/gm, '$1\n$3')
-    .split('\n').filter(line => !subject.test(line) && !line.includes(pr)).join('\n');
-  if (changed.some(file => views.has(file) && authored(input, file) !== authored(head, file))) {
-    fail('Legacy publication changes unrelated planning text');
-  }
-  const before = taskMetadata(base, input, path), after = taskMetadata(base, head, path);
-  if (before.id !== task || after.id !== task || after.status !== 'done' || after.pr !== pr || before.pr && before.pr !== pr) {
+  const before = record(base, input, path), after = record(base, head, path);
+  const status = field(before, 'status'), oldPR = field(before, 'pr');
+  if (field(before, 'id') !== task || field(after, 'id') !== task || !status || field(after, 'status') !== 'done' ||
+      field(after, 'pr') !== pr || oldPR === undefined || oldPR && oldPR !== pr) {
     fail('Legacy TASK closeout does not identify this open PR');
   }
-  const record = ref => /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(git(base, 'show', `${ref}:${path}`));
-  const [, oldFields, oldBody] = record(input) ?? [], [, newFields, newBody] = record(head) ?? [];
-  const stableFields = value => value?.replace(/^(?:status|order|pr):[^\n]*\n?/gm, '');
-  if (oldBody === undefined || newBody === undefined || stableFields(oldFields) !== stableFields(newFields)) fail('Legacy publication changes TASK metadata outside closeout');
-  // Land may append a completion record; existing requirements must remain byte-for-byte intact.
-  const suffix = newBody.slice(oldBody.length);
-  if (newBody !== oldBody && (!newBody.startsWith(oldBody) || !/^\n\n## (?:Completion|Delivery)\b/.test(suffix))) {
-    fail('Legacy publication changes TASK requirements');
+  const order = field(after, 'order');
+  const stableFields = value => value.replace(/^(?:status|order|pr):[^\n]*\n?/gm, '');
+  if (stableFields(before[1]) !== stableFields(after[1]) || order && order !== field(before, 'order') ||
+      [before, after].some(doc => [...doc[1].matchAll(/^order:/gm)].length > 1)) {
+    fail('Legacy publication changes TASK metadata outside closeout');
+  }
+  if (before[2] !== after[2]) fail('Legacy publication changes TASK requirements or appends unverified prose');
+  // Only exact TASK rows in known generated sections have mutable administrative cells.
+  const link = new RegExp(`^\\[${task}\\]\\((?:tasks/)?${task.slice(5)}-TASK\\.md\\)$`);
+  const project = (ref, file) => {
+    const boardRows = new Set(), viewStatus = ref === input ? status : 'done';
+    const text = gitOutput(base, 'show', `${ref}:${file}`).replace(
+      /^(<!-- planning:([\w-]+) -->)\r?\n([\s\S]*?)^(<!-- \/planning:\2 -->)\r?$/gm, (block, start, name, body, end) => {
+        if (!views.get(file).includes(name)) return block;
+        const rows = body.split('\n').filter(line => {
+          if (name !== 'board') return true;
+          if (line.trim() === '| None | — | — | — | — | — | — |') return false;
+          const cells = line.trim().split('|').map(cell => cell.trim());
+          if (cells.length !== 9 || cells[0] !== '' || cells[8] !== '' || !link.test(cells[2]) ||
+              !['—', field(before, 'order'), order].includes(cells[1]) || cells[5] !== viewStatus ||
+              !['—', '', pr, `[PR #${pr.split('/').at(-1)}](${pr})`].includes(cells[7])) return true;
+          boardRows.add([cells[2], cells[3], cells[4], cells[6]].join('|'));
+          return false;
+        }).map(line => {
+          const cells = line.trim().split('|').map(cell => cell.trim());
+          const index = cells.length === 4 ? 2 : 3;
+          if (cells[0] !== '' || cells.at(-1) !== '' || !link.test(cells[1]) || cells[index] !== viewStatus) return line;
+          cells[index] = '<status>';
+          return cells.join('|');
+        });
+        return `${start}\n${rows.join('\n')}${end}`;
+      });
+    return { text, boardRows };
+  };
+  if (changed.some(file => {
+    if (!views.has(file)) return false;
+    const old = project(input, file), next = project(head, file);
+    return old.text !== next.text || [...next.boardRows].some(row => !old.boardRows.has(row));
+  })) {
+    fail('Legacy publication changes unrelated planning text or unverified generated rows');
   }
 }
 
@@ -104,8 +129,27 @@ export function checkoutRemoved({ base, checkout }) {
   return !git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`worktree ${checkout}`);
 }
 
-export function capturePublication(row, previous) {
-  const publication = observeOpen(row, previous);
+export function initialPublication(row, baseBranch, recordPath) {
+  if (!repoFor(row.base)) return;
+  const committed = taskRecord(row.base, row.head, recordPath);
+  const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
+  const expected = { baseBranch, ...(pr && { pr }) };
+  return observeOpen(row, checkedBase(row, expected)) ?? expected;
+}
+
+function checkedBase(row, expected) {
+  if (!repoFor(row.base)) return expected;
+  const branch = expected?.baseBranch;
+  if (!branch || branch === row.branch) fail('The independently resolved target base branch is required');
+  try {
+    git(row.base, 'check-ref-format', `refs/heads/${branch}`);
+    git(row.base, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`);
+  } catch { fail(`The resolved target base has no verified local branch: ${branch}`); }
+  return expected;
+}
+
+export function capturePublication(row, expected) {
+  const publication = observeOpen(row, checkedBase(row, expected));
   if (!publication) {
     if (repoFor(row.base) && publishedCandidate(row) !== row.head) fail('No open PR was found for the Land output');
     return null;
@@ -132,15 +176,16 @@ export function recoverPublication(row, candidate) {
     return null;
   }
   // Only older receipts can infer an output. Use committed TASK metadata, not pending edits or model prose.
-  const record = taskMetadata(row.base, candidate?.head, `planning/tasks/${row.task.slice(5)}-TASK.md`);
-  const publication = observeOpen(row, record.pr && { pr: record.pr, baseBranch: 'develop' });
+  const committed = taskRecord(row.base, candidate?.head, `planning/tasks/${row.task.slice(5)}-TASK.md`);
+  const pr = field(committed, 'pr');
+  const publication = observeOpen(row, pr && { pr, baseBranch: 'develop' });
   if (!publication) {
     if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
     return null;
   }
   if (publication.head !== candidate?.head) fail('Original checkout and published PR head disagree');
   if (publication.head !== row.head) legacyCloseout(row, publication);
-  else if (publication.baseBranch !== 'develop' || record.id !== row.task || record.pr !== publication.pr) {
+  else if (publication.baseBranch !== 'develop' || field(committed, 'id') !== row.task || pr !== publication.pr) {
     fail('Legacy publication is missing an exact TASK and base binding');
   }
   return publication;

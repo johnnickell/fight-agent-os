@@ -2,9 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
 import { isAbsolute } from 'node:path';
 
-export const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
+export const gitOutput = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, maxBuffer: 1024 * 1024,
-}).trim();
+});
+export const git = (...args) => gitOutput(...args).trim();
 export const canonical = path => typeof path === 'string' && isAbsolute(path) && realpathSync(path) === path;
 
 export function requireRegisteredCheckout(cwd, { checkout, base }) {

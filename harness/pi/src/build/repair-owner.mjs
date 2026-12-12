@@ -245,6 +245,9 @@ export function checkPublicationStage(ctx, request, entries) {
     if (!isDeepStrictEqual(receipt, previous)) hold('The original SDK outcome disagrees with Pi history');
     const observed = publicationCheckpoint(previous, ctx.cwd, hold);
     if (pinned?.entry === latest.id && !isDeepStrictEqual(pinned.publication, observed)) hold('The recovered publication binding changed');
+    if (observed && (request.branch !== observed.branch || !observed.removed && readCandidate(request.checkout).branch !== observed.branch)) {
+      hold(`The checkout must stay on the original publication branch ${observed.branch}`);
+    }
     if (observed && completedLand(previous)) {
       if (request.role !== 'engineer' || request.head !== observed.head || observed.removed) {
         hold('Only a fresh Engineer revision on the exact retained publication can follow completed Land');
