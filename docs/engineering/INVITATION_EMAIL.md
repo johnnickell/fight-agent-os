@@ -1,7 +1,7 @@
 # Local invitation email
 
 TASK-00040 maps the locked Access Control `CredentialDeliveryProvider` directly to generic
-[`MailDelivery`](../../src/Application/Mail/MailDelivery.php). It sends invitations to a disposable Mailpit
+[`MailDelivery`](../../src/Adapter/Mail/MailDelivery.php). It sends invitations to a disposable Mailpit
 catcher, **not a real inbox**. No production mail vendor or scheduler is enrolled here. [TASK-00043 activation](ACTIVATION.md) now supplies
 the public UI/API; this runbook retains TASK-00040's delivery-specific evidence separately.
 Do not expose this development stack or its mailbox to untrusted users.
@@ -55,6 +55,10 @@ no-send provider; `memory` is simulation only. `catcher` supports activation inv
 [password-reset mail](PASSWORD_RESET_EMAIL.md). Catcher mode now also requires `APP_PASSWORD_RESET_ORIGIN` and
 `APP_PASSWORD_RESET_PATH`; configure them before boot even when sending invitations only. Other credential
 purposes remain retryable and unsent until their own mapping is implemented.
+
+`InvitationMailProvider` uses the configured `FindCredentialDeliveryStatus` query to resolve the User ID for
+one exact delivery generation. This ID is routing data only. Activation authority remains with Access Control;
+no credential or link is passed through the query bus.
 
 The owning TASK records historical delivery qualification. The procedure below uses the current selected
 runtime, schema-before-traffic order and private Mailpit API.

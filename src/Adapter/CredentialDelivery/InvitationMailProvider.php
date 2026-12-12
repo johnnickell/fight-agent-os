@@ -9,11 +9,12 @@ use App\Adapter\Mail\MailMessage;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryStatusView;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Templating\TemplateEngine;
-use LogicException;
 use SensitiveParameter;
 use Throwable;
 
@@ -31,7 +32,7 @@ final readonly class InvitationMailProvider implements CredentialDeliveryProvide
         private CanonicalCredentialLink $link,
         private TemplateEngine $templates,
         private MailDelivery $mail,
-        private ActivationGrantRepository $grants
+        private QueryBus $queryBus
     ) {
     }
 
@@ -49,15 +50,23 @@ final readonly class InvitationMailProvider implements CredentialDeliveryProvide
         }
 
         try {
-            // The stable delivery identifier is a supported lookup, not an inferred credential encoding.
-            // This adds routing data only; AuthenticationService alone validates current grant authority.
-            $grant = $this->grants->getByDeliveryId(ActivationDeliveryId::fromString($invocation->getIdempotencyId()));
-            if ($grant === null) {
-                throw new LogicException('Unavailable invitation routing identity.');
+            /** @var CredentialDeliveryStatusView|CredentialDeliveryAbsent $routing */
+            $routing = $this->queryBus->fetch(new FindCredentialDeliveryStatus(
+                $invocation->getPurpose(),
+                $invocation->getIdempotencyId()
+            ));
+            if (
+                $routing instanceof CredentialDeliveryAbsent
+                || $routing->getPurpose() !== $invocation->getPurpose()
+                || $routing->getDeliveryId() !== $invocation->getIdempotencyId()
+            ) {
+                return CredentialDeliveryOutcome::RETRYABLE_FAILURE;
             }
+
+            // Only the immutable routing identity is consumed; status cannot authorize activation.
             $context = ['activationUrl' => $this->link->forCredential(
                 $invocation->getCredential(),
-                $grant->getUserId()
+                $routing->getUserId()
             )];
             $message = new MailMessage(
                 $invocation->getIdempotencyId(),

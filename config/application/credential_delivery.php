@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 use App\Adapter\Console\CredentialDeliveryCommand;
 use App\Adapter\CredentialDelivery\CanonicalCredentialLink;
-use App\Adapter\CredentialDelivery\CredentialExpiryRunner;
 use App\Adapter\CredentialDelivery\CredentialMailProvider;
-use App\Adapter\CredentialDelivery\CredentialRecoveryRunner;
 use App\Adapter\CredentialDelivery\InMemoryCredentialDeliveryProvider;
 use App\Adapter\CredentialDelivery\InvitationMailProvider;
 use App\Adapter\CredentialDelivery\NullCredentialDeliveryProvider;
@@ -15,11 +13,12 @@ use App\Adapter\CredentialDelivery\SodiumCredentialDeliveryCipher;
 use App\Adapter\CredentialDelivery\SystemDeliveryClock;
 use App\Adapter\Mail\CatcherMailDelivery;
 use App\Adapter\Mail\MailDelivery;
+use App\Application\CredentialDelivery\CredentialExpiryRunner;
+use App\Application\CredentialDelivery\CredentialRecoveryRunner;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\Service\PasswordResetDeliveryCipher;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -103,7 +102,7 @@ return static function (Container $container): void {
             $container->get('credential-delivery.activation-link'),
             $container->get(TemplateEngine::class),
             $container->get(MailDelivery::class),
-            $container->get(ActivationGrantRepository::class)
+            $container->get(QueryBus::class)
         ));
     $container->set(PasswordResetMailProvider::class, static fn(Container $container): PasswordResetMailProvider =>
         new PasswordResetMailProvider(

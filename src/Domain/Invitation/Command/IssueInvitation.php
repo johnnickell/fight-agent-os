@@ -21,10 +21,10 @@ final readonly class IssueInvitation implements Command
      * Constructs IssueInvitation
      */
     public function __construct(
-        public UserId $actorId,
-        public UserId $userId,
-        public EmailAddress $email,
-        public InvitationMode $mode
+        private UserId $actorId,
+        private UserId $userId,
+        private EmailAddress $email,
+        private InvitationMode $mode
     ) {
     }
 
@@ -46,6 +46,38 @@ final readonly class IssueInvitation implements Command
             EmailAddress::fromString($data['email']),
             InvitationMode::from($data['mode'])
         );
+    }
+
+    /**
+     * Returns the admitted actor
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the intended User identity
+     */
+    public function getUserId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
+     * Returns the canonical invitation address
+     */
+    public function getEmail(): EmailAddress
+    {
+        return $this->email;
+    }
+
+    /**
+     * Returns the selected invitation mode
+     */
+    public function getMode(): InvitationMode
+    {
+        return $this->mode;
     }
 
     /**

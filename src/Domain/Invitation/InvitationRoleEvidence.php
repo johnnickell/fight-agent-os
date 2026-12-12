@@ -19,7 +19,7 @@ final readonly class InvitationRoleEvidence
      *
      * Captures the authenticated actor and observed membership
      */
-    private function __construct(public UserId $actorId, public UserId $userId, public RoleId $roleId)
+    private function __construct(private UserId $actorId, private UserId $userId, private RoleId $roleId)
     {
     }
 
@@ -29,5 +29,29 @@ final readonly class InvitationRoleEvidence
     public static function confirmed(UserId $actor, UserId $target, InvitationMode $mode): self
     {
         return new self($actor, $target, $mode->roleId());
+    }
+
+    /**
+     * Returns the actor who requested the assignment
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the User whose assignment was confirmed
+     */
+    public function getUserId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
+     * Returns the confirmed Role
+     */
+    public function getRoleId(): RoleId
+    {
+        return $this->roleId;
     }
 }

@@ -6,9 +6,9 @@ namespace App\Adapter\Http\Api\Failure;
 
 use App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword;
 use App\Adapter\Http\Responder\Api\V1\Invitations\InvitationIssuanceData;
-use App\Application\Failure\IncompleteInvitation;
-use App\Application\Failure\InvitationConfirmationRequired;
-use App\Application\Failure\InvitationRecoveryUncertain;
+use App\Application\Invitation\Failure\IncompleteInvitation;
+use App\Application\Invitation\Failure\InvitationConfirmationRequired;
+use App\Application\Invitation\Failure\InvitationRecoveryUncertain;
 use App\Application\Security\Password\PasswordRejected;
 use App\Domain\Security\Password\PasswordStructure;
 use Fight\Common\Adapter\Http\Error\SafeHttpMetadata;
@@ -50,7 +50,7 @@ final readonly class PublicFailureProjector implements SafeHttpProjector
         if ($failure instanceof IncompleteInvitation) {
             return new SafeHttpPresentation(
                 'Invitation completion is unconfirmed. Read invitation status before another operation.',
-                (new InvitationIssuanceData($failure->outcome))->toArray()
+                (new InvitationIssuanceData($failure->getOutcome()))->toArray()
             );
         }
         if ($failure instanceof InvitationRecoveryUncertain) {

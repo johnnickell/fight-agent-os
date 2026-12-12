@@ -16,9 +16,10 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\InvitationDel
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -61,17 +62,29 @@ final class InvitationStatusActionTest extends TestCase
             ActivationDeliveryId::generate(),
             $kind === 'registration' ? ActivationOrigin::REGISTRATION : ActivationOrigin::PRIVATE_INVITATION
         );
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($kind === 'missing-target' ? null : $target);
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturn(match ($kind) {
-            'no-delivery' => new CredentialDeliveryAbsent(),
-            'wrong-type' => null,
-            default => $view
-        });
+        $queries = $this->createMock(QueryBus::class);
+        $queryCount = in_array($kind, ['missing-target', 'unavailable-target'], true) ? 1 : 2;
+        $queries->expects(self::exactly($queryCount))->method('fetch')->willReturnCallback(
+            static function ($query) use ($kind, $target, $view) {
+                self::assertTrue($query->getUserId()->equals($target->getId()));
+                if ($query instanceof GetUserById) {
+                    return match ($kind) {
+                        'missing-target' => throw new ResourceNotFound(),
+                        'unavailable-target' => null,
+                        default => UserView::fromUser($target)
+                    };
+                }
+
+                return match ($kind) {
+                    'no-delivery' => new CredentialDeliveryAbsent(),
+                    'wrong-type' => null,
+                    default => $view
+                };
+            }
+        );
         $limiter = $this->createMock(InvitationRateLimiter::class);
         $limiter->expects(self::once())->method('consume')->with($actor, InvitationOperation::STATUS);
-        $action = new ReadInvitationStatusAction($queries, $users, $limiter, new ReadInvitationStatusResponder(
+        $action = new ReadInvitationStatusAction($queries, $limiter, new ReadInvitationStatusResponder(
             new JSendResponseFactory(new ResponseFactory(), new StreamFactory())
         ));
         $request = $this->request($target->getId()->toString())->withAttribute(
@@ -80,6 +93,8 @@ final class InvitationStatusActionTest extends TestCase
         );
         if ($kind === 'missing-target') {
             $this->expectException(ResourceNotFound::class);
+        } elseif ($kind === 'unavailable-target') {
+            $this->expectException(\UnexpectedValueException::class);
         } elseif ($kind === 'wrong-type') {
             $this->expectException(TypeError::class);
         }
@@ -105,13 +120,11 @@ final class InvitationStatusActionTest extends TestCase
     #[DataProvider('invalidRequests')]
     public function testRejectsInvalidRequest(bool $authenticated): void
     {
-        $users = $this->createMock(UserRepository::class);
-        $users->expects(self::never())->method('getById');
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::never())->method('fetch');
         $limiter = $this->createMock(InvitationRateLimiter::class);
         $limiter->expects(self::never())->method('consume');
-        $action = new ReadInvitationStatusAction($queries, $users, $limiter, new ReadInvitationStatusResponder(
+        $action = new ReadInvitationStatusAction($queries, $limiter, new ReadInvitationStatusResponder(
             new JSendResponseFactory(new ResponseFactory(), new StreamFactory())
         ));
         $request = $this->request($authenticated ? 'not-a-user-id' : UserId::generate()->toString());
@@ -159,7 +172,8 @@ final class InvitationStatusActionTest extends TestCase
      */
     public static function results(): iterable
     {
-        foreach (['delivery', 'registration', 'no-delivery', 'missing-target', 'wrong-type'] as $kind) {
+        $cases = ['delivery', 'registration', 'no-delivery', 'missing-target', 'unavailable-target', 'wrong-type'];
+        foreach ($cases as $kind) {
             yield [$kind];
         }
     }
