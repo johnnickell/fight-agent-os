@@ -151,7 +151,7 @@ final class ApprovedRootAccessTest extends TestCase
         $mount = $line;
         $launch = '101';
         $observed[] = $probe->checkoutRoot('root:example');
-        self::assertTrue($probe->observe()['roots'][0]->readable);
+        self::assertTrue($probe->observe()['roots'][0]->jsonSerialize()['readable']);
         $root['mount'] = $probe->readOnlyMounts()[$target];
         $root['activation'] = Uuid::comb()->toString();
         $observed[] = $probe->checkoutRoot('root:example');

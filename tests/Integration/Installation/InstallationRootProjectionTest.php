@@ -46,15 +46,15 @@ final class InstallationRootProjectionTest extends TestCase
                 ], timeout: $timeout)
             );
             $reading = $probe->observe(Capability::APPROVED_ROOTS);
-            self::assertSame(CapabilityReason::NOT_MOUNTED, $reading->reason);
-            self::assertCount(1, $reading->roots);
-            $root = $reading->roots[0];
-            self::assertSame('root:fixture', $root->locator);
-            self::assertSame(CapabilityReason::NOT_MOUNTED, $root->reason);
-            self::assertFalse($root->mounted);
-            self::assertFalse($root->readable);
-            self::assertFalse($root->writeGranted);
-            self::assertFalse($root->writable);
+            self::assertSame(CapabilityReason::NOT_MOUNTED, $reading->reason());
+            self::assertCount(1, $reading->roots());
+            $root = $reading->roots()[0];
+            self::assertSame('root:fixture', $root->locator());
+            self::assertSame(CapabilityReason::NOT_MOUNTED, $root->reason());
+            self::assertFalse($root->mounted());
+            self::assertFalse($root->readable());
+            self::assertFalse($root->writeGranted());
+            self::assertFalse($root->writable());
             self::assertStringNotContainsString('private-root-fixture-', serialize($reading));
         } finally {
             if (is_file($configuration)) {

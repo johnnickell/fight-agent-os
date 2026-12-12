@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | — (standalone bug) | ready-for-agent | — | — |
-| 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | — | — |
 | 10 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | ready-for-agent | — | — |
 | 11 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | — (standalone chore) | ready-for-agent | — | — |
 | 12 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | — (standalone chore) | ready-for-agent | — | — |
@@ -49,6 +48,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | ready-for-agent | — | — |
 
@@ -304,7 +304,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
-| — | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | — (standalone chore) | ready-for-agent | [TASK-00707](00707-TASK.md) | — |
 
 ## Owner decision needed
 
@@ -520,6 +519,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 7 | [TASK-00581](00581-TASK.md) | Correct credential recovery expiry and mail ownership | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #304](https://github.com/johnnickell/fight-agent-os/pull/304) |
 | 7 | [TASK-00640](00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | done | — | [PR #368](https://github.com/johnnickell/fight-agent-os/pull/368) |
 | 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | done | — | [PR #411](https://github.com/johnnickell/fight-agent-os/pull/411) |
+| 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | done | — | [PR #468](https://github.com/johnnickell/fight-agent-os/pull/468) |
 | 8 | [TASK-00008](00008-TASK.md) | Replace inherited receipts with the Agent OS smoke baseline | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | [PR #12](https://github.com/johnnickell/fight-agent-os/pull/12) |
 | 8 | [TASK-00571](00571-TASK.md) | Reconcile operations and architecture plans and close portfolio coverage | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #230](https://github.com/johnnickell/fight-agent-os/pull/230) |
 | 8 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | [TICKET-00142 — Share white-label React and Bootstrap account journeys](../tickets/00142-TICKET.md) | done | — | [PR #311](https://github.com/johnnickell/fight-agent-os/pull/311) |

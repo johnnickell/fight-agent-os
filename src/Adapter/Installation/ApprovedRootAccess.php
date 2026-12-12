@@ -47,7 +47,7 @@ final readonly class ApprovedRootAccess
         foreach ($this->observations()['roots'] as $root) {
             $view = $root['view'];
             if (
-                $view->locator === $locator && $view->readable && !$view->writeGranted && $root['hostPath'] !== null
+                $view->matchesReadOnlyLocator($locator) && $root['hostPath'] !== null
                 && $root['activation'] !== null && $root['mount'] !== null
                 && $root['mount'] === $this->mountFingerprint($root['line'])
             ) {

@@ -20,7 +20,25 @@ final readonly class InstallationCapabilitiesView
      *
      * @phpstan-param list<CapabilityView> $capabilities
      */
-    public function __construct(public DateTimeImmutable $reportedAt, public array $capabilities)
+    public function __construct(private DateTimeImmutable $reportedAt, private array $capabilities)
     {
+    }
+
+    /**
+     * Returns when the report was assembled
+     */
+    public function reportedAt(): DateTimeImmutable
+    {
+        return $this->reportedAt;
+    }
+
+    /**
+     * Returns the capability observations in report order
+     *
+     * @return list<CapabilityView>
+     */
+    public function capabilities(): array
+    {
+        return $this->capabilities;
     }
 }

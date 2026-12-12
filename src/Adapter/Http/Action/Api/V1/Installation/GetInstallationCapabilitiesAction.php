@@ -6,8 +6,8 @@ namespace App\Adapter\Http\Action\Api\V1\Installation;
 
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Installation\InstallationCapabilitiesResponder;
-use App\Application\Installation\Query\GetInstallationCapabilities;
 use App\Application\Installation\View\InstallationCapabilitiesView;
+use App\Domain\Installation\Query\GetInstallationCapabilities;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use LogicException;
 use OpenApi\Attributes as OA;
