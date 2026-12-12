@@ -12,6 +12,7 @@ import shlex
 import stat
 import sys
 import tempfile
+from unicodedata import normalize
 from uuid import UUID
 
 
@@ -77,6 +78,17 @@ class FileChange:
         return read_file(self.path)
 
 
+def destination_key(path):
+    path = path.resolve()
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        # Until a file exists, treat case and Unicode variants in the same directory as ambiguous.
+        parent = path.parent.stat()
+        return (parent.st_dev, parent.st_ino, normalize("NFD", path.name.casefold()))
+    return (info.st_dev, info.st_ino)
+
+
 def unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -112,6 +124,8 @@ def local_settings(palette, tomlkit):
         raise SetupError("agnoster: ZDOTDIR must be an absolute directory, or unset to use $HOME")
     zshrc = startup / ".zshrc"
     hook = ROOT / "agnoster/fight-theme.zsh"
+    active_hook = hook.resolve()
+    agnoster_palettes = [active_hook.with_name(f"fight-{choice}.zsh") for choice in PALETTES]
     startup_line = f"source {shlex.quote(str(hook))} # fight-theme"
     marked = [line for line in zshrc.read_text().splitlines()
               if line.strip().endswith("# fight-theme")] if zshrc.is_file() else []
@@ -119,10 +133,9 @@ def local_settings(palette, tomlkit):
         installed = len(marked) == 1 and shlex.split(marked[0], comments=True) == ["source", str(hook)]
     except ValueError:
         installed = False
-    if (not installed or not hook.is_file()
-            or not all((hook.parent / f"fight-{choice}.zsh").is_file() for choice in PALETTES)):
+    if not installed or not active_hook.is_file() or not all(path.is_file() for path in agnoster_palettes):
         raise SetupError(f"agnoster: install the Fight startup hook once in {zshrc}; expected: {startup_line}")
-    if os.environ.get("FIGHT_THEME_AGNOSTER_HOOK") != str(hook.resolve()):
+    if os.environ.get("FIGHT_THEME_AGNOSTER_HOOK") != str(active_hook):
         raise SetupError("agnoster: open a new interactive zsh with Oh My Zsh agnoster and the Fight hook active, "
                          "then run fight-theme there")
     agnoster = Path(os.environ.get("FIGHT_THEME_AGNOSTER_SELECTION", ""))
@@ -145,6 +158,9 @@ def local_settings(palette, tomlkit):
         theme["name"] = PALETTES[palette][0]
         return tomlkit.dumps(document).encode()
 
+    theme_sources = [ROOT / "themes" / f"fight-{choice}.json" for choice in PALETTES]
+    theme_copies = [agent / "themes" / source.name for source in theme_sources]
+
     def pi_theme(before):
         try:
             settings = json.loads(before if before is not None else b"{}", object_pairs_hook=unique_object)
@@ -157,8 +173,7 @@ def local_settings(palette, tomlkit):
         old = settings.get("theme", "")
         if not isinstance(old, str) or old == "system" or "/" in old:
             raise SetupError("Pi: first select one fixed theme in user settings (not System or Automatic)")
-        if not all(read_file(agent / "themes" / f"fight-{choice}.json")
-                   == (ROOT / "themes" / f"fight-{choice}.json").read_bytes() for choice in PALETTES):
+        if not all(read_file(copy) == source.read_bytes() for copy, source in zip(theme_copies, theme_sources)):
             raise SetupError(f"Pi: copy both Fight theme files from {ROOT / 'themes'} to {agent / 'themes'}")
         name = f"fight-{palette}"
         if old == name:
@@ -171,8 +186,14 @@ def local_settings(palette, tomlkit):
         FileChange.prepare("agnoster", agnoster, lambda _: f"{palette}\n".encode()),
         FileChange.prepare("Pi", agent / "settings.json", pi_theme),
     ]
-    if len({change.path for change in files} | {zshrc.resolve(), hook.resolve()}) != 5:
-        raise SetupError("Herdr, agnoster and Pi must use distinct settings, separate from shell startup files")
+    inputs = [zshrc, hook, Path(__file__), *agnoster_palettes, *theme_sources, *theme_copies]
+    destinations = {destination_key(path): f"required file {path}" for path in inputs}
+    for change in files:
+        key = destination_key(change.path)
+        if key in destinations:
+            raise SetupError(f"{change.name}: settings file {change.selected} overlaps {destinations[key]}; "
+                             "use separate files before switching")
+        destinations[key] = f"{change.name} settings file {change.selected}"
     return files
 
 

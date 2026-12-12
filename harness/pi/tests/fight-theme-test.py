@@ -112,7 +112,12 @@ class FightThemeTest(unittest.TestCase):
     def settings(self):
         return tuple(COMMAND["read_file"](p) for p in (self.herdr, self.agnoster, self.pi))
 
-    def test_switch_and_repeat_preserve_unrelated_settings(self):
+    def test_switch_and_repeat_preserve_unrelated_symlinked_settings(self):
+        for path in (self.herdr, self.agnoster, self.pi):
+            destination = path.with_suffix(".dotfile")
+            if path.exists():
+                path.rename(destination)
+            path.symlink_to(destination)
         dark = self.command("gruvbox-dark")
         self.assertEqual(0, dark[0], dark[1])
         dark_state = self.settings()
@@ -126,6 +131,80 @@ class FightThemeTest(unittest.TestCase):
         self.assertEqual(0, self.command("gruvbox-dark")[0])
         self.assertEqual(dark_state, self.settings())
         self.assertEqual(3, self.profile.writes)
+        self.assertTrue(all(path.is_symlink() for path in (self.herdr, self.agnoster, self.pi)))
+
+    def test_agnoster_cannot_overwrite_either_pi_theme_on_switch_or_repeat(self):
+        themes = tuple(sorted((self.pi.parent / "themes").glob("*.json")))
+        originals = tuple(path.read_bytes() for path in themes)
+        for palette in ("gruvbox-light", "gruvbox-dark"):
+            for theme, original in zip(themes, originals):
+                with self.subTest(palette=palette, theme=theme.name):
+                    dark = self.command("gruvbox-dark")
+                    self.assertEqual(0, dark[0], dark[1])
+                    self.agnoster.unlink()
+                    self.agnoster.symlink_to(theme)
+                    before = self.settings()
+                    writes = self.profile.writes
+                    try:
+                        status, output = self.command(palette)
+                        self.assertEqual(1, status, output)
+                        self.assertIn("agnoster", output)
+                        self.assertIn(str(theme), output)
+                        self.assertEqual(before, self.settings())
+                        self.assertEqual(originals, tuple(path.read_bytes() for path in themes))
+                        self.assertEqual(writes, self.profile.writes)
+                    finally:
+                        self.agnoster.unlink()
+                        if theme.read_bytes() != original:
+                            theme.write_bytes(original)
+
+    def test_agnoster_preserves_startup_files_and_package_inputs(self):
+        root = self.zshrc.parent / "fight"
+        for directory in ("agnoster", "themes"):
+            shutil.copytree(ROOT / directory, root / directory)
+        entrypoint = root / "bin/fight-theme"
+        entrypoint.parent.mkdir()
+        shutil.copyfile(ROOT / "bin/fight-theme", entrypoint)
+        hook = root / "agnoster/fight-theme.zsh"
+        self.zshrc.write_text(self.zshrc.read_text().replace(str(ROOT), str(root)))
+        inputs = (self.zshrc, hook, root / "agnoster/fight-gruvbox-dark.zsh",
+                  root / "agnoster/fight-gruvbox-light.zsh", root / "themes/fight-gruvbox-light.json", entrypoint)
+        with (patch.dict(COMMAND["main"].__globals__, ROOT=root, __file__=str(entrypoint)),
+              patch.dict("os.environ", self.wrapper_env(), clear=True)):
+            for path in inputs:
+                with self.subTest(path=path.name):
+                    self.agnoster.unlink(missing_ok=True)
+                    self.agnoster.symlink_to(path)
+                    before = self.settings()
+                    contents = path.read_bytes()
+                    try:
+                        status, output = self.command("gruvbox-light")
+                        self.assertEqual(1, status, output)
+                        self.assertIn(str(path), output)
+                        self.assertEqual(before, self.settings())
+                        self.assertEqual(contents, path.read_bytes())
+                        self.assertEqual(0, self.profile.writes)
+                    finally:
+                        if path.read_bytes() != contents:
+                            path.write_bytes(contents)
+
+    def test_case_variant_settings_cannot_share_a_destination(self):
+        self.agnoster.write_text('[theme]\nname = "nord"\n')
+        alias = self.agnoster.with_name("AGNOSTER")
+        if not alias.exists():
+            self.skipTest("test volume distinguishes case variants")
+        for exists in (True, False):
+            with self.subTest(exists=exists), patch.dict("os.environ", HERDR_CONFIG_PATH=str(alias)):
+                if not exists:
+                    self.agnoster.unlink()
+                before = self.settings()
+                writes = self.profile.writes
+                status, output = self.command("gruvbox-light")
+                self.assertEqual(1, status, output)
+                self.assertIn("Herdr", output)
+                self.assertIn("agnoster", output)
+                self.assertEqual(before, self.settings())
+                self.assertEqual(writes, self.profile.writes)
 
     def zsh(self, command, **env):
         return subprocess.run(["/bin/zsh", "-ic", command], cwd=self.zshrc.parent,

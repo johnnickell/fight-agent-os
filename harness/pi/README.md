@@ -177,9 +177,11 @@ hook's startup value.
 
 Run either command, then start new sessions normally. No existing sessions are restarted. Open
 iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
-defaults is written. If a write or readback fails, inspect the per-target report, correct the problem,
-and rerun the same command. Changes already made are not rolled back. To go back to a non-Gruvbox
-look, restore the Herdr, iTerm2 and Pi settings manually, and remove the zsh hook line.
+defaults is written. Symlinked settings work if each points to a separate file, not another setting,
+a startup or palette file, or the command itself. If a write or readback fails, inspect the per-target
+report, correct the problem, and rerun the same command. Changes already made are not rolled back.
+To go back to a non-Gruvbox look, restore the Herdr, iTerm2 and Pi settings manually, and remove the
+zsh hook line.
 
 [iterm-gruvbox-dark]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-dark.itermcolors
 [iterm-gruvbox-light]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-light.itermcolors
