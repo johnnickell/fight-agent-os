@@ -12,6 +12,7 @@ use App\Domain\Authorization\MembershipProgress;
 use App\Domain\Authorization\MembershipState;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
+use App\Domain\Messaging\RedactedCommandAttempt;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
@@ -19,8 +20,10 @@ use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -40,7 +43,8 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
         private InstallationAssignmentPolicy $assignmentPolicy,
         private MembershipProgress $membershipProgress,
         private TransactionalUnitOfWork $transactionalUnitOfWork,
-        private MembershipEvidenceRepository $membershipEvidenceRepository
+        private MembershipEvidenceRepository $membershipEvidenceRepository,
+        private EventDispatcher $eventDispatcher
     ) {
     }
 
@@ -57,26 +61,49 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var InviteOrdinaryUser $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof InviteOrdinaryUser) {
+        if ($commandMessage->payloadType()->toClassName() !== InviteOrdinaryUser::class) {
             throw new InvalidArgumentException('Unexpected ordinary invitation command.');
         }
+        try {
+            $this->invite($command);
+        } catch (Throwable $failure) {
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent(
+                    new RedactedCommandAttempt('invite_ordinary_user'),
+                    'Ordinary invitation incomplete.'
+                ));
+            } catch (Throwable) {
+                // Failure reporting must not replace the original error.
+            }
+            throw $failure;
+        }
+    }
+
+    /**
+     * Issues an invitation and reconciles its independently committed steps
+     */
+    private function invite(InviteOrdinaryUser $command): void
+    {
+        $userId = $command->getUserId();
+        $email = $command->getEmail();
         $systemId = SystemId::generate();
         $roleId = RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID);
         $evidence = OperatorMembershipEvidence::membershipConfirmed(
             $command->getOperator(),
-            $command->getUserId(),
+            $userId,
             $roleId,
             $command->getInvocationId()
         );
         try {
             $this->assignmentPolicy->requireInstallation();
-            $this->commandBus->execute(new InvitePendingUser($systemId, $command->getUserId(), $command->getEmail()));
-            $this->assignmentPolicy->requireEligibleAssignment($command->getUserId(), $roleId);
-            $this->commandBus->execute(new AssignRoleToUser($systemId, $command->getUserId(), $roleId));
-            $user = $this->assignmentPolicy->requireUser($command->getUserId());
+            $this->commandBus->execute(new InvitePendingUser($systemId, $userId, $email));
+            $this->assignmentPolicy->requireEligibleAssignment($userId, $roleId);
+            $this->commandBus->execute(new AssignRoleToUser($systemId, $userId, $roleId));
+            $user = $this->assignmentPolicy->requireUser($userId);
             if (
-                $user->getEmail()->toString() !== $command->getEmail()->toString()
+                $user->getEmail()->toString() !== $email->toString()
                 || $user->getState() !== UserState::PENDING_ACTIVATION
                 || array_map(static fn(RoleId $id): string => $id->toString(), $user->getRoleIds()) !== [
                     InstallationManagedPolicy::USER_ROLE_ID
@@ -93,7 +120,7 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
             // Earlier package commits can survive any later failure.
         }
         try {
-            $state = $this->membershipProgress->inspect($evidence, $command->getEmail());
+            $state = $this->membershipProgress->inspect($evidence, $email);
         } catch (Throwable) {
             $state = new MembershipState();
         }

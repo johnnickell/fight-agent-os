@@ -212,7 +212,7 @@ final class ResetRequestApiTest extends TestCase
     {
         foreach (['reset@example.test', 'unknown@example.test'] as $email) {
             $this->connection->executeStatement('TRUNCATE auth_rate_limits');
-            for ($i = 0; $i < 3; ++$i) {
+            for ($index = 0; $index < 3; ++$index) {
                 $this->observable($this->request($email));
             }
             $before = $this->connection->fetchAllAssociative('SELECT * FROM auth_rate_limits ORDER BY key');

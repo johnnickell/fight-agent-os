@@ -30,14 +30,14 @@ function stageArguments(array $argv): array
 {
     $required = ['attempt', 'task', 'role', 'provider', 'model', 'thinking'];
     $options = array_fill_keys($required, null) + ['timeout' => 1800, 'heartbeat' => 30, 'harness-package' => null, 'observe-socket' => null];
-    for ($i = 1; $i < count($argv); $i++) {
-        $argument = $argv[$i];
+    for ($index = 1; $index < count($argv); $index++) {
+        $argument = $argv[$index];
         if (in_array($argument, ['--help', '-h'], true)) {
             echo "Run one Pi role with visible progress and private evidence.\nUsage: php run-stage.php --attempt DIR --task TASK-NNNNN --role ROLE --provider PROVIDER --model MODEL --thinking LEVEL\n"
                 . "  [--timeout SECONDS] [--heartbeat SECONDS] [--harness-package DIR] [--observe-socket PATH]\n";
             exit(0);
         }
-        if ($argument === '--' && $i === count($argv) - 1) {
+        if ($argument === '--' && $index === count($argv) - 1) {
             break;
         }
         [$key, $value] = array_pad(explode('=', $argument, 2), 2, null);
@@ -45,7 +45,7 @@ function stageArguments(array $argv): array
             throw new InvalidArgumentException('unknown stage option');
         }
         if ($value === null) {
-            $value = $argv[++$i] ?? null;
+            $value = $argv[++$index] ?? null;
             if ($value === null || str_starts_with($value, '--')) {
                 throw new InvalidArgumentException("missing value for --$name");
             }

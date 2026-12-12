@@ -37,8 +37,9 @@ final readonly class ListProjectsHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ProjectPage
     {
+        /** @var ListProjects $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof ListProjects) {
+        if ($queryMessage->payloadType()->toClassName() !== ListProjects::class) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
         $projects = $this->projectRepository->slice(

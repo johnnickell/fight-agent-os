@@ -38,8 +38,9 @@ final readonly class FindActiveProjectByIdHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ?ProjectView
     {
+        /** @var FindActiveProjectById $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof FindActiveProjectById) {
+        if ($queryMessage->payloadType()->toClassName() !== FindActiveProjectById::class) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
         $project = $this->projectRepository->getById($query->getWorkspaceId(), $query->getProjectId());

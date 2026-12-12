@@ -12,6 +12,7 @@ use App\Domain\Workspace\Host\HostRepository;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
@@ -26,7 +27,8 @@ return static function (Container $container): void {
             $container->get(HostRepository::class),
             $container->get(HostEnrollmentAudit::class),
             $container->get(TransactionalUnitOfWork::class),
-            $container->get(Clock::class)
+            $container->get(Clock::class),
+            $container->get(EventDispatcher::class)
         ));
     $container->set(FindInitialHostHandler::class, static fn(Container $container): FindInitialHostHandler =>
         new FindInitialHostHandler($container->get(HostRepository::class)));

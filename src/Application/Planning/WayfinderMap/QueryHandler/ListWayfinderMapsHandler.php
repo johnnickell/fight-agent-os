@@ -40,8 +40,9 @@ final readonly class ListWayfinderMapsHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ResultSet
     {
+        /** @var ListWayfinderMaps $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof ListWayfinderMaps) {
+        if ($queryMessage->payloadType()->toClassName() !== ListWayfinderMaps::class) {
             throw new InvalidArgumentException('Unexpected Wayfinder map list query.');
         }
 

@@ -65,10 +65,12 @@ use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use GuzzleHttp\Psr7\ServerRequest;
 use InvalidArgumentException;
@@ -392,7 +394,15 @@ final class InvitationApiTest extends TestCase
         $audit = $this->createMock(MembershipEvidenceRepository::class);
         $audit->expects(self::never())->method('add');
 
-        $handler = new IssueInvitationHandler($commands, $queries, $transactions, $audit);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event): never {
+                self::assertSame(['operation' => 'issue_invitation'], $event->getCommand()->toArray());
+                self::assertSame('Invitation did not complete normally.', $event->getErrorMessage());
+                throw new RuntimeException('Report unavailable.');
+            }
+        );
+        $handler = new IssueInvitationHandler($commands, $queries, $transactions, $audit, $eventDispatcher);
         try {
             $handler->handle(CommandMessage::create($intent));
             self::fail('Incomplete issuance was reported as complete.');
@@ -413,7 +423,8 @@ final class InvitationApiTest extends TestCase
             $this->createStub(CommandBus::class),
             $this->createStub(QueryBus::class),
             $this->createStub(TransactionalUnitOfWork::class),
-            $this->createStub(MembershipEvidenceRepository::class)
+            $this->createStub(MembershipEvidenceRepository::class),
+            $this->createStub(EventDispatcher::class)
         );
         $this->expectException(InvalidArgumentException::class);
         $handler->handle(CommandMessage::create(new InvitePendingUser(
@@ -485,7 +496,7 @@ final class InvitationApiTest extends TestCase
         $role = Role::defineManaged(
             RoleId::generate(),
             RoleName::fromString('ROLE_SUPER_ADMIN'),
-            array_map(static fn($p) => $p->getId(), $permissions),
+            array_map(static fn($permission) => $permission->getId(), $permissions),
             $now
         );
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('actor@example.test'), $now);
@@ -578,11 +589,17 @@ final class InvitationApiTest extends TestCase
 
             return new ManagedPolicyPlan(
                 array_map(
-                    static fn($d) => new ManagedPermissionPlanItem($d, $permissionAction),
+                    static fn($permissionDefinition) => new ManagedPermissionPlanItem(
+                        $permissionDefinition,
+                        $permissionAction
+                    ),
                     $policy->getPermissions()
                 ),
                 array_map(
-                    static fn($d) => new ManagedRolePlanItem($d, ManagedPolicyChangeAction::UNCHANGED),
+                    static fn($roleDefinition) => new ManagedRolePlanItem(
+                        $roleDefinition,
+                        ManagedPolicyChangeAction::UNCHANGED
+                    ),
                     $policy->getRoles()
                 )
             );
@@ -633,7 +650,13 @@ final class InvitationApiTest extends TestCase
             $this->audits[] = $evidence;
         });
 
-        $handler = new IssueInvitationHandler($commands, $queries, $transactions, $audit);
+        $handler = new IssueInvitationHandler(
+            $commands,
+            $queries,
+            $transactions,
+            $audit,
+            $this->createStub(EventDispatcher::class)
+        );
         $handlers = new Container();
         $handlers->set(IssueInvitationHandler::class, static fn(): IssueInvitationHandler => $handler);
         $router = new ServiceAwareCommandRouter($handlers);

@@ -251,16 +251,16 @@ final class RuntimeCommand
             )[0];
         }
         if ($installation->isolated && $arguments[0] === 'run') {
-            for ($i = 2, $count = count($arguments); $i < $count; ++$i) {
-                if ($arguments[$i - 1] === '--mount') {
-                    $fields = explode(',', $arguments[$i]);
+            for ($index = 2, $count = count($arguments); $index < $count; ++$index) {
+                if ($arguments[$index - 1] === '--mount') {
+                    $fields = explode(',', $arguments[$index]);
                     foreach ($fields as &$field) {
                         if (str_starts_with($field, 'source=') || str_starts_with($field, 'src=')) {
                             $field = 'source='.$installation->outputPath(explode('=', $field, 2)[1]);
                         }
                     }
                     unset($field);
-                    $arguments[$i] = implode(',', $fields);
+                    $arguments[$index] = implode(',', $fields);
                 }
             }
             array_splice($arguments, 1, 0, ['--label', 'com.docker.compose.project='.$installation->project]);

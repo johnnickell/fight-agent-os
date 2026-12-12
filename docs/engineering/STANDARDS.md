@@ -216,6 +216,22 @@ interface or an upstream proposal do not authorize consumer aliases or speculati
 Commands express intent and may change state; execution is `void`. Queries return data without business
 mutation. Events report past facts. Messages carry use-case context, not HTTP credentials or protocol policy.
 
+### Handler and subscriber entry
+
+Begin each handler with the actual payload type and one extraction, for example
+`/** @var RegisterProject $command */` followed by `$command = $commandMessage->payload();`. Use `$query`
+with `$queryMessage` for queries. Keep existing rejection of mismatched messages. A named subscriber method
+such as `onProjectRegistered(EventMessage $eventMessage): void` uses the same pattern with `$event`; it
+preserves the registered event, ordering and effects.
+
+Read the values a command needs through typed accessors before its `try`. Keep business coordination and the
+transaction inside the `try`. If the command fails, attempt one `CommandFailedEvent` through the configured
+`EventDispatcher` and rethrow the original exception, even when failure reporting throws. Report only safe
+payload data and a fixed public-safe description; use a redacted attempt when the original payload includes
+private data. Never put raw exception details in the event. Keep required audit inside the transaction and
+success publication after commit. A failure after commit must not imply rollback or repeat the effects.
+Queries return their typed result and keep catches only for an existing recovery or translation contract.
+
 ### Entry admission and authorization timing
 
 Every HTTP, Console, MCP or other entry adapter authenticates its actual caller, validates/maps input, checks
@@ -358,6 +374,10 @@ IDs, operator state and historical evidence. See the [package migration instruct
 
 Prefer `final` classes and readonly properties, with Doctrine entity exceptions; make value objects readonly. Use constructor injection, strict types, guard clauses, and Fight helpers where they improve clarity. Name commands, queries, and events with intent or fact (`RegisterUser`, `GetUserById`, `UserRegistered`) and name their handlers with `Handler`.
 
+Use descriptive PHP local, parameter and collaborator names, including in scripts, configuration and tests.
+Keep established terms such as `$id` and `$url`, and names required by an external contract. Check named
+arguments and other callers before renaming a parameter.
+
 Use multiline docblocks with capitalized active-verb summaries and no terminal period. Document constructors as `Constructs ClassName`; inherited behavior uses multiline `@inheritDoc`.
 
 ## Tests
@@ -372,5 +392,12 @@ only from Unit, and reports its denominator, exact count and any gaps. The other
 checks of contracts that need real application services or external systems, without coverage quotas.
 Follow [test shape and suite balance](QUALITY.md#test-shape-and-suite-balance).
 Coverage remains a completeness aid, including Adapter behavior where practical. Report actual configured coverage and omissions without claiming that a percentage establishes correctness or protocol conformance. A covered line does not justify a test by itself: tests must assert an observable contract, outcome, or side effect. Exclude non-behavioral composition and generated code rather than manufacturing tests for percentages.
+
+Unit-test each owned Command, Query and Event. Exercise each accessor and meaningful default, validation or
+value conversion. For a serializable message, encode a representative envelope to JSON, independently assert
+its expected payload fields and values, and restore it using the supported message decoder. Check that the
+restored payload has equivalent values, including meaningful optional or nested data. Do not use reflection
+or PHP object serialization. The [sensitive synchronous exception](#sensitive-synchronous-operations-and-supplier-qualification)
+remains non-serializable.
 
 For a bug, reproduce the behavior and make one regression test fail before repair when technically possible. Record why when it is not possible. Focused checks shorten the loop; only the repository canonical gate establishes complete local verification.

@@ -29,10 +29,12 @@ use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -77,7 +79,15 @@ final class BootstrapTest extends TestCase
      */
     public function testPresenceQueryFailure(): void
     {
-        $operation = $this->operation('presence');
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event): never {
+                self::assertSame(['operation' => 'bootstrap_super_admin'], $event->getCommand()->toArray());
+                self::assertSame('Super Admin bootstrap did not complete normally.', $event->getErrorMessage());
+                throw new RuntimeException('Report unavailable.');
+            }
+        );
+        $operation = $this->operation('presence', $eventDispatcher);
         self::assertSame('unknown', $this->runBootstrap($operation, $this->command())->admission());
         self::assertSame([], $this->effects);
     }
@@ -246,7 +256,7 @@ final class BootstrapTest extends TestCase
     /**
      * Observes owned policy and safe outcomes without copying package transaction behavior
      */
-    private function operation(string $failure = ''): CommandBus
+    private function operation(string $failure = '', ?EventDispatcher $eventDispatcher = null): CommandBus
     {
         $this->state = new BootstrapState('admitted', 'missing', 'missing');
         $this->superAdmin = false;
@@ -277,11 +287,17 @@ final class BootstrapTest extends TestCase
 
             return new ManagedPolicyPlan(
                 array_map(
-                    static fn($d) => new ManagedPermissionPlanItem($d, ManagedPolicyChangeAction::UNCHANGED),
+                    static fn($permissionDefinition) => new ManagedPermissionPlanItem(
+                        $permissionDefinition,
+                        ManagedPolicyChangeAction::UNCHANGED
+                    ),
                     $policy->getPermissions()
                 ),
                 array_map(
-                    static fn($d) => new ManagedRolePlanItem($d, ManagedPolicyChangeAction::UNCHANGED),
+                    static fn($roleDefinition) => new ManagedRolePlanItem(
+                        $roleDefinition,
+                        ManagedPolicyChangeAction::UNCHANGED
+                    ),
                     $policy->getRoles()
                 )
             );
@@ -345,7 +361,8 @@ final class BootstrapTest extends TestCase
             $progress,
             new \Tests\Support\InstallationCatalogFixture(),
             $transactionalUnitOfWork,
-            $membershipEvidenceRepository
+            $membershipEvidenceRepository,
+            $eventDispatcher ?? $this->createStub(EventDispatcher::class)
         );
         $commandBus = $this->createStub(CommandBus::class);
         $commandBus->method('execute')->willReturnCallback(

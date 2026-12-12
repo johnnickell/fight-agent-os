@@ -96,16 +96,16 @@ final class UserLifecycleApiTest extends TestCase
         $this->observeJourneyDiagnostics($container);
         $container->set(Clock::class, static fn(): Clock => $tokens->clock);
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
-        $container->set(AuthenticateAccessToken::class, static fn(Container $c) => new AuthenticateAccessToken(
+        $container->set(AuthenticateAccessToken::class, static fn(Container $container) => new AuthenticateAccessToken(
             $tokens->jwt,
-            AuthorityQueries::withClock($c, $tokens->clock)
+            AuthorityQueries::withClock($container, $tokens->clock)
         ));
-        $container->set(AuthoritativePrincipalResolver::class, static fn(Container $c) =>
+        $container->set(AuthoritativePrincipalResolver::class, static fn(Container $container) =>
             new AuthoritativePrincipalResolver(
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $c->get(RoleRepository::class),
-                $c->get(PermissionRepository::class),
+                $container->get(UserRepository::class),
+                $container->get(RefreshSessionRepository::class),
+                $container->get(RoleRepository::class),
+                $container->get(PermissionRepository::class),
                 $tokens->clock
             ));
         AppFactory::setContainer($container);

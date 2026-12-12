@@ -45,10 +45,12 @@ use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Messaging\Command\Sync\CommandPipeline;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Value\Identifier\Uuid;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
@@ -205,17 +207,31 @@ final class OrdinaryInvitationTest extends TestCase
     {
         $inspection = $this->createStub(MembershipProgress::class);
         $inspection->method('inspect')->willThrowException(new RuntimeException('private-state-marker'));
+        $reportedEvents = [];
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::exactly(2))->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event) use (&$reportedEvents): never {
+                $reportedEvents[] = $event;
+                throw new RuntimeException('Report unavailable.');
+            }
+        );
         $operation = $this->operation(static function (): never {
             throw new RuntimeException('private-marker');
-        }, inspection: $inspection);
+        }, inspection: $inspection, eventDispatcher: $eventDispatcher);
         $outcome = $this->failure($operation, $this->invitation());
         self::assertNull($outcome->knownUserId());
         self::assertSame('unknown', $outcome->assignment());
         $target = UserId::generate();
         $this->user = $this->view($target);
-        $outcome = $this->failure($operation, $this->roleAddition($target));
+        $roleAddition = $this->roleAddition($target);
+        $outcome = $this->failure($operation, $roleAddition);
         self::assertNull($outcome->knownUserId());
         self::assertSame('unknown', $outcome->assignment());
+        self::assertSame(['operation' => 'invite_ordinary_user'], $reportedEvents[0]->getCommand()->toArray());
+        self::assertSame($roleAddition, $reportedEvents[1]->getCommand());
+        foreach ($reportedEvents as $event) {
+            self::assertStringNotContainsString('private-', $event->getErrorMessage());
+        }
     }
 
     /**
@@ -244,8 +260,17 @@ final class OrdinaryInvitationTest extends TestCase
         $inspection = $this->inspection();
         $transactions = $this->createStub(TransactionalUnitOfWork::class);
         $audit = $this->createStub(MembershipEvidenceRepository::class);
-        $invite = new InviteOrdinaryUserHandler($commands, $policy, $inspection, $transactions, $audit);
-        $addRole = new AddUserRoleHandler($commands, $policy, $inspection, $transactions, $audit);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::never())->method('trigger');
+        $invite = new InviteOrdinaryUserHandler(
+            $commands,
+            $policy,
+            $inspection,
+            $transactions,
+            $audit,
+            $eventDispatcher
+        );
+        $addRole = new AddUserRoleHandler($commands, $policy, $inspection, $transactions, $audit, $eventDispatcher);
         $mismatches = [[$invite, $this->roleAddition(UserId::generate())], [$addRole, $this->invitation()]];
         foreach ($mismatches as [$handler, $message]) {
             try {
@@ -561,7 +586,8 @@ final class OrdinaryInvitationTest extends TestCase
         ?callable $effect = null,
         ?callable $queryResult = null,
         ?MembershipProgress $inspection = null,
-        bool $loseAuditAcknowledgement = false
+        bool $loseAuditAcknowledgement = false,
+        ?EventDispatcher $eventDispatcher = null
     ): CommandBus {
         $queries = $this->createStub(QueryBus::class);
         $queries->method('fetch')->willReturnCallback(function ($query) use ($queryResult) {
@@ -600,8 +626,9 @@ final class OrdinaryInvitationTest extends TestCase
         $router = $this->createStub(SynchronousCommandBus::class);
         $bus = new CommandPipeline($router);
         $inspection ??= $this->inspection();
-        $invite = new InviteOrdinaryUserHandler($bus, $policy, $inspection, $transactions, $audit);
-        $addRole = new AddUserRoleHandler($bus, $policy, $inspection, $transactions, $audit);
+        $eventDispatcher ??= $this->createStub(EventDispatcher::class);
+        $invite = new InviteOrdinaryUserHandler($bus, $policy, $inspection, $transactions, $audit, $eventDispatcher);
+        $addRole = new AddUserRoleHandler($bus, $policy, $inspection, $transactions, $audit, $eventDispatcher);
         $router->method('dispatch')->willReturnCallback(function (CommandMessage $message) use (
             $effect,
             $invite,
@@ -761,11 +788,17 @@ final class OrdinaryInvitationTest extends TestCase
 
         return new ManagedPolicyPlan(
             array_map(
-                static fn($d) => new ManagedPermissionPlanItem($d, ManagedPolicyChangeAction::UNCHANGED),
+                static fn($permissionDefinition) => new ManagedPermissionPlanItem(
+                    $permissionDefinition,
+                    ManagedPolicyChangeAction::UNCHANGED
+                ),
                 $policy->getPermissions()
             ),
             array_map(
-                static fn($d) => new ManagedRolePlanItem($d, ManagedPolicyChangeAction::UNCHANGED),
+                static fn($roleDefinition) => new ManagedRolePlanItem(
+                    $roleDefinition,
+                    ManagedPolicyChangeAction::UNCHANGED
+                ),
                 $policy->getRoles()
             )
         );

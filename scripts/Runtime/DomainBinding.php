@@ -392,10 +392,10 @@ final class DomainBinding
             }
             $reserved = $project['reserved'] ?? [];
             $shared = $app !== null || array_key_exists('reserved', $project);
-            $repoId = $project['repository_id'] ?? null;
+            $repositoryId = $project['repository_id'] ?? null;
             $primaryProject = $project['primary_project'] ?? null;
             if ($shared) {
-                $validOwnership = $data['version'] === 2 && is_string($repoId) && self::uuid($repoId)
+                $validOwnership = $data['version'] === 2 && is_string($repositoryId) && self::uuid($repositoryId)
                     && is_string($primaryProject) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $primaryProject) === 1;
             } else {
                 $validOwnership = !array_key_exists('repository_id', $project)
@@ -423,7 +423,7 @@ final class DomainBinding
                     && !isset($hosts[$host]) && !isset($ids[$id])
                     && self::administrativeKey((string) $key)
                     && (($key === '.') === ($binding['task'] === null))
-                    && ($key !== '.' || !$shared || $id === $repoId)
+                    && ($key !== '.' || !$shared || $id === $repositoryId)
                     && (!array_key_exists('mailpit', $binding) || $validInbox),
                     'Invalid or conflicting Checkout registration'
                 );

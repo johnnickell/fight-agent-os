@@ -115,7 +115,12 @@ final class WayfinderUseCasesTest extends TestCase
         $ticketRepository = $this->createMock(WayfinderTicketRepository::class);
         $audit = $this->createMock(WayfinderCreationAudit::class);
         $events = $this->createMock(EventDispatcher::class);
-        $events->expects(self::never())->method('trigger');
+        $failureNotification = null;
+        $events->expects($publicationFails ? self::once() : self::never())->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event) use (&$failureNotification): void {
+                $failureNotification = $event;
+            }
+        );
         $publicationFailure = $publicationFails ? new RuntimeException('Synthetic subscriber failure') : null;
         $persisted = null;
         $written = static function (WayfinderMap|WayfinderTicket $root, EventMessage $event) use (&$persisted): void {
@@ -187,6 +192,16 @@ final class WayfinderUseCasesTest extends TestCase
             self::assertNull($publicationFailure);
         } catch (RuntimeException $failure) {
             self::assertSame($publicationFailure, $failure);
+        }
+        if ($publicationFails) {
+            self::assertInstanceOf(CommandFailedEvent::class, $failureNotification);
+            self::assertSame(
+                'Wayfinder creation committed; event delivery failed.',
+                $failureNotification->getErrorMessage()
+            );
+            self::assertSame([
+                'operation' => $ticket ? 'create_wayfinder_ticket' : 'create_wayfinder_map'
+            ], $failureNotification->getCommand()->toArray());
         }
     }
 

@@ -219,22 +219,25 @@ final class Native
         self::require(!is_link($path), 'Refusing aliased runtime configuration: '.$path);
         self::mkdir(dirname($path));
         // Leave interrupted writes untouched; each attempt owns a different sibling file.
-        $tmp = $path.'.tmp.'.bin2hex(random_bytes(16));
-        $stream = @fopen($tmp, 'xb');
-        self::require(is_resource($stream), 'Cannot exclusively create runtime configuration: '.$tmp);
+        $temporaryPath = $path.'.tmp.'.bin2hex(random_bytes(16));
+        $stream = @fopen($temporaryPath, 'xb');
+        self::require(is_resource($stream), 'Cannot exclusively create runtime configuration: '.$temporaryPath);
         try {
             self::require(chmod(
-                $tmp,
+                $temporaryPath,
                 0600
             ) && fwrite(
                 $stream,
                 $content
             ) === strlen($content) && fflush($stream), 'Cannot write runtime configuration: '.$path);
-            self::require(!is_link($path) && rename($tmp, $path), 'Cannot install runtime configuration: '.$path);
+            self::require(
+                !is_link($path) && rename($temporaryPath, $path),
+                'Cannot install runtime configuration: '.$path
+            );
         } finally {
             fclose($stream);
-            if (file_exists($tmp)) {
-                unlink($tmp);
+            if (file_exists($temporaryPath)) {
+                unlink($temporaryPath);
             }
         }
     }

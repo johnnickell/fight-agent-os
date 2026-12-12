@@ -7,12 +7,14 @@ namespace App\Application\Workspace\Checkout\CommandHandler;
 use App\Application\Workspace\Checkout\CheckoutLinkAudit;
 use App\Application\Workspace\Checkout\CheckoutLinkConfirmation;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
+use App\Domain\Messaging\RedactedCommandAttempt;
 use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
 use App\Domain\Workspace\Checkout\Event\CheckoutLinked;
 use App\Domain\Workspace\Host\HostRepository;
+use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
 use App\Domain\Workspace\Project\ProjectRepository;
 use App\Domain\Workspace\Worktree\Event\WorktreeLinked;
@@ -24,7 +26,9 @@ use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Class LinkCheckoutHandler
@@ -65,10 +69,41 @@ final readonly class LinkCheckoutHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var LinkCheckout $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof LinkCheckout) {
+        if ($commandMessage->payloadType()->toClassName() !== LinkCheckout::class) {
             throw new InvalidArgumentException('Unexpected Checkout command.');
         }
+        $worktreeId = $command->getWorktreeId();
+        $committed = false;
+        try {
+            [$project, $checkout, $isNew] = $this->link($command);
+            $committed = true;
+            if ($isNew) {
+                $this->eventDispatcher->trigger(new CheckoutLinked($project->getId(), $checkout->getId()));
+            }
+            $this->eventDispatcher->trigger(new WorktreeLinked($checkout->getId(), $worktreeId));
+        } catch (Throwable $failure) {
+            $description = $committed ? 'Checkout link committed; event delivery failed.' : 'Checkout link failed.';
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent(
+                    new RedactedCommandAttempt('link_checkout'),
+                    $description
+                ));
+            } catch (Throwable) {
+                // Do not replace the original failure.
+            }
+            throw $failure;
+        }
+    }
+
+    /**
+     * Stores the Checkout link and required audit after confirming physical evidence
+     *
+     * @return array{Project, Checkout, bool}
+     */
+    private function link(LinkCheckout $command): array
+    {
         $project = $this->projectRepository->getById(
             $command->getWorkspaceId(),
             $command->getProjectId()
@@ -158,9 +193,7 @@ final readonly class LinkCheckoutHandler implements CommandHandler
 
             return [$checkout, $isNew];
         });
-        if ($isNew) {
-            $this->eventDispatcher->trigger(new CheckoutLinked($project->getId(), $checkout->getId()));
-        }
-        $this->eventDispatcher->trigger(new WorktreeLinked($checkout->getId(), $command->getWorktreeId()));
+
+        return [$project, $checkout, $isNew];
     }
 }

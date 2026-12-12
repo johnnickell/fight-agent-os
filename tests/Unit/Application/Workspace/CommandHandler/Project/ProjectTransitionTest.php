@@ -34,12 +34,14 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Event\Event;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\AccessClock;
+use Throwable;
 
 /**
  * Protects Project transition and success event ordering
@@ -82,7 +84,8 @@ final class ProjectTransitionTest extends TestCase
             'archive' => ProjectArchived::class,
             default => ProjectRestored::class
         };
-        self::assertEquals($command, $command::fromArray($command->toArray()));
+        $auditFailure = new RuntimeException('Required audit unavailable');
+        $publicationFailure = new RuntimeException('Event delivery unavailable');
         $transactions = $this->createMock(TransactionalUnitOfWork::class);
         $transactions->expects($outcome === 'wrong_command' ? self::never() : self::once())
             ->method('commitTransactional')->willReturnCallback(function (callable $work): mixed {
@@ -140,40 +143,50 @@ final class ProjectTransitionTest extends TestCase
                 &$stored,
                 $project,
                 $reason,
-                $outcome
-): void {
+                $outcome,
+                $auditFailure
+            ): void {
                 self::assertTrue($this->inside);
                 self::assertSame($project, $before);
                 self::assertSame($stored, $after);
                 self::assertSame($reason, $recorded);
                 if ($outcome === 'audit_failure') {
-                    throw new RuntimeException('required audit unavailable');
+                    throw $auditFailure;
                 }
             });
-        $events = $this->createMock(EventDispatcher::class);
-        $expectEvent = in_array($outcome, ['committed', 'event_failure'], true);
-        $events->expects($expectEvent ? self::once() : self::never())->method('trigger')->willReturnCallback(
-            function (Event $event) use ($eventClass, $project, $outcome): void {
-                self::assertFalse($this->inside);
-                self::assertInstanceOf($eventClass, $event);
-                self::assertSame([
-                    'workspace_id' => $project->getWorkspaceId()->toString(),
-                    'project_id'   => $project->getId()->toString()
-                ], $event->toArray());
-                self::assertEquals($event, $event::fromArray($event->toArray()));
-                if ($outcome === 'event_failure') {
-                    throw new RuntimeException('event delivery unavailable');
-                }
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $notifications = [];
+        $transactionStates = [];
+        $eventDispatcher->method('trigger')->willReturnCallback(function (Event $event) use (
+            &$notifications,
+            &$transactionStates,
+            $eventClass,
+            $outcome,
+            $publicationFailure
+        ): void {
+            $notifications[] = $event;
+            $transactionStates[] = $this->inside;
+            if ($event instanceof $eventClass && $outcome === 'event_failure') {
+                throw $publicationFailure;
             }
-        );
+            if ($event instanceof CommandFailedEvent && $outcome === 'audit_failure') {
+                throw new RuntimeException('Report unavailable.');
+            }
+        });
         $references = $this->createStub(ProjectReferenceOwner::class);
         $references->method('hasNonterminalReferences')->willReturn($outcome === 'open_reference');
         $clock = new AccessClock($at);
         $handler = match ($operation) {
-            'source' => new ChangeProjectSourceHandler($repository, $audit, $transactions, $clock, $events),
-            'archive' => new ArchiveProjectHandler($repository, $audit, $transactions, $clock, $events,
-                new ProjectArchiveReferences([$references])),
-            default => new RestoreProjectHandler($repository, $audit, $transactions, $clock, $events)
+            'source' => new ChangeProjectSourceHandler($repository, $audit, $transactions, $clock, $eventDispatcher),
+            'archive' => new ArchiveProjectHandler(
+                $repository,
+                $audit,
+                $transactions,
+                $clock,
+                $eventDispatcher,
+                new ProjectArchiveReferences([$references])
+            ),
+            default => new RestoreProjectHandler($repository, $audit, $transactions, $clock, $eventDispatcher)
         };
         $exception = match ($outcome) {
             'wrong_command' => InvalidArgumentException::class,
@@ -182,17 +195,49 @@ final class ProjectTransitionTest extends TestCase
             'audit_failure', 'event_failure' => RuntimeException::class,
             default => null
         };
-        if ($exception !== null) {
-            $this->expectException($exception);
+        $failure = null;
+        try {
+            if ($outcome === 'wrong_command') {
+                $handler->handle(CommandMessage::create(new BootstrapWorkspace($project->getWorkspaceId(), $actor)));
+            } else {
+                $router = new InMemoryCommandRouter();
+                $router->registerHandler($handler::commandRegistration(), $handler);
+                new RoutingCommandBus($router)->execute($command);
+            }
+        } catch (Throwable $caught) {
+            $failure = $caught;
         }
-        if ($outcome === 'wrong_command') {
-            $handler->handle(CommandMessage::create(new BootstrapWorkspace($project->getWorkspaceId(), $actor)));
-
-            return;
+        if ($exception === null) {
+            self::assertNull($failure);
+        } else {
+            self::assertInstanceOf($exception, $failure);
         }
-        $router = new InMemoryCommandRouter();
-        $router->registerHandler($handler::commandRegistration(), $handler);
-        new RoutingCommandBus($router)->execute($command);
+        if ($outcome === 'audit_failure' || $outcome === 'event_failure') {
+            self::assertSame($outcome === 'audit_failure' ? $auditFailure : $publicationFailure, $failure);
+        }
+        $expectedEvents = match ($outcome) {
+            'wrong_command' => [],
+            'committed' => [$eventClass],
+            'event_failure' => [$eventClass, CommandFailedEvent::class],
+            default => [CommandFailedEvent::class]
+        };
+        self::assertSame($expectedEvents, array_map(static fn(Event $event): string => $event::class, $notifications));
+        self::assertSame(array_fill(0, count($expectedEvents), false), $transactionStates);
+        foreach ($notifications as $event) {
+            if ($event instanceof CommandFailedEvent) {
+                self::assertSame($command, $event->getCommand());
+                $expectedDescription = match ($outcome) {
+                    'event_failure' => 'Project committed; event delivery failed.',
+                    default => 'Project change failed.'
+                };
+                self::assertSame($expectedDescription, $event->getErrorMessage());
+            } else {
+                self::assertSame([
+                    'workspace_id' => $project->getWorkspaceId()->toString(),
+                    'project_id'   => $project->getId()->toString()
+                ], $event->toArray());
+            }
+        }
     }
 
     /**

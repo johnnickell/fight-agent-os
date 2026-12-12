@@ -15,8 +15,10 @@ use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
 use Throwable;
 
@@ -35,7 +37,8 @@ final readonly class AddUserRoleHandler implements CommandHandler
         private InstallationAssignmentPolicy $assignmentPolicy,
         private MembershipProgress $membershipProgress,
         private TransactionalUnitOfWork $transactionalUnitOfWork,
-        private MembershipEvidenceRepository $membershipEvidenceRepository
+        private MembershipEvidenceRepository $membershipEvidenceRepository,
+        private EventDispatcher $eventDispatcher
     ) {
     }
 
@@ -52,10 +55,28 @@ final readonly class AddUserRoleHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var AddUserRole $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof AddUserRole) {
+        if ($commandMessage->payloadType()->toClassName() !== AddUserRole::class) {
             throw new InvalidArgumentException('Unexpected role assignment command.');
         }
+        try {
+            $this->addMembership($command);
+        } catch (Throwable $failure) {
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent($command, 'Role assignment incomplete.'));
+            } catch (Throwable) {
+                // Failure reporting must not replace the original error.
+            }
+            throw $failure;
+        }
+    }
+
+    /**
+     * Applies the assignment and reconciles acknowledgements without repeating a write
+     */
+    private function addMembership(AddUserRole $command): void
+    {
         $userId = $command->userId();
         $roleId = $command->roleId();
         $evidence = OperatorMembershipEvidence::membershipConfirmed(

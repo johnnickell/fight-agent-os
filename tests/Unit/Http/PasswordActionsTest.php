@@ -288,8 +288,8 @@ final class PasswordActionsTest extends TestCase
         $users = $this->createStub(UserRepository::class);
         $users->method('getById')->willReturn($user);
         $sessions = $this->sessions($clock, $user);
-        $tx = $this->createMock(TransactionalUnitOfWork::class);
-        $tx->expects(self::once())->method('commitTransactional')->willThrowException($fault);
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects(self::once())->method('commitTransactional')->willThrowException($fault);
         $hasher = $this->createMock(PasswordHasher::class);
         $hasher->expects(self::never())->method('hash');
         $management = $this->management(
@@ -297,7 +297,7 @@ final class PasswordActionsTest extends TestCase
             $users,
             $sessions,
             $this->createStub(PasswordResetGrantRepository::class),
-            $tx,
+            $transactionalUnitOfWork,
             $hasher,
             $this->createStub(PasswordValidator::class)
         );
@@ -306,7 +306,7 @@ final class PasswordActionsTest extends TestCase
                 $clock,
                 $users,
                 $this->createStub(ActivationGrantRepository::class),
-                $tx,
+                $transactionalUnitOfWork,
                 $hasher,
                 $this->createStub(SessionPresentation::class)
             ),
@@ -334,19 +334,19 @@ final class PasswordActionsTest extends TestCase
     public static function failures(): iterable
     {
         $labels = ['activate' => 'Activation', 'change' => 'Password change', 'reset' => 'Password reset'];
-        foreach ($labels as $op => $label) {
-            yield $op.' refusal' => [
-                $op,
+        foreach ($labels as $operation => $label) {
+            yield $operation.' refusal' => [
+                $operation,
                 new AuthenticationRequired('private-fixture'),
-                $op === 'change' ? AuthenticationRequired::class : StateConflict::class,
+                $operation === 'change' ? AuthenticationRequired::class : StateConflict::class,
                 ''
             ];
-            yield $op.' unconfirmed' => [
-                $op, new EventDispatchFailed([]), PasswordMutationUnconfirmed::class,
+            yield $operation.' unconfirmed' => [
+                $operation, new EventDispatchFailed([]), PasswordMutationUnconfirmed::class,
                 'Password mutation event dispatch failed; do not replay the request.'
             ];
-            yield $op.' internal' => [
-                $op, new RuntimeException('private-fixture'), RuntimeException::class,
+            yield $operation.' internal' => [
+                $operation, new RuntimeException('private-fixture'), RuntimeException::class,
                 $label.' outcome could not be confirmed.'
             ];
         }
@@ -365,14 +365,14 @@ final class PasswordActionsTest extends TestCase
     public function testChangeRequiresTrustedPrincipal(): void
     {
         $clock = new AccessClock();
-        $tx = $this->createMock(TransactionalUnitOfWork::class);
-        $tx->expects(self::never())->method('commitTransactional');
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects(self::never())->method('commitTransactional');
         $action = $this->change($clock, $this->management(
             $clock,
             $this->createStub(UserRepository::class),
             $this->createStub(RefreshSessionRepository::class),
             $this->createStub(PasswordResetGrantRepository::class),
-            $tx,
+            $transactionalUnitOfWork,
             $this->createStub(PasswordHasher::class),
             $this->createStub(PasswordValidator::class)
         ));
@@ -422,7 +422,7 @@ final class PasswordActionsTest extends TestCase
         AccessClock $clock,
         UserRepository $users,
         ActivationGrantRepository $grants,
-        TransactionalUnitOfWork $tx,
+        TransactionalUnitOfWork $transactionalUnitOfWork,
         PasswordHasher $hasher,
         SessionPresentation $presentation
     ): ActivateInvitationAction {
@@ -432,7 +432,7 @@ final class PasswordActionsTest extends TestCase
                 $clock,
                 $users,
                 $grants,
-                $tx,
+                $transactionalUnitOfWork,
                 $hasher,
                 $this->createStub(LoginThrottle::class),
                 $this->createStub(PasswordValidator::class)
@@ -449,7 +449,7 @@ final class PasswordActionsTest extends TestCase
         AccessClock $clock,
         UserRepository $users,
         ActivationGrantRepository $grants,
-        TransactionalUnitOfWork $tx,
+        TransactionalUnitOfWork $transactionalUnitOfWork,
         PasswordHasher $hasher,
         LoginThrottle $throttle,
         PasswordValidator $validator
@@ -460,7 +460,7 @@ final class PasswordActionsTest extends TestCase
         return new UserAuthentication(
             $users,
             $grants,
-            $tx,
+            $transactionalUnitOfWork,
             $clock,
             $throttle,
             $credentials,
@@ -513,7 +513,7 @@ final class PasswordActionsTest extends TestCase
         UserRepository $users,
         RefreshSessionRepository $sessions,
         PasswordResetGrantRepository $grants,
-        TransactionalUnitOfWork $tx,
+        TransactionalUnitOfWork $transactionalUnitOfWork,
         PasswordHasher $hasher,
         PasswordValidator $validator
     ): PasswordManagement {
@@ -521,7 +521,7 @@ final class PasswordActionsTest extends TestCase
             $users,
             $grants,
             new SessionRevocationService($sessions),
-            $tx,
+            $transactionalUnitOfWork,
             $clock,
             $hasher,
             $validator,
@@ -602,10 +602,11 @@ final class PasswordActionsTest extends TestCase
      */
     private function transaction(): TransactionalUnitOfWork
     {
-        $tx = $this->createStub(TransactionalUnitOfWork::class);
-        $tx->method('commitTransactional')->willReturnCallback(static fn(callable $work): mixed => $work());
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method('commitTransactional')
+            ->willReturnCallback(static fn(callable $work): mixed => $work());
 
-        return $tx;
+        return $transactionalUnitOfWork;
     }
 
     /**

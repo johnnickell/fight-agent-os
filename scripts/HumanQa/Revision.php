@@ -40,8 +40,11 @@ final class Revision
             $origin = Native::text(['git', 'remote', 'get-url', 'origin'], $main);
             $originPattern = '~^(?:git@github\.com:|https://github\.com/)([^/]+/[^/]+?)(?:\.git)?$~D';
             Native::require(
-                preg_match($originPattern, $origin, $repo) === 1
-                && preg_match('~^https://github\.com/'.preg_quote($repo[1], '~').'/pull/[1-9][0-9]*$~D', $pr) === 1,
+                preg_match($originPattern, $origin, $repositoryMatch) === 1
+                && preg_match(
+                    '~^https://github\.com/'.preg_quote($repositoryMatch[1], '~').'/pull/[1-9][0-9]*$~D',
+                    $pr
+                ) === 1,
                 'No unambiguous TASK-owned publication; use --ref REVISION'
             );
             $proof = Native::query([

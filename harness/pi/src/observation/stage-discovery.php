@@ -176,7 +176,7 @@ final class PassiveStageDiscovery
                 }
             }
             if ($routes !== []) {
-                usort($routes, static fn ($a, $b) => $a[0] <=> $b[0]);
+                usort($routes, static fn ($leftRoute, $rightRoute) => $leftRoute[0] <=> $rightRoute[0]);
                 if (($routes[1][0] ?? null) === $routes[0][0]) {
                     $this->status = 'ambiguous-native-route';
                     return null;

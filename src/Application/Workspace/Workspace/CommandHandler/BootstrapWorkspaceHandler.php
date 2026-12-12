@@ -10,9 +10,12 @@ use App\Domain\Workspace\Workspace\Workspace;
 use App\Domain\Workspace\Workspace\WorkspaceRepository;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Class BootstrapWorkspaceHandler
@@ -28,7 +31,8 @@ final readonly class BootstrapWorkspaceHandler implements CommandHandler
         private WorkspaceRepository $workspaceRepository,
         private WorkspaceBootstrapAudit $workspaceBootstrapAudit,
         private TransactionalUnitOfWork $transactionalUnitOfWork,
-        private Clock $clock
+        private Clock $clock,
+        private EventDispatcher $eventDispatcher
     ) {
     }
 
@@ -45,14 +49,26 @@ final readonly class BootstrapWorkspaceHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var BootstrapWorkspace $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof BootstrapWorkspace) {
+        if ($commandMessage->payloadType()->toClassName() !== BootstrapWorkspace::class) {
             throw new InvalidArgumentException('Unexpected Workspace command.');
         }
-        $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
-            $workspace = new Workspace($command->getWorkspaceId(), $this->clock->now());
-            $this->workspaceRepository->add($workspace);
-            $this->workspaceBootstrapAudit->record($workspace, $command->getOperatorId());
-        });
+        $workspaceId = $command->getWorkspaceId();
+        $operatorId = $command->getOperatorId();
+        try {
+            $this->transactionalUnitOfWork->commitTransactional(function () use ($workspaceId, $operatorId): void {
+                $workspace = new Workspace($workspaceId, $this->clock->now());
+                $this->workspaceRepository->add($workspace);
+                $this->workspaceBootstrapAudit->record($workspace, $operatorId);
+            });
+        } catch (Throwable $failure) {
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent($command, 'Workspace bootstrap failed.'));
+            } catch (Throwable) {
+                // Failure reporting must not replace the original error.
+            }
+            throw $failure;
+        }
     }
 }

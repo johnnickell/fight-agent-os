@@ -346,12 +346,12 @@ final class LoginApiTest extends TestCase
     public static function invalidFields(): iterable
     {
         foreach (['email', 'password'] as $field) {
-            foreach ([null, false, 1, 1.5, [], ['nested' => 'x'], ''] as $i => $value) {
-                yield $field.$i => [$field, $value];
+            foreach ([null, false, 1, 1.5, [], ['nested' => 'x'], ''] as $index => $value) {
+                yield $field.$index => [$field, $value];
             }
         }
-        foreach ([null, 'true', 'false', 1, 0, [], ['nested' => true]] as $i => $value) {
-            yield 'remember'.$i => ['remember', $value];
+        foreach ([null, 'true', 'false', 1, 0, [], ['nested' => true]] as $index => $value) {
+            yield 'remember'.$index => ['remember', $value];
         }
         yield 'email length' => ['email', str_repeat('a', 255)];
         yield 'email malformed' => ['email', 'not-email'];
@@ -377,8 +377,8 @@ final class LoginApiTest extends TestCase
     {
         $bodies = ['', '[]', '{}', 'null', '{', '{"email":"a","email":"b"}',
             '{"email":"a","em\\u0061il":"b"}', "{\"email\":\"\xff\"}", str_repeat(' ', 65537)];
-        foreach ($bodies as $i => $raw) {
-            yield (string) $i => [$raw];
+        foreach ($bodies as $index => $raw) {
+            yield (string) $index => [$raw];
         }
         foreach (['email', 'password', 'remember'] as $field) {
             $body = ['email' => 'login@example.test', 'password' => 'sample', 'remember' => false];
@@ -522,8 +522,8 @@ final class LoginApiTest extends TestCase
      */
     public function testEndpointLimitAndStorageOutage(): void
     {
-        for ($i = 0; $i < 20; ++$i) {
-            $this->assertResponse($this->request(['email' => 'absent'.$i.'@example.test']), 401);
+        for ($index = 0; $index < 20; ++$index) {
+            $this->assertResponse($this->request(['email' => 'absent'.$index.'@example.test']), 401);
         }
         $response = $this->request();
         $this->assertResponse($response, 429);
@@ -547,7 +547,7 @@ final class LoginApiTest extends TestCase
     {
         $children = [];
         try {
-            for ($i = 0; $i < ($disableWins ? 1 : 2); ++$i) {
+            for ($index = 0; $index < ($disableWins ? 1 : 2); ++$index) {
                 $pipes = [];
                 $process = proc_open(
                     [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\LoginRaceWorker::run();'],
@@ -572,10 +572,13 @@ final class LoginApiTest extends TestCase
                     self::assertTrue($users->replaceLifecycleState($expected, $replacement));
                 });
             }
-            foreach ($children as $i => [$process, $pipes]) {
+            foreach ($children as $index => [$process, $pipes]) {
                 fwrite($pipes[0], "go\n");
                 fflush($pipes[0]);
-                self::assertSame(!$disableWins && $i === 0 ? 'committed' : 'rejected', trim((string) fgets($pipes[1])));
+                self::assertSame(
+                    !$disableWins && $index === 0 ? 'committed' : 'rejected',
+                    trim((string) fgets($pipes[1]))
+                );
             }
             self::assertSame(
                 $disableWins ? 0 : 1,

@@ -116,19 +116,22 @@ final class InvitationRecoveryApiTest extends TestCase
         // Install every security-time consumer before resolving buses, middleware or recovery services.
         $container->set(Clock::class, fn(): Clock => $this->clock);
         $container->set(AccessJwt::class, fn(): AccessJwt => $this->tokens->jwt);
-        $container->set(AuthenticateAccessToken::class, fn(Container $c): AuthenticateAccessToken =>
+        $container->set(AuthenticateAccessToken::class, fn(Container $container): AuthenticateAccessToken =>
             new AuthenticateAccessToken(
                 $this->tokens->jwt,
-                AuthorityQueries::withClock($c, $this->clock)
+                AuthorityQueries::withClock($container, $this->clock)
             ));
-        $container->set(AuthoritativePrincipalResolver::class, fn(Container $c): AuthoritativePrincipalResolver =>
+        $container->set(
+            AuthoritativePrincipalResolver::class,
+            fn(Container $container): AuthoritativePrincipalResolver =>
             new AuthoritativePrincipalResolver(
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $c->get(RoleRepository::class),
-                $c->get(PermissionRepository::class),
+                $container->get(UserRepository::class),
+                $container->get(RefreshSessionRepository::class),
+                $container->get(RoleRepository::class),
+                $container->get(PermissionRepository::class),
                 $this->clock
-            ));
+            )
+        );
         AppFactory::setContainer($container);
         AppFactory::setResponseFactory(new ResponseFactory());
         /** @var App<Container> $app */

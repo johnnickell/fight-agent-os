@@ -37,8 +37,9 @@ final readonly class IsInvitationEmailInUseHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): bool
     {
+        /** @var IsInvitationEmailInUse $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof IsInvitationEmailInUse) {
+        if ($queryMessage->payloadType()->toClassName() !== IsInvitationEmailInUse::class) {
             throw new InvalidArgumentException('Unexpected invitation email query.');
         }
 

@@ -41,8 +41,9 @@ final readonly class PreviewProjectSourceChangeHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ProjectSourceChangePreview
     {
+        /** @var PreviewProjectSourceChange $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof PreviewProjectSourceChange) {
+        if ($queryMessage->payloadType()->toClassName() !== PreviewProjectSourceChange::class) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
         $project = $this->projectRepository->getById($query->getWorkspaceId(), $query->getProjectId());

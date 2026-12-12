@@ -37,7 +37,10 @@ final readonly class ProjectSources
         if ($upstream !== null && ($primary === null || isset($keys[$upstream->key()]))) {
             throw new ProjectInputRejected();
         }
-        usort($equivalent, static fn(SourceDescriptor $a, SourceDescriptor $b): int => strcmp($a->key(), $b->key()));
+        usort($equivalent, static fn(SourceDescriptor $leftSource, SourceDescriptor $rightSource): int => strcmp(
+            $leftSource->key(),
+            $rightSource->key()
+        ));
         $this->equivalent = $equivalent;
     }
 

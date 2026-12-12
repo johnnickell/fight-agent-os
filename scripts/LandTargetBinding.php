@@ -60,15 +60,18 @@ function bind(string $selectedRoot, string $policy, string $prUrl, string $head)
     $repository = $match[1];
     $target = 'github.com/'.$repository;
     $repositoryUrl = 'https://'.$target;
-    $repo = json_decode(metadata(
+    $repositoryMetadata = json_decode(metadata(
         ['gh', 'repo', 'view', $target, '--json', 'nameWithOwner,url,defaultBranchRef'],
         $root,
         15
     ), flags: JSON_THROW_ON_ERROR);
-    if (($repo->nameWithOwner ?? null) !== $repository || ($repo->url ?? null) !== $repositoryUrl) {
+    if (
+        ($repositoryMetadata->nameWithOwner ?? null) !== $repository
+        || ($repositoryMetadata->url ?? null) !== $repositoryUrl
+    ) {
         throw new DomainException('live repository identity mismatch; recover the exact target repository');
     }
-    $base = $repo->defaultBranchRef->name ?? null;
+    $base = $repositoryMetadata->defaultBranchRef->name ?? null;
     if (!is_string($base) || preg_match('~\A[A-Za-z0-9][A-Za-z0-9._/-]*\z~', $base) !== 1) {
         throw new DomainException('live default branch unavailable; recover repository metadata');
     }

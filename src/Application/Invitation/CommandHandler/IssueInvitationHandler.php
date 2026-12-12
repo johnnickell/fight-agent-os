@@ -9,6 +9,7 @@ use App\Application\Invitation\View\InvitationIssuanceView;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Invitation\Command\IssueInvitation;
 use App\Domain\Invitation\InvitationRoleEvidence;
+use App\Domain\Messaging\RedactedCommandAttempt;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\InvitationDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
@@ -21,9 +22,11 @@ use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -42,7 +45,8 @@ final readonly class IssueInvitationHandler implements CommandHandler
         private CommandBus $commandBus,
         private QueryBus $queryBus,
         private TransactionalUnitOfWork $transactionalUnitOfWork,
-        private MembershipEvidenceRepository $membershipEvidenceRepository
+        private MembershipEvidenceRepository $membershipEvidenceRepository,
+        private EventDispatcher $eventDispatcher
     ) {
     }
 
@@ -59,16 +63,37 @@ final readonly class IssueInvitationHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
-        $intent = $commandMessage->payload();
-        if (!$intent instanceof IssueInvitation) {
+        /** @var IssueInvitation $command */
+        $command = $commandMessage->payload();
+        if ($commandMessage->payloadType()->toClassName() !== IssueInvitation::class) {
             throw new InvalidArgumentException('Unexpected invitation command.');
         }
         try {
-            $this->commandBus->execute(new InvitePendingUser(
-                $intent->getActorId(),
-                $intent->getUserId(),
-                $intent->getEmail()
-            ));
+            $this->issue($command);
+        } catch (Throwable $failure) {
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent(
+                    new RedactedCommandAttempt('issue_invitation'),
+                    'Invitation did not complete normally.'
+                ));
+            } catch (Throwable) {
+                // Failure reporting must not replace the original error.
+            }
+            throw $failure;
+        }
+    }
+
+    /**
+     * Issues the invitation and preserves the separate required membership evidence
+     */
+    private function issue(IssueInvitation $intent): void
+    {
+        $actorId = $intent->getActorId();
+        $userId = $intent->getUserId();
+        $email = $intent->getEmail();
+        $mode = $intent->getMode();
+        try {
+            $this->commandBus->execute(new InvitePendingUser($actorId, $userId, $email));
         } catch (Throwable $failure) {
             if ($failure instanceof StateConflict && $failure->getPrevious() instanceof DuplicateEmailException) {
                 throw new StateConflict();
@@ -76,11 +101,7 @@ final readonly class IssueInvitationHandler implements CommandHandler
             throw new IncompleteInvitation($this->inspect($intent));
         }
         try {
-            $this->commandBus->execute(new AssignRoleToUser(
-                $intent->getActorId(),
-                $intent->getUserId(),
-                $intent->getMode()->roleId()
-            ));
+            $this->commandBus->execute(new AssignRoleToUser($actorId, $userId, $mode->roleId()));
             $user = $this->findTarget($intent);
             if (
                 $user === null
@@ -89,11 +110,7 @@ final readonly class IssueInvitationHandler implements CommandHandler
             ) {
                 throw new LogicException('Invitation membership is unconfirmed.');
             }
-            $evidence = InvitationRoleEvidence::confirmed(
-                $intent->getActorId(),
-                $intent->getUserId(),
-                $intent->getMode()
-            );
+            $evidence = InvitationRoleEvidence::confirmed($actorId, $userId, $mode);
             $this->transactionalUnitOfWork->commitTransactional(fn() => $this->membershipEvidenceRepository->add(
                 $evidence
             ));

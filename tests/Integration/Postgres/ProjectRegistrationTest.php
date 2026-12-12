@@ -143,13 +143,13 @@ SQL);
         putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($tokens->configuration, JSON_THROW_ON_ERROR));
         $this->logs = new TestHandler();
         $this->freshApplication();
-        $c = $this->container;
-        $c->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $c->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+        $container = $this->container;
+        $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
+            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
         ));
         $permissionIds = [];
         foreach (['READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS'] as $name) {
-            $permissionIds[] = $c->get(PermissionRepository::class)
+            $permissionIds[] = $container->get(PermissionRepository::class)
                 ->getByName(PermissionName::fromString($name))->getId();
         }
         $this->operationRole = Role::define(
@@ -158,8 +158,8 @@ SQL);
             $permissionIds,
             $now
         );
-        $c->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn() => $c->get(RoleRepository::class)->add($this->operationRole)
+        $container->get(TransactionalUnitOfWork::class)->commitTransactional(
+            fn() => $container->get(RoleRepository::class)->add($this->operationRole)
         );
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('registrar@example.test'), $now);
         $this->actor->activate(
@@ -168,8 +168,8 @@ SQL);
         );
         $this->actor->assignRole(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID), $now);
         $this->actor->assignRole($this->operationRole->getId(), $now);
-        $c->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn() => $c->get(UserRepository::class)->add($this->actor)
+        $container->get(TransactionalUnitOfWork::class)->commitTransactional(
+            fn() => $container->get(UserRepository::class)->add($this->actor)
         );
         $this->session = RefreshSession::start(
             RefreshSessionId::generate(),
@@ -188,7 +188,7 @@ SQL);
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
         $this->token = $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         $this->workspace = WorkspaceId::generate();
-        $c->get(CommandBus::class)->execute(new BootstrapWorkspace($this->workspace, $this->actor->getId()));
+        $container->get(CommandBus::class)->execute(new BootstrapWorkspace($this->workspace, $this->actor->getId()));
     }
 
     /**
@@ -2164,7 +2164,7 @@ SQL);
             'slug' => 'another', 'destination' => 'Another list', 'done_condition' => 'Complete traversal'
         ]), 201, 'wayfinder-create-map');
         $detailPath = $path.'/'.$map['id'];
-        for ($i = 0; $i < 2; ++$i) {
+        for ($index = 0; $index < 2; ++$index) {
             $this->assertResponse($this->request('POST', $detailPath.'/tickets', [
                 'question' => 'Which option?', 'boundary' => 'This map'
             ]), 201, 'wayfinder-create-ticket');
@@ -2223,12 +2223,12 @@ SQL);
         $map = $scope + ['slug' => 'competing-map', 'destination' => 'A decision', 'done_condition' => 'One result'];
         $first = WayfinderMapId::generate()->toString();
         $second = WayfinderMapId::generate()->toString();
-        $a = array_replace($this->workerInput([]), [
+        $firstWorker = array_replace($this->workerInput([]), [
             'mode'    => 'wayfinder_map',
             'command' => $map + ['map_id' => $first]
         ]);
-        $b = array_replace($a, ['command' => $map + ['map_id' => $second]]);
-        $statuses = array_column($this->compete([$a, $b]), 'status');
+        $secondWorker = array_replace($firstWorker, ['command' => $map + ['map_id' => $second]]);
+        $statuses = array_column($this->compete([$firstWorker, $secondWorker]), 'status');
         sort($statuses);
         self::assertSame([201, 409], $statuses);
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM wayfinder_maps'));
@@ -2238,14 +2238,16 @@ SQL);
             'boundary' => 'This map'
         ];
         $id = WayfinderTicketId::generate()->toString();
-        $a = array_replace($a, ['mode' => 'wayfinder_ticket', 'command' => $ticket + ['ticket_id' => $id]]);
-        $statuses = array_column($this->compete([$a, $a]), 'status');
+        $firstWorker = array_replace($firstWorker, [
+            'mode' => 'wayfinder_ticket', 'command' => $ticket + ['ticket_id' => $id]
+        ]);
+        $statuses = array_column($this->compete([$firstWorker, $firstWorker]), 'status');
         sort($statuses);
         self::assertSame([201, 409], $statuses);
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT allocated FROM wayfinder_ticket_counters'));
         $workers = [];
-        for ($i = 0; $i < 2; $i++) {
-            $workers[] = array_replace($a, [
+        for ($index = 0; $index < 2; $index++) {
+            $workers[] = array_replace($firstWorker, [
                 'command' => $ticket + ['ticket_id' => WayfinderTicketId::generate()->toString()]
             ]);
         }

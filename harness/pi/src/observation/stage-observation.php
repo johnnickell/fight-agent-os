@@ -124,7 +124,7 @@ final class SocketStageObservation implements StageObservation
 
     public function poll(): void
     {
-        for ($i = 0; $i < 4 && ($client = @stream_socket_accept($this->server, 0)) !== false; $i++) {
+        for ($index = 0; $index < 4 && ($client = @stream_socket_accept($this->server, 0)) !== false; $index++) {
             if (count($this->clients) >= 4 || !stream_set_blocking($client, false)) {
                 fclose($client);
                 continue;

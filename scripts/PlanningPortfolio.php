@@ -624,12 +624,14 @@ final class PlanningPortfolio
             ARRAY_FILTER_USE_BOTH
         );
         uksort($tasks, static function (string $left, string $right) use ($tasks): int {
-            $a = ltrim($tasks[$left][1]['order'] ?? '', '0');
-            $b = ltrim($tasks[$right][1]['order'] ?? '', '0');
-            $byRankPresence = ($a === '') <=> ($b === '');
+            $leftRank = ltrim($tasks[$left][1]['order'] ?? '', '0');
+            $rightRank = ltrim($tasks[$right][1]['order'] ?? '', '0');
+            $byRankPresence = ($leftRank === '') <=> ($rightRank === '');
 
             // Compare ranked orders as strings to preserve precision at any length.
-            return $byRankPresence ?: (strlen($a) <=> strlen($b)) ?: strcmp($a, $b) ?: strcmp($left, $right);
+            $byRankLength = strlen($leftRank) <=> strlen($rightRank);
+
+            return $byRankPresence ?: $byRankLength ?: strcmp($leftRank, $rightRank) ?: strcmp($left, $right);
         });
         $groups = array_fill_keys([
             'Active Work', 'Ready Frontier', 'Waiting', ...array_values(self::HOLDS),

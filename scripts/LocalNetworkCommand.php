@@ -90,7 +90,7 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
     }
     if ($tool === 'local-domain') {
         if ($action === 'plan' || $action === 'ensure') {
-            [$o, $rest] = options(
+            [$parsedOptions, $rest] = options(
                 $args,
                 $showHelp,
                 $action === 'plan' ? ['--primary', '--remove'] : [],
@@ -102,29 +102,38 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
                 ]
             );
             Native::require($rest === [], 'Unexpected local-domain arguments');
-            $target = IngressClient::target($o['--project-root'] ?? $supplier, $o['--worktree'] ?? null);
-            if (isset($o['--app-slug'])) {
+            $target = IngressClient::target(
+                $parsedOptions['--project-root'] ?? $supplier,
+                $parsedOptions['--worktree'] ?? null
+            );
+            if (isset($parsedOptions['--app-slug'])) {
                 $allowed = ['--app-slug', '--app-project-root', '--project-root'];
                 Native::require(
-                    array_diff(array_keys($o), $allowed) === [],
+                    array_diff(array_keys($parsedOptions), $allowed) === [],
                     'Preview the app separately from any checkout binding or namespace change'
                 );
-                DomainCommand::planApp($supplier, $target, $o['--app-slug'], $o['--app-project-root'] ?? null);
+                DomainCommand::planApp(
+                    $supplier,
+                    $target,
+                    $parsedOptions['--app-slug'],
+                    $parsedOptions['--app-project-root'] ?? null
+                );
             } elseif ($action === 'plan') {
-                Native::require(!isset($o['--app-project-root']), 'An app repository requires --app-slug');
+                Native::require(!isset($parsedOptions['--app-project-root']), 'An app repository requires --app-slug');
                 DomainCommand::plan(
                     $supplier,
                     $target,
-                    $o['--namespace'] ?? null,
-                    $o['--task'] ?? null,
-                    isset($o['--primary']),
-                    isset($o['--remove']),
-                    $o['--mailpit'] ?? null,
-                    $o['--tool'] ?? null,
-                    $o['--tool-state'] ?? null
+                    $parsedOptions['--namespace'] ?? null,
+                    $parsedOptions['--task'] ?? null,
+                    isset($parsedOptions['--primary']),
+                    isset($parsedOptions['--remove']),
+                    $parsedOptions['--mailpit'] ?? null,
+                    $parsedOptions['--tool'] ?? null,
+                    $parsedOptions['--tool-state'] ?? null
                 );
             } else {
-                echo Native::json(DomainBinding::ensure($target, $o['--task'] ?? null, false, $supplier))."\n";
+                $binding = DomainBinding::ensure($target, $parsedOptions['--task'] ?? null, false, $supplier);
+                echo Native::json($binding)."\n";
             }
 
             return;
@@ -151,14 +160,14 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
         'status', 'down', 'remove' => [[], [], []],
         default => throw new RuntimeException('Unknown ingress action; see ./bin/ingress --help'),
     };
-    [$o, $rest] = options($args, $showHelp, $flags, $values, $repeat);
+    [$parsedOptions, $rest] = options($args, $showHelp, $flags, $values, $repeat);
     Native::require($rest === [], 'Unexpected ingress arguments');
     switch ($action) {
         case 'setup':
-            $front = $o['--front-door'] ?? 'independent';
+            $front = $parsedOptions['--front-door'] ?? 'independent';
             $port = $front === 'external' ? null : 443;
-            if (isset($o['--https-port'])) {
-                $port = filter_var($o['--https-port'], FILTER_VALIDATE_INT);
+            if (isset($parsedOptions['--https-port'])) {
+                $port = filter_var($parsedOptions['--https-port'], FILTER_VALIDATE_INT);
             }
             Native::require($port !== false, 'HTTPS port must be an integer');
             IngressControl::setup($supplier, $front, $port);
@@ -166,24 +175,28 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
         case 'certificate':
             IngressCertificate::operate(
                 $supplier,
-                $o['--certificate-action'] ?? '',
-                $o['--worktree'] ?? null,
-                $o['--consumer-root'] ?? null
+                $parsedOptions['--certificate-action'] ?? '',
+                $parsedOptions['--worktree'] ?? null,
+                $parsedOptions['--consumer-root'] ?? null
             );
             break;
         case 'preview':
-            Native::require(isset($o['--consumer-root']), 'Project preview requires --consumer-root');
+            Native::require(isset($parsedOptions['--consumer-root']), 'Project preview requires --consumer-root');
             IngressPreview::up(
                 $supplier,
-                $o['--consumer-root'],
-                $o['--worktree'] ?? null,
-                $o['--expect-binding'] ?? null
+                $parsedOptions['--consumer-root'],
+                $parsedOptions['--worktree'] ?? null,
+                $parsedOptions['--expect-binding'] ?? null
             );
             break;
         case 'herd-config':
-            IngressControl::herd($supplier, $o['--include-worktree'] ?? [], $o['--consumer-root'] ?? []);
+            IngressControl::herd(
+                $supplier,
+                $parsedOptions['--include-worktree'] ?? [],
+                $parsedOptions['--consumer-root'] ?? []
+            );
             break;
         default:
-            IngressControl::operate($supplier, $action, isset($o['--bind-ports']));
+            IngressControl::operate($supplier, $action, isset($parsedOptions['--bind-ports']));
     }
 }

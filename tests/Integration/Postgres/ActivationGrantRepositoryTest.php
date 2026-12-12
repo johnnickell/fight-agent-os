@@ -306,14 +306,14 @@ final class ActivationGrantRepositoryTest extends TestCase
         $loser = $first->consume($this->issuedAt->modify('+2 minutes'));
         [$successor] = $this->grant($user->getId());
         $competitor = $this->connection();
-        $otherRepo = new PostgresActivationGrantRepository($competitor);
+        $competingRepository = new PostgresActivationGrantRepository($competitor);
         $this->connection->beginTransaction();
         $competitor->beginTransaction();
         $competitor->executeStatement("SET LOCAL lock_timeout = '100ms'");
         try {
             self::assertTrue($this->grants->replaceWithSuccessor($first, $winner, $successor));
             try {
-                $otherRepo->replace($first, $loser);
+                $competingRepository->replace($first, $loser);
                 self::fail('Concurrent activation must wait for the grant fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -441,7 +441,7 @@ final class ActivationGrantRepositoryTest extends TestCase
         [$loser] = $this->grant($user->getId());
         $this->race(
             fn(): bool => $this->grants->add($first),
-            fn(PostgresActivationGrantRepository $repo): bool => $repo->add($loser)
+            fn(PostgresActivationGrantRepository $repository): bool => $repository->add($loser)
         );
         self::assertFalse($this->transaction(fn(): bool => $this->grants->add($loser)));
         $terminal = $first->revoke($this->issuedAt->modify('+1 minute'));
@@ -449,7 +449,7 @@ final class ActivationGrantRepositoryTest extends TestCase
         [$winner] = $this->grant($user->getId());
         $this->race(
             fn(): bool => $this->grants->addSuccessor($winner),
-            fn(PostgresActivationGrantRepository $repo): bool => $repo->addSuccessor($loser)
+            fn(PostgresActivationGrantRepository $repository): bool => $repository->addSuccessor($loser)
         );
         self::assertFalse($this->transaction(fn(): bool => $this->grants->addSuccessor($loser)));
         self::assertSame(
@@ -513,14 +513,14 @@ final class ActivationGrantRepositoryTest extends TestCase
     private function race(\Closure $winner, \Closure $loser): void
     {
         $competing = $this->connection();
-        $otherRepo = new PostgresActivationGrantRepository($competing);
+        $competingRepository = new PostgresActivationGrantRepository($competing);
         $this->connection->beginTransaction();
         $competing->beginTransaction();
         $competing->executeStatement("SET LOCAL lock_timeout = '100ms'");
         try {
             self::assertTrue($winner());
             try {
-                $loser($otherRepo);
+                $loser($competingRepository);
                 self::fail('A competing writer must wait for the grant fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());

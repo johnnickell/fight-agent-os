@@ -75,13 +75,13 @@ try {
     $step = 'reading the selected Compose images, limits and catalogs';
     $model = json_decode(pilotCommand([...$compose, 'config', '--format', 'json']), true, flags: JSON_THROW_ON_ERROR);
     $web = $model['services']['web'];
-    $db = $model['services']['postgres_test'];
+    $testDatabaseService = $model['services']['postgres_test'];
     $webId = pilotCommand([...$compose, 'ps', '--status', 'running', '--quiet', 'web']);
     $dbId = pilotCommand([...$compose, 'ps', '--status', 'running', '--quiet', 'postgres_test']);
     $webImage = pilotCommand([...$docker, 'inspect', '--format', '{{.Image}}', $webId]);
-    $dbImage = pilotCommand([...$docker, 'inspect', '--format', '{{.Image}}', $dbId]);
-    $dbTagImage = pilotCommand([...$docker, 'image', 'inspect', '--format', '{{.Id}}', $db['image']]);
-    if ($dbImage !== $dbTagImage || $db['tmpfs'] !== ['/var/lib/postgresql/data']) {
+    $databaseImage = pilotCommand([...$docker, 'inspect', '--format', '{{.Image}}', $dbId]);
+    $databaseTagImage = pilotCommand([...$docker, 'image', 'inspect', '--format', '{{.Id}}', $testDatabaseService['image']]);
+    if ($databaseImage !== $databaseTagImage || $testDatabaseService['tmpfs'] !== ['/var/lib/postgresql/data']) {
         throw new RuntimeException('The running Compose test database must match the current image and tmpfs.');
     }
 
@@ -108,7 +108,7 @@ try {
     $checkpoint();
     putenv('DOCKER_HOST='.$host);
     $password = bin2hex(random_bytes(32));
-    $database = (new PilotPostgres($db['image'], $db))
+    $database = (new PilotPostgres($testDatabaseService['image'], $testDatabaseService))
         ->withName($run.'-db')
         ->withLabels([$labelKey => $run])
         ->withNetwork($network)

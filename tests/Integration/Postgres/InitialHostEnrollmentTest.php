@@ -19,6 +19,7 @@ use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -122,7 +123,8 @@ final class InitialHostEnrollmentTest extends TestCase
             $this->repository,
             $audit,
             new DbalTransactionalUnitOfWork($this->connection),
-            $this->clock
+            $this->clock,
+            $this->createStub(EventDispatcher::class)
         );
     }
 }

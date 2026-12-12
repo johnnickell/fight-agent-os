@@ -59,121 +59,125 @@ return static function (Container $container): void {
         ));
     $container->set(InspectCheckoutLink::class, static fn(Container $container): InspectCheckoutLink =>
         new InspectCheckoutLink($container->get(CheckoutObserver::class)));
-    $container->set(PreviewCheckoutLinkHandler::class, static fn(Container $c): PreviewCheckoutLinkHandler =>
+    $container->set(PreviewCheckoutLinkHandler::class, static fn(Container $container): PreviewCheckoutLinkHandler =>
         new PreviewCheckoutLinkHandler(
-            $c->get(InspectCheckoutLink::class),
-            $c->get(ProjectRepository::class),
-            $c->get(HostRepository::class),
-            $c->get(CheckoutLinkConfirmation::class),
-            $c->get(CheckoutRepository::class),
-            $c->get(WorktreeRepository::class)
+            $container->get(InspectCheckoutLink::class),
+            $container->get(ProjectRepository::class),
+            $container->get(HostRepository::class),
+            $container->get(CheckoutLinkConfirmation::class),
+            $container->get(CheckoutRepository::class),
+            $container->get(WorktreeRepository::class)
         ));
-    $container->set(CheckoutRepository::class, static fn(Container $c): CheckoutRepository =>
-        new PostgresCheckoutRepository($c->get(Connection::class)));
-    $container->set(WorktreeRepository::class, static fn(Container $c): WorktreeRepository =>
-        new PostgresWorktreeRepository($c->get(Connection::class)));
-    $container->set(CheckoutLinkAudit::class, static fn(Container $c): CheckoutLinkAudit =>
-        new PostgresCheckoutLinkAudit($c->get(Connection::class)));
-    $container->set(ListProjectCheckoutsHandler::class, static fn(Container $c): ListProjectCheckoutsHandler =>
+    $container->set(CheckoutRepository::class, static fn(Container $container): CheckoutRepository =>
+        new PostgresCheckoutRepository($container->get(Connection::class)));
+    $container->set(WorktreeRepository::class, static fn(Container $container): WorktreeRepository =>
+        new PostgresWorktreeRepository($container->get(Connection::class)));
+    $container->set(CheckoutLinkAudit::class, static fn(Container $container): CheckoutLinkAudit =>
+        new PostgresCheckoutLinkAudit($container->get(Connection::class)));
+    $container->set(ListProjectCheckoutsHandler::class, static fn(Container $container): ListProjectCheckoutsHandler =>
         new ListProjectCheckoutsHandler(
-            $c->get(ProjectRepository::class),
-            $c->get(WorktreeRepository::class),
-            $c->get(InspectCheckoutLink::class),
-            $c->get(HostRepository::class),
-            $c->get(CheckoutLinkAudit::class)
+            $container->get(ProjectRepository::class),
+            $container->get(WorktreeRepository::class),
+            $container->get(InspectCheckoutLink::class),
+            $container->get(HostRepository::class),
+            $container->get(CheckoutLinkAudit::class)
         ));
-    $container->set(ExplainCheckoutMatchHandler::class, static fn(Container $c): ExplainCheckoutMatchHandler =>
+    $container->set(ExplainCheckoutMatchHandler::class, static fn(Container $container): ExplainCheckoutMatchHandler =>
         new ExplainCheckoutMatchHandler(
-            $c->get(InspectCheckoutLink::class),
-            $c->get(ProjectRepository::class),
-            $c->get(HostRepository::class),
-            $c->get(CheckoutLinkConfirmation::class),
-            $c->get(CheckoutRepository::class),
-            $c->get(WorktreeRepository::class)
+            $container->get(InspectCheckoutLink::class),
+            $container->get(ProjectRepository::class),
+            $container->get(HostRepository::class),
+            $container->get(CheckoutLinkConfirmation::class),
+            $container->get(CheckoutRepository::class),
+            $container->get(WorktreeRepository::class)
         ));
     $container->get('messaging.query.router')->registerHandlers([
         ExplainCheckoutMatch::class => ExplainCheckoutMatchHandler::class,
         PreviewCheckoutLink::class  => PreviewCheckoutLinkHandler::class,
         ListProjectCheckouts::class => ListProjectCheckoutsHandler::class
     ]);
-    $container->set(LinkCheckoutHandler::class, static fn(Container $c): LinkCheckoutHandler => new LinkCheckoutHandler(
-        $c->get(InspectCheckoutLink::class),
-        $c->get(ProjectRepository::class),
-        $c->get(HostRepository::class),
-        $c->get(CheckoutLinkConfirmation::class),
-        $c->get(CheckoutRepository::class),
-        $c->get(WorktreeRepository::class),
-        $c->get(CheckoutLinkAudit::class),
-        $c->get(TransactionalUnitOfWork::class),
-        $c->get(EventDispatcher::class),
-        $c->get(Clock::class)
-    ));
-    $container->set(DesignateWorktreeHandler::class, static fn(Container $c): DesignateWorktreeHandler =>
-        new DesignateWorktreeHandler(
-            $c->get(ProjectRepository::class),
-            $c->get(InspectCheckoutLink::class),
-            $c->get(HostRepository::class),
-            $c->get(CheckoutRepository::class),
-            $c->get(WorktreeRepository::class),
-            $c->get(CheckoutLinkAudit::class),
-            $c->get(TransactionalUnitOfWork::class),
-            $c->get(EventDispatcher::class),
-            $c->get(Clock::class)
+    $container->set(LinkCheckoutHandler::class, static fn(Container $container): LinkCheckoutHandler =>
+        new LinkCheckoutHandler(
+            $container->get(InspectCheckoutLink::class),
+            $container->get(ProjectRepository::class),
+            $container->get(HostRepository::class),
+            $container->get(CheckoutLinkConfirmation::class),
+            $container->get(CheckoutRepository::class),
+            $container->get(WorktreeRepository::class),
+            $container->get(CheckoutLinkAudit::class),
+            $container->get(TransactionalUnitOfWork::class),
+            $container->get(EventDispatcher::class),
+            $container->get(Clock::class)
         ));
-    $container->set(RelinkCheckoutHandler::class, static fn(Container $c): RelinkCheckoutHandler =>
+    $container->set(DesignateWorktreeHandler::class, static fn(Container $container): DesignateWorktreeHandler =>
+        new DesignateWorktreeHandler(
+            $container->get(ProjectRepository::class),
+            $container->get(InspectCheckoutLink::class),
+            $container->get(HostRepository::class),
+            $container->get(CheckoutRepository::class),
+            $container->get(WorktreeRepository::class),
+            $container->get(CheckoutLinkAudit::class),
+            $container->get(TransactionalUnitOfWork::class),
+            $container->get(EventDispatcher::class),
+            $container->get(Clock::class)
+        ));
+    $container->set(RelinkCheckoutHandler::class, static fn(Container $container): RelinkCheckoutHandler =>
         new RelinkCheckoutHandler(
-            $c->get(InspectCheckoutLink::class),
-            $c->get(ProjectRepository::class),
-            $c->get(HostRepository::class),
-            $c->get(CheckoutLinkConfirmation::class),
-            $c->get(CheckoutRepository::class),
-            $c->get(WorktreeRepository::class),
-            $c->get(CheckoutLinkAudit::class),
-            $c->get(TransactionalUnitOfWork::class),
-            $c->get(EventDispatcher::class),
-            $c->get(Clock::class)
+            $container->get(InspectCheckoutLink::class),
+            $container->get(ProjectRepository::class),
+            $container->get(HostRepository::class),
+            $container->get(CheckoutLinkConfirmation::class),
+            $container->get(CheckoutRepository::class),
+            $container->get(WorktreeRepository::class),
+            $container->get(CheckoutLinkAudit::class),
+            $container->get(TransactionalUnitOfWork::class),
+            $container->get(EventDispatcher::class),
+            $container->get(Clock::class)
         ));
     $container->get('messaging.command.router')->registerHandlers([
         RelinkCheckoutHandler::commandRegistration()    => RelinkCheckoutHandler::class,
         LinkCheckoutHandler::commandRegistration()      => LinkCheckoutHandler::class,
         DesignateWorktreeHandler::commandRegistration() => DesignateWorktreeHandler::class
     ]);
-    $container->set(PreviewCheckoutLinkResponder::class, static fn(Container $c): PreviewCheckoutLinkResponder =>
-        new PreviewCheckoutLinkResponder($c->get(JSendResponseFactory::class)));
+    $container->set(
+        PreviewCheckoutLinkResponder::class,
+        static fn(Container $container): PreviewCheckoutLinkResponder =>
+            new PreviewCheckoutLinkResponder($container->get(JSendResponseFactory::class))
+    );
     $container->set(PreviewCheckoutLinkAction::class, static fn(Container $container): PreviewCheckoutLinkAction =>
         new PreviewCheckoutLinkAction(
             $container->get(QueryBus::class),
             $container->get(ProjectWorkspaceAdmission::class),
             $container->get(PreviewCheckoutLinkResponder::class)
         ));
-    $container->set(ProjectCheckoutsResponder::class, static fn(Container $c): ProjectCheckoutsResponder =>
-        new ProjectCheckoutsResponder($c->get(JSendResponseFactory::class)));
-    $container->set(ListProjectCheckoutsAction::class, static fn(Container $c): ListProjectCheckoutsAction =>
+    $container->set(ProjectCheckoutsResponder::class, static fn(Container $container): ProjectCheckoutsResponder =>
+        new ProjectCheckoutsResponder($container->get(JSendResponseFactory::class)));
+    $container->set(ListProjectCheckoutsAction::class, static fn(Container $container): ListProjectCheckoutsAction =>
         new ListProjectCheckoutsAction(
-            $c->get(QueryBus::class),
-            $c->get(ProjectWorkspaceAdmission::class),
-            $c->get(ProjectCheckoutsResponder::class)
+            $container->get(QueryBus::class),
+            $container->get(ProjectWorkspaceAdmission::class),
+            $container->get(ProjectCheckoutsResponder::class)
         ));
-    $container->set(CheckoutMatchResponder::class, static fn(Container $c): CheckoutMatchResponder =>
-        new CheckoutMatchResponder($c->get(JSendResponseFactory::class)));
-    $container->set(ExplainCheckoutMatchAction::class, static fn(Container $c): ExplainCheckoutMatchAction =>
+    $container->set(CheckoutMatchResponder::class, static fn(Container $container): CheckoutMatchResponder =>
+        new CheckoutMatchResponder($container->get(JSendResponseFactory::class)));
+    $container->set(ExplainCheckoutMatchAction::class, static fn(Container $container): ExplainCheckoutMatchAction =>
         new ExplainCheckoutMatchAction(
-            $c->get(QueryBus::class),
-            $c->get(ProjectWorkspaceAdmission::class),
-            $c->get(CheckoutMatchResponder::class)
+            $container->get(QueryBus::class),
+            $container->get(ProjectWorkspaceAdmission::class),
+            $container->get(CheckoutMatchResponder::class)
         ));
-    $container->set(RelinkCheckoutAction::class, static fn(Container $c): RelinkCheckoutAction =>
+    $container->set(RelinkCheckoutAction::class, static fn(Container $container): RelinkCheckoutAction =>
         new RelinkCheckoutAction(
-            $c->get(CommandBus::class),
-            $c->get(ProjectWorkspaceAdmission::class),
-            $c->get(ProjectMutationResponder::class)
+            $container->get(CommandBus::class),
+            $container->get(ProjectWorkspaceAdmission::class),
+            $container->get(ProjectMutationResponder::class)
         ));
     foreach ([LinkCheckoutAction::class, DesignateWorktreeAction::class] as $action) {
-        $container->set($action, static fn(Container $c): LinkCheckoutAction|DesignateWorktreeAction =>
+        $container->set($action, static fn(Container $container): LinkCheckoutAction|DesignateWorktreeAction =>
             new $action(
-                $c->get(CommandBus::class),
-                $c->get(ProjectWorkspaceAdmission::class),
-                $c->get(ProjectCheckoutsResponder::class)
+                $container->get(CommandBus::class),
+                $container->get(ProjectWorkspaceAdmission::class),
+                $container->get(ProjectCheckoutsResponder::class)
             ));
     }
 };

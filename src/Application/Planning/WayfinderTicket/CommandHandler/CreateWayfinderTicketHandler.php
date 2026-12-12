@@ -55,49 +55,71 @@ final readonly class CreateWayfinderTicketHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
-        if (!$commandMessage->payload() instanceof CreateWayfinderTicket) {
+        /** @var CreateWayfinderTicket $command */
+        $command = $commandMessage->payload();
+        if ($commandMessage->payloadType()->toClassName() !== CreateWayfinderTicket::class) {
             throw new InvalidArgumentException('Unexpected Wayfinder ticket command.');
         }
-        /**
-         * @var CreateWayfinderTicket $command
-         */
-        $command = $commandMessage->payload();
         $commandId = $commandMessage->id();
-        $persist = function () use ($command, $commandId): EventMessage {
-            $project = $this->projectRepository->lock($command->getWorkspaceId(), $command->getProjectId());
-            if ($project === null || !$project->isActive()) {
-                throw new ResourceNotFound();
-            }
-            $parent = $this->wayfinderMapRepository->lockActiveMap($project->getId(), $command->getMapId());
-            if ($parent === null) {
-                throw new ResourceNotFound();
-            }
-            $ticket = WayfinderTicket::create(
-                $command->getTicketId(),
-                $parent,
-                $this->wayfinderTicketRepository->nextReference($project->getId()),
-                $command->getContent()
-            );
-            $event = WayfinderCreationMessage::create(
-                $ticket->getCreation(),
-                $command->getActor(),
-                $commandId,
-                $this->clock->now(),
-                $command->getCorrelationId(),
-                $command->getRequestCorrelationId()
-            );
-            $this->wayfinderTicketRepository->addTicket($ticket, $event);
-            $this->wayfinderCreationAudit->record($command->getWorkspaceId(), $project->getId(), $event);
-
-            return $event;
-        };
+        $workspaceId = $command->getWorkspaceId();
+        $projectId = $command->getProjectId();
+        $mapId = $command->getMapId();
+        $ticketId = $command->getTicketId();
+        $content = $command->getContent();
+        $actor = $command->getActor();
+        $correlationId = $command->getCorrelationId();
+        $requestCorrelationId = $command->getRequestCorrelationId();
+        $committed = false;
         try {
-            $event = $this->transactionalUnitOfWork->commitTransactional($persist);
+            $event = $this->transactionalUnitOfWork->commitTransactional(function () use (
+                $workspaceId,
+                $projectId,
+                $mapId,
+                $ticketId,
+                $content,
+                $actor,
+                $commandId,
+                $correlationId,
+                $requestCorrelationId
+            ): EventMessage {
+                $project = $this->projectRepository->lock($workspaceId, $projectId);
+                if ($project === null || !$project->isActive()) {
+                    throw new ResourceNotFound();
+                }
+                $map = $this->wayfinderMapRepository->lockActiveMap($project->getId(), $mapId);
+                if ($map === null) {
+                    throw new ResourceNotFound();
+                }
+                $ticket = WayfinderTicket::create(
+                    $ticketId,
+                    $map,
+                    $this->wayfinderTicketRepository->nextReference($project->getId()),
+                    $content
+                );
+                $event = WayfinderCreationMessage::create(
+                    $ticket->getCreation(),
+                    $actor,
+                    $commandId,
+                    $this->clock->now(),
+                    $correlationId,
+                    $requestCorrelationId
+                );
+                $this->wayfinderTicketRepository->addTicket($ticket, $event);
+                $this->wayfinderCreationAudit->record($workspaceId, $project->getId(), $event);
+
+                return $event;
+            });
+            $committed = true;
+            $this->eventDispatcher->dispatch($event);
         } catch (Throwable $failure) {
+            $description = match ($committed) {
+                true => 'Wayfinder creation committed; event delivery failed.',
+                false => 'Wayfinder ticket creation failed.'
+            };
             try {
                 $this->eventDispatcher->trigger(new CommandFailedEvent(
                     new WayfinderCreationAttempt('create_wayfinder_ticket'),
-                    'Wayfinder ticket creation failed.'
+                    $description
                 ));
             } catch (Throwable) {
                 // A failed notification must not replace the original failure.
@@ -105,7 +127,5 @@ final readonly class CreateWayfinderTicketHandler implements CommandHandler
 
             throw $failure;
         }
-
-        $this->eventDispatcher->dispatch($event);
     }
 }

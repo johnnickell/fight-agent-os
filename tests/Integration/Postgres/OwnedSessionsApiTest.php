@@ -96,17 +96,20 @@ final class OwnedSessionsApiTest extends TestCase
         $this->observeJourneyDiagnostics($container);
         $container->set(Clock::class, fn(): Clock => $this->tokens->clock);
         $container->set(AccessJwt::class, fn(): AccessJwt => $this->tokens->jwt);
-        $container->set(AuthenticateAccessToken::class, fn(Container $c) => new AuthenticateAccessToken(
+        $container->set(AuthenticateAccessToken::class, fn(Container $container) => new AuthenticateAccessToken(
             $this->tokens->jwt,
-            AuthorityQueries::withClock($c, $this->tokens->clock)
+            AuthorityQueries::withClock($container, $this->tokens->clock)
         ));
-        $container->set(AuthoritativePrincipalResolver::class, fn(Container $c) => new AuthoritativePrincipalResolver(
-            $c->get(UserRepository::class),
-            $c->get(RefreshSessionRepository::class),
-            $c->get(RoleRepository::class),
-            $c->get(PermissionRepository::class),
-            $this->tokens->clock
-        ));
+        $container->set(
+            AuthoritativePrincipalResolver::class,
+            fn(Container $container) => new AuthoritativePrincipalResolver(
+                $container->get(UserRepository::class),
+                $container->get(RefreshSessionRepository::class),
+                $container->get(RoleRepository::class),
+                $container->get(PermissionRepository::class),
+                $this->tokens->clock
+            )
+        );
         AppFactory::setContainer($container);
         AppFactory::setResponseFactory(new ResponseFactory());
         /** @var App<Container> $app */

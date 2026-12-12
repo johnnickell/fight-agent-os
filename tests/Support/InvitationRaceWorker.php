@@ -79,20 +79,21 @@ final class InvitationRaceWorker
                 $clock = new AccessClock(new DateTimeImmutable($input['now']));
                 $container->set(Clock::class, static fn(): Clock => $clock);
                 $jwt = new AccessJwt(new AccessKeyring((string) getenv('APP_ACCESS_TOKEN_CONFIG'), $clock), $clock);
-                $container->set(AuthenticateAccessToken::class, static fn(Container $c): AuthenticateAccessToken =>
-                    new AuthenticateAccessToken(
-                        $jwt,
-                        AuthorityQueries::withClock($c, $clock)
-                    ));
+                $container->set(
+                    AuthenticateAccessToken::class,
+                    static fn(Container $container): AuthenticateAccessToken =>
+                        new AuthenticateAccessToken($jwt, AuthorityQueries::withClock($container, $clock))
+                );
                 $container->set(
                     AuthoritativePrincipalResolver::class,
-                    static fn(Container $c): AuthoritativePrincipalResolver => new AuthoritativePrincipalResolver(
-                        $c->get(UserRepository::class),
-                        $c->get(RefreshSessionRepository::class),
-                        $c->get(RoleRepository::class),
-                        $c->get(PermissionRepository::class),
-                        $clock
-                    )
+                    static fn(Container $container): AuthoritativePrincipalResolver =>
+                        new AuthoritativePrincipalResolver(
+                            $container->get(UserRepository::class),
+                            $container->get(RefreshSessionRepository::class),
+                            $container->get(RoleRepository::class),
+                            $container->get(PermissionRepository::class),
+                            $clock
+                        )
                 );
                 $filter = new class implements CommandFilter {
                     /**

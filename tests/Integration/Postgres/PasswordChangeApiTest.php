@@ -109,11 +109,11 @@ final class PasswordChangeApiTest extends TestCase
      */
     public function testSuccessAndAllSessionInvalidation(): void
     {
-        $auth = $this->container->get(UserAuthentication::class);
-        $second = $auth->login('change@example.test', $this->oldPassword, true);
+        $authentication = $this->container->get(UserAuthentication::class);
+        $second = $authentication->login('change@example.test', $this->oldPassword, true);
         $other = UserId::generate();
         $this->seed($other, 'other@example.test');
-        $unrelated = $auth->login('other@example.test', $this->oldPassword, false);
+        $unrelated = $authentication->login('other@example.test', $this->oldPassword, false);
         $before = $this->user();
         $observed = [];
         $this->container->get(EventDispatcher::class)->addHandler(
@@ -145,7 +145,7 @@ final class PasswordChangeApiTest extends TestCase
         self::assertTrue(password_verify($this->password, $after['password_hash']));
         self::assertFalse(password_verify(trim($this->password), $after['password_hash']));
         self::assertStringStartsWith('$argon2id$v=19$m=19456,t=2,p=1$', $after['password_hash']);
-        self::assertNotNull($auth->login('change@example.test', $this->password, false));
+        self::assertNotNull($authentication->login('change@example.test', $this->password, false));
         $priorSessions = [
             [$this->access, $this->refresh],
             [$second->getAccessToken()->toString(), $second->getRefreshCredential()->toString()]

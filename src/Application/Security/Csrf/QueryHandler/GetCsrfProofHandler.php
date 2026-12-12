@@ -44,8 +44,9 @@ final readonly class GetCsrfProofHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): CsrfProofView
     {
+        /** @var GetCsrfProof $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof GetCsrfProof) {
+        if ($queryMessage->payloadType()->toClassName() !== GetCsrfProof::class) {
             throw new InvalidArgumentException('Unexpected CSRF query.');
         }
 

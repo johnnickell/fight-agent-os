@@ -343,13 +343,13 @@ final class DirectCredentialDeliveryTest extends TestCase
         $old = $this->seed($purpose);
         $new = $this->issue($purpose);
         if ($purpose === 'activation') {
-            $repo = $this->container->get(ActivationGrantRepository::class);
+            $grantRepository = $this->container->get(ActivationGrantRepository::class);
         } else {
-            $repo = $this->container->get(PasswordResetGrantRepository::class);
+            $grantRepository = $this->container->get(PasswordResetGrantRepository::class);
         }
         $terminal = $old->revoke($this->now);
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn(): bool => $repo->replaceWithSuccessor($old, $terminal, $new)
+            fn(): bool => $grantRepository->replaceWithSuccessor($old, $terminal, $new)
         ));
         $oldId = $old->getDelivery()->getId()->toString();
         $newId = $new->getDelivery()->getId()->toString();
@@ -456,10 +456,10 @@ final class DirectCredentialDeliveryTest extends TestCase
         $this->seed('activation');
         $this->provider(function (): CredentialDeliveryOutcome {
             self::assertFalse($this->connection->isTransactionActive());
-            $repo = $this->container->get(ActivationGrantRepository::class);
-            $claimed = $repo->getLatestByUserId($this->userId);
+            $grantRepository = $this->container->get(ActivationGrantRepository::class);
+            $claimed = $grantRepository->getLatestByUserId($this->userId);
             $this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-                fn(): bool => $repo->replace($claimed, $claimed->revoke($this->now->modify('+1 minute')))
+                fn(): bool => $grantRepository->replace($claimed, $claimed->revoke($this->now->modify('+1 minute')))
             );
 
             return CredentialDeliveryOutcome::DELIVERED;
@@ -769,14 +769,14 @@ final class DirectCredentialDeliveryTest extends TestCase
         $this->connection->beginTransaction();
         $other = DriverManager::getConnection($this->connection->getParams());
         try {
-            $repo = $this->container->get(ActivationGrantRepository::class);
-            $grant = $repo->getLatestByUserId($this->userId);
+            $grantRepository = $this->container->get(ActivationGrantRepository::class);
+            $grant = $grantRepository->getLatestByUserId($this->userId);
             $claim = fn() => $grant->claimDelivery(
                 CredentialDeliveryClaimToken::generate(),
                 $this->now,
                 $this->now->modify('+5 minutes')
             );
-            self::assertTrue($repo->replace($grant, $claim()));
+            self::assertTrue($grantRepository->replace($grant, $claim()));
             $other->beginTransaction();
             $other->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
@@ -1353,16 +1353,16 @@ SQL);
         self::assertSame('password_reset', $before->getPurpose());
         self::assertSame($oldId, $before->getDeliveryId());
         self::assertTrue($this->userId->equals($before->getUserId()));
-        $repo = $this->container->get(PasswordResetGrantRepository::class);
+        $grantRepository = $this->container->get(PasswordResetGrantRepository::class);
         $new = $this->issue('password_reset');
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn(): bool => $repo->replaceWithSuccessor($old, $old->revoke($this->now), $new)
+            fn(): bool => $grantRepository->replaceWithSuccessor($old, $old->revoke($this->now), $new)
         ));
         $after = $this->queries()->fetch($query);
         self::assertSame($oldId, $after->getDeliveryId());
         self::assertTrue($before->getUserId()->equals($after->getUserId()));
         self::assertSame('invalidated', $after->getStatus()->value);
-        $latestId = $repo->getLatestByUserId($this->userId)->getDelivery()->getId()->toString();
+        $latestId = $grantRepository->getLatestByUserId($this->userId)->getDelivery()->getId()->toString();
         self::assertSame($new->getDelivery()->getId()->toString(), $latestId);
         self::assertInstanceOf(CredentialDeliveryAbsent::class, $this->queries()->fetch(
             new FindCredentialDeliveryStatus('activation', $oldId)
@@ -1462,12 +1462,12 @@ SQL);
         $new = $this->issue('password_reset');
         $realQueries = $this->queries();
         $other = $this->freshWorker(new NullCredentialDeliveryProvider());
-        $repo = $other->get(PasswordResetGrantRepository::class);
-        $replace = function () use ($repo, $other, $new): bool {
-            $claimed = $repo->getLatestByUserId($this->userId);
+        $grantRepository = $other->get(PasswordResetGrantRepository::class);
+        $replace = function () use ($grantRepository, $other, $new): bool {
+            $claimed = $grantRepository->getLatestByUserId($this->userId);
 
             return $other->get(TransactionalUnitOfWork::class)->commitTransactional(
-                fn(): bool => $repo->replaceWithSuccessor($claimed, $claimed->revoke($this->now), $new)
+                fn(): bool => $grantRepository->replaceWithSuccessor($claimed, $claimed->revoke($this->now), $new)
             );
         };
         $queries = $this->createMock(QueryBus::class);

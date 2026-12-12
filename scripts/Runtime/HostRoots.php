@@ -149,10 +149,11 @@ final class HostRoots
      */
     private static function same(string $first, string $second): bool
     {
-        $a = @stat($first);
-        $b = @stat($second);
+        $firstStat = @stat($first);
+        $secondStat = @stat($second);
 
-        return $a !== false && $b !== false && $a['dev'] === $b['dev'] && $a['ino'] === $b['ino'];
+        return $firstStat !== false && $secondStat !== false
+            && $firstStat['dev'] === $secondStat['dev'] && $firstStat['ino'] === $secondStat['ino'];
     }
 
     /**
@@ -251,7 +252,7 @@ final class HostRoots
                 $matches[] = [$point, $fields[3], $device, explode(' ', $after)[0]];
             }
         }
-        usort($matches, static fn (array $a, array $b): int => strlen($b[0]) <=> strlen($a[0]));
+        usort($matches, static fn (array $left, array $right): int => strlen($right[0]) <=> strlen($left[0]));
         Native::require(
             $matches !== [] && (!isset($matches[1]) || $matches[0][0] !== $matches[1][0]),
             'Host filesystem mount is ambiguous'

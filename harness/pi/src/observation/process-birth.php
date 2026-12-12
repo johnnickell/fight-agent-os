@@ -31,7 +31,7 @@ function lineage(int $pid, int $native): array
     }
 
     // Match the public Darwin proc_bsdinfo and rusage_info_v0 layouts, including unused fields.
-    $proc = FFI::cdef(<<<'C'
+    $processLibrary = FFI::cdef(<<<'C'
         struct proc_bsdinfo {
             uint32_t flags, status, xstatus, pid, ppid;
             uint32_t uid, gid, ruid, rgid, svuid, svgid, reserved;
@@ -65,9 +65,9 @@ function lineage(int $pid, int $native): array
         throw new RuntimeException('Kernel/raw clock domain mismatch');
     }
 
-    $value = $proc->new('struct proc_bsdinfo');
-    $current = $proc->new('struct proc_bsdinfo');
-    $usage = $proc->new('struct rusage_info_v0');
+    $value = $processLibrary->new('struct proc_bsdinfo');
+    $current = $processLibrary->new('struct proc_bsdinfo');
+    $usage = $processLibrary->new('struct rusage_info_v0');
     $size = FFI::sizeof($value);
     if ($size !== 136 || FFI::sizeof($usage) !== 96) {
         throw new RuntimeException('Native process layout unavailable');
@@ -75,16 +75,16 @@ function lineage(int $pid, int $native): array
 
     $result = [];
     for ($depth = 0; $depth < 32; $depth++) {
-        if ($proc->proc_pidinfo($pid, PROC_PIDTBSDINFO, 0, FFI::addr($value), $size) !== $size
+        if ($processLibrary->proc_pidinfo($pid, PROC_PIDTBSDINFO, 0, FFI::addr($value), $size) !== $size
             || $value->pid !== $pid || $value->microseconds >= 1_000_000
         ) {
             throw new RuntimeException('Process birth unavailable');
         }
-        if ($proc->proc_pid_rusage($pid, RUSAGE_INFO_V0, FFI::addr($usage)) !== 0 || $usage->start <= 0) {
+        if ($processLibrary->proc_pid_rusage($pid, RUSAGE_INFO_V0, FFI::addr($usage)) !== 0 || $usage->start <= 0) {
             throw new RuntimeException('Monotonic process birth unavailable');
         }
         // Both kernel queries must describe the same still-live process.
-        if ($proc->proc_pidinfo($pid, PROC_PIDTBSDINFO, 0, FFI::addr($current), $size) !== $size
+        if ($processLibrary->proc_pidinfo($pid, PROC_PIDTBSDINFO, 0, FFI::addr($current), $size) !== $size
             || $current->pid !== $value->pid || $current->ppid !== $value->ppid
             || $current->seconds !== $value->seconds || $current->microseconds !== $value->microseconds
         ) {
