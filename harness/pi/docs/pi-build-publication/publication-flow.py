@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "8d1fbfe887dc109ec406046e2cadaa8ac823110d"
+REVISION = "5152fec2cb42a21d943ee784dcd154f4229ad468"
 
 with Diagram(
     "Pi Build publication and recovery | existing implementation\n"
@@ -21,18 +21,25 @@ with Diagram(
         admission = Node("stages.mjs + repair-owner.mjs\nRevision preflight and child admission\nRecheck prepared start, branch, PR and head", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
         check = Node("publication.mjs\nVerify publication\nRetired at settlement: match origin-tracking ref\nLegacy: prove direct closeout and Board placement", nodeid="check")
-        report = Node("Report verified publication only\nNo checkout selection or stage", nodeid="report")
+        report = Node("Still open with no checkout, or TASK still done\nReport only; no replacement or stage", nodeid="report")
+        merged = Node("publication.mjs + repair-owner.mjs\nVerify merged PR, original closeout and reopened TASK\nUnder the task lock, save preparation before Git add", nodeid="merged")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
 
     git = Node("Local Git\nPath and registration, exact refs, commit ancestry and diff", nodeid="git")
-    github = Node("GitHub via gh (read only)\nOpen PR, repository, base, branch and head", nodeid="github")
+    github = Node("GitHub via gh (read only)\nExact open or merged PR and its repository, base and head", nodeid="github")
     sdk = Node("Bundled SDK\nFresh bound stage, not acceptance", nodeid="sdk")
 
     land >> Edge(label="1: check intended base and PR,\nthen observe settled head") >> check
     resume >> Edge(label="2: check recorded or\nlegacy publication") >> check
-    resume >> Edge(label="Original path and registration absent;\nmatched receipt, local commit and live PR") >> report
-    resume >> Edge(label="3: eligible retained checkout only") >> admission
-    admission >> Edge(label="4: recheck PR binding") >> check
+    resume >> Edge(label="Open PR; original checkout absent") >> report
+    resume >> Edge(label="Retired checkout and merged PR") >> merged
+    merged >> Edge(label="Read verified merge identity") >> github
+    merged >> Edge(label="Fetch origin/develop and verify ancestry") >> git
+    merged >> Edge(label="Still done") >> report
+    merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
+    merged >> Edge(label="Missing or conflicting evidence") >> hold
+    resume >> Edge(label="3: retained checkout and open PR") >> admission
+    admission >> Edge(label="4: recheck PR or replacement binding") >> check
     admission >> Edge(label="Prepared ledger conflict") >> hold
     check >> Edge(label="Read Git evidence") >> git
     check >> Edge(label="Read open PR") >> github
