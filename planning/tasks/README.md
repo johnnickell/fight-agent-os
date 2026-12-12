@@ -715,7 +715,7 @@
 | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | done | — |
 | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | done | — |
 | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | ready-for-agent | — |
-| [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |
+| [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | done | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
 <!-- /planning:records -->
