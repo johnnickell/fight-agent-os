@@ -497,7 +497,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00577](00577-TASK.md) | Correct HTTP invitation issuance status and recovery | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #305](https://github.com/johnnickell/fight-agent-os/pull/305) |
 | 3 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | [TICKET-00152 — Prevent overlapping invitation changes during recovery](../tickets/00152-TICKET.md) | done | — | [PR #361](https://github.com/johnnickell/fight-agent-os/pull/361) |
 | 3 | [TASK-00663](00663-TASK.md) | Check host HTTPS ingress without an in-app callback | — (standalone bug) | done | — | [PR #407](https://github.com/johnnickell/fight-agent-os/pull/407) |
-| 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | done | — | — |
+| 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | done | — | [PR #452](https://github.com/johnnickell/fight-agent-os/pull/452) |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |
 | 4 | [TASK-00132](00132-TASK.md) | Design the diagnosis-to-bug-TASK fix skill | — (standalone chore) | done | — | — |
