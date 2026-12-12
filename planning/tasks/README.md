@@ -697,7 +697,7 @@
 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | done | — |
 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | done | — |
 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | done | — |
-| [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | ready-for-agent | — |
+| [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | done | — |
 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | ready-for-agent | — |
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | ready-for-agent | — |
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | ready-for-agent | — |
