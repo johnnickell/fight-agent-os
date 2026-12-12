@@ -188,6 +188,47 @@ class FightThemeTest(unittest.TestCase):
                         if path.read_bytes() != contents:
                             path.write_bytes(contents)
 
+    def test_agnoster_alias_preserves_launcher_and_effective_zshenv(self):
+        home = self.zshrc.parent
+        startup = home / "startup"
+        startup.mkdir()
+        self.zshrc.rename(startup / ".zshrc")
+        del self.env["ZDOTDIR"]
+        zshenv = home / ".zshenv"
+        launcher = home / ".local/bin/fight-theme"
+        launcher.parent.mkdir(parents=True)
+        self.env["PATH"] = f"{launcher.parent}:/usr/bin:/bin"
+        for target in (launcher, zshenv):
+            with self.subTest(target=target.name):
+                launcher.write_text("#!/bin/sh\nexec /usr/bin/printenv \"$@\"\n")
+                launcher.chmod(0o700)
+                zshenv.write_text('ZDOTDIR="$HOME/startup"\n')
+                self.agnoster.unlink(missing_ok=True)
+                self.agnoster.symlink_to(target)
+                before = self.settings()
+                passed = self.wrapper_env()
+                with patch.dict("os.environ", passed, clear=True):
+                    status, output = self.command("gruvbox-light")
+                self.assertEqual(1, status, output)
+                self.assertIn("not a Fight selection file", output)
+                self.assertIn(str(target.resolve()), output)
+                self.assertEqual(before, self.settings())
+                self.assertEqual(0, self.profile.writes)
+                fresh = self.wrapper_env()
+                self.assertEqual(passed["FIGHT_THEME_AGNOSTER_HOOK"], fresh["FIGHT_THEME_AGNOSTER_HOOK"])
+                self.assertEqual(str(startup), fresh["ZDOTDIR"])
+
+    def test_agnoster_refuses_unrecognized_selection_bytes(self):
+        for contents in (b"", b"gruvbox-dark", b"gruvbox-dark\nunrelated\n", b"\xff\n"):
+            with self.subTest(contents=contents):
+                self.agnoster.write_bytes(contents)
+                before = self.settings()
+                status, output = self.command("gruvbox-light")
+                self.assertEqual(1, status, output)
+                self.assertIn("not a Fight selection file", output)
+                self.assertEqual(before, self.settings())
+                self.assertEqual(0, self.profile.writes)
+
     def test_case_variant_settings_cannot_share_a_destination(self):
         self.agnoster.write_text('[theme]\nname = "nord"\n')
         alias = self.agnoster.with_name("AGNOSTER")
@@ -439,6 +480,27 @@ class FightThemeTest(unittest.TestCase):
                 self.assertIn(message, output)
                 self.assertEqual(initial, self.settings())
                 self.assertEqual(0, self.profile.writes)
+
+    def test_herdr_and_pi_reject_links_to_non_config_data(self):
+        unrelated = self.zshrc.parent / "unrelated"
+        contents = b"#!/bin/sh\nprintf '%s\\n' unrelated\n"
+        unrelated.write_bytes(contents)
+        for path, message in ((self.herdr, "invalid TOML"), (self.pi, "invalid or duplicate settings.json")):
+            with self.subTest(path=path.name):
+                original = path.read_bytes()
+                path.unlink()
+                path.symlink_to(unrelated)
+                try:
+                    before = self.settings()
+                    status, output = self.command("gruvbox-light")
+                    self.assertEqual(1, status, output)
+                    self.assertIn(message, output)
+                    self.assertEqual(before, self.settings())
+                    self.assertEqual(contents, unrelated.read_bytes())
+                    self.assertEqual(0, self.profile.writes)
+                finally:
+                    path.unlink()
+                    path.write_bytes(original)
 
     def test_ambiguous_and_automatic_settings_are_not_overwritten(self):
         for path, contents, message in (

@@ -181,9 +181,10 @@ def local_settings(palette, tomlkit):
         settings["theme"] = name
         return (json.dumps(settings, ensure_ascii=True, indent=2) + "\n").encode()
 
+    agnoster_change = FileChange.prepare("agnoster", agnoster, lambda _: f"{palette}\n".encode())
     files = [
         FileChange.prepare("Herdr", herdr, herdr_theme),
-        FileChange.prepare("agnoster", agnoster, lambda _: f"{palette}\n".encode()),
+        agnoster_change,
         FileChange.prepare("Pi", agent / "settings.json", pi_theme),
     ]
     inputs = [zshrc, hook, Path(__file__), *agnoster_palettes, *theme_sources, *theme_copies]
@@ -194,6 +195,9 @@ def local_settings(palette, tomlkit):
             raise SetupError(f"{change.name}: settings file {change.selected} overlaps {destinations[key]}; "
                              "use separate files before switching")
         destinations[key] = f"{change.name} settings file {change.selected}"
+    if agnoster_change.before is not None and agnoster_change.before not in {f"{choice}\n".encode() for choice in PALETTES}:
+        raise SetupError(f"agnoster: {agnoster_change.path} is not a Fight selection file; "
+                         f"use an unused path or a file saved by fight-theme at {agnoster}")
     return files
 
 

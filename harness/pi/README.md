@@ -177,9 +177,14 @@ hook's startup value.
 
 Run either command, then start new sessions normally. No existing sessions are restarted. Open
 iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
-defaults is written. Symlinked settings work if each points to a separate file, not another setting,
-a startup or palette file, or the command itself. If a write or readback fails, inspect the per-target
-report, correct the problem, and rerun the same command. Changes already made are not rolled back.
+defaults is written. Each settings path, including a symlink, must point to its own intended file.
+The command checks for overlap with `.zshrc`, the Fight hook, palette files, and the checkout's
+command script. It also refuses to replace an existing agnoster selection unless it contains
+exactly `gruvbox-dark` or `gruvbox-light` followed by a newline. For first use, leave the selection
+file absent; if the path points to a different file, fix the link instead of editing that file.
+Herdr and Pi settings are checked as TOML and JSON, not by whether they belong to the app.
+If a write or readback fails, inspect the per-target report, correct the problem, and rerun the same
+command. Changes already made are not rolled back.
 To go back to a non-Gruvbox look, restore the Herdr, iTerm2 and Pi settings manually, and remove the
 zsh hook line.
 
