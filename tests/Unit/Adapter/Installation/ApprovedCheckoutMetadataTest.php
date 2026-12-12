@@ -59,20 +59,26 @@ final class ApprovedCheckoutMetadataTest extends TestCase
         $host = HostId::generate();
         $original = $observer->observe($host, 'root:sample', 'original');
         $linked = $observer->observe($host, 'root:sample', 'linked');
-        self::assertNotNull($original?->continuity);
-        self::assertNotNull($linked?->continuity);
-        self::assertSame(self::HOST.self::COMMON, $original->continuity->commonPath);
-        self::assertSame($original->continuity->commonPath, $linked->continuity->commonPath);
-        self::assertNotNull($original->continuity->commonDirectoryIdentity);
-        self::assertSame($original->continuity->commonDirectoryIdentity, $linked->continuity->commonDirectoryIdentity);
-        self::assertNotSame($original->continuity->commonDirectoryIdentity, $linked->continuity->directoryIdentity);
-        self::assertSame(self::HOST.'/original', $original->continuity->worktreePath);
-        self::assertSame(self::HOST.'/linked', $linked->continuity->worktreePath);
-        self::assertSame('feature/main', $original->branch);
-        self::assertSame('detached', $linked->headKind);
-        self::assertNull($linked->branch);
-        self::assertSame(1, $linked->availableLinkedWorktrees);
-        self::assertSame(2, $linked->unavailableLinkedWorktrees);
+        self::assertNotNull($original?->getContinuity());
+        self::assertNotNull($linked?->getContinuity());
+        self::assertSame(self::HOST.self::COMMON, $original->getContinuity()->getCommonPath());
+        self::assertSame($original->getContinuity()->getCommonPath(), $linked->getContinuity()->getCommonPath());
+        self::assertNotNull($original->getContinuity()->getCommonDirectoryIdentity());
+        self::assertSame(
+            $original->getContinuity()->getCommonDirectoryIdentity(),
+            $linked->getContinuity()->getCommonDirectoryIdentity()
+        );
+        self::assertNotSame(
+            $original->getContinuity()->getCommonDirectoryIdentity(),
+            $linked->getContinuity()->getDirectoryIdentity()
+        );
+        self::assertSame(self::HOST.'/original', $original->getContinuity()->getWorktreePath());
+        self::assertSame(self::HOST.'/linked', $linked->getContinuity()->getWorktreePath());
+        self::assertSame('feature/main', $original->getBranch());
+        self::assertSame('detached', $linked->getHeadKind());
+        self::assertNull($linked->getBranch());
+        self::assertSame(1, $linked->getAvailableLinkedWorktrees());
+        self::assertSame(2, $linked->getUnavailableLinkedWorktrees());
         self::assertStringNotContainsString('feature/main', $original->canonical());
     }
 
@@ -84,20 +90,20 @@ final class ApprovedCheckoutMetadataTest extends TestCase
         $this->ordinary();
         $observer = $this->observer();
         $host = HostId::generate();
-        $before = $observer->observe($host, 'root:sample', 'original')?->continuity;
+        $before = $observer->observe($host, 'root:sample', 'original')?->getContinuity();
         self::assertNotNull($before);
-        self::assertNotNull($before->directoryIdentity);
+        self::assertNotNull($before->getDirectoryIdentity());
 
         $renamed = [];
         foreach ($this->entries as $path => $contents) {
             $renamed[$path === '' ? '' : '/moved'.substr($path, strlen('/original'))] = $contents;
         }
         $this->entries = $renamed;
-        $after = $observer->observe($host, 'root:sample', 'moved')?->continuity;
+        $after = $observer->observe($host, 'root:sample', 'moved')?->getContinuity();
         self::assertNotNull($after);
-        self::assertSame($before->commonIdentity, $after->commonIdentity);
-        self::assertSame($before->directoryIdentity, $after->directoryIdentity);
-        self::assertNotSame($before->worktreeIdentity, $after->worktreeIdentity);
+        self::assertSame($before->getCommonIdentity(), $after->getCommonIdentity());
+        self::assertSame($before->getDirectoryIdentity(), $after->getDirectoryIdentity());
+        self::assertNotSame($before->getWorktreeIdentity(), $after->getWorktreeIdentity());
     }
 
     /**

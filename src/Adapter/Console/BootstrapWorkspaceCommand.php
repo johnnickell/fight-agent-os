@@ -102,8 +102,8 @@ final class BootstrapWorkspaceCommand extends Command
             }
             assert($workspace instanceof WorkspaceView);
             $output->writeln(json_encode([
-                'workspace_id' => $workspace->id->toString(),
-                'created_at'   => $workspace->createdAt->format('Y-m-d\TH:i:s.uP')
+                'workspace_id' => $workspace->getId()->toString(),
+                'created_at'   => $workspace->getCreatedAt()->format('Y-m-d\TH:i:s.uP')
             ], JSON_THROW_ON_ERROR), OutputInterface::OUTPUT_RAW);
 
             return self::SUCCESS;

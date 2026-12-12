@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | ready-for-agent | — | — |
 | 6 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | — (standalone chore) | ready-for-agent | — | — |
@@ -53,15 +52,14 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | [TICKET-00162 — Complete the built-in Herdr palette set](../tickets/00162-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | [TASK-00703](00703-TASK.md), [TASK-00704](00704-TASK.md), [TASK-00705](00705-TASK.md), [TASK-00706](00706-TASK.md) | — |
+| 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | [TASK-00704](00704-TASK.md), [TASK-00705](00705-TASK.md), [TASK-00706](00706-TASK.md) | — |
 | 40 | [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the terminal | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00496](00496-TASK.md), [TASK-00498](00498-TASK.md) | — |
 | 41 | [TASK-00140](00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00139](00139-TASK.md), [TASK-00374](00374-TASK.md) | — |
 | 42 | [TASK-00141](00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00140](00140-TASK.md), [TASK-00264](00264-TASK.md), [TASK-00377](00377-TASK.md) | — |
@@ -310,6 +308,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
+| — | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | — (standalone chore) | ready-for-agent | [TASK-00707](00707-TASK.md) | — |
 
 ## Owner decision needed
 
@@ -497,6 +496,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00577](00577-TASK.md) | Correct HTTP invitation issuance status and recovery | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #305](https://github.com/johnnickell/fight-agent-os/pull/305) |
 | 3 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | [TICKET-00152 — Prevent overlapping invitation changes during recovery](../tickets/00152-TICKET.md) | done | — | [PR #361](https://github.com/johnnickell/fight-agent-os/pull/361) |
 | 3 | [TASK-00663](00663-TASK.md) | Check host HTTPS ingress without an in-app callback | — (standalone bug) | done | — | [PR #407](https://github.com/johnnickell/fight-agent-os/pull/407) |
+| 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | done | — | [PR #452](https://github.com/johnnickell/fight-agent-os/pull/452) |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |
 | 4 | [TASK-00132](00132-TASK.md) | Design the diagnosis-to-bug-TASK fix skill | — (standalone chore) | done | — | — |
@@ -761,6 +761,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00659](00659-TASK.md) | Manage roles from the Users list | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #392](https://github.com/johnnickell/fight-agent-os/pull/392) |
 | — | [TASK-00660](00660-TASK.md) | Keep framework HTTPS previews on the selected checkout | — (standalone bug) | done | — | [PR #393](https://github.com/johnnickell/fight-agent-os/pull/393) |
 | — | [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | [TICKET-00161 — Use matching Gruvbox themes in Pi and agnoster](../tickets/00161-TICKET.md) | done | — | [PR #437](https://github.com/johnnickell/fight-agent-os/pull/437) |
+| — | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | [TICKET-00162 — Complete the built-in Herdr palette set](../tickets/00162-TICKET.md) | done | — | [PR #451](https://github.com/johnnickell/fight-agent-os/pull/451) |
+| — | [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | [TICKET-00163 — Qualify opt-in Herdr theme tracking](../tickets/00163-TICKET.md) | done | — | [PR #453](https://github.com/johnnickell/fight-agent-os/pull/453) |
 | — | [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | — (standalone chore) | done | — | [PR #419](https://github.com/johnnickell/fight-agent-os/pull/419) |
 | — | [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | — (standalone chore) | done | — | [PR #424](https://github.com/johnnickell/fight-agent-os/pull/424) |
 | — | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | — (standalone chore) | done | — | [PR #425](https://github.com/johnnickell/fight-agent-os/pull/425) |

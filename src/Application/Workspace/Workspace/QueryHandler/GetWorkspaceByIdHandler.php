@@ -43,7 +43,7 @@ final readonly class GetWorkspaceByIdHandler implements QueryHandler
         if (!$query instanceof GetWorkspaceById) {
             throw new InvalidArgumentException('Unexpected Workspace query.');
         }
-        $workspace = $this->workspaceRepository->getById($query->workspaceId);
+        $workspace = $this->workspaceRepository->getById($query->getWorkspaceId());
         if ($workspace === null) {
             throw new ResourceNotFound();
         }

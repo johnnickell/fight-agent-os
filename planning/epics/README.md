@@ -33,5 +33,5 @@
 | [EPIC-00028](00028-EPIC.md) | Run four independently cached verification passes with PHP-native tooling | done | — |
 | [EPIC-00029](00029-EPIC.md) | Agent OS audit fixes | done | — |
 | [EPIC-00030](00030-EPIC.md) | Build and prove the Fight React design system | ready-for-agent | — |
-| [EPIC-00031](00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | ready-for-agent | — |
+| [EPIC-00031](00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | done | — |
 <!-- /planning:records -->

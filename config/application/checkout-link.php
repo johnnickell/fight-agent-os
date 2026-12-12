@@ -58,16 +58,16 @@ return static function (Container $container): void {
             hash_hkdf('sha256', (string) getenv('APP_CSRF_MAC_KEY'), 32, 'agent-os-checkout-link-v1')
         ));
     $container->set(InspectCheckoutLink::class, static fn(Container $container): InspectCheckoutLink =>
-        new InspectCheckoutLink(
-            $container->get(ProjectRepository::class),
-            $container->get(HostRepository::class),
-            $container->get(CheckoutObserver::class),
-            $container->get(CheckoutLinkConfirmation::class),
-            $container->get(CheckoutRepository::class),
-            $container->get(WorktreeRepository::class)
+        new InspectCheckoutLink($container->get(CheckoutObserver::class)));
+    $container->set(PreviewCheckoutLinkHandler::class, static fn(Container $c): PreviewCheckoutLinkHandler =>
+        new PreviewCheckoutLinkHandler(
+            $c->get(InspectCheckoutLink::class),
+            $c->get(ProjectRepository::class),
+            $c->get(HostRepository::class),
+            $c->get(CheckoutLinkConfirmation::class),
+            $c->get(CheckoutRepository::class),
+            $c->get(WorktreeRepository::class)
         ));
-    $container->set(PreviewCheckoutLinkHandler::class, static fn(Container $container): PreviewCheckoutLinkHandler =>
-        new PreviewCheckoutLinkHandler($container->get(InspectCheckoutLink::class)));
     $container->set(CheckoutRepository::class, static fn(Container $c): CheckoutRepository =>
         new PostgresCheckoutRepository($c->get(Connection::class)));
     $container->set(WorktreeRepository::class, static fn(Container $c): WorktreeRepository =>
@@ -79,10 +79,18 @@ return static function (Container $container): void {
             $c->get(ProjectRepository::class),
             $c->get(WorktreeRepository::class),
             $c->get(InspectCheckoutLink::class),
+            $c->get(HostRepository::class),
             $c->get(CheckoutLinkAudit::class)
         ));
     $container->set(ExplainCheckoutMatchHandler::class, static fn(Container $c): ExplainCheckoutMatchHandler =>
-        new ExplainCheckoutMatchHandler($c->get(InspectCheckoutLink::class)));
+        new ExplainCheckoutMatchHandler(
+            $c->get(InspectCheckoutLink::class),
+            $c->get(ProjectRepository::class),
+            $c->get(HostRepository::class),
+            $c->get(CheckoutLinkConfirmation::class),
+            $c->get(CheckoutRepository::class),
+            $c->get(WorktreeRepository::class)
+        ));
     $container->get('messaging.query.router')->registerHandlers([
         ExplainCheckoutMatch::class => ExplainCheckoutMatchHandler::class,
         PreviewCheckoutLink::class  => PreviewCheckoutLinkHandler::class,
@@ -90,6 +98,9 @@ return static function (Container $container): void {
     ]);
     $container->set(LinkCheckoutHandler::class, static fn(Container $c): LinkCheckoutHandler => new LinkCheckoutHandler(
         $c->get(InspectCheckoutLink::class),
+        $c->get(ProjectRepository::class),
+        $c->get(HostRepository::class),
+        $c->get(CheckoutLinkConfirmation::class),
         $c->get(CheckoutRepository::class),
         $c->get(WorktreeRepository::class),
         $c->get(CheckoutLinkAudit::class),
@@ -101,6 +112,7 @@ return static function (Container $container): void {
         new DesignateWorktreeHandler(
             $c->get(ProjectRepository::class),
             $c->get(InspectCheckoutLink::class),
+            $c->get(HostRepository::class),
             $c->get(CheckoutRepository::class),
             $c->get(WorktreeRepository::class),
             $c->get(CheckoutLinkAudit::class),
@@ -111,6 +123,9 @@ return static function (Container $container): void {
     $container->set(RelinkCheckoutHandler::class, static fn(Container $c): RelinkCheckoutHandler =>
         new RelinkCheckoutHandler(
             $c->get(InspectCheckoutLink::class),
+            $c->get(ProjectRepository::class),
+            $c->get(HostRepository::class),
+            $c->get(CheckoutLinkConfirmation::class),
             $c->get(CheckoutRepository::class),
             $c->get(WorktreeRepository::class),
             $c->get(CheckoutLinkAudit::class),

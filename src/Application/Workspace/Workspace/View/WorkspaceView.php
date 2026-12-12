@@ -16,7 +16,7 @@ final readonly class WorkspaceView
     /**
      * Constructs WorkspaceView
      */
-    public function __construct(public WorkspaceId $id, public DateTimeImmutable $createdAt)
+    public function __construct(private WorkspaceId $id, private DateTimeImmutable $createdAt)
     {
     }
 
@@ -25,6 +25,22 @@ final readonly class WorkspaceView
      */
     public static function fromWorkspace(Workspace $workspace): self
     {
-        return new self($workspace->id, $workspace->createdAt);
+        return new self($workspace->getId(), $workspace->getCreatedAt());
+    }
+
+    /**
+     * Returns the id
+     */
+    public function getId(): WorkspaceId
+    {
+        return $this->id;
+    }
+
+    /**
+     * Returns the created at
+     */
+    public function getCreatedAt(): DateTimeImmutable
+    {
+        return $this->createdAt;
     }
 }

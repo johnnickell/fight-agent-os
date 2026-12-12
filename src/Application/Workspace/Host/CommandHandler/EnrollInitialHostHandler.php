@@ -50,9 +50,9 @@ final readonly class EnrollInitialHostHandler implements CommandHandler
             throw new InvalidArgumentException('Unexpected Host command.');
         }
         $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
-            $host = new Host($command->hostId, $command->workspaceId, $this->clock->now());
+            $host = new Host($command->getHostId(), $command->getWorkspaceId(), $this->clock->now());
             $this->hostRepository->addInitial($host);
-            $this->hostEnrollmentAudit->record($host, $command->operatorId);
+            $this->hostEnrollmentAudit->record($host, $command->getOperatorId());
         });
     }
 }

@@ -15,15 +15,13 @@ use App\Domain\Workspace\Project\SourceDescriptor;
 final readonly class CheckoutEvidence
 {
     /** @var list<SourceDescriptor> */
-    public array $sources;
-    public string $worktree;
-    public string $commonDirectory;
-    public int $availableLinkedWorktrees;
-    public int $unavailableLinkedWorktrees;
-    public string $canonicalWorktree;
-    public string $canonicalCommonDirectory;
-    public string $approvalIdentity;
-
+    private array $sources;
+    private string $worktree;
+    private string $commonDirectory;
+    private int $availableLinkedWorktrees;
+    private int $unavailableLinkedWorktrees;
+    private string $canonicalCommonDirectory;
+    private string $approvalIdentity;
     /** @var array<mixed> */
     private array $facts;
 
@@ -38,20 +36,20 @@ final readonly class CheckoutEvidence
      * @phpstan-param list<array{name: string, kind: 'url'|'pushurl', locator: string}> $remotes
      */
     public function __construct(
-        public string $rootLocator,
+        private string $rootLocator,
         string $rootPath,
         string $worktreePath,
         string $commonDirectory,
-        public string $adminDirectory,
+        private string $adminDirectory,
         string $rootObservation,
         string $objectObservation,
-        public bool $hasMarker,
+        private bool $hasMarker,
         array $linkedPaths,
         array $unavailablePaths,
         array $remotes,
-        public ?string $headKind = null,
-        public ?CheckoutContinuity $continuity = null,
-        public ?string $branch = null
+        private ?string $headKind = null,
+        private ?CheckoutContinuity $continuity = null,
+        private ?string $branch = null
     ) {
         if (
             !preg_match('/\Aroot:[a-z][a-z0-9-]{0,31}\z/', $rootLocator) || !self::canonicalPath($rootPath)
@@ -99,7 +97,6 @@ final readonly class CheckoutEvidence
             array_keys($sources), $headKind, $continuity, $branch === null ? null : hash('sha256', $branch)
         ];
         $this->approvalIdentity = hash('sha256', serialize([$rootLocator, $rootPath, $rootObservation]));
-        $this->canonicalWorktree = $worktreePath;
         $this->canonicalCommonDirectory = $commonDirectory;
         $this->worktree = substr($worktreePath, strlen($rootPath) + 1);
         $this->commonDirectory = substr($commonDirectory, strlen($rootPath) + 1);
@@ -113,6 +110,112 @@ final readonly class CheckoutEvidence
     public function canonical(): string
     {
         return serialize($this->facts);
+    }
+
+    /**
+     * Returns the sources
+     *
+     * @return list<SourceDescriptor>
+     */
+    public function getSources(): array
+    {
+        return $this->sources;
+    }
+
+    /**
+     * Returns the worktree
+     */
+    public function getWorktree(): string
+    {
+        return $this->worktree;
+    }
+
+    /**
+     * Returns the common directory
+     */
+    public function getCommonDirectory(): string
+    {
+        return $this->commonDirectory;
+    }
+
+    /**
+     * Returns the available linked worktrees
+     */
+    public function getAvailableLinkedWorktrees(): int
+    {
+        return $this->availableLinkedWorktrees;
+    }
+
+    /**
+     * Returns the unavailable linked worktrees
+     */
+    public function getUnavailableLinkedWorktrees(): int
+    {
+        return $this->unavailableLinkedWorktrees;
+    }
+
+    /**
+     * Returns the canonical common directory
+     */
+    public function getCanonicalCommonDirectory(): string
+    {
+        return $this->canonicalCommonDirectory;
+    }
+
+    /**
+     * Returns the approval identity
+     */
+    public function getApprovalIdentity(): string
+    {
+        return $this->approvalIdentity;
+    }
+
+    /**
+     * Returns the root locator
+     */
+    public function getRootLocator(): string
+    {
+        return $this->rootLocator;
+    }
+
+    /**
+     * Returns the admin directory
+     */
+    public function getAdminDirectory(): string
+    {
+        return $this->adminDirectory;
+    }
+
+    /**
+     * Returns the has marker
+     */
+    public function hasMarker(): bool
+    {
+        return $this->hasMarker;
+    }
+
+    /**
+     * Returns the head kind
+     */
+    public function getHeadKind(): ?string
+    {
+        return $this->headKind;
+    }
+
+    /**
+     * Returns the continuity
+     */
+    public function getContinuity(): ?CheckoutContinuity
+    {
+        return $this->continuity;
+    }
+
+    /**
+     * Returns the branch
+     */
+    public function getBranch(): ?string
+    {
+        return $this->branch;
     }
 
     /**

@@ -55,8 +55,8 @@ final class WorkspaceApplicationTest extends TestCase
         $workspaceRepository->expects(self::once())->method('add')->willReturnCallback(
             function (Workspace $workspace) use (&$stored, $command, $clock): void {
                 self::assertTrue($this->insideTransaction);
-                self::assertTrue($command->workspaceId->equals($workspace->id));
-                self::assertSame($clock->now(), $workspace->createdAt);
+                self::assertTrue($command->getWorkspaceId()->equals($workspace->getId()));
+                self::assertSame($clock->now(), $workspace->getCreatedAt());
                 $stored = $workspace;
             }
         );
@@ -65,7 +65,7 @@ final class WorkspaceApplicationTest extends TestCase
             function (Workspace $workspace, UserId $operator) use (&$stored, $command): void {
                 self::assertTrue($this->insideTransaction);
                 self::assertSame($stored, $workspace);
-                self::assertTrue($command->operatorId->equals($operator));
+                self::assertTrue($command->getOperatorId()->equals($operator));
             }
         );
         (new BootstrapWorkspaceHandler($workspaceRepository, $audit, $transactionalUnitOfWork, $clock))
@@ -82,15 +82,15 @@ final class WorkspaceApplicationTest extends TestCase
         $workspaceRepository = $this->createMock(WorkspaceRepository::class);
         $workspaceRepository->expects(self::never())->method('add');
         $workspaceRepository->method('findInitial')->willReturnOnConsecutiveCalls(null, $workspace);
-        $workspaceRepository->method('getById')->with($workspace->id)->willReturn($workspace);
+        $workspaceRepository->method('getById')->with($workspace->getId())->willReturn($workspace);
         $find = FindInitialWorkspace::fromArray((new FindInitialWorkspace())->toArray());
         $optional = new FindInitialWorkspaceHandler($workspaceRepository);
         self::assertNull($optional->handle(QueryMessage::create($find)));
         $current = $optional->handle(QueryMessage::create($find));
         self::assertInstanceOf(\App\Application\Workspace\Workspace\View\WorkspaceView::class, $current);
-        self::assertTrue($workspace->id->equals($current->id));
-        self::assertSame($workspace->createdAt, $current->createdAt);
-        $get = new GetWorkspaceById($workspace->id);
+        self::assertTrue($workspace->getId()->equals($current->getId()));
+        self::assertSame($workspace->getCreatedAt(), $current->getCreatedAt());
+        $get = new GetWorkspaceById($workspace->getId());
         self::assertEquals($get, GetWorkspaceById::fromArray($get->toArray()));
         self::assertEquals($current, (new GetWorkspaceByIdHandler($workspaceRepository))->handle(
             QueryMessage::create($get)

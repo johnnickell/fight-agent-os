@@ -20,13 +20,13 @@ final readonly class ExplainCheckoutMatch implements Query
      * Constructs ExplainCheckoutMatch
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public HostId $hostId,
-        public string $rootLocator,
-        public string $relativePath,
-        public UserId $actorId,
-        public ?WorktreeId $worktreeId = null
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private HostId $hostId,
+        private string $rootLocator,
+        private string $relativePath,
+        private UserId $actorId,
+        private ?WorktreeId $worktreeId = null
     ) {
     }
 
@@ -60,5 +60,61 @@ final readonly class ExplainCheckoutMatch implements Query
             'actor_id'      => $this->actorId->toString(),
             'worktree_id'   => $this->worktreeId?->toString()
         ];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project id
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the host id
+     */
+    public function getHostId(): HostId
+    {
+        return $this->hostId;
+    }
+
+    /**
+     * Returns the root locator
+     */
+    public function getRootLocator(): string
+    {
+        return $this->rootLocator;
+    }
+
+    /**
+     * Returns the relative path
+     */
+    public function getRelativePath(): string
+    {
+        return $this->relativePath;
+    }
+
+    /**
+     * Returns the actor id
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the worktree id
+     */
+    public function getWorktreeId(): ?WorktreeId
+    {
+        return $this->worktreeId;
     }
 }

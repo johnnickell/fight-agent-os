@@ -50,9 +50,9 @@ final readonly class BootstrapWorkspaceHandler implements CommandHandler
             throw new InvalidArgumentException('Unexpected Workspace command.');
         }
         $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
-            $workspace = new Workspace($command->workspaceId, $this->clock->now());
+            $workspace = new Workspace($command->getWorkspaceId(), $this->clock->now());
             $this->workspaceRepository->add($workspace);
-            $this->workspaceBootstrapAudit->record($workspace, $command->operatorId);
+            $this->workspaceBootstrapAudit->record($workspace, $command->getOperatorId());
         });
     }
 }

@@ -29,8 +29,8 @@ final class PostgresHostEnrollmentTest extends TestCase
         $host = $this->host();
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchAssociative')->willReturnOnConsecutiveCalls(false, [
-            'id'           => $host->id->toString(),
-            'workspace_id' => $host->workspaceId->toString(),
+            'id'           => $host->getId()->toString(),
+            'workspace_id' => $host->getWorkspaceId()->toString(),
             'enrolled_at'  => '2026-11-07 12:00:00.654321+00:00',
             'revision'     => '1'
         ]);
@@ -48,7 +48,7 @@ final class PostgresHostEnrollmentTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
         $connection->expects(self::exactly(2))->method('executeStatement')->with(self::isType('string'), [
-            $host->id->toString(), $host->workspaceId->toString(), '2026-11-07 12:00:00.654321+00:00', 1
+            $host->getId()->toString(), $host->getWorkspaceId()->toString(), '2026-11-07 12:00:00.654321+00:00', 1
         ])->willReturnOnConsecutiveCalls(1, 0);
         $repository = new PostgresHostRepository($connection);
         $repository->addInitial($host);
@@ -71,8 +71,8 @@ final class PostgresHostEnrollmentTest extends TestCase
                 unset($record['id']);
 
                 return $record === [
-                    'workspace_id'         => $host->workspaceId->toString(),
-                    'host_id'              => $host->id->toString(),
+                    'workspace_id'         => $host->getWorkspaceId()->toString(),
+                    'host_id'              => $host->getId()->toString(),
                     'actor_type'           => 'installation_operator',
                     'actor_id'             => $operator->toString(),
                     'action'               => 'host_enrolled',

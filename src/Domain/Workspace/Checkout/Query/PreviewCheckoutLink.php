@@ -19,12 +19,12 @@ final readonly class PreviewCheckoutLink implements Query
      * Constructs PreviewCheckoutLink
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public HostId $hostId,
-        public string $rootLocator,
-        public string $relativePath,
-        public ?UserId $actorId = null
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private HostId $hostId,
+        private string $rootLocator,
+        private string $relativePath,
+        private ?UserId $actorId = null
     ) {
     }
 
@@ -56,5 +56,53 @@ final readonly class PreviewCheckoutLink implements Query
             'relative_path' => $this->relativePath,
             'actor_id'      => $this->actorId?->toString()
         ];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project id
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the host id
+     */
+    public function getHostId(): HostId
+    {
+        return $this->hostId;
+    }
+
+    /**
+     * Returns the root locator
+     */
+    public function getRootLocator(): string
+    {
+        return $this->rootLocator;
+    }
+
+    /**
+     * Returns the relative path
+     */
+    public function getRelativePath(): string
+    {
+        return $this->relativePath;
+    }
+
+    /**
+     * Returns the actor id
+     */
+    public function getActorId(): ?UserId
+    {
+        return $this->actorId;
     }
 }

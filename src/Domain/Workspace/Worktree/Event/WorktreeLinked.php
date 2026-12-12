@@ -20,7 +20,7 @@ final readonly class WorktreeLinked implements Event
      *
      * Receives the committed IDs
      */
-    public function __construct(public CheckoutId $checkoutId, public WorktreeId $worktreeId)
+    public function __construct(private CheckoutId $checkoutId, private WorktreeId $worktreeId)
     {
     }
 

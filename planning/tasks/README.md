@@ -682,8 +682,8 @@
 | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
 | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
 | [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | done | [TICKET-00161](../tickets/00161-TICKET.md) |
-| [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | ready-for-agent | [TICKET-00162](../tickets/00162-TICKET.md) |
-| [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent | [TICKET-00163](../tickets/00163-TICKET.md) |
+| [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | done | [TICKET-00162](../tickets/00162-TICKET.md) |
+| [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | done | [TICKET-00163](../tickets/00163-TICKET.md) |
 | [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | done | — |
 | [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | done | — |
 | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | done | — |
@@ -705,7 +705,7 @@
 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
-| [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | ready-for-agent | — |
+| [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | done | — |
 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | ready-for-agent | — |
 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | ready-for-agent | — |
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
@@ -713,4 +713,6 @@
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | done | — |
 | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | in-progress | — |
 | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | done | — |
+| [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | ready-for-agent | — |
+| [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | ready-for-agent | — |
 <!-- /planning:records -->

@@ -108,21 +108,21 @@ final class ApprovedRootMetadataTest extends TestCase
         $linked = $observer->observe($host, 'root:sample', 'linked');
         self::assertNotNull($original);
         self::assertNotNull($linked);
-        self::assertSame('branch', $original->headKind);
-        self::assertSame('detached', $linked->headKind);
-        self::assertSame('linked', $linked->worktree);
-        self::assertSame(self::COMMON, $linked->commonDirectory);
-        self::assertSame($original->commonDirectory, $linked->commonDirectory);
-        self::assertNotNull($original->continuity);
-        self::assertNotNull($linked->continuity);
-        self::assertSame(self::HOST_ROOT.'/'.self::COMMON, $original->continuity->commonPath);
-        self::assertSame($original->continuity->commonPath, $linked->continuity->commonPath);
-        self::assertSame(self::HOST_ROOT.'/original', $original->continuity->worktreePath);
-        self::assertSame(self::HOST_ROOT.'/linked', $linked->continuity->worktreePath);
-        self::assertSame(1, $linked->availableLinkedWorktrees);
-        self::assertSame(2, $linked->unavailableLinkedWorktrees);
-        self::assertTrue($linked->hasMarker);
-        self::assertCount(1, $linked->sources);
+        self::assertSame('branch', $original->getHeadKind());
+        self::assertSame('detached', $linked->getHeadKind());
+        self::assertSame('linked', $linked->getWorktree());
+        self::assertSame(self::COMMON, $linked->getCommonDirectory());
+        self::assertSame($original->getCommonDirectory(), $linked->getCommonDirectory());
+        self::assertNotNull($original->getContinuity());
+        self::assertNotNull($linked->getContinuity());
+        self::assertSame(self::HOST_ROOT.'/'.self::COMMON, $original->getContinuity()->getCommonPath());
+        self::assertSame($original->getContinuity()->getCommonPath(), $linked->getContinuity()->getCommonPath());
+        self::assertSame(self::HOST_ROOT.'/original', $original->getContinuity()->getWorktreePath());
+        self::assertSame(self::HOST_ROOT.'/linked', $linked->getContinuity()->getWorktreePath());
+        self::assertSame(1, $linked->getAvailableLinkedWorktrees());
+        self::assertSame(2, $linked->getUnavailableLinkedWorktrees());
+        self::assertTrue($linked->hasMarker());
+        self::assertCount(1, $linked->getSources());
         self::assertStringNotContainsString('private-value', serialize($linked));
     }
 
@@ -168,7 +168,7 @@ final class ApprovedRootMetadataTest extends TestCase
         $this->put(self::COMMON.'/HEAD', "ref: refs/heads/private-other\n");
         $after = $observer->observe($host, 'root:sample', 'original');
         self::assertNotNull($after);
-        self::assertSame($before->headKind, $after->headKind);
+        self::assertSame($before->getHeadKind(), $after->getHeadKind());
         self::assertNotSame($before->canonical(), $after->canonical());
         self::assertStringNotContainsString('private-other', $after->canonical());
     }

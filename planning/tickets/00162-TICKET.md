@@ -2,7 +2,7 @@
 id: TICKET-00162
 epic: EPIC-00031
 title: Complete the built-in Herdr palette set
-status: ready-for-agent
+status: done
 ---
 
 # Complete the built-in Herdr palette set
@@ -42,7 +42,7 @@ and prompt segments. Document the inheritance option and other exclusions withou
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00680](../tasks/00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | ready-for-agent |
+| [TASK-00680](../tasks/00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | done |
 <!-- /planning:children -->
 
 ## Decisions and progress

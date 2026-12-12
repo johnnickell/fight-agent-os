@@ -55,10 +55,10 @@ INSERT INTO hosts (id, workspace_id, installation_slot, enrolled_at, revision)
 VALUES (?, ?, 'initial', ?, ?)
 ON CONFLICT ON CONSTRAINT uq_hosts_installation_slot DO NOTHING
 SQL, [
-            $host->id->toString(),
-            $host->workspaceId->toString(),
-            $host->enrolledAt->format('Y-m-d H:i:s.uP'),
-            $host->revision
+            $host->getId()->toString(),
+            $host->getWorkspaceId()->toString(),
+            $host->getEnrolledAt()->format('Y-m-d H:i:s.uP'),
+            $host->getRevision()
         ]);
         if ((int) $inserted === 0) {
             throw new InitialHostAlreadyExists();

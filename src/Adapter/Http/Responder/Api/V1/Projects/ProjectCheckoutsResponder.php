@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Projects;
 
-use App\Application\Workspace\Checkout\CheckoutLinkChange;
-use App\Application\Workspace\Checkout\ProjectCheckoutsView;
-use App\Application\Workspace\Checkout\ProjectWorktreeView;
+use App\Application\Workspace\Checkout\View\CheckoutLinkChange;
+use App\Application\Workspace\Checkout\View\ProjectCheckoutsView;
+use App\Application\Workspace\Worktree\View\ProjectWorktreeView;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use Fight\Common\Domain\Type\Arrayable;
@@ -126,28 +126,28 @@ final readonly class ProjectCheckoutsResponder
             public function toArray(): array
             {
                 return [
-                    'revision'       => $this->view->revision,
+                    'revision'       => $this->view->getRevision(),
                     'worktrees'      => array_map(static fn(ProjectWorktreeView $worktree): array => [
-                        'checkout_id'   => $worktree->checkoutId->toString(),
-                        'worktree_id'   => $worktree->worktreeId->toString(),
-                        'host_id'       => $worktree->hostId->toString(),
-                        'root_locator'  => $worktree->rootLocator,
-                        'relative_path' => $worktree->relativePath,
-                        'availability'  => $worktree->available ? 'available' : 'unavailable',
-                        'superseded'    => $worktree->superseded,
-                        'designated'    => $worktree->designated,
-                        'head_kind'     => $worktree->headKind,
-                        'branch'        => $worktree->branch
-                    ], $this->view->worktrees),
+                        'checkout_id'   => $worktree->getCheckoutId()->toString(),
+                        'worktree_id'   => $worktree->getWorktreeId()->toString(),
+                        'host_id'       => $worktree->getHostId()->toString(),
+                        'root_locator'  => $worktree->getRootLocator(),
+                        'relative_path' => $worktree->getRelativePath(),
+                        'availability'  => $worktree->isAvailable() ? 'available' : 'unavailable',
+                        'superseded'    => $worktree->isSuperseded(),
+                        'designated'    => $worktree->isDesignated(),
+                        'head_kind'     => $worktree->getHeadKind(),
+                        'branch'        => $worktree->getBranch()
+                    ], $this->view->getWorktrees()),
                     'recent_history' => array_map(static fn(CheckoutLinkChange $change): array => [
-                        'checkout_id'   => $change->checkoutId->toString(),
-                        'worktree_id'   => $change->worktreeId->toString(),
-                        'actor_id'      => $change->actorId->toString(),
-                        'action'        => $change->action,
-                        'occurred_at'   => $change->occurredAt->format(DATE_ATOM),
-                        'root_locator'  => $change->rootLocator,
-                        'relative_path' => $change->relativePath
-                    ], $this->view->recentHistory)
+                        'checkout_id'   => $change->getCheckoutId()->toString(),
+                        'worktree_id'   => $change->getWorktreeId()->toString(),
+                        'actor_id'      => $change->getActorId()->toString(),
+                        'action'        => $change->getAction(),
+                        'occurred_at'   => $change->getOccurredAt()->format(DATE_ATOM),
+                        'root_locator'  => $change->getRootLocator(),
+                        'relative_path' => $change->getRelativePath()
+                    ], $this->view->getRecentHistory())
                 ];
             }
         };

@@ -20,7 +20,7 @@ final readonly class WorktreeDesignated implements Event
      *
      * Receives the selected IDs
      */
-    public function __construct(public ProjectId $projectId, public WorktreeId $worktreeId)
+    public function __construct(private ProjectId $projectId, private WorktreeId $worktreeId)
     {
     }
 
