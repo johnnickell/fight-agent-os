@@ -93,20 +93,42 @@ Missing mappings/stack/custody stay unavailable, never silently fall back to mai
 conversation context. `/fight-workspace [open|close]` provides manual open/recovery and companion-only close.
 See [workspace ownership, controls and recovery](WORKSPACE.md).
 
-### Match Herdr's Gruvbox colors
+<a id="match-herdrs-gruvbox-colors"></a>
 
-Load this version of the Fight package, then choose the pair that matches your Herdr palette:
+### Match Herdr's built-in colors
+
+Load this version of the Fight package, then choose the pair that matches your Herdr `[theme].name`.
+The table covers the named palettes in [Herdr 0.9.5's source inventory][herdr-palette-inventory].
+Herdr's `terminal` option inherits terminal colors; there is no matching pair to install. Custom
+palettes and palettes added in later Herdr versions are not covered.
 
 | Herdr palette | Pi theme | agnoster palette file |
 |---|---|---|
-| Gruvbox Dark | `fight-gruvbox-dark` | [`agnoster/fight-gruvbox-dark.zsh`](agnoster/fight-gruvbox-dark.zsh) |
-| Gruvbox Light | `fight-gruvbox-light` | [`agnoster/fight-gruvbox-light.zsh`](agnoster/fight-gruvbox-light.zsh) |
+| Catppuccin Mocha (`catppuccin`) | `fight-catppuccin` | [`fight-catppuccin.zsh`](agnoster/fight-catppuccin.zsh) |
+| Catppuccin Latte (`catppuccin-latte`) | `fight-catppuccin-latte` | [`fight-catppuccin-latte.zsh`](agnoster/fight-catppuccin-latte.zsh) |
+| Tokyo Night (`tokyo-night`) | `fight-tokyo-night` | [`fight-tokyo-night.zsh`](agnoster/fight-tokyo-night.zsh) |
+| Tokyo Night Day (`tokyo-night-day`) | `fight-tokyo-night-day` | [`fight-tokyo-night-day.zsh`](agnoster/fight-tokyo-night-day.zsh) |
+| Dracula (`dracula`) | `fight-dracula` | [`fight-dracula.zsh`](agnoster/fight-dracula.zsh) |
+| Nord (`nord`) | `fight-nord` | [`fight-nord.zsh`](agnoster/fight-nord.zsh) |
+| Gruvbox Dark (`gruvbox`) | `fight-gruvbox-dark` | [`fight-gruvbox-dark.zsh`](agnoster/fight-gruvbox-dark.zsh) |
+| Gruvbox Light (`gruvbox-light`) | `fight-gruvbox-light` | [`fight-gruvbox-light.zsh`](agnoster/fight-gruvbox-light.zsh) |
+| One Dark (`one-dark`) | `fight-one-dark` | [`fight-one-dark.zsh`](agnoster/fight-one-dark.zsh) |
+| One Light (`one-light`) | `fight-one-light` | [`fight-one-light.zsh`](agnoster/fight-one-light.zsh) |
+| Solarized Dark (`solarized`) | `fight-solarized` | [`fight-solarized.zsh`](agnoster/fight-solarized.zsh) |
+| Solarized Light (`solarized-light`) | `fight-solarized-light` | [`fight-solarized-light.zsh`](agnoster/fight-solarized-light.zsh) |
+| Kanagawa (`kanagawa`) | `fight-kanagawa` | [`fight-kanagawa.zsh`](agnoster/fight-kanagawa.zsh) |
+| Kanagawa Lotus (`kanagawa-lotus`) | `fight-kanagawa-lotus` | [`fight-kanagawa-lotus.zsh`](agnoster/fight-kanagawa-lotus.zsh) |
+| Rosé Pine (`rose-pine`) | `fight-rose-pine` | [`fight-rose-pine.zsh`](agnoster/fight-rose-pine.zsh) |
+| Rosé Pine Dawn (`rose-pine-dawn`) | `fight-rose-pine-dawn` | [`fight-rose-pine-dawn.zsh`](agnoster/fight-rose-pine-dawn.zsh) |
+| Vesper (`vesper`) | `fight-vesper` | [`fight-vesper.zsh`](agnoster/fight-vesper.zsh) |
 
-**Pi.** When starting a new Pi session, run one of these commands:
+[herdr-palette-inventory]: https://github.com/ogulcancelik/herdr/blob/2ecf19a92fc3a7fff75b6ce3655ef04f4625ec01/src/config/theme.rs#L4-L23
+
+**Pi.** Start a new Pi session with `pi --use-theme` followed by the theme name from the table.
+For example, for Tokyo Night Day:
 
 ```sh
-pi --use-theme fight-gruvbox-dark
-pi --use-theme fight-gruvbox-light
+pi --use-theme fight-tokyo-night-day
 ```
 
 `--use-theme` takes precedence over saved user and trusted project theme preferences for that
@@ -121,9 +143,8 @@ If the pane inherits its background from your terminal, use a matching dark or l
 background too. Neither Pi nor agnoster reads or changes the Herdr selection.
 
 **agnoster.** In a zsh shell already running Oh My Zsh's `agnoster`, save your current prompt colors
-**once** before trying either palette. Source the file from the loaded Fight package's `harness/pi`
-directory (or the installed package root). Replace the path below and use `fight-gruvbox-light.zsh`
-for the light pair:
+**once** before trying any Fight palette. Replace the example path with the matching file from the
+loaded Fight package's `harness/pi` directory (or the installed package root):
 
 ```zsh
 fight_agnoster_colors=(
@@ -132,7 +153,7 @@ fight_agnoster_colors=(
   AGNOSTER_STATUS_{RETVAL,ROOT,JOB}_FG
 )
 fight_agnoster_previous=$(typeset -p -m "(${(j:|:)fight_agnoster_colors})")
-source '/absolute/path/to/harness/pi/agnoster/fight-gruvbox-dark.zsh'
+source '/absolute/path/to/harness/pi/agnoster/fight-tokyo-night-day.zsh'
 ```
 
 The next prompt uses the new colors. The files use agnoster's existing `AGNOSTER_*` color settings and

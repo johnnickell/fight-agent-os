@@ -15,17 +15,30 @@ export default function installBuildStages(pi: ExtensionAPI) {
     unresolved = prior?.type === 'custom' && (prior.data as { executionSettled?: boolean })?.executionSettled !== true;
   });
   pi.registerCommand('fight-repair-limit', {
-    description: 'Raise the total repair allowance for the selected Build: /fight-repair-limit TASK-NNNNN TOTAL (max 10)',
+    description: 'Raise the total repair allowance in its owning Build session: /fight-repair-limit TASK-NNNNN TOTAL',
     handler: async (args, ctx) => {
       const match = /^(TASK-\d{5})\s+(\d+)$/.exec(args.trim());
       try {
-        if (!match) throw new Error('Usage: /fight-repair-limit TASK-NNNNN TOTAL (max 10)');
+        if (!match) throw new Error('Usage: /fight-repair-limit TASK-NNNNN TOTAL (a positive whole number)');
         if (running || unresolved) throw new Error('Settle the current stage before changing the repair limit.');
         const approval = repairAllowance(ctx, match[1], Number(match[2]));
         pi.appendEntry('fight-build-repair-allowance-v1', approval);
-        ctx.ui.notify(`${approval.task}: ${approval.repairsUsed} repairs used. Approved total ${approval.limit} for the next Engineer repair.`, 'info');
+        ctx.ui.notify(`${approval.task}: ${approval.repairsUsed} repairs used. Approved total ${approval.limit}; ${approval.limit - approval.repairsUsed} available. No repair started.`, 'info');
       } catch (error) {
         let message = error instanceof Error ? error.message : 'Repair allowance unavailable';
+        if (message === 'build-repair-limit-invalid') {
+          message = 'Enter a larger positive whole number that Pi can store exactly.';
+        }
+        if (message === 'build-repair-checkout-required') {
+          message = 'No new approval recorded. Verify the original registered Build checkout and repository before retrying.';
+        }
+        if (message === 'build-repair-candidate-changed') {
+          message = 'No new approval recorded. The checkout must be on the Build’s recorded branch and commit before increasing this total.';
+        }
+        if (message === 'build-repair-review-required' || message === 'build-repair-review-retry') {
+          const action = message === 'build-repair-review-retry' ? 'Retry' : 'Run';
+          message = `No new approval recorded. ${action} independent Review of the current candidate on the Build branch, using the last stage’s repair total and unchanged usage. Once Review binds and settles, enter /fight-repair-limit again.`;
+        }
         if (match && ['build-repair-operator-required', 'build-repair-history-required'].includes(message)) {
           if (ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager)) {
             try {
@@ -57,7 +70,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
       provider: Type.String(), model: Type.String(), thinking: Type.String(), timeout: Type.Integer({ minimum: 1, maximum: 21600 }),
       sync: Type.Optional(Type.Object({ pr: Type.String(), baseBranch: Type.String(), baseHead: Type.String(),
         publishedHead: Type.String() }, { additionalProperties: false })),
-      repair: Type.Boolean(), repairsUsed: Type.Integer({ minimum: 0, maximum: 10 }), repairLimit: Type.Integer({ minimum: 1, maximum: 10 }),
+      repair: Type.Boolean(), repairsUsed: Type.Integer({ minimum: 0 }), repairLimit: Type.Integer({ minimum: 1 }),
     }, { additionalProperties: false }),
     executionMode: 'sequential',
     async execute(_id, request, signal, update, ctx) {
