@@ -1,0 +1,15 @@
+{
+    "name": "fight-systems/postgres-isolation-pilot",
+    "description": "Local PostgreSQL test isolation pilot",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "ext-pcntl": "*",
+        "symfony/process": "^8.1",
+        "testcontainers/testcontainers": "~1.2.2"
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}
