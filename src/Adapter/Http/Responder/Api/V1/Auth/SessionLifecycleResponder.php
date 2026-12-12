@@ -30,7 +30,7 @@ final readonly class SessionLifecycleResponder
      */
     public function __construct(
         private SessionResponder $sessionResponder,
-        private JSendResponseFactory $responses,
+        private JSendResponseFactory $responseFactory,
         private SafeHttpDiagnostics $diagnostics,
         private SafeHttpErrorPolicy $httpErrorPolicy
     ) {
@@ -46,7 +46,7 @@ final readonly class SessionLifecycleResponder
             return $this->sessionResponder->refreshed($tokens);
         }
 
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::fail(new FailureData('State conflict.')),
             409,
             ['Cache-Control' => 'no-store']
@@ -59,7 +59,7 @@ final readonly class SessionLifecycleResponder
     public function terminal(): ResponseInterface
     {
         try {
-            $response = $this->responses->fromEnvelope(
+            $response = $this->responseFactory->fromEnvelope(
                 JSendEnvelope::fail(new FailureData('Authentication required.')),
                 401,
                 ['WWW-Authenticate' => 'Bearer']
@@ -77,7 +77,9 @@ final readonly class SessionLifecycleResponder
     public function loggedOut(): ResponseInterface
     {
         try {
-            return $this->sessionResponder->clear($this->responses->fromEnvelope(JSendEnvelope::success(null), 200));
+            return $this->sessionResponder->clear(
+                $this->responseFactory->fromEnvelope(JSendEnvelope::success(null), 200)
+            );
         } catch (Throwable $failure) {
             return $this->unavailable($failure);
         }
@@ -100,14 +102,18 @@ final readonly class SessionLifecycleResponder
         }
 
         try {
-            return $this->sessionResponder->clear($this->responses->fromEnvelope($envelope, $status, $headers));
+            return $this->sessionResponder->clear(
+                $this->responseFactory->fromEnvelope($envelope, $status, $headers)
+            );
         } catch (Throwable) {
             // Keep direct recovery bounded; the outer boundary retains deletion if this attempt also fails.
             // Reporting/projection failure above still gets this bounded rendering recovery, not another report.
             try {
                 [$status, $envelope, $headers] = $this->httpErrorPolicy->fallback();
 
-                return $this->sessionResponder->clear($this->responses->fromEnvelope($envelope, $status, $headers));
+                return $this->sessionResponder->clear(
+                    $this->responseFactory->fromEnvelope($envelope, $status, $headers)
+                );
             } catch (Throwable) {
                 throw new SessionResponseFailure();
             }

@@ -26,7 +26,7 @@ final readonly class AuthEndpointGuard implements MiddlewareInterface
      * Constructs AuthEndpointGuard
      */
     public function __construct(
-        private BrowserMutationGuard $browser,
+        private BrowserMutationGuard $browserMutationGuard,
         private AuthAdmission $admission,
         private AuthOperation $operation
     ) {
@@ -37,7 +37,7 @@ final readonly class AuthEndpointGuard implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $this->browser->assertRequest($request);
+        $this->browserMutationGuard->assertRequest($request);
         $input = $request->getAttribute(JsonBody::class);
         if (!is_array($input)) {
             throw new PermissionDenied();

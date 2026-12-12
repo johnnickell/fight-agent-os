@@ -80,13 +80,13 @@ final class SwaggerApiTest extends TestCase
         $this->connection = DriverManager::getConnection(new DsnParser(['postgresql' => 'pdo_pgsql'])->parse($url));
         $guard->assertConnected($this->connection, $expected);
         $this->connection->executeStatement('TRUNCATE users, refresh_sessions, roles, permissions CASCADE');
-        $fences = new AuthorizationReferenceFences($this->connection);
+        $referenceFences = new AuthorizationReferenceFences($this->connection);
         $this->userRepository = new PostgresUserRepository(
             $this->connection,
-            $fences,
+            $referenceFences,
             new AuthenticationAuthorityFences($this->connection)
         );
-        $this->roleRepository = new PostgresRoleRepository($this->connection, $fences);
+        $this->roleRepository = new PostgresRoleRepository($this->connection, $referenceFences);
         $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
             new AuthenticationAuthorityFences($this->connection)
@@ -216,11 +216,11 @@ final class SwaggerApiTest extends TestCase
     #[DataProvider('authorityCases')]
     public function testCurrentAuthority(string $case, int $status): void
     {
-        $logs = new TestHandler(Level::Error);
-        $logs->setFormatter(new JsonFormatter());
+        $logHandler = new TestHandler(Level::Error);
+        $logHandler->setFormatter(new JsonFormatter());
         // Only the deliberate unavailable-repository case replaces stderr; unexpected failures stay visible.
         if ($case === 'unavailable') {
-            $this->container->get('http.failure.logger')->setHandlers([$logs]);
+            $this->container->get('http.failure.logger')->setHandlers([$logHandler]);
         }
         if ($case !== 'insufficient') {
             $this->grantSuperAdmin();
@@ -252,8 +252,8 @@ final class SwaggerApiTest extends TestCase
             self::assertStringNotContainsString('Private contract', (string) $response->getBody());
             self::assertStringNotContainsString('private-repository-detail', (string) $response->getBody());
             if ($case === 'unavailable') {
-                self::assertCount(1, $logs->getRecords());
-                $record = $logs->getRecords()[0];
+                self::assertCount(1, $logHandler->getRecords());
+                $record = $logHandler->getRecords()[0];
                 self::assertSame(Level::Error, $record->level);
                 self::assertSame('http-failure', $record->channel);
                 self::assertSame('HTTP request failed.', $record->message);
@@ -271,7 +271,7 @@ final class SwaggerApiTest extends TestCase
                 foreach ($secrets as $secret) {
                     self::assertStringNotContainsString($secret, $record->formatted);
                 }
-                $logs->clear();
+                $logHandler->clear();
             }
         }
     }

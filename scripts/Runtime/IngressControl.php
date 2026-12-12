@@ -16,7 +16,7 @@ final class IngressControl
     /**
      * Writes qualified configuration and creates only the missing supplier network
      */
-    public static function setup(string $supplier, string $front, ?int $port): void
+    public static function setup(string $supplier, string $frontDoorMode, ?int $port): void
     {
         $state = Ingress::state($supplier);
         if (Native::exists($state.'/compose.json')) {
@@ -24,7 +24,7 @@ final class IngressControl
             Native::require($existingOwner === $supplier, 'Unknown configuration; inspect it before setup');
         }
         [$network] = Ingress::owned($supplier);
-        $model = Ingress::configuration($supplier, $front, $port);
+        $model = Ingress::configuration($supplier, $frontDoorMode, $port);
         foreach (['routes', 'certs'] as $name) {
             $path = $state.'/'.$name;
             Native::require(Native::canonical($path) === $path && !is_link($path), 'Aliased ingress directory refused');
@@ -72,9 +72,12 @@ final class IngressControl
                         );
                     }
                 }
-                $certs = Ingress::state($supplier).'/certs';
-                Native::require(realpath($certs) === $certs, 'Missing or aliased supplier certificate directory');
-                foreach (new \FilesystemIterator($certs) as $entry) {
+                $certificateDirectory = Ingress::state($supplier).'/certs';
+                Native::require(
+                    realpath($certificateDirectory) === $certificateDirectory,
+                    'Missing or aliased supplier certificate directory'
+                );
+                foreach (new \FilesystemIterator($certificateDirectory) as $entry) {
                     Native::require($entry instanceof \SplFileInfo, 'Cannot inspect supplier leaves');
                     $name = $entry->getFilename();
                     $validName = str_ends_with($name, '.localhost') || DomainBinding::namespace($name) !== null;
@@ -114,8 +117,8 @@ final class IngressControl
     public static function herd(string $supplier, array $included, array $consumers): void
     {
         Ingress::validate($supplier);
-        [$front, $port] = Ingress::listeners(Ingress::model($supplier));
-        Native::require($front === 'herd', 'Select explicit setup --front-door herd --https-port PORT first');
+        [$frontDoorMode, $port] = Ingress::listeners(Ingress::model($supplier));
+        Native::require($frontDoorMode === 'herd', 'Select explicit setup --front-door herd --https-port PORT first');
         $state = Ingress::state($supplier);
         Native::require(strpbrk($state, "\\\"\n\r\$") === false, 'Unsupported Nginx configuration path');
         $hosts = self::hosts($supplier, $supplier);

@@ -30,7 +30,7 @@ final readonly class PasswordResetMailProvider implements CredentialDeliveryProv
     public function __construct(
         private QueryBus $queryBus,
         private CanonicalCredentialLink $link,
-        private TemplateEngine $templates,
+        private TemplateEngine $templateEngine,
         private MailDelivery $mail
     ) {
     }
@@ -67,8 +67,8 @@ final readonly class PasswordResetMailProvider implements CredentialDeliveryProv
                 $invocation->getIdempotencyId(),
                 $invocation->getEmail(),
                 'Reset your Fight Agent OS password',
-                $this->templates->render('mail/password-reset.txt.twig', $context),
-                $this->templates->render('mail/password-reset.html.twig', $context)
+                $this->templateEngine->render('mail/password-reset.txt.twig', $context),
+                $this->templateEngine->render('mail/password-reset.html.twig', $context)
             );
 
             return $this->mail->deliver($message);

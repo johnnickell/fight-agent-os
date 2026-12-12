@@ -78,7 +78,7 @@ final readonly class UserDirectoryResponder
     /**
      * Constructs UserDirectoryResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -87,7 +87,7 @@ final readonly class UserDirectoryResponder
      */
     public function respond(UserDirectoryPage $page): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new UserDirectoryData($page)),
             200,
             ['Cache-Control' => 'no-store']

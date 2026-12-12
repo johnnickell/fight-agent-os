@@ -25,7 +25,7 @@ final readonly class AuthenticateAccessToken
      * Constructs AuthenticateAccessToken
      */
     public function __construct(
-        private TokenDecoder $tokens,
+        private TokenDecoder $tokenDecoder,
         private QueryBus $queryBus
     ) {
     }
@@ -36,7 +36,7 @@ final readonly class AuthenticateAccessToken
     public function authenticate(#[SensitiveParameter] string $token): AuthenticationContext
     {
         try {
-            $claims = $this->tokens->decode($token);
+            $claims = $this->tokenDecoder->decode($token);
             $userId = UserId::fromString($claims['sub']);
             $sessionId = RefreshSessionId::fromString($claims['sid']);
             $matches = $this->queryBus->fetch(new CheckAccessSession(

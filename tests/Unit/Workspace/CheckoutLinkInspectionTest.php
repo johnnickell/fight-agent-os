@@ -333,7 +333,7 @@ final class CheckoutLinkInspectionTest extends TestCase
     {
         $clock = new AccessClock();
         $clock->time = $this->now;
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
         $continuity = self::continuity();
         $original = self::evidence([self::REMOTE], continuity: $continuity);
         $after = match ($change) {
@@ -394,7 +394,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $previewHandler = $this->previewHandler(
             $observer,
             $projectRepository,
-            $proofs,
+            $linkConfirmation,
             $checkoutRepository,
             $worktreeRepository
         );
@@ -433,7 +433,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $reader,
             $projectRepository,
             $this->hostRepository(),
-            $proofs,
+            $linkConfirmation,
             $checkoutRepository,
             $worktreeRepository,
             $audit,
@@ -538,7 +538,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $observer = $this->createStub(CheckoutObserver::class);
         $observer->method('observe')->willReturn($evidence, $evidence, $evidence, $evidence, null);
         $reader = new InspectCheckoutLink($observer);
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
         $workspaceId = $this->host->getWorkspaceId();
         $projectId = $this->project->getId();
         $hostId = $this->host->getId();
@@ -637,7 +637,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $previewHandler = $this->previewHandler(
             $observer,
             $projectRepository,
-            $proofs,
+            $linkConfirmation,
             $checkoutRepository,
             $worktreeRepository
         );
@@ -666,7 +666,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $reader,
             $projectRepository,
             $this->hostRepository(),
-            $proofs,
+            $linkConfirmation,
             $checkoutRepository,
             $worktreeRepository,
             $audit,
@@ -765,7 +765,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         $observer = $this->createStub(CheckoutObserver::class);
         $reader = new InspectCheckoutLink($observer);
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
         $checkoutRepository = $this->createStub(CheckoutRepository::class);
         $worktreeRepository = $this->createStub(WorktreeRepository::class);
         if (in_array($reason, ['unavailable', 'superseded', 'project disappeared'], true)) {
@@ -832,7 +832,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $reader,
                 $projectRepository,
                 $this->hostRepository(),
-                $proofs,
+                $linkConfirmation,
                 $checkoutRepository,
                 $worktreeRepository
             )->handle(QueryMessage::create($query));
@@ -841,7 +841,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $reader,
                 $projectRepository,
                 $this->hostRepository(),
-                $proofs,
+                $linkConfirmation,
                 $checkoutRepository,
                 $worktreeRepository,
                 $audit,
@@ -855,7 +855,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $reader,
                 $projectRepository,
                 $this->hostRepository(),
-                $proofs,
+                $linkConfirmation,
                 $checkoutRepository,
                 $worktreeRepository,
                 $audit,
@@ -1073,14 +1073,14 @@ final class CheckoutLinkInspectionTest extends TestCase
             $worktreeIdentity,
             str_repeat('a', 64)
         );
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('d', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('d', 32));
         self::assertSame(
             '1796130600.be06ddd97bf505f8dc96eb027a973ce198e679ac3ad5284fc2b322500a49c15c',
-            $proofs->issue($actor, $project, $host, $evidence)
+            $linkConfirmation->issue($actor, $project, $host, $evidence)
         );
         self::assertSame(
             '1796130600.f1f3437a5eb713ab06b5355890f70db672bc819e1217223419d49820b1bc0947',
-            $proofs->issue($actor, $project, $host, $evidence, $worktree)
+            $linkConfirmation->issue($actor, $project, $host, $evidence, $worktree)
         );
     }
 
@@ -1463,7 +1463,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $clock = new AccessClock();
         $clock->time = $this->now;
         $reader = new InspectCheckoutLink($observer);
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('k', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('k', 32));
         $query = new ExplainCheckoutMatch(
             $this->host->getWorkspaceId(),
             $this->project->getId(),
@@ -1487,7 +1487,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $reader,
                 $projectRepository,
                 $this->hostRepository(),
-                $proofs,
+                $linkConfirmation,
                 $checkoutRepository,
                 $worktreeRepository
             )
@@ -1596,7 +1596,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $reader,
             $projectRepository,
             $this->hostRepository(),
-            $proofs,
+            $linkConfirmation,
             $checkoutRepository,
             $worktreeRepository,
             $this->createStub(CheckoutLinkAudit::class),
@@ -1735,7 +1735,7 @@ final class CheckoutLinkInspectionTest extends TestCase
     private function previewHandler(
         CheckoutObserver $observer,
         ?ProjectRepository $projectRepository = null,
-        ?CheckoutLinkConfirmation $proofs = null,
+        ?CheckoutLinkConfirmation $linkConfirmation = null,
         ?CheckoutRepository $checkoutRepository = null,
         ?WorktreeRepository $worktreeRepository = null
     ): PreviewCheckoutLinkHandler {
@@ -1746,7 +1746,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             new InspectCheckoutLink($observer),
             $projectRepository ?? $this->projectRepository(),
             $this->hostRepository(),
-            $proofs ?? new CheckoutLinkConfirmation($clock, str_repeat('a', 32)),
+            $linkConfirmation ?? new CheckoutLinkConfirmation($clock, str_repeat('a', 32)),
             $checkoutRepository ?? $this->createStub(CheckoutRepository::class),
             $worktreeRepository ?? $this->createStub(WorktreeRepository::class)
         );

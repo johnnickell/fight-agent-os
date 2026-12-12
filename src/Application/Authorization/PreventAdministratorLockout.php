@@ -21,7 +21,7 @@ final readonly class PreventAdministratorLockout
     /**
      * Constructs PreventAdministratorLockout
      */
-    public function __construct(private EffectiveAdministrators $administrators)
+    public function __construct(private EffectiveAdministrators $effectiveAdministrators)
     {
     }
 
@@ -41,7 +41,7 @@ final readonly class PreventAdministratorLockout
     public function assertCanDisable(UserId $actorId, UserId $targetId): void
     {
         $this->assertOtherUser($actorId, $targetId);
-        if ($this->administrators->isLast($targetId)) {
+        if ($this->effectiveAdministrators->isLast($targetId)) {
             throw new StateConflict();
         }
     }

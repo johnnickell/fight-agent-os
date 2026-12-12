@@ -74,7 +74,7 @@ final class AuthorityActionsTest extends TestCase
     private User $actor;
     private RoleId $roleId;
     private RoleRevision $revision;
-    private JSendResponseFactory $responses;
+    private JSendResponseFactory $jsendResponseFactory;
     private DateTimeImmutable $at;
 
     /**
@@ -87,7 +87,7 @@ final class AuthorityActionsTest extends TestCase
         $this->actor->activate(PasswordHash::fromString(password_hash('fixture', PASSWORD_BCRYPT)), $this->at);
         $this->roleId = RoleId::generate();
         $this->revision = RoleRevision::initial();
-        $this->responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $this->jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }
 
     /**
@@ -109,7 +109,7 @@ final class AuthorityActionsTest extends TestCase
             $commandBus,
             $queryBus,
             $this->admission('UPDATE_ROLES'),
-            new RoleMutationResponder($this->responses)
+            new RoleMutationResponder($this->jsendResponseFactory)
         );
 
         $this->expectException(LogicException::class);
@@ -133,7 +133,7 @@ final class AuthorityActionsTest extends TestCase
             $this->createStub(CommandBus::class),
             $queryBus,
             $this->admission('UPDATE_ROLES'),
-            new RoleMutationResponder($this->responses)
+            new RoleMutationResponder($this->jsendResponseFactory)
         );
 
         $response = $action->handle($this->request($this->roleId->toString()));
@@ -153,7 +153,7 @@ final class AuthorityActionsTest extends TestCase
             }
         );
         $action = new CreateRoleAction($commandBus, $this->admission('CREATE_ROLES'), new RoleMutationResponder(
-            $this->responses
+            $this->jsendResponseFactory
         ));
 
         $response = $action->handle($this->request(''));
@@ -180,7 +180,7 @@ final class AuthorityActionsTest extends TestCase
             $this->expectException(ValidationException::class);
         }
         $action = new RemoveRoleAction($commandBus, $this->admission('DELETE_ROLES'), new RoleMutationResponder(
-            $this->responses
+            $this->jsendResponseFactory
         ));
 
         $response = $action->handle($this->request($this->roleId->toString(), $confirmed));
@@ -211,7 +211,7 @@ final class AuthorityActionsTest extends TestCase
                 return new ResultSet(2, 3, 4, $records);
             }
         );
-        $responder = new CatalogResponder($this->responses);
+        $responder = new CatalogResponder($this->jsendResponseFactory);
         $admission = $this->admission($roles ? 'READ_ROLES' : 'READ_PERMISSIONS');
         $action = $roles ? new ListRolesAction($queryBus, $admission, $responder) : new ListPermissionsAction(
             $queryBus,
@@ -244,7 +244,7 @@ final class AuthorityActionsTest extends TestCase
     public function testCatalogDetail(bool $roles, bool $valid): void
     {
         $queryBus = $this->createMock(QueryBus::class);
-        $responder = new CatalogResponder($this->responses);
+        $responder = new CatalogResponder($this->jsendResponseFactory);
         $permission = $this->permission('READ_PERMISSIONS');
         $id = $roles ? $this->roleId : $permission->getId();
         $admission = $this->admission($roles ? 'READ_ROLES' : 'READ_PERMISSIONS');
@@ -305,7 +305,7 @@ final class AuthorityActionsTest extends TestCase
         $action = new GetRoleMembershipAction(
             $queryBus,
             $this->admission('READ_ROLES', 'READ_PERMISSIONS'),
-            new CatalogResponder($this->responses)
+            new CatalogResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request($valid ? $this->roleId->toString() : 'not-an-id'));
         self::assertEquals(
@@ -334,7 +334,7 @@ final class AuthorityActionsTest extends TestCase
         $queryBus = $this->createMock(QueryBus::class);
         $queryBus->expects(self::never())->method('fetch');
         $action = new ListRolesAction($queryBus, $this->admission('READ_ROLES'), new CatalogResponder(
-            $this->responses
+            $this->jsendResponseFactory
         ));
 
         $this->expectException(AuthenticationRequired::class);
@@ -376,7 +376,7 @@ final class AuthorityActionsTest extends TestCase
         $action = new $class(
             new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queryBus, $commandBus),
             $this->admission('MANAGE_ROLE_PERMISSIONS'),
-            new RoleMutationResponder($this->responses)
+            new RoleMutationResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request($this->roleId->toString(), $confirmed));
         self::assertSame(200, $response->getStatusCode());
@@ -411,7 +411,7 @@ final class AuthorityActionsTest extends TestCase
         $action = new $class(
             new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queryBus, $commandBus),
             $this->admission($failure === 'authority' ? 'READ_ROLES' : 'MANAGE_ROLE_PERMISSIONS'),
-            new RoleMutationResponder($this->responses)
+            new RoleMutationResponder($this->jsendResponseFactory)
         );
         $request = $this->request($this->roleId->toString());
         if ($failure === 'authentication') {

@@ -35,7 +35,7 @@ if ($force) {
     $cache->invalidate();
 }
 $timings = [];
-$timed = static function (string $name, callable $operation) use (&$timings): mixed {
+$measure = static function (string $name, callable $operation) use (&$timings): mixed {
     $start = microtime(true);
     try {
         return $operation();
@@ -51,7 +51,7 @@ try {
     $planningBefore = $cache->tree($root.'/planning');
     $planning = new Process($planningCommand, $root);
     $planning->setTimeout(null);
-    $planningExit = $timed('Planning validation', static fn (): int => $planning->run(
+    $planningExit = $measure('Planning validation', static fn (): int => $planning->run(
         static function (string $type, string $output): void {
             fwrite($type === Process::ERR ? STDERR : STDOUT, $output);
         }
@@ -67,8 +67,8 @@ try {
 $missReason = $force ? 'Explicit --force requested' : 'No successful cache pointer';
 try {
     fwrite(STDOUT, "Checking build source inputs...\n");
-    $fingerprint = $timed('Input fingerprint', static fn (): string => $cache->fingerprint());
-    $reused = $force ? null : $timed(
+    $fingerprint = $measure('Input fingerprint', static fn (): string => $cache->fingerprint());
+    $reused = $force ? null : $measure(
         'Receipt/artifact validation',
         static fn (): ?string => $cache->reusable($fingerprint)
     );
@@ -76,7 +76,7 @@ try {
         $missReason = $cache->missReason();
     }
     if ($reused !== null) {
-        $stable = $fingerprint === $timed('Input stability recheck', static fn (): string => $cache->fingerprint());
+        $stable = $fingerprint === $measure('Input stability recheck', static fn (): string => $cache->fingerprint());
         if ($planningBefore !== $cache->tree($root.'/planning')) {
             fwrite(STDERR, "Build failed: planning changed after validation. Run the build again.\n");
             exit(1);
@@ -155,7 +155,7 @@ ksort($receipt['packages']);
 $execute = static function (
     string $name,
     array $command,
-    string $cwd,
+    string $workingDirectory,
     array $environment = []
 ) use (
     &$receipt,
@@ -175,7 +175,7 @@ $execute = static function (
         'HOME'          => $run.'/home',
         'COMPOSER_HOME' => $run.'/home/composer'
     ];
-    $process = new Process($command, $cwd, $environment);
+    $process = new Process($command, $workingDirectory, $environment);
     $process->setTimeout(null);
     $start = microtime(true);
     try {
@@ -258,7 +258,7 @@ try {
         $afterFingerprint = null;
         if ($fingerprint !== null) {
             try {
-                $afterFingerprint = $timed('Final input fingerprint', static fn (): string => $cache->fingerprint());
+                $afterFingerprint = $measure('Final input fingerprint', static fn (): string => $cache->fingerprint());
             } catch (Throwable) {
                 // Known inputs becoming unknown during execution cannot be certified.
             }

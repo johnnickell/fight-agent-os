@@ -273,14 +273,14 @@ final class PasswordResetMailTest extends TestCase
 
             return CredentialDeliveryOutcome::DELIVERED;
         });
-        $invitations = new InvitationMailProvider(
+        $invitationMailProvider = new InvitationMailProvider(
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $this->templates(),
             $mail,
             $activationQueryBus
         );
         $resets = $this->provider($queryBus, $mail);
-        $provider = new CredentialMailProvider($invitations, $resets);
+        $provider = new CredentialMailProvider($invitationMailProvider, $resets);
         $grant = $this->grant();
         $unsupported = new CredentialDeliveryInvocation(
             'email_change',

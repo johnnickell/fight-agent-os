@@ -175,9 +175,12 @@ final class OwnedSessionRevocationTest extends TestCase
             self::assertSame($session === $target ? 401 : 200, $result->getStatusCode());
             self::assertStringNotContainsString($session->getCredentialDigest(), (string) $result->getBody());
         }
-        $list = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me/sessions')
+        $listRequest = new ServerRequestFactory()->createServerRequest(
+            'GET',
+            'https://agent-os.test/api/v1/me/sessions'
+        )
             ->withHeader('Authorization', 'Bearer '.$this->token($this->current));
-        $records = $this->body($this->app->handle($list))['data']['records'];
+        $records = $this->body($this->app->handle($listRequest))['data']['records'];
         self::assertSame([$this->current->getId()->toString()], array_column($records, 'session_id'));
         $this->check($this->request($target->getId()->toString()), 409);
         self::assertSame(1, $this->events);

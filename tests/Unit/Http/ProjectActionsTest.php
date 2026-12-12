@@ -125,7 +125,7 @@ final class ProjectActionsTest extends TestCase
     private ProjectId $project;
     private User $actor;
     private RoleId $managedRole;
-    private JSendResponseFactory $responses;
+    private JSendResponseFactory $jsendResponseFactory;
 
     /**
      * @inheritDoc
@@ -143,7 +143,7 @@ final class ProjectActionsTest extends TestCase
             $this->at
         );
         $this->actor->assignRole($this->managedRole, $this->at);
-        $this->responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $this->jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }
 
     /**
@@ -213,7 +213,7 @@ final class ProjectActionsTest extends TestCase
         return new GenerateExceptionalReferenceAction(
             new ExceptionalReferences($database, new AccessClock($this->at)),
             $this->admission($queryBus),
-            new GenerateExceptionalReferenceResponder($this->responses)
+            new GenerateExceptionalReferenceResponder($this->jsendResponseFactory)
         );
     }
 
@@ -235,7 +235,11 @@ final class ProjectActionsTest extends TestCase
         );
         $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'));
         $admission = $this->admission($queryBus);
-        $action = new RegisterProjectAction($commandBus, $admission, new RegisterProjectResponder($this->responses));
+        $action = new RegisterProjectAction(
+            $commandBus,
+            $admission,
+            new RegisterProjectResponder($this->jsendResponseFactory)
+        );
         $request = $this->request()->withAttribute(JsonBody::class, [
             'display_name' => 'Project Alpha', 'slug' => 'project-alpha', 'actor_id' => UserId::generate()->toString()
         ]);
@@ -258,7 +262,7 @@ final class ProjectActionsTest extends TestCase
         $action = new RegisterProjectAction(
             $commandBus,
             $this->admission($queryBus),
-            new RegisterProjectResponder($this->responses)
+            new RegisterProjectResponder($this->jsendResponseFactory)
         );
         $request = $this->request(WorkspaceId::generate())->withAttribute(JsonBody::class, [
             'display_name' => 'Project Alpha', 'slug' => 'project-alpha'
@@ -283,7 +287,7 @@ final class ProjectActionsTest extends TestCase
         $action = new GetProjectAction(
             $queryBus,
             $this->admission($queryBus),
-            new GetProjectResponder($this->responses)
+            new GetProjectResponder($this->jsendResponseFactory)
         );
 
         $response = $action->handle($this->request());
@@ -332,7 +336,7 @@ final class ProjectActionsTest extends TestCase
         $action = new ListProjectsAction(
             $queryBus,
             $this->admission($queryBus),
-            new ListProjectsResponder($this->responses)
+            new ListProjectsResponder($this->jsendResponseFactory)
         );
 
         $data = $this->data($action->handle($this->request()->withAttribute(QueryString::class, [])));
@@ -358,7 +362,7 @@ final class ProjectActionsTest extends TestCase
         $action = new PreviewProjectConflictsAction(
             $queryBus,
             $this->admission($queryBus),
-            new PreviewProjectConflictsResponder($this->responses)
+            new PreviewProjectConflictsResponder($this->jsendResponseFactory)
         );
         $request = $this->request()->withAttribute(JsonBody::class, [
             'display_name' => 'Project Alpha', 'slug' => 'project-alpha'
@@ -389,7 +393,7 @@ final class ProjectActionsTest extends TestCase
         $action = new PreviewCheckoutLinkAction(
             $queryBus,
             $this->admission($queryBus),
-            new PreviewCheckoutLinkResponder($this->responses)
+            new PreviewCheckoutLinkResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
             'host_id' => $host->toString(), 'root_locator' => 'root:fixtures'
@@ -430,7 +434,7 @@ final class ProjectActionsTest extends TestCase
         $action = new LinkCheckoutAction(
             $commandBus,
             $this->admission($queryBus),
-            new ProjectCheckoutsResponder($this->responses)
+            new ProjectCheckoutsResponder($this->jsendResponseFactory)
         );
         if (!$confirm) {
             $this->expectException(ProjectInputRejected::class);
@@ -476,7 +480,7 @@ final class ProjectActionsTest extends TestCase
         $action = new DesignateWorktreeAction(
             $commandBus,
             $this->admission($queryBus),
-            new ProjectCheckoutsResponder($this->responses)
+            new ProjectCheckoutsResponder($this->jsendResponseFactory)
         );
         if (!$valid) {
             $this->expectException(ProjectInputRejected::class);
@@ -539,7 +543,7 @@ final class ProjectActionsTest extends TestCase
         $action = new ListProjectCheckoutsAction(
             $queryBus,
             $this->admission($queryBus),
-            new ProjectCheckoutsResponder($this->responses)
+            new ProjectCheckoutsResponder($this->jsendResponseFactory)
         );
         $expectedWorktrees = [
             [
@@ -582,7 +586,7 @@ final class ProjectActionsTest extends TestCase
         $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'));
         $admission = $this->admission($queryBus);
         $commandBus = $this->createMock(CommandBus::class);
-        $responder = new ProjectMutationResponder($this->responses);
+        $responder = new ProjectMutationResponder($this->jsendResponseFactory);
         $worktree = WorktreeId::generate();
         $host = HostId::generate();
         $proof = '1700000000.'.str_repeat('b', 64);
@@ -681,7 +685,7 @@ final class ProjectActionsTest extends TestCase
         $action = new ExplainCheckoutMatchAction(
             $queryBus,
             $this->admission($queryBus),
-            new CheckoutMatchResponder($this->responses)
+            new CheckoutMatchResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
             'host_id' => $host->toString(), 'root_locator' => 'root:fixtures', 'worktree_id' => $worktree->toString()
@@ -716,7 +720,7 @@ final class ProjectActionsTest extends TestCase
             2,
             relinkImpact: [new CheckoutLinkImpact($worktree, 'root:fixtures', 'linked', 'unverified', true)]
         );
-        $response = new CheckoutMatchResponder($this->responses)->respond($view);
+        $response = new CheckoutMatchResponder($this->jsendResponseFactory)->respond($view);
         $data = $this->data($response);
         self::assertSame([], $data['replacement_impact']);
         self::assertSame([[
@@ -754,7 +758,7 @@ final class ProjectActionsTest extends TestCase
         $action = new PreviewProjectSourceChangeAction(
             $queryBus,
             $this->admission($queryBus),
-            new ProjectReconciliationReadsResponder($this->responses)
+            new ProjectReconciliationReadsResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
             'primary_source'  => (object) [
@@ -811,7 +815,7 @@ final class ProjectActionsTest extends TestCase
         $action = new ListProjectHistoryAction(
             $queryBus,
             $this->admission($queryBus),
-            new ProjectReconciliationReadsResponder($this->responses)
+            new ProjectReconciliationReadsResponder($this->jsendResponseFactory)
         );
         $data = $this->data($action->handle($this->request()->withAttribute(QueryString::class, [
             'offset' => '4', 'limit' => '2'

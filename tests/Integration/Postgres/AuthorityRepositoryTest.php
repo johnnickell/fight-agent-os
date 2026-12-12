@@ -80,9 +80,9 @@ final class AuthorityRepositoryTest extends TestCase
     {
         $this->connection = $this->connection();
         $this->connection->executeStatement('TRUNCATE agents, role_permissions, roles, permissions CASCADE');
-        $fences = new AuthorizationReferenceFences($this->connection);
-        $this->permissionRepository = new PostgresPermissionRepository($this->connection, $fences);
-        $this->roleRepository = new PostgresRoleRepository($this->connection, $fences);
+        $referenceFences = new AuthorizationReferenceFences($this->connection);
+        $this->permissionRepository = new PostgresPermissionRepository($this->connection, $referenceFences);
+        $this->roleRepository = new PostgresRoleRepository($this->connection, $referenceFences);
         $this->unitOfWork = new DbalTransactionalUnitOfWork($this->connection);
     }
 

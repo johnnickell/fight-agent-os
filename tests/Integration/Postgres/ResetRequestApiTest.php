@@ -584,9 +584,9 @@ final class ResetRequestApiTest extends TestCase
         );
         self::assertSame([], $response->getHeader('Set-Cookie'));
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress('/api/v1/auth/password-reset', 'post'),
             $response
         );

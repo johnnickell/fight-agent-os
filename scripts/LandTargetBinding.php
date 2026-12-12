@@ -97,15 +97,17 @@ function bind(string $selectedRoot, string $policy, string $prUrl, string $head)
     if (preg_match('~\Ahttps://github\.com/'.preg_quote($repository, '~').'/pull/[1-9][0-9]*\z~', $prUrl) !== 1) {
         throw new DomainException('existing PR does not identify target repository; recover the exact subject PR');
     }
-    $pr = json_decode(metadata(
+    $pullRequest = json_decode(metadata(
         ['gh', 'pr', 'view', $prUrl, '--repo', $target, '--json', 'url,state,baseRefName,headRefName,headRefOid'],
         $root,
         15
     ), flags: JSON_THROW_ON_ERROR);
-    $oid = $pr->headRefOid ?? null;
+    $oid = $pullRequest->headRefOid ?? null;
     if (
-        ($pr->url ?? null) !== $prUrl || ($pr->state ?? null) !== 'OPEN' || ($pr->baseRefName ?? null) !== $base
-        || $head === '' || ($pr->headRefName ?? null) !== $head
+        ($pullRequest->url ?? null) !== $prUrl
+        || ($pullRequest->state ?? null) !== 'OPEN'
+        || ($pullRequest->baseRefName ?? null) !== $base
+        || $head === '' || ($pullRequest->headRefName ?? null) !== $head
         || !is_string($oid) || preg_match('~\A[0-9a-f]{40}\z~', $oid) !== 1
     ) {
         throw new DomainException('existing PR state/base/head conflict; resolve exact subject before publication');

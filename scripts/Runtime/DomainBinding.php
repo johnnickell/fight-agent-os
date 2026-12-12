@@ -517,11 +517,14 @@ final class DomainBinding
         $checkout = $installation->checkout;
         $commonPath = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $checkout);
         $common = Native::canonical($commonPath);
-        $admin = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
-        Native::require(Native::beneath($admin, $common), 'Git administrative directory is outside this repository');
-        [$marker, $id] = self::marker($admin);
+        $gitDirectory = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
+        Native::require(
+            Native::beneath($gitDirectory, $common),
+            'Git administrative directory is outside this repository'
+        );
+        [$marker, $id] = self::marker($gitDirectory);
 
-        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id, $common];
+        return [$gitDirectory === $common ? '.' : substr($gitDirectory, strlen($common) + 1), $marker, $id, $common];
     }
 
     /**
@@ -575,9 +578,9 @@ final class DomainBinding
      *
      * @return array{string,string|null}
      */
-    private static function marker(string $admin): array
+    private static function marker(string $gitDirectory): array
     {
-        $marker = $admin.'/fight-local-checkout-id';
+        $marker = $gitDirectory.'/fight-local-checkout-id';
         Native::require(!is_link($marker), 'Aliased Checkout identity refused');
         $id = file_exists($marker) ? trim(Native::read($marker)) : null;
         Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');

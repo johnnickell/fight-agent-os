@@ -24,7 +24,7 @@ final readonly class ResetRequestGuard implements MiddlewareInterface
     /**
      * Constructs ResetRequestGuard
      */
-    public function __construct(private BrowserMutationGuard $browser, private AuthAdmission $admission)
+    public function __construct(private BrowserMutationGuard $browserMutationGuard, private AuthAdmission $admission)
     {
     }
 
@@ -33,7 +33,7 @@ final readonly class ResetRequestGuard implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $this->browser->assertRequest($request);
+        $this->browserMutationGuard->assertRequest($request);
         $input = $request->getAttribute(JsonBody::class);
         if (
             !is_array($input) || array_keys($input) !== ['email'] || !is_string($input['email'])

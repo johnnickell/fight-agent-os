@@ -25,7 +25,7 @@ final readonly class AuthAdmission implements LoginThrottle
      * Constructs AuthAdmission
      */
     public function __construct(
-        private PostgresAuthAttempts $attempts,
+        private PostgresAuthAttempts $authAttempts,
         #[SensitiveParameter] string $hexKey,
         private int $networkLimit = 20,
         private int $endpointLimit = 300
@@ -46,7 +46,7 @@ final readonly class AuthAdmission implements LoginThrottle
     public function allows(#[SensitiveParameter] EmailAddress $email): bool
     {
         try {
-            $this->attempts->consume([hash_hmac('sha256', 'email:'.$email->canonical(), $this->key) => 5], 900);
+            $this->authAttempts->consume([hash_hmac('sha256', 'email:'.$email->canonical(), $this->key) => 5], 900);
         } catch (RateLimitExceeded) {
             return false;
         }
@@ -64,7 +64,7 @@ final readonly class AuthAdmission implements LoginThrottle
         }
         $endpointKey = hash_hmac('sha256', 'endpoint:'.$operation->value, $this->key);
         $peerKey = hash_hmac('sha256', 'network:'.$operation->value.':'.inet_pton($network), $this->key);
-        $this->attempts->consume([$endpointKey => $this->endpointLimit, $peerKey => $this->networkLimit], 900);
+        $this->authAttempts->consume([$endpointKey => $this->endpointLimit, $peerKey => $this->networkLimit], 900);
     }
 
     /**
@@ -75,7 +75,7 @@ final readonly class AuthAdmission implements LoginThrottle
         if (filter_var($network, FILTER_VALIDATE_IP) === false) {
             throw new RateLimitExceeded(retryDelaySeconds: 60);
         }
-        $this->attempts->consume([
+        $this->authAttempts->consume([
             hash_hmac('sha256', 'reset:endpoint', $this->key)                     => $this->endpointLimit,
             hash_hmac('sha256', 'reset:network:'.inet_pton($network), $this->key) => $this->networkLimit,
             hash_hmac('sha256', 'reset:email:'.$email->canonical(), $this->key)   => 3

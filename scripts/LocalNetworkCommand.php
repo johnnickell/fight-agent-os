@@ -19,17 +19,17 @@ const LOCAL_NETWORK_HELP_FLAGS = ['-h', '--help'];
 /**
  * Parses the explicit option list and rejects ambiguous or extraneous selections
  *
- * @phpstan-param list<string> $args
+ * @phpstan-param list<string> $arguments
  * @phpstan-param Closure(): never $showHelp
  * @phpstan-param list<string> $flags
  * @phpstan-param list<string> $values
  * @phpstan-param list<string> $repeat
  * @return array{array<string,mixed>,list<string>}
  */
-function options(array $args, Closure $showHelp, array $flags = [], array $values = [], array $repeat = []): array
+function options(array $arguments, Closure $showHelp, array $flags = [], array $values = [], array $repeat = []): array
 {
     $result = $positionals = $repeated = [];
-    while (($argument = array_shift($args)) !== null) {
+    while (($argument = array_shift($arguments)) !== null) {
         if (in_array($argument, LOCAL_NETWORK_HELP_FLAGS, true)) {
             $showHelp();
         }
@@ -44,7 +44,7 @@ function options(array $args, Closure $showHelp, array $flags = [], array $value
             continue;
         }
         Native::require(in_array($key, $values, true) || in_array($key, $repeat, true), 'Unknown option: '.$key);
-        $value ??= array_shift($args);
+        $value ??= array_shift($arguments);
         Native::require($value !== null && $value !== '' && !str_starts_with($value, '--'), 'Missing value for '.$key);
         if (in_array($key, $repeat, true)) {
             $repeated[$key][] = $value;
@@ -59,15 +59,15 @@ function options(array $args, Closure $showHelp, array $flags = [], array $value
 /**
  * Routes the thin host commands through the pinned PHP runtime
  *
- * @phpstan-param list<string> $args
+ * @phpstan-param list<string> $arguments
  * @phpstan-param Closure(): never $showHelp
  */
-function dispatch(string $tool, string $action, array $args, Closure $showHelp): void
+function dispatch(string $tool, string $action, array $arguments, Closure $showHelp): void
 {
     $source = dirname(__DIR__);
     if ($tool === 'https') {
         Native::require(
-            $args === [] && in_array($action, ['setup', 'status', 'check-ingress', 'down', 'remove'], true),
+            $arguments === [] && in_array($action, ['setup', 'status', 'check-ingress', 'down', 'remove'], true),
             'Select setup, status, check-ingress, down or remove (without URL arguments)'
         );
         if ($action === 'check-ingress') {
@@ -81,7 +81,8 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
     $supplier = Installation::resolve($source)->main;
     if ($tool === 'local-dns') {
         Native::require(
-            $args === [] && in_array($action, ['plan', 'apply', 'check', 'up', 'down', 'status', 'enrollment'], true),
+            $arguments === []
+                && in_array($action, ['plan', 'apply', 'check', 'up', 'down', 'status', 'enrollment'], true),
             'Select plan, apply, check, up, down, status or enrollment'
         );
         (new LocalDns($supplier))->operate($action);
@@ -91,7 +92,7 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
     if ($tool === 'local-domain') {
         if ($action === 'plan' || $action === 'ensure') {
             [$parsedOptions, $rest] = options(
-                $args,
+                $arguments,
                 $showHelp,
                 $action === 'plan' ? ['--primary', '--remove'] : [],
                 [
@@ -138,11 +139,11 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
 
             return;
         }
-        if ($action === 'apply' && count($args) === 1) {
-            DomainCommand::apply($supplier, $args[0]);
-        } elseif ($action === 'install' && $args === []) {
+        if ($action === 'apply' && count($arguments) === 1) {
+            DomainCommand::apply($supplier, $arguments[0]);
+        } elseif ($action === 'install' && $arguments === []) {
             IngressClient::install($source, $supplier);
-        } elseif ($action === 'status' && $args === []) {
+        } elseif ($action === 'status' && $arguments === []) {
             echo DomainBinding::document(DomainBinding::inventory($supplier))."\n";
         } else {
             throw new RuntimeException('Select plan, apply PLAN, ensure, status or install');
@@ -160,17 +161,17 @@ function dispatch(string $tool, string $action, array $args, Closure $showHelp):
         'status', 'down', 'remove' => [[], [], []],
         default => throw new RuntimeException('Unknown ingress action; see ./bin/ingress --help'),
     };
-    [$parsedOptions, $rest] = options($args, $showHelp, $flags, $values, $repeat);
+    [$parsedOptions, $rest] = options($arguments, $showHelp, $flags, $values, $repeat);
     Native::require($rest === [], 'Unexpected ingress arguments');
     switch ($action) {
         case 'setup':
-            $front = $parsedOptions['--front-door'] ?? 'independent';
-            $port = $front === 'external' ? null : 443;
+            $frontDoorMode = $parsedOptions['--front-door'] ?? 'independent';
+            $port = $frontDoorMode === 'external' ? null : 443;
             if (isset($parsedOptions['--https-port'])) {
                 $port = filter_var($parsedOptions['--https-port'], FILTER_VALIDATE_INT);
             }
             Native::require($port !== false, 'HTTPS port must be an integer');
-            IngressControl::setup($supplier, $front, $port);
+            IngressControl::setup($supplier, $frontDoorMode, $port);
             break;
         case 'certificate':
             IngressCertificate::operate(

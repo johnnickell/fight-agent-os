@@ -126,8 +126,8 @@ final class ApiActionSecurityTest extends TestCase
      */
     private function fixture(string $case): array
     {
-        $tokens = new AccessTokens();
-        $now = $tokens->clock->now();
+        $accessTokenFixture = new AccessTokens();
+        $now = $accessTokenFixture->clock->now();
         $user = User::invite(UserId::generate(), EmailAddress::fromString('owner@example.test'), $now);
         $user->activate(PasswordHash::fromString(password_hash('test-only', PASSWORD_BCRYPT, ['cost' => 4])), $now);
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('READ_USERS'), $now);
@@ -164,25 +164,25 @@ final class ApiActionSecurityTest extends TestCase
         $roleRepository->method('getByIds')->willReturn($case === 'allowed' ? [$role] : []);
 
         $queryBus = AuthorityQueries::through(
-            new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $tokens->clock),
+            new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $accessTokenFixture->clock),
             new GetPermissionByNameHandler($permissionRepository)
         );
 
         return [
             new ApiActionSecurity(
                 new BearerCredential(),
-                new AuthenticateAccessToken($tokens->jwt, $queryBus),
+                new AuthenticateAccessToken($accessTokenFixture->jwt, $queryBus),
                 new AuthoritativePrincipalResolver(
                     $userRepository,
                     $refreshSessionRepository,
                     $roleRepository,
                     $permissionRepository,
-                    $tokens->clock
+                    $accessTokenFixture->clock
                 ),
                 $queryBus,
                 new PermissionGuard()
             ),
-            $tokens->jwt->encode($claims, $now->modify('+900 seconds')),
+            $accessTokenFixture->jwt->encode($claims, $now->modify('+900 seconds')),
             $user->getId()
         ];
     }

@@ -162,12 +162,12 @@ final class WayfinderUseCasesTest extends TestCase
             self::assertFalse($this->inTransaction);
             self::assertSame($persisted, $event);
             self::assertSame($this->time, $event->timestamp());
-            $meta = $event->meta()->toArray();
-            self::assertSame($command->getActor()->getId()->toString(), $meta['actor_id']);
-            self::assertSame($id->toString(), $meta['command_id']);
-            self::assertSame($id->toString(), $meta['causation_id']);
-            self::assertSame($command->getCorrelationId()?->toString(), $meta['correlation_id'] ?? null);
-            self::assertSame($command->getRequestCorrelationId(), $meta['request_correlation_id'] ?? null);
+            $eventMetadata = $event->meta()->toArray();
+            self::assertSame($command->getActor()->getId()->toString(), $eventMetadata['actor_id']);
+            self::assertSame($id->toString(), $eventMetadata['command_id']);
+            self::assertSame($id->toString(), $eventMetadata['causation_id']);
+            self::assertSame($command->getCorrelationId()?->toString(), $eventMetadata['correlation_id'] ?? null);
+            self::assertSame($command->getRequestCorrelationId(), $eventMetadata['request_correlation_id'] ?? null);
             if ($publicationFailure !== null) {
                 throw $publicationFailure;
             }

@@ -398,8 +398,8 @@ final class UserDirectoryApiTest extends TestCase
      */
     public function testRoleResolutionFailure(): void
     {
-        $logs = new TestHandler();
-        $this->container->get('http.failure.logger')->setHandlers([$logs]);
+        $logHandler = new TestHandler();
+        $this->container->get('http.failure.logger')->setHandlers([$logHandler]);
         $handlerFactory = function (Container $container): ListDirectoryUsersHandler {
             $realQueryBus = $container->get(QueryBus::class);
             $queryBus = $this->createStub(QueryBus::class);
@@ -419,8 +419,8 @@ final class UserDirectoryApiTest extends TestCase
             $this->check($this->request(), 500)
         );
         self::assertSame(2, $this->probe->count());
-        self::assertCount(1, $logs->getRecords());
-        $record = $logs->getRecords()[0];
+        self::assertCount(1, $logHandler->getRecords());
+        $record = $logHandler->getRecords()[0];
         self::assertSame('HTTP request failed.', $record->message);
         self::assertSame(
             ['http_status', 'exception_type'],
@@ -653,9 +653,9 @@ final class UserDirectoryApiTest extends TestCase
         foreach ($privateValues as $private) {
             self::assertStringNotContainsString($private, $body);
         }
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress($detail ? '/api/v1/users/{userId}' : '/api/v1/users', 'get'),
             $response
         );

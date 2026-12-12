@@ -108,20 +108,20 @@ final class WayfinderReadsTest extends TestCase
                 []
             )
         };
-        $views = $this->createMock(WayfinderViews::class);
+        $wayfinderViews = $this->createMock(WayfinderViews::class);
         if ($outcome === 'unrelated') {
-            $views->expects(self::never())->method($operation);
+            $wayfinderViews->expects(self::never())->method($operation);
             $this->expectException(InvalidArgumentException::class);
             $decoded = $this->createStub(Query::class);
         } else {
-            $views->expects(self::once())->method($operation)->with(self::identicalTo($decoded))
+            $wayfinderViews->expects(self::once())->method($operation)->with(self::identicalTo($decoded))
                 ->willReturn($outcome === 'found' ? $view : null);
             if ($outcome === 'absent') {
                 $this->expectException(ResourceNotFound::class);
             }
         }
 
-        self::assertSame($view, new $handlerType($views)->handle(QueryMessage::create($decoded)));
+        self::assertSame($view, new $handlerType($wayfinderViews)->handle(QueryMessage::create($decoded)));
     }
 
     /**

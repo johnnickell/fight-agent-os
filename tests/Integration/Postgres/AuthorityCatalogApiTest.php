@@ -102,11 +102,11 @@ final class AuthorityCatalogApiTest extends TestCase
         ])->parse($url));
         $guard->assertConnected($this->connection, $expected);
         $this->connection->executeStatement('TRUNCATE users, roles, permissions, audit_evidence CASCADE');
-        $tokens = new AccessTokens();
-        $tokens->clock->time = new DateTimeImmutable('2026-10-20T12:00:00Z');
-        $now = $tokens->clock->now()->modify('-1 minute');
+        $accessTokenFixture = new AccessTokens();
+        $accessTokenFixture->clock->time = new DateTimeImmutable('2026-10-20T12:00:00Z');
+        $now = $accessTokenFixture->clock->now()->modify('-1 minute');
         putenv('DATABASE_URL='.$url);
-        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($tokens->configuration, JSON_THROW_ON_ERROR));
+        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($accessTokenFixture->configuration, JSON_THROW_ON_ERROR));
         $container = require dirname(__DIR__, 3).'/config/services.php';
         self::assertInstanceOf(Container::class, $container);
         $this->container = $container;
@@ -134,11 +134,11 @@ final class AuthorityCatalogApiTest extends TestCase
         };
         $container->set(Connection::class, static fn(): Connection => $reader);
         $this->observeJourneyDiagnostics($container);
-        $container->set(Clock::class, static fn(): Clock => $tokens->clock);
-        $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
+        $container->set(Clock::class, static fn(): Clock => $accessTokenFixture->clock);
+        $container->set(AccessJwt::class, static fn(): AccessJwt => $accessTokenFixture->jwt);
         $container->set(AuthenticateAccessToken::class, static fn(Container $container) => new AuthenticateAccessToken(
-            $tokens->jwt,
-            AuthorityQueries::withClock($container, $tokens->clock)
+            $accessTokenFixture->jwt,
+            AuthorityQueries::withClock($container, $accessTokenFixture->clock)
         ));
         $container->set(AuthoritativePrincipalResolver::class, static fn(Container $container) =>
             new AuthoritativePrincipalResolver(
@@ -146,7 +146,7 @@ final class AuthorityCatalogApiTest extends TestCase
                 $container->get(RefreshSessionRepository::class),
                 $container->get(RoleRepository::class),
                 $container->get(PermissionRepository::class),
-                $tokens->clock
+                $accessTokenFixture->clock
             ));
         AppFactory::setContainer($container);
         AppFactory::setResponseFactory(new ResponseFactory());
@@ -179,11 +179,11 @@ final class AuthorityCatalogApiTest extends TestCase
             false
         );
         $this->connection->transactional(fn() => RefreshSessionRecords::insert($this->connection, $this->session));
-        $claims = $tokens->claims();
+        $claims = $accessTokenFixture->claims();
         $claims['sub'] = $this->actor->getId()->toString();
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
-        $this->token = $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+        $this->token = $accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         $this->probe = new CatalogQueryProbe([
             GetPermissionById::class, ListPermissions::class, GetRoleById::class, ListRoles::class
         ]);
@@ -772,7 +772,7 @@ SQL, [$id]);
         $id = $created['role_id'];
         $revision = $this->assertResponse($this->request('/api/v1/roles/'.$id), 200)['data']['revision'];
         $before = $this->connection->fetchAssociative('SELECT * FROM roles WHERE id = ?', [$id]);
-        $logs = $this->captureExpectedFailure();
+        $logHandler = $this->captureExpectedFailure();
         $path = $method === 'POST' ? '/api/v1/roles' : '/api/v1/roles/'.$id;
         $body = match ($method) {
             'POST' => ['name' => 'ROLE_ROLLBACK'],
@@ -792,8 +792,8 @@ SQL);
         } finally {
             $this->connection->executeStatement('ALTER TABLE audit_evidence DROP CONSTRAINT role_audit_test_abort');
         }
-        self::assertCount(1, $logs->getRecords());
-        self::assertStringNotContainsString('role_audit_test_abort', $logs->getRecords()[0]->formatted);
+        self::assertCount(1, $logHandler->getRecords());
+        self::assertStringNotContainsString('role_audit_test_abort', $logHandler->getRecords()[0]->formatted);
         self::assertSame($before, $this->connection->fetchAssociative('SELECT * FROM roles WHERE id = ?', [$id]));
         self::assertSame(0, (int) $this->connection->fetchOne(
             "SELECT count(*) FROM roles WHERE name = 'ROLE_ROLLBACK'"
@@ -883,7 +883,7 @@ SQL);
      */
     public function testRolePublicationFailure(): void
     {
-        $logs = $this->captureExpectedFailure();
+        $logHandler = $this->captureExpectedFailure();
         $eventDispatcher = $this->createStub(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
         $eventDispatcher->method('trigger')->willThrowException(new \RuntimeException('private publisher diagnostic'));
         $this->container->set(
@@ -892,7 +892,7 @@ SQL);
         );
         $result = $this->mutation('POST', '/api/v1/roles', ['name' => 'ROLE_COMMITTED'], 500);
         self::assertSame(['status' => 'error', 'message' => 'Internal server error.'], $result);
-        $this->assertSanitizedFailure($logs);
+        $this->assertSanitizedFailure($logHandler);
         $id = $this->connection->fetchOne("SELECT id FROM roles WHERE name = 'ROLE_COMMITTED'");
         self::assertIsString($id);
         self::assertSame($id, $this->connection->fetchOne(
@@ -906,20 +906,20 @@ SQL);
      */
     private function captureExpectedFailure(): TestHandler
     {
-        $logs = new TestHandler(Level::Error);
-        $logs->setFormatter(new JsonFormatter());
-        $this->container->get('http.failure.logger')->setHandlers([$logs]);
+        $logHandler = new TestHandler(Level::Error);
+        $logHandler->setFormatter(new JsonFormatter());
+        $this->container->get('http.failure.logger')->setHandlers([$logHandler]);
 
-        return $logs;
+        return $logHandler;
     }
 
     /**
      * Requires one correlated safe record while excluding private failure, credential and identity material
      */
-    private function assertSanitizedFailure(TestHandler $logs): void
+    private function assertSanitizedFailure(TestHandler $logHandler): void
     {
-        self::assertCount(1, $logs->getRecords());
-        $record = $logs->getRecords()[0];
+        self::assertCount(1, $logHandler->getRecords());
+        $record = $logHandler->getRecords()[0];
         self::assertSame(Level::Error, $record->level);
         self::assertSame('http-failure', $record->channel);
         self::assertSame('HTTP request failed.', $record->message);
@@ -1196,8 +1196,8 @@ SQL);
             self::assertStringNotContainsString($private, $body);
         }
         // Validates shared failures and the actual safe result shapes against the owned contract.
-        static $spec = null;
-        $spec ??= Document::generate();
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
         $decoded = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
         $path = $status === 404 ? '/api/v1/roles/{roleId}' : '/api/v1/roles';
         if ($status === 200) {
@@ -1207,7 +1207,7 @@ SQL);
             $catalog = isset($record['role_id']) ? 'roles' : 'permissions';
             $path = '/api/v1/'.$catalog.($single ? ($catalog === 'roles' ? '/{roleId}' : '/{permissionId}') : '');
         }
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress($operation ?? $path, 'get'),
             $response
         );

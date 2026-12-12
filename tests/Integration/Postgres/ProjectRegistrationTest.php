@@ -135,12 +135,12 @@ SQL);
         foreach (['DATABASE_URL', 'APP_ACCESS_TOKEN_CONFIG'] as $name) {
             $this->environment[$name] = getenv($name);
         }
-        $tokens = new AccessTokens();
-        $tokens->clock->time = new DateTimeImmutable('2026-11-08T05:00:00Z');
-        $this->time = $tokens->clock->now();
+        $accessTokenFixture = new AccessTokens();
+        $accessTokenFixture->clock->time = new DateTimeImmutable('2026-11-08T05:00:00Z');
+        $this->time = $accessTokenFixture->clock->now();
         $now = $this->time->modify('-1 minute');
         putenv('DATABASE_URL='.$url);
-        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($tokens->configuration, JSON_THROW_ON_ERROR));
+        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($accessTokenFixture->configuration, JSON_THROW_ON_ERROR));
         $this->logs = new TestHandler();
         $this->freshApplication();
         $container = $this->container;
@@ -182,11 +182,11 @@ SQL);
             false
         );
         $this->connection->transactional(fn() => RefreshSessionRecords::insert($this->connection, $this->session));
-        $claims = $tokens->claims();
+        $claims = $accessTokenFixture->claims();
         $claims['sub'] = $this->actor->getId()->toString();
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
-        $this->token = $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+        $this->token = $accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         $this->workspace = WorkspaceId::generate();
         $container->get(CommandBus::class)->execute(new BootstrapWorkspace($this->workspace, $this->actor->getId()));
     }

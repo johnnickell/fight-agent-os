@@ -670,9 +670,9 @@ final class InvitationApiTest extends TestCase
             $membershipEvidenceRepository,
             $this->createStub(EventDispatcher::class)
         );
-        $handlers = new Container();
-        $handlers->set(IssueInvitationHandler::class, static fn(): IssueInvitationHandler => $handler);
-        $router = new ServiceAwareCommandRouter($handlers);
+        $handlerContainer = new Container();
+        $handlerContainer->set(IssueInvitationHandler::class, static fn(): IssueInvitationHandler => $handler);
+        $router = new ServiceAwareCommandRouter($handlerContainer);
         $router->registerHandlers([IssueInvitationHandler::commandRegistration() => IssueInvitationHandler::class]);
         $routingBus = new RoutingCommandBus($router);
         $issuanceCommandBus = $this->createStub(CommandBus::class);

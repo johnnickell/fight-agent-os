@@ -49,7 +49,7 @@ final readonly class ApiInputValidation implements MiddlewareInterface
      *     client_field: string, rules: list<array{index: int, message: string}>
      * }>}>|null $publicForms
      */
-    public function __construct(private JSendResponseFactory $responses, ?array $publicForms = null)
+    public function __construct(private JSendResponseFactory $responseFactory, ?array $publicForms = null)
     {
         $this->publicForms = $publicForms ?? PublicForms::registrations();
     }
@@ -334,8 +334,8 @@ final readonly class ApiInputValidation implements MiddlewareInterface
         $stack = [];
         $length = strlen($raw);
         for ($offset = 0; $offset < $length; ++$offset) {
-            $char = $raw[$offset];
-            if ($char === '"') {
+            $character = $raw[$offset];
+            if ($character === '"') {
                 $start = $offset++;
                 while ($offset < $length) {
                     if ($raw[$offset] === '\\') {
@@ -360,11 +360,11 @@ final readonly class ApiInputValidation implements MiddlewareInterface
                     }
                     $stack[$top][$key] = true;
                 }
-            } elseif ($char === '{') {
+            } elseif ($character === '{') {
                 $stack[] = [];
-            } elseif ($char === '[') {
+            } elseif ($character === '[') {
                 $stack[] = null;
-            } elseif ($char === '}' || $char === ']') {
+            } elseif ($character === '}' || $character === ']') {
                 array_pop($stack);
             }
         }
@@ -384,7 +384,7 @@ final readonly class ApiInputValidation implements MiddlewareInterface
             $messages = array_values(array_unique($messages));
         }
 
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::fail(new InputFailures($fields)),
             400,
             ['Cache-Control' => 'no-store']

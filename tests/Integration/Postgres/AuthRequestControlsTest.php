@@ -88,14 +88,14 @@ final class AuthRequestControlsTest extends TestCase
             2,
             3
         );
-        $responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
         $this->app = new App(new ResponseFactory());
         // Reset completion has its own checked possession shape and ResetCompletionGuard.
         foreach ([AuthOperation::LOGIN, AuthOperation::REFRESH, AuthOperation::LOGOUT] as $operation) {
             $action = $operation === AuthOperation::LOGIN ? LoginJsonAction::class : EmptyAuthJsonAction::class;
             $this->app->post('/api/v1/auth/'.$operation->value, $action.':handle')
                 ->add(new AuthEndpointGuard($browser, $admission, $operation))
-                ->add(new ApiInputValidation($responses));
+                ->add(new ApiInputValidation($jsendResponseFactory));
         }
         $this->app->addRoutingMiddleware();
         $this->logs = new TestHandler();

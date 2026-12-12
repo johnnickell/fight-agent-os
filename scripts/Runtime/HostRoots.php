@@ -16,15 +16,15 @@ final class HostRoots
     /**
      * Converts a native property list to a validated JSON object
      *
-     * @phpstan-param list<string> $args
+     * @phpstan-param list<string> $arguments
      * @return array<mixed>
      */
-    public static function plist(array $args, string $cwd): array
+    public static function plist(array $arguments, string $workingDirectory): array
     {
-        $raw = Native::text($args, $cwd);
+        $raw = Native::text($arguments, $workingDirectory);
         $json = Native::run(
             ['/usr/bin/plutil', '-convert', 'json', '-o', '-', '--', '-'],
-            $cwd,
+            $workingDirectory,
             capture: true,
             input: $raw
         );
@@ -99,18 +99,18 @@ final class HostRoots
             Native::require(is_array($before) && ($before['mode'] & 0170000) === 0040000, 'Root is not a directory');
             if (PHP_OS_FAMILY === 'Darwin') {
                 self::darwin($path);
-                $stamp = Native::text(['/usr/bin/stat', '-f', '%FB', $path], $path);
-                $birth = preg_match('/^[0-9]+\.[0-9]{9}$/D', $stamp) ? (int) ((float) $stamp * 1e9) : null;
+                $birthTime = Native::text(['/usr/bin/stat', '-f', '%FB', $path], $path);
+                $birth = preg_match('/^[0-9]+\.[0-9]{9}$/D', $birthTime) ? (int) ((float) $birthTime * 1e9) : null;
             } elseif (PHP_OS_FAMILY === 'Linux') {
                 self::linux($path);
-                $stamp = Native::run(
+                $birthTime = Native::run(
                     ['/usr/bin/stat', '--format=%w', '--', $path],
                     $path,
                     [...getenv(), 'LC_ALL' => 'C', 'TZ' => 'UTC0'],
                     capture: true
                 );
-                $validStamp = preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{9} \+0000$/D', $stamp) === 1;
-                $birth = $validStamp ? (int) substr((string) preg_replace('/\D/', '', $stamp), 0, -4) : null;
+                $validBirthTime = preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{9} \+0000$/D', $birthTime) === 1;
+                $birth = $validBirthTime ? (int) substr((string) preg_replace('/\D/', '', $birthTime), 0, -4) : null;
             } else {
                 throw new \RuntimeException('Host platform is not supported for approved roots');
             }
@@ -161,17 +161,17 @@ final class HostRoots
      *
      * @return list<string>
      */
-    private static function homes(string $cwd): array
+    private static function homes(string $workingDirectory): array
     {
         if (PHP_OS_FAMILY === 'Darwin') {
             $rows = Native::lines(Native::text(
                 ['/usr/bin/dscl', '/Search', '-list', '/Users', 'NFSHomeDirectory'],
-                $cwd
+                $workingDirectory
             ));
 
             return array_map(static fn (string $row): string => preg_split('/\s+/', $row, 2)[1] ?? '', $rows);
         }
-        $rows = Native::lines(Native::text(['getent', 'passwd'], $cwd));
+        $rows = Native::lines(Native::text(['getent', 'passwd'], $workingDirectory));
 
         return array_map(static fn (string $row): string => explode(':', $row)[5] ?? '', $rows);
     }
@@ -208,11 +208,15 @@ final class HostRoots
             }
         }
         Native::require(str_starts_with($source, '/dev/disk'), 'Root is not on supported fixed local storage');
-        $info = self::plist(['/usr/sbin/diskutil', 'info', '-plist', $source], $path);
+        $diskDetails = self::plist(['/usr/sbin/diskutil', 'info', '-plist', $source], $path);
         Native::require(
-            ($info['Internal'] ?? null) === true && ($info['RemovableMedia'] ?? null) === false
-            && in_array($info['BusProtocol'] ?? null, ['Apple Fabric', 'PCI', 'PCI-Express', 'SATA', 'NVMe'], true)
-            && ($info['FilesystemType'] ?? null) === 'apfs' && ($info['MountPoint'] ?? null) === $point,
+            ($diskDetails['Internal'] ?? null) === true && ($diskDetails['RemovableMedia'] ?? null) === false
+            && in_array(
+                $diskDetails['BusProtocol'] ?? null,
+                ['Apple Fabric', 'PCI', 'PCI-Express', 'SATA', 'NVMe'],
+                true
+            )
+            && ($diskDetails['FilesystemType'] ?? null) === 'apfs' && ($diskDetails['MountPoint'] ?? null) === $point,
             'Root is not on supported fixed local APFS storage'
         );
         // BSD ls reports the directory's native path; resolve physical cwd as well

@@ -63,7 +63,7 @@ function birth(int $fd): string
         throw new RuntimeException('Native file descriptor unavailable');
     }
     try {
-        $info = fstat($file);
+        $fileMetadata = fstat($file);
     } finally {
         fclose($file);
     }
@@ -73,7 +73,7 @@ function birth(int $fd): string
     // Linux makedev layout, preserving all bits even when PHP represents dev_t as signed.
     $device = (($major & 0xfffff000) << 32) | (($major & 0xfff) << 8)
         | (($minor & 0xffffff00) << 12) | ($minor & 0xff);
-    if ($info === false || $value->stx_ino !== $info['ino'] || $device !== $info['dev']) {
+    if ($fileMetadata === false || $value->stx_ino !== $fileMetadata['ino'] || $device !== $fileMetadata['dev']) {
         throw new RuntimeException('Native file identity changed');
     }
 

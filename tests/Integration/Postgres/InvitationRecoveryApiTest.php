@@ -1070,9 +1070,9 @@ SQL,
         self::assertSame($status, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $response->getHeaderLine('X-Correlation-ID'));
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(new OperationAddress(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(new OperationAddress(
             '/api/v1/invitations/{user_id}/'.$operation,
             $operation === 'email' ? 'patch' : 'post'
         ), $response);

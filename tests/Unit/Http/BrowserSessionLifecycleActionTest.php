@@ -258,8 +258,8 @@ final class BrowserSessionLifecycleActionTest extends TestCase
     #[DataProvider('responseFailures')]
     public function testRenderingFailureRetainsDeletion(string $outcome, int $failures, bool $sinkFails): void
     {
-        $factory = $this->createMock(ResponseFactoryInterface::class);
-        $factory->expects(self::exactly($failures + 1))->method('createResponse')->willReturnCallback(
+        $responseFactory = $this->createMock(ResponseFactoryInterface::class);
+        $responseFactory->expects(self::exactly($failures + 1))->method('createResponse')->willReturnCallback(
             static function (int $status) use (&$failures): ResponseInterface {
                 if ($failures-- > 0) {
                     throw new RuntimeException('private renderer failure');
@@ -268,12 +268,12 @@ final class BrowserSessionLifecycleActionTest extends TestCase
                 return new ResponseFactory()->createResponse($status);
             }
         );
-        $sink = $this->createMock(SafeHttpDiagnostics::class);
-        $report = $sink->expects(self::once())->method('report');
+        $diagnostics = $this->createMock(SafeHttpDiagnostics::class);
+        $report = $diagnostics->expects(self::once())->method('report');
         if ($sinkFails) {
             $report->willThrowException(new RuntimeException('private diagnostic failure'));
         }
-        $responder = $this->responder(new AccessClock(), $factory, $sink);
+        $responder = $this->responder(new AccessClock(), $responseFactory, $diagnostics);
         $response = match ($outcome) {
             'terminal' => $responder->terminal(),
             'logout' => $responder->loggedOut(),
@@ -306,15 +306,17 @@ final class BrowserSessionLifecycleActionTest extends TestCase
      */
     public function testExhaustedRenderingSignalsDeletionObligation(): void
     {
-        $factory = $this->createMock(ResponseFactoryInterface::class);
-        $factory->expects(self::exactly(2))->method('createResponse')->willThrowException(
+        $responseFactory = $this->createMock(ResponseFactoryInterface::class);
+        $responseFactory->expects(self::exactly(2))->method('createResponse')->willThrowException(
             new RuntimeException('private renderer failure')
         );
-        $sink = $this->createMock(SafeHttpDiagnostics::class);
-        $sink->expects(self::once())->method('report');
+        $diagnostics = $this->createMock(SafeHttpDiagnostics::class);
+        $diagnostics->expects(self::once())->method('report');
         $this->expectException(SessionResponseFailure::class);
 
-        $this->responder(new AccessClock(), $factory, $sink)->unavailable(new RuntimeException('private store fault'));
+        $this->responder(new AccessClock(), $responseFactory, $diagnostics)->unavailable(
+            new RuntimeException('private store fault')
+        );
     }
 
     /**
@@ -373,15 +375,18 @@ final class BrowserSessionLifecycleActionTest extends TestCase
      */
     private function responder(
         AccessClock $clock,
-        ?ResponseFactoryInterface $factory = null,
-        ?SafeHttpDiagnostics $sink = null
+        ?ResponseFactoryInterface $responseFactory = null,
+        ?SafeHttpDiagnostics $diagnostics = null
     ): SessionLifecycleResponder {
-        $responses = new JSendResponseFactory($factory ?? new ResponseFactory(), new StreamFactory());
+        $jsendResponseFactory = new JSendResponseFactory(
+            $responseFactory ?? new ResponseFactory(),
+            new StreamFactory()
+        );
 
         return new SessionLifecycleResponder(
-            new SessionResponder($responses, new BrowserSessionCookies($clock)),
-            $responses,
-            $sink ?? $this->createStub(SafeHttpDiagnostics::class),
+            new SessionResponder($jsendResponseFactory, new BrowserSessionCookies($clock)),
+            $jsendResponseFactory,
+            $diagnostics ?? $this->createStub(SafeHttpDiagnostics::class),
             new SafeHttpErrorPolicy()
         );
     }

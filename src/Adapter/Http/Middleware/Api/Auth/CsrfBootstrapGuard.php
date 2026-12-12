@@ -23,7 +23,7 @@ final readonly class CsrfBootstrapGuard implements MiddlewareInterface
     /**
      * Constructs CsrfBootstrapGuard
      */
-    public function __construct(private HmacCsrfProofs $proofs, private JSendResponseFactory $responses)
+    public function __construct(private HmacCsrfProofs $csrfProofs, private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -38,11 +38,11 @@ final readonly class CsrfBootstrapGuard implements MiddlewareInterface
         $submittedOrigin = $request->getHeader('Origin');
 
         if (
-            $uri->getScheme() !== 'https' || !$this->proofs->acceptsOrigin($origin)
+            $uri->getScheme() !== 'https' || !$this->csrfProofs->acceptsOrigin($origin)
             || $uri->getUserInfo() !== '' || $uri->getFragment() !== ''
             || count($fetch) > 1 || ($fetch !== [] && $fetch[0] !== 'same-origin')
             || count($submittedOrigin) > 1
-            || ($submittedOrigin !== [] && !$this->proofs->acceptsOrigin($submittedOrigin[0]))
+            || ($submittedOrigin !== [] && !$this->csrfProofs->acceptsOrigin($submittedOrigin[0]))
             || $request->hasHeader('Access-Control-Request-Method')
         ) {
             return $this->reject(403);
@@ -60,7 +60,7 @@ final readonly class CsrfBootstrapGuard implements MiddlewareInterface
      */
     private function reject(int $status): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::fail(new FailureData($status === 403 ? 'Permission denied.' : 'Invalid input.')),
             $status,
             ['Cache-Control' => 'no-store']

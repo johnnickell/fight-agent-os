@@ -270,7 +270,7 @@ SQL
             self::assertTrue($activationGrantRepository->add($activation));
             self::assertTrue($passwordResetGrantRepository->add($reset));
         });
-        $finder = new FindDueCredentialDeliveriesHandler(
+        $dueDeliveriesHandler = new FindDueCredentialDeliveriesHandler(
             $activationGrantRepository,
             $passwordResetGrantRepository,
             $this->emailChangeGrantRepository
@@ -290,7 +290,7 @@ SQL
             self::assertSame(['activation', 'email_change', 'password_reset'], $purposes);
             self::assertCount(
                 1,
-                $finder->handle(QueryMessage::create(new FindDueCredentialDeliveries($this->now, 1)))
+                $dueDeliveriesHandler->handle(QueryMessage::create(new FindDueCredentialDeliveries($this->now, 1)))
             );
             foreach ($due as $item) {
                 self::assertSame($this->userId->toString(), $item->getUserId()->toString());

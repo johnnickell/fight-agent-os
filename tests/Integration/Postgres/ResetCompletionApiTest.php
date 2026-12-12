@@ -602,9 +602,9 @@ final class ResetCompletionApiTest extends TestCase
     {
         self::assertSame($status, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress('/api/v1/auth/password-reset/complete', 'post'),
             $response
         );

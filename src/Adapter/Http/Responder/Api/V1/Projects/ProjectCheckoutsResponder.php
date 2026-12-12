@@ -103,7 +103,7 @@ final readonly class ProjectCheckoutsResponder
      *
      * Receives the shared JSend response factory
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -152,7 +152,11 @@ final readonly class ProjectCheckoutsResponder
             }
         };
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success($data), 200, ['Cache-Control' => 'no-store']);
+        return $this->responseFactory->fromEnvelope(
+            JSendEnvelope::success($data),
+            200,
+            ['Cache-Control' => 'no-store']
+        );
     }
 
     /**
@@ -160,6 +164,6 @@ final readonly class ProjectCheckoutsResponder
      */
     public function acknowledged(): ResponseInterface
     {
-        return $this->responses->fromEnvelope(JSendEnvelope::success(null), 200, ['Cache-Control' => 'no-store']);
+        return $this->responseFactory->fromEnvelope(JSendEnvelope::success(null), 200, ['Cache-Control' => 'no-store']);
     }
 }

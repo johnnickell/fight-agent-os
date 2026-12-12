@@ -127,17 +127,17 @@ final class InstallationCapabilitiesApiTest extends TestCase
             }
         };
         $this->connection->executeStatement('TRUNCATE users, roles, permissions, audit_evidence CASCADE');
-        $tokens = new AccessTokens();
-        $tokens->clock->time = new DateTimeImmutable('2026-10-26T12:00:00Z');
-        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($tokens->configuration, JSON_THROW_ON_ERROR));
+        $accessTokenFixture = new AccessTokens();
+        $accessTokenFixture->clock->time = new DateTimeImmutable('2026-10-26T12:00:00Z');
+        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($accessTokenFixture->configuration, JSON_THROW_ON_ERROR));
         $container = require dirname(__DIR__, 3).'/config/services.php';
         self::assertInstanceOf(Container::class, $container);
         $this->observeJourneyDiagnostics($container);
         $container->set(InstallationProbe::class, static fn(): InstallationProbe => $probe);
-        $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
+        $container->set(AccessJwt::class, static fn(): AccessJwt => $accessTokenFixture->jwt);
         $container->set(AuthenticateAccessToken::class, static fn(Container $container) => new AuthenticateAccessToken(
-            $tokens->jwt,
-            AuthorityQueries::withClock($container, $tokens->clock)
+            $accessTokenFixture->jwt,
+            AuthorityQueries::withClock($container, $accessTokenFixture->clock)
         ));
         $container->set(AuthoritativePrincipalResolver::class, static fn(Container $container) =>
             new AuthoritativePrincipalResolver(
@@ -145,7 +145,7 @@ final class InstallationCapabilitiesApiTest extends TestCase
                 $container->get(RefreshSessionRepository::class),
                 $container->get(RoleRepository::class),
                 $container->get(PermissionRepository::class),
-                $tokens->clock
+                $accessTokenFixture->clock
             ));
         AppFactory::setContainer($container);
         AppFactory::setResponseFactory(new ResponseFactory());
@@ -155,7 +155,7 @@ final class InstallationCapabilitiesApiTest extends TestCase
         require dirname(__DIR__, 3).'/config/routes.php';
         require dirname(__DIR__, 3).'/config/middleware.php';
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy($container->get(ManagedPolicy::class)));
-        $token = $this->token($container, $tokens);
+        $token = $this->token($container, $accessTokenFixture);
         $unauthorized = $this->request($app, 'text/plain', null);
         self::assertSame(401, $unauthorized->getStatusCode());
         self::assertSame('application/json', $unauthorized->getHeaderLine('Content-Type'));
@@ -268,9 +268,9 @@ final class InstallationCapabilitiesApiTest extends TestCase
     /**
      * Issues a real test bearer against an authoritative actor and current session
      */
-    private function token(Container $container, AccessTokens $tokens): string
+    private function token(Container $container, AccessTokens $accessTokenFixture): string
     {
-        $now = $tokens->clock->now()->modify('-1 minute');
+        $now = $accessTokenFixture->clock->now()->modify('-1 minute');
         $actor = User::invite(UserId::generate(), EmailAddress::fromString('diagnostic@example.test'), $now);
         $passwordHash = password_hash('invented-password', PASSWORD_BCRYPT, ['cost' => 4]);
         $actor->activate(PasswordHash::fromString($passwordHash), $now);
@@ -287,12 +287,12 @@ final class InstallationCapabilitiesApiTest extends TestCase
             false
         );
         $this->connection->transactional(fn() => RefreshSessionRecords::insert($this->connection, $session));
-        $claims = $tokens->claims();
+        $claims = $accessTokenFixture->claims();
         $claims['sub'] = $actor->getId()->toString();
         $claims['sid'] = $session->getId()->toString();
         $claims['auth_version'] = $actor->getAuthenticationVersion();
 
-        return $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+        return $accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
     }
 
     /**

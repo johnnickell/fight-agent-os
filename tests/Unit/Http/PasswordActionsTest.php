@@ -169,7 +169,7 @@ final class PasswordActionsTest extends TestCase
                 $throttle,
                 $validator
             ),
-            new SessionResponder($this->responses(), new BrowserSessionCookies($clock)),
+            new SessionResponder($this->jsendResponseFactory(), new BrowserSessionCookies($clock)),
             new CaptureSessionPresentation($presentation)
         );
         $request = $this->request($user->getId())->withAttribute(JsonBody::class, [
@@ -415,7 +415,11 @@ final class PasswordActionsTest extends TestCase
             JsonBody::class,
             ['email' => 'fixture@example.test']
         );
-        $response = new RequestPasswordResetAction($commandBus, $timing, new ResetRequestResponder($this->responses()))
+        $response = new RequestPasswordResetAction(
+            $commandBus,
+            $timing,
+            new ResetRequestResponder($this->jsendResponseFactory())
+        )
             ->handle($request);
         self::assertSame(200, $response->getStatusCode());
         self::assertSame([], $response->getHeader('Set-Cookie'));
@@ -444,7 +448,7 @@ final class PasswordActionsTest extends TestCase
                 $this->createStub(LoginThrottle::class),
                 $this->createStub(PasswordValidator::class)
             ),
-            new SessionResponder($this->responses(), new BrowserSessionCookies($clock)),
+            new SessionResponder($this->jsendResponseFactory(), new BrowserSessionCookies($clock)),
             new CaptureSessionPresentation($presentation)
         );
     }
@@ -485,7 +489,7 @@ final class PasswordActionsTest extends TestCase
     private function change(AccessClock $clock, PasswordManagement $owner): ChangePasswordAction
     {
         return new ChangePasswordAction($this->policy(), $owner, new PasswordChangeResponder(
-            $this->responses(),
+            $this->jsendResponseFactory(),
             new BrowserSessionCookies($clock)
         ));
     }
@@ -508,7 +512,7 @@ final class PasswordActionsTest extends TestCase
             $this->policy(),
             $owner,
             new ResetBrowserSession(new RefreshCookie(), $ownership),
-            new ResetCompletionResponder($this->responses(), new BrowserSessionCookies($clock))
+            new ResetCompletionResponder($this->jsendResponseFactory(), new BrowserSessionCookies($clock))
         );
     }
 
@@ -665,7 +669,7 @@ final class PasswordActionsTest extends TestCase
     /**
      * Shares the real JSend response boundary across the isolated actions
      */
-    private function responses(): JSendResponseFactory
+    private function jsendResponseFactory(): JSendResponseFactory
     {
         return new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }

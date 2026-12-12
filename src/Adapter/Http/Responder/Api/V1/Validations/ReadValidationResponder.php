@@ -89,7 +89,7 @@ final readonly class ReadValidationResponder
     /**
      * Constructs ReadValidationResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -100,7 +100,7 @@ final readonly class ReadValidationResponder
      */
     public function respond(array $schema): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new PublicValidationData($schema)),
             200,
             ['Cache-Control' => 'no-store']

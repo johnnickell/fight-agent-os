@@ -561,14 +561,17 @@ final class LocalVerification
             $frontDoors = Native::lines(Native::run([
                 ...$docker, 'ps', '--filter', 'network=fight-local-ingress', '--format', '{{.ID}} {{.Ports}}'
             ], $root, capture: true, timeout: 20));
-            $front = [];
+            $frontDoorListeners = [];
             foreach ($frontDoors as $candidate) {
                 if (preg_match('/^([0-9a-f]+) .*\\b127\\.0\\.0\\.1:443->\\d+\\/tcp\\b/', $candidate, $match) === 1) {
-                    $front[] = $match[1];
+                    $frontDoorListeners[] = $match[1];
                 }
             }
-            Native::require(count($front) === 1, 'Cannot identify the external HTTPS listener on the ingress network');
-            $supplier[] = $front[0];
+            Native::require(
+                count($frontDoorListeners) === 1,
+                'Cannot identify the external HTTPS listener on the ingress network'
+            );
+            $supplier[] = $frontDoorListeners[0];
         }
         $identityFormat = implode('', [
             '{{if and .State.Running (or (not (index .State "Health")) (eq .State.Health.Status "healthy"))}}',
@@ -614,11 +617,11 @@ final class LocalVerification
      */
     private function singleContainer(array $filters): string
     {
-        $args = ['./bin/runtime', 'docker', 'ps', '-q'];
+        $dockerArguments = ['./bin/runtime', 'docker', 'ps', '-q'];
         foreach ($filters as $filter) {
-            array_push($args, '--filter', $filter);
+            array_push($dockerArguments, '--filter', $filter);
         }
-        $ids = Native::lines(Native::run($args, $this->installation->checkout, capture: true, timeout: 20));
+        $ids = Native::lines(Native::run($dockerArguments, $this->installation->checkout, capture: true, timeout: 20));
         Native::require(count($ids) === 1, 'Cannot identify a unique live HTTPS supplier');
 
         return $ids[0];

@@ -83,12 +83,12 @@ final class SessionLifecycleApiTest extends TestCase
         $container = $this->app->getContainer();
         self::assertInstanceOf(Container::class, $container);
         $this->container = $container;
-        $tokens = new AccessTokens();
-        $this->journeySecrets = [$tokens->secret, bin2hex($tokens->secret)];
-        $this->clock = $tokens->clock;
+        $accessTokenFixture = new AccessTokens();
+        $this->journeySecrets = [$accessTokenFixture->secret, bin2hex($accessTokenFixture->secret)];
+        $this->clock = $accessTokenFixture->clock;
         $this->clock->time = new DateTimeImmutable('2026-10-20T00:00:00.654321Z');
         $container->set(Clock::class, fn(): Clock => $this->clock);
-        $container->set(TokenEncoder::class, static fn(): TokenEncoder => $tokens->jwt);
+        $container->set(TokenEncoder::class, static fn(): TokenEncoder => $accessTokenFixture->jwt);
         $this->logs = new TestHandler();
         $container->get('http.failure.logger')->setHandlers([$this->logs]);
         $this->password = 'é'.bin2hex(random_bytes(8));
@@ -624,9 +624,9 @@ final class SessionLifecycleApiTest extends TestCase
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/D', $response->getHeaderLine('X-Correlation-ID'));
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress('/api/v1/auth/'.$operation, 'post'),
             $response
         );

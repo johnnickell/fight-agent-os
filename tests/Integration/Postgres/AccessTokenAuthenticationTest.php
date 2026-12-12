@@ -511,8 +511,8 @@ final class AccessTokenAuthenticationTest extends TestCase
         ServerRequestInterface $request,
         RequestHandlerInterface $next
     ): void {
-        $logs = new TestHandler();
-        $failure = \Tests\Support\ApiErrors::boundary(new Logger('auth-test', [$logs]));
+        $logHandler = new TestHandler();
+        $failure = \Tests\Support\ApiErrors::boundary(new Logger('auth-test', [$logHandler]));
         $pipeline = new class ($authentication, $next) implements RequestHandlerInterface {
             /**
              * Constructs RequestHandler
@@ -539,6 +539,6 @@ final class AccessTokenAuthenticationTest extends TestCase
         );
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $response->getHeaderLine('X-Correlation-ID'));
-        self::assertSame([], $logs->getRecords());
+        self::assertSame([], $logHandler->getRecords());
     }
 }

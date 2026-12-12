@@ -94,19 +94,19 @@ final readonly class Installation
      */
     public static function environment(bool $isolated = false): array
     {
-        $env = getenv();
-        $env['FIGHT_AGENT_OS_DEFAULT_USER'] = posix_getuid().':'.posix_getgid();
-        foreach (array_keys($env) as $key) {
+        $environment = getenv();
+        $environment['FIGHT_AGENT_OS_DEFAULT_USER'] = posix_getuid().':'.posix_getgid();
+        foreach (array_keys($environment) as $key) {
             if (
                 str_starts_with($key, 'COMPOSE_')
                 || ($isolated && ($key === 'FIGHT_RUNTIME_SECRETS_DIR'
                     || preg_match('/^(APP_|POSTGRES_|FIGHT_TASK_)/', $key)))
             ) {
-                unset($env[$key]);
+                unset($environment[$key]);
             }
         }
 
-        return $env;
+        return $environment;
     }
 
     /**
@@ -152,12 +152,12 @@ final readonly class Installation
     {
         $marker = $this->checkout.'/.git';
         Native::require(is_file($marker) && !is_link($marker), 'Linked checkout marker missing or aliased');
-        $admin = Native::text(['git', 'rev-parse', '--absolute-git-dir'], $this->checkout);
+        $gitDirectory = Native::text(['git', 'rev-parse', '--absolute-git-dir'], $this->checkout);
         $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->main);
-        Native::require(dirname($admin) === $common.'/worktrees', 'Checkout belongs to a different repository');
-        $backlink = rtrim(Native::read($admin.'/gitdir'), "\n");
+        Native::require(dirname($gitDirectory) === $common.'/worktrees', 'Checkout belongs to a different repository');
+        $backlink = rtrim(Native::read($gitDirectory.'/gitdir'), "\n");
         Native::require(
-            realpath(str_starts_with($backlink, '/') ? $backlink : $admin.'/'.$backlink) === $marker,
+            realpath(str_starts_with($backlink, '/') ? $backlink : $gitDirectory.'/'.$backlink) === $marker,
             'Git registration points to a different checkout'
         );
     }
@@ -200,7 +200,7 @@ final readonly class Installation
      */
     public function compose(bool $shared = false): array
     {
-        $args = [
+        $composeArguments = [
             'docker',
             'compose',
             '--project-directory',
@@ -215,19 +215,19 @@ final readonly class Installation
             foreach (['task.env', 'override.yaml', 'ingress.yaml'] as $name) {
                 Native::require(!is_link($state.'/'.$name), 'Aliased worktree Compose configuration refused');
             }
-            array_push($args, '--env-file', $state.'/task.env', '--file', $state.'/override.yaml');
+            array_push($composeArguments, '--env-file', $state.'/task.env', '--file', $state.'/override.yaml');
             if (is_file($state.'/ingress.yaml')) {
-                array_push($args, '--file', $state.'/ingress.yaml');
+                array_push($composeArguments, '--file', $state.'/ingress.yaml');
             }
         } else {
             $environmentPath = $this->checkout.'/.env';
-            array_push($args, '--env-file', file_exists($environmentPath) ? $environmentPath : '/dev/null');
+            array_push($composeArguments, '--env-file', file_exists($environmentPath) ? $environmentPath : '/dev/null');
             if ($shared) {
-                array_push($args, '--file', $this->main.'/var/local-ingress/main/ingress.yaml');
+                array_push($composeArguments, '--file', $this->main.'/var/local-ingress/main/ingress.yaml');
             }
         }
 
-        return $args;
+        return $composeArguments;
     }
 
     /**

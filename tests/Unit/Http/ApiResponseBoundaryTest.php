@@ -147,9 +147,9 @@ final class ApiResponseBoundaryTest extends TestCase
      */
     public function testExhaustedRenderingDoesNotLeakObligation(): void
     {
-        $factory = $this->createStub(ResponseFactoryInterface::class);
-        $factory->method('createResponse')->willThrowException(new RuntimeException('private factory detail'));
-        $boundary = $this->boundary($factory);
+        $responseFactory = $this->createStub(ResponseFactoryInterface::class);
+        $responseFactory->method('createResponse')->willThrowException(new RuntimeException('private factory detail'));
+        $boundary = $this->boundary($responseFactory);
         $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willThrowException(new SessionResponseFailure());
 
@@ -169,10 +169,10 @@ final class ApiResponseBoundaryTest extends TestCase
     /**
      * Composes only in-memory response machinery and isolated diagnostics
      */
-    private function boundary(?ResponseFactoryInterface $factory = null): ApiResponseBoundary
+    private function boundary(?ResponseFactoryInterface $responseFactory = null): ApiResponseBoundary
     {
         return new ApiResponseBoundary(new SafeJSendErrorMiddleware(
-            new JSendResponseFactory($factory ?? new ResponseFactory(), new StreamFactory()),
+            new JSendResponseFactory($responseFactory ?? new ResponseFactory(), new StreamFactory()),
             new SafeHttpErrorPolicy(),
             $this->createStub(SafeHttpDiagnostics::class)
         ));

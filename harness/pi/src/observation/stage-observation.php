@@ -77,8 +77,8 @@ final class SocketStageObservation implements StageObservation
         if (!str_starts_with($path, '/') || $parent === false || !str_starts_with($parent . '/', getcwd() . '/var/')) {
             throw new RuntimeException('Observation socket must be under this checkout’s var directory');
         }
-        $info = stat($parent);
-        if ($info['uid'] !== posix_getuid() || ($info['mode'] & 0077) !== 0 || file_exists($path) || is_link($path)) {
+        $parentMetadata = stat($parent);
+        if ($parentMetadata['uid'] !== posix_getuid() || ($parentMetadata['mode'] & 0077) !== 0 || file_exists($path) || is_link($path)) {
             throw new RuntimeException('Observation socket needs an unused path in an owner-only directory');
         }
         $maximum = PHP_OS_FAMILY === 'Darwin' ? 103 : 107;

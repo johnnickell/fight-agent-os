@@ -103,9 +103,9 @@ final class UsersReadActionsTest extends TestCase
 
             return $this->result;
         });
-        $responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
-        $this->detail = new GetUserAction($queryBus, new UserDetailResponder($responses));
-        $this->directory = new ListUsersAction($queryBus, new UserDirectoryResponder($responses));
+        $jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $this->detail = new GetUserAction($queryBus, new UserDetailResponder($jsendResponseFactory));
+        $this->directory = new ListUsersAction($queryBus, new UserDirectoryResponder($jsendResponseFactory));
         $route = $this->createStub(RouteInterface::class);
         $route->method('getArgument')->willReturn($this->target->getId()->toString());
         $this->request = (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/users')

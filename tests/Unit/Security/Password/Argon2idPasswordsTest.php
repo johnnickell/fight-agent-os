@@ -17,21 +17,21 @@ final class Argon2idPasswordsTest extends TestCase
      */
     public function test_hashing_and_verification(): void
     {
-        $passwords = new Argon2idPasswords();
+        $passwordHasher = new Argon2idPasswords();
         $candidate = " Distinct-Ωé42!e\u{0301} ";
-        $first = $passwords->hash($candidate);
-        $second = $passwords->hash($candidate);
+        $first = $passwordHasher->hash($candidate);
+        $second = $passwordHasher->hash($candidate);
         self::assertNotSame($first, $second);
         self::assertSame('argon2id', password_get_info($first)['algoName']);
         self::assertSame(Argon2idPasswords::OPTIONS, password_get_info($first)['options']);
-        self::assertTrue($passwords->validate($candidate, $first));
-        self::assertTrue($passwords->validate($candidate, $second));
-        self::assertFalse($passwords->validate($candidate.'x', $first));
-        self::assertFalse($passwords->validate(trim($candidate), $first));
-        self::assertFalse($passwords->validate(" Distinct-Ωé42!é ", $first));
-        self::assertFalse($passwords->needsRehash($first));
-        self::assertFalse($passwords->validate($candidate, 'malformed'));
-        self::assertTrue($passwords->needsRehash('malformed'));
+        self::assertTrue($passwordHasher->validate($candidate, $first));
+        self::assertTrue($passwordHasher->validate($candidate, $second));
+        self::assertFalse($passwordHasher->validate($candidate.'x', $first));
+        self::assertFalse($passwordHasher->validate(trim($candidate), $first));
+        self::assertFalse($passwordHasher->validate(" Distinct-Ωé42!é ", $first));
+        self::assertFalse($passwordHasher->needsRehash($first));
+        self::assertFalse($passwordHasher->validate($candidate, 'malformed'));
+        self::assertTrue($passwordHasher->needsRehash('malformed'));
     }
 
     /**
@@ -39,20 +39,20 @@ final class Argon2idPasswordsTest extends TestCase
      */
     public function test_rehash_migration(): void
     {
-        $passwords = new Argon2idPasswords();
+        $passwordHasher = new Argon2idPasswords();
         $oldArgon = password_hash('legacy', PASSWORD_ARGON2ID, [
             'memory_cost' => 8192,
             'time_cost'   => 1,
             'threads'     => 1
         ]);
         $oldBcrypt = password_hash('legacy', PASSWORD_BCRYPT, ['cost' => 4]);
-        self::assertTrue($passwords->validate('legacy', $oldArgon));
-        self::assertTrue($passwords->needsRehash($oldArgon));
-        self::assertTrue($passwords->validate('legacy', $oldBcrypt));
-        self::assertTrue($passwords->needsRehash($oldBcrypt));
-        $current = $passwords->hash('legacy');
-        self::assertTrue($passwords->validate('legacy', $current));
-        self::assertFalse($passwords->needsRehash($current));
+        self::assertTrue($passwordHasher->validate('legacy', $oldArgon));
+        self::assertTrue($passwordHasher->needsRehash($oldArgon));
+        self::assertTrue($passwordHasher->validate('legacy', $oldBcrypt));
+        self::assertTrue($passwordHasher->needsRehash($oldBcrypt));
+        $current = $passwordHasher->hash('legacy');
+        self::assertTrue($passwordHasher->validate('legacy', $current));
+        self::assertFalse($passwordHasher->needsRehash($current));
     }
 
     /**
@@ -60,10 +60,10 @@ final class Argon2idPasswordsTest extends TestCase
      */
     public function test_null_byte_is_not_truncated(): void
     {
-        $passwords = new Argon2idPasswords();
+        $passwordHasher = new Argon2idPasswords();
         $candidate = "Distinct42!\0suffix";
-        $hash = $passwords->hash($candidate);
-        self::assertTrue($passwords->validate($candidate, $hash));
-        self::assertFalse($passwords->validate('Distinct42!', $hash));
+        $hash = $passwordHasher->hash($candidate);
+        self::assertTrue($passwordHasher->validate($candidate, $hash));
+        self::assertFalse($passwordHasher->validate('Distinct42!', $hash));
     }
 }

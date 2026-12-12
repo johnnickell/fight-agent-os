@@ -66,9 +66,9 @@ final class SafeErrorBoundaryTest extends TestCase
     public function testRealLifecycleRedactsBeforeFormatting(Throwable $failure): void
     {
         $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
-        $logs = new TestHandler();
-        $logs->setFormatter(new JsonFormatter());
-        $app->getContainer()?->get('http.failure.logger')->setHandlers([$logs]);
+        $logHandler = new TestHandler();
+        $logHandler->setFormatter(new JsonFormatter());
+        $app->getContainer()?->get('http.failure.logger')->setHandlers([$logHandler]);
         $queryBus = new class ($failure) implements QueryBus {
             /**
              * Constructs FailingQueryBus
@@ -106,13 +106,13 @@ final class SafeErrorBoundaryTest extends TestCase
         );
         self::assertSame(str_repeat('b', 32), $response->getHeaderLine('X-Correlation-ID'));
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        self::assertCount(1, $logs->getRecords());
+        self::assertCount(1, $logHandler->getRecords());
         self::assertSame(
             ['http_status' => 500, 'exception_type' => $failure::class],
-            $logs->getRecords()[0]->context
+            $logHandler->getRecords()[0]->context
         );
         foreach (['secret', 'password', '/private', 'cause', 'Bearer', 'session='] as $private) {
-            self::assertStringNotContainsString($private, (string) $logs->getRecords()[0]->formatted);
+            self::assertStringNotContainsString($private, (string) $logHandler->getRecords()[0]->formatted);
         }
     }
 
@@ -134,9 +134,9 @@ final class SafeErrorBoundaryTest extends TestCase
         $private = json_encode($secrets, JSON_THROW_ON_ERROR);
         $failure = new RuntimeException($private, 0, new RuntimeException($private));
         $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
-        $logs = new TestHandler();
-        $logs->setFormatter(new JsonFormatter());
-        $app->getContainer()?->get('http.failure.logger')->setHandlers([$logs]);
+        $logHandler = new TestHandler();
+        $logHandler->setFormatter(new JsonFormatter());
+        $app->getContainer()?->get('http.failure.logger')->setHandlers([$logHandler]);
         $queryBus = $this->createMock(QueryBus::class);
         $queryBus->method('fetch')->willThrowException($failure);
         $app->getContainer()?->set(QueryBus::class, static fn(): QueryBus => $queryBus);
@@ -149,16 +149,16 @@ final class SafeErrorBoundaryTest extends TestCase
             ->withHeader('Referer', 'https://agent-os.test/private/'.$secrets['grant']);
         $response = $app->handle($request);
         self::assertSame(500, $response->getStatusCode());
-        self::assertCount(1, $logs->getRecords());
+        self::assertCount(1, $logHandler->getRecords());
         self::assertSame(
             ['http_status' => 500, 'exception_type' => RuntimeException::class],
-            $logs->getRecords()[0]->context
+            $logHandler->getRecords()[0]->context
         );
         $surfaces = [
             (string) $response->getBody(),
             json_encode($response->getHeaders(), JSON_THROW_ON_ERROR),
-            (string) $logs->getRecords()[0]->formatted,
-            json_encode($logs->getRecords()[0]->toArray(), JSON_THROW_ON_ERROR)
+            (string) $logHandler->getRecords()[0]->formatted,
+            json_encode($logHandler->getRecords()[0]->toArray(), JSON_THROW_ON_ERROR)
         ];
         foreach ($secrets as $family => $secret) {
             foreach ($surfaces as $surface) {
@@ -221,7 +221,7 @@ final class SafeErrorBoundaryTest extends TestCase
      */
     public function testDirectSessionReporterFailure(): void
     {
-        $sink = new class implements SafeHttpDiagnostics {
+        $diagnostics = new class implements SafeHttpDiagnostics {
             public int $calls = 0;
             /**
              * @inheritDoc
@@ -232,20 +232,20 @@ final class SafeErrorBoundaryTest extends TestCase
                 throw new RuntimeException('private reporter failure');
             }
         };
-        $responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
         $clock = new \Tests\Support\AccessClock(new \DateTimeImmutable());
-        $sessions = new \App\Adapter\Http\Responder\Api\V1\Auth\SessionResponder(
-            $responses,
+        $sessionResponder = new \App\Adapter\Http\Responder\Api\V1\Auth\SessionResponder(
+            $jsendResponseFactory,
             new \App\Adapter\Http\Api\V1\Auth\BrowserSessionCookies($clock)
         );
         $lifecycle = new \App\Adapter\Http\Responder\Api\V1\Auth\SessionLifecycleResponder(
-            $sessions,
-            $responses,
-            $sink,
+            $sessionResponder,
+            $jsendResponseFactory,
+            $diagnostics,
             new SafeHttpErrorPolicy(true)
         );
         $response = $lifecycle->unavailable(new RuntimeException('private original failure'));
-        self::assertSame(1, $sink->calls);
+        self::assertSame(1, $diagnostics->calls);
         self::assertSame(500, $response->getStatusCode());
         self::assertCount(2, $response->getHeader('Set-Cookie'));
         foreach ($response->getHeader('Set-Cookie') as $cookie) {
@@ -284,7 +284,7 @@ final class SafeErrorBoundaryTest extends TestCase
      */
     public function testExpectedFailureOfferedOnce(): void
     {
-        $sink = new class implements SafeHttpDiagnostics {
+        $diagnostics = new class implements SafeHttpDiagnostics {
             public int $calls = 0;
             /**
              * @inheritDoc
@@ -294,8 +294,11 @@ final class SafeErrorBoundaryTest extends TestCase
                 ++$this->calls;
             }
         };
-        $response = $this->boundary($sink)->process($this->request(), $this->throws(new PermissionDenied('secret')));
-        self::assertSame(1, $sink->calls);
+        $response = $this->boundary($diagnostics)->process(
+            $this->request(),
+            $this->throws(new PermissionDenied('secret'))
+        );
+        self::assertSame(1, $diagnostics->calls);
         self::assertSame(403, $response->getStatusCode());
         self::assertSame(
             ['status' => 'fail', 'data' => ['message' => 'Permission denied.']],
@@ -321,7 +324,7 @@ final class SafeErrorBoundaryTest extends TestCase
     #[DataProvider('brokenCollaborators')]
     public function testSafeFallback(string $broken): void
     {
-        $sink = new class ($broken) implements SafeHttpDiagnostics {
+        $diagnostics = new class ($broken) implements SafeHttpDiagnostics {
             public int $calls = 0;
             /**
              * Constructs DiagnosticsProbe
@@ -358,11 +361,11 @@ final class SafeErrorBoundaryTest extends TestCase
                 throw new RuntimeException('private projector failure');
             }
         };
-        $response = $this->boundary($sink, $projector)->process(
+        $response = $this->boundary($diagnostics, $projector)->process(
             $this->request(),
             $this->throws(new RuntimeException('secret'))
         );
-        self::assertSame(1, $sink->calls);
+        self::assertSame(1, $diagnostics->calls);
         self::assertSame(500, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/D', $response->getHeaderLine('X-Correlation-ID'));
@@ -377,15 +380,15 @@ final class SafeErrorBoundaryTest extends TestCase
      */
     public function testBrokenResponseFactoryEscapesSanitized(): void
     {
-        $factory = $this->createStub(ResponseFactoryInterface::class);
-        $factory->method('createResponse')->willThrowException(new RuntimeException('private factory failure'));
-        $safe = new ApiResponseBoundary(new SafeJSendErrorMiddleware(
-            new JSendResponseFactory($factory, new StreamFactory()),
+        $responseFactory = $this->createStub(ResponseFactoryInterface::class);
+        $responseFactory->method('createResponse')->willThrowException(new RuntimeException('private factory failure'));
+        $responseBoundary = new ApiResponseBoundary(new SafeJSendErrorMiddleware(
+            new JSendResponseFactory($responseFactory, new StreamFactory()),
             new SafeHttpErrorPolicy(),
             new RedactedHttpDiagnostics(new Logger('test'), new SafeHttpErrorPolicy())
         ));
         try {
-            $safe->process($this->request(), $this->throws(new RuntimeException('private original')));
+            $responseBoundary->process($this->request(), $this->throws(new RuntimeException('private original')));
             self::fail('A broken factory cannot produce a response.');
         } catch (RuntimeException $failure) {
             self::assertSame('Unable to render safe HTTP error.', $failure->getMessage());
@@ -397,7 +400,7 @@ final class SafeErrorBoundaryTest extends TestCase
      * Composes the real consumer boundary without testing container wiring
      */
     private function boundary(
-        ?SafeHttpDiagnostics $sink = null,
+        ?SafeHttpDiagnostics $diagnostics = null,
         ?SafeHttpProjector $projector = null
     ): ApiResponseBoundary {
         $policy = new SafeHttpErrorPolicy(true);
@@ -405,7 +408,7 @@ final class SafeErrorBoundaryTest extends TestCase
         return new ApiResponseBoundary(new SafeJSendErrorMiddleware(
             new JSendResponseFactory(new ResponseFactory(), new StreamFactory()),
             $policy,
-            $sink ?? new RedactedHttpDiagnostics(new Logger('test'), $policy),
+            $diagnostics ?? new RedactedHttpDiagnostics(new Logger('test'), $policy),
             $projector ?? new PublicFailureProjector()
         ));
     }

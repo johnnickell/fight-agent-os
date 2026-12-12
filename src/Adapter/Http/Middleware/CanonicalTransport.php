@@ -21,7 +21,7 @@ final readonly class CanonicalTransport implements MiddlewareInterface
     /**
      * Constructs CanonicalTransport
      */
-    public function __construct(private HmacCsrfProofs $proofs, private bool $production)
+    public function __construct(private HmacCsrfProofs $csrfProofs, private bool $production)
     {
     }
 
@@ -43,8 +43,8 @@ final readonly class CanonicalTransport implements MiddlewareInterface
             }
         }
         if (
-            !$forwarded && $this->proofs->acceptsOrigin($origin)
-            && is_string($rawHost) && $this->proofs->acceptsOrigin('https://'.$rawHost)
+            !$forwarded && $this->csrfProofs->acceptsOrigin($origin)
+            && is_string($rawHost) && $this->csrfProofs->acceptsOrigin('https://'.$rawHost)
             && count($request->getHeader('Host')) === 1 && $uri->getUserInfo() === ''
             && $uri->getFragment() === ''
         ) {

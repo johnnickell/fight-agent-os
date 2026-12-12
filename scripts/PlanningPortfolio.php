@@ -659,11 +659,11 @@ final class PlanningPortfolio
                 [$parentPath, $parentData] = $records[$parent];
                 $parentLabel = self::link($board, $parentPath, $parent.' — '.$parentData['title']);
             }
-            $pr = $data['pr'] ?? '';
+            $pullRequestUrl = $data['pr'] ?? '';
             $groups[$group][] = [self::cell($data['order'] ?? ''), self::link($board, $path, $id),
                 self::cell($data['title']), $parentLabel, $status, $blockers === [] ? '—' : implode(', ', $blockers),
                 ...($status === 'needs-info' ? [self::cell($data['hold_reason'])] : []),
-                $pr === '' ? '—' : '[PR #'.basename($pr)."]($pr)"];
+                $pullRequestUrl === '' ? '—' : '[PR #'.basename($pullRequestUrl)."]($pullRequestUrl)"];
         }
         $sections = [];
         foreach ($groups as $name => $rows) {

@@ -74,27 +74,30 @@ final class SchemaProjection
                         throw new RuntimeException('Public error text must match a bounded declared message.');
                     }
                     $type = $source['type'];
-                    $args = array_values($source['args']);
+                    $ruleArguments = array_values($source['args']);
                     $dependencies = [];
                     if ($type === 'Same') {
-                        if (count($args) !== 1 || !isset($registration['fields'][$args[0]])) {
+                        if (count($ruleArguments) !== 1 || !isset($registration['fields'][$ruleArguments[0]])) {
                             throw new RuntimeException('Comparison requires a published peer field.');
                         }
-                        $dependencies[] = $registration['fields'][$args[0]]['client_field'];
+                        $dependencies[] = $registration['fields'][$ruleArguments[0]]['client_field'];
                     } elseif ($type === 'Type') {
-                        if ($args !== ['string']) {
+                        if ($ruleArguments !== ['string']) {
                             throw new RuntimeException('Only non-null string type is publicly qualified.');
                         }
                     } elseif (in_array($type, ['MinLength', 'MaxLength'], true)) {
-                        if (count($args) !== 1 || !preg_match('/\A(?:0|[1-9][0-9]{0,3})\z/D', $args[0])) {
+                        if (
+                            count($ruleArguments) !== 1
+                            || !preg_match('/\A(?:0|[1-9][0-9]{0,3})\z/D', $ruleArguments[0])
+                        ) {
                             throw new RuntimeException('Length must be a bounded decimal integer.');
                         }
-                    } elseif ($type !== 'Required' || $args !== []) {
+                    } elseif ($type !== 'Required' || $ruleArguments !== []) {
                         throw new RuntimeException('Unsupported public rule semantics.');
                     }
                     $rules[] = [
                         'type'       => $type,
-                        'args'       => $args,
+                        'args'       => $ruleArguments,
                         'message'    => $choice['message'],
                         'depends_on' => $dependencies
                     ];

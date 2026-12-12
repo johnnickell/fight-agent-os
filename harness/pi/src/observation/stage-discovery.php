@@ -221,8 +221,8 @@ final class PassiveStageDiscovery
         }
         $this->status = 'monitor-endpoint-unavailable';
         $endpoint = $route['primary'] . '/var/terminal/s/' . substr(str_replace('-', '', $route['generation']), 0, 24) . '.sock';
-        $info = self::privatePath($endpoint, 0140000);
-        if ($info['dev'] !== ($route['endpoint']['dev'] ?? null) || $info['ino'] !== ($route['endpoint']['ino'] ?? null)) {
+        $endpointMetadata = self::privatePath($endpoint, 0140000);
+        if ($endpointMetadata['dev'] !== ($route['endpoint']['dev'] ?? null) || $endpointMetadata['ino'] !== ($route['endpoint']['ino'] ?? null)) {
             return false;
         }
         $from = explode('/', $checkout);

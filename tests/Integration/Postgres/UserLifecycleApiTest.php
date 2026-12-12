@@ -151,14 +151,20 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT count(*) FROM refresh_sessions WHERE user_id = ? AND revoked = FALSE',
             [$target->getId()->toString()]
         ));
-        $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
-        self::assertSame(401, $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode());
+        $principalRequest = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
+        self::assertSame(
+            401,
+            $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+        );
         $this->check($this->request($target->getId(), 'enable'), 200, 'enable');
         $enabled = $this->container->get(UserRepository::class)->getById($target->getId());
         self::assertNotNull($enabled);
         self::assertSame('active', $enabled->getState()->value);
         self::assertSame($stored->getAuthenticationVersion(), $enabled->getAuthenticationVersion());
-        self::assertSame(401, $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode());
+        self::assertSame(
+            401,
+            $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+        );
         $audit = $this->connection->fetchAllAssociative(
             "SELECT * FROM audit_evidence WHERE action IN ('user.disabled', 'user.enabled') ORDER BY action"
         );
@@ -274,10 +280,13 @@ final class UserLifecycleApiTest extends TestCase
                 'SELECT count(*) FROM refresh_sessions WHERE user_id = ? AND revoked = FALSE',
                 [$target->getId()->toString()]
             ));
-            $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
+            $principalRequest = new ServerRequestFactory()->createServerRequest(
+                'GET',
+                'https://agent-os.test/api/v1/me'
+            );
             self::assertSame(
                 401,
-                $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+                $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
             );
             $audit = $this->connection->fetchAllAssociative(
                 'SELECT action, actor_id, subject_type, subject_id, context FROM audit_evidence ORDER BY id'
@@ -511,8 +520,11 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT count(*) FROM refresh_sessions WHERE user_id = ? AND revoked = FALSE',
             [$target->getId()->toString()]
         ));
-        $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
-        self::assertSame(401, $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode());
+        $principalRequest = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
+        self::assertSame(
+            401,
+            $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+        );
         $audit = $this->connection->fetchAllAssociative(
             <<<'SQL'
                 SELECT actor_id, subject_type, subject_id, action, context FROM audit_evidence
@@ -861,9 +873,9 @@ final class UserLifecycleApiTest extends TestCase
     {
         $target = $this->user(false);
         $targetToken = $this->tokenFor($target);
-        $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me')
+        $principalRequest = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me')
             ->withHeader('Authorization', 'Bearer '.$targetToken);
-        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($me)->getBody());
+        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($principalRequest)->getBody());
         $role = InstallationManagedPolicy::USER_ROLE_ID;
         $this->connection->executeStatement(
             'DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE name <> ?)',
@@ -875,9 +887,9 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT count(*) FROM user_role_assignments WHERE user_id = ? AND role_id = ?',
             [$target->getId()->toString(), $role]
         ));
-        self::assertStringNotContainsString('ROLE_USER', (string) $this->app->handle($me)->getBody());
+        self::assertStringNotContainsString('ROLE_USER', (string) $this->app->handle($principalRequest)->getBody());
         self::assertSame(200, $this->roleRequest($target, $role, 'PUT')->getStatusCode());
-        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($me)->getBody());
+        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($principalRequest)->getBody());
         self::assertSame(1, (int) $this->connection->fetchOne(
             'SELECT count(*) FROM user_role_assignments WHERE user_id = ? AND role_id = ?',
             [$target->getId()->toString(), $role]
@@ -1105,9 +1117,9 @@ final class UserLifecycleApiTest extends TestCase
         if ($status === 200) {
             self::assertSame(['status' => 'success', 'data' => null], json_decode((string) $response->getBody(), true));
         }
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress(
                 '/api/v1/users/{userId}'.($operation === 'delete' ? '' : '/'.$operation),
                 $operation === 'delete' ? 'delete' : 'post'

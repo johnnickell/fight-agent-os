@@ -82,15 +82,15 @@ final class ManagedPolicyTest extends TestCase
     {
         $this->connection = $this->connection();
         $this->connection->executeStatement('TRUNCATE users, agents, roles, permissions CASCADE');
-        $fences = new AuthorizationReferenceFences($this->connection);
-        $this->permissionRepository = new PostgresPermissionRepository($this->connection, $fences);
-        $this->roleRepository = new PostgresRoleRepository($this->connection, $fences);
+        $referenceFences = new AuthorizationReferenceFences($this->connection);
+        $this->permissionRepository = new PostgresPermissionRepository($this->connection, $referenceFences);
+        $this->roleRepository = new PostgresRoleRepository($this->connection, $referenceFences);
         $this->userRepository = new PostgresUserRepository(
             $this->connection,
-            $fences,
+            $referenceFences,
             new AuthenticationAuthorityFences($this->connection)
         );
-        $this->agentRepository = new PostgresAgentRepository($this->connection, $fences);
+        $this->agentRepository = new PostgresAgentRepository($this->connection, $referenceFences);
         $this->unitOfWork = new DbalTransactionalUnitOfWork($this->connection);
     }
 
@@ -628,15 +628,15 @@ final class ManagedPolicyTest extends TestCase
         ?Connection $connection = null
     ): ManagedPolicyConsole {
         $connection ??= $this->connection;
-        $fences = new AuthorizationReferenceFences($connection);
-        $permissionRepository = new PostgresPermissionRepository($connection, $fences);
-        $roleRepository = new PostgresRoleRepository($connection, $fences);
+        $referenceFences = new AuthorizationReferenceFences($connection);
+        $permissionRepository = new PostgresPermissionRepository($connection, $referenceFences);
+        $roleRepository = new PostgresRoleRepository($connection, $referenceFences);
         $userRepository = new PostgresUserRepository(
             $connection,
-            $fences,
+            $referenceFences,
             new AuthenticationAuthorityFences($connection)
         );
-        $agentRepository = new PostgresAgentRepository($connection, $fences);
+        $agentRepository = new PostgresAgentRepository($connection, $referenceFences);
         $planner = new ManagedPolicyPlanner($permissionRepository, $roleRepository, $userRepository, $agentRepository);
         $eventDispatcher = $this->createStub(EventDispatcher::class);
         $eventDispatcher->method('trigger')->willReturnCallback(function (Event $event) use ($connection): void {

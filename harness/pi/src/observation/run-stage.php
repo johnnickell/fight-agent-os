@@ -132,8 +132,8 @@ final class StageProgress
                 return $blocked;
             }
         } elseif (PHP_OS_FAMILY === 'Linux') {
-            $info = @file_get_contents('/proc/self/fdinfo/1');
-            if ($info !== false && preg_match('/^flags:\s+([0-7]+)$/m', $info, $flags)) {
+            $descriptorInformation = @file_get_contents('/proc/self/fdinfo/1');
+            if ($descriptorInformation !== false && preg_match('/^flags:\s+([0-7]+)$/m', $descriptorInformation, $flags)) {
                 return (octdec($flags[1]) & 04000) === 0; // Linux O_NONBLOCK on the supported hosts.
             }
         }
@@ -232,7 +232,7 @@ final class StageChild
     private mixed $startup;
     private ?int $exitCode = null;
 
-    public function __construct(array $command, array $env, string $receipt)
+    public function __construct(array $command, array $environment, string $receipt)
     {
         // Wait for the monitor to verify the new group before exec. Pi itself sees EOF on stdin.
         $bootstrap = <<<'PHP'
@@ -256,7 +256,7 @@ final class StageChild
             $fail();
             PHP;
         $this->process = @proc_open([PHP_BINARY, '-r', $bootstrap, '--', $receipt, ...$command],
-            [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, null, $env);
+            [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, null, $environment);
         if (!is_resource($this->process)) {
             throw new RuntimeException('Pi process unavailable');
         }
@@ -408,13 +408,13 @@ function consumeEvents(string &$buffer, string $chunk, StageProgress $progress):
     }
 }
 
-function runStage(array $args, int $observationStarted): int
+function runStage(array $stageOptions, int $observationStarted): int
 {
     umask(0077);
-    if (!preg_match('/\ATASK-[0-9]{5}\z/', $args['task'])) {
+    if (!preg_match('/\ATASK-[0-9]{5}\z/', $stageOptions['task'])) {
         throw new RuntimeException('invalid TASK identity');
     }
-    $attempt = realpath($args['attempt']);
+    $attempt = realpath($stageOptions['attempt']);
     if ($attempt === false || !is_file($attempt . '/request.md') || !@mkdir($attempt . '/dispatch.lock', 0700)) {
         throw new RuntimeException('attempt must be fresh and contain request.md');
     }
@@ -424,20 +424,20 @@ function runStage(array $args, int $observationStarted): int
         }
     }
     $package = dirname(__DIR__, 2);
-    if ($args['harness-package'] !== null && realpath($args['harness-package']) !== $package) {
+    if ($stageOptions['harness-package'] !== null && realpath($stageOptions['harness-package']) !== $package) {
         throw new RuntimeException('selected package must own this monitor');
     }
     $checkout = realpath(getcwd());
     $identity = [];
     foreach (['task' => 80, 'role' => 60, 'provider' => 120, 'model' => 120, 'thinking' => 40, 'worktree' => 1024, 'attempt' => 1024] as $name => $limit) {
-        $identity[$name] = display($args[$name] ?? $checkout, $limit);
+        $identity[$name] = display($stageOptions[$name] ?? $checkout, $limit);
     }
     $identity['attempt'] = display($attempt, 1024);
     ['task' => $task, 'role' => $role, 'provider' => $provider, 'model' => $model,
-        'thinking' => $thinking, 'timeout' => $timeout, 'heartbeat' => $heartbeat] = $args;
+        'thinking' => $thinking, 'timeout' => $timeout, 'heartbeat' => $heartbeat] = $stageOptions;
     $command = ['pi', '-e', $package, '--mode', 'json', '--session-dir', $attempt . '/sessions',
         '--name', "$task $role", '--provider', $provider, '--model', $model, '--thinking', $thinking, '--', '@' . $attempt . '/request.md'];
-    $env = array_replace(getenv(), ['PI_PROVIDER' => $provider, 'PI_MODEL' => $model, 'PI_REASONING_LEVEL' => $thinking,
+    $environment = array_replace(getenv(), ['PI_PROVIDER' => $provider, 'PI_MODEL' => $model, 'PI_REASONING_LEVEL' => $thinking,
         'FIGHT_WORKFLOW_PHASE' => $role, 'FIGHT_WORKFLOW_TASK' => $task, 'FIGHT_WORKFLOW_CHECKOUT' => $checkout]);
     $cancelled = 0;
     pcntl_async_signals(true);
@@ -450,8 +450,8 @@ function runStage(array $args, int $observationStarted): int
     $errors = createEvidence($attempt . '/stderr.log');
     $log = createEvidence($attempt . '/progress.log');
     $progress = new StageProgress($role, $log);
-    if ($args['observe-socket'] !== null) {
-        $progress->observation = new SocketStageObservation($args['observe-socket'], $identity, $heartbeat);
+    if ($stageOptions['observe-socket'] !== null) {
+        $progress->observation = new SocketStageObservation($stageOptions['observe-socket'], $identity, $heartbeat);
     }
     $progress->emit("Starting $task — $provider/$model, thinking=$thinking");
     $child = $receipt = null;
@@ -467,7 +467,7 @@ function runStage(array $args, int $observationStarted): int
     };
     try {
         $receipt = @fopen($receiptPath, 'x+be') ?: throw new RuntimeException('Cannot create Pi startup receipt');
-        $child = new StageChild($command, $env, $receiptPath);
+        $child = new StageChild($command, $environment, $receiptPath);
         if ($progress->observation === null) {
             try {
                 $progress->observation = new PassiveStageObservation($identity, $heartbeat, $observationStarted);
@@ -585,7 +585,7 @@ function runStage(array $args, int $observationStarted): int
 $started = hrtime(true);
 $observationStarted = is_int($started) ? intdiv($started, 1_000_000) : 0;
 try {
-    $args = stageArguments($argv);
+    $stageOptions = stageArguments($argv);
 } catch (InvalidArgumentException $error) {
     fwrite(STDERR, $error->getMessage() . "\n");
     exit(2);
@@ -598,7 +598,7 @@ if (PHP_VERSION_ID < 80200 || PHP_INT_SIZE < 8 || !function_exists('pcntl_async_
     exit(1);
 }
 try {
-    exit(runStage($args, $observationStarted));
+    exit(runStage($stageOptions, $observationStarted));
 } catch (Throwable $error) {
     fwrite(STDERR, 'Cannot start stage (' . get_class($error) . "); verify PHP CLI, fresh attempt and request.md\n");
     exit(1);

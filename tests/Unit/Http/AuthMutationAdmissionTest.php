@@ -207,8 +207,8 @@ final class AuthMutationAdmissionTest extends TestCase
      */
     public function testBudgetDiagnostics(): void
     {
-        $attempts = new PostgresAuthAttempts($this->createStub(Connection::class), new AccessClock());
-        self::assertSame(['configuration' => '[redacted]'], new AuthAdmission($attempts, self::admissionKey())
+        $authAttempts = new PostgresAuthAttempts($this->createStub(Connection::class), new AccessClock());
+        self::assertSame(['configuration' => '[redacted]'], new AuthAdmission($authAttempts, self::admissionKey())
             ->__debugInfo());
     }
 
@@ -255,16 +255,16 @@ final class AuthMutationAdmissionTest extends TestCase
             new PostgresAuthAttempts($connection, new AccessClock()),
             bin2hex(random_bytes(32))
         );
-        $proofs = new HmacCsrfProofs(bin2hex(random_bytes(32)), self::ORIGIN);
+        $csrfProofs = new HmacCsrfProofs(bin2hex(random_bytes(32)), self::ORIGIN);
         $clock = $this->createStub(CsrfClock::class);
         $clock->method('now')->willReturn(self::NOW);
-        $browser = new BrowserMutationGuard($proofs, $clock);
+        $browser = new BrowserMutationGuard($csrfProofs, $clock);
         $guard = match ($operation) {
             'login'    => new AuthEndpointGuard($browser, $admission, AuthOperation::LOGIN),
             'refresh'  => new AuthEndpointGuard($browser, $admission, AuthOperation::REFRESH),
             'reset'    => new ResetRequestGuard($browser, $admission),
             'complete' => new ResetCompletionGuard($browser, $admission),
-            'change'   => new PasswordChangeGuard($proofs, $admission),
+            'change'   => new PasswordChangeGuard($csrfProofs, $admission),
             default    => throw new \LogicException('Unknown fixture operation.'),
         };
         $nonce = str_repeat('a', 64);
@@ -272,7 +272,7 @@ final class AuthMutationAdmissionTest extends TestCase
             ->withHeader('Origin', self::ORIGIN)
             ->withHeader('Content-Type', 'application/json')
             ->withHeader('Cookie', CsrfCookie::NAME.'='.$nonce)
-            ->withHeader('X-CSRF-Proof', $proofs->sign($nonce, self::NOW + 30))
+            ->withHeader('X-CSRF-Proof', $csrfProofs->sign($nonce, self::NOW + 30))
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->withAttribute(JsonBody::class, $body);
 

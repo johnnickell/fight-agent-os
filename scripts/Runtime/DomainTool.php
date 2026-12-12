@@ -82,7 +82,7 @@ final class DomainTool
                 }
             }
         }
-        foreach ($tools as $host => $_zone) {
+        foreach ($tools as $host => $unusedZone) {
             Native::require(!isset($apps[$host]), 'Browser tool conflicts with an app hostname: '.$host);
         }
 

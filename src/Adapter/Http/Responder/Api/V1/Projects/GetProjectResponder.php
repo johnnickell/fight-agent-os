@@ -17,7 +17,7 @@ final readonly class GetProjectResponder
     /**
      * Constructs GetProjectResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -32,7 +32,7 @@ final readonly class GetProjectResponder
             $projectView->getProjectId()->toString()
         );
 
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new ProjectData($projectView)),
             200,
             ['Cache-Control' => 'no-store', 'Link' => '<'.$checkoutCollection.'>; rel="related"']

@@ -28,9 +28,9 @@ final class SourceProtection
         Native::require(is_array($parent), 'Cannot inspect checkout parent');
         $batch = [];
         foreach (self::tree($installation->checkout) as $path) {
-            $info = self::fileInfo($path, $main, checkFlags: false);
-            $type = $info['mode'] & 0170000;
-            Native::require($info['dev'] === $parent['dev'], 'Nested filesystem retained');
+            $fileMetadata = self::fileInfo($path, $main, checkFlags: false);
+            $type = $fileMetadata['mode'] & 0170000;
+            Native::require($fileMetadata['dev'] === $parent['dev'], 'Nested filesystem retained');
             if ($path !== $installation->checkout && $type === 0040000) {
                 Native::require(!Native::exists($path.'/.git'), 'Nested Git checkout retained: '.$path);
             }
@@ -166,14 +166,14 @@ final class SourceProtection
             'Parent mount requires live consumer qualification'
         );
         // Only Docker-declared read-only tmpfs mounts can qualify for the fallback.
-        $cover = '';
+        $coveringMount = '';
         foreach (($container['HostConfig']['Tmpfs'] ?? []) as $path => $options) {
             if (
                 is_string($path) && is_string($options) && preg_match('~^(?:/[A-Za-z0-9_.-]+)+$~D', $path) === 1
                 && in_array('ro', explode(',', $options), true) && !in_array('rw', explode(',', $options), true)
-                && str_starts_with($target, $path.'/') && strlen($path) > strlen($cover)
+                && str_starts_with($target, $path.'/') && strlen($path) > strlen($coveringMount)
             ) {
-                $cover = $path;
+                $coveringMount = $path;
             }
         }
         $configuration = [];
@@ -188,12 +188,12 @@ final class SourceProtection
             export LC_ALL=C
             cover=$2
             verify_mask() {
-                [ -n "$cover" ] && [ "$(realpath -e "$cover")" = "$cover" ] || return 1
-                device=$(stat -c '%Hd:%Ld' -- "$cover") || return 1
+                [ -n "$coveringMount" ] && [ "$(realpath -e "$coveringMount")" = "$coveringMount" ] || return 1
+                device=$(stat -c '%Hd:%Ld' -- "$coveringMount") || return 1
                 namespace=$(readlink "/proc/$$/ns/mnt") || return 1
                 # Read the probe's mount namespace, not the Docker configuration alone.
                 # Reject stacked mounts, aliases of the tmpfs and any deeper mount in its subtree.
-                awk -v cover="$cover" -v device="$device" -v namespace="$namespace" '
+                awk -v cover="$coveringMount" -v device="$device" -v namespace="$namespace" '
                     $5 == cover {
                         at_cover++
                         for (i = 7; i <= NF && $i != "-"; i++) {}
@@ -215,7 +215,7 @@ final class SourceProtection
                 case "$1/" in *'/../'*|*'/./'*|*'//'*) exit 2 ;; esac
                 mask=$(verify_mask) || exit 2
                 # A process may still have a kernel reference below the mask from an older view.
-                target=$cover
+                target=$coveringMount
             fi
             within_target() {
                 case "$1" in "$target"|"$target"/*) exit 3 ;; esac
@@ -346,7 +346,7 @@ final class SourceProtection
             $mountCheck."\n".$script,
             'parent-bind-consumer-check',
             $target,
-            $cover
+            $coveringMount
         ], $main, capture: true, input: implode("\0", $configuration)."\0", timeout: 60);
         $id = substr($container['Id'], 0, 12);
         Native::require($status !== 3, 'Parent-mounted container consumes candidate directory: '.$id);
@@ -355,7 +355,7 @@ final class SourceProtection
             // use root only to prove the matched cover has no entries through which lookup can continue.
             $emptyCover = <<<'SH'
                 mask=$(verify_mask) || exit 2
-                entries=$(find "$cover" -mindepth 1 -maxdepth 1 -print -quit) || exit 2
+                entries=$(find "$coveringMount" -mindepth 1 -maxdepth 1 -print -quit) || exit 2
                 [ -z "$entries" ] && [ "$(verify_mask)" = "$mask" ] || exit 2
                 printf '%s\n' "$mask"
                 SH;
@@ -370,7 +370,7 @@ final class SourceProtection
                 $mountCheck."\n".$emptyCover,
                 'parent-bind-empty-cover-check',
                 $target,
-                $cover
+                $coveringMount
             ], $main, capture: true, timeout: 60);
             Native::require(
                 $status === 0 && $error === '' && $verified === $mask,
@@ -535,10 +535,13 @@ final class SourceProtection
     private static function fileInfo(string $path, string $main, bool $checkFlags = true): array
     {
         clearstatcache(true, $path);
-        $info = @lstat($path);
+        $fileMetadata = @lstat($path);
         $displayPath = '"'.addcslashes($path, "\0..\37\177..\377\"\\").'"';
-        Native::require(is_array($info), 'Cannot inspect source filesystem entry: '.$displayPath);
-        Native::require($info['uid'] === posix_getuid(), 'Source filesystem entry has a foreign owner: '.$displayPath);
+        Native::require(is_array($fileMetadata), 'Cannot inspect source filesystem entry: '.$displayPath);
+        Native::require(
+            $fileMetadata['uid'] === posix_getuid(),
+            'Source filesystem entry has a foreign owner: '.$displayPath
+        );
         if ($checkFlags && PHP_OS_FAMILY === 'Darwin') {
             [$exit, $output] = Native::process(['/usr/bin/stat', '-f', '%f', $path], $main, capture: true);
             $flags = trim($output);
@@ -549,7 +552,7 @@ final class SourceProtection
             Native::require($flags === '0', 'Source filesystem flags are set: '.$displayPath);
         }
 
-        return $info;
+        return $fileMetadata;
     }
 
     /**
@@ -598,13 +601,13 @@ final class SourceProtection
         );
         $identity = null;
         foreach (self::tree($path) as $node) {
-            $info = self::fileInfo($node, $main);
+            $fileMetadata = self::fileInfo($node, $main);
             Native::require(
-                ($info['mode'] & 0170000) === 0040000,
+                ($fileMetadata['mode'] & 0170000) === 0040000,
                 'Runtime mount target still contains data, aliases or protections: '.$path
             );
             if ($node === $path) {
-                $identity = [$info['dev'], $info['ino']];
+                $identity = [$fileMetadata['dev'], $fileMetadata['ino']];
             } else {
                 Native::require(self::acl($main, $node) === [], 'Runtime mount descendant ACL protection: '.$node);
             }

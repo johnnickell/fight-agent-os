@@ -66,7 +66,7 @@ final class SessionActionsTest extends TestCase
     private User $actor;
     private RefreshSession $current;
     private CurrentPrincipalProvider $provider;
-    private JSendResponseFactory $responses;
+    private JSendResponseFactory $jsendResponseFactory;
 
     /**
      * Supplies a current principal using isolated authoritative records
@@ -95,7 +95,7 @@ final class SessionActionsTest extends TestCase
             $this->createStub(PermissionRepository::class),
             $this->clock
         ));
-        $this->responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $this->jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }
 
     /**
@@ -113,7 +113,7 @@ final class SessionActionsTest extends TestCase
                 && $query->currentSessionId()->equals($this->current->getId()) && $query->pagination()->page() === 2
                 && $query->pagination()->perPage() === 1
         ))->willReturn(new SessionPage(new ResultSet(2, 1, 2, $records)));
-        $action = new ListOwnedSessionsAction($queryBus, new OwnedSessionsResponder($this->responses));
+        $action = new ListOwnedSessionsAction($queryBus, new OwnedSessionsResponder($this->jsendResponseFactory));
         $request = $this->request()->withAttribute(QueryString::class, ['page' => '2', 'per_page' => '1']);
         $response = $action->handle($request);
         $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
@@ -132,7 +132,7 @@ final class SessionActionsTest extends TestCase
     {
         $queryBus = $this->createMock(QueryBus::class);
         $queryBus->expects(self::never())->method('fetch');
-        $responder = new OwnedSessionsResponder($this->responses);
+        $responder = new OwnedSessionsResponder($this->jsendResponseFactory);
         $action = $administrative ? new ListUserSessionsAction($queryBus, $responder) : new ListOwnedSessionsAction(
             $queryBus,
             $responder
@@ -167,7 +167,7 @@ final class SessionActionsTest extends TestCase
                 && $query->getUserId()->equals($target)
                 && $query->getCurrentSessionId()->equals($this->current->getId())
         ))->willReturn(new ResultSet(1, 25, 1, $records));
-        $action = new ListUserSessionsAction($queryBus, new OwnedSessionsResponder($this->responses));
+        $action = new ListUserSessionsAction($queryBus, new OwnedSessionsResponder($this->jsendResponseFactory));
         $response = $action->handle($this->request('userId', $target->toString()));
         $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
         self::assertSame($session->getId()->toString(), $data['records'][0]['session_id']);
@@ -194,7 +194,7 @@ final class SessionActionsTest extends TestCase
             'self'    => $this->actor->getId()->toString(),
             default   => UserId::generate()->toString()
         };
-        $action = new ListUserSessionsAction($queryBus, new OwnedSessionsResponder($this->responses));
+        $action = new ListUserSessionsAction($queryBus, new OwnedSessionsResponder($this->jsendResponseFactory));
         $this->expectException($exception::class);
         $action->handle($this->request('userId', $value));
     }
@@ -229,7 +229,7 @@ final class SessionActionsTest extends TestCase
         $action = new RevokeOwnedSessionAction(
             AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
             $commandBus,
-            new SessionRevocationResponder($this->responses)
+            new SessionRevocationResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request('sessionId', $target->toString()));
         self::assertSame(200, $response->getStatusCode());
@@ -261,7 +261,7 @@ final class SessionActionsTest extends TestCase
         $action = new RevokeOwnedSessionAction(
             AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
             $commandBus,
-            new SessionRevocationResponder($this->responses)
+            new SessionRevocationResponder($this->jsendResponseFactory)
         );
         if ($case === 'unauthenticated') {
             $request = $request->withoutAttribute(CurrentPrincipalProvider::class);
@@ -304,7 +304,7 @@ final class SessionActionsTest extends TestCase
         $action = new RevokeUserSessionAction(
             AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
             $commandBus,
-            new SessionRevocationResponder($this->responses)
+            new SessionRevocationResponder($this->jsendResponseFactory)
         );
 
         $response = $action->handle($this->revocationRequest($owner->toString(), $target->toString(), $reason));
@@ -348,7 +348,7 @@ final class SessionActionsTest extends TestCase
         $action = new RevokeUserSessionAction(
             AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
             $commandBus,
-            new SessionRevocationResponder($this->responses)
+            new SessionRevocationResponder($this->jsendResponseFactory)
         );
         $this->expectException($expected::class);
 

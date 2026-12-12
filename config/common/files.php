@@ -39,9 +39,9 @@ return static function (Container $container): void {
         return $storage;
     });
     $container->set(FileTransferService::class, static function (Container $container): FileTransferService {
-        $transfers = new FileTransferService();
-        $transfers->addTransport('null', $container->get(FileTransport::class));
+        $fileTransferService = new FileTransferService();
+        $fileTransferService->addTransport('null', $container->get(FileTransport::class));
 
-        return $transfers;
+        return $fileTransferService;
     });
 };
