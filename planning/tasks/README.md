@@ -700,7 +700,7 @@
 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | done | — |
 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | wontfix | — |
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | done | — |
-| [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | ready-for-agent | — |
+| [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | done | — |
 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | ready-for-agent | — |
 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | ready-for-agent | — |
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
