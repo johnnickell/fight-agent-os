@@ -34,7 +34,10 @@ final class PostgresWorkspaceRepositoryTest extends TestCase
                 if ($parameters === []) {
                     self::assertStringContainsString("installation_slot = 'initial'", $sql);
 
-                    return ['id' => $workspace->id->toString(), 'created_at' => '2026-10-20 12:00:00.654321+00:00'];
+                    return [
+                        'id'         => $workspace->getId()->toString(),
+                        'created_at' => '2026-10-20 12:00:00.654321+00:00'
+                    ];
                 }
                 self::assertSame([$requested->toString()], $parameters);
 
@@ -72,7 +75,7 @@ final class PostgresWorkspaceRepositoryTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
         $connection->expects(self::once())->method('insert')->with('workspaces', [
-            'id'                => $workspace->id->toString(),
+            'id'                => $workspace->getId()->toString(),
             'installation_slot' => 'initial',
             'created_at'        => '2026-10-20 12:00:00.654321+00:00'
         ])->willReturn(1);

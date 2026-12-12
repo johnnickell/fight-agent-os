@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\Projects;
 
+use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
@@ -36,6 +37,7 @@ final readonly class ProjectWorkspaceAdmission
     public function require(AuthenticationContext $authentication, WorkspaceId $workspaceId): UserId
     {
         $initial = $this->queryBus->fetch(new FindInitialWorkspace());
+        assert($initial === null || $initial instanceof WorkspaceView);
         $roleId = RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID);
         $userId = $authentication->getUserId();
         try {
@@ -49,7 +51,7 @@ final readonly class ProjectWorkspaceAdmission
             $user = null;
         }
         if (
-            $initial === null || !$initial->id->equals($workspaceId) || $user === null
+            $initial === null || !$initial->getId()->equals($workspaceId) || $user === null
             || $role === null || !$role->isManaged() || $role->getName()->toString() !== 'ROLE_SUPER_ADMIN'
         ) {
             throw new PermissionDenied();

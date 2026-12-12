@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Workspace\Checkout;
 
+use App\Application\Workspace\Checkout\View\CheckoutLinkImpact;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Project\Project;
@@ -100,10 +101,11 @@ final readonly class CheckoutLinkConfirmation
             $existing === null ? 'LINK_PROJECT_CHECKOUTS' : 'RELINK_PROJECT_CHECKOUTS',
             $expires, $actorId->toString(), $project->getWorkspaceId()->toString(),
             $project->getId()->toString(), $project->getMetadataRevision(), $project->getSourceRevision(),
-            $project->getLifecycleRevision(), $project->getCheckoutRevision(), $host->id->toString(), $host->revision,
+            $project->getLifecycleRevision(), $project->getCheckoutRevision(),
+            $host->getId()->toString(), $host->getRevision(),
             $evidence->canonical(), $existing, array_map(static fn(CheckoutLinkImpact $link): array => [
-                $link->worktreeId->toString(), $link->rootLocator, $link->relativePath,
-                $link->availabilityAfter, $link->designated
+                $link->getWorktreeId()->toString(), $link->getRootLocator(), $link->getRelativePath(),
+                $link->getAvailabilityAfter(), $link->isDesignated()
             ], $impact)
         ]), $this->key);
     }

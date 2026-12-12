@@ -39,11 +39,15 @@ final class PublicFailureProjectorTest extends TestCase
         $projector = new PublicFailureProjector();
         $project = $projector->project(new ProjectInputFailure('Private diagnostic'), 422);
         $confirmation = $projector->project(new InvitationConfirmationRequired(), 422);
+        $password = $projector->project(new \App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword(), 422);
 
         self::assertSame(['fields' => ['input' => ['Invalid Project input.']]], $project?->data);
         self::assertSame([
             'fields' => ['body.confirm_super_admin' => ['Explicit confirmation is required.']]
         ], $confirmation?->data);
+        self::assertSame([
+            'fields' => ['body.current_password' => ['Current password is incorrect.']]
+        ], $password?->data);
     }
 
     /**

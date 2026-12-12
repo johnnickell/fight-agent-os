@@ -39,7 +39,7 @@ final class HostEnrollmentTest extends TestCase
         $command = new EnrollInitialHost(HostId::generate(), WorkspaceId::generate(), UserId::generate());
         self::assertEquals($command, EnrollInitialHost::fromArray($command->toArray()));
         $clock = new AccessClock(new DateTimeImmutable('2026-11-07T12:00:00Z'));
-        $expected = new Host($command->hostId, $command->workspaceId, $clock->now());
+        $expected = new Host($command->getHostId(), $command->getWorkspaceId(), $clock->now());
         $unitOfWork = $this->createMock(TransactionalUnitOfWork::class);
         $unitOfWork->expects(self::once())->method('commitTransactional')->willReturnCallback(
             function (callable $operation): mixed {
@@ -63,7 +63,7 @@ final class HostEnrollmentTest extends TestCase
             function (Host $host, UserId $operatorId) use ($command, $expected): void {
                 self::assertTrue($this->insideTransaction);
                 self::assertEquals($expected, $host);
-                self::assertSame($command->operatorId, $operatorId);
+                self::assertSame($command->getOperatorId(), $operatorId);
             }
         );
         self::assertSame(EnrollInitialHost::class, EnrollInitialHostHandler::commandRegistration());
@@ -85,7 +85,7 @@ final class HostEnrollmentTest extends TestCase
         self::assertSame(FindInitialHost::class, FindInitialHostHandler::queryRegistration());
         self::assertNull($handler->handle($message));
         self::assertEquals(
-            new HostView($host->id, $host->workspaceId, $host->enrolledAt, 1),
+            new HostView($host->getId(), $host->getWorkspaceId(), $host->getEnrolledAt(), 1),
             $handler->handle($message)
         );
     }

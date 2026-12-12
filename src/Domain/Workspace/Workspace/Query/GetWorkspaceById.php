@@ -17,7 +17,7 @@ final readonly class GetWorkspaceById implements Query
     /**
      * Constructs GetWorkspaceById
      */
-    public function __construct(public WorkspaceId $workspaceId)
+    public function __construct(private WorkspaceId $workspaceId)
     {
     }
 
@@ -35,5 +35,13 @@ final readonly class GetWorkspaceById implements Query
     public function toArray(): array
     {
         return ['workspace_id' => $this->workspaceId->toString()];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
     }
 }

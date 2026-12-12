@@ -41,6 +41,11 @@ final readonly class FindInitialHostHandler implements QueryHandler
         }
         $host = $this->hostRepository->findInitial();
 
-        return $host === null ? null : new HostView($host->id, $host->workspaceId, $host->enrolledAt, $host->revision);
+        return $host === null ? null : new HostView(
+            $host->getId(),
+            $host->getWorkspaceId(),
+            $host->getEnrolledAt(),
+            $host->getRevision()
+        );
     }
 }

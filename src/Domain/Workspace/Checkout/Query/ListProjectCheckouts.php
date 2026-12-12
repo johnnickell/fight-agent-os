@@ -20,7 +20,7 @@ final readonly class ListProjectCheckouts implements Query
      *
      * Receives the independently admitted Project scope
      */
-    public function __construct(public WorkspaceId $workspaceId, public ProjectId $projectId)
+    public function __construct(private WorkspaceId $workspaceId, private ProjectId $projectId)
     {
     }
 
@@ -38,5 +38,21 @@ final readonly class ListProjectCheckouts implements Query
     public function toArray(): array
     {
         return ['workspace_id' => $this->workspaceId->toString(), 'project_id' => $this->projectId->toString()];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project id
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
     }
 }

@@ -354,11 +354,17 @@ final class AuthorityActionsTest extends TestCase
         $command = new $commandClass(
             $this->actor->getId(),
             $this->roleId,
-            PermissionId::fromString($this->roleId->toString())
+            PermissionId::fromString($this->roleId->toString()),
+            $this->revision
         );
+        $queries = $this->createMock(QueryBus::class);
         if ($confirmed) {
+            $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
+                new RoleView($this->roleId, RoleName::fromString('ROLE_CUSTOM'), false, [], $this->revision)
+            );
             $commands->expects(self::once())->method('execute')->with($command);
         } else {
+            $queries->expects(self::never())->method('fetch');
             $commands->expects(self::never())->method('execute');
             $this->expectException(ValidationException::class);
         }
@@ -367,15 +373,16 @@ final class AuthorityActionsTest extends TestCase
             $class = \App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction::class;
         }
         $action = new $class(
-            $commands,
+            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queries, $commands),
             $this->admission('MANAGE_ROLE_PERMISSIONS'),
             new RoleMutationResponder($this->responses)
         );
         $response = $action->handle($this->request($this->roleId->toString(), $confirmed));
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        $expected = $grant ? $this->revision->next() : $this->revision;
         self::assertSame(
-            ['status' => 'success', 'data' => null],
+            ['status' => 'success', 'data' => ['revision' => $expected->toString()]],
             json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)
         );
     }
@@ -392,8 +399,16 @@ final class AuthorityActionsTest extends TestCase
         if ($grant) {
             $class = \App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction::class;
         }
+        $queries = $this->createMock(QueryBus::class);
+        if ($failure === 'stale') {
+            $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
+                new RoleView($this->roleId, RoleName::fromString('ROLE_CUSTOM'), false, [], $this->revision->next())
+            );
+        } else {
+            $queries->expects(self::never())->method('fetch');
+        }
         $action = new $class(
-            $commands,
+            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queries, $commands),
             $this->admission($failure === 'authority' ? 'READ_ROLES' : 'MANAGE_ROLE_PERMISSIONS'),
             new RoleMutationResponder($this->responses)
         );
@@ -403,6 +418,8 @@ final class AuthorityActionsTest extends TestCase
             $this->expectException(AuthenticationRequired::class);
         } elseif ($failure === 'authority') {
             $this->expectException(\Fight\Common\Application\Error\Exception\PermissionDenied::class);
+        } elseif ($failure === 'stale') {
+            $this->expectException(\Fight\Common\Application\Error\Exception\StateConflict::class);
         } else {
             $route = $this->createStub(RouteInterface::class);
             $route->method('getArgument')->willReturnMap([
@@ -422,7 +439,7 @@ final class AuthorityActionsTest extends TestCase
     public static function delegationFailures(): iterable
     {
         foreach ([true, false] as $grant) {
-            foreach (['authentication', 'authority', 'permission'] as $failure) {
+            foreach (['authentication', 'authority', 'permission', 'stale'] as $failure) {
                 yield [$grant, $failure];
             }
         }

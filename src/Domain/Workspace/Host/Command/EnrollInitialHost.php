@@ -19,7 +19,7 @@ final readonly class EnrollInitialHost implements Command
     /**
      * Constructs EnrollInitialHost
      */
-    public function __construct(public HostId $hostId, public WorkspaceId $workspaceId, public UserId $operatorId)
+    public function __construct(private HostId $hostId, private WorkspaceId $workspaceId, private UserId $operatorId)
     {
     }
 
@@ -45,5 +45,29 @@ final readonly class EnrollInitialHost implements Command
             'workspace_id' => $this->workspaceId->toString(),
             'operator_id'  => $this->operatorId->toString()
         ];
+    }
+
+    /**
+     * Returns the host id
+     */
+    public function getHostId(): HostId
+    {
+        return $this->hostId;
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the operator id
+     */
+    public function getOperatorId(): UserId
+    {
+        return $this->operatorId;
     }
 }

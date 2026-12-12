@@ -2,7 +2,7 @@
 id: TICKET-00163
 epic: EPIC-00031
 title: Qualify opt-in Herdr theme tracking
-status: ready-for-agent
+status: done
 ---
 
 # Qualify opt-in Herdr theme tracking
@@ -46,11 +46,11 @@ selection intact.
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00681](../tasks/00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent |
+| [TASK-00681](../tasks/00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-Approved independent investigation under [EPIC-00031](../epics/00031-EPIC.md). Research may start
-alongside the Gruvbox work; a live demonstration needs matching themes for the palettes used in the test.
-Neither palette delivery waits for tracking.
+The [qualification](../tasks/00681-TASK.md#completion-notes) found no reliable supported active-palette
+signal in Herdr 0.9.5. The workspace guide documents the limit, and Pi and agnoster keep manual
+selection. No automatic tracking ships.

@@ -35,7 +35,7 @@ final readonly class PostgresWorkspaceBootstrapAudit implements WorkspaceBootstr
         }
         $this->connection->insert('workspace_audit', [
             'id'                   => MessageId::generate()->toString(),
-            'workspace_id'         => $workspace->id->toString(),
+            'workspace_id'         => $workspace->getId()->toString(),
             'project_id'           => null,
             'actor_type'           => 'installation_operator',
             'actor_id'             => $operatorId->toString(),
@@ -43,7 +43,7 @@ final readonly class PostgresWorkspaceBootstrapAudit implements WorkspaceBootstr
             'predecessor_revision' => 0,
             'result_revision'      => 1,
             'result_code'          => 'created',
-            'created_at'           => $workspace->createdAt->format('Y-m-d H:i:s.uP')
+            'created_at'           => $workspace->getCreatedAt()->format('Y-m-d H:i:s.uP')
         ]);
     }
 }

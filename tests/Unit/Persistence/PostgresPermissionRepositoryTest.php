@@ -107,7 +107,7 @@ final class PostgresPermissionRepositoryTest extends TestCase
             $missing, $successor->getId(), $this->custom->getId(), $successor->getId(), $missing
         ]);
 
-        self::assertEquals([$successor, $this->custom], $permissions);
+        self::assertSame([$this->row($successor), $this->row($this->custom)], array_map($this->row(...), $permissions));
         self::assertSame([
             $missing->toString(), $successor->getId()->toString(), $this->custom->getId()->toString()
         ], $seen);
@@ -157,7 +157,7 @@ final class PostgresPermissionRepositoryTest extends TestCase
 
         self::assertSame(8, $page->totalRecords());
         self::assertEquals([$this->custom], iterator_to_array($page->records()));
-        self::assertEquals([$this->managed], $this->repository->getManaged());
+        self::assertSame([$this->row($this->managed)], array_map($this->row(...), $this->repository->getManaged()));
     }
 
     /**
@@ -175,6 +175,45 @@ final class PostgresPermissionRepositoryTest extends TestCase
         $this->connection->expects(self::never())->method('executeStatement');
 
         self::assertFalse($this->repository->replace($this->custom, $replacement));
+    }
+
+    /**
+     * Accepts an exact stored no-op but rejects an absent or changed predecessor without writing
+     */
+    #[DataProvider('noOpPredecessors')]
+    public function testEqualReplacementChecksCurrentSnapshotWithoutWriting(string $state): void
+    {
+        $this->connection->method('isTransactionActive')->willReturn(true);
+        $this->connection->method('fetchOne')->willReturn('read committed');
+        $row = match ($state) {
+            'current' => $this->row($this->managed),
+            'changed' => $this->row($this->successor()),
+            default   => false
+        };
+        $this->connection->expects(self::exactly(2))->method('executeQuery')->willReturnCallback(
+            function (string $sql) use ($row): Result {
+                $result = $this->createStub(Result::class);
+                if (str_contains($sql, 'WHERE id = :value')) {
+                    $result->method('fetchAssociative')->willReturn($row);
+                }
+
+                return $result;
+            }
+        );
+        $this->connection->expects(self::never())->method('executeStatement');
+        self::assertSame($state === 'current', $this->repository->replace($this->managed, $this->managed));
+    }
+
+    /**
+     * Supplies each stored predecessor outcome for an equal replacement
+     *
+     * @return iterable<string, array{string}>
+     */
+    public static function noOpPredecessors(): iterable
+    {
+        foreach (['current', 'changed', 'missing'] as $state) {
+            yield $state => [$state];
+        }
     }
 
     /**

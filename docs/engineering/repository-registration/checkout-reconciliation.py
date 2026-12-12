@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "797bf454390881c921a898d316de2a6f35d0e80d"
+REVISION = "63045d52f46dbb80aebcf42a92c70a85adb91041"
 
 with Diagram(
     "Checkout reconciliation | existing implementation\n"
@@ -32,22 +32,29 @@ with Diagram(
     with Cluster("Application — registered handlers and reconciliation"):
         query = Node("ExplainCheckoutMatchHandler", nodeid="query")
         command = Node("RelinkCheckoutHandler", nodeid="command")
-        inspect = Node("InspectCheckoutLink\nBuild typed impact; recheck exact consent", nodeid="inspect")
+        inspect = Node("InspectCheckoutLink\nRead approved evidence only", nodeid="inspect")
+        consent = Node("CheckoutLinkConfirmation\nBind typed impact to exact consent", nodeid="consent")
 
     with Cluster("Read-only observation and domain policy"):
         observer = Node("Adapter: ApprovedRootCheckoutObserver\nContained Git / directory observations", nodeid="observer")
         policy = Node("Domain: Worktree\nCheck working or common directory continuity", nodeid="policy")
 
-    with Cluster("Database adapters — one PostgreSQL transaction"):
+    with Cluster("PostgreSQL — handlers own access"):
+        reads = Node("PostgresProjectRepository / PostgresHostRepository\nCheckout and Worktree repository reads", nodeid="reads")
         persisted = Node("PostgresCheckoutRepository\nPostgresWorktreeRepository\nPostgresCheckoutLinkAudit", nodeid="db")
 
     event = Node("Domain fact: CheckoutRelinked", nodeid="event")
     explain >> Edge(label="P1: via QueryBus") >> query
-    query >> Edge(label="P2: explain") >> inspect
+    query >> Edge(label="P2: read scope and claims") >> reads
+    query >> Edge(label="P2: inspect") >> inspect
+    query >> Edge(label="P2: check continuity") >> policy
+    query >> Edge(label="P2: issue qualified proposal") >> consent
     query >> Edge(label="P3: view via Action") >> response
     relink >> Edge(label="C1: via CommandBus") >> command
-    command >> Edge(label="C2: confirmRelink, before writes") >> inspect
+    command >> Edge(label="C2: read current scope and claims") >> reads
+    command >> Edge(label="C2: re-observe") >> inspect
+    command >> Edge(label="C2: recheck continuity") >> policy
+    command >> Edge(label="C2: verify exact consent") >> consent
     inspect >> Edge(label="E1: observe using injected port") >> observer
-    inspect >> Edge(label="E2: check selected identity") >> policy
     command >> Edge(label="C3: revision, links and audit via unit of work") >> persisted
     command >> Edge(label="C4: event via dispatcher, after commit") >> event

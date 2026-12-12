@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Workspace\Checkout;
 
+use App\Application\Workspace\Checkout\View\CheckoutLinkChange;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Worktree\Worktree;
 use DateTimeImmutable;
