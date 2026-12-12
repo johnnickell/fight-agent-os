@@ -720,4 +720,6 @@
 | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | done | — |
 | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | ready-for-agent | — |
+| [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | ready-for-agent | — |
+| [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | ready-for-agent | — |
 <!-- /planning:records -->
