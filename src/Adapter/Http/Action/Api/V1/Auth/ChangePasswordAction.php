@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Auth;
 
+use App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword;
 use App\Adapter\Http\Api\V1\Auth\PasswordMutationUnconfirmed;
 use App\Adapter\Http\Attribute\Authenticated;
 use App\Adapter\Http\Attribute\JsonBody;
@@ -12,9 +13,9 @@ use App\Application\Security\Password\PasswordSetting;
 use App\Domain\Security\Password\PasswordStructure;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
+use Fight\AccessControl\Domain\AccessControl\User\Exception\CurrentPasswordMismatch;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
-use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Event\EventDispatchFailed;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
@@ -55,7 +56,7 @@ final readonly class ChangePasswordAction
             Twenty peer and 300 endpoint attempts per rolling 900 seconds, independently committed.
             Password bytes are never trimmed or normalized. Replacement uses shared Unicode structural
             and local common-password policy. Current proof occurs only in package changePassword.
-            Wrong current proof and safe package rejection are generic 409; no password-history rule.
+            A wrong current password returns a field error while authority remains valid. Lost authority returns 401.
             Package atomically replaces Argon2id hash, advances authentication authority/revision,
             revokes all active sessions and records audit, then emits PasswordChanged.
             Success expires refresh and nonce cookies (Secure HttpOnly SameSite=Strict Path=/api/v1/auth),
@@ -105,13 +106,8 @@ final readonly class ChangePasswordAction
             new OA\Response(ref: '#/components/responses/Unauthorized', response: 401),
             new OA\Response(ref: '#/components/responses/Forbidden', response: 403),
             new OA\Response(
-                response: 409,
-                description: 'Password change rejected',
-                content: new OA\JsonContent(ref: '#/components/schemas/Error')
-            ),
-            new OA\Response(
                 response: 422,
-                description: 'Replacement policy rejection',
+                description: 'Current password mismatch or replacement policy rejection',
                 content: new OA\JsonContent(ref: '#/components/schemas/ValidationFail')
             ),
             new OA\Response(ref: '#/components/responses/InvitationThrottled', response: 429),
@@ -154,11 +150,14 @@ final readonly class ChangePasswordAction
                 $input['current_password'],
                 $input['password']
             );
+        } catch (CurrentPasswordMismatch) {
+            throw new IncorrectCurrentPassword();
         } catch (AuthenticationRequired) {
-            throw new StateConflict();
-        } catch (EventDispatchFailed) {
-            throw new PasswordMutationUnconfirmed();
-        } catch (Throwable) {
+            throw new AuthenticationRequired();
+        } catch (Throwable $failure) {
+            if ($failure instanceof EventDispatchFailed) {
+                throw new PasswordMutationUnconfirmed();
+            }
             throw new RuntimeException('Password change outcome could not be confirmed.');
         }
 

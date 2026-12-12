@@ -430,6 +430,7 @@ describe('role permission batch invalidation', () => {
           status,
           headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
         });
+      const settled = role.revision.replace(/:1$/, ':2');
       const noConfirmation = outcome === 'no confirmation';
       const authentication = outcome === 'access rejected';
       const writes: unknown[] = [];
@@ -445,7 +446,7 @@ describe('role permission batch invalidation', () => {
         if (writes.length === 1 && !noConfirmation) {
           fresh = { ...principal, permissions: [] };
           me.mockResolvedValue({ ok: true, value: fresh, correlationId: null });
-          return Promise.resolve(reply({ status: 'success', data: null }));
+          return Promise.resolve(reply({ status: 'success', data: { revision: settled } }));
         }
         secondStarted.resolve();
         return second.promise;
@@ -473,13 +474,14 @@ describe('role permission batch invalidation', () => {
           failure: { ok: false, error: { kind: authentication ? 'authentication' : 'network' } }
         });
         expect(writes).toEqual(
-          changes
-            .slice(0, expected)
-            .map(({ permission }) => [
-              `/api/v1/roles/${roleId}/permissions/${permission.permissionId}`,
-              'PUT',
-              JSON.stringify({ confirm: true })
-            ])
+          changes.slice(0, expected).map(({ permission }, index) => [
+            `/api/v1/roles/${roleId}/permissions/${permission.permissionId}`,
+            'PUT',
+            JSON.stringify({
+              confirm: true,
+              expected_revision: index === 0 ? role.revision : settled
+            })
+          ])
         );
         expect(restore).toHaveBeenCalledTimes(authentication ? 1 : 0);
         if (outcome === 'partial') {

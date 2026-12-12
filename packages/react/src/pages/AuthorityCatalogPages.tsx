@@ -477,7 +477,7 @@ export function RolesPage({
           : unattempted
             ? {
                 error: true,
-                message: `${result.confirmed} confirmed. ${unattempted} not attempted.`
+                message: `${result.confirmed} confirmed. ${unattempted} not attempted. Review current server state before trying again.`
               }
             : {
                 error: false,
@@ -995,7 +995,8 @@ function RolePermissions({
           <Button
             disabled={!canApply}
             onClick={() => {
-              if (canApply && scope.isCurrent()) void submit(role, changes);
+              if (canApply && scope.isCurrent() && membership?.ok)
+                void submit({ ...role, revision: membership.value.revision }, changes);
             }}
           >
             Apply changes

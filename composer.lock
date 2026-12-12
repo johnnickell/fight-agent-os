@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5e3ccb9f7a095b9f231995abbe843ed2",
+    "content-hash": "e89ede6b02b3721cc7ce6356c946375c",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -895,16 +895,16 @@
         },
         {
             "name": "johnnickell/fight-access-control",
-            "version": "v0.11.0",
+            "version": "v0.12.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/johnnickell/fight-access-control",
-                "reference": "6258682512e2c8d76a3fa655dd633167bd8f55b6"
+                "reference": "3802c3c34b94b5eb8ad74fe2140d2e35f65698c6"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/6258682512e2c8d76a3fa655dd633167bd8f55b6",
-                "reference": "6258682512e2c8d76a3fa655dd633167bd8f55b6",
+                "url": "https://api.github.com/repos/johnnickell/fight-access-control/zipball/3802c3c34b94b5eb8ad74fe2140d2e35f65698c6",
+                "reference": "3802c3c34b94b5eb8ad74fe2140d2e35f65698c6",
                 "shasum": ""
             },
             "require": {
@@ -964,6 +964,7 @@
             },
             "autoload-dev": {
                 "psr-4": {
+                    "Fight\\AccessControl\\Tooling\\": "scripts/",
                     "Fight\\Test\\AccessControl\\": "tests"
                 }
             },
@@ -971,7 +972,7 @@
                 "MIT"
             ],
             "description": "Framework-neutral identity, credential, session, authorization, and account-lifecycle contracts",
-            "time": "2026-11-20T04:52:57+00:00"
+            "time": "2026-12-12T00:41:32+00:00"
         },
         {
             "name": "johnnickell/fight-common",

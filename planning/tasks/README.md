@@ -711,6 +711,6 @@
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | done | — |
-| [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | needs-info | — |
+| [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | in-progress | — |
 | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | done | — |
 <!-- /planning:records -->

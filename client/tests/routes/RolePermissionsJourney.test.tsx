@@ -42,6 +42,10 @@ const second = permission('READ_PROJECTS');
 const third = permission('REGISTER_PROJECTS');
 const permissions = [first, second, third];
 const otherRole = { ...role, role_id: crypto.randomUUID(), name: 'ROLE_OTHER' };
+const displayedRevision = role.revision.replace(/:1$/, ':2');
+const settledRevision = role.revision.replace(/:1$/, ':3');
+const permissionIntent = (revision = displayedRevision) =>
+  JSON.stringify({ confirm: true, expected_revision: revision });
 const membershipFor = (target: typeof role) => `/api/v1/roles/${target.role_id}/permissions`;
 const membership = membershipFor(role);
 const otherMembership = membershipFor(otherRole);
@@ -51,11 +55,13 @@ const otherWrite = `${otherMembership}/${first.permission_id}`;
 function mount({
   partial,
   holdWrite = false,
-  peerRefresh = false
+  peerRefresh = false,
+  secondResponse = 'lost'
 }: {
   partial: boolean;
   holdWrite?: boolean;
   peerRefresh?: boolean;
+  secondResponse?: 'lost' | 'conflict' | 'malformed';
 }) {
   const userId = crypto.randomUUID();
   const principal = (permissions: string[], actorId: string = userId) =>
@@ -79,20 +85,26 @@ function mount({
     if (init.method === 'PUT' && url === writePath(first)) {
       if (holdWrite) await pendingWrite.promise;
       assigned.push(first);
-      return directoryResponse(null);
+      return directoryResponse({ revision: settledRevision });
     }
-    if (init.method === 'PUT' && url === writePath(second)) throw new TypeError('Connection lost');
+    if (init.method === 'PUT' && url === writePath(second)) {
+      if (secondResponse === 'conflict')
+        return directoryResponse({ message: 'State conflict.' }, 409);
+      if (secondResponse === 'malformed') return directoryResponse(null);
+      throw new TypeError('Connection lost');
+    }
     if (init.method === 'DELETE' && url === writePath(first)) {
       assigned.pop();
-      return directoryResponse(null);
+      return directoryResponse({ revision: settledRevision });
     }
     if (url === membership)
       return directoryResponse({
         role_id: role.role_id,
-        revision: role.revision,
+        revision: reads > 1 ? settledRevision : displayedRevision,
         permissions: assigned
       });
-    if (peerRefresh && init.method === 'PUT' && url === otherWrite) return directoryResponse(null);
+    if (peerRefresh && init.method === 'PUT' && url === otherWrite)
+      return directoryResponse({ revision: otherRole.revision.replace(/:1$/, ':2') });
     if (peerRefresh && url === otherMembership)
       return directoryResponse({
         role_id: otherRole.role_id,
@@ -200,11 +212,11 @@ afterEach(() => {
 });
 
 describe('production role permission Apply journey', () => {
-  it.each(['partial grant', 'successful revoke'] as const)(
+  it.each(['lost', 'conflict', 'malformed', 'successful revoke'] as const)(
     'restores feedback and rereads assignments after the host clears access: %s',
     async (scenario) => {
-      const partial = scenario === 'partial grant';
-      const view = mount({ partial });
+      const partial = scenario !== 'successful revoke';
+      const view = mount(partial ? { partial, secondResponse: scenario } : { partial });
       await apply(partial);
       await waitFor(() => expect(view.principalReads()).toBe(2));
       // The actual session graph retires the projection; the host removes protected content.
@@ -225,10 +237,10 @@ describe('production role permission Apply journey', () => {
       else expect(await assigned.findByText('No permissions are assigned.')).toBeVisible();
       expect(view.membershipReads()).toBe(2);
       expect(view.writes()).toEqual(
-        (partial ? [first, second] : [first]).map((permission) => [
+        (partial ? [first, second] : [first]).map((permission, index) => [
           partial ? 'PUT' : 'DELETE',
           writePath(permission),
-          JSON.stringify({ confirm: true })
+          permissionIntent(index === 0 ? displayedRevision : settledRevision)
         ])
       );
       expect(dialog.getByRole('button', { name: 'Apply changes' })).toBeDisabled();
@@ -246,7 +258,7 @@ describe('production role permission Apply journey', () => {
       await waitFor(() => expect(view.principalReads()).toBe(2));
       await view.finishRefresh();
       if (kind === 'query') {
-        expect(await screen.findByText('1 confirmed. 2 not attempted.')).toBeVisible();
+        expect(await screen.findByText(/^1 confirmed\. 2 not attempted\./)).toBeVisible();
         expect(window.location.search).toBe('?page=1&per_page=25&sort=Created&order=desc');
       } else {
         expect(await screen.findByRole('heading', { name: 'Permissions' })).toBeVisible();
@@ -254,7 +266,7 @@ describe('production role permission Apply journey', () => {
         await screen.findByRole('heading', { name: 'Roles' });
         expect(screen.queryByText(/confirmed/)).not.toBeInTheDocument();
       }
-      expect(view.writes()).toEqual([['PUT', writePath(first), JSON.stringify({ confirm: true })]]);
+      expect(view.writes()).toEqual([['PUT', writePath(first), permissionIntent()]]);
       expect(view.membershipReads()).toBe(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     }
@@ -291,8 +303,8 @@ describe('production role permission Apply journey', () => {
       await view.finishWrite();
       await waitFor(() => expect(view.principalReads()).toBe(3));
       await view.finishRefresh();
-      expect(await screen.findByText('1 confirmed. 2 not attempted.')).toBeVisible();
-      expect(view.writes()).toEqual([['PUT', writePath(first), JSON.stringify({ confirm: true })]]);
+      expect(await screen.findByText(/^1 confirmed\. 2 not attempted\./)).toBeVisible();
+      expect(view.writes()).toEqual([['PUT', writePath(first), permissionIntent()]]);
       if (restoreQuery) {
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(view.membershipReads()).toBe(1);
@@ -333,7 +345,7 @@ describe('production role permission Apply journey', () => {
         const dialog = within(
           await screen.findByRole('dialog', { name: `Manage permissions: ${role.name}` })
         );
-        expect(dialog.getByText('1 confirmed. 2 not attempted.')).toBeVisible();
+        expect(dialog.getByText(/^1 confirmed\. 2 not attempted\./)).toBeVisible();
         expect(
           await within(dialog.getByRole('region', { name: 'Assigned permissions' })).findByText(
             first.name
@@ -350,7 +362,7 @@ describe('production role permission Apply journey', () => {
       if (visit === 'new visit') {
         await view.finishWrite();
         await view.finishRefresh();
-        expect(screen.queryByText('1 confirmed. 2 not attempted.')).not.toBeInTheDocument();
+        expect(screen.queryByText(/^1 confirmed\. 2 not attempted\./)).not.toBeInTheDocument();
         expect(view.membershipReads()).toBe(1);
       }
     }

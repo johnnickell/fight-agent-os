@@ -116,6 +116,7 @@ function PasswordChangeForm({
   const [show, setShow] = useState(false);
   const form = usePublicForm({
     schema,
+    serverFieldMessages: { 'body.current_password': ['Current password is incorrect.'] },
     initialValues: { currentPassword: '', password: '', passwordConfirmation: '' },
     submit: (values) => service.submit(values),
     onSuccess: () => {

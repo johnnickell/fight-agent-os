@@ -14,6 +14,7 @@ use App\Adapter\Persistence\AccessControl\User\PostgresUserRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
+use App\Adapter\Persistence\PostgresManagedPolicyUnitOfWork;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use Closure;
 use DateTimeImmutable;
@@ -529,7 +530,8 @@ final class ManagedPolicyTest extends TestCase
             (new RoutingCommandBus($router))->execute(new GrantPermissionToCustomRole(
                 UserId::generate(),
                 $custom->getId(),
-                $protected->getId()
+                $protected->getId(),
+                $custom->getRevision()
             ));
             self::fail('Package delegation must reject protected authority.');
         } catch (RuleViolation) {
@@ -560,15 +562,15 @@ final class ManagedPolicyTest extends TestCase
     {
         $other = $this->connection();
         try {
-            $winner = $this->console(connection: $other);
-            $loser = $this->console(afterPreflight: function () use ($winner): void {
-                $this->runConsole($winner, 'apply');
+            $loser = $this->console(connection: $other);
+            $winner = $this->console(afterPreflight: function () use ($loser): void {
+                $this->runConsole($loser, 'apply', 1);
             });
-            $this->runConsole($loser, 'apply', 1);
+            $this->runConsole($winner, 'apply');
             $this->assertExactPolicy();
             self::assertCount(2, $this->events);
-            self::assertInstanceOf(ManagedPolicyReconciled::class, $this->events[0]);
-            self::assertInstanceOf(CommandFailedEvent::class, $this->events[1]);
+            self::assertInstanceOf(CommandFailedEvent::class, $this->events[0]);
+            self::assertInstanceOf(ManagedPolicyReconciled::class, $this->events[1]);
         } finally {
             $other->close();
         }
@@ -646,7 +648,7 @@ final class ManagedPolicyTest extends TestCase
             $permissions,
             $roles,
             $planner,
-            $transactionalUnitOfWork,
+            new PostgresManagedPolicyUnitOfWork($connection, $transactionalUnitOfWork),
             $events,
             $clock
         ));

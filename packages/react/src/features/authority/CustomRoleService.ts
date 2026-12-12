@@ -1,5 +1,6 @@
 import { apiFailure, type ApiResult } from '../../api/ApiResult.js';
-import { decodeCatalogRole } from './CatalogService.js';
+import { hasExactKeys } from '../../api/decodeResponse.js';
+import { decodeCatalogRole, isRoleRevision } from './CatalogService.js';
 
 import type { ApiClient } from '../../api/ApiClient.js';
 import type { ResponseDecoder } from '../../api/decodeResponse.js';
@@ -71,7 +72,7 @@ export class CustomRoleService {
     permission: CatalogPermission,
     action: 'grant' | 'revoke',
     confirmed: boolean
-  ): Promise<ApiResult<true>> {
+  ): Promise<ApiResult<string>> {
     const request = this.requestPermissionChange(role, permission, action, confirmed);
     return request ? this.refreshAfter(request) : Promise.resolve(apiFailure('protocol'));
   }
@@ -82,47 +83,63 @@ export class CustomRoleService {
     admit: () => boolean
   ): Promise<{
     confirmed: number;
-    failure?: ApiResult<true>;
+    failure?: ApiResult<string>;
     attempted: number;
   }> {
     const current = this.authority.captureAuthenticationContext();
+    let revision = role.revision;
     let confirmed = 0;
-    let last: ApiResult<true> | undefined;
+    let attempted = 0;
+    let last: ApiResult<string> | undefined;
     for (const { permission, kind } of changes) {
       if (!current() || !admit()) break;
-      const request = this.requestPermissionChange(role, permission, kind, true);
+      const request = this.requestPermissionChange(
+        { ...role, revision },
+        permission,
+        kind,
+        true,
+        () => {
+          attempted++;
+        }
+      );
       const result = request ? await request : apiFailure('protocol');
       if (!result.ok) {
         if (request || confirmed)
           await this.refreshAfter(Promise.resolve(result), current, confirmed > 0);
-        return { confirmed, attempted: confirmed + 1, failure: result };
+        return { confirmed, attempted, failure: result };
       }
       last = result;
+      revision = result.value;
       confirmed++;
     }
     if (last) await this.refreshAfter(Promise.resolve(last), current);
-    return { confirmed, attempted: confirmed };
+    return { confirmed, attempted };
   }
 
   private requestPermissionChange(
     role: CatalogRole,
     permission: CatalogPermission,
     action: PermissionChange['kind'],
-    confirmed: boolean
-  ): Promise<ApiResult<true>> | undefined {
+    confirmed: boolean,
+    onDispatch?: () => void
+  ): Promise<ApiResult<string>> | undefined {
     if (
       !confirmed ||
       role.managed ||
       !eligibleRolePermission(permission) ||
       !this.validId(role.roleId) ||
+      !isRoleRevision(role.revision) ||
       !this.validId(permission.permissionId)
     )
       return undefined;
     return this.api.mutate(
       action === 'grant' ? 'PUT' : 'DELETE',
       `/roles/${role.roleId}/permissions/${permission.permissionId}`,
-      { confirm: true },
-      (value) => (value === null ? true : null)
+      { confirm: true, expected_revision: role.revision },
+      (value) =>
+        hasExactKeys(value, ['revision']) && isRoleRevision(value.revision) ? value.revision : null,
+      200,
+      onDispatch
     );
   }
 

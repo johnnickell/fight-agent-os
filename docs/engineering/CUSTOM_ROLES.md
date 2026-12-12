@@ -55,16 +55,19 @@ and handler-owned transaction.
 ## Permission delegation
 
 `PUT` and `DELETE /api/v1/roles/{roleId}/permissions/{permissionId}` require a Bearer credential,
-exact protected installation `MANAGE_ROLE_PERMISSIONS`, and closed JSON `{"confirm":true}`. Actor identity
-comes only from current authentication; both IDs come from the matched path. Success returns no-store JSend
-with null data, not a membership snapshot. Refresh authorized catalog/current-principal state after attempted
-changes; uncertain failures do not authorize blind replay. These commands have no displayed-revision argument.
+exact protected installation `MANAGE_ROLE_PERMISSIONS`, and closed JSON with `confirm: true` and a canonical
+`expected_revision`. Use the exact opaque revision from the authorized membership view. Actor identity comes
+only from current authentication; both IDs come from the matched path. The write does not grant or require
+catalog-read permissions. Success is no-store JSend with `data: {"revision":"…"}`. It returns this request's
+revision, never a newer snapshot. Invalid input returns safe 400; missing targets return 404; stale intent,
+ineligible targets, or conflicting state return 409.
 
-The registered Access Control v0.11.0 handlers own custom-role, permission-reference and grant ADMIN_SAFE
-checks, complete-state persistence and required Role permission audit in the shared generic transaction.
-Consumer Actions do not copy those intrinsic rules or introduce a second Application authorization gate.
-Repeated current intent can be a no-op without a second audit record. Missing targets return safe 404;
-ineligible or concurrently changed targets return safe 409. There is no Console or Agent delegation entry;
+The registered Access Control v0.12.0 handlers check the caller's revision within the same transaction as
+membership and required audit, including for no-ops. The Actions use the registered `GetRoleById` query first
+for one coherent membership/revision view. After synchronous command success, they return the original token
+for a no-op or its package-defined successor for a change. A current no-op writes no mutation audit and emits
+no success event. A stale request has no mutation effects. Ship matching API and browser assets together:
+old confirm-only payloads and null membership success data are not supported. There is no Console or Agent delegation entry;
 future entries must authenticate and admit their own caller/operation/installation scope before bus dispatch.
 The raw bus remains trusted internal composition, not an exposed authenticated API.
 
@@ -84,8 +87,10 @@ stops further loading; previously verified choices and verified removals remain 
 
 Stage changes with the transfer controls, then confirm them with **Apply changes**. Closing the panel before
 Apply discards the draft without a write. The batch is not atomic: before each write, the browser checks the
-originating Roles visit, table query and current authority. The server admits and commits each request
-separately. A denial, unconfirmed response, retired visit or changed query or authority stops later writes.
+originating Roles visit, table query and current authority. The first request uses the membership view's
+revision; each later request uses only the revision returned for the preceding confirmed write. The server
+admits and commits each request separately. A conflict, denial, lost or malformed response, retired visit,
+or changed query or authority stops later writes. Review fresh state and confirm a new draft to try again.
 An in-flight write can still commit; the browser neither rolls it back nor replays it. After attempted writes,
 the browser refreshes authority and reports partial results. A lost response does not suppress the request for
 other tabs to refresh their authority if an earlier write was confirmed and the authentication context is still
@@ -102,7 +107,8 @@ a new audit event exists.
 ![Staged Apply, per-write admission, stop and membership reread](authority-catalogs/role-permission-apply.png)
 
 The image, its [editable Python](authority-catalogs/role-permission-apply.py), and the trace below show the
-shared Apply flow and its Agent OS host handoff at `c8a4d3e648fda8a3cda640445acb5b063d997e26`.
+shared Apply flow and its Agent OS host handoff. The image is from `c8a4d3e648fda8a3cda640445acb5b063d997e26`,
+before this revision-bound cutover; use the trace below for today's token contract.
 See also the [historical single-write view](authority-catalogs/README.md).
 
 | Step | Source and meaning |
@@ -110,7 +116,7 @@ See also the [historical single-write view](authority-catalogs/README.md).
 | 1 | [`RolePermissions`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) reads membership independently of the Available catalog. `useAvailablePermissions` validates one catalog page at a time on request; the panel stages eligible selections locally and submits only on Apply. |
 | 2 | [`ApplicationView`](../../client/src/routes/ApplicationJourney.tsx) admits only one outstanding Apply per Roles visit. It holds that slot even if an access check removes `RolesPage` and mounts it again. |
 | 3 | [`RolesPage`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) checks that the originating page is still mounted and its table query and authority are current. [`CustomRoleService.applyPermissions`](../../packages/react/src/features/authority/CustomRoleService.ts) checks the authentication context and that guard before each PUT or DELETE. |
-| 4 | [The API gate](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) and the [grant](../../src/Adapter/Http/Action/Api/V1/Authority/GrantRolePermissionAction.php) or [revoke](../../src/Adapter/Http/Action/Api/V1/Authority/RevokeRolePermissionAction.php) Action admit each request. The Action dispatches the existing package command through the bus. A valid null success is required before considering the next write. |
+| 4 | [The API gate](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) and the [grant](../../src/Adapter/Http/Action/Api/V1/Authority/GrantRolePermissionAction.php) or [revoke](../../src/Adapter/Http/Action/Api/V1/Authority/RevokeRolePermissionAction.php) Action admit each request. The Action dispatches the existing package command through the bus. A valid response revision is required before considering the next write. |
 | 5–6 | `CustomRoleService` stops on failure or when the guard no longer passes, then refreshes authority after attempted writes. `RolesPage` hands the result to `ApplicationView`, which checks the originating visit, authentication context and fresh read permissions. A dispatched write is not rolled back or replayed. |
 | 7 | If the original query is still current, `RolesPage` reopens the panel with a fresh [`CatalogService.membership`](../../packages/react/src/features/authority/CatalogService.ts) read. The host releases the Apply slot after the handoff or when the visit or authentication context ends. |
 

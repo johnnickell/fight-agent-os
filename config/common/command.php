@@ -11,6 +11,7 @@ use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\Invita
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\EmailChangeGrant\CommandHandler\ExpireEmailChangeHandler;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\CommandHandler\ReconcileManagedPolicyHandler;
+use Fight\AccessControl\Application\AccessControl\ManagedPolicy\ManagedPolicyUnitOfWork;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\Service\ManagedPolicyPlanner;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\DeliverPasswordResetHandler;
 use Fight\AccessControl\Application\AccessControl\PasswordResetGrant\CommandHandler\ExpirePasswordResetDeliveryHandler;
@@ -105,7 +106,7 @@ return static function (Container $container): void {
                 $container->get(PermissionRepository::class),
                 $container->get(RoleRepository::class),
                 $container->get(ManagedPolicyPlanner::class),
-                $container->get(TransactionalUnitOfWork::class),
+                $container->get(ManagedPolicyUnitOfWork::class),
                 $container->get(EventDispatcher::class),
                 $container->get(Clock::class)
             );
