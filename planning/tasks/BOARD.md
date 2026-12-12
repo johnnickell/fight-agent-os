@@ -21,7 +21,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| — | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | — (standalone bug) | in-progress | — | — |
+| None | — | — | — | — | — | — |
 
 ## Ready Frontier
 
@@ -776,5 +776,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #434](https://github.com/johnnickell/fight-agent-os/pull/434) |
 | — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #442](https://github.com/johnnickell/fight-agent-os/pull/442) |
 | — | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | — (standalone bug) | done | — | [PR #448](https://github.com/johnnickell/fight-agent-os/pull/448) |
+| — | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | — (standalone bug) | done | — | — |
 | — | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | — (standalone bug) | done | — | [PR #449](https://github.com/johnnickell/fight-agent-os/pull/449) |
 <!-- /planning:board -->
