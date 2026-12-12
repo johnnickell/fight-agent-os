@@ -33,7 +33,7 @@ final readonly class GetUserAction
      * Constructs GetUserAction
      */
     public function __construct(
-        private QueryBus $queries,
+        private QueryBus $queryBus,
         private UserDetailResponder $responder
     ) {
     }
@@ -95,7 +95,7 @@ final readonly class GetUserAction
             throw new ValidationException(['user_id' => ['Invalid value.']]);
         }
 
-        $user = $this->queries->fetch(new GetUserById($id));
+        $user = $this->queryBus->fetch(new GetUserById($id));
         if ($user === null) {
             throw new ResourceNotFound();
         }
@@ -104,7 +104,7 @@ final readonly class GetUserAction
         }
         $roles = [];
         foreach ($user->getRoleIds() as $roleId) {
-            $role = $this->queries->fetch(new GetRoleById($roleId));
+            $role = $this->queryBus->fetch(new GetRoleById($roleId));
             if (!$role instanceof RoleView || !$role->getRoleId()->equals($roleId)) {
                 throw new LogicException('User role presentation is unavailable.');
             }

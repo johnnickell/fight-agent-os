@@ -111,9 +111,9 @@ final class Ingress
     {
         $openssl = getenv('FIGHT_INGRESS_OPENSSL') ?: 'openssl';
         foreach (['x509' => '-checkhost', 'verify' => '-verify_hostname'] as $command => $capability) {
-            [, $out, $err] = Native::process([$openssl, $command, '-help'], $main, capture: true);
+            [, $stdout, $stderr] = Native::process([$openssl, $command, '-help'], $main, capture: true);
             Native::require(
-                str_contains($out.$err, $capability),
+                str_contains($stdout.$stderr, $capability),
                 'OpenSSL hostname-verification capability missing; explicitly set FIGHT_INGRESS_OPENSSL'
             );
         }

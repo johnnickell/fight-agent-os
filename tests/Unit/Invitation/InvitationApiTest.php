@@ -383,26 +383,26 @@ final class InvitationApiTest extends TestCase
             EmailAddress::fromString('new@example.test'),
             InvitationMode::ORDINARY
         );
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::once())->method('execute')
             ->with(new InvitePendingUser($intent->getActorId(), $intent->getUserId(), $intent->getEmail()))
             ->willThrowException(new RuntimeException('private-marker'));
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
         $transactions = $this->createStub(TransactionalUnitOfWork::class);
         $transactions->method('isClosed')->willReturn(true);
         $audit = $this->createMock(MembershipEvidenceRepository::class);
         $audit->expects(self::never())->method('add');
 
-        $eventDispatcher = $this->createMock(EventDispatcher::class);
-        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
-            static function (CommandFailedEvent $event): never {
-                self::assertSame(['operation' => 'issue_invitation'], $event->getCommand()->toArray());
-                self::assertSame('Invitation did not complete normally.', $event->getErrorMessage());
+        $failureEvents = [];
+        $eventDispatcher = $this->createStub(EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event) use (&$failureEvents): never {
+                $failureEvents[] = $event;
                 throw new RuntimeException('Report unavailable.');
             }
         );
-        $handler = new IssueInvitationHandler($commands, $queries, $transactions, $audit, $eventDispatcher);
+        $handler = new IssueInvitationHandler($commandBus, $queryBus, $transactions, $audit, $eventDispatcher);
         try {
             $handler->handle(CommandMessage::create($intent));
             self::fail('Incomplete issuance was reported as complete.');
@@ -412,6 +412,9 @@ final class InvitationApiTest extends TestCase
             self::assertFalse($failure->getOutcome()->isAuditConfirmed());
             self::assertNull($failure->getOutcome()->getDelivery());
         }
+        self::assertCount(1, $failureEvents);
+        self::assertSame(['operation' => 'issue_invitation'], $failureEvents[0]->getCommand()->toArray());
+        self::assertSame('Invitation did not complete normally.', $failureEvents[0]->getErrorMessage());
     }
 
     /**

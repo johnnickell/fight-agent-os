@@ -9,18 +9,24 @@ use App\Application\Workspace\Checkout\CheckoutLinkConfirmation;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
 use App\Domain\Messaging\RedactedCommandAttempt;
 use App\Domain\Workspace\Checkout\Checkout;
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\Command\LinkCheckout;
 use App\Domain\Workspace\Checkout\Event\CheckoutLinked;
+use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Host\HostRepository;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
+use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectRepository;
+use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\Event\WorktreeLinked;
 use App\Domain\Workspace\Worktree\Worktree;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use App\Domain\Workspace\Worktree\WorktreeRepository;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -74,10 +80,28 @@ final readonly class LinkCheckoutHandler implements CommandHandler
         if ($commandMessage->payloadType()->toClassName() !== LinkCheckout::class) {
             throw new InvalidArgumentException('Unexpected Checkout command.');
         }
+        $workspaceId = $command->getWorkspaceId();
+        $projectId = $command->getProjectId();
+        $hostId = $command->getHostId();
+        $rootLocator = $command->getRootLocator();
+        $relativePath = $command->getRelativePath();
+        $confirmation = $command->getConfirmation();
+        $actorId = $command->getActorId();
+        $checkoutId = $command->getCheckoutId();
         $worktreeId = $command->getWorktreeId();
         $committed = false;
         try {
-            [$project, $checkout, $isNew] = $this->link($command);
+            [$project, $checkout, $isNew] = $this->link(
+                $workspaceId,
+                $projectId,
+                $hostId,
+                $rootLocator,
+                $relativePath,
+                $confirmation,
+                $actorId,
+                $checkoutId,
+                $worktreeId
+            );
             $committed = true;
             if ($isNew) {
                 $this->eventDispatcher->trigger(new CheckoutLinked($project->getId(), $checkout->getId()));
@@ -102,19 +126,25 @@ final readonly class LinkCheckoutHandler implements CommandHandler
      *
      * @return array{Project, Checkout, bool}
      */
-    private function link(LinkCheckout $command): array
-    {
-        $project = $this->projectRepository->getById(
-            $command->getWorkspaceId(),
-            $command->getProjectId()
-        ) ?? throw new ResourceNotFound();
+    private function link(
+        WorkspaceId $workspaceId,
+        ProjectId $projectId,
+        HostId $hostId,
+        string $rootLocator,
+        string $relativePath,
+        string $confirmation,
+        UserId $actorId,
+        CheckoutId $checkoutId,
+        WorktreeId $worktreeId
+    ): array {
+        $project = $this->projectRepository->getById($workspaceId, $projectId) ?? throw new ResourceNotFound();
         $host = $project->isActive() ? $this->hostRepository->findInitial() : null;
         [$reason, $evidence] = $this->inspectCheckoutLink->observe(
             $project,
             $host,
-            $command->getHostId(),
-            $command->getRootLocator(),
-            $command->getRelativePath()
+            $hostId,
+            $rootLocator,
+            $relativePath
         );
         $reason ??= CheckoutSourceMatch::decide(
             $project,
@@ -131,8 +161,8 @@ final readonly class LinkCheckoutHandler implements CommandHandler
             throw new ProjectConflict('checkout_confirmation');
         }
         $this->checkoutLinkConfirmation->require(
-            $command->getConfirmation(),
-            $command->getActorId(),
+            $confirmation,
+            $actorId,
             $project,
             $host,
             $evidence
@@ -157,16 +187,20 @@ final readonly class LinkCheckoutHandler implements CommandHandler
         [$checkout, $isNew] = $this->transactionalUnitOfWork->commitTransactional(function () use (
             $project,
             $host,
-            $command,
             $continuity,
-            $evidence
+            $evidence,
+            $checkoutId,
+            $worktreeId,
+            $rootLocator,
+            $relativePath,
+            $actorId
         ): array {
             $this->checkoutRepository->advanceProjectRevision($project);
             $checkout = $this->checkoutRepository->at($host->getId(), $continuity->getCommonPath());
             $isNew = $checkout === null;
             if ($checkout === null) {
                 $checkout = new Checkout(
-                    $command->getCheckoutId(),
+                    $checkoutId,
                     $project->getWorkspaceId(),
                     $project->getId(),
                     $host->getId(),
@@ -179,17 +213,17 @@ final readonly class LinkCheckoutHandler implements CommandHandler
                 $checkout->requireMatches($project->getId(), $continuity);
             }
             $worktree = new Worktree(
-                $command->getWorktreeId(),
+                $worktreeId,
                 $checkout,
-                $command->getRootLocator(),
-                $command->getRelativePath(),
+                $rootLocator,
+                $relativePath,
                 $continuity->getWorktreePath(),
                 $continuity->getWorktreeIdentity(),
                 $evidence->getApprovalIdentity(),
                 directoryIdentity: $continuity->getDirectoryIdentity()
             );
             $this->worktreeRepository->add($worktree);
-            $this->checkoutLinkAudit->linked($worktree, $isNew, $command->getActorId(), $this->clock->now());
+            $this->checkoutLinkAudit->linked($worktree, $isNew, $actorId, $this->clock->now());
 
             return [$checkout, $isNew];
         });

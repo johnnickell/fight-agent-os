@@ -11,12 +11,14 @@ use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Authorization\MembershipProgress;
 use App\Domain\Authorization\MembershipState;
 use App\Domain\Authorization\OperatorMembershipEvidence;
+use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Invitation\Command\InviteOrdinaryUser;
 use App\Domain\Messaging\RedactedCommandAttempt;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
@@ -24,6 +26,8 @@ use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
+use Fight\Common\Domain\Value\Identifier\Uuid;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
 use LogicException;
 use Throwable;
@@ -66,8 +70,12 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
         if ($commandMessage->payloadType()->toClassName() !== InviteOrdinaryUser::class) {
             throw new InvalidArgumentException('Unexpected ordinary invitation command.');
         }
+        $userId = $command->getUserId();
+        $email = $command->getEmail();
+        $operator = $command->getOperator();
+        $invocationId = $command->getInvocationId();
         try {
-            $this->invite($command);
+            $this->invite($userId, $email, $operator, $invocationId);
         } catch (Throwable $failure) {
             try {
                 $this->eventDispatcher->trigger(new CommandFailedEvent(
@@ -84,18 +92,11 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
     /**
      * Issues an invitation and reconciles its independently committed steps
      */
-    private function invite(InviteOrdinaryUser $command): void
+    private function invite(UserId $userId, EmailAddress $email, TrustedOperator $operator, Uuid $invocationId): void
     {
-        $userId = $command->getUserId();
-        $email = $command->getEmail();
         $systemId = SystemId::generate();
         $roleId = RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID);
-        $evidence = OperatorMembershipEvidence::membershipConfirmed(
-            $command->getOperator(),
-            $userId,
-            $roleId,
-            $command->getInvocationId()
-        );
+        $evidence = OperatorMembershipEvidence::membershipConfirmed($operator, $userId, $roleId, $invocationId);
         try {
             $this->assignmentPolicy->requireInstallation();
             $this->commandBus->execute(new InvitePendingUser($systemId, $userId, $email));

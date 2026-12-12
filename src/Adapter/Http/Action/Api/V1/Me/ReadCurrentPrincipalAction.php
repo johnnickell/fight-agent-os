@@ -27,7 +27,7 @@ final readonly class ReadCurrentPrincipalAction
     /**
      * Constructs ReadCurrentPrincipalAction
      */
-    public function __construct(private QueryBus $queries, private ReadCurrentPrincipalResponder $responder)
+    public function __construct(private QueryBus $queryBus, private ReadCurrentPrincipalResponder $responder)
     {
     }
 
@@ -62,7 +62,7 @@ final readonly class ReadCurrentPrincipalAction
             throw new AuthenticationRequired();
         }
         $principal = $provider->getCurrentPrincipal();
-        $identity = $this->queries->fetch(new GetUserById($principal->getUserId()));
+        $identity = $this->queryBus->fetch(new GetUserById($principal->getUserId()));
         if (
             !$identity instanceof UserView || !$identity->getUserId()->equals($principal->getUserId())
             || $identity->getState() !== UserState::ACTIVE

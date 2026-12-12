@@ -220,8 +220,8 @@ final readonly class Installation
                 array_push($args, '--file', $state.'/ingress.yaml');
             }
         } else {
-            $env = $this->checkout.'/.env';
-            array_push($args, '--env-file', file_exists($env) ? $env : '/dev/null');
+            $environmentPath = $this->checkout.'/.env';
+            array_push($args, '--env-file', file_exists($environmentPath) ? $environmentPath : '/dev/null');
             if ($shared) {
                 array_push($args, '--file', $this->main.'/var/local-ingress/main/ingress.yaml');
             }

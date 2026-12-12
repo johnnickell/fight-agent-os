@@ -128,10 +128,10 @@ final class DomainBinding
                 self::current($installation) === null,
                 'Checkout already has a domain binding; use its registered origin'
             );
-            $env = $installation->state().'/task.env';
-            if (Native::exists($env)) {
-                Native::require(!is_link($env), 'Private environment alias refused');
-                $lines = Native::lines(trim(Native::read($env)));
+            $environmentPath = $installation->state().'/task.env';
+            if (Native::exists($environmentPath)) {
+                Native::require(!is_link($environmentPath), 'Private environment alias refused');
+                $lines = Native::lines(trim(Native::read($environmentPath)));
                 foreach (['APP_BROWSER_ORIGIN', 'APP_ACTIVATION_ORIGIN', 'APP_PASSWORD_RESET_ORIGIN'] as $key) {
                     $matching = array_filter($lines, static fn (string $line): bool => str_starts_with(
                         $line,

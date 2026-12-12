@@ -29,15 +29,15 @@ const LOCAL_NETWORK_HELP_FLAGS = ['-h', '--help'];
 function options(array $args, Closure $showHelp, array $flags = [], array $values = [], array $repeat = []): array
 {
     $result = $positionals = $repeated = [];
-    while (($arg = array_shift($args)) !== null) {
-        if (in_array($arg, LOCAL_NETWORK_HELP_FLAGS, true)) {
+    while (($argument = array_shift($args)) !== null) {
+        if (in_array($argument, LOCAL_NETWORK_HELP_FLAGS, true)) {
             $showHelp();
         }
-        if (!str_starts_with($arg, '-')) {
-            $positionals[] = $arg;
+        if (!str_starts_with($argument, '-')) {
+            $positionals[] = $argument;
             continue;
         }
-        [$key, $value] = array_pad(explode('=', $arg, 2), 2, null);
+        [$key, $value] = array_pad(explode('=', $argument, 2), 2, null);
         Native::require(!isset($result[$key]) || in_array($key, $repeat, true), 'Option repeated: '.$key);
         if ($value === null && in_array($key, $flags, true)) {
             $result[$key] = true;

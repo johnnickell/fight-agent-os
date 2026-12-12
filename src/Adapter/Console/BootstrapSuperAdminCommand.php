@@ -72,10 +72,10 @@ final class BootstrapSuperAdminCommand extends Command
             return self::INVALID;
         }
         try {
-            $command = new BootstrapSuperAdmin($operator, $email, UserId::generate());
+            $userId = UserId::generate();
             try {
-                $this->commandBus->execute($command);
-                $state = $this->bootstrapProgress->inspect($command);
+                $this->commandBus->execute(new BootstrapSuperAdmin($operator, $email, $userId));
+                $state = $this->bootstrapProgress->inspect($userId, $email, $operator);
             } catch (IncompleteBootstrap $failure) {
                 $state = $failure->state();
             }
@@ -87,7 +87,7 @@ final class BootstrapSuperAdminCommand extends Command
                 'audit'      => $state->audit()
             ];
             if ($state->invitation() === 'confirmed') {
-                $result['user_id'] = $command->userId()->toString();
+                $result['user_id'] = $userId->toString();
             }
             if (!$state->isComplete()) {
                 $result['recovery'] = 'Inspect state; retry only without a Super Admin. Email conflicts stay failures.';

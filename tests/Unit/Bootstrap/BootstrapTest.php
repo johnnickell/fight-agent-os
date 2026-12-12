@@ -69,7 +69,7 @@ final class BootstrapTest extends TestCase
         self::assertSame('refused', $this->runBootstrap($operation, $this->command())->admission());
         self::assertCount(3, $this->effects);
         self::assertSame($command->toArray(), BootstrapSuperAdmin::fromArray($command->toArray())->toArray());
-        $evidence = BootstrapEvidence::completed($command);
+        $evidence = BootstrapEvidence::completed($command->operator(), $command->userId());
         self::assertSame('bootstrap:'.$command->operator()->operatorId(), $evidence->actorId());
         self::assertTrue($evidence->userId()->equals($command->userId()));
     }
@@ -79,17 +79,20 @@ final class BootstrapTest extends TestCase
      */
     public function testPresenceQueryFailure(): void
     {
-        $eventDispatcher = $this->createMock(EventDispatcher::class);
-        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
-            static function (CommandFailedEvent $event): never {
-                self::assertSame(['operation' => 'bootstrap_super_admin'], $event->getCommand()->toArray());
-                self::assertSame('Super Admin bootstrap did not complete normally.', $event->getErrorMessage());
+        $failureEvents = [];
+        $eventDispatcher = $this->createStub(EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event) use (&$failureEvents): never {
+                $failureEvents[] = $event;
                 throw new RuntimeException('Report unavailable.');
             }
         );
         $operation = $this->operation('presence', $eventDispatcher);
         self::assertSame('unknown', $this->runBootstrap($operation, $this->command())->admission());
         self::assertSame([], $this->effects);
+        self::assertCount(1, $failureEvents);
+        self::assertSame(['operation' => 'bootstrap_super_admin'], $failureEvents[0]->getCommand()->toArray());
+        self::assertSame('Super Admin bootstrap did not complete normally.', $failureEvents[0]->getErrorMessage());
     }
 
     /**
@@ -261,16 +264,16 @@ final class BootstrapTest extends TestCase
         $this->state = new BootstrapState('admitted', 'missing', 'missing');
         $this->superAdmin = false;
         $this->effects = [];
-        $users = $this->createStub(UserRepository::class);
-        $users->method('hasRoleAssignment')->willReturnCallback(function () use ($failure): bool {
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('hasRoleAssignment')->willReturnCallback(function () use ($failure): bool {
             if ($failure === 'presence') {
                 throw new RuntimeException('private-marker');
             }
 
             return $this->superAdmin;
         });
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(static function ($query) use ($failure) {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(static function ($query) use ($failure) {
             if ($query instanceof GetRoleById) {
                 return $failure === 'role' ? null : new RoleView(
                     $failure === 'wrong-role' ? RoleId::generate() : $query->getRoleId(),
@@ -318,8 +321,8 @@ final class BootstrapTest extends TestCase
 
             return $this->state;
         });
-        $bus = $this->createStub(CommandBus::class);
-        $bus->method('execute')->willReturnCallback(function (Command $command) use ($failure): void {
+        $packageCommandBus = $this->createStub(CommandBus::class);
+        $packageCommandBus->method('execute')->willReturnCallback(function (Command $command) use ($failure): void {
             $this->effects[] = $command::class;
             if ($command instanceof ReconcileManagedPolicy && $failure === 'policy') {
                 throw new RuntimeException('private-marker');
@@ -355,9 +358,9 @@ final class BootstrapTest extends TestCase
         );
 
         $handler = new BootstrapSuperAdminHandler(
-            $bus,
-            $queries,
-            $users,
+            $packageCommandBus,
+            $queryBus,
+            $userRepository,
             $progress,
             new \Tests\Support\InstallationCatalogFixture(),
             $transactionalUnitOfWork,
@@ -383,7 +386,7 @@ final class BootstrapTest extends TestCase
             return $failure->state();
         }
 
-        return $this->bootstrapProgress->inspect($command);
+        return $this->bootstrapProgress->inspect($command->userId(), $command->email(), $command->operator());
     }
 
     /**

@@ -48,8 +48,8 @@ final readonly class DirectHttps
                 $override === false || $override === self::ORIGIN,
                 'Unset the shell APP_BROWSER_ORIGIN override before local HTTPS setup'
             );
-            $env = $this->root.'/.env';
-            $before = Native::read($env);
+            $environmentPath = $this->root.'/.env';
+            $before = Native::read($environmentPath);
             $content = self::configured($before);
             Native::require(
                 Native::text(['mkcert', '-version'], $this->root) === 'v1.4.4',
@@ -62,8 +62,11 @@ final readonly class DirectHttps
             Native::require(chmod(dirname($directory), 0700) && chmod($directory, 0700), 'Cannot protect TLS path');
             Native::run(['mkcert', '-cert-file', $cert, '-key-file', $key, 'localhost'], $this->root);
             Native::require(chmod($cert, 0600) && chmod($key, 0600), 'Cannot protect direct TLS files');
-            Native::require(!is_link($env) && Native::read($env) === $before, 'TLS leaf created but .env changed');
-            Native::writePrivate($env, $content);
+            Native::require(
+                !is_link($environmentPath) && Native::read($environmentPath) === $before,
+                'TLS leaf created but .env changed'
+            );
+            Native::writePrivate($environmentPath, $content);
             echo "Updated only APP_BROWSER_ORIGIN in .env; existing key preserved.\n";
             echo "Ready. Start or refresh the complete stack with ./bin/up\n";
 
@@ -136,8 +139,11 @@ REGEX;
      */
     private function settings(array $compose): array
     {
-        $env = $this->root.'/.env';
-        Native::require(is_file($env) && !is_link($env), 'Create a regular .env file before HTTPS setup');
+        $environmentPath = $this->root.'/.env';
+        Native::require(
+            is_file($environmentPath) && !is_link($environmentPath),
+            'Create a regular .env file before HTTPS setup'
+        );
         Native::text(['git', 'check-ignore', '--quiet', '.env'], $this->root);
         $model = Native::query([...$compose, 'config', '--format', 'json'], $this->root);
         $settings = $model['services']['https_php']['environment'] ?? [];
