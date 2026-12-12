@@ -29,8 +29,15 @@ export default function installBuildStages(pi: ExtensionAPI) {
         if (message === 'build-repair-limit-invalid') {
           message = 'Enter a larger positive whole number that Pi can store exactly.';
         }
-        if (message === 'build-repair-review-required') {
-          message = 'No new approval recorded. Run independent Review of the current candidate in the same Build, using the last stage’s repair total and unchanged usage. Once Review settles, enter /fight-repair-limit again.';
+        if (message === 'build-repair-checkout-required') {
+          message = 'No new approval recorded. Verify the original registered Build checkout and repository before retrying.';
+        }
+        if (message === 'build-repair-candidate-changed') {
+          message = 'No new approval recorded. The checkout must be on the Build’s recorded branch and commit before increasing this total.';
+        }
+        if (message === 'build-repair-review-required' || message === 'build-repair-review-retry') {
+          const action = message === 'build-repair-review-retry' ? 'Retry' : 'Run';
+          message = `No new approval recorded. ${action} independent Review of the current candidate on the Build branch, using the last stage’s repair total and unchanged usage. Once Review binds and settles, enter /fight-repair-limit again.`;
         }
         if (match && ['build-repair-operator-required', 'build-repair-history-required'].includes(message)) {
           if (ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager)) {

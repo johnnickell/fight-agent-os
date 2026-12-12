@@ -227,7 +227,7 @@ const repairs = async () => {
     return outcome;
   };
   // Older Engineers saved only their input head, even when they committed.
-  const legacyRequest = fresh('legacy-committing-engineer', 'engineer', 10, true);
+  const { branch: _notRecorded, ...legacyRequest } = fresh('legacy-committing-engineer', 'engineer', 10, true);
   git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Legacy Engineer output');
   const legacyHead = git('rev-parse', 'HEAD');
   assert.notEqual(legacyHead, legacyRequest.head);
@@ -263,9 +263,58 @@ const repairs = async () => {
         await refused(legacyOwner, { ...fresh(`${label}-wrong-run`, 'reviewer', 10), repairLimit: 10, context: `${context}.other` },
           /accounting-changed/, 'recovery Review cannot move to another run');
       }
+      let retryHead = legacyHead;
+      if (pending) {
+        const request = { ...fresh(`${label}-failed-review`, 'reviewer', 10), repairLimit: 10 };
+        const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+        // Advance the disposable repo after preflight, before the SDK can bind the requested head.
+        registry.spawn = function (...args) {
+          git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Head moves before Review binds');
+          return spawn.apply(this, args);
+        };
+        let result;
+        try { result = await call(legacyOwner, 'fight_build_stage', request); }
+        finally { registry.spawn = spawn; }
+        assert.equal(result.isError, true, text(result));
+        const failed = JSON.parse(text(result));
+        assert.equal(failed.admitted, false);
+        assert.equal(failed.executionSettled, true);
+        assert.equal(failed.reason, 'stage-candidate-changed');
+        assert.equal(failed.head, legacyHead);
+        retryHead = git('rev-parse', 'HEAD');
+        assert.notEqual(retryHead, legacyHead);
+        const failedLedger = ledger(), beforeRetry = starts;
+        for (const head of [retryHead, legacyHead]) {
+          git('update-ref', 'HEAD', head);
+          try {
+            const denied = await command(legacyOwner, 'TASK-00561 15');
+            assert.equal(denied.level, 'warning', denied.message);
+            assert.match(denied.message, /retry independent Review.*unchanged usage/i);
+            assert.equal(starts, beforeRetry);
+            assert.deepEqual(ledger(), failedLedger);
+          } finally { git('update-ref', 'HEAD', retryHead); }
+        }
+      }
       const reviewed = await dispatch(legacyOwner, `${label}-review`, 'reviewer', 10, 10);
-      assert.equal(reviewed.head, legacyHead);
+      assert.equal(reviewed.head, retryHead);
       assert.deepEqual(ledger().slice(0, saved.length), saved);
+      if (pending) {
+        const reviewLedger = ledger(), beforeApproval = starts;
+        git('update-ref', 'HEAD', legacyHead, retryHead);
+        try {
+          const staleHead = await command(legacyOwner, 'TASK-00561 15');
+          assert.equal(staleHead.level, 'warning', staleHead.message);
+          assert.match(staleHead.message, /Review of the current candidate.*unchanged usage/);
+        } finally { git('update-ref', 'HEAD', retryHead, legacyHead); }
+        git('switch', '-c', 'topic/wrong-approval-branch');
+        try {
+          const staleBranch = await command(legacyOwner, 'TASK-00561 15');
+          assert.equal(staleBranch.level, 'warning', staleBranch.message);
+          assert.match(staleBranch.message, /recorded branch and commit/);
+        } finally { git('switch', reviewed.branch); }
+        assert.equal(starts, beforeApproval);
+        assert.deepEqual(ledger(), reviewLedger);
+      }
       const approved = await command(legacyOwner, 'TASK-00561 15');
       assert.equal(approved.level, 'info', approved.message);
       assert.match(approved.message, /10 repairs used.*Approved total 15.*5 available/);
@@ -290,7 +339,7 @@ const repairs = async () => {
       manager.appendCustomEntry(allowance, { task: previous.data.task, afterEntry: previous.id, previousLimit: 5, repairsUsed: 5, limit });
     }
     for (const role of ['engineer', 'reviewer']) {
-      const request = fresh(`legacy-${role}-${used}`, role, used, role === 'engineer');
+      const { branch: _notRecorded, ...request } = fresh(`legacy-${role}-${used}`, role, used, role === 'engineer');
       manager.appendCustomEntry(attempt, { ...request, workflow: 'build', parent, repairLimit: limit, executionSettled: true });
     }
   }
@@ -317,6 +366,11 @@ const repairs = async () => {
     ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir)));
     assert.equal(owner.sessionId, parent);
     assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), saved);
+    git('switch', '-c', 'topic/other-legacy-branch');
+    try {
+      await refused(owner, { ...fresh('legacy-branch-drift', 'qa', 10), branch: 'topic/other-legacy-branch', repairLimit: 15 },
+        /accounting-changed/, 'approval pins the current branch when older history lacks one');
+    } finally { git('switch', 'topic/controlled-consumer'); }
     const qa10 = await dispatch(owner, 'qa-10', 'qa', 10, 15);
     assert.equal(qa10.repairLimit - qa10.repairsUsed, 5);
     assert.equal((await command(owner, 'TASK-00561 12')).level, 'warning');

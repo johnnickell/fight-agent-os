@@ -1,0 +1,21 @@
+import { execFileSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
+
+export const git = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, maxBuffer: 1024 * 1024,
+}).trim();
+export const canonical = path => typeof path === 'string' && isAbsolute(path) && realpathSync(path) === path;
+
+export function requireRegisteredCheckout(cwd, { checkout, base }) {
+  if (!canonical(checkout) || git(checkout, 'rev-parse', '--show-toplevel') !== checkout) throw new Error('stage-checkout-mismatch');
+  const registrations = git(cwd, 'worktree', 'list', '--porcelain', '-z').split('\0');
+  const common = path => realpathSync(git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
+  if (!registrations.includes(`worktree ${checkout}`) || common(cwd) !== common(checkout)) throw new Error('stage-checkout-unregistered');
+  // Git lists the primary worktree first, even when invoked from a linked checkout.
+  if (registrations[0] !== `worktree ${base}` || !canonical(base) || common(base) !== common(checkout)) throw new Error('stage-base-mismatch');
+}
+
+export function readCandidate(checkout) {
+  return { head: git(checkout, 'rev-parse', 'HEAD'), branch: git(checkout, 'branch', '--show-current') };
+}

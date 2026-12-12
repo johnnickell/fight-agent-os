@@ -212,6 +212,20 @@ test('only a native allowance for the last settled Build attempt extends the sha
   assert.throws(() => repairAllowance(f.ctx, f.request.task, 16), /unreconciled/);
 });
 
+test('an approval already recorded against an unbound attempt cannot be used, but Review can retry without a debit', t => {
+  const { ctx, request, entries } = fixture(t, 'reviewer');
+  const parent = ctx.sessionManager.getSessionId();
+  const previous = { ...request, workflow: 'build', parent, repairLimit: 10, repairsUsed: 10, executionSettled: true, admitted: false };
+  entries.push({ type: 'custom', id: 'unbound-review', customType: 'fight-build-sdk-attempt-v1', data: previous },
+    { type: 'custom', customType: 'fight-build-repair-allowance-v1', data: { task: request.task,
+      afterEntry: 'unbound-review', previousLimit: 10, repairsUsed: 10, limit: 15 } });
+  const retry = { ...previous, head: '1'.repeat(40) };
+  stageHistory(entries, retry, parent);
+  for (const patch of [{ repairLimit: 15, head: previous.head }, { role: 'qa' }, { context: '/other' }, { branch: 'other' }]) {
+    assert.throws(() => stageHistory(entries, { ...retry, ...patch }, parent), /accounting-changed/);
+  }
+});
+
 function engine(f, behavior = 'completed', deferPromise = false) {
   let record, calls = 0, signal;
   const registry = { ...f.registry, getRecord: () => record, spawn(_pi, _ctx, type, prompt, options) {
