@@ -365,6 +365,77 @@ test('recovers split legacy Land closeout and PR-link commits without changing e
   assert.throws(reviewBinding.check, /original publication branch/);
   git('-C', checkout, 'switch', row.branch);
   git('-C', checkout, 'update-ref', 'HEAD', b, c);
+  writeHistory();
+  const landEntry = entry, landBytes = readFileSync(receipt, 'utf8');
+  const refusal = { ...request, attempt: join(recovered.run, '25-engineer'), state: 'error', upstreamStatus: 'failed',
+    executionSettled: true, admitted: false, session: null, effective: null, reason: 'stage-publication-changed',
+    publicationAdmissionError: 'Historical admission conflict', revisionPublication: publication };
+  mkdirSync(refusal.attempt);
+  const refusalReceipt = join(refusal.attempt, 'sdk-outcome.json');
+  const dispatch = ({ workflow, parent, task, base, checkout, branch, head, context, role, attempt,
+    repair, repairsUsed, repairLimit, revisionPublication } = refusal) => attemptEntry({ workflow, parent, task, base, checkout,
+    branch, head, context, role, attempt, repair, repairsUsed, repairLimit, revisionPublication, executionSettled: false });
+  const started = dispatch();
+  const saveRefusal = (data = refusal, start = dispatch(data)) => {
+    const failed = attemptEntry(data);
+    writeFileSync(refusalReceipt, JSON.stringify(data));
+    writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, landEntry, start, failed]
+      .map(item => JSON.stringify(item) + '\n').join(''));
+    return failed;
+  };
+  const failed = saveRefusal(refusal, started);
+  const evidence = [file, receipt, refusalReceipt, recovered.ledger, ...paths.map(path => join(checkout, path))];
+  const snapshot = () => evidence.map(path => readFileSync(path, 'utf8'));
+  const before = snapshot();
+  setPR({ headRefOid: a });
+  await assert.rejects(resolve, /published PR head disagree/);
+  setPR();
+  const retry = await resolve();
+  assert.deepEqual([retry.previous, retry.checkpoint, retry.publication, retry.revisionReady, retry.repairsUsed, retry.limit],
+    [refusal, failed.id, recovered.publication, true, 1, 5]);
+  const retryEntries = [landEntry, started, failed];
+  const retryStage = () => checkPublicationStage(native, request, retryEntries);
+  assert.throws(() => checkPublicationStage(ctx, request, retryEntries), /enter \/skill:build TASK-00317 --revise/);
+  claimBuild(taskDir, row.parent, recovered.run);
+  try {
+    const pin = { entry: failed.id, publication: retry.publication, context: row.context, revision: false };
+    recoveredPublications.set(native.sessionManager, pin);
+    assert.throws(retryStage, /enter \/skill:build TASK-00317 --revise/);
+    pin.revision = true;
+    assert.throws(retryStage, /Pending local edits/);
+    for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
+    pin.revision = true;
+    const fresh = retryStage();
+    setPR({ headRefOid: a });
+    assert.throws(fresh.check, /published PR head disagree/);
+    setPR();
+    assert.throws(fresh.check, /enter \/skill:build TASK-00317 --revise/);
+    pin.revision = true;
+    retryStage().check();
+    writeFileSync(receipt, JSON.stringify({ ...row, head: b }));
+    assert.throws(retryStage, /outcome disagrees/);
+    await assert.rejects(resolve, /outcomes disagree/);
+  } finally {
+    writeFileSync(receipt, landBytes);
+    for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), before[4 + index]);
+    recoveredPublications.delete(native.sessionManager);
+    releaseBuilds(row.parent, taskDir);
+  }
+  assert.deepEqual(snapshot(), before);
+  writeFileSync(refusalReceipt, JSON.stringify({ ...refusal, admitted: true }));
+  await assert.rejects(resolve, /outcomes disagree/);
+  for (const [patch, reason] of [
+    [{ executionSettled: false }, /dispatch has not settled/],
+    [{ admitted: true }, /Historical admission conflict/],
+    [{ reason: 'timeout' }, /Historical admission conflict/],
+    [{ revisionPublication: { ...publication, head: a } }, /original publication/],
+  ]) {
+    saveRefusal({ ...refusal, ...patch });
+    await assert.rejects(resolve, reason);
+  }
+  saveRefusal(refusal, dispatch({ ...refusal, attempt: join(recovered.run, 'unexpected') }));
+  await assert.rejects(resolve, /outcome disagrees with its original dispatch/);
+  rmSync(refusal.attempt, { recursive: true });
   writeHistory({ ...row, publication });
   assert.equal((await resolve()).publication.head, b);
   writeHistory({ ...row, head: b, publication: capturePublication({ ...row, head: b }, { baseBranch: 'develop' }) });
