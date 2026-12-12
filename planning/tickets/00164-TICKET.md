@@ -28,17 +28,17 @@ Use supported local config and iTerm2 APIs, with explicit setup and permission f
 
 ## Acceptance and evidence
 
-Switch the two Gruvbox variants in both directions using isolated settings and a disposable iTerm2 profile. Verify new sessions and persistent iTerm2 profile colors after relaunch; report the effect on existing tabs. Validate all remaining palette mappings against the qualified inventory and prove missing or unsupported targets do not silently degrade the result.
+For the two Gruvbox variants, switch in both directions using isolated settings and an offline iTerm2 API stand-in. Verify fresh Herdr, zsh, and Pi sessions, check matched Light rendering in a disposable iTerm2 session, and document the effect on existing tabs. Saving the iTerm2 default remains required; the operator withdrew live saved-profile and app relaunch tests for this first slice. Validate all remaining palette mappings against the qualified inventory and prove missing or unsupported targets do not silently degrade the result.
 
 ## TASKs
 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00713](../tasks/00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | ready-for-agent |
+| [TASK-00713](../tasks/00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | done |
 | [TASK-00714](../tasks/00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
 
-[Herdr theme settings](https://herdr.dev/docs/configuration), [Pi theme settings](https://pi.dev/docs/latest/themes), and the existing [agnoster instructions](../../harness/pi/README.md#match-herdrs-built-in-colors) document the configuration paths. iTerm2's [profile API](https://iterm2.com/python-api/profile.html) and [preset API](https://iterm2.com/python-api/colorpresets.html) document the candidate route, but saving and reading back a full preset on the installed app still needs live qualification.
+[Herdr theme settings](https://herdr.dev/docs/configuration), [Pi theme settings](https://pi.dev/docs/latest/themes), and the existing [agnoster instructions](../../harness/pi/README.md#match-herdrs-built-in-colors) document the configuration paths. iTerm2's [profile API](https://iterm2.com/python-api/profile.html) and [preset API](https://iterm2.com/python-api/colorpresets.html) document the save and readback path. For the Gruvbox slice, verify that path offline; a disposable visual check does not qualify a live save.

@@ -93,6 +93,107 @@ Missing mappings/stack/custody stay unavailable, never silently fall back to mai
 conversation context. `/fight-workspace [open|close]` provides manual open/recovery and companion-only close.
 See [workspace ownership, controls and recovery](WORKSPACE.md).
 
+### Set matching Gruvbox defaults on macOS
+
+`fight-theme gruvbox-dark` and `fight-theme gruvbox-light` set saved defaults for Herdr, iTerm2,
+Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either command:
+
+1. Install Python 3.11 or newer, and make a private environment for the command:
+
+   ```sh
+   python3 -m venv "$HOME/.local/share/fight-theme"
+   "$HOME/.local/share/fight-theme/bin/python" -m pip install 'iterm2>=2.33' tomlkit
+   mkdir -p "$HOME/.local/bin" "${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme"
+   ```
+
+   Save this wrapper as `$HOME/.local/bin/fight-theme`, replace the checkout path, then run
+   `chmod +x "$HOME/.local/bin/fight-theme"`. Ensure `$HOME/.local/bin` is on your `PATH`.
+
+   ```sh
+   #!/bin/sh
+   exec "$HOME/.local/share/fight-theme/bin/python" '/absolute/checkout/harness/pi/bin/fight-theme' "$@"
+   ```
+
+2. In the `.zshrc` that loads Oh My Zsh, keep `ZSH_THEME=agnoster` and add the line below **after**
+   Oh My Zsh loads. Use the absolute checkout path and keep the `# fight-theme` marker. Open a new
+   interactive zsh after setup or changes to `.zshrc`. The hook supplies `fight-theme` in that shell
+   only after agnoster loads. Run it there by name, not by path or from a script.
+
+   ```zsh
+   source '/absolute/checkout/harness/pi/agnoster/fight-theme.zsh' # fight-theme
+   ```
+
+3. Copy both Gruvbox theme files from the same checkout to your Pi agent directory. The command
+   checks the copies against the checkout; installing the Fight package alone is not enough.
+   If you use `PI_CODING_AGENT_DIR`, export the same absolute directory for Pi and `fight-theme`
+   before copying. Use `export PI_CODING_AGENT_DIR="$HOME/path/to/agent"`, not a literal `~` or a
+   relative path. Unset or empty uses `$HOME/.pi/agent`. If you normally launch Pi with `--agent-dir`,
+   export that same absolute directory for this setup and for `fight-theme`.
+
+   ```sh
+   mkdir -p "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes"
+   cp '/absolute/checkout/harness/pi/themes/fight-gruvbox-dark.json' \
+     '/absolute/checkout/harness/pi/themes/fight-gruvbox-light.json' \
+     "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes/"
+   ```
+
+   If Pi already loads these two themes via the Fight package, [exclude those package copies](https://pi.dev/docs/latest/packages#select-package-resources)
+   to avoid duplicate names. In Herdr, select a fixed theme with no custom color overrides. If Pi already
+   has an explicit System or Automatic setting, choose a fixed user theme first. The command does not
+   turn automatic modes off.
+4. In iTerm2, enable its Python API and grant the script permission if requested. Import the upstream
+   [gruvbox-dark.itermcolors][iterm-gruvbox-dark] and [gruvbox-light.itermcolors][iterm-gruvbox-light]
+   files using **Settings → Profiles → Colors → Color Presets → Import**. Keep the filenames as
+   shown; Fight checks every imported color against these files. Choose a regular local profile as
+   the default yourself. For that profile, turn off **Use separate colors for light and dark mode**.
+   Use **Other Actions → Save Profile as JSON** to find the profile's `Guid`. Export it in the shell
+   that will run the command:
+
+   ```sh
+   export FIGHT_THEME_ITERM_PROFILE_GUID='paste-the-profile-guid-here'
+   ```
+
+   iTerm2 must already be running. The command neither enables its API nor changes its default
+   profile. It refuses Dynamic Profiles, a custom preferences folder, and separate color slots:
+   the command writes one color set, not both appearance slots.
+
+If you set `HERDR_CONFIG_PATH`, export the same absolute file path for `fight-theme` and Herdr.
+The command refuses empty or relative overrides: an empty override does not use the default, and a
+relative path depends on where Herdr starts. Without an override, leave `XDG_CONFIG_HOME` unset for
+`$HOME/.config/herdr/config.toml`, or export an absolute directory for `$XDG_CONFIG_HOME/herdr/config.toml`.
+The command refuses a relative exported `XDG_CONFIG_HOME` even with an absolute Herdr override.
+With an exported empty `XDG_CONFIG_HOME` and no override, Herdr can read
+`herdr/config.toml` from the launch directory. Unset `XDG_CONFIG_HOME` or use an absolute `HERDR_CONFIG_PATH`
+before running `fight-theme`.
+A trusted project's `theme` setting or Pi's `--use-theme` flag overrides the saved user default.
+For zsh, start with `ZDOTDIR` unset for `$HOME/.zshrc`, or set it to an absolute startup directory
+before `.zshrc` loads (for example, in `.zshenv`). Empty and relative `ZDOTDIR` values are refused.
+For both tools, leave `XDG_CONFIG_HOME` unset or export an absolute directory before the agnoster
+hook loads. The hook reads and remembers `${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`.
+`fight-theme` updates that file even if zsh did not export the variable. A relative startup value is
+refused. Changing the variable after startup does not move agnoster's selection file; start a new zsh
+with the new setup to use a different file. Herdr still uses the environment it inherits, not the
+hook's startup value.
+
+Run either command, then start new sessions normally. No existing sessions are restarted. Open
+iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
+defaults is written. Each settings path, including a symlink, must point to its own intended file.
+The command checks all three local settings paths for overlap with the standard zsh startup and logout
+files in `$HOME`, `ZDOTDIR`, and `/etc`, including `.zshenv`. It also protects the documented
+`$HOME/.local/bin/fight-theme` launcher, the Fight hook, palette files, and the checkout's command
+script. It does not run startup files or follow additional files they source. The command also
+refuses to replace an existing agnoster selection unless it contains
+exactly `gruvbox-dark` or `gruvbox-light` followed by a newline. For first use, leave the selection
+file absent; if the path points to a different file, fix the link instead of editing that file.
+Herdr and Pi settings are checked as TOML and JSON, not by whether they belong to the app.
+If a write or readback fails, inspect the per-target report, correct the problem, and rerun the same
+command. Changes already made are not rolled back.
+To go back to a non-Gruvbox look, restore the Herdr, iTerm2 and Pi settings manually, and remove the
+zsh hook line.
+
+[iterm-gruvbox-dark]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-dark.itermcolors
+[iterm-gruvbox-light]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-light.itermcolors
+
 <a id="match-herdrs-gruvbox-colors"></a>
 
 ### Match Herdr's built-in colors
