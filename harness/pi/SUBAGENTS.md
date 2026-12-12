@@ -188,8 +188,24 @@ wall-clock jumps. Missing/replaced records, unsettled execution or possibly-star
 old terminal status alone is not quiescence. Reload restores the unresolved-attempt hold. Inspect the original
 execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or
 switch execution routes to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
-A completed Land worker may have removed its own checkout. The coordinator checks the stopped worker's
-original binding and reads the publication and cleanup receipts from the canonical checkout.
+A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
+head in the settled outcome. The head may equal Land's input or follow it. If Land removed its worktree,
+recovery compares the retained branch with the PR and reports the verified publication without selecting a
+checkout or starting a stage.
+
+For a revision, exit the original coordinator normally and use a fresh ordinary Pi terminal in the same
+repository with the reviewed provider copy loaded. Enter `/skill:build TASK-NNNNN` without options. Verify the
+same run and displayed repair count, then name the same PR and requested revision. Pi checks the publication
+again before SDK dispatch and before binding the child. Recovery spends no repair; use the existing ledger
+rules for the subsequent Engineer stage. Do not replay Land or replace the Build. Review and applicable QA
+must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
+
+For an older settled outcome without publication evidence, recovery supports a same-repository GitHub PR
+into `develop` tied to the committed TASK record. If the published head differs from Land's input, it must
+have that input as its only parent, with changes limited to the TASK closeout, generated planning sections and
+planning lines that identify this TASK or PR. Pending edits and prose are not publication evidence. If Pi reports conflicting history, a changed PR, unverified
+closeout or uncertain execution, reconcile that evidence with the original owner before retrying. If Pi
+reports another active owner, use that terminal; do not remove its lock to retry.
 
 If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and
 canonical ledger first. Confirm the exact PR and remote head, the completed cleanup and the absence of

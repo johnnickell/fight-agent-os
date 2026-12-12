@@ -3,7 +3,7 @@ import { closeSync, constants, fstatSync, mkdirSync, openSync, readSync, readFil
 import { resolve } from 'node:path';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, releaseBuilds, resolveBuild } from './build/repair-owner.mjs';
+import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, recoveredPublications, releaseBuilds, resolveBuild } from './build/repair-owner.mjs';
 import { attemptEntry } from './build/history.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
@@ -106,10 +106,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports.`;
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
+    const published = !run.publication ? '' : ` Pi verified the original open PR ${run.publication.pr} into ${run.publication.baseBranch} at ${run.publication.head}. Keep all local edits. ${run.previous.role === 'land' && run.previous.state === 'completed' ? 'If the operator asked for a substantive revision, start with fresh Engineer. Otherwise report the current state; do not dispatch or publish again. ' : ''}A substantive revision needs fresh independent Review, applicable QA and exact revised-head hosted proof on this same PR.`;
     const next = run.reviewHead
       ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
       : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
-    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair. ${next} Never replay a settled stage or infer acceptance.`;
+    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${published} ${next} Never replay a settled stage or infer acceptance.`;
   };
   const selectRecovered = (ctx: ExtensionContext, run: RecoveredBuild) => {
     const manager = ctx.sessionManager, entries = manager.getEntries();
@@ -120,6 +121,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     }
     workflow.resumeBuild({ entries, sessionId, checkpoint: run.checkpoint, task: run.task,
       target: run.previous?.checkout ?? run.checkout, cwd: ctx.cwd }, hasSkill, persistRole);
+    if (run.publication) recoveredPublications.set(manager, { entry: entries.findLast(attemptEntry)?.id, publication: run.publication });
     failure = undefined;
     publishWorkflow(manager, workflow);
   };
@@ -189,6 +191,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
               if (!simple) throw new Error(`Use /skill:build ${task} without scope or checkout options to recover the original Build.`);
               if (workflow.taskId !== null && workflow.taskId !== task) {
                 throw new Error(`This terminal is assigned to ${workflow.taskId}. Open an unassigned Pi terminal in the same repository and enter /skill:build ${task}.`);
+              }
+              if (run.publication?.removed) {
+                ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected. Reconcile the original checkout with its owner before requesting a revision.`, 'info');
+                return { action: 'handled' as const };
               }
               if (run.parent === sessionId) {
                 claimBuild(run.taskDir, sessionId, run.run);

@@ -44,6 +44,15 @@ choosing the next unfinished step. Recovery spends no repair and needs no new ap
 an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
 never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
+If Land already published and the maintainer asks for a substantive revision, use the same command in a
+fresh ordinary Pi terminal after [safe adoption](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption).
+Name the requested revision and the same PR in the owning terminal. Use the published commit Pi verified,
+not Land's input. Preserve pending edits, the original reports, the role pins and the repair ledger. Start with
+fresh Engineer on the retained checkout, then obtain fresh independent Review, applicable QA and hosted
+proof at the exact revised PR head. Prior acceptance covers only the original work. Do not switch PRs or
+replay Land. A verified publication with a removed checkout is report-only; reconcile the original checkout
+with its owner before asking Build to dispatch.
+
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
 there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
 with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`

@@ -1,5 +1,6 @@
 import { isSdkSession, sessionWorkflow } from './authority.mjs';
 import { readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { completedLand, recoverPublication } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 const allowanceType = 'fight-build-repair-allowance-v1';
@@ -36,7 +37,8 @@ export function repairAllowance(ctx, task, limit) {
     current = readCandidate(previous.checkout);
   } catch { throw new Error('build-repair-checkout-required'); }
   if (previous.admitted === false) throw new Error('build-repair-review-retry');
-  const candidate = historyCandidate(previous), approval = approvalAfter(entries, task, entry);
+  const candidate = completedLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
+  const approval = approvalAfter(entries, task, entry);
   const branch = candidate.branch ?? approval?.branch;
   if (!current.branch || (branch !== undefined && branch !== current.branch)) throw new Error('build-repair-candidate-changed');
   if (candidate.head !== current.head) {
@@ -49,7 +51,7 @@ export function repairAllowance(ctx, task, limit) {
 
 // Admission guards over Build's existing append-only session evidence. This is
 // not a workflow scheduler: Build still inspects reports and chooses every stage.
-export function stageHistory(entries, request, parentSession) {
+export function stageHistory(entries, request, parentSession, publication = () => undefined) {
   const prior = entries.filter(attemptEntry);
   if (prior.at(-1)?.data.executionSettled !== true && prior.length) throw new Error('stage-execution-unreconciled');
   const taskEntries = prior.filter(entry => entry.data.task === request.task);
@@ -81,9 +83,9 @@ export function stageHistory(entries, request, parentSession) {
   }
   // The next stage carries the approved total even when it does not spend a repair.
   if (previous && (previous.repairLimit !== request.repairLimit || approval)) {
-    const { head, branch } = historyCandidate(previous);
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
         previous.context !== request.context || !matchesRepairApproval(approval, previous)) throw new Error('stage-repair-accounting-changed');
+    const { head, branch } = completedLand(previous) && publication() || historyCandidate(previous);
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.

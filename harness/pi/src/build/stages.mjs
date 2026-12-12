@@ -5,7 +5,8 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
 import { stageHistory } from './history.mjs';
-import { checkPreparedStage } from './repair-owner.mjs';
+import { checkPreparedStage, checkPublicationStage } from './repair-owner.mjs';
+import { capturePublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
@@ -46,7 +47,9 @@ export function prepareStage(ctx, request, { registry }) {
   if (!/^TASK-\d{5}$/.test(request.task) || !role) fail('stage-assignment-invalid');
   request = { ...request, role, workflow };
   const entries = ctx.sessionManager.getEntries();
-  stageHistory(entries, request, ctx.sessionManager.getSessionId());
+  let publication;
+  const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries);
+  stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
@@ -63,6 +66,7 @@ export function prepareStage(ctx, request, { registry }) {
   if (workflow === 'build' && (dirname(request.attempt) !== dirname(request.context) ||
       dirname(dirname(request.context)) !== join(base, '.runs/build', request.task))) fail('stage-build-run-changed');
   checkPreparedStage(entries, request);
+  checkPublication();
   const context = document(request.context), task = document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');
@@ -82,11 +86,13 @@ export function prepareStage(ctx, request, { registry }) {
   const report = role === 'reviewer' ? join(base, '.runs/reviews', request.task, 'review.md') :
     role === 'qa' ? join(base, '.runs/qa', request.task, 'qa.md') : null;
   const reportBefore = reportSnapshot(report);
-  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
+  const original = publication?.publication;
+  const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : '';
+  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const requiredExtensions = ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => join(harness, 'src', path));
   // Claim before calling the one engine. Uncertainty never releases it for replay.
   mkdirSync(join(request.attempt, 'dispatch.lock'), { mode: 0o700 });
-  return { workflow, sync, model, prompt, instructions, requiredExtensions, base, role, definition, report, reportBefore,
+  return { workflow, sync, publication, model, prompt, instructions, requiredExtensions, base, role, definition, report, reportBefore,
     requestDigest: digest(assignment) };
 }
 
@@ -108,12 +114,14 @@ export async function runStage(pi, ctx, request, options) {
     skill: prepared.definition.skill, effects: prepared.definition.effects, provider: request.provider, model: request.model,
     thinking: request.thinking, instructions: prepared.instructions, requiredExtensions: prepared.requiredExtensions,
     sessionDir: join(request.attempt, 'sessions') };
-  const identity = { workflow: prepared.workflow, sync: prepared.sync, context: request.context, route: 'upstream-sdk-stage', parent, task: request.task, attempt: request.attempt,
+  const identity = { workflow: prepared.workflow, ...(prepared.sync && { sync: prepared.sync }), context: request.context,
+    route: 'upstream-sdk-stage', parent, task: request.task, attempt: request.attempt,
     role: prepared.role, checkout: request.checkout, base: prepared.base, branch: request.branch, head: request.head,
     provider: request.provider, model: request.model, thinking: request.thinking,
-    repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest };
+    repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest,
+    ...(prepared.publication?.publication && { revisionPublication: prepared.publication.publication }) };
   let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
-  let executionSettled = false;
+  let executionSettled = false, publicationAdmissionError;
   let reason = null, settled = false, unknown = false, spawnCalled = false;
   const save = value => writeFileSync(join(request.attempt, 'sdk-outcome.json'), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
   const cancel = code => { reason ??= code; controller.abort(); };
@@ -154,6 +162,8 @@ export async function runStage(pi, ctx, request, options) {
               record.parentAgentId !== undefined || record.workflowId !== undefined) fail('stage-parent-mismatch');
           if (authorized(ctx, request) !== prepared.workflow) fail('stage-workflow-scope-invalid');
           candidate(request);
+          try { prepared.publication?.check(); }
+          catch (error) { publicationAdmissionError = error.message; fail('stage-publication-changed'); }
           if (prepared.sync && syncScope(request).action !== prepared.sync.action) fail('sync-pr-subject-changed');
           observedRecord = record;
           if (!watchRun(record)) fail('stage-run-changed');
@@ -198,11 +208,21 @@ export async function runStage(pi, ctx, request, options) {
       if (git(request.checkout, 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-checkout-mismatch');
       settledCandidate = { head: candidateHead(request), branch: request.branch };
     }
-    const outcome = { ...identity, ...(settledCandidate && { settledCandidate }), id, session: session?.sessionManager.getSessionId() ?? null,
+    let publication, publicationError;
+    if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
+        prepared.workflow === 'build' && prepared.role === 'land') {
+      try { publication = capturePublication(identity, identity.revisionPublication); }
+      catch (error) { publicationError = error.message; }
+    }
+    const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),
+      ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
+      ...(publicationAdmissionError && { publicationAdmissionError }),
+      id, session: session?.sessionManager.getSessionId() ?? null,
       effective: session ? { provider: session.model?.provider ?? null, model: session.model?.id ?? null, thinking: session.thinkingLevel ?? null } : null,
       admitted: binding?.admitted === true, upstreamStatus: record?.status ?? null,
-      state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure ? 'error' : record?.status ?? 'uncertain',
-      reason: binding?.failure ?? reason ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
+      state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure || publicationError ? 'error' : record?.status ?? 'uncertain',
+      reason: binding?.failure ?? reason ?? (publicationError ? 'stage-publication-unverified' : null) ??
+        (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
       executionSettled, acceptance: false,
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,

@@ -42,6 +42,7 @@ const cases = [], errors = [], frames = [], outcomes = [], sessions = new Set();
 let requests = 0, starts = 0, currentId;
 const context = join(root, '.runs/build/TASK-00561/run/context.md'); mkdirSync(join(root, '.runs/build/TASK-00561/run'), { recursive: true });
 writeFileSync(context, `Controlled target facts for ${root}, TASK-00561. No genuine operator selection.`);
+writeFileSync(join(dirname(context), 'ledger.md'), 'Controlled Build ledger; no genuine acceptance or publication.');
 const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout = 20) => {
   const attempt = join(root, '.runs/build/TASK-00561/run', name); mkdirSync(attempt);
   writeFileSync(join(attempt, 'request.md'), 'Controlled transport only. Read the fixture context. No real target Work, independent verdict or publication.');
@@ -510,6 +511,59 @@ const recoverInterruptedBuild = async () => {
   console.log('PASS: TASK-00317 recovery, one repair debit, unsettled hold, fresh Review/QA/Land reachability');
 };
 await recoverInterruptedBuild();
+
+// Land records the PR while settling the actual SDK worker, even if its checkout is gone.
+const verifyPublishedLand = async () => {
+  const task = 'TASK-00716', branch = 'feature/disposable-publication';
+  const checkout = join(fixture, 'land-checkout'), bin = join(fixture, 'land-bin');
+  const pr = 'https://github.com/fight-fixtures/publication/pull/48';
+  const a = git('rev-parse', 'HEAD');
+  git('worktree', 'add', '-b', branch, checkout);
+  git('remote', 'add', 'origin', 'https://github.com/fight-fixtures/publication.git');
+  mkdirSync(bin);
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${bin}:${originalPath}`;
+  writeFileSync(join(bin, 'gh'), `#!${process.execPath}
+const {execFileSync} = require('node:child_process');
+if (process.argv.slice(2, 12).join(' ') !== 'pr list --state open --head ${branch} --limit 2 --repo github.com/fight-fixtures/publication') process.exit(70);
+const headRefOid = execFileSync('git', ['rev-parse', 'refs/heads/${branch}'], { encoding:'utf8' }).trim();
+console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',isCrossRepository:false,
+  baseRefName:'develop',headRefName:'${branch}',headRefOid}]));
+`, { mode: 0o700 });
+  const { session: owner } = await create();
+  const parent = owner.sessionId, run = join(root, '.runs/build', task, 'land-run'), attempt = join(run, '01-land');
+  try {
+    publishWorkflow(owner.sessionManager, new WorkflowAccess('build', { taskId: task, checkout }));
+    owner.sessionManager.appendMessage({ role: 'user', content: 'Controlled Land settlement fixture.', timestamp: Date.now() });
+    owner.sessionManager.appendMessage({ ...ai.fauxAssistantMessage('No genuine operator or hosting effects.'), timestamp: Date.now() });
+    const context = join(run, 'context.md'), record = join(checkout, 'work-items', 'land-task.md');
+    mkdirSync(attempt, { recursive: true });
+    writeFileSync(context, 'Controlled publication observation; no hosting writes.');
+    writeFileSync(join(run, 'ledger.md'), 'Controlled original scope and publication.');
+    writeFileSync(record, `${task}\nDisposable target record.\n`);
+    writeFileSync(join(attempt, 'request.md'), 'Controlled Git commit and retirement of this test checkout only.');
+    faux.setResponses([
+      () => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command: `git add work-items/land-task.md && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Controlled Land closeout' && git -C '${root}' worktree remove '${checkout}'` })], { stopReason: 'toolUse' }),
+      () => ai.fauxAssistantMessage('Controlled Land settled; no real publication.'),
+    ]);
+    const result = await call(owner, 'fight_build_stage', { role: 'land', base: root, checkout, task, branch, head: a, context,
+      record, attempt, provider: 'faux', model: 'land', thinking: 'high', timeout: 20, repair: false, repairsUsed: 1, repairLimit: 5 });
+    assert.equal(result.isError, false, text(result));
+    const outcome = JSON.parse(text(result)), head = git('rev-parse', branch);
+    assert.notEqual(head, a); assert.equal(existsSync(checkout), false);
+    assert.deepEqual(outcome.publication, { pr, baseBranch: 'develop', branch, head });
+    assert.deepEqual(JSON.parse(readFileSync(join(attempt, 'sdk-outcome.json'), 'utf8')), outcome);
+    const { resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
+    const recovered = await resolveBuild({ cwd: root, task, find: (cwd, id) => sdk.SessionManager.findById(cwd, id, settingsData.sessionDir) });
+    assert.deepEqual([recovered.parent, recovered.publication.removed, recovered.publication.head, recovered.repairsUsed], [parent, true, head, 1]);
+  } finally {
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    process.env.PATH = originalPath;
+    git('remote', 'remove', 'origin');
+  }
+  console.log('PASS: SDK Land captured the published child after disposable checkout removal; recovery was report-only');
+};
+await verifyPublishedLand();
 await exerciseSync({
   fixture, root, git, fresh, refuse: refused,
   async start() {
