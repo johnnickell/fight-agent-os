@@ -696,7 +696,7 @@
 | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | done | — |
 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | done | — |
-| [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | ready-for-agent | — |
+| [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | done | — |
 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | ready-for-agent | — |
 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | ready-for-agent | — |
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | ready-for-agent | — |
@@ -716,6 +716,8 @@
 | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | done | — |
 | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | ready-for-agent | — |
 | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | done | [TICKET-00164](../tickets/00164-TICKET.md) |
-| [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |
+| [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | done | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
+| [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | ready-for-agent | — |
+| [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | ready-for-agent | — |
 <!-- /planning:records -->

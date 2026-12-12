@@ -27,8 +27,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | — (standalone bug) | ready-for-agent | — | — |
 | 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | — | — |
-| 8 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | ready-for-agent | — | — |
 | 9 | [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | — (standalone bug) | ready-for-agent | — | — |
 | 10 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | ready-for-agent | — | — |
 | 11 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | — (standalone chore) | ready-for-agent | — | — |
@@ -50,8 +50,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -526,6 +526,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 8 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | [TICKET-00142 — Share white-label React and Bootstrap account journeys](../tickets/00142-TICKET.md) | done | — | [PR #311](https://github.com/johnnickell/fight-agent-os/pull/311) |
 | 8 | [TASK-00641](00641-TASK.md) | Require the canonical base for Build reports | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | done | — | [PR #369](https://github.com/johnnickell/fight-agent-os/pull/369) |
 | 8 | [TASK-00668](00668-TASK.md) | Keep a refused browser read from carrying over to another account | — (standalone bug) | done | — | [PR #413](https://github.com/johnnickell/fight-agent-os/pull/413) |
+| 8 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | done | — | [PR #463](https://github.com/johnnickell/fight-agent-os/pull/463) |
 | 9 | [TASK-00009](00009-TASK.md) | Accept the application ownership and orchestration ADR | [TICKET-00008 — Establish application ownership and orchestration boundaries](../tickets/00008-TICKET.md) | done | — | [PR #13](https://github.com/johnnickell/fight-agent-os/pull/13) |
 | 9 | [TASK-00572](00572-TASK.md) | Adopt Common DBAL transaction boundary for existing persistence | [TICKET-00133 — Adopt canonical transaction and audit contracts](../tickets/00133-TICKET.md) | done | — | [PR #253](https://github.com/johnnickell/fight-agent-os/pull/253) |
 | 9 | [TASK-00597](00597-TASK.md) | Browse Users through shared stateful tables and URL-backed queries | [TICKET-00143 — Browse shared stateful tables with restorable URL queries](../tickets/00143-TICKET.md) | done | — | [PR #316](https://github.com/johnnickell/fight-agent-os/pull/316) |
@@ -778,4 +779,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | — (standalone bug) | done | — | [PR #449](https://github.com/johnnickell/fight-agent-os/pull/449) |
 | — | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | — (standalone bug) | done | — | [PR #458](https://github.com/johnnickell/fight-agent-os/pull/458) |
 | — | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | [PR #459](https://github.com/johnnickell/fight-agent-os/pull/459) |
+| — | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | [PR #465](https://github.com/johnnickell/fight-agent-os/pull/465) |
 <!-- /planning:board -->
