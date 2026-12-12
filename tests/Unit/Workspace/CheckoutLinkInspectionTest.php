@@ -710,7 +710,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
         $checkouts = $this->createStub(CheckoutRepository::class);
         $worktrees = $this->createStub(WorktreeRepository::class);
-        if ($reason === 'unavailable') {
+        if (in_array($reason, ['unavailable', 'superseded', 'project disappeared'], true)) {
             $facts = self::continuity();
             $checkout = new Checkout(
                 CheckoutId::generate(),
@@ -718,7 +718,8 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $projectId,
                 $this->host->getId(),
                 $facts->getCommonPath(),
-                $facts->getCommonIdentity()
+                $facts->getCommonIdentity(),
+                superseded: $reason === 'superseded'
             );
             $worktrees->method('get')->willReturn(new Worktree(
                 $worktreeId,
@@ -815,6 +816,120 @@ final class CheckoutLinkInspectionTest extends TestCase
     }
 
     /**
+     * Uses the current source for availability and the original Project for the write fence
+     */
+    #[DataProvider('designationSourceChanges')]
+    public function testDesignationUsesCurrentSourceAndOriginalWriteFence(bool $stillSelected, string $reason): void
+    {
+        $project = $this->project;
+        $other = SourceDescriptor::fromInput([
+            'type' => 'github_repository_v1', 'locator' => 'https://github.com/example/other'
+        ]);
+        $updated = $project->changeSource(
+            $stillSelected ? new ProjectSources($other, $project->getSources()->all()) : new ProjectSources($other),
+            $project->getSourceRevision(),
+            $project->getLifecycleRevision(),
+            $this->actorId,
+            $this->now
+        );
+        $workspaceId = $project->getWorkspaceId();
+        $projectId = $project->getId();
+        $current = $project;
+        $projects = $this->createStub(ProjectRepository::class);
+        $projects->method('getById')->willReturnCallback(static function () use (&$current): Project {
+            return $current;
+        });
+        $facts = self::continuity();
+        $evidence = self::evidence([self::REMOTE], continuity: $facts);
+        $checkout = new Checkout(
+            CheckoutId::generate(),
+            $workspaceId,
+            $projectId,
+            $this->host->getId(),
+            $facts->getCommonPath(),
+            $facts->getCommonIdentity()
+        );
+        $worktree = new Worktree(
+            WorktreeId::generate(),
+            $checkout,
+            self::ROOT,
+            self::PATH,
+            $facts->getWorktreePath(),
+            $facts->getWorktreeIdentity(),
+            $evidence->getApprovalIdentity()
+        );
+        $worktrees = $this->createMock(WorktreeRepository::class);
+        $worktrees->expects(self::once())->method('get')->with($projectId, $worktree->getId())
+            ->willReturnCallback(static function () use (&$current, $updated, $worktree): Worktree {
+                $current = $updated;
+
+                return $worktree;
+            });
+        $worktrees->expects(self::never())->method('designate');
+        $observer = $this->createStub(CheckoutObserver::class);
+        $observer->method('observe')->willReturn($evidence);
+        $checkouts = $this->createStub(CheckoutRepository::class);
+        $checkouts->method('advanceProjectRevision')->willReturnCallback(
+            static function (Project $expected) use (&$current): void {
+                if ($expected->getSourceRevision() !== $current->getSourceRevision()) {
+                    throw new ProjectConflict('checkout_revision');
+                }
+            }
+        );
+        $transactions = 0;
+        $uow = $this->createStub(TransactionalUnitOfWork::class);
+        $uow->method('commitTransactional')->willReturnCallback(
+            static function (callable $write) use (&$transactions): mixed {
+                ++$transactions;
+
+                return $write();
+            }
+        );
+        $audit = $this->createMock(CheckoutLinkAudit::class);
+        $audit->expects(self::never())->method('designated');
+        $events = $this->createMock(EventDispatcher::class);
+        $events->expects(self::never())->method('trigger');
+        $clock = new AccessClock();
+        $clock->time = $this->now;
+        $handler = new DesignateWorktreeHandler(
+            $projects,
+            new InspectCheckoutLink($observer),
+            $this->hostRepository(),
+            $checkouts,
+            $worktrees,
+            $audit,
+            $uow,
+            $events,
+            $clock
+        );
+
+        try {
+            $handler->handle(CommandMessage::create(new DesignateWorktree(
+                $workspaceId,
+                $projectId,
+                $worktree->getId(),
+                $this->actorId,
+                $project->getCheckoutRevision()
+            )));
+            self::fail('Expected designation to refuse the competing source change.');
+        } catch (ProjectConflict $conflict) {
+            self::assertSame($reason, $conflict->getReason());
+            self::assertSame($stillSelected ? 1 : 0, $transactions);
+        }
+    }
+
+    /**
+     * Supplies source changes that remove or retain the observed source
+     *
+     * @return iterable<array{bool,string}>
+     */
+    public static function designationSourceChanges(): iterable
+    {
+        yield 'source no longer selected' => [false, 'worktree_unavailable'];
+        yield 'source still selected' => [true, 'checkout_revision'];
+    }
+
+    /**
      * Supplies refusal cases for physical-link handlers
      *
      * @return iterable<array{string,string,class-string<\Throwable>}>
@@ -830,6 +945,8 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield 'stale designation revision' => ['designate', 'stale revision', ProjectConflict::class];
         yield 'absent Worktree' => ['designate', 'missing Worktree', ResourceNotFound::class];
         yield 'unavailable Worktree' => ['designate', 'unavailable', ProjectConflict::class];
+        yield 'superseded Checkout' => ['designate', 'superseded', ProjectConflict::class];
+        yield 'Project gone after Worktree read' => ['designate', 'project disappeared', ResourceNotFound::class];
     }
 
     /**

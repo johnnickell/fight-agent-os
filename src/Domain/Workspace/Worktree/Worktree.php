@@ -6,6 +6,7 @@ namespace App\Domain\Workspace\Worktree;
 
 use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectConflict;
 
@@ -32,6 +33,15 @@ final readonly class Worktree
         private bool $designated = false,
         private ?string $directoryIdentity = null
     ) {
+    }
+
+    /**
+     * Allows an unclaimed Checkout observation or reuse by the link being reconfirmed
+     */
+    public static function canReuseCheckoutObservation(?self $reconfirmed, ?CheckoutId $recorded): bool
+    {
+        // Supersession releases paths, not the recorded common-directory observation.
+        return $recorded === null || ($reconfirmed !== null && $recorded->equals($reconfirmed->checkout->getId()));
     }
 
     /**
@@ -106,6 +116,14 @@ final readonly class Worktree
             $this->designated,
             $current->getDirectoryIdentity()
         );
+    }
+
+    /**
+     * Allows an unclaimed Worktree observation or reuse by this same Worktree
+     */
+    public function canReuseWorktreeObservation(?WorktreeId $recorded): bool
+    {
+        return $recorded === null || $recorded->equals($this->id);
     }
 
     /**

@@ -78,10 +78,16 @@ final readonly class DesignateWorktreeHandler implements CommandHandler
             $project->getId(),
             $command->getWorktreeId()
         ) ?? throw new ResourceNotFound();
-        if (
-            $worktree->getCheckout()->isSuperseded()
-            || !$worktree->matches($this->eligibleEvidence($project, $worktree))
-        ) {
+        $checkout = $worktree->getCheckout();
+        if ($checkout->isSuperseded()) {
+            throw new ProjectConflict('worktree_unavailable');
+        }
+        // Read current availability without refreshing the expected state for the write.
+        $currentProject = $this->projectRepository->getById(
+            $checkout->getWorkspaceId(),
+            $checkout->getProjectId()
+        ) ?? throw new ResourceNotFound();
+        if (!$worktree->matches($this->eligibleEvidence($currentProject, $worktree))) {
             throw new ProjectConflict('worktree_unavailable');
         }
         $this->transactionalUnitOfWork->commitTransactional(function () use ($project, $worktree, $command): void {

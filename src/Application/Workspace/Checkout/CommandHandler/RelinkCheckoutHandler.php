@@ -198,7 +198,7 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
     }
 
     /**
-     * Checks observation claims for the actual link transition
+     * Loads observation claims needed for the link transition
      */
     private function hasRelinkObservationConflict(
         Host $host,
@@ -206,16 +206,13 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
         ?Worktree $reconfirmed
     ): bool {
         $observedCheckout = $this->checkoutRepository->observed($host->getId(), $candidate->getCommonIdentity());
-        if ($reconfirmed === null) {
-            // Supersession releases paths, not the recorded common-directory observation.
-            return $observedCheckout !== null;
-        }
-        $checkoutId = $reconfirmed->getCheckout()->getId();
-        if ($observedCheckout !== null && !$observedCheckout->getId()->equals($checkoutId)) {
+        if (!Worktree::canReuseCheckoutObservation($reconfirmed, $observedCheckout?->getId())) {
             return true;
         }
-        $observedWorktree = $this->worktreeRepository->observed($checkoutId, $candidate->getWorktreeIdentity());
 
-        return $observedWorktree !== null && !$observedWorktree->equals($reconfirmed->getId());
+        return $reconfirmed !== null && !$reconfirmed->canReuseWorktreeObservation($this->worktreeRepository->observed(
+            $reconfirmed->getCheckout()->getId(),
+            $candidate->getWorktreeIdentity()
+        ));
     }
 }
