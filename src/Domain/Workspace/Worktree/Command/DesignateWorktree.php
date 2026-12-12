@@ -21,11 +21,11 @@ final readonly class DesignateWorktree implements Command
      * Constructs DesignateWorktree
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public WorktreeId $worktreeId,
-        public UserId $actorId,
-        public int $expectedRevision
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private WorktreeId $worktreeId,
+        private UserId $actorId,
+        private int $expectedRevision
     ) {
     }
 
@@ -55,5 +55,45 @@ final readonly class DesignateWorktree implements Command
             'actor_id'          => $this->actorId->toString(),
             'expected_revision' => $this->expectedRevision
         ];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project id
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the worktree id
+     */
+    public function getWorktreeId(): WorktreeId
+    {
+        return $this->worktreeId;
+    }
+
+    /**
+     * Returns the actor id
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the expected revision
+     */
+    public function getExpectedRevision(): int
+    {
+        return $this->expectedRevision;
     }
 }

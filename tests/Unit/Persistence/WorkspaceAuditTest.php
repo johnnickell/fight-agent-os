@@ -39,7 +39,7 @@ final class WorkspaceAuditTest extends TestCase
                 self::assertNotEmpty($row['id']);
                 unset($row['id']);
                 self::assertEquals([
-                    'workspace_id'         => $workspace->id->toString(),
+                    'workspace_id'         => $workspace->getId()->toString(),
                     'project_id'           => null,
                     'actor_type'           => 'installation_operator',
                     'actor_id'             => $operator->toString(),

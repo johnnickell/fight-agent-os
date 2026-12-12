@@ -23,17 +23,17 @@ final readonly class RelinkCheckout implements Command
      * Constructs RelinkCheckout
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public HostId $hostId,
-        public WorktreeId $worktreeId,
-        public UserId $actorId,
-        public string $rootLocator,
-        public string $relativePath,
-        public string $confirmation,
-        public int $expectedRevision,
-        public CheckoutId $replacementCheckoutId,
-        public WorktreeId $replacementWorktreeId
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private HostId $hostId,
+        private WorktreeId $worktreeId,
+        private UserId $actorId,
+        private string $rootLocator,
+        private string $relativePath,
+        private string $confirmation,
+        private int $expectedRevision,
+        private CheckoutId $replacementCheckoutId,
+        private WorktreeId $replacementWorktreeId
     ) {
     }
 
@@ -75,5 +75,93 @@ final readonly class RelinkCheckout implements Command
             'replacement_checkout_id' => $this->replacementCheckoutId->toString(),
             'replacement_worktree_id' => $this->replacementWorktreeId->toString()
         ];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project id
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the host id
+     */
+    public function getHostId(): HostId
+    {
+        return $this->hostId;
+    }
+
+    /**
+     * Returns the worktree id
+     */
+    public function getWorktreeId(): WorktreeId
+    {
+        return $this->worktreeId;
+    }
+
+    /**
+     * Returns the actor id
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the root locator
+     */
+    public function getRootLocator(): string
+    {
+        return $this->rootLocator;
+    }
+
+    /**
+     * Returns the relative path
+     */
+    public function getRelativePath(): string
+    {
+        return $this->relativePath;
+    }
+
+    /**
+     * Returns the confirmation
+     */
+    public function getConfirmation(): string
+    {
+        return $this->confirmation;
+    }
+
+    /**
+     * Returns the expected revision
+     */
+    public function getExpectedRevision(): int
+    {
+        return $this->expectedRevision;
+    }
+
+    /**
+     * Returns the replacement checkout id
+     */
+    public function getReplacementCheckoutId(): CheckoutId
+    {
+        return $this->replacementCheckoutId;
+    }
+
+    /**
+     * Returns the replacement worktree id
+     */
+    public function getReplacementWorktreeId(): WorktreeId
+    {
+        return $this->replacementWorktreeId;
     }
 }

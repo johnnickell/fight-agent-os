@@ -18,7 +18,7 @@ final readonly class BootstrapWorkspace implements Command
     /**
      * Constructs BootstrapWorkspace
      */
-    public function __construct(public WorkspaceId $workspaceId, public UserId $operatorId)
+    public function __construct(private WorkspaceId $workspaceId, private UserId $operatorId)
     {
     }
 
@@ -36,5 +36,21 @@ final readonly class BootstrapWorkspace implements Command
     public function toArray(): array
     {
         return ['workspace_id' => $this->workspaceId->toString(), 'operator_id' => $this->operatorId->toString()];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the operator id
+     */
+    public function getOperatorId(): UserId
+    {
+        return $this->operatorId;
     }
 }

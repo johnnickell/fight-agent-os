@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Projects;
 
-use App\Application\Workspace\Checkout\CheckoutLinkImpact;
-use App\Application\Workspace\Checkout\CheckoutMatchView;
+use App\Application\Workspace\Checkout\View\CheckoutLinkImpact;
+use App\Application\Workspace\Checkout\View\CheckoutMatchView;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use Fight\Common\Domain\Type\Arrayable;
@@ -157,19 +157,19 @@ final readonly class CheckoutMatchResponder
             public function toArray(): array
             {
                 return [
-                    'outcome'            => $this->view->outcome,
-                    'reason'             => $this->view->reason,
-                    'next_action'        => $this->view->nextAction,
-                    'revision'           => $this->view->revision,
-                    'checkout_id'        => $this->view->checkoutId?->toString(),
-                    'worktree_id'        => $this->view->worktreeId?->toString(),
-                    'previous_root'      => $this->view->previousRoot,
-                    'previous_path'      => $this->view->previousPath,
-                    'candidate_root'     => $this->view->candidateRoot,
-                    'candidate_path'     => $this->view->candidatePath,
-                    'confirmation'       => $this->view->confirmation,
-                    'replacement_impact' => array_map(self::impact(...), $this->view->replacementImpact),
-                    'relink_impact'      => array_map(self::impact(...), $this->view->relinkImpact)
+                    'outcome'            => $this->view->getOutcome(),
+                    'reason'             => $this->view->getReason(),
+                    'next_action'        => $this->view->getNextAction(),
+                    'revision'           => $this->view->getRevision(),
+                    'checkout_id'        => $this->view->getCheckoutId()?->toString(),
+                    'worktree_id'        => $this->view->getWorktreeId()?->toString(),
+                    'previous_root'      => $this->view->getPreviousRoot(),
+                    'previous_path'      => $this->view->getPreviousPath(),
+                    'candidate_root'     => $this->view->getCandidateRoot(),
+                    'candidate_path'     => $this->view->getCandidatePath(),
+                    'confirmation'       => $this->view->getConfirmation(),
+                    'replacement_impact' => array_map(self::impact(...), $this->view->getReplacementImpact()),
+                    'relink_impact'      => array_map(self::impact(...), $this->view->getRelinkImpact())
                 ];
             }
 
@@ -182,11 +182,11 @@ final readonly class CheckoutMatchResponder
             private static function impact(CheckoutLinkImpact $impact): array
             {
                 return [
-                    'worktree_id'        => $impact->worktreeId->toString(),
-                    'root_locator'       => $impact->rootLocator,
-                    'relative_path'      => $impact->relativePath,
-                    'availability_after' => $impact->availabilityAfter,
-                    'designated'         => $impact->designated
+                    'worktree_id'        => $impact->getWorktreeId()->toString(),
+                    'root_locator'       => $impact->getRootLocator(),
+                    'relative_path'      => $impact->getRelativePath(),
+                    'availability_after' => $impact->getAvailabilityAfter(),
+                    'designated'         => $impact->isDesignated()
                 ];
             }
         };

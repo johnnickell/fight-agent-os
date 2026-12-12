@@ -73,10 +73,10 @@ final class InitialHostCommand extends Command
                 $host = $this->queryBus->fetch(new FindInitialHost());
                 assert($host === null || $host instanceof HostView);
                 $this->writeResult($output, $host === null ? ['host' => null] : [
-                    'host_id'      => $host->id->toString(),
-                    'workspace_id' => $host->workspaceId->toString(),
-                    'revision'     => $host->revision,
-                    'enrolled_at'  => $host->enrolledAt->format('Y-m-d\TH:i:s.uP')
+                    'host_id'      => $host->getId()->toString(),
+                    'workspace_id' => $host->getWorkspaceId()->toString(),
+                    'revision'     => $host->getRevision(),
+                    'enrolled_at'  => $host->getEnrolledAt()->format('Y-m-d\TH:i:s.uP')
                 ]);
 
                 return self::SUCCESS;
@@ -89,7 +89,11 @@ final class InitialHostCommand extends Command
             }
             assert($workspace instanceof WorkspaceView);
             $hostId = HostId::generate();
-            $this->commandBus->execute(new EnrollInitialHost($hostId, $workspace->id, UserId::fromString($operator)));
+            $this->commandBus->execute(new EnrollInitialHost(
+                $hostId,
+                $workspace->getId(),
+                UserId::fromString($operator)
+            ));
             $this->writeResult($output, ['host_id' => $hostId->toString()]);
 
             return self::SUCCESS;

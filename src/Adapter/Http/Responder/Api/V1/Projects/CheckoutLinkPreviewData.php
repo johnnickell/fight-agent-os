@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Projects;
 
-use App\Application\Workspace\Checkout\CheckoutLinkPreview;
+use App\Application\Workspace\Checkout\View\CheckoutLinkPreview;
 use Fight\Common\Domain\Type\Arrayable;
 use OpenApi\Attributes as OA;
 
@@ -63,14 +63,14 @@ final readonly class CheckoutLinkPreviewData implements Arrayable
     public function toArray(): array
     {
         return [
-            'reason'                       => $this->preview->reason,
-            'root'                         => $this->preview->root,
-            'worktree'                     => $this->preview->worktree,
-            'common_directory'             => $this->preview->commonDirectory,
-            'available_linked_worktrees'   => $this->preview->availableLinkedWorktrees,
-            'unavailable_linked_worktrees' => $this->preview->unavailableLinkedWorktrees,
-            'head_kind'                    => $this->preview->headKind,
-            'confirmation'                 => $this->preview->confirmation
+            'reason'                       => $this->preview->getReason(),
+            'root'                         => $this->preview->getRoot(),
+            'worktree'                     => $this->preview->getWorktree(),
+            'common_directory'             => $this->preview->getCommonDirectory(),
+            'available_linked_worktrees'   => $this->preview->getAvailableLinkedWorktrees(),
+            'unavailable_linked_worktrees' => $this->preview->getUnavailableLinkedWorktrees(),
+            'head_kind'                    => $this->preview->getHeadKind(),
+            'confirmation'                 => $this->preview->getConfirmation()
         ];
     }
 }

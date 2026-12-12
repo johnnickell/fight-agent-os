@@ -42,9 +42,9 @@ final class InitialHostCommandTest extends TestCase
         $commandBus = $this->createMock(CommandBus::class);
         $commandBus->expects(self::once())->method('execute')->willReturnCallback(
             static function (EnrollInitialHost $command) use ($operator, $workspace, &$created): void {
-                self::assertTrue($command->operatorId->equals($operator));
-                self::assertSame($workspace->id, $command->workspaceId);
-                $created = $command->hostId->toString();
+                self::assertTrue($command->getOperatorId()->equals($operator));
+                self::assertSame($workspace->getId(), $command->getWorkspaceId());
+                $created = $command->getHostId()->toString();
             }
         );
         $console = new CommandTester(new InitialHostCommand($commandBus, $queryBus));
@@ -69,8 +69,8 @@ final class InitialHostCommandTest extends TestCase
         self::assertSame(['host' => null], json_decode($console->getDisplay(), true));
         self::assertSame(0, $console->execute(['--internal' => true]));
         self::assertSame([
-            'host_id'      => $host->id->toString(),
-            'workspace_id' => $host->workspaceId->toString(),
+            'host_id'      => $host->getId()->toString(),
+            'workspace_id' => $host->getWorkspaceId()->toString(),
             'revision'     => 1,
             'enrolled_at'  => '2026-11-07T12:00:00.000000+00:00'
         ], json_decode($console->getDisplay(), true));

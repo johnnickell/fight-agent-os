@@ -58,9 +58,9 @@ final readonly class PostgresWorkspaceRepository implements WorkspaceRepository
         }
         try {
             $this->connection->insert('workspaces', [
-                'id'                => $workspace->id->toString(),
+                'id'                => $workspace->getId()->toString(),
                 'installation_slot' => 'initial',
-                'created_at'        => $workspace->createdAt->format('Y-m-d H:i:s.uP')
+                'created_at'        => $workspace->getCreatedAt()->format('Y-m-d H:i:s.uP')
             ]);
         } catch (UniqueConstraintViolationException $exception) {
             if (str_contains($exception->getMessage(), 'unique constraint "uq_workspaces_installation_slot"')) {

@@ -23,15 +23,15 @@ final readonly class LinkCheckout implements Command
      * Constructs LinkCheckout
      */
     public function __construct(
-        public WorkspaceId $workspaceId,
-        public ProjectId $projectId,
-        public HostId $hostId,
-        public CheckoutId $checkoutId,
-        public WorktreeId $worktreeId,
-        public UserId $actorId,
-        public string $rootLocator,
-        public string $relativePath,
-        public string $confirmation
+        private WorkspaceId $workspaceId,
+        private ProjectId $projectId,
+        private HostId $hostId,
+        private CheckoutId $checkoutId,
+        private WorktreeId $worktreeId,
+        private UserId $actorId,
+        private string $rootLocator,
+        private string $relativePath,
+        private string $confirmation
     ) {
     }
 
@@ -69,5 +69,77 @@ final readonly class LinkCheckout implements Command
             'relative_path' => $this->relativePath,
             'confirmation'  => $this->confirmation
         ];
+    }
+
+    /**
+     * Returns the workspace id
+     */
+    public function getWorkspaceId(): WorkspaceId
+    {
+        return $this->workspaceId;
+    }
+
+    /**
+     * Returns the project id
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->projectId;
+    }
+
+    /**
+     * Returns the host id
+     */
+    public function getHostId(): HostId
+    {
+        return $this->hostId;
+    }
+
+    /**
+     * Returns the checkout id
+     */
+    public function getCheckoutId(): CheckoutId
+    {
+        return $this->checkoutId;
+    }
+
+    /**
+     * Returns the worktree id
+     */
+    public function getWorktreeId(): WorktreeId
+    {
+        return $this->worktreeId;
+    }
+
+    /**
+     * Returns the actor id
+     */
+    public function getActorId(): UserId
+    {
+        return $this->actorId;
+    }
+
+    /**
+     * Returns the root locator
+     */
+    public function getRootLocator(): string
+    {
+        return $this->rootLocator;
+    }
+
+    /**
+     * Returns the relative path
+     */
+    public function getRelativePath(): string
+    {
+        return $this->relativePath;
+    }
+
+    /**
+     * Returns the confirmation
+     */
+    public function getConfirmation(): string
+    {
+        return $this->confirmation;
     }
 }

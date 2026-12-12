@@ -785,18 +785,18 @@ SQL);
         $match = $this->assertObservedMoveRefusal($project, $host, 'existing_worktree_needs_reconciliation');
         self::assertSame($before['worktrees'][0]['worktree_id'], $match['worktree_id']);
         $evidence = $observer->observe($host, 'root:sample', 'moved');
-        self::assertNotNull($evidence?->continuity);
-        $candidate = $evidence->continuity;
-        $checkout = $this->container->get(CheckoutRepository::class)->at($host, $candidate->commonPath);
+        self::assertNotNull($evidence?->getContinuity());
+        $candidate = $evidence->getContinuity();
+        $checkout = $this->container->get(CheckoutRepository::class)->at($host, $candidate->getCommonPath());
         self::assertNotNull($checkout);
         $worktree = new Worktree(
             WorktreeId::generate(),
             $checkout,
             'root:sample',
             'moved',
-            $candidate->worktreePath,
-            $candidate->worktreeIdentity,
-            $evidence->approvalIdentity
+            $candidate->getWorktreePath(),
+            $candidate->getWorktreeIdentity(),
+            $evidence->getApprovalIdentity()
         );
         $this->assertObservationWriteConflict(
             'worktree_claim',
@@ -837,15 +837,15 @@ SQL);
         // Match the other Project's source without changing the same mount/common-directory observation.
         $observer->sourceLocator = $otherSource;
         $this->assertObservedMoveRefusal($other, $host, 'physical_claim_conflict');
-        $candidate = $observer->observe($host, 'root:sample', 'moved')?->continuity;
+        $candidate = $observer->observe($host, 'root:sample', 'moved')?->getContinuity();
         self::assertNotNull($candidate);
         $checkout = new Checkout(
             CheckoutId::generate(),
             $this->workspace,
             ProjectId::fromString($other),
             $host,
-            $candidate->commonPath,
-            $candidate->commonIdentity
+            $candidate->getCommonPath(),
+            $candidate->getCommonIdentity()
         );
         $this->assertObservationWriteConflict(
             'checkout_claim',

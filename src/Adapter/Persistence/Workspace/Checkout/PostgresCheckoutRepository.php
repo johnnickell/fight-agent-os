@@ -87,9 +87,13 @@ INSERT INTO checkouts (id, workspace_id, project_id, host_id, common_path, commo
                        common_identity, common_directory_identity)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT ON CONSTRAINT uq_checkout_host_location DO NOTHING
 SQL, [
-                $checkout->id->toString(), $checkout->workspaceId->toString(), $checkout->projectId->toString(),
-                $checkout->hostId->toString(), $checkout->commonPath, hash('sha256', $checkout->commonPath),
-                $checkout->commonIdentity, $checkout->commonDirectoryIdentity
+                $checkout->getId()->toString(),
+                $checkout->getWorkspaceId()->toString(),
+                $checkout->getProjectId()->toString(),
+                $checkout->getHostId()->toString(),
+                $checkout->getCommonPath(),
+                hash('sha256', $checkout->getCommonPath()),
+                $checkout->getCommonIdentity(), $checkout->getCommonDirectoryIdentity()
             ]);
         } catch (UniqueConstraintViolationException $exception) {
             if (str_contains($exception->getMessage(), 'unique constraint "uq_checkout_host_observation"')) {
@@ -109,11 +113,11 @@ SQL, [
     {
         try {
             $updated = $this->connection->update('checkouts', [
-                'common_path'               => $checkout->commonPath,
-                'common_path_key'           => hash('sha256', $checkout->commonPath),
-                'common_identity'           => $checkout->commonIdentity,
-                'common_directory_identity' => $checkout->commonDirectoryIdentity
-            ], ['id' => $checkout->id->toString(), 'project_id' => $checkout->projectId->toString()]);
+                'common_path'               => $checkout->getCommonPath(),
+                'common_path_key'           => hash('sha256', $checkout->getCommonPath()),
+                'common_identity'           => $checkout->getCommonIdentity(),
+                'common_directory_identity' => $checkout->getCommonDirectoryIdentity()
+            ], ['id' => $checkout->getId()->toString(), 'project_id' => $checkout->getProjectId()->toString()]);
         } catch (UniqueConstraintViolationException) {
             throw new ProjectConflict('checkout_claim');
         }
@@ -129,7 +133,7 @@ SQL, [
     {
         $updated = $this->connection->executeStatement(
             'UPDATE checkouts SET common_path_key = NULL WHERE id = ? AND common_path_key IS NOT NULL',
-            [$checkout->id->toString()]
+            [$checkout->getId()->toString()]
         );
         if ($updated !== 1) {
             throw new ProjectConflict('checkout_claim');

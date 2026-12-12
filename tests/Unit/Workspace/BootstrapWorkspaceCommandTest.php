@@ -38,8 +38,8 @@ final class BootstrapWorkspaceCommandTest extends TestCase
         $commandBus = $this->createMock(CommandBus::class);
         $commandBus->expects(self::once())->method('execute')->willReturnCallback(
             static function (BootstrapWorkspace $command) use ($operator, &$created): void {
-                self::assertTrue($operator->equals($command->operatorId));
-                $created = new WorkspaceView($command->workspaceId, new DateTimeImmutable('2026-11-07T12:00:00Z'));
+                self::assertTrue($operator->equals($command->getOperatorId()));
+                $created = new WorkspaceView($command->getWorkspaceId(), new DateTimeImmutable('2026-11-07T12:00:00Z'));
             }
         );
         $queryBus = $this->createStub(QueryBus::class);
@@ -48,14 +48,14 @@ final class BootstrapWorkspaceCommandTest extends TestCase
                 return null;
             }
             self::assertInstanceOf(GetWorkspaceById::class, $query);
-            self::assertTrue($created->id->equals($query->workspaceId));
+            self::assertTrue($created->getId()->equals($query->getWorkspaceId()));
 
             return $created;
         });
         $console = new CommandTester(new BootstrapWorkspaceCommand($commandBus, $queryBus));
         self::assertSame(0, $console->execute($this->intent($operator)));
         $result = json_decode($console->getDisplay(), true, flags: JSON_THROW_ON_ERROR);
-        self::assertSame($created->id->toString(), $result['workspace_id']);
+        self::assertSame($created->getId()->toString(), $result['workspace_id']);
         self::assertSame('2026-11-07T12:00:00.000000+00:00', $result['created_at']);
     }
 
@@ -71,7 +71,7 @@ final class BootstrapWorkspaceCommandTest extends TestCase
         $queryBus->method('fetch')->willReturn($current);
         $console = new CommandTester(new BootstrapWorkspaceCommand($commandBus, $queryBus));
         self::assertSame(0, $console->execute($this->intent(UserId::generate())));
-        self::assertSame($current->id->toString(), json_decode($console->getDisplay(), true)['workspace_id']);
+        self::assertSame($current->getId()->toString(), json_decode($console->getDisplay(), true)['workspace_id']);
     }
 
     /**
