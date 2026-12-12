@@ -9,7 +9,6 @@ use App\Domain\Workspace\Host\Host;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectInputRejected;
-use App\Domain\Workspace\Worktree\Worktree;
 
 /**
  * Class InspectCheckoutLink
@@ -66,32 +65,5 @@ final readonly class InspectCheckoutLink
         }
 
         return [$evidence->hasMarker() ? 'existing_marker_requires_reconciliation' : null, $evidence];
-    }
-
-    /**
-     * Checks whether an observed move leaves its prior location unavailable
-     */
-    public function priorLocationUnavailable(
-        Project $project,
-        Worktree $existing,
-        CheckoutEvidence $candidate,
-        Host $host
-    ): bool {
-        $oldLocationUnavailable = false;
-        if (
-            $candidate->getRootLocator() !== $existing->getRootLocator()
-            || $candidate->getWorktree() !== $existing->getRelativePath()
-        ) {
-            [$reason] = $this->observe(
-                $project,
-                $host,
-                $host->getId(),
-                $existing->getRootLocator(),
-                $existing->getRelativePath()
-            );
-            $oldLocationUnavailable = $reason === 'observation_unavailable';
-        }
-
-        return $oldLocationUnavailable;
     }
 }

@@ -1156,6 +1156,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             case 'foreign-observation':
             case 'superseded':
             case 'old-still-visible':
+            case 'archive-during-explain':
+            case 'archive-during-relink':
             case 'wrong-host':
             case 'stale-relink':
             case 'legacy-move':
@@ -1274,10 +1276,29 @@ final class CheckoutLinkInspectionTest extends TestCase
             continuity: $case === 'unverified' ? null : $candidate,
             linked: str_ends_with($case, '-common')
         );
+        $archiveOnCandidate = $case === 'archive-during-explain';
+        $observations = [];
         $observer = $this->createMock(CheckoutObserver::class);
         $observer->expects($case === 'archived' ? self::never() : self::atLeastOnce())->method('observe')
-            ->willReturnCallback(static fn($host, $root, $location): ?CheckoutEvidence =>
-                $location === $path ? $evidence : ($case === 'old-still-visible' ? $oldEvidence : null));
+            ->willReturnCallback(function (
+                HostId $host,
+                string $root,
+                string $location
+            ) use (
+                $case,
+                $path,
+                $evidence,
+                $oldEvidence,
+                &$archiveOnCandidate,
+                &$observations
+            ): ?CheckoutEvidence {
+                $observations[] = $location;
+                if ($location === $path && $archiveOnCandidate) {
+                    $this->project = $this->project->archive(1, false, $this->actorId, $this->now);
+                }
+
+                return $location === $path ? $evidence : ($case === 'old-still-visible' ? $oldEvidence : null);
+            });
         $checkouts = $this->createStub(CheckoutRepository::class);
         if ($case === 'common-claim-after-preview') {
             $checkouts->method('at')->willReturn(null, $claim);
@@ -1324,7 +1345,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $trees->method('locationClaimant')->willReturn(null, WorktreeId::generate());
         } elseif ($case === 'sibling-worktree-claim') {
             $trees->method('locationClaimant')->willReturn(WorktreeId::generate());
-        } elseif ($case === 'remount-unselected') {
+        } elseif (in_array($case, ['remount', 'remount-unselected'], true)) {
             $trees->method('locationClaimant')->willReturn($old->getId());
         }
         if (in_array($case, ['move', 'changed-impact', 'changed-move-impact'], true)) {
@@ -1426,8 +1447,11 @@ final class CheckoutLinkInspectionTest extends TestCase
             self::assertSame('unverified', $impact[1]->getAvailabilityAfter());
             self::assertTrue($impact[1]->isDesignated());
         }
+        if ($case === 'archive-during-explain') {
+            self::assertSame([$path], $observations);
+        }
         $consentCases = [
-            'move', 'replacement', 'remount', 'remount-verified-common', 'stale-relink',
+            'archive-during-relink', 'move', 'replacement', 'remount', 'remount-verified-common', 'stale-relink',
             'changed-impact', 'changed-move-impact', 'common-claim-after-preview', 'worktree-claim-after-preview',
             'replacement-observation-after-preview', 'remount-observation-after-preview'
         ];
@@ -1456,7 +1480,10 @@ final class CheckoutLinkInspectionTest extends TestCase
             'common-claim-after-preview', 'worktree-claim-after-preview', 'replacement-observation-after-preview',
             'remount-observation-after-preview'
         ], true);
-        $stale = $claimChanged || in_array($case, ['stale-relink', 'changed-impact', 'changed-move-impact'], true);
+        $archiveOnCandidate = $case === 'archive-during-relink';
+        $observations = [];
+        $stale = $claimChanged || $archiveOnCandidate
+            || in_array($case, ['stale-relink', 'changed-impact', 'changed-move-impact'], true);
         $uow = $this->createMock(TransactionalUnitOfWork::class);
         $uow->expects($stale ? self::never() : self::once())->method('commitTransactional')->willReturnCallback(
             static function (callable $effect) use ($order): void {
@@ -1496,6 +1523,10 @@ final class CheckoutLinkInspectionTest extends TestCase
         try {
             new RoutingCommandBus($commandRouter)->execute($command);
         } catch (ProjectConflict $conflict) {
+            if ($archiveOnCandidate) {
+                self::assertSame('checkout_relink_refused', $conflict->getReason());
+                self::assertSame([$path], $observations);
+            }
             if ($claimChanged) {
                 self::assertSame('physical_claim_conflict', $conflict->getReason());
             }
@@ -1549,6 +1580,8 @@ final class CheckoutLinkInspectionTest extends TestCase
         yield ['remount-unselected', 'confirmation_required', 'existing_worktree_needs_reconciliation'];
         yield ['move-unselected', 'confirmation_required', 'existing_checkout_observed_at_new_location'];
         yield ['old-still-visible', 'refused', 'relink_identity_unverified'];
+        yield 'archive-during-explain' => ['archive-during-explain', 'refused', 'relink_identity_unverified'];
+        yield 'archive-during-relink' => ['archive-during-relink', 'confirmation_required', 'moved_link'];
         yield ['wrong-host', 'refused', 'relink_identity_unverified'];
         yield ['stale-relink', 'confirmation_required', 'moved_link'];
         yield ['common-claim-after-preview', 'confirmation_required', 'moved_link'];
@@ -1582,7 +1615,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         $repository = $this->createMock(ProjectRepository::class);
         $repository->expects(self::never())->method('add');
         $repository->method('getById')->with($this->host->getWorkspaceId(), $this->project->getId())
-            ->willReturn($this->project);
+            ->willReturnCallback(fn(): Project => $this->project);
         $repository->method('countActiveSourceOwners')->with($this->host->getWorkspaceId())
             ->willReturnCallback(
                 static fn(WorkspaceId $scope, array $sources): int => $foreignClaim && $sources !== [] ? 2 : 0

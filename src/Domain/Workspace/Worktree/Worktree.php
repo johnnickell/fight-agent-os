@@ -41,7 +41,23 @@ final readonly class Worktree
     public static function canReuseCheckoutObservation(?self $reconfirmed, ?CheckoutId $recorded): bool
     {
         // Supersession releases paths, not the recorded common-directory observation.
-        return $recorded === null || ($reconfirmed !== null && $recorded->equals($reconfirmed->checkout->getId()));
+        return $reconfirmed === null ? $recorded === null : $reconfirmed->acceptsCheckoutClaim($recorded);
+    }
+
+    /**
+     * Allows an empty claim or one belonging to the selected Checkout
+     */
+    public function acceptsCheckoutClaim(?CheckoutId $recorded): bool
+    {
+        return $recorded === null || $recorded->equals($this->checkout->getId());
+    }
+
+    /**
+     * Allows an empty claim or one belonging to this Worktree
+     */
+    public function acceptsWorktreeClaim(?WorktreeId $recorded): bool
+    {
+        return $recorded === null || $recorded->equals($this->id);
     }
 
     /**
@@ -52,7 +68,7 @@ final readonly class Worktree
         $current = $evidence->getContinuity();
 
         return !$this->checkout->isSuperseded() && $current !== null && !$evidence->hasMarker()
-            && $this->rootLocator === $evidence->getRootLocator() && $this->relativePath === $evidence->getWorktree()
+            && $this->isAtLocation($evidence->getRootLocator(), $evidence->getWorktree())
             && $this->approvalIdentity === $evidence->getApprovalIdentity()
             && $this->worktreePath === $current->getWorktreePath()
             && $this->checkout->getCommonPath() === $current->getCommonPath()
@@ -119,11 +135,11 @@ final readonly class Worktree
     }
 
     /**
-     * Allows an unclaimed Worktree observation or reuse by this same Worktree
+     * Checks whether the approved root and relative location match the retained link
      */
-    public function canReuseWorktreeObservation(?WorktreeId $recorded): bool
+    public function isAtLocation(string $rootLocator, string $relativePath): bool
     {
-        return $recorded === null || $recorded->equals($this->id);
+        return $this->rootLocator === $rootLocator && $this->relativePath === $relativePath;
     }
 
     /**
@@ -132,7 +148,7 @@ final readonly class Worktree
     public function matches(?CheckoutEvidence $evidence): bool
     {
         return !$this->checkout->isSuperseded() && $evidence?->getContinuity() !== null && !$evidence->hasMarker()
-            && $evidence->getRootLocator() === $this->rootLocator && $evidence->getWorktree() === $this->relativePath
+            && $this->isAtLocation($evidence->getRootLocator(), $evidence->getWorktree())
             && $evidence->getApprovalIdentity() === $this->approvalIdentity
             && $evidence->getContinuity()->getCommonPath() === $this->checkout->getCommonPath()
             && $evidence->getContinuity()->getCommonIdentity() === $this->checkout->getCommonIdentity()

@@ -144,7 +144,7 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
             $existing->requireHost($host->getId());
             $reconfirmed = $existing->reconfirm(
                 $evidence,
-                $this->inspectCheckoutLink->priorLocationUnavailable($project, $existing, $evidence, $host)
+                $this->isPriorLocationUnavailable($existing, $evidence)
             );
         }
         $impact = CheckoutLinkImpact::forTransition(
@@ -163,11 +163,11 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
         );
         $claimed = $this->checkoutRepository->at($host->getId(), $continuity->getCommonPath());
         if (
-            ($claimed !== null && !$claimed->getId()->equals($existing->getCheckout()->getId()))
-            || !($this->worktreeRepository->locationClaimant(
+            !$existing->acceptsCheckoutClaim($claimed?->getId())
+            || !$existing->acceptsWorktreeClaim($this->worktreeRepository->locationClaimant(
                 $host->getId(),
                 $continuity->getWorktreePath()
-            ) ?? $existing->getId())->equals($existing->getId())
+            ))
             || $this->hasRelinkObservationConflict($host, $continuity, $reconfirmed)
         ) {
             throw new ProjectConflict('physical_claim_conflict');
@@ -198,6 +198,30 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
     }
 
     /**
+     * Checks the prior approved location against current registrations only for a changed location
+     */
+    private function isPriorLocationUnavailable(Worktree $existing, CheckoutEvidence $candidate): bool
+    {
+        if ($existing->isAtLocation($candidate->getRootLocator(), $candidate->getWorktree())) {
+            return false;
+        }
+        $checkout = $existing->getCheckout();
+        $currentProject = $this->projectRepository->getById(
+            $checkout->getWorkspaceId(),
+            $checkout->getProjectId()
+        ) ?? throw new ResourceNotFound();
+        [$reason] = $this->inspectCheckoutLink->observe(
+            $currentProject,
+            $currentProject->isActive() ? $this->hostRepository->findInitial() : null,
+            $checkout->getHostId(),
+            $existing->getRootLocator(),
+            $existing->getRelativePath()
+        );
+
+        return $reason === 'observation_unavailable';
+    }
+
+    /**
      * Loads observation claims needed for the link transition
      */
     private function hasRelinkObservationConflict(
@@ -210,7 +234,7 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
             return true;
         }
 
-        return $reconfirmed !== null && !$reconfirmed->canReuseWorktreeObservation($this->worktreeRepository->observed(
+        return $reconfirmed !== null && !$reconfirmed->acceptsWorktreeClaim($this->worktreeRepository->observed(
             $reconfirmed->getCheckout()->getId(),
             $candidate->getWorktreeIdentity()
         ));

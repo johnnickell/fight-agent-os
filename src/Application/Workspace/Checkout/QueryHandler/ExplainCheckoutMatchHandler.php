@@ -9,6 +9,7 @@ use App\Application\Workspace\Checkout\InspectCheckoutLink;
 use App\Application\Workspace\Checkout\View\CheckoutLinkImpact;
 use App\Application\Workspace\Checkout\View\CheckoutMatchView;
 use App\Domain\Workspace\Checkout\CheckoutContinuity;
+use App\Domain\Workspace\Checkout\CheckoutEvidence;
 use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\Query\ExplainCheckoutMatch;
@@ -125,11 +126,11 @@ final readonly class ExplainCheckoutMatchHandler implements QueryHandler
             ($claimed !== null && !$claimed->getProjectId()->equals($project->getId()))
             || ($observed !== null && !$observed->getProjectId()->equals($project->getId()))
             || ($target !== null && (
-                ($claimed !== null && !$claimed->getId()->equals($target->getCheckout()->getId()))
-                || !($this->worktreeRepository->locationClaimant(
+                !$target->acceptsCheckoutClaim($claimed?->getId())
+                || !$target->acceptsWorktreeClaim($this->worktreeRepository->locationClaimant(
                     $host->getId(),
                     $continuity->getWorktreePath()
-                ) ?? $target->getId())->equals($target->getId())
+                ))
             ))
         ) {
             return new CheckoutMatchView('refused', 'physical_claim_conflict', 'inspect_registration', $revision);
@@ -163,7 +164,7 @@ final readonly class ExplainCheckoutMatchHandler implements QueryHandler
                     $target->requireHost($host->getId());
                     $reconfirmed = $target->reconfirm(
                         $evidence,
-                        $this->inspectCheckoutLink->priorLocationUnavailable($project, $target, $evidence, $host)
+                        $this->isPriorLocationUnavailable($target, $evidence)
                     );
                 } catch (ProjectConflict) {
                     return new CheckoutMatchView(
@@ -284,6 +285,30 @@ final readonly class ExplainCheckoutMatchHandler implements QueryHandler
     }
 
     /**
+     * Checks the prior approved location against current registrations only for a changed location
+     */
+    private function isPriorLocationUnavailable(Worktree $existing, CheckoutEvidence $candidate): bool
+    {
+        if ($existing->isAtLocation($candidate->getRootLocator(), $candidate->getWorktree())) {
+            return false;
+        }
+        $checkout = $existing->getCheckout();
+        $currentProject = $this->projectRepository->getById(
+            $checkout->getWorkspaceId(),
+            $checkout->getProjectId()
+        ) ?? throw new ResourceNotFound();
+        [$reason] = $this->inspectCheckoutLink->observe(
+            $currentProject,
+            $currentProject->isActive() ? $this->hostRepository->findInitial() : null,
+            $checkout->getHostId(),
+            $existing->getRootLocator(),
+            $existing->getRelativePath()
+        );
+
+        return $reason === 'observation_unavailable';
+    }
+
+    /**
      * Loads observation claims needed for the link transition
      */
     private function hasRelinkObservationConflict(
@@ -296,7 +321,7 @@ final readonly class ExplainCheckoutMatchHandler implements QueryHandler
             return true;
         }
 
-        return $reconfirmed !== null && !$reconfirmed->canReuseWorktreeObservation($this->worktreeRepository->observed(
+        return $reconfirmed !== null && !$reconfirmed->acceptsWorktreeClaim($this->worktreeRepository->observed(
             $reconfirmed->getCheckout()->getId(),
             $candidate->getWorktreeIdentity()
         ));
