@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Authorization\CommandHandler;
+namespace App\Application\Invitation\CommandHandler;
 
 use App\Application\Authorization\IncompleteMembership;
 use App\Application\Authorization\InstallationAssignmentPolicy;
@@ -64,19 +64,19 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
         $systemId = SystemId::generate();
         $roleId = RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID);
         $evidence = OperatorMembershipEvidence::membershipConfirmed(
-            $command->operator,
-            $command->userId,
+            $command->getOperator(),
+            $command->getUserId(),
             $roleId,
-            $command->invocationId
+            $command->getInvocationId()
         );
         try {
             $this->assignmentPolicy->requireInstallation();
-            $this->commandBus->execute(new InvitePendingUser($systemId, $command->userId, $command->email));
-            $this->assignmentPolicy->requireEligibleAssignment($command->userId, $roleId);
-            $this->commandBus->execute(new AssignRoleToUser($systemId, $command->userId, $roleId));
-            $user = $this->assignmentPolicy->requireUser($command->userId);
+            $this->commandBus->execute(new InvitePendingUser($systemId, $command->getUserId(), $command->getEmail()));
+            $this->assignmentPolicy->requireEligibleAssignment($command->getUserId(), $roleId);
+            $this->commandBus->execute(new AssignRoleToUser($systemId, $command->getUserId(), $roleId));
+            $user = $this->assignmentPolicy->requireUser($command->getUserId());
             if (
-                $user->getEmail()->toString() !== $command->email->toString()
+                $user->getEmail()->toString() !== $command->getEmail()->toString()
                 || $user->getState() !== UserState::PENDING_ACTIVATION
                 || array_map(static fn(RoleId $id): string => $id->toString(), $user->getRoleIds()) !== [
                     InstallationManagedPolicy::USER_ROLE_ID
@@ -93,7 +93,7 @@ final readonly class InviteOrdinaryUserHandler implements CommandHandler
             // Earlier package commits can survive any later failure.
         }
         try {
-            $state = $this->membershipProgress->inspect($evidence, $command->email);
+            $state = $this->membershipProgress->inspect($evidence, $command->getEmail());
         } catch (Throwable) {
             $state = new MembershipState();
         }

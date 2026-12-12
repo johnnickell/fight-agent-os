@@ -16,7 +16,6 @@ use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\Cre
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
@@ -116,7 +115,7 @@ final class PasswordResetMailTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $templates,
             $mail,
-            $this->createStub(ActivationGrantRepository::class)
+            $this->createStub(QueryBus::class)
         );
         $provider = new CredentialMailProvider($invitation, $this->provider($queries, $mail, $templates));
 
@@ -250,10 +249,15 @@ final class PasswordResetMailTest extends TestCase
             EmailAddress::fromString('not-routing-authority@example.test'),
             'synthetic-ciphertext'
         );
-        $activationGrants = $this->createMock(ActivationGrantRepository::class);
-        $activationGrants->expects(self::once())->method('getByDeliveryId')
-            ->with(self::equalTo($activationGrant->getDelivery()->getId()))
-            ->willReturn($activationGrant);
+        $activationQueries = $this->createMock(QueryBus::class);
+        $activationQueries->expects(self::once())->method('fetch')
+            ->with(new FindCredentialDeliveryStatus('activation', $activationGrant->getDelivery()->getId()->toString()))
+            ->willReturn(CredentialDeliveryStatusView::fromDelivery(
+                'activation',
+                $activationGrant->getDelivery(),
+                $activationGrant->getRevision(),
+                null
+            ));
         $mail = $this->createMock(MailDelivery::class);
         $mail->expects(self::once())->method('deliver')->willReturnCallback(static function (
             MailMessage $message
@@ -273,7 +277,7 @@ final class PasswordResetMailTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $this->templates(),
             $mail,
-            $activationGrants
+            $activationQueries
         );
         $resets = $this->provider($queries, $mail);
         $provider = new CredentialMailProvider($invitations, $resets);

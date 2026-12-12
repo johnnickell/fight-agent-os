@@ -11,13 +11,15 @@ use App\Adapter\Mail\MailMessage;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryStatusView;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Templating\TwigEngine;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Templating\TemplateEngine;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
@@ -208,14 +210,19 @@ final class InvitationMailTest extends TestCase
      * Refuses mail when routing identity cannot be resolved without leaking lookup diagnostics
      */
     #[DataProvider('routingFailures')]
-    public function testMissingOrUnavailableRoutingIdentity(bool $unavailable): void
+    public function testMissingOrUnavailableRoutingIdentity(string $failure): void
     {
-        $grants = $this->createStub(ActivationGrantRepository::class);
-        if ($unavailable) {
-            $grants->method('getByDeliveryId')->willThrowException(new RuntimeException('private-lookup-marker'));
-        } else {
-            $grants->method('getByDeliveryId')->willReturn(null);
-        }
+        $queries = $this->createMock(QueryBus::class);
+        $invocation = $this->invocation();
+        $lookup = $queries->expects(self::once())->method('fetch')->with(new FindCredentialDeliveryStatus(
+            'activation',
+            $invocation->getIdempotencyId()
+        ));
+        match ($failure) {
+            'unavailable' => $lookup->willThrowException(new RuntimeException('private-lookup-marker')),
+            'other generation' => $lookup->willReturn($this->routingView(ActivationDeliveryId::generate())),
+            default => $lookup->willReturn(new CredentialDeliveryAbsent())
+        };
         $templates = $this->createMock(TemplateEngine::class);
         $templates->expects(self::never())->method('render');
         $mail = $this->createMock(MailDelivery::class);
@@ -224,20 +231,21 @@ final class InvitationMailTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $templates,
             $mail,
-            $grants
+            $queries
         );
-        self::assertSame(CredentialDeliveryOutcome::RETRYABLE_FAILURE, $provider->deliver($this->invocation()));
+        self::assertSame(CredentialDeliveryOutcome::RETRYABLE_FAILURE, $provider->deliver($invocation));
     }
 
     /**
      * Supplies missing history and an unavailable lookup as distinct refusal conditions
      *
-     * @return iterable<string, array{bool}>
+     * @return iterable<string, array{string}>
      */
     public static function routingFailures(): iterable
     {
-        yield 'missing' => [false];
-        yield 'unavailable' => [true];
+        foreach (['missing', 'unavailable', 'other generation'] as $failure) {
+            yield $failure => [$failure];
+        }
     }
 
     /**
@@ -245,24 +253,34 @@ final class InvitationMailTest extends TestCase
      */
     private function provider(MailDelivery $mail, ?TemplateEngine $templates = null): InvitationMailProvider
     {
-        $grants = $this->createStub(ActivationGrantRepository::class);
-        $now = new DateTimeImmutable();
-        $grants->method('getByDeliveryId')->willReturn(ActivationGrant::issue(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
-            $this->routingUser,
-            ActivationCredential::fromString('synthetic-credential'),
-            $now,
-            $now->modify('+7 days'),
-            EmailAddress::fromString('private@example.test'),
-            'synthetic-ciphertext'
-        ));
+        $queries = $this->createStub(QueryBus::class);
+        $queries->method('fetch')->willReturnCallback(fn(FindCredentialDeliveryStatus $query) =>
+            $this->routingView(ActivationDeliveryId::fromString($query->getDeliveryId())));
 
         return new InvitationMailProvider(
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $templates ?? $this->templates(),
             $mail,
-            $grants
+            $queries
         );
+    }
+
+    /**
+     * Supplies routing data for a synthetic delivery generation
+     */
+    private function routingView(ActivationDeliveryId $deliveryId): CredentialDeliveryStatusView
+    {
+        $now = new DateTimeImmutable();
+        $delivery = ActivationDelivery::create(
+            $deliveryId,
+            $this->routingUser,
+            EmailAddress::fromString('private@example.test'),
+            'synthetic-ciphertext',
+            $now->modify('+7 days'),
+            $now
+        );
+
+        return CredentialDeliveryStatusView::fromDelivery('activation', $delivery, 0, null);
     }
 
     /**

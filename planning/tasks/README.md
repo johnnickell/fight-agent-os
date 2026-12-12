@@ -708,7 +708,7 @@
 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | done | — |
 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | done | — |
 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | done | — |
-| [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
+| [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | done | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | done | — |
 | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | done | — |

@@ -17,13 +17,13 @@ final readonly class InvitationRatePolicy
      * Constructs InvitationRatePolicy
      */
     public function __construct(
-        public int $windowSeconds = 60,
-        public int $issueLimit = 10,
-        public int $statusLimit = 60,
-        public int $capacity = 10000,
-        public int $retryLimit = 5,
-        public int $resendLimit = 3,
-        public int $correctLimit = 3
+        private int $windowSeconds = 60,
+        private int $issueLimit = 10,
+        private int $statusLimit = 60,
+        private int $capacity = 10000,
+        private int $retryLimit = 5,
+        private int $resendLimit = 3,
+        private int $correctLimit = 3
     ) {
         if (
             $windowSeconds < 1 || $windowSeconds > 86400 || $issueLimit < 1 || $issueLimit > 1000
@@ -33,6 +33,22 @@ final readonly class InvitationRatePolicy
         ) {
             throw new InvalidArgumentException('Invalid invitation rate policy.');
         }
+    }
+
+    /**
+     * Returns the configured window length in seconds
+     */
+    public function getWindowSeconds(): int
+    {
+        return $this->windowSeconds;
+    }
+
+    /**
+     * Returns the maximum number of retained keys
+     */
+    public function getCapacity(): int
+    {
+        return $this->capacity;
     }
 
     /**

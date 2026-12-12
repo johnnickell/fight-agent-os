@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Failure;
+namespace App\Application\Invitation\Failure;
 
 use Fight\Common\Application\Error\Exception\RuleViolation;
 

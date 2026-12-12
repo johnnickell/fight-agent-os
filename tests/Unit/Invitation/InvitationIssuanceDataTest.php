@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Invitation;
 
 use App\Adapter\Http\Responder\Api\V1\Invitations\InvitationIssuanceData;
-use App\Application\Invitation\InvitationIssuance;
+use App\Application\Invitation\View\InvitationIssuanceView;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
@@ -34,7 +34,7 @@ final class InvitationIssuanceDataTest extends TestCase
             ActivationOrigin::PRIVATE_INVITATION
         );
 
-        $data = new InvitationIssuanceData(new InvitationIssuance($userId, 'confirmed', true, $delivery));
+        $data = new InvitationIssuanceData(new InvitationIssuanceView($userId, 'confirmed', true, $delivery));
 
         self::assertSame([
             'user_id'    => $userId->toString(),
@@ -55,7 +55,7 @@ final class InvitationIssuanceDataTest extends TestCase
      */
     public function testAbsentDelivery(): void
     {
-        $data = new InvitationIssuanceData(new InvitationIssuance(null, 'unknown', false, null));
+        $data = new InvitationIssuanceData(new InvitationIssuanceView(null, 'unknown', false, null));
 
         self::assertSame([
             'user_id' => null, 'assignment' => 'unknown', 'audit' => 'unconfirmed', 'delivery' => null

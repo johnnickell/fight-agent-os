@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\CredentialDelivery;
 
-use App\Adapter\CredentialDelivery\CredentialRecoveryRunner;
+use App\Application\CredentialDelivery\CredentialRecoveryRunner;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;

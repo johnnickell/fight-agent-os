@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Responder\Api\V1\Invitations;
 
-use App\Application\Invitation\InvitationIssuance;
+use App\Application\Invitation\View\InvitationIssuanceView;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Http\JSend\JSendEnvelope;
 use OpenApi\Attributes as OA;
@@ -101,7 +101,7 @@ final readonly class IssueInvitationResponder
     /**
      * Returns only safe origin evidence and package lifecycle
      */
-    public function respond(InvitationIssuance $outcome): ResponseInterface
+    public function respond(InvitationIssuanceView $outcome): ResponseInterface
     {
         return $this->responses->fromEnvelope(
             JSendEnvelope::success(new InvitationIssuanceData($outcome)),

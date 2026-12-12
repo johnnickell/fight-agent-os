@@ -16,6 +16,7 @@ use App\Adapter\Persistence\Invitation\PostgresInvitationRateLimiter;
 use App\Application\Authorization\InstallationAssignmentPolicy;
 use App\Application\Authorization\PermissionGuard;
 use App\Application\Invitation\CommandHandler\IssueInvitationHandler;
+use App\Application\Invitation\QueryHandler\IsInvitationEmailInUseHandler;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\ActivationGrant\QueryHandler\FindInvitationDeliveryStatusHandler;
@@ -31,8 +32,11 @@ use Fight\Common\Application\Service\Container;
 return static function (Container $container): void {
     $container->set(FindInvitationDeliveryStatusHandler::class, static fn(Container $container) =>
         new FindInvitationDeliveryStatusHandler($container->get(ActivationGrantRepository::class)));
+    $container->set(IsInvitationEmailInUseHandler::class, static fn(Container $container) =>
+        new IsInvitationEmailInUseHandler($container->get(UserRepository::class)));
     $container->get('messaging.query.router')->registerHandlers([
-        FindInvitationDeliveryStatusHandler::queryRegistration() => FindInvitationDeliveryStatusHandler::class
+        FindInvitationDeliveryStatusHandler::queryRegistration() => FindInvitationDeliveryStatusHandler::class,
+        IsInvitationEmailInUseHandler::queryRegistration()       => IsInvitationEmailInUseHandler::class
     ]);
     $container->set(PermissionGuard::class, static fn(): PermissionGuard => new PermissionGuard());
     $container->set(InvitationRatePolicy::class, static function (): InvitationRatePolicy {
@@ -69,7 +73,7 @@ return static function (Container $container): void {
     foreach ([RetryInvitationAction::class, ResendInvitationAction::class, CorrectInvitationAction::class] as $action) {
         $container->set($action, static fn(Container $container) => new $action(
             $container->get(CommandBus::class),
-            $container->get(UserRepository::class),
+            $container->get(QueryBus::class),
             $container->get(InvitationRateLimiter::class),
             $container->get(InvitationMutationResponder::class)
         ));
@@ -95,7 +99,6 @@ return static function (Container $container): void {
             $container->get(PermissionGuard::class),
             $container->get(InvitationRateLimiter::class),
             $container->get(InstallationAssignmentPolicy::class),
-            $container->get(UserRepository::class),
             $container->get(CommandBus::class),
             $container->get(QueryBus::class),
             $container->get(IssueInvitationResponder::class)
@@ -103,7 +106,6 @@ return static function (Container $container): void {
     $container->set(ReadInvitationStatusAction::class, static fn(Container $container): ReadInvitationStatusAction =>
         new ReadInvitationStatusAction(
             $container->get(QueryBus::class),
-            $container->get(UserRepository::class),
             $container->get(InvitationRateLimiter::class),
             $container->get(ReadInvitationStatusResponder::class)
         ));

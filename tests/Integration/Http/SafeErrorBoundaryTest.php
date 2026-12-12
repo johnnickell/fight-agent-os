@@ -7,8 +7,8 @@ namespace Tests\Integration\Http;
 use App\Adapter\Http\Api\Failure\PublicFailureProjector;
 use App\Adapter\Http\Api\Failure\RedactedHttpDiagnostics;
 use App\Adapter\Http\Middleware\Api\ApiResponseBoundary;
-use App\Application\Failure\IncompleteInvitation;
-use App\Application\Invitation\InvitationIssuance;
+use App\Application\Invitation\Failure\IncompleteInvitation;
+use App\Application\Invitation\View\InvitationIssuanceView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
 use Fight\Common\Adapter\Http\Error\SafeHttpErrorPolicy;
@@ -264,7 +264,7 @@ final class SafeErrorBoundaryTest extends TestCase
     public function testPartialInvitationRetainsInspectedFacts(): void
     {
         $id = UserId::generate();
-        $failure = new IncompleteInvitation(new InvitationIssuance($id, 'unconfirmed', false, null));
+        $failure = new IncompleteInvitation(new InvitationIssuanceView($id, 'unconfirmed', false, null));
         $response = $this->boundary()->process($this->request(), $this->throws($failure));
         self::assertSame(503, $response->getStatusCode());
         self::assertSame([

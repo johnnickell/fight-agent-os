@@ -125,7 +125,7 @@ replayed. No repository hook, deferred-event buffer or transaction decorator man
 
 ## Shared dispatch and supported writer boundary
 
-[`InviteOrdinaryUserHandler`](../../src/Application/Authorization/CommandHandler/InviteOrdinaryUserHandler.php)
+[`InviteOrdinaryUserHandler`](../../src/Application/Invitation/CommandHandler/InviteOrdinaryUserHandler.php)
 and [`AddUserRoleHandler`](../../src/Application/Authorization/CommandHandler/AddUserRoleHandler.php) run through
 the configured command bus and dispatch package commands through that same bus. The shared
 [`InstallationAssignmentPolicy`](../../src/Application/Authorization/InstallationAssignmentPolicy.php) checks current
