@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "385bf2c95bf2a33bb8dcad28550280037b43efd1"
+REVISION = "a1d01d29a7ec5c9645961b05d3bf5dc07e46801d"
 
 with Diagram(
     "Pi Build publication and recovery | existing implementation\n"
@@ -17,10 +17,10 @@ with Diagram(
 ):
     with Cluster("Fight provider | coordinating Pi session"):
         land = Node("stages.mjs\nFirst Land preflight and settlement\nSave verified publication in the outcome", nodeid="land")
-        resume = Node("repair-owner.mjs\nTASK-only resume\nMatch old session, receipt and checkout", nodeid="resume")
-        admission = Node("stages.mjs\nRevision preflight and child admission\nSame branch, PR and published head", nodeid="admission")
+        resume = Node("repair-owner.mjs\nTASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
+        admission = Node("stages.mjs + repair-owner.mjs\nRevision preflight and child admission\nRecheck prepared start, branch, PR and head", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
-        check = Node("publication.mjs\nVerify publication\nLegacy: prove a direct, administrative child", nodeid="check")
+        check = Node("publication.mjs\nVerify publication\nLegacy: prove direct closeout and Board placement", nodeid="check")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
 
     git = Node("Local Git\nRegistered checkout, refs, commit and diff", nodeid="git")
@@ -31,6 +31,7 @@ with Diagram(
     resume >> Edge(label="2: check recorded or\nlegacy publication") >> check
     resume >> Edge(label="3: eligible retained checkout only") >> admission
     admission >> Edge(label="4: recheck PR binding") >> check
+    admission >> Edge(label="Prepared ledger conflict") >> hold
     check >> Edge(label="Read Git evidence") >> git
     check >> Edge(label="Read open PR") >> github
     check >> Edge(label="Conflict / unverifiable") >> hold

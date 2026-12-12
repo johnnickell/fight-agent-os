@@ -59,9 +59,10 @@ For a new Build in the terminal, use the private run directory Pi supplies. Writ
 there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
 with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`
 (the operator's starting total, or five if they did not set one). Keep that line unchanged when you update the
-running repair totals. Pi saves the run identity at intake and checks these ledger facts at recovery and before
-first dispatch. Missing facts in a known run hold recovery; restore them only from original evidence, not from
-current Git, guessed defaults or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
+running repair totals. Pi saves the run identity at intake and checks these facts before first dispatch, at
+recovery, and again before dispatch and child admission for a published revision. Missing or conflicting facts
+hold the affected action; restore them only from original evidence, not from current Git, guessed defaults
+or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
 private `.runs/build/<TASK-ID>/<run>/`. Native Pi owns the shared task `active` directory; do not create, replace
 or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.

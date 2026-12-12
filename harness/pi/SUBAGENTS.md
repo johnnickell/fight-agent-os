@@ -200,8 +200,8 @@ checkout or starting a stage.
 For a revision, exit the original coordinator normally and use a fresh ordinary Pi terminal in the same
 repository with the reviewed provider copy loaded. Enter `/skill:build TASK-NNNNN` without options. Verify the
 same run and displayed repair count, then name the same PR and requested revision. Pi checks the publication
-again before SDK dispatch and before binding the child. Recovery spends no repair; use the existing ledger
-rules for the subsequent Engineer stage. Do not replay Land or replace the Build. Review and applicable QA
+and any recorded prepared start again before SDK dispatch and before binding the child. Recovery spends no
+repair; use the existing ledger rules for the subsequent Engineer stage. Do not replay Land or replace the Build. Review and applicable QA
 must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
 All revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
 any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
@@ -212,11 +212,13 @@ are historical evidence, not verdicts for the revised commit.
 For an older settled outcome without publication evidence, recovery supports a same-repository GitHub PR
 into `develop` tied to the committed TASK record. If the published head differs from Land's input, it must
 have that input as its only parent. Only the TASK's `status`, `order` and `pr` metadata and recognized administrative
-rows in the generated Board, TASK index and Roadmap can change. A TASK or PR mention does not make an authored
-line administrative. Even a new `Completion` section is prose the legacy receipt cannot verify. Pending edits are
+rows in the generated Board, TASK index and Roadmap can change. If the closed TASK still appears on the Board,
+it belongs under `Recently Closed`, and empty sections must retain their generated placeholders. A TASK or PR
+mention does not make an authored line administrative. Even a new `Completion` section is prose the legacy
+receipt cannot verify. Pending edits are
 not publication evidence. If Pi reports conflicting history, a changed PR, unverified closeout or uncertain
 execution, reconcile that evidence with the original owner before retrying. See the
-[publication and recovery flow](../../docs/engineering/pi-build-publication/README.md). If Pi
+[publication and recovery flow](docs/pi-build-publication/README.md). If Pi
 reports another active owner, use that terminal; do not remove its lock to retry.
 
 If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and
