@@ -229,7 +229,9 @@ reports another active owner, use that terminal; do not remove its lock to retry
 For a retired checkout and a **merged PR**, Build ties the hosted repository, base, PR head and merge commit
 back to the original Land receipt. For a legacy receipt it proves the earlier closeout from Git, not from a
 ledger note. It fetches `origin/develop` under the task lock and verifies that the merge is included and that
-its revised, runnable TASK record is still current. A TASK still marked done stays closed. An unrelated or
+its revised, runnable TASK record is still current. If the old branch survives at the proved Land closeout
+or the exact merged PR head, leave it in place; Build does not change it. Any other head or a branch still
+registered to another worktree stops recovery. A TASK still marked done stays closed. An unrelated or
 unverified merge, a closed-unmerged PR, no approved revision, or conflicting targets do not start work.
 
 Pi keeps the owning session and writes one replacement checkpoint before creating the Git worktree. If Pi

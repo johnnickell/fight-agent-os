@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "cffba4077205762079e77ce950a98d10d9665510"
+REVISION = "5ee8bf12abe50d451321770c6a1b0fe4f0f266fb"
 
 with Diagram(
     "Pi Build publication and recovery | existing implementation\n"
@@ -22,7 +22,7 @@ with Diagram(
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
         check = Node("publication.mjs\nVerify publication\nRetired at settlement: match origin-tracking ref\nLegacy: prove direct closeout and Board placement", nodeid="check")
         report = Node("Still open with no checkout, or TASK still done\nReport only; no replacement or stage", nodeid="report")
-        merged = Node("publication.mjs + repair-owner.mjs\nVerify merged PR, original closeout and reopened TASK\nUnder the task lock, save preparation before Git add", nodeid="merged")
+        merged = Node("publication.mjs + repair-owner.mjs\nProve merged PR head, original closeout and reopened TASK\nLeave an unregistered old branch at either proved head\nUnder the task lock, save preparation before Git add", nodeid="merged")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
 
     git = Node("Local Git\nPath and registration, exact refs, commit ancestry and diff", nodeid="git")
@@ -37,7 +37,7 @@ with Diagram(
     merged >> Edge(label="Fetch origin/develop and verify ancestry") >> git
     merged >> Edge(label="Still done") >> report
     merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
-    merged >> Edge(label="Missing or conflicting evidence") >> hold
+    merged >> Edge(label="Missing or conflicting evidence,\nincluding an old branch at another head or checkout") >> hold
     resume >> Edge(label="3: retained checkout and open PR") >> admission
     admission >> Edge(label="4: retained: recheck exact open PR") >> check
     admission >> Edge(label="4: replacement: recheck exact merge") >> github
