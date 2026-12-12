@@ -1,4 +1,5 @@
 import { emitKeypressEvents } from 'node:readline';
+import { extendedEnterOrEscape } from './extended-keys.mjs';
 
 /** Decode and bound human-only log-pane input, including split/coalesced terminal sequences */
 export function installLogInput(input, logs, { closing, close, canChoose, scroll, changed }) {
@@ -10,7 +11,8 @@ export function installLogInput(input, logs, { closing, close, canChoose, scroll
       const delta = key.name === 'pageup' ? 5 : -5;
       scroll(logs.logs.menu ? -delta : delta); changed(); return;
     }
-    const action = { up: 'up', down: 'down', return: 'choose', enter: 'choose', escape: 'cancel' }[key.name] ??
+    const name = extendedEnterOrEscape(key.sequence) ?? key.name;
+    const action = { up: 'up', down: 'down', return: 'choose', enter: 'choose', escape: 'cancel' }[name] ??
       { s: 'select', ' ': 'mark', f: 'follow', m: 'main', p: 'pause', c: 'toggle', r: 'reconnect', i: 'info' }[text];
     if (!action || queued >= 16 || closing()) return;
     queued++; scroll(0, true);
