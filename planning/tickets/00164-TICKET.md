@@ -35,7 +35,7 @@ For the two Gruvbox variants, switch in both directions using isolated settings 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00713](../tasks/00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | ready-for-agent |
+| [TASK-00713](../tasks/00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | done |
 | [TASK-00714](../tasks/00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | ready-for-agent |
 <!-- /planning:children -->
 
