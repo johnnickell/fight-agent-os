@@ -25,14 +25,15 @@ function Example({ scenario = 'ready' }: { scenario?: Scenario }) {
       () => {
         if (scenario === 'pending') return new Promise<Response>(() => {});
         if (scenario === 'success') return Promise.resolve(jsonResponse({ changed: true }));
+        // The keyboard catalog's ready form exercises a recoverable rejection.
         const status =
           scenario === 'policy'
             ? 422
             : scenario === 'throttled'
               ? 429
-              : scenario === 'proof'
-                ? 409
-                : 500;
+              : scenario === 'system'
+                ? 500
+                : 409;
         return Promise.resolve(
           jsonResponse(
             status === 422

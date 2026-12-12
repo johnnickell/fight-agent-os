@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `ResetCompletionJourney` and `PasswordChangePage` clear the password fields and block resubmission when a sent request cannot be confirmed. Reset completion also clears the reset link and offers sign-in. Password change stays blocked after the app reopens and restores the old sign-in. The account session uses a marker with no credentials or account details and clears it on a successful new sign-in, not on cookie restoration. Preparation failures and definitive, correctable rejections still allow another attempt. Confirmed success is unchanged; no host workaround is needed.
+
 ## 0.2.0
 
 - The public account session exposes the optional realtime grant through `getRealtimeGrant()` and `subscribeRealtimeGrant()`. Reading or observing it does not make requests or start another refresh loop. The grant stays in memory. A recoverable refresh failure keeps it, but sign-out, terminal clearing, account replacement and a successful refresh without a grant remove it. See the README for subscription and mixed-version tab behavior. Do not persist or log the grant.

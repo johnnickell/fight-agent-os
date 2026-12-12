@@ -20,18 +20,15 @@ async function enter() {
 const submit = () =>
   userEvent.click(screen.getByRole('button', { name: 'Change password and sign out' }));
 describe('real authenticated change form', () => {
-  it.each([
-    ['rate-limited', /Too many attempts/],
-    ['network', /Try signing in before submitting again/]
-  ] as const)('presents a safe recovery for %s without replay', async (kind, message) => {
+  it('presents rate limit recovery without replay', async () => {
     const post = vi.fn();
     const d = passwordChangeDependencies(post);
-    const change = vi.spyOn(d.service, 'submit').mockResolvedValue(apiFailure(kind));
+    const change = vi.spyOn(d.service, 'submit').mockResolvedValue(apiFailure('rate-limited'));
     try {
       render(<PasswordChangePage {...d} />);
       await enter();
       await submit();
-      expect(await screen.findByText(message)).toBeVisible();
+      expect(await screen.findByText(/Too many attempts/)).toBeVisible();
       expect(screen.getByLabelText('Current password (required)')).toHaveValue('');
       expect(screen.getByLabelText('New password (required)')).toHaveValue('');
       expect(change).toHaveBeenCalledOnce();
@@ -40,6 +37,57 @@ describe('real authenticated change form', () => {
       d.authority.dispose();
     }
   });
+  it.each(['lost response', 'invalid JSON'])(
+    'retires a change after %s across clear and return',
+    async (failure) => {
+      const pending = deferred<Response>();
+      const post = vi.fn(() => pending.promise);
+      const terminal = vi.fn();
+      const d = passwordChangeDependencies(post, undefined, terminal);
+      try {
+        await d.authority.load();
+        const view = render(<PasswordChangePage {...d} />);
+        await enter();
+        await submit();
+        expect(post).toHaveBeenCalledOnce();
+        await userEvent.click(screen.getByRole('button', { name: 'Clear password fields' }));
+        view.unmount();
+        render(<PasswordChangePage {...d} />);
+        await screen.findByRole('button', { name: 'Change password and sign out' });
+        await act(async () => {
+          if (failure === 'lost response') pending.reject(new Error('Synthetic transport failure'));
+          else
+            pending.resolve(
+              new Response('{', {
+                headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+              })
+            );
+          await pending.promise.catch(() => {});
+        });
+        await act(() => d.authority.signal('credentials-changed'));
+        if (screen.queryByRole('button', { name: 'Change password and sign out' })) {
+          await enter();
+          await submit();
+        }
+        expect(post).toHaveBeenCalledOnce();
+        expect(terminal).not.toHaveBeenCalled();
+        expect(screen.queryByLabelText('Current password (required)')).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('button', { name: 'Change password and sign out' })
+        ).not.toBeInTheDocument();
+        expect(screen.getByText(/sign out.*sign in again/i)).toBeVisible();
+        expect(screen.getByRole('region', { name: 'Password change result' })).toHaveFocus();
+        await act(async () => {
+          await d.authority.beginAuthentication().acceptCredentials();
+        });
+        expect(
+          await screen.findByRole('button', { name: 'Change password and sign out' })
+        ).toBeVisible();
+      } finally {
+        d.authority.dispose();
+      }
+    }
+  );
   it('uses named metadata, accessible current/new autocomplete, focus, dependent confirmation and show/hide', async () => {
     const post = vi.fn();
     const d = passwordChangeDependencies(post);

@@ -43,6 +43,22 @@ If you mount `ActivationJourney` or `ActivationPage`, serve a sign-in page reach
 
 The server still authorizes requests and supplies the current principal. The library expects the Fight browser HTTP v1 transport at same-origin `/api/v1`, including public validation schemas, CSRF proofs, cookie-backed continuity and protected JSON. It neither installs endpoints nor grants any role or permission. The session factory uses the qualified browser transport, not a consumer-provided URL, headers, or fetch override. It owns memory-only credentials, a single authority cache, and terminal retirement. Do not persist credentials or the principal projection.
 
+### Recover from an unconfirmed password submission
+
+`ResetCompletionJourney` and `PasswordChangePage` do not retry a sent request when the result cannot
+be confirmed. Both remove the password fields and submit action without announcing success. Reset
+completion clears the captured reset link and offers sign-in. Signed-in password change stays blocked
+when the user returns to the page, including after token renewal or reopening the app with a restored
+sign-in. The page asks the user to sign out and sign in again. The account session clears the block
+on a successful new sign-in, not on cookie restoration. To carry the block across a reload, the
+package writes a marker in browser storage before sending the change. It stores no passwords,
+credentials, or account details. If it cannot write the marker, it does not send the request.
+No host workaround is needed. A preparation failure before dispatch or a definitive, correctable
+rejection still lets the user try again.
+
+If you call either password service directly, handle an `uncertain` result by offering the same
+recovery, not by resubmitting. Confirmed success retains its existing session effects.
+
 ### Follow the optional realtime grant
 
 Use `session.coordinator.getRealtimeGrant()` to read the current grant (`string | null`). Use

@@ -70,6 +70,7 @@ export class SessionCoordinator {
   readonly #channel: SessionChannel | undefined;
   readonly #authority: AuthorityCache | undefined;
   readonly #clearIntent: (() => void) | undefined;
+  readonly #onSignIn: (() => void) | undefined;
   readonly #coldAnonymous: boolean;
   #established = false;
   readonly #unsubscribeAuthority: (() => void) | undefined;
@@ -108,6 +109,7 @@ export class SessionCoordinator {
     channel?: SessionChannel;
     authority?: AuthorityCache;
     clearIntent?: () => void;
+    onSignIn?: () => void;
     coldAnonymous?: boolean;
     realtimeRenewalLeadMs?: number | undefined;
     now?: () => number;
@@ -124,6 +126,7 @@ export class SessionCoordinator {
       if (this.#authority?.getSnapshot().status === 'terminal' && !this.#barrier) this.terminal();
     });
     this.#clearIntent = dependencies.clearIntent;
+    this.#onSignIn = dependencies.onSignIn;
     this.#coldAnonymous = dependencies.coldAnonymous ?? false;
     this.#now = dependencies.now ?? (() => performance.now());
     const lead = dependencies.realtimeRenewalLeadMs;
@@ -320,6 +323,7 @@ export class SessionCoordinator {
     if (!this.#active || generation !== this.#generation) return apiFailure('cancelled');
     if (result.ok && this.#tokens.getAccessToken()) {
       this.#barrier = false;
+      this.#onSignIn?.();
       this.#adopt();
       void attempt?.acceptCredentials();
     } else {

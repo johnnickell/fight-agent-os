@@ -53,7 +53,8 @@ describe('reset completion transport and terminal ownership', () => {
       const result = await d.service.submit(values);
       expect(result.ok).toBe(false);
       expect(JSON.stringify(result)).not.toContain(values.password);
-      expect(d.service.usable()).toBe(status !== 409);
+      expect(d.service.usable()).toBe(status !== 409 && status !== 500);
+      expect(d.service.unconfirmed()).toBe(status === 500);
       d.service.dispose();
       expect(d.credential.current()).toBeNull();
     }
@@ -71,15 +72,22 @@ describe('reset completion transport and terminal ownership', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(d.userId);
     expect(d.credential.current()).toBeNull();
   });
-  it('rejects token-bearing or extra completion responses and never retries', async () => {
-    const post = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ completed: true, access_token: 'synthetic' }));
-    const d = resetCompletionDependencies(post);
+  it('allows only one pending POST and retires a token-bearing completion response without notifying', async () => {
+    const pending = deferred<Response>();
+    const post = vi.fn(() => pending.promise);
+    const notify = vi.fn();
+    const d = resetCompletionDependencies(post, undefined, notify);
+    const result = d.service.submit(values);
+    await vi.waitFor(() => expect(post).toHaveBeenCalledOnce());
     expect(await d.service.submit(values)).toMatchObject({
       ok: false,
-      error: { kind: 'protocol' }
+      error: { kind: 'cancelled' }
     });
+    pending.resolve(jsonResponse({ completed: true, access_token: 'synthetic' }));
+    expect(await result).toMatchObject({ ok: false, error: { kind: 'uncertain' } });
+    expect((await d.service.submit(values)).ok).toBe(false);
     expect(post).toHaveBeenCalledOnce();
+    expect(notify).not.toHaveBeenCalled();
+    expect(d.credential.current() === null).toBe(true);
   });
 });
