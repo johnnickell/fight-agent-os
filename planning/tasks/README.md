@@ -722,4 +722,5 @@
 | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | ready-for-agent | — |
 | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | ready-for-agent | — |
 | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | done | — |
+| [TASK-00720](00720-TASK.md) | Use the approved repair limit when a paused Build continues | ready-for-agent | — |
 <!-- /planning:records -->
