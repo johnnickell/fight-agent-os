@@ -718,4 +718,5 @@
 | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | done | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
+| [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | ready-for-agent | — |
 <!-- /planning:records -->
