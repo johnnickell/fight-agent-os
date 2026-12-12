@@ -22,10 +22,10 @@ final readonly class AddUserRole implements Command
      * Constructs AddUserRole
      */
     public function __construct(
-        public TrustedOperator $operator,
-        public UserId $userId,
-        public RoleId $roleId,
-        public Uuid $invocationId
+        private TrustedOperator $operator,
+        private UserId $userId,
+        private RoleId $roleId,
+        private Uuid $invocationId
     ) {
     }
 
@@ -48,6 +48,38 @@ final readonly class AddUserRole implements Command
             RoleId::fromString($data['role_id']),
             Uuid::fromString($data['invocation_id'])
         );
+    }
+
+    /**
+     * Returns the admitted operator attribution
+     */
+    public function operator(): TrustedOperator
+    {
+        return $this->operator;
+    }
+
+    /**
+     * Returns the target user identity
+     */
+    public function userId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
+     * Returns the role to add
+     */
+    public function roleId(): RoleId
+    {
+        return $this->roleId;
+    }
+
+    /**
+     * Returns the identity of this assignment invocation
+     */
+    public function invocationId(): Uuid
+    {
+        return $this->invocationId;
     }
 
     /**

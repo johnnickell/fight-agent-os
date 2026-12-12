@@ -17,8 +17,16 @@ final class IncompleteMembership extends RuntimeException
     /**
      * Constructs IncompleteMembership
      */
-    public function __construct(public readonly MembershipState $state)
+    public function __construct(private readonly MembershipState $state)
     {
         parent::__construct('Membership operation is incomplete or uncertain.');
+    }
+
+    /**
+     * Returns the safe retained membership facts
+     */
+    public function state(): MembershipState
+    {
+        return $this->state;
     }
 }

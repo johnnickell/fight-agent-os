@@ -89,7 +89,7 @@ final readonly class ActionAccess
             $permissions = [];
             foreach ($required as $marker) {
                 $permission = $marker->newInstance();
-                $permissions[] = PermissionName::fromString($permission->name);
+                $permissions[] = PermissionName::fromString($permission->name());
             }
 
             return new self($public !== [], $permissions);

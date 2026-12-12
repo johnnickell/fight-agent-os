@@ -56,16 +56,18 @@ final readonly class AddUserRoleHandler implements CommandHandler
         if (!$command instanceof AddUserRole) {
             throw new InvalidArgumentException('Unexpected role assignment command.');
         }
+        $userId = $command->userId();
+        $roleId = $command->roleId();
         $evidence = OperatorMembershipEvidence::membershipConfirmed(
-            $command->operator,
-            $command->userId,
-            $command->roleId,
-            $command->invocationId
+            $command->operator(),
+            $userId,
+            $roleId,
+            $command->invocationId()
         );
         try {
-            $before = $this->assignmentPolicy->requireEligibleAssignment($command->userId, $command->roleId);
-            $this->commandBus->execute(new AssignRoleToUser(SystemId::generate(), $command->userId, $command->roleId));
-            $this->assignmentPolicy->requireAdditiveOutcome($before, $command->roleId);
+            $before = $this->assignmentPolicy->requireEligibleAssignment($userId, $roleId);
+            $this->commandBus->execute(new AssignRoleToUser(SystemId::generate(), $userId, $roleId));
+            $this->assignmentPolicy->requireAdditiveOutcome($before, $roleId);
             $this->transactionalUnitOfWork->commitTransactional(
                 fn() => $this->membershipEvidenceRepository->add($evidence)
             );

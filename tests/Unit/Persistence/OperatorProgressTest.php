@@ -112,7 +112,7 @@ final class OperatorProgressTest extends TestCase
     public function testMembershipRejectsUnconfirmedTarget(array|false $row): void
     {
         $evidence = $this->membership();
-        $connection = $this->snapshot($evidence->userId, $row);
+        $connection = $this->snapshot($evidence->userId(), $row);
         $connection->expects(self::never())->method('fetchFirstColumn');
         $connection->expects(self::never())->method('fetchOne');
 
@@ -121,7 +121,7 @@ final class OperatorProgressTest extends TestCase
             EmailAddress::fromString(self::EMAIL)
         );
 
-        self::assertNull($state->knownUserId);
+        self::assertNull($state->knownUserId());
         self::assertFalse($state->isComplete());
     }
 
@@ -149,9 +149,9 @@ final class OperatorProgressTest extends TestCase
         bool $complete
     ): void {
         $evidence = $this->membership();
-        $user = $evidence->userId->toString();
-        $role = $evidence->roleId->toString();
-        $connection = $this->snapshot($evidence->userId, ['email' => self::EMAIL, 'state' => 'pending_activation']);
+        $user = $evidence->userId()->toString();
+        $role = $evidence->roleId()->toString();
+        $connection = $this->snapshot($evidence->userId(), ['email' => self::EMAIL, 'state' => 'pending_activation']);
         $roles = [RoleId::generate()->toString()];
         if ($hasRole) {
             $roles[] = $role;
@@ -160,7 +160,7 @@ final class OperatorProgressTest extends TestCase
             ->with(self::anything(), [$user])->willReturn($roles);
         $connection->expects(self::once())->method('fetchOne')->with(
             self::anything(),
-            [$evidence->actorId, $user, $role, $evidence->invocationId->toString()]
+            [$evidence->actorId(), $user, $role, $evidence->invocationId()->toString()]
         )->willReturn($hasAudit ? 1 : false);
 
         $state = (new PostgresMembershipProgress($connection))->inspect(
@@ -168,9 +168,9 @@ final class OperatorProgressTest extends TestCase
             $pending ? EmailAddress::fromString(self::EMAIL) : null
         );
 
-        self::assertSame($evidence->userId, $state->knownUserId);
-        self::assertSame($assignment, $state->assignment);
-        self::assertSame($hasAudit ? 'confirmed' : 'unconfirmed', $state->audit);
+        self::assertSame($evidence->userId(), $state->knownUserId());
+        self::assertSame($assignment, $state->assignment());
+        self::assertSame($hasAudit ? 'confirmed' : 'unconfirmed', $state->audit());
         self::assertSame($complete, $state->isComplete());
     }
 

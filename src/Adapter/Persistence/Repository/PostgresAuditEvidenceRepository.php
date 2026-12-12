@@ -47,20 +47,22 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
             $subjectId = $payload['subject']['id'];
             $context = $payload;
         } else {
-            $actorId = $evidence instanceof BootstrapEvidence ? $evidence->actorId() : (string) $evidence->actorId;
+            $actorId = $evidence instanceof InvitationRoleEvidence ? (string) $evidence->actorId : $evidence->actorId();
             $action = match (true) {
-                $evidence instanceof BootstrapEvidence      => 'user.bootstrap_completed',
-                $evidence instanceof OperatorMembershipEvidence  => 'user.console_role_assigned',
-                $evidence instanceof InvitationRoleEvidence => 'user.invitation_role_confirmed'
+                $evidence instanceof BootstrapEvidence          => 'user.bootstrap_completed',
+                $evidence instanceof OperatorMembershipEvidence => 'user.console_role_assigned',
+                $evidence instanceof InvitationRoleEvidence     => 'user.invitation_role_confirmed'
             };
             $subjectType = 'user';
-            $subjectId = ($evidence instanceof BootstrapEvidence ? $evidence->userId() : $evidence->userId)->toString();
+            $subjectId = ($evidence instanceof InvitationRoleEvidence ? $evidence->userId : $evidence->userId())
+                ->toString();
             // Keep historical facts; new operator confirmations identify their invocation.
             $context = $evidence instanceof BootstrapEvidence ? (object) [] : [
-                'role_id' => $evidence->roleId->toString(),
+                'role_id' => ($evidence instanceof InvitationRoleEvidence ? $evidence->roleId : $evidence->roleId())
+                    ->toString(),
                 'result'  => 'membership_confirmed',
                 ...($evidence instanceof OperatorMembershipEvidence ? [
-                    'invocation_id' => $evidence->invocationId->toString()
+                    'invocation_id' => $evidence->invocationId()->toString()
                 ] : [])
             ];
         }
