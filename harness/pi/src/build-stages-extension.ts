@@ -1,8 +1,9 @@
+import { dirname } from 'node:path';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
-import { repairAllowance } from './build/history.mjs';
+import { attemptEntry, repairAllowance } from './build/history.mjs';
 import { buildTaskDir, claimBuild, ownsBuild } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 
@@ -22,7 +23,11 @@ export default function installBuildStages(pi: ExtensionAPI) {
         if (!match) throw new Error('Usage: /fight-repair-limit TASK-NNNNN TOTAL (a positive whole number)');
         if (running || unresolved) throw new Error('Settle the current stage before changing the repair limit.');
         const approval = repairAllowance(ctx, match[1], Number(match[2]));
-        claimBuild(buildTaskDir(ctx.cwd, match[1]), ctx.sessionManager.getSessionId());
+        const last = ctx.sessionManager.getEntries().findLast(entry => attemptEntry(entry) &&
+          entry.type === 'custom' && (entry.data as { task?: string })?.task === approval.task);
+        const context = last?.type === 'custom' && (last.data as { context?: string }).context;
+        if (!context) throw new Error('build-repair-history-required');
+        claimBuild(buildTaskDir(ctx.cwd, approval.task), ctx.sessionManager.getSessionId(), dirname(context));
         pi.appendEntry('fight-build-repair-allowance-v1', approval);
         ctx.ui.setStatus('fight-build-resume', `${approval.task}: ${approval.repairsUsed} used, ${approval.limit} approved, ${approval.limit - approval.repairsUsed} available`);
         ctx.ui.notify(`${approval.task}: ${approval.repairsUsed} repairs used. Approved total ${approval.limit}; ${approval.limit - approval.repairsUsed} available. No repair started.`, 'info');
@@ -74,8 +79,10 @@ export default function installBuildStages(pi: ExtensionAPI) {
       if (unresolved) throw new Error('Reconcile the existing SDK stage attempt before any replacement. For Land after verified cleanup, follow the original host exit procedure in harness/pi/SUBAGENTS.md.');
       const selected = sessionWorkflow(ctx.sessionManager);
       if (ctx.mode === 'tui' && selected?.skill === 'build' && selected.launcher === null && !isSdkSession(ctx.sessionManager) &&
-          /^TASK-\d{5}$/.test(request.task) && !ownsBuild(buildTaskDir(ctx.cwd, request.task), ctx.sessionManager.getSessionId())) {
-        throw new Error(`Select /skill:build ${request.task} in this repository to acquire its native Build lock before dispatch.`);
+          /^TASK-\d{5}$/.test(request.task)) {
+        const taskDir = buildTaskDir(ctx.cwd, request.task), parent = ctx.sessionManager.getSessionId();
+        if (!ownsBuild(taskDir, parent)) throw new Error(`Select /skill:build ${request.task} in this repository to acquire its native Build lock before dispatch.`);
+        if (!ownsBuild(taskDir, parent, dirname(request.context))) throw new Error('Stage must use the run bound to the native Build lock.');
       }
       running = true;
       try {

@@ -129,7 +129,8 @@ charges one cycle. The approval belongs to the original saved Build session, not
 A rejected preflight launches no worker.
 
 If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
-the command defers approval. In the same Build, run ordinary independent Review of the current candidate with
+the command defers approval. If the original terminal is closed, reopen the same Build by TASK ID; Pi admits
+only the Review retry on the verified Build branch. Run ordinary independent Review of the current candidate with
 the last settled stage’s `repairLimit`, unchanged `repairsUsed`, and `repair: false`. If Review fails before
 binding to the candidate, no increase is recorded: retry Review on the Build branch at the same total and usage.
 Once Review binds and settles on the current candidate, enter `/fight-repair-limit` again. An earlier increase
@@ -155,11 +156,14 @@ The tool returns `sdk-outcome.json` identity/lifecycle metadata, not worker dial
 completion notification. `acceptance` is always false. Role pins and the shared repair usage persist in Build's
 existing session checkpoints; changed pins/target, allowance reset or unresolved prior execution refuse dispatch.
 From a new interactive Pi terminal in the same repository, `/skill:build TASK-NNNNN` finds the task’s run
-through the saved SDK outcomes and reopens the original Pi session. It checks the original ledger and context
-are present, that receipt and session evidence agree, and that the recorded branch and candidate still match the
-registered checkout. The original history, findings, role pins and repair approvals stay in place. Pi shows
-used, approved and available repairs. Recovery costs no repair; the coordinator reads the existing ledger and
-current canonical reports before taking the next unfinished step. A TASK without Build evidence starts normally.
+through the native intake or saved SDK outcomes and reopens the original Pi session. A prepared run with no
+dispatch can reopen through its saved intake, ledger and context. Before its first dispatch, the coordinator
+rechecks the original prepared checkout, branch, HEAD and allowance. For a run with outcomes, Pi checks that
+receipts and session evidence agree and that the recorded branch and candidate still match the registered
+checkout, except for the legacy Review-only path above. Pi shows used, approved and available repairs when
+there is stage accounting. The original history, findings, role pins and approvals stay in place. Recovery costs
+no repair. The coordinator reads the original ledger and current reports before choosing the next step. A TASK
+without Build evidence starts normally.
 
 Native Build claims the shared task `active` directory before switching or starting. If another terminal owns
 it, use that terminal. After a crash or an older/manual lock, verify the reported owner and exact SDK attempt

@@ -6,7 +6,13 @@ const allowanceType = 'fight-build-repair-allowance-v1';
 const startingRepairMaximum = 10;
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
-const missingEngineerOutput = attempt => attempt.role === 'engineer' && !attempt.settledCandidate;
+const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;
+export const legacyReviewRequired = (attempts, head) => {
+  const index = attempts.findLastIndex(attempt => attempt.role !== 'reviewer' || attempt.admitted !== false);
+  const previous = attempts[index];
+  return previous?.workflow === 'build' && missingEngineerOutput(previous) &&
+    (previous.head !== head || attempts.slice(index + 1).some(attempt => attempt.head !== previous.head));
+};
 export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
 
 export function repairAllowance(ctx, task, limit) {
@@ -63,6 +69,12 @@ export function stageHistory(entries, request, parentSession) {
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
+  if (request.workflow === 'build' && legacyReviewRequired(same, request.head)) {
+    const branch = historyCandidate(previous).branch ?? approval?.branch;
+    if (branch !== undefined && branch !== request.branch || request.role !== 'reviewer' || request.repair || request.repairLimit !== previous.repairLimit) {
+      throw new Error('stage-repair-accounting-changed: legacy-engineer-review-required');
+    }
+  }
   // The next stage carries the approved total even when it does not spend a repair.
   if (previous && (previous.repairLimit !== request.repairLimit || approval)) {
     const { head, branch } = historyCandidate(previous);

@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBuild, checkBuildOwner, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { claimBuild, checkBuildOwner, intakeRun, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { stageHistory } from '../src/build/history.mjs';
 
 function fixture(t) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'build recovery ')));
@@ -34,16 +35,17 @@ function fixture(t) {
     writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, entry, approval].map(value => JSON.stringify(value) + '\n').join(''));
     return { file, parent, ledger, run, row, approval, receipt };
   }
-  return { taskDir, resolve, build, attemptEntry, checkout, git };
+  return { task, taskDir, files, resolve, build, attemptEntry, checkout, git };
 }
 
 test('resolves a pre-existing run without transferring its approved repair total', async t => {
-  const { resolve, build, taskDir } = fixture(t);
+  const { resolve, build, taskDir, task } = fixture(t);
   assert.deepEqual(await resolve(), { taskDir });
   build('sync', { workflow: 'sync' });
   assert.deepEqual(await resolve(), { taskDir });
-  const { parent, file, ledger, row, approval } = build('original');
-  assert.deepEqual(await resolve(), { taskDir, parent, file, ledger, previous: row, repairsUsed: 10, limit: 15, checkpoint: approval.id });
+  const { parent, file, ledger, row, run, approval } = build('original');
+  assert.deepEqual(await resolve(), { taskDir, run, task, parent, file, ledger, context: row.context,
+    previous: row, repairsUsed: 10, limit: 15, checkpoint: approval.id });
   build('second');
   await assert.rejects(resolve, /Multiple Build runs.*original.*second/);
 });
@@ -61,11 +63,68 @@ test('holds an uncertain dispatch, a conflicting receipt, and a drifted checkout
   await assert.rejects(resolve, /dispatch has not settled/);
 });
 
+test('recovers an advanced legacy Engineer only for independent Review at unchanged accounting', async t => {
+  const { resolve, build, checkout, git, attemptEntry } = fixture(t);
+  const { row, parent, approval } = build('legacy-engineer', { role: 'engineer' });
+  git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Engineer output');
+  const head = git('-C', checkout, 'rev-parse', 'HEAD');
+  const recovered = await resolve();
+  assert.deepEqual([recovered.parent, recovered.previous, recovered.reviewHead, recovered.repairsUsed, recovered.limit],
+    [parent, row, head, 10, 10]);
+  const review = { ...row, head, role: 'reviewer', repair: false };
+  const old = { ...attemptEntry(row), id: approval.data.afterEntry };
+  for (const entries of [[old], [old, approval]]) {
+    assert.doesNotThrow(() => stageHistory(entries, review, parent));
+    for (const patch of [{ role: 'qa' }, { role: 'land' }, { role: 'engineer' }, { repairLimit: 15 }]) {
+      assert.throws(() => stageHistory(entries, { ...review, ...patch }, parent), /review-required/);
+    }
+    const unbound = attemptEntry({ ...review, admitted: false });
+    assert.throws(() => stageHistory([...entries, unbound], { ...review, role: 'qa' }, parent), /review-required/);
+    assert.doesNotThrow(() => stageHistory([...entries, unbound], review, parent));
+    assert.doesNotThrow(() => stageHistory([...entries, attemptEntry(review)], { ...review, role: 'qa' }, parent));
+  }
+  git('-C', checkout, 'switch', '-c', 'incorrect');
+  await assert.rejects(resolve, /checkout branch or HEAD differs/);
+});
+
+test('recovers the native intake without a stage receipt and holds conflicting evidence', async t => {
+  const { task, taskDir, files, resolve, checkout, build, attemptEntry } = fixture(t);
+  const parent = randomUUID(), run = join(taskDir, `${parent}-build`), file = join(taskDir, `${parent}.jsonl`);
+  const ledger = join(run, 'ledger.md'), context = join(run, 'context.md');
+  mkdirSync(run, { recursive: true });
+  writeFileSync(ledger, 'Original prepared ledger; no stage has run.');
+  writeFileSync(context, 'Original prepared context.');
+  files.set(parent, file);
+  const intake = { type: 'custom', customType: 'fight-build-intake-v1', id: randomUUID(), data: { task, run } };
+  const save = (...entries) => writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, ...entries]
+    .map(entry => JSON.stringify(entry) + '\n').join(''));
+  save(intake);
+  const recovered = await resolve();
+  assert.deepEqual([recovered.parent, recovered.file, recovered.run, recovered.ledger, recovered.context, recovered.checkpoint],
+    [parent, file, run, ledger, context, intake.id]);
+  save();
+  await assert.rejects(resolve, /intake.*does not match/);
+  save(intake);
+  rmSync(context);
+  await assert.rejects(resolve, /prepared ledger or project context is missing/);
+  writeFileSync(context, 'Original prepared context.');
+  save(intake, attemptEntry({ task, executionSettled: false }));
+  await assert.rejects(resolve, /dispatch has not settled/);
+  save(intake);
+  mkdirSync(join(run, 'first', 'dispatch.lock'), { recursive: true });
+  await assert.rejects(resolve, /dispatch has no saved outcome/);
+  rmSync(join(run, 'first'), { recursive: true });
+  build('second');
+  await assert.rejects(resolve, /Multiple Build runs/);
+  assert.equal((await resolveBuild({ cwd: checkout, task, current: parent, find: (_cwd, id) => files.get(id) })).run, run);
+});
+
 test('the active lock identifies another coordinator until the owner releases it', async t => {
   const { taskDir } = fixture(t), owner = randomUUID(), other = randomUUID();
-  claimBuild(taskDir, owner);
+  claimBuild(taskDir, owner, intakeRun(taskDir, owner));
   try {
     assert.doesNotThrow(() => checkBuildOwner(taskDir, owner));
+    assert.throws(() => claimBuild(taskDir, owner, intakeRun(taskDir, other)), /bound to another run/);
     assert.throws(() => checkBuildOwner(taskDir, other), new RegExp(`Active Build owner: Pi session ${owner}`));
     assert.throws(() => claimBuild(taskDir, other), new RegExp(`Active Build owner: Pi session ${owner}`));
     releaseBuilds(other);
