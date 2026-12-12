@@ -165,5 +165,5 @@
 | [TICKET-00160](00160-TICKET.md) | Improve login, password reset, and activation with the Fight design system | ready-for-agent | [EPIC-00030](../epics/00030-EPIC.md) |
 | [TICKET-00161](00161-TICKET.md) | Use matching Gruvbox themes in Pi and agnoster | done | [EPIC-00031](../epics/00031-EPIC.md) |
 | [TICKET-00162](00162-TICKET.md) | Complete the built-in Herdr palette set | done | [EPIC-00031](../epics/00031-EPIC.md) |
-| [TICKET-00163](00163-TICKET.md) | Qualify opt-in Herdr theme tracking | ready-for-agent | [EPIC-00031](../epics/00031-EPIC.md) |
+| [TICKET-00163](00163-TICKET.md) | Qualify opt-in Herdr theme tracking | done | [EPIC-00031](../epics/00031-EPIC.md) |
 <!-- /planning:records -->
