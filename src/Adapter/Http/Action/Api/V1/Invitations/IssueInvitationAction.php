@@ -11,12 +11,13 @@ use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Invitations\IssueInvitationResponder;
 use App\Application\Authorization\InstallationAssignmentPolicy;
 use App\Application\Authorization\PermissionGuard;
-use App\Application\Failure\IncompleteInvitation;
-use App\Application\Failure\InvitationConfirmationRequired;
-use App\Application\Invitation\InvitationIssuance;
+use App\Application\Invitation\Failure\IncompleteInvitation;
+use App\Application\Invitation\Failure\InvitationConfirmationRequired;
+use App\Application\Invitation\View\InvitationIssuanceView;
 use App\Domain\Authorization\InstallationPolicyRequiresReconciliation;
 use App\Domain\Invitation\Command\IssueInvitation;
 use App\Domain\Invitation\InvitationMode;
+use App\Domain\Invitation\Query\IsInvitationEmailInUse;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
@@ -24,7 +25,6 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\InvitationDel
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\StateConflict;
@@ -36,6 +36,7 @@ use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * Class IssueInvitationAction
@@ -52,7 +53,6 @@ final readonly class IssueInvitationAction
         private PermissionGuard $permissionGuard,
         private InvitationRateLimiter $invitationRateLimiter,
         private InstallationAssignmentPolicy $installationAssignmentPolicy,
-        private UserRepository $userRepository,
         private CommandBus $commandBus,
         private QueryBus $queryBus,
         private IssueInvitationResponder $responder
@@ -155,7 +155,11 @@ final readonly class IssueInvitationAction
             throw new StateConflict();
         }
         $email = EmailAddress::fromString(EmailAddress::fromString($input['email'])->canonical());
-        if ($this->userRepository->getByEmail($email) !== null) {
+        $emailInUse = $this->queryBus->fetch(new IsInvitationEmailInUse($email));
+        if (!is_bool($emailInUse)) {
+            throw new UnexpectedValueException('Invitation email admission is unavailable.');
+        }
+        if ($emailInUse) {
             throw new StateConflict();
         }
 
@@ -168,7 +172,7 @@ final readonly class IssueInvitationAction
         } catch (Throwable) {
             $delivery = null;
         }
-        $outcome = new InvitationIssuance($userId, 'confirmed', true, $delivery);
+        $outcome = new InvitationIssuanceView($userId, 'confirmed', true, $delivery);
         if ($delivery === null) {
             throw new IncompleteInvitation($outcome);
         }

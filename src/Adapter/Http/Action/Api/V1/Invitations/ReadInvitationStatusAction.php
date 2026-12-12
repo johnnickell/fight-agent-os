@@ -12,10 +12,10 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Service\Authenti
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\FindInvitationDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Query\InvitationDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
-use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use OpenApi\Attributes as OA;
@@ -23,6 +23,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Routing\RouteContext;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * Class ReadInvitationStatusAction
@@ -37,7 +38,6 @@ final readonly class ReadInvitationStatusAction
      */
     public function __construct(
         private QueryBus $queryBus,
-        private UserRepository $userRepository,
         private InvitationRateLimiter $invitationRateLimiter,
         private ReadInvitationStatusResponder $responder
     ) {
@@ -96,8 +96,9 @@ final readonly class ReadInvitationStatusAction
         }
 
         $this->invitationRateLimiter->consume($authentication->getUserId(), InvitationOperation::STATUS);
-        if ($this->userRepository->getById($userId) === null) {
-            throw new ResourceNotFound();
+        $user = $this->queryBus->fetch(new GetUserById($userId));
+        if (!$user instanceof UserView || !$user->getUserId()->equals($userId)) {
+            throw new UnexpectedValueException('Invitation target admission is unavailable.');
         }
         /** @var InvitationDeliveryStatusView|CredentialDeliveryAbsent $delivery */
         $delivery = $this->queryBus->fetch(new FindInvitationDeliveryStatus($userId));

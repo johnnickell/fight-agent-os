@@ -14,7 +14,6 @@ use App\Adapter\Mail\MailMessage;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
@@ -102,14 +101,14 @@ HTML;
 
             return $outcome;
         });
-        $activationGrants = $this->createMock(ActivationGrantRepository::class);
-        $activationGrants->expects(self::never())->method('getByDeliveryId');
+        $activationQueries = $this->createMock(QueryBus::class);
+        $activationQueries->expects(self::never())->method('fetch');
         $provider = new CredentialMailProvider(
             new InvitationMailProvider(
                 new CanonicalCredentialLink('https://example.test', '/activate'),
                 $this->templates(),
                 $mail,
-                $activationGrants
+                $activationQueries
             ),
             $this->provider($queries, $mail)
         );

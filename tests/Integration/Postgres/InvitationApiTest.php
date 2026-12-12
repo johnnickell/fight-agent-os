@@ -226,7 +226,6 @@ final class InvitationApiTest extends TestCase
                 $container->get(PermissionGuard::class),
                 $container->get(InvitationRateLimiter::class),
                 $container->get(InstallationAssignmentPolicy::class),
-                $container->get(UserRepository::class),
                 $container->get(CommandBus::class),
                 $container->get(QueryBus::class),
                 $container->get(IssueInvitationResponder::class)
@@ -237,7 +236,6 @@ final class InvitationApiTest extends TestCase
 
             return new ReadInvitationStatusAction(
                 $container->get(QueryBus::class),
-                $container->get(UserRepository::class),
                 $container->get(InvitationRateLimiter::class),
                 $container->get(ReadInvitationStatusResponder::class)
             );
@@ -606,7 +604,7 @@ final class InvitationApiTest extends TestCase
         ));
         self::assertCount(1, $this->logs->getRecords());
         self::assertSame(
-            ['http_status' => 503, 'exception_type' => \App\Application\Failure\IncompleteInvitation::class],
+            ['http_status' => 503, 'exception_type' => \App\Application\Invitation\Failure\IncompleteInvitation::class],
             $this->logs->getRecords()[0]->context
         );
     }
@@ -642,7 +640,7 @@ final class InvitationApiTest extends TestCase
         self::assertStringNotContainsString('private-rollback-acknowledgement', (string) $response->getBody());
         self::assertCount(1, $this->logs->getRecords());
         self::assertSame(
-            ['http_status' => 503, 'exception_type' => \App\Application\Failure\IncompleteInvitation::class],
+            ['http_status' => 503, 'exception_type' => \App\Application\Invitation\Failure\IncompleteInvitation::class],
             $this->logs->getRecords()[0]->context
         );
     }

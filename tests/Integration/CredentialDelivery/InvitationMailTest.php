@@ -11,13 +11,14 @@ use App\Adapter\Mail\MailMessage;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryInvocation;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDelivery;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
-use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryStatusView;
+use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Templating\TwigEngine;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Templating\TemplateEngine;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\TestCase;
@@ -125,23 +126,26 @@ HTML;
      */
     private function provider(MailDelivery $mail, ?TemplateEngine $templates = null): InvitationMailProvider
     {
-        $grants = $this->createStub(ActivationGrantRepository::class);
-        $now = new DateTimeImmutable();
-        $grants->method('getByDeliveryId')->willReturn(ActivationGrant::issue(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
-            $this->routingUser,
-            ActivationCredential::fromString('synthetic-credential'),
-            $now,
-            $now->modify('+7 days'),
-            EmailAddress::fromString('private@example.test'),
-            'synthetic-ciphertext'
-        ));
+        $queries = $this->createStub(QueryBus::class);
+        $queries->method('fetch')->willReturnCallback(function (FindCredentialDeliveryStatus $query) {
+            $now = new DateTimeImmutable();
+            $delivery = ActivationDelivery::create(
+                ActivationDeliveryId::fromString($query->getDeliveryId()),
+                $this->routingUser,
+                EmailAddress::fromString('private@example.test'),
+                'synthetic-ciphertext',
+                $now->modify('+7 days'),
+                $now
+            );
+
+            return CredentialDeliveryStatusView::fromDelivery('activation', $delivery, 0, null);
+        });
 
         return new InvitationMailProvider(
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $templates ?? $this->templates(),
             $mail,
-            $grants
+            $queries
         );
     }
 

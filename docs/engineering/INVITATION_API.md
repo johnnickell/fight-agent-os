@@ -45,8 +45,11 @@ the input middleware's separate 65,536-byte ceiling does not override that narro
 
 `mode` is `ordinary` or `super_admin`, mapped only to the corresponding stable managed Role. Elevated issuance
 requires literal boolean `true` confirmation (missing/false: 422; wrong type: 400) and ASSIGN_SUPER_ADMIN.
-The HTTP entry checks installation policy, generates the target User ID and dispatches the admitted intent to
-Agent OS's registered issuance handler. The handler does not recheck request permission during assignment.
+The HTTP entry checks installation policy and uses `IsInvitationEmailInUse` to check the canonical address.
+It generates the target User ID and dispatches the admitted intent to `IssueInvitationHandler`, which does
+not recheck request permission during assignment. Status and recovery Actions use the package's `GetUserById`
+query for target admission. This is an internal admission check, not authority to return user details.
+See the [invitation read ownership diagram](invitation-api/README.md) for the registered read paths.
 
 All outcomes use JSend, `Cache-Control: no-store` and sanitized correlation metadata. Actual Action/Responder
 OpenAPI attributes are authoritative; exports remain private under `var/`.

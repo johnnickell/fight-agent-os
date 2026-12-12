@@ -12,14 +12,15 @@ use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Responder\Api\V1\Invitations\IssueInvitationResponder;
 use App\Application\Authorization\InstallationAssignmentPolicy;
 use App\Application\Authorization\PermissionGuard;
-use App\Application\Failure\IncompleteInvitation;
-use App\Application\Failure\InvitationConfirmationRequired;
 use App\Application\Invitation\CommandHandler\IssueInvitationHandler;
+use App\Application\Invitation\Failure\IncompleteInvitation;
+use App\Application\Invitation\Failure\InvitationConfirmationRequired;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Invitation\Command\IssueInvitation;
 use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\InvitationRoleEvidence;
+use App\Domain\Invitation\Query\IsInvitationEmailInUse;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
@@ -148,10 +149,10 @@ final class InvitationApiTest extends TestCase
             $response = $issuer($this->authentication, EmailAddress::fromString('NEW@EXAMPLE.test'), $mode, true);
             self::assertTrue($allowed);
             self::assertSame(201, $response->getStatusCode());
-            self::assertTrue($mode->roleId()->equals($this->audits[0]->roleId));
-            self::assertTrue($this->actor->getId()->equals($this->audits[0]->actorId));
+            self::assertTrue($mode->roleId()->equals($this->audits[0]->getRoleId()));
+            self::assertTrue($this->actor->getId()->equals($this->audits[0]->getActorId()));
             self::assertInstanceOf(InvitePendingUser::class, $this->effects[0]);
-            self::assertTrue($this->effects[0]->getUserId()->equals($this->audits[0]->userId));
+            self::assertTrue($this->effects[0]->getUserId()->equals($this->audits[0]->getUserId()));
             self::assertSame('new@example.test', $this->effects[0]->getEmail()->toString());
             self::assertInstanceOf(AssignRoleToUser::class, $this->effects[1]);
             self::assertEquals($mode->roleId(), $this->effects[1]->getRoleId());
@@ -229,8 +230,8 @@ final class InvitationApiTest extends TestCase
             );
             self::fail('Incomplete issuance was reported as complete.');
         } catch (IncompleteInvitation $failure) {
-            self::assertSame($assignment, $failure->outcome->assignment);
-            self::assertSame($known, $failure->outcome->userId !== null);
+            self::assertSame($assignment, $failure->getOutcome()->getAssignment());
+            self::assertSame($known, $failure->getOutcome()->getUserId() !== null);
             self::assertStringNotContainsString('private-marker', $failure->getMessage());
             self::assertNull($failure->getPrevious());
             self::assertLessThanOrEqual(2, count($this->effects));
@@ -256,10 +257,10 @@ final class InvitationApiTest extends TestCase
             self::assertCount(2, $this->effects);
             self::assertInstanceOf(InvitePendingUser::class, $this->effects[0]);
             self::assertSame(UserState::ACTIVE, $this->target?->getState());
-            self::assertEquals($this->effects[0]->getUserId(), $failure->outcome->userId);
-            self::assertSame('unconfirmed', $failure->outcome->assignment);
-            self::assertFalse($failure->outcome->auditConfirmed);
-            self::assertNull($failure->outcome->delivery);
+            self::assertEquals($this->effects[0]->getUserId(), $failure->getOutcome()->getUserId());
+            self::assertSame('unconfirmed', $failure->getOutcome()->getAssignment());
+            self::assertFalse($failure->getOutcome()->isAuditConfirmed());
+            self::assertNull($failure->getOutcome()->getDelivery());
             self::assertSame([], $this->audits);
         }
     }
@@ -323,6 +324,7 @@ final class InvitationApiTest extends TestCase
         yield 'wrong preview type' => ['wrong-preview', UnexpectedValueException::class];
         yield 'valid drift plan' => ['policy', StateConflict::class];
         yield 'internal preview failure' => ['preview-fault', \LogicException::class];
+        yield 'unavailable occupancy result' => ['missing-occupancy', UnexpectedValueException::class];
     }
 
     /**
@@ -381,7 +383,7 @@ final class InvitationApiTest extends TestCase
         );
         $commands = $this->createMock(CommandBus::class);
         $commands->expects(self::once())->method('execute')
-            ->with(new InvitePendingUser($intent->actorId, $intent->userId, $intent->email))
+            ->with(new InvitePendingUser($intent->getActorId(), $intent->getUserId(), $intent->getEmail()))
             ->willThrowException(new RuntimeException('private-marker'));
         $queries = $this->createMock(QueryBus::class);
         $queries->expects(self::never())->method('fetch');
@@ -395,10 +397,10 @@ final class InvitationApiTest extends TestCase
             $handler->handle(CommandMessage::create($intent));
             self::fail('Incomplete issuance was reported as complete.');
         } catch (IncompleteInvitation $failure) {
-            self::assertNull($failure->outcome->userId);
-            self::assertSame('unknown', $failure->outcome->assignment);
-            self::assertFalse($failure->outcome->auditConfirmed);
-            self::assertNull($failure->outcome->delivery);
+            self::assertNull($failure->getOutcome()->getUserId());
+            self::assertSame('unknown', $failure->getOutcome()->getAssignment());
+            self::assertFalse($failure->getOutcome()->isAuditConfirmed());
+            self::assertNull($failure->getOutcome()->getDelivery());
         }
     }
 
@@ -509,7 +511,6 @@ final class InvitationApiTest extends TestCase
         );
         $users = $this->createStub(UserRepository::class);
         $users->method('getById')->willReturn($this->actor);
-        $users->method('getByEmail')->willReturn($this->fault === 'duplicate' ? $this->actor : null);
         $sessions = $this->createStub(RefreshSessionRepository::class);
         $sessions->method('getById')->willReturn($session);
         $roles = $this->createStub(RoleRepository::class);
@@ -531,6 +532,11 @@ final class InvitationApiTest extends TestCase
         });
         $queries = $this->createStub(QueryBus::class);
         $queries->method('fetch')->willReturnCallback(function ($query) use ($now) {
+            if ($query instanceof IsInvitationEmailInUse) {
+                self::assertSame($query->getEmail()->canonical(), $query->getEmail()->toString());
+
+                return $this->fault === 'missing-occupancy' ? null : $this->fault === 'duplicate';
+            }
             if ($query instanceof GetUserById) {
                 if ($this->fault === 'query') {
                     throw new RuntimeException('private-marker');
@@ -644,7 +650,6 @@ final class InvitationApiTest extends TestCase
             $guard,
             $limiter,
             new InstallationAssignmentPolicy($queries, new \Tests\Support\InstallationCatalogFixture()),
-            $users,
             $issuanceCommands,
             $queries,
             new IssueInvitationResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
