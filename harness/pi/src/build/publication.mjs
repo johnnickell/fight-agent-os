@@ -129,11 +129,12 @@ function legacyCloseout(row, publication) {
   })) unverified();
 }
 
-export function verifyPublication(row, expected) {
+export function verifyPublication(row, expected, allowMissing = false) {
   if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
   }
-  const actual = observeOpen(row, expected);
+  const actual = observeOpen(row, expected, allowMissing);
+  if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
   return actual;
 }
@@ -266,9 +267,8 @@ export function reopenedTask(row, merged) {
 
 export function recoverPublication(row, candidate, removed, allowMissing = false) {
   if (row.publication) {
-    const publication = allowMissing ? observeOpen(row, row.publication, true) : verifyPublication(row, row.publication);
+    const publication = verifyPublication(row, row.publication, allowMissing);
     if (!publication) return;
-    if (publication.head !== row.publication.head) fail('The exact open PR head changed');
     if (removed) {
       // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
       verifyRetiredPublication(row, publication, true);

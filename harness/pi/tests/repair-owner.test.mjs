@@ -353,6 +353,13 @@ test('recovers a legacy Land closeout at B without touching the original evidenc
   setPR({ headRefOid: c });
   await assert.rejects(resolve, /exact open PR head changed/);
   setPR();
+  const settled = entry.data;
+  writeHistory({ ...settled, publication: { ...settled.publication, branch: 'feature/not-original' } });
+  await assert.rejects(resolve, /Recorded publication.*branch/);
+  rows = [];
+  await assert.rejects(resolve, /Recorded publication.*branch/);
+  writeHistory(settled);
+  setPR();
   const reattached = `${checkout}-reattached`;
   git('worktree', 'add', '-b', row.branch, reattached, b);
   await assert.rejects(resolve, /branch is registered to another worktree/);
@@ -440,6 +447,43 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   binding.check();
   remote = c;
   assert.throws(binding.check, /Origin develop.*changed/);
+  const advance = (tree, message) => git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit-tree', tree, '-p', merge, '-m', message);
+  remote = advance(`${merge}^{tree}`, 'Advance develop without changing the TASK');
+  const unchanged = remote;
+  git('update-ref', 'refs/remotes/origin/develop', unchanged);
+  // Work may record implementation evidence on the branch without changing upstream approval.
+  appendFileSync(join(data.checkout, path), '\n## Engineer evidence\nImplemented the approved revision.\n');
+  git('-C', data.checkout, 'add', path);
+  git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Implement revision');
+  const candidate = git('-C', data.checkout, 'rev-parse', 'HEAD');
+  const engineer = { ...entry, id: randomUUID(), data: { ...request, admitted: true, state: 'completed', executionSettled: true,
+    settledCandidate: { branch: data.branch, head: candidate } } };
+  const replacementEntries = [...entries, engineer];
+  const review = { ...request, role: 'reviewer', head: candidate };
+  const reviewBinding = checkPublicationStage(ctx, review, replacementEntries);
+  reviewBinding.check();
+  // Upstream re-closure between stages must hold, even after the coordinator has fetched it.
+  remote = advance(`${b}^{tree}`, 'Close the TASK again on develop');
+  git('update-ref', 'refs/remotes/origin/develop', remote);
+  assert.throws(() => checkPublicationStage(ctx, review, replacementEntries), /approved TASK revision changed/);
+  git('update-ref', 'refs/remotes/origin/develop', unchanged);
+  remote = unchanged;
+  const reviewer = { ...entry, id: randomUUID(), data: { ...review, admitted: true, state: 'completed', executionSettled: true } };
+  const reviewed = [...replacementEntries, reviewer];
+  const qa = { ...review, role: 'qa' };
+  const qaBinding = checkPublicationStage(ctx, qa, reviewed);
+  checkPublicationStage(ctx, { ...review, role: 'land' }, reviewed).check();
+  // A different runnable upstream record must hold at SDK admission, including when the local ref is stale.
+  remote = advance(`${a}^{tree}`, 'Replace the runnable requirement on develop');
+  assert.throws(qaBinding.check, /Origin develop.*changed/);
+  git('update-ref', 'refs/remotes/origin/develop', remote);
+  assert.throws(qaBinding.check, /same runnable TASK revision/);
+  remote = unchanged;
+  git('update-ref', 'refs/remotes/origin/develop', unchanged);
+  state = 'CLOSED';
+  assert.throws(qaBinding.check, /original merged publication changed/);
+  assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), candidate);
   assert.deepEqual(JSON.parse(readFileSync(receipt, 'utf8')), original);
 });
 

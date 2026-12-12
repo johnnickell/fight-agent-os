@@ -272,7 +272,7 @@ function verifyReplacementRemote(row, data, onto) {
   catch { throw Error('Could not verify the current base and replacement branch at origin'); }
   if (remote !== `${onto}\t${baseRef}`) throw Error('Origin develop or the replacement branch changed; reconcile and retry the same Build');
   const open = initialPublication({ ...row, head: data.onto, branch: data.branch }, 'develop', data.record, data.merged.pr);
-  if (open?.pr) throw Error(`The replacement branch already has ${open.pr}; reconcile that publication before starting Engineer`);
+  if (open?.pr) throw Error(`The replacement branch already has ${open.pr}; reconcile that publication before dispatch`);
 }
 
 export function prepareReopening(run, append, entries = []) {
@@ -351,15 +351,18 @@ export function checkPublicationStage(ctx, request, entries) {
           request.branch !== reopening.branch || request.record !== join(request.checkout, reopening.record) ||
           !ownsBuild(taskDir, old.parent, run)) throw Error('The reopened TASK does not match the lock and recorded replacement target');
       checkPriorLand(run, old, entries, reopening.prepared);
+      if (!checkoutRemoved(old) || !isDeepStrictEqual(observeMerged(old), reopening.merged)) throw Error('The original merged publication changed');
+      // Approval lives on origin/develop, not in Work evidence or Land closeout on the replacement branch.
+      const proof = reopenedTask(old, reopening.merged);
+      if (proof.closed || proof.revision !== reopening.revision || proof.published !== reopening.published) {
+        throw Error('The approved TASK revision changed on origin/develop; preserve the candidate and reconcile before dispatch');
+      }
+      verifyReplacementRemote(old, reopening, proof.onto);
+      git(old.base, 'merge-base', '--is-ancestor', reopening.onto, proof.onto);
       if (!latestEngineer) {
         if (request.role !== 'engineer' || request.repair || request.head !== reopening.onto || git(request.checkout, 'status', '--porcelain')) {
           throw Error('Only a fresh Engineer on the verified replacement base can start the reopened TASK');
         }
-        if (!checkoutRemoved(old) || !isDeepStrictEqual(observeMerged(old), reopening.merged)) throw Error('The original merged publication changed');
-        const proof = reopenedTask(old, reopening.merged);
-        if (proof.closed || proof.revision !== reopening.revision || proof.published !== reopening.published) throw Error('The approved TASK revision changed');
-        verifyReplacementRemote(old, reopening, proof.onto);
-        git(old.base, 'merge-base', '--is-ancestor', reopening.onto, proof.onto);
       } else {
         if (latestEngineer.settledCandidate?.head !== request.head || latestEngineer.settledCandidate?.branch !== request.branch ||
             request.head === reopening.onto || request.role === 'engineer' && !request.repair) throw Error('Use the changed replacement candidate from the latest settled Engineer');
