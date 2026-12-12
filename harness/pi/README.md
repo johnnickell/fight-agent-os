@@ -140,7 +140,8 @@ These commands require a Pi installation that lists `--use-theme` in `pi --help`
 the theme, check that the Fight package is loaded and its themes are not filtered out.
 
 If the pane inherits its background from your terminal, use a matching dark or light terminal
-background too. Neither Pi nor agnoster reads or changes the Herdr selection.
+background too. Neither Pi nor agnoster reads or changes the Herdr selection. See why
+[Fight does not track Herdr palette changes](WORKSPACE.md#herdr-palette-changes-do-not-set-pi-or-agnoster-colors).
 
 **agnoster.** In a zsh shell already running Oh My Zsh's `agnoster`, save your current prompt colors
 **once** before trying any Fight palette. Replace the example path with the matching file from the
