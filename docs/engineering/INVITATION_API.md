@@ -49,6 +49,7 @@ The HTTP entry checks installation policy and uses `IsInvitationEmailInUse` to c
 It generates the target User ID and dispatches the admitted intent to `IssueInvitationHandler`, which does
 not recheck request permission during assignment. Status and recovery Actions use the package's `GetUserById`
 query for target admission. This is an internal admission check, not authority to return user details.
+See the [invitation read ownership diagram](invitation-api/README.md) for the registered read paths.
 
 All outcomes use JSend, `Cache-Control: no-store` and sanitized correlation metadata. Actual Action/Responder
 OpenAPI attributes are authoritative; exports remain private under `var/`.

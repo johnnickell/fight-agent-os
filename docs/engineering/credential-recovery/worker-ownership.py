@@ -4,7 +4,7 @@ from pathlib import Path
 from diagrams import Cluster, Diagram, Edge, Node
 
 with Diagram(
-    "Credential recovery | implementation\n"
+    "Credential recovery | existing implementation\n"
     "Dotted arrow = runtime call",
     filename=str(Path(__file__).with_suffix("")),
     outformat="png", show=False, direction="TB",
@@ -12,8 +12,9 @@ with Diagram(
     node_attr={"shape": "box", "fixedsize": "false", "height": "0.5", "fontname": "DejaVu Sans", "fontsize": "11"},
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10"},
 ):
-    with Cluster("Agent OS worker adapters"):
+    with Cluster("Agent OS Adapter | Console"):
         entry = Node("CredentialDeliveryCommand\nAdmission and JSON/exit status", nodeid="entry")
+    with Cluster("Agent OS Application | Credential delivery"):
         runners = Node("CredentialExpiryRunner and\nCredentialRecoveryRunner\nBounded dispatch and progress", nodeid="runners")
     with Cluster("Access Control package"):
         queries = Node("FindCredentialDeliveryStatus\nFindExpiredCredentialDeliveries\nFindDueCredentialDeliveries", nodeid="queries")

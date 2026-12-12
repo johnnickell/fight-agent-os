@@ -3,8 +3,8 @@
 ![Credential recovery entry, package buses and mail provider](worker-ownership.png)
 
 [Editable Python source](worker-ownership.py). Implementation at
-`bd4dc21dbf870fc5f1083759f31649e352cac8e8`; Access Control v0.11.0 is locked at
-`6258682512e2c8d76a3fa655dd633167bd8f55b6`.
+`e729e0207f796c758f03a5f799048a05878b662a`; Access Control v0.12.0 is locked at
+`3802c3c34b94b5eb8ad74fe2140d2e35f65698c6`.
 
 | Runtime call | Source and responsibility |
 | --- | --- |
