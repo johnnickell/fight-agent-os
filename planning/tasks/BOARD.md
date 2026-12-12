@@ -49,6 +49,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
