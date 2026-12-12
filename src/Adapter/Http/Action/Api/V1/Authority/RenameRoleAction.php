@@ -4,21 +4,18 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Authority;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\V1\Authority\CatalogInput;
 use App\Adapter\Http\Api\V1\Authority\RoleMutationInput;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Authority\RoleMutationResponder;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RenameCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\Common\Application\Attribute\Validation;
-use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
-use LogicException;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -26,7 +23,7 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Class RenameRoleAction
  */
-#[RequiresPermission('UPDATE_ROLES')]
+#[RequiresPermission('UPDATE_ROLES', installation: true)]
 final readonly class RenameRoleAction
 {
     /**
@@ -35,7 +32,6 @@ final readonly class RenameRoleAction
     public function __construct(
         private CommandBus $commandBus,
         private QueryBus $queryBus,
-        private InstallationPermissionAdmission $installationAuthority,
         private RoleMutationResponder $responder
     ) {
     }
@@ -48,8 +44,9 @@ final readonly class RenameRoleAction
         operationId: 'renameCustomRole',
         summary: 'Rename a custom role definition',
         description: <<<'TEXT'
-            Requires exact UPDATE_ROLES, not READ_ROLES. Managed roles reject. On conflict refresh and reconfirm;
-            never substitute a fresh token or auto-retry. Same-name current intent is a fenced no-op.
+            Requires exact UPDATE_ROLES with managed Super Admin admission, not READ_ROLES. Managed roles reject.
+            On conflict refresh and reconfirm; never substitute a fresh token or auto-retry. A current same-name
+            request keeps its revision. Success returns this request's name and revision, not a later write.
             TEXT,
         security: [['AccessBearer' => []]],
         parameters: [new OA\Parameter(
@@ -76,7 +73,7 @@ final readonly class RenameRoleAction
         responses: [
             new OA\Response(
                 response: 200,
-                description: 'Current safe role',
+                description: 'Safe role result of this request',
                 content: new OA\JsonContent(ref: '#/components/schemas/CatalogRoleSuccess')
             ),
             new OA\Response(ref: '#/components/responses/PublicValidationBadRequest', response: 400),
@@ -103,10 +100,6 @@ final readonly class RenameRoleAction
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $actorId = CatalogInput::authentication($request)->getUserId();
-        $this->installationAuthority->assertInstallationPermission(
-            $actorId,
-            PermissionName::fromString('UPDATE_ROLES')
-        );
         /** @var array{name: string, expected_revision: string} $input */
         $input = $request->getAttribute(JsonBody::class);
         $id = RoleMutationInput::id($request);
@@ -114,15 +107,24 @@ final readonly class RenameRoleAction
         $revision = RoleMutationInput::revision($input['expected_revision']);
 
         return $this->responder->respond(function () use ($actorId, $id, $name, $revision): RoleView {
-            $this->commandBus->execute(new RenameCustomRole($actorId, $id, $name, $revision));
-            try {
-                /** @var RoleView $view */
-                $view = $this->queryBus->fetch(new GetRoleById($id));
-            } catch (ResourceNotFound $error) {
-                throw new LogicException('The Role mutation outcome requires reconciliation.', previous: $error);
+            /** @var RoleView $view */
+            $view = $this->queryBus->fetch(new GetRoleById($id));
+            if (!$view->getRevision()->equals($revision)) {
+                throw new StateConflict();
             }
 
-            return $view;
+            $this->commandBus->execute(new RenameCustomRole($actorId, $id, $name, $revision));
+            if ($view->getName()->equals($name)) {
+                return $view;
+            }
+
+            return new RoleView(
+                $view->getRoleId(),
+                $name,
+                $view->isManaged(),
+                $view->getPermissionIds(),
+                $revision->next()
+            );
         });
     }
 }

@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Authority;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\V1\Authority\CatalogInput;
 use App\Adapter\Http\Api\V1\Authority\RoleMutationInput;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Authority\RoleMutationResponder;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RemoveCustomRole;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Messaging\Command\CommandBus;
@@ -22,7 +20,7 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Class RemoveRoleAction
  */
-#[RequiresPermission('DELETE_ROLES')]
+#[RequiresPermission('DELETE_ROLES', installation: true)]
 final readonly class RemoveRoleAction
 {
     /**
@@ -30,7 +28,6 @@ final readonly class RemoveRoleAction
      */
     public function __construct(
         private CommandBus $commandBus,
-        private InstallationPermissionAdmission $installationAuthority,
         private RoleMutationResponder $responder
     ) {
     }
@@ -93,10 +90,6 @@ final readonly class RemoveRoleAction
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $actorId = CatalogInput::authentication($request)->getUserId();
-        $this->installationAuthority->assertInstallationPermission(
-            $actorId,
-            PermissionName::fromString('DELETE_ROLES')
-        );
         /** @var array{expected_revision: string, confirm: bool} $input */
         $input = $request->getAttribute(JsonBody::class);
         if (!$input['confirm']) {

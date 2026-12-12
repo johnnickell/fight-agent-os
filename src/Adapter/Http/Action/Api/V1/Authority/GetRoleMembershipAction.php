@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Authority;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
-use App\Adapter\Http\Api\V1\Authority\CatalogInput;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Authority\CatalogResponder;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
@@ -27,8 +24,8 @@ use Throwable;
  *
  * Reads the permission definitions actually assigned to one role
  */
-#[RequiresPermission('READ_ROLES')]
-#[RequiresPermission('READ_PERMISSIONS')]
+#[RequiresPermission('READ_ROLES', installation: true)]
+#[RequiresPermission('READ_PERMISSIONS', installation: true)]
 final readonly class GetRoleMembershipAction
 {
     /**
@@ -36,7 +33,6 @@ final readonly class GetRoleMembershipAction
      */
     public function __construct(
         private QueryBus $queryBus,
-        private InstallationPermissionAdmission $installationAuthority,
         private CatalogResponder $responder
     ) {
     }
@@ -75,10 +71,6 @@ final readonly class GetRoleMembershipAction
     )]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $actor = CatalogInput::authentication($request)->getUserId();
-        foreach (['READ_ROLES', 'READ_PERMISSIONS'] as $permission) {
-            $this->installationAuthority->assertInstallationPermission($actor, PermissionName::fromString($permission));
-        }
         try {
             $id = RoleId::fromString((string) RouteContext::fromRequest($request)->getRoute()?->getArgument('roleId'));
         } catch (Throwable) {

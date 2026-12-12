@@ -8,13 +8,15 @@ registered Actions; there is no browser editor for managed roles or permission d
 | Operation | Endpoint | Exact protected permission | JSON input | Success |
 |---|---|---|---|---|
 | Create | `POST /api/v1/roles` | `CREATE_ROLES` | `name` only | 201, generated `role_id` only |
-| Rename | `PATCH /api/v1/roles/{roleId}` | `UPDATE_ROLES` | `name`, `expected_revision` | 200, current safe Role |
+| Rename | `PATCH /api/v1/roles/{roleId}` | `UPDATE_ROLES` | `name`, `expected_revision` | 200, safe Role result of this request |
 | Remove | `DELETE /api/v1/roles/{roleId}` | `DELETE_ROLES` | `expected_revision`, `confirm: true` | 200, null data |
 
 Send a Bearer credential and a closed JSON object. Actor, membership, managed ownership and grant fields are never
 caller inputs. Creation also rejects a caller-supplied `role_id`: send, for example, `{"name":"ROLE_CUSTOM"}`.
-The HTTP gate authenticates and checks the exact operation permission. Each Action verifies the permission’s
-protected installation assignment and dispatches the package command directly. Creation generates and supplies
+Before constructing the matched Role or Permission Action or validating its input, the HTTP gate checks every
+declared exact permission and then verifies the managed Super Admin requirement for each. Membership reads
+still require both `READ_ROLES` and `READ_PERMISSIONS`. The mutation Actions dispatch the package commands with
+the authenticated actor. Creation generates and supplies
 `RoleId::generate()` before dispatch, then returns that same ID without a lookup. A caller with `READ_ROLES`
 can read the current Role and its revision for rename/removal. Mutations do not themselves require catalog
 permissions. The package bus is trusted internal infrastructure, not an authenticated entry point.
@@ -45,7 +47,9 @@ a 500 is not proof of rollback. Reconcile current state under current authorizat
 no outbox or guaranteed replay. For create, rename and remove, `CustomRoleService` refreshes authority after
 an attempted write, even on conflict or uncertainty, if the authentication context is still current. It preserves
 the displayed revision without retry. Name-only create validates the returned UUID and expects no other data.
-Rename reads current Role state after dispatch, not an immutable record of the mutation.
+Rename reads the Role before dispatch and checks that its revision matches the submitted revision. After the
+handler succeeds, the response returns the name and revision set by this request, even if another write has
+already committed. A current same-name request still goes through the handler and returns the unchanged Role.
 A lost creation response may leave a Role whose ID the caller has not received; reconcile the authorized catalog instead
 of retrying creation.
 
@@ -116,7 +120,7 @@ Agent OS host's recovery path. See also the [historical single-write view](autho
 | 1 | [`RolePermissions`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) stages eligible selections locally and submits the displayed membership revision, not the Role table row's revision. The membership read is independent of the Available catalog. |
 | 2 | [`ApplicationView`](../../client/src/routes/ApplicationJourney.tsx) admits one outstanding Apply per Roles visit, even if an access check removes `RolesPage` and mounts it again. |
 | 3 | [`RolesPage`](../../packages/react/src/pages/AuthorityCatalogPages.tsx) and [`CustomRoleService.applyPermissions`](../../packages/react/src/features/authority/CustomRoleService.ts) check the page, query and authority before each PUT or DELETE. The request carries `confirm: true` and `expected_revision`. |
-| 4 | [The API gate](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) and the [grant](../../src/Adapter/Http/Action/Api/V1/Authority/GrantRolePermissionAction.php) or [revoke](../../src/Adapter/Http/Action/Api/V1/Authority/RevokeRolePermissionAction.php) Action admit each request. [`RolePermissionOutcome.execute`](../../src/Adapter/Http/Api/V1/Authority/RolePermissionOutcome.php) reads via the [registered `GetRoleById`](../../config/application/authority_catalogs.php). [`PostgresRoleRepository.one`](../../src/Adapter/Persistence/AccessControl/Role/PostgresRoleRepository.php) reads the revision and membership in one statement. A mismatch stops before command dispatch. |
+| 4 | [The API gate](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) admits each request before the [grant](../../src/Adapter/Http/Action/Api/V1/Authority/GrantRolePermissionAction.php) or [revoke](../../src/Adapter/Http/Action/Api/V1/Authority/RevokeRolePermissionAction.php) Action runs. [`RolePermissionOutcome.execute`](../../src/Adapter/Http/Api/V1/Authority/RolePermissionOutcome.php) reads via the [registered `GetRoleById`](../../config/application/authority_catalogs.php). [`PostgresRoleRepository.one`](../../src/Adapter/Persistence/AccessControl/Role/PostgresRoleRepository.php) reads the revision and membership in one statement. A mismatch stops before command dispatch. |
 | 5 | The matching command reaches its [registered handler](../../config/application/custom_roles.php) through the [synchronous command bus](../../config/common/command.php). Access Control [v0.12.0](https://github.com/johnnickell/fight-access-control/blob/3802c3c34b94b5eb8ad74fe2140d2e35f65698c6/docs/role-revisions.md) checks the caller's revision inside the transaction, even for a no-op. A change advances the revision once and saves membership and required audit together. |
 | 6–7 | After successful dispatch, `RolePermissionOutcome.execute` returns the expected revision for a no-op or its successor for a change, without rereading the Role. [`RoleMutationResponder.respond`](../../src/Adapter/Http/Responder/Api/V1/Authority/RoleMutationResponder.php) sends it as `data.revision`. `CustomRoleService` uses only that confirmed token for the next request. |
 | 8–9 | `CustomRoleService` stops on a failed response or retired guard and refreshes authority after attempted writes. `RolesPage` hands off the outcome; `ApplicationView` checks the originating visit, authentication and fresh read permissions before showing it. The browser discards the draft and does not replay or undo a dispatched write. |

@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Authority;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
-use App\Adapter\Http\Api\V1\Authority\CatalogInput;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Authority\CatalogResponder;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
@@ -23,7 +20,7 @@ use Throwable;
 /**
  * Class GetRoleAction
  */
-#[RequiresPermission('READ_ROLES')]
+#[RequiresPermission('READ_ROLES', installation: true)]
 final readonly class GetRoleAction
 {
     /**
@@ -31,7 +28,6 @@ final readonly class GetRoleAction
      */
     public function __construct(
         private QueryBus $queryBus,
-        private InstallationPermissionAdmission $installationAuthority,
         private CatalogResponder $responder
     ) {
     }
@@ -74,10 +70,6 @@ final readonly class GetRoleAction
     )]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $this->installationAuthority->assertInstallationPermission(
-            CatalogInput::authentication($request)->getUserId(),
-            PermissionName::fromString('READ_ROLES')
-        );
         try {
             $id = RoleId::fromString((string) RouteContext::fromRequest($request)->getRoute()?->getArgument('roleId'));
         } catch (Throwable) {

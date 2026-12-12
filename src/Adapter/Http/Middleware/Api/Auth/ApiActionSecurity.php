@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Middleware\Api\Auth;
 
+use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\Auth\ActionAccess;
 use App\Adapter\Http\Api\Auth\BearerCredential;
 use App\Adapter\Http\Api\Auth\RequestAuthenticationContext;
@@ -40,7 +41,8 @@ final readonly class ApiActionSecurity implements MiddlewareInterface
         private AuthenticateAccessToken $authentication,
         private AuthoritativePrincipalResolver $principals,
         private QueryBus $queryBus,
-        private PermissionGuard $guard
+        private PermissionGuard $guard,
+        private InstallationPermissionAdmission $installationAdmission
     ) {
     }
 
@@ -72,6 +74,9 @@ final readonly class ApiActionSecurity implements MiddlewareInterface
             throw new AuthenticationRequired();
         }
         $this->guard->assertAllowed($context, $access->permissions());
+        foreach ($access->installationPermissions() as $name) {
+            $this->installationAdmission->assertInstallationPermission($authentication->getUserId(), $name);
+        }
 
         return $handler->handle($request
             ->withAttribute(AuthenticationContext::class, $authentication)
