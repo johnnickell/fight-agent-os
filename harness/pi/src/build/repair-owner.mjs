@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync,
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { git, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesRepairApproval, startingRepairMaximum } from './history.mjs';
@@ -205,7 +206,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
 }
 
 function publicationCheckpoint(previous, cwd, hold) {
-  if (previous?.publicationError) hold(previous.publicationError);
+  if (previous?.publicationError || previous?.publicationAdmissionError) hold(previous.publicationError ?? previous.publicationAdmissionError);
   if (previous?.role === 'land' && previous.admitted === true && !completedLand(previous)) {
     hold('Land did not complete; its publication or cleanup effects may need verification');
   }
@@ -227,6 +228,8 @@ function publicationCheckpoint(previous, cwd, hold) {
 
 // Bind inferred legacy output to this recovery, without changing its settled entry or receipt.
 export const recoveredPublications = new WeakMap();
+export const revisionEdits = checkout => gitOutput(checkout, '-c', 'core.quotePath=true', 'status', '--porcelain=v1',
+  '--untracked-files=all', '--ignore-submodules=none').trimEnd();
 
 export function checkPublicationStage(ctx, request, entries) {
   if (request.workflow !== 'build') return;
@@ -235,7 +238,10 @@ export function checkPublicationStage(ctx, request, entries) {
   if (!latest) return;
   const previous = latest.data;
   const pinned = recoveredPublications.get(ctx.sessionManager);
-  const hold = reason => { throw new Error(`${reason}. Reconcile the original Build and same open PR; do not replay a settled stage`); };
+  const hold = reason => {
+    if (pinned?.entry === latest.id) pinned.revision = false;
+    throw new Error(`${reason}. Reconcile the original Build and same open PR; do not replay a settled stage`);
+  };
   if (!(previous.role === 'land' && previous.admitted === true || previous.revisionPublication)) return;
   if (previous.parent !== ctx.sessionManager.getSessionId() || dirname(previous.attempt) !== dirname(request.context) ||
       previous.context !== request.context || previous.checkout !== request.checkout || previous.base !== request.base) {
@@ -260,10 +266,19 @@ export function checkPublicationStage(ctx, request, entries) {
       hold(`The checkout must stay on the original publication branch ${observed.branch}`);
     }
     if (observed && completedLand(previous)) {
-      if (request.role !== 'engineer' || request.head !== observed.head || observed.removed) {
-        hold('Only a fresh Engineer revision on the exact retained publication can follow completed Land');
+      if (request.role !== 'engineer' || request.head !== observed.head || observed.removed || request.repair) {
+        hold('Only a fresh Engineer revision without a repair debit on the exact retained publication can follow completed Land');
+      }
+      if (ctx.mode === 'tui' && sessionWorkflow(ctx.sessionManager)?.launcher === null) {
+        if (!ownsBuild(buildTaskDir(ctx.cwd, request.task), previous.parent, run) || pinned?.entry !== latest.id || !pinned.revision) {
+          hold(`To start a revision, enter /skill:build ${request.task} --revise <request> in the owning Pi terminal`);
+        }
+        if (revisionEdits(request.checkout)) hold('Pending local edits appeared; set them aside before requesting a revision');
       }
     } else if (observed) {
+      if (previous.role === 'engineer' && previous.head === observed.head && !request.repair && request.role === 'engineer') {
+        hold('A fresh revision Engineer has already been dispatched');
+      }
       if (request.head !== historyCandidate(previous).head) hold('The checkout differs from the last settled revision candidate');
       try { git(request.base, 'merge-base', '--is-ancestor', observed.head, request.head); }
       catch { hold('The revision candidate no longer descends from the original publication'); }
