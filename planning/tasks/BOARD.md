@@ -51,7 +51,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00327](00327-TASK.md) | Reconcile and inspect managed static Skills | [TICKET-00086 — Manage versioned Harness resources](../tickets/00086-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 
@@ -769,6 +768,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | — (standalone chore) | done | — | [PR #425](https://github.com/johnnickell/fight-agent-os/pull/425) |
 | — | [TASK-00685](00685-TASK.md) | Let enrolled checkouts opt in to named local HTTPS tools | — (standalone chore) | done | — | [PR #427](https://github.com/johnnickell/fight-agent-os/pull/427) |
 | — | [TASK-00686](00686-TASK.md) | Preserve the enrolled checkout binding through HTTPS preview | — (standalone chore) | done | — | [PR #433](https://github.com/johnnickell/fight-agent-os/pull/433) |
+| — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | done | — | — |
 | — | [TASK-00689](00689-TASK.md) | Document and verify the fixed compaction reserve opt-in | [TICKET-00041 — Schedule and observe safe session compaction](../tickets/00041-TICKET.md) | done | — | [PR #446](https://github.com/johnnickell/fight-agent-os/pull/446) |
 | — | [TASK-00690](00690-TASK.md) | Extend the Pi release skill to React Foundation | — (standalone chore) | done | — | [PR #435](https://github.com/johnnickell/fight-agent-os/pull/435) |
 | — | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #434](https://github.com/johnnickell/fight-agent-os/pull/434) |
