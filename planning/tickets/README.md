@@ -166,4 +166,7 @@
 | [TICKET-00161](00161-TICKET.md) | Use matching Gruvbox themes in Pi and agnoster | done | [EPIC-00031](../epics/00031-EPIC.md) |
 | [TICKET-00162](00162-TICKET.md) | Complete the built-in Herdr palette set | done | [EPIC-00031](../epics/00031-EPIC.md) |
 | [TICKET-00163](00163-TICKET.md) | Qualify opt-in Herdr theme tracking | done | [EPIC-00031](../epics/00031-EPIC.md) |
+| [TICKET-00164](00164-TICKET.md) | Set matching macOS workspace defaults with one command | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
+| [TICKET-00165](00165-TICKET.md) | Research Ghostty, Bash, Vim, and other theme targets | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
+| [TICKET-00166](00166-TICKET.md) | Save web appearance as a user preference | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
 <!-- /planning:records -->
