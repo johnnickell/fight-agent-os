@@ -51,12 +51,14 @@ export function repairAllowance(ctx, task, limit) {
 
 // Admission guards over Build's existing append-only session evidence. This is
 // not a workflow scheduler: Build still inspects reports and chooses every stage.
-export function stageHistory(entries, request, parentSession, publication = () => undefined) {
+export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening) {
   const prior = entries.filter(attemptEntry);
   if (prior.at(-1)?.data.executionSettled !== true && prior.length) throw new Error('stage-execution-unreconciled');
   const taskEntries = prior.filter(entry => entry.data.task === request.task);
   const same = taskEntries.map(entry => entry.data);
   const latest = taskEntries.at(-1), previous = latest?.data;
+  const segment = reopening ? same.slice(taskEntries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : same;
+  const startingReopening = reopening && latest?.id === reopening.afterEntry;
   // Keep the original intake across stage retries in this Sync run.
   const intake = same.find(entry => entry.workflow === 'sync' && entry.context === request.context);
   if (request.workflow === 'sync' && intake &&
@@ -75,7 +77,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
-  if (request.workflow === 'build' && legacyReviewRequired(same, request.head)) {
+  if (request.workflow === 'build' && legacyReviewRequired(segment, request.head)) {
     const branch = historyCandidate(previous).branch ?? approval?.branch;
     if (branch !== undefined && branch !== request.branch || request.role !== 'reviewer' || request.repair || request.repairLimit !== previous.repairLimit) {
       throw new Error('stage-repair-accounting-changed: legacy-engineer-review-required');
@@ -85,7 +87,8 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (previous && (previous.repairLimit !== request.repairLimit || approval)) {
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
         previous.context !== request.context || !matchesRepairApproval(approval, previous)) throw new Error('stage-repair-accounting-changed');
-    const { head, branch } = completedLand(previous) && publication() || historyCandidate(previous);
+    const { head, branch } = startingReopening ? { head: reopening.onto, branch: reopening.branch } :
+      completedLand(previous) && publication() || historyCandidate(previous);
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
@@ -103,5 +106,5 @@ export function stageHistory(entries, request, parentSession, publication = () =
   }
   const pin = same.find(entry => entry.role === request.role);
   if (pin && ['provider', 'model', 'thinking'].some(key => pin[key] !== request[key])) throw new Error('stage-model-pin-changed');
-  if (same.some(entry => entry.checkout !== request.checkout || entry.base !== request.base)) throw new Error('stage-target-changed');
+  if (same.some(entry => entry.base !== request.base) || segment.some(entry => entry.checkout !== request.checkout)) throw new Error('stage-target-changed');
 }

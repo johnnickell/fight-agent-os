@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { capturePublication } from '../src/build/publication.mjs';
 
@@ -359,6 +359,88 @@ test('recovers a legacy Land closeout at B without touching the original evidenc
   git('worktree', 'remove', reattached);
   mkdirSync(checkout); // A path reappeared but was not registered: not a retired or usable checkout.
   await assert.rejects(resolve, /stage-checkout-mismatch/);
+});
+
+test('finds a reopened TASK in a merged PR after the original checkout and branch are retired', async t => {
+  let release = () => {};
+  t.after(() => release());
+  const { resolve, build, checkout, git } = fixture(t);
+  const { row, receipt } = build('merged-land', { role: 'land', repairsUsed: 1, repairLimit: 5,
+    upstreamStatus: 'completed', reason: null, session: randomUUID(), acceptance: false });
+  const pr = 'https://github.com/fixture/target/pull/49';
+  const path = 'planning/tasks/00317-TASK.md';
+  mkdirSync(join(checkout, 'planning/tasks'), { recursive: true });
+  const commit = (status, body, url = '') => {
+    writeFileSync(join(checkout, path), `---\nid: ${row.task}\nstatus: ${status}\npr: ${url}\n---\n${body}\n`);
+    git('-C', checkout, 'add', path);
+    git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', status);
+    return git('-C', checkout, 'rev-parse', 'HEAD');
+  };
+  const a = commit('ready-for-agent', '# Original requirement');
+  const b = commit('done', '# Original requirement', pr);
+  const c = commit('ready-for-agent', '# Revised requirement');
+  const merge = git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit-tree',
+    `${c}^{tree}`, '-p', row.head, '-p', c, '-m', 'Merge the later PR head');
+  git('remote', 'add', 'origin', 'git@github.com:fixture/target.git');
+  git('update-ref', 'refs/remotes/origin/develop', merge);
+  git('worktree', 'remove', checkout);
+  git('branch', '-D', row.branch);
+  const original = { ...row, head: a };
+  const file = join(row.base, `${row.parent}.jsonl`);
+  const entry = { id: randomUUID(), type: 'custom', customType: 'fight-build-sdk-attempt-v1', data: original };
+  writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, entry].map(value => JSON.stringify(value) + '\n').join(''));
+  writeFileSync(receipt, JSON.stringify(original));
+  const execute = execFileSync;
+  let state = 'MERGED', remote = merge;
+  const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
+    if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
+    if (command === 'git' && args[2] === 'ls-remote') return `${remote}\trefs/heads/develop\n`;
+    if (command !== 'gh') return execute(command, args, ...options);
+    assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
+    return JSON.stringify(args.includes('merged') && state === 'MERGED' ? [{ url: pr, state,
+      title: `${row.task} fixture`, isCrossRepository: false, headRefName: row.branch,
+      headRefOid: c, baseRefName: 'develop', mergeCommit: { oid: merge } }] : []);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  const recovered = await resolve();
+  assert.deepEqual([recovered.parent, recovered.previous, recovered.repairsUsed, recovered.limit], [row.parent, original, 1, 5]);
+  assert.deepEqual([recovered.merged.pr, recovered.merged.head, recovered.merged.merge], [pr, c, merge]);
+  assert.notEqual(c, b);
+  state = 'CLOSED';
+  await assert.rejects(resolve, /original checkout is unavailable/);
+  state = 'MERGED';
+  assert.throws(() => prepareReopening(recovered, assert.fail), /original Build lock/);
+  claimBuild(recovered.taskDir, recovered.parent, recovered.run);
+  release = () => releaseBuilds(recovered.parent);
+  remote = git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit-tree',
+    `${b}^{tree}`, '-p', merge, '-m', 'TASK stayed closed');
+  assert.equal(prepareReopening(recovered, assert.fail), undefined);
+  remote = merge;
+  let transition;
+  assert.throws(() => prepareReopening(recovered, (customType, data) => {
+    transition = { type: 'custom', customType, data, id: randomUUID() };
+    appendFileSync(file, JSON.stringify(transition) + '\n');
+    git('branch', data.branch, data.onto); // Simulate interruption after Git allocated the ref, before source exists.
+    throw Error('interrupted after ref creation');
+  }), /interrupted/);
+  const resumed = await resolve();
+  const { data } = transition;
+  assert.deepEqual(resumed.reopening, data);
+  assert.deepEqual(prepareReopening(resumed, assert.fail), data);
+  assert.deepEqual(prepareReopening(resumed, assert.fail), data);
+  assert.equal(git('worktree', 'list', '--porcelain').match(new RegExp(`branch refs/heads/${data.branch}`, 'g')).length, 1);
+  const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
+  const request = { ...original, ...data, record: join(data.checkout, data.record), head: merge, role: 'engineer', repair: false };
+  const entries = [entry, transition];
+  assert.doesNotThrow(() => stageHistory(entries, request, row.parent, undefined, data));
+  assert.throws(() => stageHistory(entries, { ...request, repairsUsed: 0 }, row.parent, undefined, data), /accounting-changed/);
+  assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'reviewer' }, entries), /fresh Engineer/);
+  const binding = checkPublicationStage(ctx, request, entries);
+  binding.check();
+  remote = c;
+  assert.throws(binding.check, /Origin develop.*changed/);
+  assert.deepEqual(JSON.parse(readFileSync(receipt, 'utf8')), original);
 });
 
 test('the active lock identifies another coordinator until the owner releases it', async t => {

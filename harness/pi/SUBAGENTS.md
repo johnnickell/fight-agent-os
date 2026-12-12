@@ -198,9 +198,9 @@ local `origin` tracking ref left by publication and checks the commit's ancestry
 is created. On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
 local commit ancestry and the exact open PR; it does not need the deleted branch or the tracking ref to
 survive. A retained local branch must still match and must not be registered to another worktree.
-If the original checkout is gone, Build only reports the publication. It selects no checkout and starts
-no stage. Missing settlement proof, partially removed source, a reattached branch or a changed PR holds
-recovery. Reconcile the original evidence with its owner; do not recreate source or replay Land.
+If the original checkout is gone and the PR is still open, Build reports the verified publication without
+selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
+holds. Reconcile the original evidence with its owner; do not recreate source or replay Land.
 
 For a revision, exit the original coordinator normally and use a fresh ordinary Pi terminal in the same
 repository with the reviewed provider copy loaded. Enter `/skill:build TASK-NNNNN` without options. Verify the
@@ -208,7 +208,7 @@ same run and displayed repair count, then name the same PR and requested revisio
 and any recorded prepared start again before SDK dispatch and before binding the child. Recovery spends no
 repair; use the existing ledger rules for the subsequent Engineer stage. Do not replay Land or replace the Build. Review and applicable QA
 must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
-All revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
+All **open-PR** revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
 any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
 in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
 or conflict with that observation, the coordinator must recover the original evidence before replacement. Copies
@@ -225,6 +225,22 @@ not publication evidence. If Pi reports conflicting history, a changed PR, unver
 execution, reconcile that evidence with the original owner before retrying. See the
 [publication and recovery flow](docs/pi-build-publication/README.md). If Pi
 reports another active owner, use that terminal; do not remove its lock to retry.
+
+For a retired checkout and a **merged PR**, Build ties the hosted repository, base, PR head and merge commit
+back to the original Land receipt. For a legacy receipt it proves the earlier closeout from Git, not from a
+ledger note. It fetches `origin/develop` under the task lock and verifies that the merge is included and that
+its revised, runnable TASK record is still current. A TASK still marked done stays closed. An unrelated or
+unverified merge, a closed-unmerged PR, no approved revision, or conflicting targets do not start work.
+
+Pi keeps the owning session and writes one replacement checkpoint before creating the Git worktree. If Pi
+asks what to do with a missing working directory, choose **Continue** in the invoking repository; forking
+loses custody of the original intake. If the original selection pinned its checkout, use the exact `--checkout`
+command Pi displays to confirm the replacement. The checkpoint binds the revised TASK, current base and
+replacement branch. Re-entry checks the saved preparation and reuses it instead of creating another checkout.
+Before binding Engineer, Pi checks the lock, original receipt, origin, revision and replacement checkout again.
+Keep the merged PR and its acceptance as history. Use unchanged repair accounting and role pins, fresh
+Engineer and independent Review, applicable QA, and one new PR to `develop` through Land. Follow the
+[Build skill](../../.pi/skills/build/SKILL.md#bound-one-delivery) for operator restrictions and delivery scope.
 
 If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and
 canonical ledger first. Confirm the exact PR and remote head, the completed cleanup and the absence of

@@ -52,10 +52,22 @@ fresh Engineer on the retained checkout and original branch, then obtain fresh i
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
 its receipt; if an observed digest disagrees, recover the original report before dispatch. Prior acceptance
-covers only the original work. Do not switch branches or PRs or replay Land. If Land retired the checkout
-and its local branch, TASK-only recovery can [verify and report the publication](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery),
-but selects no checkout and cannot start a revision. Reconcile missing or conflicting proof with the original
-owner; do not recreate source or rerun Land to recover it.
+covers only the original work. While the PR is open, do not switch branches or PRs or replay Land. If the
+checkout is gone, an exact open PR can only be reported.
+
+For a **merged PR and a reopened TASK** on `origin/develop`, use the same TASK-only Build command. If Pi asks
+about a missing session directory, choose **Continue** in the invoking repository, not **Fork**. Build verifies the
+merge and the committed runnable revision before preparing one replacement checkout in the original run. The
+old instruction to reuse that PR or checkout no longer describes the delivery. If the original selection pinned
+its checkout, use the exact `--checkout` command Pi displays to authorize the replacement. If a separate
+operator restriction still prohibits a new PR, ask whether one new PR to `develop` is allowed before dispatch.
+
+Use the replacement target Pi displays instead of the old paths in the saved context. Start fresh Engineer
+with `repair: false`, then obtain fresh independent Review, applicable QA and Land for one new PR to `develop`.
+Keep the old PR, prior report bytes, role pins and repair accounting. After interruption, use the same command
+and continue after the last verified effect. A TASK still marked done stays closed. Missing or conflicting
+proof holds; do not reconstruct the old checkout, replay Land or start a second run. See the
+[merged recovery checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
 there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
