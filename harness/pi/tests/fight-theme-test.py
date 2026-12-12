@@ -75,8 +75,9 @@ class FightThemeTest(unittest.TestCase):
         self.present = True
         self.presets = {}
         fingerprints = {}
-        for palette, (herdr, _) in COMMAND["PALETTES"].items():
-            rgb = 35 if palette.endswith("dark") else 230
+        # Only the original Gruvbox save-path tests use small synthetic imports.
+        for palette, rgb in (("gruvbox-dark", 35), ("gruvbox-light", 230)):
+            herdr, _ = COMMAND["PALETTES"][palette]
             values = [iterm2.ColorPreset.Color(rgb, rgb, rgb, 255, iterm2.ColorSpace.SRGB, key)
                       for key in ("Background Color", "Ansi 0 Color")]
             self.presets[palette] = SimpleNamespace(values=values)
@@ -111,6 +112,15 @@ class FightThemeTest(unittest.TestCase):
                 status = error.code
         return status, output.getvalue()
 
+    def imported_preset(self, palette):
+        result = subprocess.run([sys.executable, str(ROOT / "bin/fight-theme"), "--print-iterm-preset", palette],
+                                check=True, capture_output=True, timeout=10)
+        raw = plistlib.loads(result.stdout)
+        self.assertEqual(26, len(raw))
+        return SimpleNamespace(values=[iterm2.ColorPreset.Color(
+            *(entry[f"{component} Component"] * 255 for component in ("Red", "Green", "Blue", "Alpha")),
+            iterm2.ColorSpace(entry["Color Space"]), key) for key, entry in raw.items()])
+
     def settings(self):
         return tuple(COMMAND["read_file"](p) for p in (self.herdr, self.agnoster, self.pi))
 
@@ -142,15 +152,8 @@ class FightThemeTest(unittest.TestCase):
         self.assertEqual(set(names) | {"gruvbox-dark", "gruvbox-light"}, set(COMMAND["PALETTES"]))
         fingerprints = set()
         for palette in names:
-            with self.subTest(palette=palette), patch.dict(COMMAND["PALETTES"], {palette: (palette, None)}):
-                preset = subprocess.run([sys.executable, str(ROOT / "bin/fight-theme"), "--print-iterm-preset", palette],
-                                        check=True, capture_output=True, timeout=10)
-                raw = plistlib.loads(preset.stdout)
-                self.assertEqual(26, len(raw))
-                colors = [iterm2.ColorPreset.Color(*(raw[key][f"{component} Component"] * 255
-                                                    for component in ("Red", "Green", "Blue", "Alpha")),
-                                                   iterm2.ColorSpace(raw[key]["Color Space"]), key) for key in raw]
-                self.presets[palette] = SimpleNamespace(values=colors)
+            with self.subTest(palette=palette):
+                self.presets[palette] = self.imported_preset(palette)
                 status, output = self.command(palette)
                 self.assertEqual(0, status, output)
                 self.assertIn(f'name = "{palette}" # keep'.encode(), self.herdr.read_bytes())
@@ -162,21 +165,39 @@ class FightThemeTest(unittest.TestCase):
                 self.assertEqual(0, loaded.returncode, loaded.stderr)
                 self.assertRegex(loaded.stdout, r"^#[0-9a-f]{6}/#[0-9a-f]{6}\n$")
                 self.assertEqual(direct.stdout, loaded.stdout)
+                colors = self.presets[palette].values
                 self.assertEqual({color.key: color for color in colors}, self.profile.colors)
-                fingerprints.add(preset.stdout)
+                fingerprints.add(tuple((color.red, color.green, color.blue) for color in colors))
         self.assertEqual(15, self.profile.writes)
         self.assertEqual(15, len(fingerprints))
+
+    def test_saved_dark_and_light_presets_use_distinct_ansi_black(self):
+        # Fixed RGB samples from the qualified Fight assets, not calculated by the preset generator.
+        for palette, expected in (
+            ("tokyo-night", ("a9b1d6", "1a1b26", "c0caf5", "f7768e", "999eb8")),
+            ("tokyo-night-day", ("46527f", "e1e2e7", "2e509f", "a21c43", "4d5372")),
+        ):
+            with self.subTest(palette=palette):
+                self.presets[palette] = self.imported_preset(palette)
+                status, output = self.command(palette)
+                self.assertEqual(0, status, output)
+                keys = ("Ansi 0 Color", "Background Color", "Foreground Color", "Ansi 1 Color", "Ansi 8 Color")
+                for key, hex_rgb in zip(keys, expected):
+                    with self.subTest(color=key):
+                        color = self.profile.colors[key]
+                        self.assertEqual((*bytes.fromhex(hex_rgb), 255),
+                                         tuple(round(n) for n in (color.red, color.green, color.blue, color.alpha)))
+                        self.assertEqual(iterm2.ColorSpace.SRGB, color.color_space)
 
     def test_new_palette_refuses_missing_mismatched_or_ambiguous_presets_without_writes(self):
         palette = "tokyo-night-day"
         initial = self.settings()
         # Import a different palette under the right name; a name match alone must not pass.
-        self.presets[palette] = self.presets["tokyo-night"]
+        self.presets[palette] = self.imported_preset("tokyo-night")
         cases = (([], "import the matching"), ([palette], "does not match the full preset"),
                  ([palette, palette], "more than one preset"))
         for names, message in cases:
-            with (self.subTest(names=names), patch.dict(COMMAND["PALETTES"], {palette: (palette, None)}),
-                  patch.object(iterm2.ColorPreset, "async_get_list", return_value=names)):
+            with self.subTest(names=names), patch.object(iterm2.ColorPreset, "async_get_list", return_value=names):
                 status, output = self.command(palette)
                 self.assertEqual(1, status, output)
                 self.assertIn(message, output)

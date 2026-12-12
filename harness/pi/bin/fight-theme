@@ -233,8 +233,8 @@ def components(color):
 
 def fight_preset(palette):
     vars = json.loads((ROOT / "themes" / f"fight-{palette}.json").read_bytes())["vars"]
-    # The theme supplies one contrast-checked set of accents. Reuse them in both ANSI intensities.
-    ansi = ("base", "red", "green", "yellow", "blue", "purple", "aqua", "text",
+    # Use a readable neutral for explicit ANSI black, not the background. Reuse the accents in both intensities.
+    ansi = ("muted", "red", "green", "yellow", "blue", "purple", "aqua", "text",
             "dim", "red", "green", "yellow", "blue", "purple", "aqua", "text")
     roles = {f"Ansi {index} Color": role for index, role in enumerate(ansi)}
     roles.update({"Background Color": "base", "Foreground Color": "text", "Bold Color": "text",
