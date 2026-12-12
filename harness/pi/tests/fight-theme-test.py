@@ -227,6 +227,61 @@ class FightThemeTest(unittest.TestCase):
                     self.assertEqual(initial, tuple(map(COMMAND["read_file"], paths)))
                     self.assertEqual(0, self.profile.writes)
 
+    def test_relative_pi_override_never_writes(self):
+        home = self.zshrc.parent
+        launches = (home / "launch-a", home / "launch-b")
+        for cwd in launches:
+            shutil.copytree(self.pi.parent, cwd / "pi")
+        candidates = [cwd / "pi/settings.json" for cwd in launches]
+        initial = self.settings(), [path.read_bytes() for path in candidates]
+        with chdir(launches[0]), patch.dict("os.environ", PI_CODING_AGENT_DIR="pi"):
+            status, output = self.command("gruvbox-light")
+        self.assertEqual(1, status, output)
+        self.assertIn("PI_CODING_AGENT_DIR must be an absolute directory", output)
+        self.assertEqual(initial, (self.settings(), [path.read_bytes() for path in candidates]))
+        self.assertEqual(0, self.profile.writes)
+
+    def test_unset_or_empty_pi_override_uses_home_default(self):
+        agent = self.zshrc.parent / ".pi/agent"
+        shutil.copytree(self.pi.parent, agent)
+        previous_override = self.pi.read_bytes()
+        for value, palette in ((None, "gruvbox-light"), ("", "gruvbox-dark")):
+            with self.subTest(value=value), patch.dict("os.environ"):
+                if value is None:
+                    del os.environ["PI_CODING_AGENT_DIR"]
+                else:
+                    os.environ["PI_CODING_AGENT_DIR"] = value
+                status, output = self.command(palette)
+                self.assertEqual(0, status, output)
+                self.assertEqual({"theme": f"fight-{palette}", "quietStartup": True},
+                                 json.loads((agent / "settings.json").read_bytes()))
+                self.assertEqual(previous_override, self.pi.read_bytes())
+
+    def test_relative_zdotdir_never_writes_even_if_hook_is_active(self):
+        home = self.zshrc.parent
+        (home / "startup").mkdir()
+        shutil.copy(self.zshrc, home / "startup/.zshrc")
+        initial = self.settings()
+        for exported in (True, False):
+            with self.subTest(exported=exported), chdir(home), patch.dict("os.environ"):
+                env = dict(self.env)
+                if exported:
+                    env["ZDOTDIR"] = "startup"
+                else:
+                    del env["ZDOTDIR"]
+                    (home / ".zshenv").write_text('ZDOTDIR=startup\n')
+                # Use what the wrapper actually exports, so a shell-local ZDOTDIR cannot be missed.
+                del os.environ["ZDOTDIR"]
+                shell = subprocess.run(["/bin/zsh", "-ic", "fight-theme"], cwd=home, env=env,
+                                       capture_output=True, text=True, timeout=10, check=True)
+                passed = dict(line.split("=", 1) for line in shell.stdout.splitlines())
+                with patch.dict("os.environ", passed):
+                    status, output = self.command("gruvbox-light")
+                self.assertEqual(1, status, output)
+                self.assertIn("ZDOTDIR must be an absolute directory", output)
+                self.assertEqual(initial, self.settings())
+                self.assertEqual(0, self.profile.writes)
+
     def test_without_herdr_override_uses_config_directory(self):
         cfg = self.agnoster.parent.parent
         home_cfg = self.zshrc.parent / ".config"

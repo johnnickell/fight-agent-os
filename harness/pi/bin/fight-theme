@@ -102,8 +102,15 @@ def local_settings(palette, tomlkit):
         if xdg == "":
             raise SetupError("Herdr: XDG_CONFIG_HOME is empty; unset XDG_CONFIG_HOME or set an absolute HERDR_CONFIG_PATH")
         herdr = config / "herdr/config.toml"
-    agent = Path(os.environ.get("PI_CODING_AGENT_DIR") or home / ".pi/agent").expanduser()
-    zshrc = Path(os.environ.get("ZDOTDIR", str(home))) / ".zshrc"
+    agent = Path(os.environ.get("PI_CODING_AGENT_DIR") or home / ".pi/agent")
+    if not agent.is_absolute():
+        raise SetupError("Pi: PI_CODING_AGENT_DIR must be an absolute directory; use $HOME instead of a literal ~")
+    # Pi normalizes the path when joining settings.json, before following symlinks.
+    agent = Path(os.path.normpath(agent))
+    startup = Path(os.environ.get("ZDOTDIR", str(home)))
+    if not startup.is_absolute():
+        raise SetupError("agnoster: ZDOTDIR must be an absolute directory, or unset to use $HOME")
+    zshrc = startup / ".zshrc"
     hook = ROOT / "agnoster/fight-theme.zsh"
     startup_line = f"source {shlex.quote(str(hook))} # fight-theme"
     marked = [line for line in zshrc.read_text().splitlines()

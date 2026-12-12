@@ -2,8 +2,8 @@
 if [[ -o interactive && ${ZSH_THEME:-} == agnoster && $PROMPT == *'$(build_prompt)'* ]] &&
    (( $+functions[build_prompt] && $+functions[prompt_dir] )); then
   function fight-theme {
-    # Pass the startup check only to this invocation, not to child shells.
-    FIGHT_THEME_AGNOSTER_HOOK="${${(%):-%x}:A}" command fight-theme "$@"
+    # Pass the active hook and zsh's startup directory, even if ZDOTDIR is not exported.
+    ZDOTDIR="${ZDOTDIR-$HOME}" FIGHT_THEME_AGNOSTER_HOOK="${${(%):-%x}:A}" command fight-theme "$@"
   }
 
   () {
