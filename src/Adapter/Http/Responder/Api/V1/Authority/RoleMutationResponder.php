@@ -9,6 +9,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\Exception\CustomRoleException;
 use Fight\AccessControl\Domain\AccessControl\Role\Exception\RoleConflictException;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\PreconditionFailed;
 use Fight\Common\Application\Error\Exception\RuleViolation;
@@ -42,7 +43,7 @@ final readonly class RoleMutationResponder
     /**
      * Maps only known atomic conflicts without rendering package or storage diagnostics
      *
-     * @param callable(): (RoleId|RoleView|null) $operation
+     * @param callable(): (RoleId|RoleRevision|RoleView|null) $operation
      */
     public function respond(callable $operation, int $status = 200): ResponseInterface
     {
@@ -61,6 +62,7 @@ final readonly class RoleMutationResponder
         return $this->responses->fromEnvelope(
             JSendEnvelope::success(match (true) {
                 $view instanceof RoleId => new RoleCreatedData($view),
+                $view instanceof RoleRevision => new RolePermissionData($view),
                 $view instanceof RoleView => new CatalogData($view),
                 default => null
             }),

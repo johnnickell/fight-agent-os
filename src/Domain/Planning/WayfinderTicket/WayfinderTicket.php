@@ -33,8 +33,8 @@ final readonly class WayfinderTicket
     ): self {
         return new self(new WayfinderTicketCreated(
             $ticketId,
-            $parent->getCreation()->getProjectId(),
-            $parent->getCreation()->getMapId(),
+            $parent->getProjectId(),
+            $parent->getId(),
             $reference,
             $content->digest()
         ), $content);

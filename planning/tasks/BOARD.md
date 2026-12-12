@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 4 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | ready-for-agent | — | — |
 | 6 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | — (standalone bug) | ready-for-agent | — | — |
@@ -53,7 +52,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00687](00687-TASK.md) | Run the PostgreSQL isolation pilot from Pi | — (standalone chore) | ready-for-agent | — | — |
-| — | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 
@@ -61,7 +59,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | [TASK-00704](00704-TASK.md), [TASK-00705](00705-TASK.md), [TASK-00706](00706-TASK.md) | — |
+| 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | ready-for-agent | [TASK-00705](00705-TASK.md), [TASK-00706](00706-TASK.md) | — |
 | 40 | [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the terminal | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00496](00496-TASK.md), [TASK-00498](00498-TASK.md) | — |
 | 41 | [TASK-00140](00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00139](00139-TASK.md), [TASK-00374](00374-TASK.md) | — |
 | 42 | [TASK-00141](00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00140](00140-TASK.md), [TASK-00264](00264-TASK.md), [TASK-00377](00377-TASK.md) | — |
@@ -347,7 +345,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | needs-info | [TASK-00424](00424-TASK.md), [TASK-00405](00405-TASK.md), [TASK-00103](00103-TASK.md) | Identify supported new-Project database initialization distinct from Markdown migration and post-cutover guards | — |
 | — | [TASK-00428](00428-TASK.md) | Request and recover a bounded support explanation | [TICKET-00104 — Explain creation failures with bounded support assistance](../tickets/00104-TICKET.md) | needs-info | [TASK-00427](00427-TASK.md), [TASK-00250](00250-TASK.md), [TASK-00346](00346-TASK.md), [TASK-00354](00354-TASK.md) | Identify a legitimate attempt-Workspace-scoped Agent and Harness authority supplier before Project registration exists | — |
 | — | [TASK-00443](00443-TASK.md) | Configure and run currently authorized scheduled synchronization | [TICKET-00109 — Synchronize the designated checkout safely](../tickets/00109-TICKET.md) | needs-info | [TASK-00442](00442-TASK.md) | Resolve the genuine scheduled actor-delegation-revocation contract and qualify its enrolled synchronization target | — |
-| — | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | — (standalone bug) | needs-info | — | A published Access Control release must enforce the caller's Role revision for both membership commands. | — |
 
 ## Engineering qualification needed
 
@@ -508,6 +505,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00578](00578-TASK.md) | Correct directory authority catalogs and existing Role administration | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #295](https://github.com/johnnickell/fight-agent-os/pull/295) |
 | 4 | [TASK-00637](00637-TASK.md) | Reject invalid password-reset links before the worker sends mail | [TICKET-00153 — Reject broken reset links before sending mail](../tickets/00153-TICKET.md) | done | — | [PR #366](https://github.com/johnnickell/fight-agent-os/pull/366) |
 | 4 | [TASK-00664](00664-TASK.md) | Read role revisions and permissions from one database snapshot | — (standalone bug) | done | — | [PR #405](https://github.com/johnnickell/fight-agent-os/pull/405) |
+| 4 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | — (standalone chore) | done | — | [PR #457](https://github.com/johnnickell/fight-agent-os/pull/457) |
 | 5 | [TASK-00005](00005-TASK.md) | Establish and prove disposable product-design exploration | [TICKET-00005 — Establish disposable product-design exploration](../tickets/00005-TICKET.md) | done | — | [PR #7](https://github.com/johnnickell/fight-agent-os/pull/7) |
 | 5 | [TASK-00133](00133-TASK.md) | Design the CQRS and DDD architecture skill | — (standalone chore) | done | — | — |
 | 5 | [TASK-00568](00568-TASK.md) | Reconcile managed Agent, Team and template plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #227](https://github.com/johnnickell/fight-agent-os/pull/227) |
@@ -777,5 +775,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #434](https://github.com/johnnickell/fight-agent-os/pull/434) |
 | — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #442](https://github.com/johnnickell/fight-agent-os/pull/442) |
 | — | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | — (standalone bug) | done | — | [PR #448](https://github.com/johnnickell/fight-agent-os/pull/448) |
+| — | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | — (standalone bug) | done | — | [PR #456](https://github.com/johnnickell/fight-agent-os/pull/456) |
 | — | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | — (standalone bug) | done | — | [PR #449](https://github.com/johnnickell/fight-agent-os/pull/449) |
+| — | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | — (standalone bug) | done | — | [PR #458](https://github.com/johnnickell/fight-agent-os/pull/458) |
 <!-- /planning:board -->

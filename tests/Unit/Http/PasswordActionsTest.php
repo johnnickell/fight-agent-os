@@ -334,7 +334,12 @@ final class PasswordActionsTest extends TestCase
     {
         $labels = ['activate' => 'Activation', 'change' => 'Password change', 'reset' => 'Password reset'];
         foreach ($labels as $op => $label) {
-            yield $op.' refusal' => [$op, new AuthenticationRequired('private-fixture'), StateConflict::class, ''];
+            yield $op.' refusal' => [
+                $op,
+                new AuthenticationRequired('private-fixture'),
+                $op === 'change' ? AuthenticationRequired::class : StateConflict::class,
+                ''
+            ];
             yield $op.' unconfirmed' => [
                 $op, new EventDispatchFailed([]), PasswordMutationUnconfirmed::class,
                 'Password mutation event dispatch failed; do not replay the request.'
@@ -344,6 +349,12 @@ final class PasswordActionsTest extends TestCase
                 $label.' outcome could not be confirmed.'
             ];
         }
+        yield 'change wrong current password' => [
+            'change',
+            new \Fight\AccessControl\Domain\AccessControl\User\Exception\CurrentPasswordMismatch('private-fixture'),
+            \App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword::class,
+            ''
+        ];
         yield 'activation contention' => ['activate', new StateConflict('private-fixture'), StateConflict::class, ''];
     }
 

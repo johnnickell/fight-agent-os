@@ -706,14 +706,14 @@
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | done | — |
-| [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | ready-for-agent | — |
+| [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | done | — |
 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | ready-for-agent | — |
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | done | — |
-| [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | needs-info | — |
+| [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | done | — |
 | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | done | — |
-| [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | ready-for-agent | — |
+| [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | done | — |
 | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | ready-for-agent | — |
 | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |

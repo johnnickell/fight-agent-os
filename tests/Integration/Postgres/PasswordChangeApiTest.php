@@ -176,8 +176,11 @@ final class PasswordChangeApiTest extends TestCase
     public function testWrongCurrentProofAndExactBytes(): void
     {
         $before = $this->user();
-        $body = $this->check($this->request(['current_password' => trim($this->oldPassword)]), 409);
-        self::assertSame(['status' => 'fail', 'data' => ['message' => 'State conflict.']], $body);
+        $body = $this->check($this->request(['current_password' => trim($this->oldPassword)]), 422);
+        self::assertSame([
+            'status' => 'fail',
+            'data'   => ['fields' => ['body.current_password' => ['Current password is incorrect.']]]
+        ], $body);
         self::assertSame($before, $this->user());
         self::assertSame(0, (int) $this->connection->fetchOne(
             'SELECT count(*) FROM refresh_sessions WHERE revoked = true'

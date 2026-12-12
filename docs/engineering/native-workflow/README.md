@@ -1,6 +1,8 @@
 # Local Build SDK and retained Sync flow
 
-The diagram below records the earlier Build migration. For current Sync stage ownership see the [Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery).
+The diagram below records the earlier Build migration. See [current Build recovery by TASK ID](build-recovery.md)
+for the terminal recovery flow and the [Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery)
+for current Sync stage ownership.
 
 ![All-role SDK Build default and distinct Sync process path](workflow-flow.png)
 

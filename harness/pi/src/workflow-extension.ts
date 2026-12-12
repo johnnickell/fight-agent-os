@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
-import { closeSync, constants, fstatSync, openSync, readSync, readFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Type } from 'typebox';
-import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
+import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, releaseBuilds, resolveBuild } from './build/repair-owner.mjs';
+import { attemptEntry } from './build/history.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
-import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, stageBinding } from './build/authority.mjs';
+import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, sessionWorkflow, stageBinding } from './build/authority.mjs';
 import { installStatusFooter } from './status-footer.ts';
 import { installResumeRepair } from './workflow/resume-repair.ts';
 import { installCompactionStatus } from './workflow/compaction-status.ts';
@@ -71,7 +73,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const value = status(ctx);
       return { content: [{ type: 'text', text: JSON.stringify(value) }], details: value };
     } });
-  pi.on('session_start', (_event, ctx) => {
+  const hasSkill = (name: string) => pi.getCommands().some(command =>
+    command.source === 'skill' && command.name === `skill:${name}`);
+  pi.on('session_start', (event, ctx) => {
     sessionId = ctx.sessionManager.getSessionId(); failure = undefined;
     try {
       if (childFactory) rememberSdkSession(ctx.sessionManager);
@@ -83,9 +87,77 @@ export default function installWorkflow(pi: ExtensionAPI) {
           entries: ctx.sessionManager.getEntries(), parentSession: ctx.sessionManager.getHeader()?.parentSession });
       persistRole(workflow.role);
       publishWorkflow(ctx.sessionManager, workflow);
+      const handoff = buildResumeHandoffs.get(sessionId);
+      if (handoff && event.reason === 'resume' && event.previousSessionFile === handoff.from &&
+          ctx.sessionManager.getSessionFile() === handoff.run.file) {
+        buildResumeHandoffs.delete(sessionId);
+        try { selectRecovered(ctx, handoff.run); }
+        catch (error) {
+          handoff.error = error;
+          if (failure) hold(ctx, error);
+        }
+      }
     } catch (error) { workflow = new WorkflowAccess('review', { checkout: ctx.cwd }); hold(ctx, error); }
   });
-  pi.on('input', (event, ctx) => {
+  type RecoveredBuild = Awaited<ReturnType<typeof resolveBuild>>;
+  let pendingBuild: RecoveredBuild | undefined;
+  const counts = (run: RecoveredBuild) => `${run.repairsUsed} used, ${run.limit} approved, ${run.limit - run.repairsUsed} available`;
+  const continuation = (run: RecoveredBuild) => {
+    const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports.`;
+    if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
+    const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
+    const next = run.reviewHead
+      ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
+      : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
+    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair. ${next} Never replay a settled stage or infer acceptance.`;
+  };
+  const selectRecovered = (ctx: ExtensionContext, run: RecoveredBuild) => {
+    const manager = ctx.sessionManager, entries = manager.getEntries();
+    if (ctx.mode !== 'tui' || isSdkSession(manager) || stageBinding(manager) || failure === 'workflow-role-persistence-failed' ||
+        manager.getHeader()?.parentSession || manager.getSessionId() !== run.parent ||
+        entries.findLast(buildCheckpoint)?.id !== run.checkpoint || !ownsBuild(run.taskDir, run.parent, run.run) || !hasSkill('build')) {
+      throw new Error(`${run.task}: Pi could not verify the original Build session and checkpoint. Check the loaded Build skill and reconcile the original evidence before retrying.`);
+    }
+    workflow.resumeBuild({ entries, sessionId, checkpoint: run.checkpoint, task: run.task,
+      target: run.previous?.checkout ?? run.checkout, cwd: ctx.cwd }, hasSkill, persistRole);
+    failure = undefined;
+    publishWorkflow(manager, workflow);
+  };
+  const showRecovered = (ctx: ExtensionContext, run: RecoveredBuild) => {
+    ctx.ui.setStatus('fight-build-resume', `${run.task}: ${counts(run)}${run.reviewHead ? ' (Review only)' : !run.previous ? ' (before first dispatch)' : ''}`);
+  };
+  // Session switches are only supported from a command. The deferred command carries no
+  // authority of its own: only the original TUI input can supply its one pending switch.
+  pi.registerCommand('fight-build-resume-session', {
+    description: 'Internal handoff for /skill:build; takes no user arguments',
+    handler: async (args, ctx) => {
+      const run = pendingBuild;
+      if (args || !run || ctx.mode !== 'tui' || isSdkSession(ctx.sessionManager)) return;
+      pendingBuild = undefined;
+      let adopted = false;
+      const handoff: { run: RecoveredBuild; from: string | undefined; error?: unknown } = { run, from: ctx.sessionManager.getSessionFile() };
+      try {
+        if (typeof ctx.switchSession !== 'function') throw new Error('This Pi terminal cannot switch sessions through an extension. Reopen the original Build terminal.');
+        buildResumeHandoffs.set(run.parent, handoff);
+        await ctx.switchSession(run.file, { withSession: async next => {
+          try {
+            if (handoff.error) throw handoff.error;
+            if (buildResumeHandoffs.has(run.parent) || sessionWorkflow(next.sessionManager)?.skill !== 'build') {
+              throw new Error(`${run.task}: Pi did not restore the Build selection. Reopen the exact original session and enter /skill:build ${run.task} there.`);
+            }
+            adopted = true;
+            showRecovered(next, run);
+            await next.sendUserMessage(continuation(run));
+          } catch (error) { next.ui.notify(error instanceof Error ? error.message : 'Build continuation unavailable.', 'warning'); }
+        } });
+      } catch (error) { if (!adopted) ctx.ui.notify(error instanceof Error ? error.message : 'Pi session switch unavailable.', 'warning'); }
+      finally {
+        buildResumeHandoffs.delete(run.parent);
+        if (!adopted) releaseBuilds(run.parent, run.taskDir);
+      }
+    },
+  });
+  pi.on('input', async (event, ctx) => {
     const binding = stageBinding(ctx.sessionManager);
     if (binding) {
       if (!stageIdentity({ sessionManager: ctx.sessionManager, model: ctx.model, thinkingLevel: ctx.thinkingLevel }, binding.parent) || failure) {
@@ -98,8 +170,59 @@ export default function installWorkflow(pi: ExtensionAPI) {
     // SDK input may report "interactive" but is not an operator selection.
     if (isSdkSession(ctx.sessionManager) || failure === 'workflow-role-persistence-failed') return;
     try {
-      const hasSkill = (name: string) => pi.getCommands().some(command =>
-        command.source === 'skill' && command.name === `skill:${name}`);
+      if (ctx.mode === 'tui' && event.source === 'interactive' && event.text.startsWith('/skill:build ')) {
+        const requested = new WorkflowAccess('local', { checkout: ctx.cwd });
+        requested.input(event.text, event.source, hasSkill);
+        if (requested.mode === 'default' && /^TASK-\d{5}$/.test(requested.taskId ?? '')) {
+          try {
+            if (!ctx.isIdle() || pendingBuild) throw new Error('Wait for the current Pi operation to settle before selecting Build.');
+            if (!ctx.sessionManager.getSessionFile()) throw new Error('Build needs a saved Pi session. Restart Pi without --no-session.');
+            if (workflow.launcher !== null) throw new Error('A trusted launcher controls this session. Open an ordinary Pi terminal in the same repository to select Build by TASK ID.');
+            if (ctx.sessionManager.getHeader()?.parentSession) throw new Error('Open an ordinary, unforked Pi session in the same repository to select Build by TASK ID.');
+            const task = requested.taskId!, manager = ctx.sessionManager, directory = manager.getSessionDir();
+            const locate = () => resolveBuild({ cwd: ctx.cwd, task, current: sessionId,
+              find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
+            checkBuildOwner(buildTaskDir(ctx.cwd, task), sessionId);
+            const run = await locate();
+            if (run.file) {
+              const simple = event.text.trim() === `/skill:build ${task}`;
+              if (!simple) throw new Error(`Use /skill:build ${task} without scope or checkout options to recover the original Build.`);
+              if (workflow.taskId !== null && workflow.taskId !== task) {
+                throw new Error(`This terminal is assigned to ${workflow.taskId}. Open an unassigned Pi terminal in the same repository and enter /skill:build ${task}.`);
+              }
+              if (run.parent === sessionId) {
+                claimBuild(run.taskDir, sessionId, run.run);
+                try { selectRecovered(ctx, run); showRecovered(ctx, run); }
+                catch (error) {
+                  releaseBuilds(sessionId, run.taskDir);
+                  if (failure === 'workflow-role-persistence-failed') hold(ctx, error);
+                  throw error;
+                }
+                return { action: 'transform' as const, text: continuation(run) };
+              }
+              claimBuild(run.taskDir, run.parent, run.run);
+              pendingBuild = run;
+              setImmediate(() => {
+                if (pendingBuild === run) pi.sendUserMessage('/fight-build-resume-session', { expandPromptTemplates: true });
+              });
+              return { action: 'handled' as const };
+            }
+            const preparedRun = intakeRun(run.taskDir, sessionId);
+            claimBuild(run.taskDir, sessionId, preparedRun);
+            try {
+              if ((await locate()).file) throw new Error(`Build evidence appeared for ${task}. Enter /skill:build ${task} again to recover it.`);
+              workflow.input(event.text, event.source, hasSkill, persistRole);
+              mkdirSync(preparedRun, { mode: 0o700 });
+              pi.appendEntry(intakeType, { task, run: preparedRun });
+              failure = undefined; publishWorkflow(manager, workflow);
+            } catch (error) { releaseBuilds(sessionId, run.taskDir); throw error; }
+            return { action: 'transform' as const, text: `${event.text}\n\nNative Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
+          } catch (error) {
+            ctx.ui.notify(error instanceof Error ? error.message : 'Build recovery unavailable.', 'warning');
+            return { action: 'handled' as const };
+          }
+        }
+      }
       if (workflow.input(event.text, event.source, hasSkill, persistRole)) {
         failure = undefined; publishWorkflow(ctx.sessionManager, workflow);
       }
@@ -140,5 +263,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return createHash('sha256').update(JSON.stringify([active, governing, skill ? instruction(skill.sourceInfo.path) : null])).digest('hex');
     } catch { /* No question transition on unavailable governing evidence. */ }
   }, ctx => ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager), observeContinuation);
-  pi.on('session_shutdown', (_event, ctx) => { closeWorkflow(ctx.sessionManager); });
+  pi.on('session_shutdown', (event, ctx) => {
+    const manager = ctx.sessionManager;
+    const last = manager.getEntries().findLast(attemptEntry);
+    if (pendingBuild) { releaseBuilds(pendingBuild.parent, pendingBuild.taskDir); pendingBuild = undefined; }
+    if (event.reason !== 'reload' && (!last || last.type === 'custom' &&
+        (last.data as { executionSettled?: boolean })?.executionSettled === true)) releaseBuilds(manager.getSessionId());
+    closeWorkflow(manager);
+  });
 }

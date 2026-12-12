@@ -21,6 +21,7 @@ export function usePublicForm<T>(
     submit: (values: Readonly<Record<string, string>>) => Promise<ApiResult<T>>;
     onSuccess: (result: T) => void;
     failureMessage?: (failure: ApiFailure) => string | null;
+    serverFieldMessages?: FieldMessages;
   }>
 ) {
   const { schema, initialValues, submit, onSuccess } = options;
@@ -113,20 +114,21 @@ export function usePublicForm<T>(
           continue;
         }
         const approved = field.rules.filter((rule) => messages.includes(rule.message));
-        if (messages.some((message) => !approved.some((rule) => rule.message === message))) {
+        const serverMessages = (options.serverFieldMessages?.[path] ?? []).filter((message) =>
+          messages.includes(message)
+        );
+        const accepted = [...approved.map((rule) => rule.message), ...serverMessages];
+        if (messages.some((message) => !accepted.includes(message))) {
           uncertain = true;
         }
-        if (!approved.length) continue;
+        if (!accepted.length) continue;
         const related = [field.clientField, ...approved.flatMap((rule) => rule.dependsOn)];
         if (related.some((name) => (snapshot[name] ?? 0) !== (generations.current[name] ?? 0))) {
           discardedStale = true;
           continue;
         }
         mapped[field.clientField] = [
-          ...new Set([
-            ...(mapped[field.clientField] ?? []),
-            ...approved.map((rule) => rule.message)
-          ])
+          ...new Set([...(mapped[field.clientField] ?? []), ...accepted])
         ];
       }
       // An unclassified cross-field error has no reliable dependency provenance.

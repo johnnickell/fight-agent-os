@@ -13,10 +13,12 @@ use App\Adapter\Persistence\AccessControl\User\PostgresUserRepository;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use App\Adapter\Persistence\PostgresConnection;
+use App\Adapter\Persistence\PostgresManagedPolicyUnitOfWork;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Adapter\Persistence\Repository\PostgresRefreshSessionRepository;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use Doctrine\DBAL\Connection;
+use Fight\AccessControl\Application\AccessControl\ManagedPolicy\ManagedPolicyUnitOfWork;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\Agent\AgentRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
@@ -102,6 +104,11 @@ return static function (Container $container): void {
         $container->get(PostgresAuditEvidenceRepository::class));
     $container->set(MembershipEvidenceRepository::class, static fn(Container $container) =>
         $container->get(PostgresAuditEvidenceRepository::class));
+    $container->set(ManagedPolicyUnitOfWork::class, static fn(Container $container) =>
+        new PostgresManagedPolicyUnitOfWork(
+            $container->get(Connection::class),
+            $container->get(TransactionalUnitOfWork::class)
+        ));
     $container->set(TransactionalUnitOfWork::class, static function (
         Container $container
     ): TransactionalUnitOfWork {

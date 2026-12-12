@@ -49,7 +49,23 @@ final readonly class WayfinderMap
     }
 
     /**
-     * Returns the creation
+     * Returns the map ID
+     */
+    public function getId(): WayfinderMapId
+    {
+        return $this->creation->getMapId();
+    }
+
+    /**
+     * Returns the owning Project ID
+     */
+    public function getProjectId(): ProjectId
+    {
+        return $this->creation->getProjectId();
+    }
+
+    /**
+     * Returns the creation event
      */
     public function getCreation(): WayfinderMapCreated
     {

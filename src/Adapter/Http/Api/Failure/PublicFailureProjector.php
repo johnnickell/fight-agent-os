@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\Failure;
 
+use App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword;
 use App\Adapter\Http\Responder\Api\V1\Invitations\InvitationIssuanceData;
 use App\Application\Failure\IncompleteInvitation;
 use App\Application\Failure\InvitationConfirmationRequired;
@@ -56,6 +57,11 @@ final readonly class PublicFailureProjector implements SafeHttpProjector
             return new SafeHttpPresentation(
                 'Recovery outcome uncertain. Read invitation status before another operation.'
             );
+        }
+        if ($failure instanceof IncorrectCurrentPassword) {
+            return new SafeHttpPresentation(data: [
+                'fields' => ['body.current_password' => ['Current password is incorrect.']]
+            ]);
         }
         if ($failure instanceof PasswordRejected) {
             return new SafeHttpPresentation(data: ['fields' => ['body.password' => [PasswordStructure::GUIDANCE]]]);

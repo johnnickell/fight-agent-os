@@ -1,70 +1,229 @@
 import { execFileSync } from 'node:child_process';
-import { glob, open, readFile, realpath, stat } from 'node:fs/promises';
-import { isAbsolute, join } from 'node:path';
+import { mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { open, readdir, realpath } from 'node:fs/promises';
+import { dirname, isAbsolute, join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
+  matchesRepairApproval, startingRepairMaximum } from './history.mjs';
 
-const quote = value => "'" + value.replaceAll("'", "'\\''") + "'";
-const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
+const missing = error => error.code === 'ENOENT';
+const list = path => readdir(path, { withFileTypes: true }).catch(error => { if (missing(error)) return []; throw error; });
+const readDocument = file => {
+  if (realpathSync(file) !== file) throw new Error('not a canonical file');
+  const info = statSync(file);
+  if (!info.isFile() || info.size < 1 || info.size > 128 * 1024) throw new Error('not a bounded document');
+  return readFileSync(file, 'utf8');
+};
 
 export function worktreeRoots(cwd) {
   return execFileSync('git', ['-C', cwd, 'worktree', 'list', '--porcelain', '-z'],
     { encoding: 'utf8', timeout: 3000 }).split('\0').filter(row => row.startsWith('worktree ')).map(row => row.slice(9));
 }
 
-// A stage receipt narrows discovery. Only the coordinator's own saved entries identify its repair history.
-async function savedHistory(file, id, task, roots) {
-  if (!file || !isAbsolute(file) || !printable(file)) return;
-  const handle = await open(file, 'r');
+export const intakeType = 'fight-build-intake-v1';
+export const buildCheckpoint = entry => attemptEntry(entry) || entry.type === 'custom' &&
+  [intakeType, 'fight-build-repair-allowance-v1'].includes(entry.customType);
+
+function preparedStart(run) {
+  const ledger = join(run, 'ledger.md'), context = join(run, 'context.md');
+  let rows;
   try {
-    let cwd, history;
+    rows = [...readDocument(ledger).matchAll(/^- Prepared start: (.+)$/gm)];
+    readDocument(context);
+  } catch { throw new Error('the prepared ledger or project context is missing or unreadable'); }
+  let start;
+  try { if (rows.length === 1) start = JSON.parse(rows[0][1]); } catch { /* Diagnose the original ledger below. */ }
+  if (!start || !printable(start.checkout) || !isAbsolute(start.checkout) || !printable(start.branch) || !start.branch ||
+      typeof start.head !== 'string' || !/^[a-f0-9]{40}$/.test(start.head) || start.repairsUsed !== 0 ||
+      !Number.isSafeInteger(start.repairLimit) || start.repairLimit < 1 || start.repairLimit > startingRepairMaximum) {
+    throw new Error('prepared start facts are missing or invalid in ledger.md; verify the original checkout, branch, HEAD and starting allowance, without guessing or reapproval');
+  }
+  return { ...start, ledger, context };
+}
+
+export function checkPreparedStage(entries, request) {
+  if (request.workflow !== 'build' || entries.some(entry => attemptEntry(entry) && entry.data.task === request.task)) return;
+  const intakes = entries.filter(entry => entry.type === 'custom' && entry.customType === intakeType && entry.data.task === request.task);
+  if (!intakes.length) return; // Trusted non-native and older settled Build routes keep their existing admission.
+  const run = intakes[0].data.run;
+  if (intakes.length !== 1 || run !== dirname(request.context)) throw new Error('first stage must use the original native Build run');
+  const prepared = preparedStart(run);
+  if (['checkout', 'branch', 'head', 'context'].some(key => prepared[key] !== request[key])) {
+    throw new Error(`prepared target differs from ${prepared.checkout} on ${prepared.branch} at ${prepared.head}; reconcile the original ledger before dispatch`);
+  }
+  if (request.repairsUsed !== prepared.repairsUsed || request.repairLimit !== prepared.repairLimit || request.repair) {
+    throw new Error(`prepared repair accounting differs: ${prepared.repairsUsed} used, ${prepared.repairLimit} approved; use the original ledger`);
+  }
+}
+
+// A run name or receipt locates the native session; neither transfers approval.
+async function savedHistory(file, parent, roots) {
+  if (!file || !printable(file) || await realpath(file) !== file) return;
+  const handle = await open(file, 'r');
+  const evidence = [];
+  let header;
+  try {
     for await (const line of handle.readLines()) {
-      if (cwd === undefined) {
-        const header = JSON.parse(line);
-        if (header.type !== 'session' || header.id !== id || !roots.includes(header.cwd) || !printable(header.cwd)) return;
-        cwd = header.cwd;
-      } else if (line.includes('fight-build-sdk-attempt-v1')) {
-        const { type, customType, data } = JSON.parse(line);
-        if (type === 'custom' && customType === 'fight-build-sdk-attempt-v1' && data?.parent === id && data.task === task) {
-          history = data;
-        }
+      if (!header) {
+        header = JSON.parse(line);
+        if (header.type !== 'session' || header.id !== parent || header.parentSession || !roots.includes(header.cwd)) return;
+      } else if (line.includes('fight-build-')) {
+        const entry = JSON.parse(line);
+        if (buildCheckpoint(entry)) evidence.push(entry);
       }
     }
-    if (history?.workflow === 'build' && Number.isSafeInteger(history.repairsUsed) && Number.isSafeInteger(history.repairLimit)) {
-      return { id, cwd, file, history };
-    }
+    return { file, evidence };
   } finally { await handle.close(); }
 }
 
-export async function repairOwnerHint({ roots, current, task, find }) {
-  const base = roots[0], taskDir = join(base, '.runs/build', task);
-  const parents = new Set();
-  if (await realpath(taskDir).catch(() => null) === taskDir) {
-    for await (const relative of glob('**/sdk-outcome.json', { cwd: taskDir, exclude: ['**/sessions/**'] })) {
-      const file = join(taskDir, relative);
+export const buildTaskDir = (cwd, task) => join(worktreeRoots(cwd)[0], '.runs/build', task);
+export const intakeRun = (taskDir, parent) => join(taskDir, `${parent}-build`);
+
+export async function resolveBuild({ cwd, task, find, current }) {
+  const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
+  const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
+  if (!location) return { taskDir };
+  if (location !== taskDir) throw new Error(`Build folder is not canonical: ${taskDir}. Verify the original repository before retrying.`);
+  const runs = [];
+  for (const dir of await list(taskDir)) {
+    if (dir.name === 'active') continue;
+    if (dir.isSymbolicLink()) throw new Error(`Non-canonical Build run: ${join(taskDir, dir.name)}. Verify the original run before retrying.`);
+    if (!dir.isDirectory()) continue;
+    const run = join(taskDir, dir.name), receipts = [];
+    let uncertain = false;
+    for (const child of await list(run)) {
+      if (!child.isDirectory()) continue;
+      const attempt = join(run, child.name), file = join(attempt, 'sdk-outcome.json');
       try {
-        if (await realpath(file) !== file) continue;
-        const info = await stat(file);
-        if (!info.isFile() || info.size > 64 * 1024) continue;
-        const receipt = JSON.parse(await readFile(file, 'utf8'));
-        if (receipt.workflow === 'build' && receipt.task === task && receipt.base === base &&
-            join(receipt.attempt, 'sdk-outcome.json') === file && sessionId.test(receipt.parent)) parents.add(receipt.parent);
-      } catch { /* A missing or incomplete receipt cannot identify a session. */ }
+        const data = JSON.parse(readDocument(file));
+        if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent) ||
+            !['build', 'sync'].includes(data.workflow)) throw new Error('wrong receipt subject');
+        receipts.push(data);
+      } catch (error) {
+        if (!missing(error)) throw new Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
+        if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock')) uncertain = true;
+      }
+    }
+    const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
+    const intake = sessionId.test(session) ? session : undefined;
+    if (!intake && receipts.length && receipts.every(row => row.workflow === 'sync') && !uncertain) continue;
+    if (intake || receipts.length || uncertain || (await list(run)).some(entry => ['ledger.md', 'context.md'].includes(entry.name))) {
+      runs.push({ run, receipts, uncertain, intake, parent: intake ?? receipts[0]?.parent });
     }
   }
-  const owners = [];
-  for (const id of parents) {
-    for (const cwd of roots) {
-      try {
-        const owner = await savedHistory(find(cwd, id), id, task, roots);
-        if (owner) { owners.push(owner); break; }
-      } catch { /* Try the next registered checkout. */ }
+  if (!runs.length) return { taskDir };
+  const exact = current && runs.filter(row => row.parent === current);
+  if (runs.length > 1 && exact?.length !== 1) {
+    const labels = runs.map(({ run, parent }) => `${run} (${parent ?? 'unknown Pi session'})`);
+    throw new Error(`Multiple Build runs match ${task}: ${labels.join(', ')}. Open the intended original session with /resume, then enter /skill:build ${task} there.`);
+  }
+  const [{ run, receipts, uncertain, intake, parent }] = exact?.length === 1 ? exact : runs;
+  const hold = reason => { throw new Error(`${task}: ${reason} in ${run}. Reconcile the original Build evidence before retrying.`); };
+  if (uncertain) hold('a dispatch has no saved outcome');
+  if (!parent || receipts.some(row => row.parent !== parent || row.workflow !== 'build')) hold('no single owning Pi session is recorded');
+  const files = new Set(roots.map(root => find(root, parent)).filter(Boolean));
+  if (files.size !== 1) hold(files.size ? `multiple files claim Pi session ${parent}` : `cannot locate Pi session ${parent}`);
+  const saved = await savedHistory([...files][0], parent, roots);
+  if (!saved) hold(`Pi session ${parent} does not match the repository`);
+  const attempts = saved.evidence.filter(attemptEntry), related = attempts.filter(entry => entry.data.task === task);
+  const latest = related.at(-1), previous = latest?.data, ledger = join(run, 'ledger.md');
+  if ([attempts.at(-1), latest].some(entry => entry && entry.data.executionSettled !== true)) hold('the last SDK dispatch has not settled');
+  if (intake) {
+    const entries = saved.evidence.filter(entry => entry.customType === intakeType && entry.data.task === task);
+    if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
+    if (!receipts.length && !previous) {
+      if (saved.evidence.at(-1) !== entries[0]) hold('the native intake is not the current Build checkpoint');
+      let prepared;
+      try { prepared = preparedStart(run); }
+      catch (error) { hold(error.message); }
+      let candidate;
+      try { requireRegisteredCheckout(cwd, { checkout: prepared.checkout, base }); candidate = readCandidate(prepared.checkout); }
+      catch { hold(`the prepared checkout is unavailable: ${prepared.checkout}`); }
+      if (candidate.branch !== prepared.branch || candidate.head !== prepared.head) {
+        hold(`prepared checkout branch or HEAD differs from ${prepared.branch} at ${prepared.head}`);
+      }
+      return { taskDir, run, task, file: saved.file, parent, ledger, context: prepared.context, checkout: prepared.checkout,
+        repairsUsed: prepared.repairsUsed, limit: prepared.repairLimit, checkpoint: entries[0].id };
     }
   }
-  if (!owners.length) return `Could not verify a saved Build session for ${task} from this project's stage receipts. In the original Build terminal, check /session and /fight-workflow.`;
-  const format = ({ id, history }) => `${id} (${history.repairsUsed} of ${history.repairLimit} repairs used)`;
-  const here = owners.find(owner => owner.id === current);
-  if (here) return `This session owns Build history for ${task}: ${format(here)}. Check /fight-workflow and select the original Build and checkout before retrying.`;
-  const heading = owners.length === 1 ? `You are in a different Pi session. Resume the Build for ${task} from a shell:` :
-    `Multiple Build sessions have history for ${task}. Choose the intended run before resuming from a shell:`;
-  return [heading, ...owners.map(owner => `${format(owner)}\ncd -- ${quote(owner.cwd)} && pi --session ${quote(owner.file)}`)].join('\n');
+  if (!previous || related.some(({ data }) => data.parent !== parent || data.workflow !== 'build' || data.base !== base ||
+      dirname(data.attempt) !== run || dirname(data.context) !== run || data.context !== previous.context || data.checkout !== previous.checkout)) {
+    hold(`Pi session ${parent} does not match the run and checkout`);
+  }
+  const settled = new Map(related.filter(entry => entry.data.executionSettled === true).map(({ data }) => [data.attempt, data]));
+  if (settled.size !== receipts.length || receipts.some(receipt => !isDeepStrictEqual(settled.get(receipt.attempt), receipt))) {
+    hold('saved stage outcomes disagree with Pi history');
+  }
+  try { readDocument(ledger); readDocument(previous.context); }
+  catch { hold('the ledger or project context is missing or unreadable'); }
+  const approval = approvalAfter(saved.evidence, task, latest);
+  const { repairsUsed, repairLimit } = previous;
+  if (![repairsUsed, repairLimit].every(Number.isSafeInteger) || repairsUsed < 0 || repairLimit < 1 || repairsUsed > repairLimit ||
+      approval && !matchesRepairApproval(approval, previous)) {
+    hold('the repair allowance disagrees with the settled attempt');
+  }
+  let candidate;
+  try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
+  catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
+  const expected = historyCandidate(previous), branch = expected.branch ?? approval?.branch;
+  const legacyEngineer = legacyReviewRequired(related.map(entry => entry.data), candidate.head);
+  if (!branch || candidate.branch !== branch || candidate.head !== expected.head && !legacyEngineer ||
+      approval?.branch && approval.branch !== branch) {
+    hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
+  }
+  const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
+  return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
+    limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }), checkpoint: saved.evidence.at(-1).id };
+}
+
+// A one-shot interactive handoff across Pi's replacement extension instances.
+export const buildResumeHandoffs = new Map();
+
+// One native owner for the existing task lock. Unknown/possibly live locks are never stolen.
+const owners = new Map();
+export const ownsBuild = (taskDir, session, run) => {
+  const owner = owners.get(taskDir);
+  return owner?.session === session && (run === undefined || owner.run === run);
+};
+
+export function checkBuildOwner(taskDir, session) {
+  if (ownsBuild(taskDir, session)) return;
+  const lock = join(taskDir, 'active'), file = join(lock, 'owner.json');
+  try { realpathSync(lock); } catch (error) { if (missing(error)) return; throw error; }
+  activeOwner(lock, file);
+}
+
+function activeOwner(lock, file) {
+  let owner;
+  try { if (realpathSync(file) === file) owner = JSON.parse(readFileSync(file, 'utf8')); } catch { /* Older or incomplete lock. */ }
+  const identity = sessionId.test(owner?.session) && Number.isSafeInteger(owner?.pid) ? `Pi session ${owner.session} (PID ${owner.pid})` : 'an unverified coordinator';
+  throw new Error(`Active Build owner: ${identity}. Use its terminal, or verify it and its SDK attempt have stopped before clearing ${lock}.`);
+}
+
+export function claimBuild(taskDir, session, run = undefined) {
+  if (ownsBuild(taskDir, session)) {
+    if (run !== undefined && !ownsBuild(taskDir, session, run)) throw new Error('The native Build lock is bound to another run.');
+    return;
+  }
+  const lock = join(taskDir, 'active'), file = join(lock, 'owner.json');
+  mkdirSync(taskDir, { recursive: true, mode: 0o700 });
+  if (realpathSync(taskDir) !== taskDir) throw new Error(`Build folder is not canonical: ${taskDir}`);
+  try { mkdirSync(lock, { mode: 0o700 }); }
+  catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    activeOwner(lock, file);
+  }
+  try { writeFileSync(file, JSON.stringify({ session, pid: process.pid }) + '\n', { flag: 'wx', mode: 0o600 }); }
+  catch (error) { rmdirSync(lock); throw error; }
+  owners.set(taskDir, { session, run, release() { unlinkSync(file); rmdirSync(lock); } });
+}
+
+export function releaseBuilds(session, taskDir) {
+  for (const [dir, owner] of owners) {
+    if (owner.session !== session || taskDir && dir !== taskDir) continue;
+    owner.release(); owners.delete(dir);
+  }
 }

@@ -510,12 +510,12 @@ describe('authority catalog pages', () => {
     const services = await setup(all, (url, init) => {
       if (init.method === 'PUT') {
         assigned = true;
-        return response(null);
+        return response({ revision: custom.revision });
       }
       if (init.method === 'DELETE') {
         if (deny) return response({ message: 'Permission denied.' }, 403);
         assigned = false;
-        return response(null);
+        return response({ revision: custom.revision });
       }
       if (url === membershipPath)
         return response({
@@ -575,7 +575,7 @@ describe('authority catalog pages', () => {
       ['PUT', 'DELETE', 'DELETE'].map((method) => [
         `${membershipPath}/${safe.permission_id}`,
         method,
-        JSON.stringify({ confirm: true })
+        JSON.stringify({ confirm: true, expected_revision: custom.revision })
       ])
     );
     expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(4);
@@ -610,7 +610,7 @@ describe('authority catalog pages', () => {
     const services = await setup(all, (url, init) => {
       if (url === `${customPath}/${safe.permission_id}` && init.method === 'PUT') {
         assigned = true;
-        return response(null);
+        return response({ revision: custom.revision });
       }
       if (url === customPath || url === managedPath)
         return response({
@@ -721,7 +721,7 @@ describe('authority catalog pages', () => {
       const services = await setup(all, (url, init) => {
         if (init.method === 'PUT') {
           assigned.push(url.endsWith(safe.permission_id) ? safe : other);
-          return response(null);
+          return response({ revision: custom.revision.replace(/:1$/, `:${assigned.length + 1}`) });
         }
         if (url === membershipPath)
           return response({
@@ -774,8 +774,14 @@ describe('authority catalog pages', () => {
       expect(await assignments.findByText(safe.name)).toBeVisible();
       expect(assignments.getByText(other.name)).toBeVisible();
       expect(writes().map(([url, init]) => [url, init.body])).toEqual([
-        [`${membershipPath}/${safe.permission_id}`, JSON.stringify({ confirm: true })],
-        [`${membershipPath}/${other.permission_id}`, JSON.stringify({ confirm: true })]
+        [
+          `${membershipPath}/${safe.permission_id}`,
+          JSON.stringify({ confirm: true, expected_revision: custom.revision })
+        ],
+        [
+          `${membershipPath}/${other.permission_id}`,
+          JSON.stringify({ confirm: true, expected_revision: custom.revision.replace(/:1$/, ':2') })
+        ]
       ]);
     }
   );
@@ -843,7 +849,7 @@ describe('authority catalog pages', () => {
         if (init.method === 'PUT') {
           if (url.endsWith(safe.permission_id)) {
             assigned.push(safe);
-            return response(null);
+            return response({ revision: custom.revision });
           }
           if (url.endsWith(denied.permission_id) && failure === 'lost response') {
             assigned.push(denied);
@@ -880,7 +886,8 @@ describe('authority catalog pages', () => {
       await waitFor(() =>
         expect(
           within(screen.getByRole('dialog')).getByText(
-            /1 confirmed\. READ_PROJECTS:.*1 not attempted/
+            `Confirmed: Add ${safe.name}. ${failure === 'denial' ? 'Rejected' : 'Could not confirm'}: Add ${denied.name}. Not sent: Add ${skipped.name}.`,
+            { exact: false }
           )
         ).toBeVisible()
       );
@@ -928,7 +935,7 @@ describe('authority catalog pages', () => {
     await waitFor(() => expect(writes()).toEqual([firstPath]));
     unmount();
     await act(() => {
-      firstWrite.resolve(response(null));
+      firstWrite.resolve(response({ revision: custom.revision }));
       return Promise.resolve();
     });
     expect(writes()).toEqual([firstPath]);
@@ -965,7 +972,9 @@ describe('authority catalog pages', () => {
       services.fetch.mock.calls
         .filter(([, init]) => init.method !== 'GET')
         .map(([url, init]) => [url, init.method, init.body]);
-    const expected = [[firstPath, 'PUT', JSON.stringify({ confirm: true })]];
+    const expected = [
+      [firstPath, 'PUT', JSON.stringify({ confirm: true, expected_revision: custom.revision })]
+    ];
     await waitFor(() => expect(writes()).toEqual(expected));
     act(() => {
       window.history.replaceState(
@@ -977,10 +986,14 @@ describe('authority catalog pages', () => {
     });
     expect(await screen.findByRole('rowheader', { name: managed.name })).toBeVisible();
     await act(() => {
-      firstWrite.resolve(response(null));
+      firstWrite.resolve(response({ revision: custom.revision }));
       return Promise.resolve();
     });
-    expect(await screen.findByText('1 confirmed. 1 not attempted.')).toBeVisible();
+    expect(
+      await screen.findByText(`Confirmed: Add ${safe.name}. Not sent: Add ${other.name}.`, {
+        exact: false
+      })
+    ).toBeVisible();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: managed.name })).toBeVisible();
     expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(1);
@@ -1022,12 +1035,15 @@ describe('authority catalog pages', () => {
     await act(() => services.cache.signal('authority-changed'));
     assigned = [other];
     await act(() => {
-      firstWrite.resolve(response(null));
+      firstWrite.resolve(response({ revision: custom.revision }));
       return Promise.resolve();
     });
     await waitFor(() =>
       expect(
-        within(screen.getByRole('dialog')).getByText('1 confirmed. 1 not attempted.')
+        within(screen.getByRole('dialog')).getByText(
+          `Confirmed: Remove ${safe.name}. Not sent: Remove ${other.name}.`,
+          { exact: false }
+        )
       ).toBeVisible()
     );
     const assignments = within(screen.getByRole('region', { name: 'Assigned permissions' }));
@@ -1045,7 +1061,7 @@ describe('authority catalog pages', () => {
     const services = await setup(all, (url, init) => {
       if (url === permissionPath && init.method === 'DELETE') {
         assigned = false;
-        return response(null);
+        return response({ revision: custom.revision });
       }
       if (url === membershipPath)
         return response({
@@ -1099,7 +1115,11 @@ describe('authority catalog pages', () => {
     expect(await panel().findByText(protectedPermission.name)).toBeVisible();
     expect(panel().queryByText(safe.name)).not.toBeInTheDocument();
     expect(writes().map(([url, init]) => [url, init.method, init.body])).toEqual([
-      [permissionPath, 'DELETE', JSON.stringify({ confirm: true })]
+      [
+        permissionPath,
+        'DELETE',
+        JSON.stringify({ confirm: true, expected_revision: custom.revision })
+      ]
     ]);
     expect(services.fetch.mock.calls.filter(([url]) => url === membershipPath)).toHaveLength(3);
   });
