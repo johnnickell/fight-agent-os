@@ -706,7 +706,7 @@
 | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | done | [TICKET-00144](../tickets/00144-TICKET.md) |
 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | done | — |
 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | done | — |
-| [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | ready-for-agent | — |
+| [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | done | — |
 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | ready-for-agent | — |
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
