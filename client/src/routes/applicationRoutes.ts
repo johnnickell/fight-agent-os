@@ -130,8 +130,7 @@ export const applicationRoutes: readonly ApplicationRoute[] = [
     destination: 'landing',
     group: 'Security',
     intendedRoute: {},
-    availability:
-      'Change your password or review your active sessions below. Individual revocation is not available yet.'
+    availability: 'Change your password. If you have permission, review your active sessions.'
   },
   {
     pathname: '/account/password',
@@ -152,7 +151,7 @@ export const applicationRoutes: readonly ApplicationRoute[] = [
     group: 'Security',
     intendedRoute: {},
     availability:
-      'Review your usable sign-ins and current session. Individual revocation is not available yet.'
+      'Review your active sessions. You need a separate permission to revoke other sessions.'
   },
   {
     pathname: '/admin/users',

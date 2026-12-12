@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import DashboardPage from '@/pages/DashboardPage';
 import { ApplicationView } from '@/routes/ApplicationJourney';
-import { applicationRoutes } from '@/routes/applicationRoutes';
 
 import { deferred } from '../apiFixtures';
 import { applicationSession } from '../applicationFixtures';
@@ -60,15 +59,16 @@ describe('honest Dashboard permission and destination contracts', () => {
     await screen.findByRole('heading', { name: 'Dashboard', level: 1 });
     const main = within(screen.getByRole('main', { name: 'Dashboard' }));
     const admin = main.queryByRole('navigation', { name: 'Dashboard administration' });
-    for (const [title, bit, path] of [
-      ['Users', 2, '/admin/users'],
-      ['Invite User', 4, '/admin/invite'],
-      ['Invitation Admin', 2, '/admin/invitations']
+    for (const [title, bit, path, description] of [
+      ['Users', 2, '/admin/users', /Read the installation-wide user directory/],
+      ['Invite User', 4, '/admin/invite', /Invite one ordinary user/],
+      ['Invitation Admin', 2, '/admin/invitations', /Choose a pending user/]
     ] as const) {
       const link = main.queryByRole('link', { name: title });
       if (mask & bit) {
         expect(link).toHaveAttribute('href', path);
         expect(admin).toContainElement(link);
+        expect(main.getByText(description)).toBeVisible();
       } else expect(link).not.toBeInTheDocument();
     }
     expect(Boolean(admin)).toBe(Boolean(mask & 6));
@@ -78,20 +78,6 @@ describe('honest Dashboard permission and destination contracts', () => {
       '/account'
     );
     expect(Boolean(main.queryByRole('link', { name: 'Active Sessions' }))).toBe(Boolean(mask & 32));
-    for (const link of main.getAllByRole('link')) {
-      const route = applicationRoutes.find((route) => route.pathname === link.getAttribute('href'));
-      expect(route).toBeDefined();
-      if (route?.destination === 'users')
-        expect(route.availability).toBe(
-          'Read the installation-wide user directory and current role assignments.'
-        );
-      else if (route?.destination === 'invite-user')
-        expect(route.availability).toMatch(/Invite one ordinary user/);
-      else if (route?.pathname === '/admin/invitations')
-        expect(route.availability).toMatch(/Choose a pending user/);
-      else expect(route?.availability).toMatch(/not available/);
-      expect(main.getByText(route?.availability ?? '')).toBeVisible();
-    }
   });
 
   it('shows only safe identity, honest availability and navigation, without fetching or fabricating data', async () => {
@@ -112,6 +98,13 @@ describe('honest Dashboard permission and destination contracts', () => {
     expect(container.textContent).not.toContain('ROLE_SUPER_ADMIN');
     expect(screen.getByRole('heading', { name: 'Available today' })).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Not installed yet' })).toBeVisible();
+    expect(screen.getByText(/If you have permission, review your active sessions/)).toBeVisible();
+    expect(screen.getByText(/need a separate permission to revoke other sessions/)).toBeVisible();
+    expect(
+      screen.getByText(
+        /Elevated invitations are issued separately and require both invitation and Super Admin assignment permissions and explicit confirmation/
+      )
+    ).toBeVisible();
     expect(container.textContent).toMatch(
       /Planning, observability and agent sessions are not installed/
     );
