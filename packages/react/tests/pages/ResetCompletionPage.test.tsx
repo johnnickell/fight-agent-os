@@ -78,6 +78,105 @@ describe('real schema reset completion form', () => {
     expect(notify).toHaveBeenCalledExactlyOnceWith(d.userId);
     expect(d.credential.current()).toBeNull();
   });
+  it.each(['lost response', 'invalid JSON'])(
+    'retires an edited reset after %s',
+    async (failure) => {
+      const credential = new ResetCredential({
+        userId: crypto.randomUUID(),
+        credential: 'synthetic-link'
+      });
+      const pending = deferred<Response>();
+      const post = vi.fn(() => pending.promise);
+      const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+        if (typeof url !== 'string') throw new Error('Expected a relative API path');
+        if (url.endsWith('/validations/password_reset_completion'))
+          return Promise.resolve(jsonResponse(resetCompletionSchema));
+        if (url.endsWith('/auth/csrf')) {
+          const expiry = Math.floor(Date.now() / 1000) + 900;
+          return Promise.resolve(
+            jsonResponse({ proof: `${expiry}.${'c'.repeat(64)}`, expires_at: expiry })
+          );
+        }
+        return post();
+      });
+      try {
+        render(
+          <ResetCompletionJourney
+            runtime={{ schemaVersion: 2, apiBasePath: '/api/v1' }}
+            credential={credential}
+          />
+        );
+        await enter();
+        await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+        expect(post).toHaveBeenCalledOnce();
+        fireEvent.change(screen.getByLabelText('New password (required)'), {
+          target: { value: 'Other example!9' }
+        });
+        await act(async () => {
+          if (failure === 'lost response') pending.reject(new Error('Synthetic transport failure'));
+          else
+            pending.resolve(
+              new Response('{', {
+                headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+              })
+            );
+          await pending.promise.catch(() => {});
+        });
+        const submit = screen.queryByRole('button', { name: 'Reset password' });
+        if (submit) {
+          await enter();
+          await userEvent.click(submit);
+        }
+        expect(post).toHaveBeenCalledOnce();
+        expect(credential.current() === null).toBe(true);
+        expect(screen.queryByLabelText('New password (required)')).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Reset password' })).not.toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'Sign in' })).toBeVisible();
+        expect(screen.getByRole('region', { name: 'Password reset not confirmed' })).toHaveFocus();
+        expect(screen.queryByText('Password reset complete')).not.toBeInTheDocument();
+      } finally {
+        fetch.mockRestore();
+      }
+    }
+  );
+  it('keeps reset recoverable after CSRF preparation fails before any password POST', async () => {
+    const credential = new ResetCredential({
+      userId: crypto.randomUUID(),
+      credential: 'synthetic-link'
+    });
+    const post = vi.fn(() => Promise.resolve(jsonResponse({ completed: true })));
+    let preparations = 0;
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation((url) => {
+      if (typeof url !== 'string') throw new Error('Expected a relative API path');
+      if (url.endsWith('/validations/password_reset_completion'))
+        return Promise.resolve(jsonResponse(resetCompletionSchema));
+      if (url.endsWith('/auth/csrf')) {
+        if (++preparations === 1) return Promise.reject(new Error('Synthetic preparation failure'));
+        const expiry = Math.floor(Date.now() / 1000) + 900;
+        return Promise.resolve(
+          jsonResponse({ proof: `${expiry}.${'c'.repeat(64)}`, expires_at: expiry })
+        );
+      }
+      return post();
+    });
+    try {
+      render(
+        <ResetCompletionJourney
+          runtime={{ schemaVersion: 2, apiBasePath: '/api/v1' }}
+          credential={credential}
+        />
+      );
+      await enter();
+      await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+      expect(await screen.findByText('Reset not confirmed')).toBeVisible();
+      expect(post).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+      expect(await screen.findByRole('heading', { name: 'Password reset complete' })).toBeVisible();
+      expect(post).toHaveBeenCalledOnce();
+    } finally {
+      fetch.mockRestore();
+    }
+  });
   it('shows only published policy feedback and clears it on editing without copying secrets', async () => {
     const d = resetCompletionDependencies(() =>
       Promise.resolve(

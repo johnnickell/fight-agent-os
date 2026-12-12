@@ -33,6 +33,123 @@ function setup() {
   return { session, intent, restore };
 }
 
+describe('password change across account graphs', () => {
+  it.each([
+    'lost response',
+    'invalid JSON',
+    'document closed while pending',
+    'definitive rejection',
+    'storage unavailable'
+  ])('preserves the correct admission after %s', async (failure) => {
+    const pending = deferred<Response>();
+    const post = vi.fn(() => {
+      if (failure === 'lost response') return Promise.reject(new Error('Synthetic loss'));
+      if (failure === 'document closed while pending') return pending.promise;
+      if (failure === 'definitive rejection') {
+        return Promise.resolve(
+          jsonResponse({ status: 'fail', data: { message: 'State conflict.' } }, 409, false)
+        );
+      }
+      return Promise.resolve(
+        new Response('{', {
+          headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+        })
+      );
+    });
+    const login = vi.fn(loginSuccess);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      switch (input) {
+        case '/api/v1/auth/csrf': {
+          const expiry = Math.floor(Date.now() / 1000) + 900;
+          return jsonResponse({ proof: `${expiry}.${'a'.repeat(64)}`, expires_at: expiry });
+        }
+        case '/api/v1/auth/refresh':
+          return loginSuccess();
+        case '/api/v1/auth/login':
+          return login();
+        case '/api/v1/auth/logout':
+          return jsonResponse(null);
+        case '/api/v1/me':
+          return jsonResponse({
+            user_id: principal.userId,
+            email: principal.email,
+            roles: principal.roles,
+            permissions: principal.permissions
+          });
+        case '/api/v1/auth/password/change':
+          return post();
+        default:
+          throw new Error('Unexpected account request');
+      }
+    });
+    const create = () => createAccountSession(runtime, () => ({ clear() {}, dispose() {} }));
+    const first = create();
+    let reopened: ReturnType<typeof create> | undefined;
+    const retire = (account: ReturnType<typeof create>) => {
+      account.coordinator.dispose();
+      account.authority.dispose();
+    };
+    const restore = async (account: ReturnType<typeof create>) => {
+      expect(await account.coordinator.restore()).toMatchObject({ ok: true });
+      await account.authority.load();
+      expect(account.authority.getSnapshot()).toMatchObject({ status: 'authenticated' });
+    };
+    try {
+      await restore(first);
+      if (failure === 'storage unavailable') {
+        vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => {
+          throw new DOMException('Storage full', 'QuotaExceededError');
+        });
+      }
+      const submission = first.passwordChange.submit({});
+      if (failure === 'storage unavailable') {
+        expect(await submission).toEqual(apiFailure('network'));
+        expect(post).not.toHaveBeenCalled();
+      } else {
+        expect(post).toHaveBeenCalledOnce();
+        if (failure !== 'document closed while pending') {
+          expect(await submission).toEqual(
+            apiFailure(failure === 'definitive rejection' ? 'conflict' : 'uncertain')
+          );
+        }
+      }
+      retire(first);
+
+      reopened = create();
+      await restore(reopened);
+      expect(login).not.toHaveBeenCalled();
+      if (failure === 'definitive rejection' || failure === 'storage unavailable') {
+        expect(reopened.passwordChange.unconfirmed()).toBe(false);
+        post.mockResolvedValueOnce(jsonResponse({ changed: true }));
+        expect(await reopened.passwordChange.submit({})).toMatchObject({ ok: true });
+        expect(post).toHaveBeenCalledTimes(failure === 'definitive rejection' ? 2 : 1);
+        return;
+      }
+      // A browser can abandon delivery before the original document handles the result.
+      post.mockResolvedValueOnce(jsonResponse({ changed: true }));
+      const repeat = await reopened.passwordChange.submit({});
+      expect(post).toHaveBeenCalledOnce();
+      expect(repeat).toEqual(apiFailure('uncertain'));
+      expect(reopened.passwordChange.unconfirmed()).toBe(true);
+
+      expect(await reopened.coordinator.logout()).toMatchObject({ ok: true });
+      login.mockReturnValueOnce(loginRejected());
+      expect(await reopened.coordinator.submit({}, false)).toMatchObject({ ok: false });
+      expect(reopened.passwordChange.unconfirmed()).toBe(true);
+      expect(await reopened.coordinator.submit({}, false)).toMatchObject({ ok: true });
+      await reopened.authority.load();
+      expect(reopened.passwordChange.unconfirmed()).toBe(false);
+      expect(await reopened.passwordChange.submit({})).toMatchObject({ ok: true });
+      expect(post).toHaveBeenCalledTimes(2);
+    } finally {
+      pending.resolve(new Response('{'));
+      retire(first);
+      if (reopened) retire(reopened);
+      window.localStorage.clear();
+    }
+  });
+});
+
 describe('shared account refusal and invalidation policy', () => {
   it('does not send a protected raw JSON read without an access token', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch');

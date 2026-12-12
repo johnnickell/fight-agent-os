@@ -48,6 +48,7 @@ export function createAccountSession<T extends { clear(): void; dispose(): void 
     tokens,
     authority,
     clearIntent: () => intent.clear(),
+    onSignIn: () => passwordChange.freshSignIn(),
     coldAnonymous: true,
     realtimeRenewalLeadMs: options.realtimeRenewalLeadMs,
     session: new SessionService(api, csrf, tokens),
@@ -101,16 +102,18 @@ export function createAccountSession<T extends { clear(): void; dispose(): void 
     invitations.retry();
     users.invalidate();
   });
+  const passwordChange = new PasswordChangeService(
+    api,
+    authority,
+    coordinator.terminal,
+    coordinator.passwordChanged,
+    () => window.localStorage
+  );
   return {
     authority,
     intent,
     coordinator,
-    passwordChange: new PasswordChangeService(
-      api,
-      authority,
-      coordinator.terminal,
-      coordinator.passwordChanged
-    ),
+    passwordChange,
     transport: {
       get: api.get.bind(api),
       mutate: api.mutate.bind(api),

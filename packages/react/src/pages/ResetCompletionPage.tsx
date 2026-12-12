@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useBrand, usePageTitle } from '../components/Brand.js';
 import { Button } from '../components/Button.js';
@@ -35,6 +35,23 @@ function LinkRecovery() {
   );
 }
 
+function UnconfirmedReset() {
+  const recovery = useRef<HTMLDivElement>(null);
+  useEffect(() => recovery.current?.focus(), []);
+  return (
+    <div ref={recovery} tabIndex={-1} role="region" aria-label="Password reset not confirmed">
+      <ContentState
+        kind="error"
+        title="Password reset not confirmed"
+        message="Your password may have changed. The password fields and reset link have been cleared. Try signing in before requesting another link."
+      />
+      <AccountLink to="signIn" data-reload-application>
+        Sign in
+      </AccountLink>
+    </div>
+  );
+}
+
 export function ResetCompletionPage({
   service,
   schemas
@@ -46,6 +63,7 @@ export function ResetCompletionPage({
   const [state, setState] = useState<'loading' | 'unavailable' | 'ready'>('loading');
   const [attempt, setAttempt] = useState(0);
   const [complete, setComplete] = useState(false);
+  const unconfirmed = useSyncExternalStore(service.subscribe, service.unconfirmed);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   const { name } = useBrand();
   usePageTitle('Reset password');
@@ -84,6 +102,8 @@ export function ResetCompletionPage({
               Sign in
             </AccountLink>
           </>
+        ) : unconfirmed ? (
+          <UnconfirmedReset />
         ) : !service.usable() ? (
           <LinkRecovery />
         ) : state === 'loading' ? (
@@ -160,8 +180,7 @@ function ResetForm({
         {Object.keys(form.errors).length > 0 && <p>Check the highlighted password fields.</p>}
         {form.formError && (
           <Notice tone="danger" title="Reset not confirmed" announce="assertive">
-            {form.formError} A system or network failure may still have completed the reset. Try
-            signing in before requesting another link.
+            {form.formError}
           </Notice>
         )}
       </div>

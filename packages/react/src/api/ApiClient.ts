@@ -110,13 +110,14 @@ export class ApiClient {
     path: string,
     body: Readonly<Record<string, unknown>> | null,
     decode: ResponseDecoder<T>,
-    successStatus: 200 | 201 = 200
+    successStatus: 200 | 201 = 200,
+    onDispatch?: () => void
   ): Promise<ApiResult<T>> {
     return this.#request(
       path,
       decode,
       { access: 'required' },
-      { method, body, successStatus }
+      { method, body, successStatus, onDispatch }
     ).catch(() => apiFailure('system'));
   }
 
