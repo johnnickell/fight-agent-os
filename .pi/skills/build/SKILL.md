@@ -52,8 +52,10 @@ fresh Engineer on the retained checkout and original branch, then obtain fresh i
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
 its receipt; if an observed digest disagrees, recover the original report before dispatch. Prior acceptance
-covers only the original work. Do not switch branches or PRs or replay Land. A verified publication with a
-removed checkout is report-only; reconcile the original checkout with its owner before asking Build to dispatch.
+covers only the original work. Do not switch branches or PRs or replay Land. If Land retired the checkout
+and its local branch, TASK-only recovery can [verify and report the publication](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery),
+but selects no checkout and cannot start a revision. Reconcile missing or conflicting proof with the original
+owner; do not recreate source or rerun Land to recover it.
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
 there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object

@@ -215,14 +215,12 @@ function publicationCheckpoint(previous, cwd, hold) {
     let candidate;
     if (removed) {
       if (!previous.publication) return;
-      candidate = { branch: previous.branch, head: git(previous.base, 'rev-parse', '--verify', `refs/heads/${previous.branch}`) };
     } else {
       requireRegisteredCheckout(cwd, previous);
       candidate = readCandidate(previous.checkout);
+      if (candidate.branch !== previous.branch) hold(`the original checkout branch changed from ${previous.branch}`);
     }
-    if (candidate.branch !== previous.branch) hold(`the original checkout branch changed from ${previous.branch}`);
-    const publication = recoverPublication(previous, candidate);
-    if (publication && publication.head !== candidate.head) hold('the original checkout or retained branch differs from the published head');
+    const publication = recoverPublication(previous, candidate, removed);
     return publication && { ...publication, removed };
   } catch (error) { hold(error.message); }
 }

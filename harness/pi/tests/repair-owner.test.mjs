@@ -339,6 +339,26 @@ test('recovers a legacy Land closeout at B without touching the original evidenc
   const cleaned = await resolve();
   assert.deepEqual([cleaned.previous.checkout, cleaned.publication.head, cleaned.publication.removed], [checkout, b, true]);
   assert.throws(() => checkPublicationStage(ctx, request, [entry]), /Only a fresh Engineer/);
+  git('branch', '-D', row.branch); // Only the disposable test branch.
+  assert.throws(() => capturePublication(row, { baseBranch: 'develop' }), /origin-tracking ref/);
+  git('update-ref', `refs/remotes/origin/${row.branch}`, a);
+  assert.throws(() => capturePublication(row, { baseBranch: 'develop' }), /origin-tracking ref/);
+  git('update-ref', `refs/remotes/origin/${row.branch}`, b);
+  assert.deepEqual(capturePublication(row, { baseBranch: 'develop' }), publication);
+  git('update-ref', '-d', `refs/remotes/origin/${row.branch}`);
+  const retired = await resolve(); // The matched history and receipt already identify the verified output.
+  assert.deepEqual([retired.checkout, retired.publication.head, retired.publication.removed, retired.repairsUsed],
+    [undefined, b, true, row.repairsUsed]);
+  assert.throws(() => checkPublicationStage(ctx, request, [entry]), /Only a fresh Engineer/);
+  setPR({ headRefOid: c });
+  await assert.rejects(resolve, /exact open PR head changed/);
+  setPR();
+  const reattached = `${checkout}-reattached`;
+  git('worktree', 'add', '-b', row.branch, reattached, b);
+  await assert.rejects(resolve, /branch is registered to another worktree/);
+  git('worktree', 'remove', reattached);
+  mkdirSync(checkout); // A path reappeared but was not registered: not a retired or usable checkout.
+  await assert.rejects(resolve, /stage-checkout-mismatch/);
 });
 
 test('the active lock identifies another coordinator until the owner releases it', async t => {

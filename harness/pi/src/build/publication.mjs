@@ -25,7 +25,9 @@ export const completedLand = row => row?.workflow === 'build' && row.role === 'l
 function observeOpen({ base, branch, task }, expected) {
   const repo = repoFor(base);
   if (!repo && !expected) return null;
-  if (!repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) fail('Publication repository changed');
+  if (!repo || expected?.repo && expected.repo !== repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) {
+    fail('Publication repository changed');
+  }
   const options = ['--repo', `github.com/${repo}`, '--json', fields];
   let rows;
   try {
@@ -128,6 +130,9 @@ function legacyCloseout(row, publication) {
 }
 
 export function verifyPublication(row, expected) {
+  if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
+    fail('Recorded publication is missing its exact PR, base, branch or head');
+  }
   const actual = observeOpen(row, expected);
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
   return actual;
@@ -141,11 +146,12 @@ export function checkoutRemoved({ base, checkout }) {
 }
 
 export function initialPublication(row, baseBranch, recordPath) {
-  if (!repoFor(row.base)) return;
+  const repo = repoFor(row.base);
+  if (!repo) return;
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
-  const expected = { baseBranch, ...(pr && { pr }) };
-  return observeOpen(row, checkedBase(row, expected)) ?? expected;
+  const expected = { repo, baseBranch, ...(pr && { pr }) };
+  return { ...expected, ...observeOpen(row, checkedBase(row, expected)) };
 }
 
 function checkedBase(row, expected) {
@@ -162,26 +168,57 @@ function checkedBase(row, expected) {
 export function capturePublication(row, expected) {
   const publication = observeOpen(row, checkedBase(row, expected));
   if (!publication) {
-    if (repoFor(row.base) && publishedCandidate(row) !== row.head) fail('No open PR was found for the Land output');
+    const head = checkoutRemoved(row) ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
+    if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
     return null;
   }
-  const actual = publishedCandidate(row);
-  if (actual !== publication.head) fail('Land output and published PR head disagree');
-  try { git(row.base, 'merge-base', '--is-ancestor', row.head, publication.head); }
-  catch { fail('The published head does not descend from the Land input'); }
+  if (checkoutRemoved(row)) verifyRetiredPublication(row, publication, false);
+  else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
+  verifyPublishedCommit(row, publication);
   return publication;
 }
 
+function verifyPublishedCommit(row, publication) {
+  try {
+    if (git(row.base, 'cat-file', '-t', publication.head) !== 'commit') throw new Error();
+    git(row.base, 'merge-base', '--is-ancestor', row.head, publication.head);
+  } catch { fail('The published head is not a local commit descending from the Land input'); }
+}
+
+function exactRef(base, ref) {
+  return git(base, 'for-each-ref', '--format=%(refname)%09%(objectname)', ref).split('\n')
+    .find(line => line.startsWith(`${ref}\t`))?.split('\t')[1];
+}
+
+function verifyRetiredPublication(row, publication, recorded) {
+  const { base, branch } = row, ref = `refs/heads/${branch}`;
+  if (git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`branch ${ref}`)) {
+    fail('The original publication branch is registered to another worktree');
+  }
+  const local = exactRef(base, ref);
+  if (local && local !== publication.head) fail('The retained local branch differs from the published head');
+  if (!local && !recorded && exactRef(base, `refs/remotes/origin/${branch}`) !== publication.head) {
+    fail('No matching local origin-tracking ref proves the retired Land output');
+  }
+}
+
 function publishedCandidate(row) {
-  if (checkoutRemoved(row)) return git(row.base, 'rev-parse', '--verify', `refs/heads/${row.branch}`);
   requireRegisteredCheckout(row.base, row);
   const candidate = readCandidate(row.checkout);
   if (candidate.branch !== row.branch) fail('The original checkout branch changed');
   return candidate.head;
 }
 
-export function recoverPublication(row, candidate) {
-  if (row.publication) return verifyPublication(row, row.publication);
+export function recoverPublication(row, candidate, removed) {
+  if (row.publication) {
+    const publication = verifyPublication(row, row.publication);
+    if (removed) {
+      // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
+      verifyRetiredPublication(row, publication, true);
+      verifyPublishedCommit(row, publication);
+    } else if (publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
+    return publication;
+  }
   if (row.publication === null) {
     if (candidate?.head !== row.head || observeOpen(row)) fail('Land did not record publication of the current head');
     return null;

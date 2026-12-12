@@ -193,9 +193,14 @@ switch execution routes to recover output. There is no automatic reconciliation/
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
 head in the settled outcome. First Land checks the independently resolved base and any recorded or already
 open PR before binding the child, then again at settlement. The head may equal Land's input or follow it.
-If Land removed its worktree,
-recovery compares the retained branch with the PR and reports the verified publication without selecting a
-checkout or starting a stage.
+If cleanup retired both the worktree and local branch, settlement matches the exact open PR head to the
+local `origin` tracking ref left by publication and checks the commit's ancestry. No new ref or worktree
+is created. On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
+local commit ancestry and the exact open PR; it does not need the deleted branch or the tracking ref to
+survive. A retained local branch must still match and must not be registered to another worktree.
+If the original checkout is gone, Build only reports the publication. It selects no checkout and starts
+no stage. Missing settlement proof, partially removed source, a reattached branch or a changed PR holds
+recovery. Reconcile the original evidence with its owner; do not recreate source or replay Land.
 
 For a revision, exit the original coordinator normally and use a fresh ordinary Pi terminal in the same
 repository with the reviewed provider copy loaded. Enter `/skill:build TASK-NNNNN` without options. Verify the
