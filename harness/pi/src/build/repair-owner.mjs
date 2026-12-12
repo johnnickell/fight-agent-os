@@ -3,7 +3,8 @@ import { mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync,
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { git, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { checkoutRemoved, completedLand, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesRepairApproval, startingRepairMaximum } from './history.mjs';
 
@@ -42,6 +43,18 @@ function preparedStart(run) {
     throw new Error('prepared start facts are missing or invalid in ledger.md; verify the original checkout, branch, HEAD and starting allowance, without guessing or reapproval');
   }
   return { ...start, ledger, context };
+}
+
+function reconcilePreparedStart(run, ledger, attempts, { native, required = false }) {
+  const recorded = /^- Prepared start:/m.test(ledger) || attempts.some(({ data }) => Object.hasOwn(data, 'publication'));
+  if (!required && !(native && recorded)) {
+    return false; // Older native ledgers can predate prepared-start facts.
+  }
+  const prepared = preparedStart(run), first = attempts[0].data;
+  if (['checkout', 'branch', 'head', 'context', 'repairsUsed', 'repairLimit'].some(key => prepared[key] !== first[key])) {
+    throw new Error('the prepared ledger differs from the original dispatch');
+  }
+  return true;
 }
 
 export function checkPreparedStage(entries, request) {
@@ -124,9 +137,12 @@ export async function resolveBuild({ cwd, task, find, current }) {
   const hold = reason => { throw new Error(`${task}: ${reason} in ${run}. Reconcile the original Build evidence before retrying.`); };
   if (uncertain) hold('a dispatch has no saved outcome');
   if (!parent || receipts.some(row => row.parent !== parent || row.workflow !== 'build')) hold('no single owning Pi session is recorded');
-  const files = new Set(roots.map(root => find(root, parent)).filter(Boolean));
+  // A settled Land may have removed the session's original cwd. Use it only to locate history, never source.
+  const lastCheckouts = receipts.filter(row => completedLand(row) && row.publication && printable(row.checkout) && isAbsolute(row.checkout));
+  const sessionRoots = [...new Set([...roots, ...lastCheckouts.map(row => row.checkout)])];
+  const files = new Set(sessionRoots.map(root => find(root, parent)).filter(Boolean));
   if (files.size !== 1) hold(files.size ? `multiple files claim Pi session ${parent}` : `cannot locate Pi session ${parent}`);
-  const saved = await savedHistory([...files][0], parent, roots);
+  const saved = await savedHistory([...files][0], parent, sessionRoots);
   if (!saved) hold(`Pi session ${parent} does not match the repository`);
   const attempts = saved.evidence.filter(attemptEntry), related = attempts.filter(entry => entry.data.task === task);
   const latest = related.at(-1), previous = latest?.data, ledger = join(run, 'ledger.md');
@@ -153,22 +169,30 @@ export async function resolveBuild({ cwd, task, find, current }) {
       dirname(data.attempt) !== run || dirname(data.context) !== run || data.context !== previous.context || data.checkout !== previous.checkout)) {
     hold(`Pi session ${parent} does not match the run and checkout`);
   }
-  const settled = new Map(related.filter(entry => entry.data.executionSettled === true).map(({ data }) => [data.attempt, data]));
-  if (settled.size !== receipts.length || receipts.some(receipt => !isDeepStrictEqual(settled.get(receipt.attempt), receipt))) {
+  const settledEntries = related.filter(entry => entry.data.executionSettled === true);
+  const settled = new Map(settledEntries.map(({ data }) => [data.attempt, data]));
+  if (settled.size !== settledEntries.length || settled.size !== receipts.length ||
+      receipts.some(receipt => !isDeepStrictEqual(settled.get(receipt.attempt), receipt))) {
     hold('saved stage outcomes disagree with Pi history');
   }
-  try { readDocument(ledger); readDocument(previous.context); }
+  let ledgerText, prepared;
+  try { ledgerText = readDocument(ledger); readDocument(previous.context); }
   catch { hold('the ledger or project context is missing or unreadable'); }
+  try { prepared = reconcilePreparedStart(run, ledgerText, related, { native: !!intake }); }
+  catch (error) { hold(error.message); }
   const approval = approvalAfter(saved.evidence, task, latest);
   const { repairsUsed, repairLimit } = previous;
   if (![repairsUsed, repairLimit].every(Number.isSafeInteger) || repairsUsed < 0 || repairLimit < 1 || repairsUsed > repairLimit ||
       approval && !matchesRepairApproval(approval, previous)) {
     hold('the repair allowance disagrees with the settled attempt');
   }
+  const publication = publicationCheckpoint(previous, cwd, hold);
+  if (publication?.removed) return { taskDir, run, task, file: saved.file, parent, previous, ledger,
+    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, publication, checkpoint: saved.evidence.at(-1).id };
   let candidate;
   try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
-  const expected = historyCandidate(previous), branch = expected.branch ?? approval?.branch;
+  const expected = completedLand(previous) && publication || historyCandidate(previous), branch = expected.branch ?? approval?.branch;
   const legacyEngineer = legacyReviewRequired(related.map(entry => entry.data), candidate.head);
   if (!branch || candidate.branch !== branch || candidate.head !== expected.head && !legacyEngineer ||
       approval?.branch && approval.branch !== branch) {
@@ -176,7 +200,86 @@ export async function resolveBuild({ cwd, task, find, current }) {
   }
   const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
   return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
-    limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }), checkpoint: saved.evidence.at(-1).id };
+    limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
+    ...(publication && { publication, prepared }), checkpoint: saved.evidence.at(-1).id };
+}
+
+function publicationCheckpoint(previous, cwd, hold) {
+  if (previous?.publicationError) hold(previous.publicationError);
+  if (previous?.role === 'land' && previous.admitted === true && !completedLand(previous)) {
+    hold('Land did not complete; its publication or cleanup effects may need verification');
+  }
+  try {
+    if (!completedLand(previous)) return previous?.revisionPublication && verifyPublication(previous, previous.revisionPublication);
+    const removed = checkoutRemoved(previous);
+    let candidate;
+    if (removed) {
+      if (!previous.publication) return;
+    } else {
+      requireRegisteredCheckout(cwd, previous);
+      candidate = readCandidate(previous.checkout);
+      if (candidate.branch !== previous.branch) hold(`the original checkout branch changed from ${previous.branch}`);
+    }
+    const publication = recoverPublication(previous, candidate, removed);
+    return publication && { ...publication, removed };
+  } catch (error) { hold(error.message); }
+}
+
+// Bind inferred legacy output to this recovery, without changing its settled entry or receipt.
+export const recoveredPublications = new WeakMap();
+
+export function checkPublicationStage(ctx, request, entries) {
+  if (request.workflow !== 'build') return;
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task);
+  const latest = attempts.at(-1);
+  if (!latest) return;
+  const previous = latest.data;
+  const pinned = recoveredPublications.get(ctx.sessionManager);
+  const hold = reason => { throw new Error(`${reason}. Reconcile the original Build and same open PR; do not replay a settled stage`); };
+  if (!(previous.role === 'land' && previous.admitted === true || previous.revisionPublication)) return;
+  if (previous.parent !== ctx.sessionManager.getSessionId() || dirname(previous.attempt) !== dirname(request.context) ||
+      previous.context !== request.context || previous.checkout !== request.checkout || previous.base !== request.base) {
+    hold('The publication belongs to another attempt, session or checkout');
+  }
+  const run = dirname(request.context);
+  const native = entries.some(entry => entry.type === 'custom' && entry.customType === intakeType &&
+    entry.data.task === request.task && entry.data.run === run);
+  let required = pinned?.context === request.context && pinned.prepared;
+  const check = () => {
+    let receipt, ledger;
+    try {
+      ledger = readDocument(join(run, 'ledger.md'));
+      receipt = JSON.parse(readDocument(join(previous.attempt, 'sdk-outcome.json')));
+    } catch { hold('The original ledger or SDK outcome is missing'); }
+    if (!isDeepStrictEqual(receipt, previous)) hold('The original SDK outcome disagrees with Pi history');
+    try { required = reconcilePreparedStart(run, ledger, attempts, { native, required }); }
+    catch (error) { hold(error.message); }
+    const observed = publicationCheckpoint(previous, ctx.cwd, hold);
+    if (pinned?.entry === latest.id && !isDeepStrictEqual(pinned.publication, observed)) hold('The recovered publication binding changed');
+    if (observed && (request.branch !== observed.branch || !observed.removed && readCandidate(request.checkout).branch !== observed.branch)) {
+      hold(`The checkout must stay on the original publication branch ${observed.branch}`);
+    }
+    if (observed && completedLand(previous)) {
+      if (request.role !== 'engineer' || request.head !== observed.head || observed.removed) {
+        hold('Only a fresh Engineer revision on the exact retained publication can follow completed Land');
+      }
+    } else if (observed) {
+      if (request.head !== historyCandidate(previous).head) hold('The checkout differs from the last settled revision candidate');
+      try { git(request.base, 'merge-base', '--is-ancestor', observed.head, request.head); }
+      catch { hold('The revision candidate no longer descends from the original publication'); }
+      if (request.role !== 'engineer' && request.head === observed.head) hold('Engineer has not yet committed a revised candidate');
+      if (request.role === 'land' && !entries.some(entry => attemptEntry(entry) && entry.data.task === request.task &&
+          entry.data.role === 'reviewer' && entry.data.head === request.head && entry.data.executionSettled === true &&
+          entry.data.admitted === true && isDeepStrictEqual(entry.data.revisionPublication, observed))) {
+        hold('The revised head has no fresh independent Review attempt');
+      }
+    }
+    return observed;
+  };
+  const result = check();
+  const { removed: _removed, ...publication } = result ?? {};
+  return { publication: result ? publication : undefined,
+    check() { if (!isDeepStrictEqual(check(), result)) hold('Publication changed since dispatch preflight'); } };
 }
 
 // A one-shot interactive handoff across Pi's replacement extension instances.

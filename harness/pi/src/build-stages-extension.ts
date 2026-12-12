@@ -68,6 +68,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
       role: Type.Union([Type.Literal('engineer'), Type.Literal('reviewer'), Type.Literal('qa'), Type.Literal('land')]),
       checkout: Type.String(), base: Type.String(), branch: Type.String(), context: Type.String(), record: Type.String(),
       head: Type.String({ pattern: '^[a-f0-9]{40}$' }), attempt: Type.String(),
+      publicationBase: Type.Optional(Type.String({ description: 'Target-policy base branch, independently resolved before first GitHub-backed Build Land' })),
       provider: Type.String(), model: Type.String(), thinking: Type.String(), timeout: Type.Integer({ minimum: 1, maximum: 21600 }),
       sync: Type.Optional(Type.Object({ pr: Type.String(), baseBranch: Type.String(), baseHead: Type.String(),
         publishedHead: Type.String() }, { additionalProperties: false })),

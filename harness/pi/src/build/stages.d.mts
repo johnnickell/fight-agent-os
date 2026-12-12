@@ -2,7 +2,7 @@ import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-a
 import type { StageRole } from './authority.mjs';
 export type StageRequest = {
   task: string; role: StageRole; checkout: string; head: string; attempt: string;
-  base: string; branch: string; context: string; record: string;
+  base: string; branch: string; context: string; record: string; publicationBase?: string;
   provider: string; model: string; thinking: string; timeout: number;
   sync?: { pr: string; baseBranch: string; baseHead: string; publishedHead: string };
   repair: boolean; repairsUsed: number; repairLimit: number;

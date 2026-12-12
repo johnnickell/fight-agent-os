@@ -44,13 +44,27 @@ choosing the next unfinished step. Recovery spends no repair and needs no new ap
 an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
 never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
+If Land already published and the maintainer asks for a substantive revision, use the same command in a
+fresh ordinary Pi terminal after [safe adoption](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption).
+Name the requested revision and the same PR in the owning terminal. Use the published commit Pi verified,
+not Land's input. Preserve pending edits, the original reports, the role pins and the repair ledger. Start with
+fresh Engineer on the retained checkout and original branch, then obtain fresh independent Review,
+applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
+canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
+its receipt; if an observed digest disagrees, recover the original report before dispatch. Prior acceptance
+covers only the original work. Do not switch branches or PRs or replay Land. If Land retired the checkout
+and its local branch, TASK-only recovery can [verify and report the publication](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery),
+but selects no checkout and cannot start a revision. Reconcile missing or conflicting proof with the original
+owner; do not recreate source or rerun Land to recover it.
+
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
 there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
 with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`
 (the operator's starting total, or five if they did not set one). Keep that line unchanged when you update the
-running repair totals. Pi saves the run identity at intake and checks these ledger facts at recovery and before
-first dispatch. Missing facts in a known run hold recovery; restore them only from original evidence, not from
-current Git, guessed defaults or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
+running repair totals. Pi saves the run identity at intake and checks these facts before first dispatch, at
+recovery, and again before dispatch and child admission for a published revision. Missing or conflicting facts
+hold the affected action; restore them only from original evidence, not from current Git, guessed defaults
+or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
 private `.runs/build/<TASK-ID>/<run>/`. Native Pi owns the shared task `active` directory; do not create, replace
 or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.
@@ -116,8 +130,10 @@ Write and read back the request under the shared [readability rules](../../../do
 before dispatch, including when adapting an earlier or compressed handoff.
 
 For SDK dispatch, pass the current target base/branch/record/context, exact checkout/head/attempt, canonical role,
-that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. Carry `repairLimit`
-and `repairsUsed` from the existing ledger. Set `repair: true` only for Engineer repair and consume its cycle
+that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For first
+GitHub-backed Land, pass `publicationBase`: the target's intended PR base from its own delivery rules, with a
+verified local branch of that name. Do not select it from the PR being checked. Carry `repairLimit` and
+`repairsUsed` from the existing ledger. Set `repair: true` only for Engineer repair and consume its cycle
 **before** dispatch; all other stages carry unchanged usage with `repair: false`. The host refuses reset/drift
 and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
