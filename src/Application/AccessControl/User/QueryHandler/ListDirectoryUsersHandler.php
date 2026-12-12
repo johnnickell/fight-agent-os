@@ -54,9 +54,9 @@ final readonly class ListDirectoryUsersHandler implements QueryHandler
 
         /** @var ResultSet<UserView> $page */
         $page = $this->queryBus->fetch(new ListUsers(Pagination::strict(
-            $query->page,
-            $query->perPage,
-            $query->orderings
+            $query->page(),
+            $query->perPage(),
+            $query->orderings()
         )));
         $roles = [];
         $names = [];

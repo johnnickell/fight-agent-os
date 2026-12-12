@@ -19,7 +19,25 @@ final readonly class DirectoryUser
      *
      * @phpstan-param list<RoleView> $roles
      */
-    public function __construct(public UserView $user, public array $roles)
+    public function __construct(private UserView $user, private array $roles)
     {
+    }
+
+    /**
+     * Returns the package's safe User View
+     */
+    public function user(): UserView
+    {
+        return $this->user;
+    }
+
+    /**
+     * Returns the resolved Roles
+     *
+     * @return list<RoleView>
+     */
+    public function roles(): array
+    {
+        return $this->roles;
     }
 }

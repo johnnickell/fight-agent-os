@@ -41,9 +41,9 @@ final class PlanningInstallationProbeTest extends TestCase
         };
         $probe = new PlanningInstallationProbe('/private/worker.php', $factory);
         $result = $probe->observe($capability);
-        self::assertSame($reason, $result->reason);
-        self::assertSame($version, $result->version?->number);
-        self::assertSame([], $result->roots);
+        self::assertSame($reason, $result->reason());
+        self::assertSame($version, $result->version()?->number());
+        self::assertSame([], $result->roots());
     }
 
     /**
@@ -102,7 +102,7 @@ final class PlanningInstallationProbeTest extends TestCase
         );
         $probe = new PlanningInstallationProbe('worker', static fn(): Process => $process);
         $result = $probe->observe(Capability::PLANNING_STORAGE);
-        self::assertSame(CapabilityReason::STORAGE_RESPONDING, $result->reason);
+        self::assertSame(CapabilityReason::STORAGE_RESPONDING, $result->reason());
         self::assertStringNotContainsString('invented-private-marker', serialize($result));
     }
 
@@ -127,10 +127,10 @@ final class PlanningInstallationProbeTest extends TestCase
         $process->method('getOutput')->willReturn(json_encode($facts, JSON_THROW_ON_ERROR));
         $probe = new PlanningInstallationProbe('worker', static fn(): Process => $process);
         $result = $probe->observe(Capability::APPROVED_ROOTS);
-        self::assertSame($reason, $result->reason);
-        self::assertSame('root:books', $result->roots[0]->locator);
-        self::assertTrue($result->roots[0]->writeGranted);
-        self::assertFalse($result->roots[0]->writable);
+        self::assertSame($reason, $result->reason());
+        self::assertSame('root:books', $result->roots()[0]->locator());
+        self::assertTrue($result->roots()[0]->writeGranted());
+        self::assertFalse($result->roots()[0]->writable());
         self::assertStringNotContainsString('/private/', serialize($result));
     }
 
@@ -158,11 +158,11 @@ final class PlanningInstallationProbeTest extends TestCase
             static fn(): never => self::fail('The report attempted the host-origin callback.')
         );
         $result = $probe->observe(Capability::HTTPS_INGRESS);
-        self::assertSame(CapabilityReason::HOST_INGRESS_NOT_CHECKABLE, $result->reason);
-        self::assertSame('not_checkable', $result->reason->state());
-        self::assertStringContainsString('Not checkable in the container', $result->reason->explanation());
-        self::assertStringContainsString('Host: ./bin/https check-ingress', $result->reason->explanation());
-        self::assertStringContainsString('Does not check health or readiness', $result->reason->explanation());
+        self::assertSame(CapabilityReason::HOST_INGRESS_NOT_CHECKABLE, $result->reason());
+        self::assertSame('not_checkable', $result->reason()->state());
+        self::assertStringContainsString('Not checkable in the container', $result->reason()->explanation());
+        self::assertStringContainsString('Host: ./bin/https check-ingress', $result->reason()->explanation());
+        self::assertStringContainsString('Does not check health or readiness', $result->reason()->explanation());
     }
 
     /**
@@ -172,8 +172,11 @@ final class PlanningInstallationProbeTest extends TestCase
     {
         $noProcess = static fn(): never => self::fail('Should not spawn a process.');
         $probe = new PlanningInstallationProbe('worker', $noProcess);
-        self::assertSame(CapabilityReason::AVAILABLE, $probe->observe(Capability::APPLICATION)->reason);
-        self::assertSame(CapabilityReason::PERSISTENCE_NOT_VERIFIED, $probe->observe(Capability::PERSISTENCE)->reason);
+        self::assertSame(CapabilityReason::AVAILABLE, $probe->observe(Capability::APPLICATION)->reason());
+        self::assertSame(
+            CapabilityReason::PERSISTENCE_NOT_VERIFIED,
+            $probe->observe(Capability::PERSISTENCE)->reason()
+        );
     }
 
     /**
@@ -188,8 +191,8 @@ final class PlanningInstallationProbeTest extends TestCase
         $process->method('run')->willThrowException($timeout);
         $probe = new PlanningInstallationProbe('worker', static fn(): Process => $process);
         $result = $probe->observe(Capability::POSTGRESQL);
-        self::assertSame(CapabilityReason::TIMEOUT, $result->reason);
-        self::assertNull($result->version);
+        self::assertSame(CapabilityReason::TIMEOUT, $result->reason());
+        self::assertNull($result->version());
         self::assertStringNotContainsString('private process marker', serialize($result));
     }
 }

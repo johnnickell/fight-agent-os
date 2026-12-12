@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Installation\Query;
+namespace App\Domain\Installation\Query;
 
 use Fight\Common\Domain\Messaging\Query\Query;
 
