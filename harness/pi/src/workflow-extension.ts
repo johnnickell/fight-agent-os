@@ -107,7 +107,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
     const next = run.reviewHead
-      ? `The legacy Engineer did not record an output commit. Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Do not infer the Engineer output or apply an old approval to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
+      ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
       : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
     return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair. ${next} Never replay a settled stage or infer acceptance.`;
   };

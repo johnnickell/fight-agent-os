@@ -39,8 +39,9 @@ The same command works after a read-only selection such as `/skill:ask` in the o
 ordinary, unforked terminal without a trusted launcher. A conflicting assignment in the owning history holds
 recovery instead of replacing that assignment. Keep the original scope, checkout and run. Read its ledger,
 latest outcome and current canonical reports before
-choosing the next unfinished step. No new approval or repair is consumed for recovery. If Pi reports an active
-owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
+choosing the next unfinished step. Recovery spends no repair and needs no new approval. If Pi shows
+**Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
+an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
 never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`

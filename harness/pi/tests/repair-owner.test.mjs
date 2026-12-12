@@ -101,6 +101,29 @@ test('recovers an advanced legacy Engineer only for independent Review at unchan
   await assert.rejects(resolve, /checkout branch or HEAD differs/);
 });
 
+test('recovers an unbound legacy Review without applying its historical approval', async t => {
+  const { resolve, build, checkout, git, attemptEntry } = fixture(t);
+  const { row, parent, approval, run, file } = build('legacy-unbound', { admitted: false });
+  const old = { ...attemptEntry(row), id: approval.data.afterEntry };
+  const review = { ...row, repair: false };
+  assert.doesNotThrow(() => stageHistory([old, approval], review, parent));
+  const recovered = await resolve();
+  assert.deepEqual([recovered.run, recovered.parent, recovered.previous.checkout, recovered.reviewHead, recovered.repairsUsed,
+    recovered.limit, recovered.checkpoint], [run, parent, checkout, row.head, 10, 10, approval.id]);
+  for (const patch of [{ repairLimit: 15 }, { role: 'qa' }, { branch: 'incorrect' }]) {
+    assert.throws(() => stageHistory([old, approval], { ...review, ...patch }, parent), /accounting-changed/);
+  }
+  git('-C', checkout, 'switch', '-c', 'incorrect');
+  await assert.rejects(resolve, /checkout branch or HEAD differs/);
+  git('-C', checkout, 'switch', row.branch);
+  const conflict = { ...approval, data: { ...approval.data, repairsUsed: 9 } };
+  writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, old, conflict].map(value => JSON.stringify(value) + '\n').join(''));
+  await assert.rejects(resolve, /repair allowance disagrees/);
+  appendFileSync(file, JSON.stringify(approval) + '\n');
+  git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Unrelated output');
+  await assert.rejects(resolve, /checkout branch or HEAD differs/);
+});
+
 test('prepared recovery holds if the registered branch advances before the first dispatch', async t => {
   const { prepare, resolve, checkout, git } = fixture(t);
   const { parent } = prepare();

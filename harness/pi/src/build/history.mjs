@@ -14,6 +14,10 @@ export const legacyReviewRequired = (attempts, head) => {
     (previous.head !== head || attempts.slice(index + 1).some(attempt => attempt.head !== previous.head));
 };
 export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
+export const matchesRepairApproval = (approval, previous) => approval.previousLimit === previous.repairLimit &&
+  approval.repairsUsed === previous.repairsUsed && Number.isSafeInteger(approval.limit) && approval.limit > previous.repairLimit;
+export const approvalRequiresReview = (previous, head) => previous.admitted === false ||
+  (missingEngineerOutput(previous) && previous.head !== head);
 
 export function repairAllowance(ctx, task, limit) {
   const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
@@ -79,13 +83,11 @@ export function stageHistory(entries, request, parentSession) {
   if (previous && (previous.repairLimit !== request.repairLimit || approval)) {
     const { head, branch } = historyCandidate(previous);
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
-        previous.context !== request.context || approval.previousLimit !== previous.repairLimit ||
-        approval.repairsUsed !== previous.repairsUsed || !Number.isSafeInteger(approval.limit) ||
-        approval.limit <= previous.repairLimit) throw new Error('stage-repair-accounting-changed');
+        previous.context !== request.context || !matchesRepairApproval(approval, previous)) throw new Error('stage-repair-accounting-changed');
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
-    const reviewFirst = (previous.admitted === false || (missingEngineerOutput(previous) && head !== request.head)) &&
+    const reviewFirst = approvalRequiresReview(previous, request.head) &&
       sameBranch && request.role === 'reviewer' && !request.repair && request.repairLimit === previous.repairLimit;
     if (!reviewFirst && (previous.admitted === false || head !== request.head || !sameBranch ||
         approval.limit !== request.repairLimit)) throw new Error('stage-repair-accounting-changed');

@@ -4,7 +4,8 @@ import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { readCandidate, requireRegisteredCheckout } from './target.mjs';
-import { attemptEntry, approvalAfter, historyCandidate, legacyReviewRequired, startingRepairMaximum } from './history.mjs';
+import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
+  matchesRepairApproval, startingRepairMaximum } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -160,22 +161,22 @@ export async function resolveBuild({ cwd, task, find, current }) {
   catch { hold('the ledger or project context is missing or unreadable'); }
   const approval = approvalAfter(saved.evidence, task, latest);
   const { repairsUsed, repairLimit } = previous;
-  const limit = approval?.limit ?? repairLimit;
-  if (![repairsUsed, repairLimit, limit].every(Number.isSafeInteger) || repairsUsed < 0 || repairLimit < 1 || repairsUsed > repairLimit ||
-      approval && (approval.previousLimit !== repairLimit || approval.repairsUsed !== repairsUsed || limit <= repairLimit || previous.admitted === false)) {
+  if (![repairsUsed, repairLimit].every(Number.isSafeInteger) || repairsUsed < 0 || repairLimit < 1 || repairsUsed > repairLimit ||
+      approval && !matchesRepairApproval(approval, previous)) {
     hold('the repair allowance disagrees with the settled attempt');
   }
   let candidate;
   try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
   const expected = historyCandidate(previous), branch = expected.branch ?? approval?.branch;
-  const reviewHead = legacyReviewRequired(related.map(entry => entry.data), candidate.head) ? candidate.head : undefined;
-  if (!branch || candidate.branch !== branch || candidate.head !== expected.head && !reviewHead ||
+  const legacyEngineer = legacyReviewRequired(related.map(entry => entry.data), candidate.head);
+  if (!branch || candidate.branch !== branch || candidate.head !== expected.head && !legacyEngineer ||
       approval?.branch && approval.branch !== branch) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
+  const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
   return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
-    limit: reviewHead ? repairLimit : limit, ...(reviewHead && { reviewHead }), checkpoint: saved.evidence.at(-1).id };
+    limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }), checkpoint: saved.evidence.at(-1).id };
 }
 
 // A one-shot interactive handoff across Pi's replacement extension instances.
