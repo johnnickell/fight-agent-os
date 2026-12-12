@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""Set four saved macOS theme defaults; do not restart running sessions."""
+
+import argparse
+import asyncio
+from dataclasses import dataclass
+import hashlib
+import json
+import os
+from pathlib import Path
+import shlex
+import stat
+import sys
+import tempfile
+from uuid import UUID
+
+
+ROOT = Path(__file__).resolve().parents[1]
+# Fingerprints of the full imported presets linked in the setup guide.
+PALETTES = {
+    "gruvbox-dark": ("gruvbox", "9a18077b49f0c0cbb3570c04f47a7c310dc2012e105d2982bcfc1ecacb0e95d2"),
+    "gruvbox-light": ("gruvbox-light", "3b8afdc9a3efe871cd3b64a7002d99c2a3ad0b1642d50e4c7c19367be2a680c9"),
+}
+
+
+class SetupError(Exception):
+    pass
+
+
+def read_file(path):
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+@dataclass(frozen=True)
+class FileChange:
+    name: str
+    selected: Path
+    path: Path
+    before: bytes | None
+    after: bytes
+
+    @classmethod
+    def prepare(cls, name, selected, transform):
+        path = selected.resolve()
+        if (path.exists() and (not path.is_file() or path.stat().st_nlink != 1
+                              or not os.access(path, os.W_OK))
+                or not os.access(path.parent, os.W_OK | os.X_OK)):
+            raise SetupError(f"{name}: need a writable settings file and directory: {selected}")
+        before = read_file(path)
+        return cls(name, selected, path, before, transform(before))
+
+    def check_snapshot(self):
+        if self.selected.resolve() != self.path or read_file(self.path) != self.before:
+            raise SetupError(f"{self.name}: settings changed since preflight")
+
+    def save(self):
+        self.check_snapshot()
+        if self.before != self.after:
+            mode = stat.S_IMODE(self.path.stat().st_mode) if self.before is not None else 0o600
+            with tempfile.NamedTemporaryFile(dir=self.path.parent, delete=False) as staged:
+                tmp = Path(staged.name)
+                try:
+                    staged.write(self.after)
+                    staged.close()
+                    tmp.chmod(mode)
+                    self.check_snapshot()
+                    tmp.replace(self.path)
+                finally:
+                    tmp.unlink(missing_ok=True)
+
+    def observed(self):
+        if self.selected.resolve() != self.path:
+            raise SetupError(f"{self.name}: config now resolves to another file")
+        return read_file(self.path)
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate JSON key")
+        result[key] = value
+    return result
+
+
+def local_settings(palette, tomlkit):
+    home = Path.home()
+    config = Path(os.environ.get("XDG_CONFIG_HOME", str(home / ".config")))
+    if not config.is_absolute():
+        raise SetupError("XDG_CONFIG_HOME must be an absolute directory")
+    herdr = Path(os.environ.get("HERDR_CONFIG_PATH", str(config / "herdr/config.toml")))
+    agent = Path(os.environ.get("PI_CODING_AGENT_DIR", str(home / ".pi/agent")))
+    zshrc = Path(os.environ.get("ZDOTDIR", str(home))) / ".zshrc"
+    hook = ROOT / "agnoster/fight-theme.zsh"
+    startup_line = f"source {shlex.quote(str(hook))} # fight-theme"
+    marked = [line for line in zshrc.read_text().splitlines()
+              if line.strip().endswith("# fight-theme")] if zshrc.is_file() else []
+    try:
+        loaded = len(marked) == 1 and shlex.split(marked[0], comments=True) == ["source", str(hook)]
+    except ValueError:
+        loaded = False
+    if (not loaded or not hook.is_file()
+            or not all((hook.parent / f"fight-{choice}.zsh").is_file() for choice in PALETTES)):
+        raise SetupError(f"agnoster: install the Fight startup hook once in {zshrc}; expected: {startup_line}")
+
+    def herdr_theme(before):
+        try:
+            document = tomlkit.parse((before or b"").decode())
+        except (ValueError, tomlkit.exceptions.ParseError) as error:
+            raise SetupError("Herdr: resolve invalid TOML before switching") from error
+        theme = document.setdefault("theme", tomlkit.table())
+        if not isinstance(theme, dict) or type(theme.get("auto_switch", False)) is not bool:
+            raise SetupError("Herdr: expected a [theme] table with a boolean auto_switch")
+        if theme.get("auto_switch") or theme.get("name") == "terminal" or theme.get("custom"):
+            raise SetupError("Herdr: turn off auto_switch, terminal inheritance, or custom colors first")
+        if theme.get("name") == PALETTES[palette][0]:
+            return before
+        theme["name"] = PALETTES[palette][0]
+        return tomlkit.dumps(document).encode()
+
+    def pi_theme(before):
+        try:
+            settings = json.loads(before if before is not None else b"{}", object_pairs_hook=unique_object)
+            if not isinstance(settings, dict):
+                raise ValueError("expected an object")
+            # Reject non-JSON numbers, which Pi cannot read.
+            json.dumps(settings, allow_nan=False)
+        except ValueError as error:
+            raise SetupError("Pi: resolve invalid or duplicate settings.json entries first") from error
+        old = settings.get("theme", "")
+        if not isinstance(old, str) or old == "system" or "/" in old:
+            raise SetupError("Pi: first select one fixed theme in user settings (not System or Automatic)")
+        packages = settings.get("packages", [])
+        direct_themes = all(
+            read_file(agent / "themes" / f"fight-{choice}.json") == (ROOT / "themes" / f"fight-{choice}.json").read_bytes()
+            for choice in PALETTES
+        )
+        if not direct_themes and not (isinstance(packages, list) and str(ROOT) in packages):
+            raise SetupError(f"Pi: install both themes in {agent / 'themes'} or install the Fight package from {ROOT}")
+        name = f"fight-{palette}"
+        if old == name:
+            return before
+        settings["theme"] = name
+        return (json.dumps(settings, ensure_ascii=True, indent=2) + "\n").encode()
+
+    files = [
+        FileChange.prepare("Herdr", herdr, herdr_theme),
+        FileChange.prepare("agnoster", config / "fight-theme/agnoster", lambda _: f"{palette}\n".encode()),
+        FileChange.prepare("Pi", agent / "settings.json", pi_theme),
+    ]
+    if len({change.path for change in files} | {zshrc.resolve(), hook.resolve()}) != 5:
+        raise SetupError("Herdr, agnoster and Pi must use distinct settings, separate from shell startup files")
+    return files
+
+
+def components(color):
+    return [color.color_space.value, *(round(value / 255, 6) for value in
+            (color.red, color.green, color.blue, color.alpha))] if color is not None else None
+
+
+def describe(before, after, observed):
+    if observed == after:
+        return "verified (already selected)" if before == after else "verified (updated)"
+    if observed == before:
+        return "unchanged on readback"
+    return "did not match the selected or previous value on readback"
+
+
+async def apply(connection, iterm2, palette, guid, files, results):
+    async def get_profile():
+        profile = await iterm2.Profile.async_get_default(connection)
+        if not profile.guid or str(UUID(profile.guid)) != guid:
+            raise SetupError("iTerm2: the designated profile is not the default; check its GUID and app instance")
+        if profile.dynamic_profile_file_name or profile.dynamic_profile_parent_name:
+            raise SetupError("iTerm2: use a regular saved profile, not a Dynamic Profile")
+        if profile.use_separate_colors_for_light_and_dark_mode not in (None, False):
+            raise SetupError("iTerm2: turn off separate light/dark color slots for the designated profile first")
+        return profile
+
+    profile = await get_profile()
+    prefs = iterm2.preferences
+    if await prefs.async_get_preference(connection, prefs.PreferenceKey.LOAD_PREFS_FROM_CUSTOM_FOLDER):
+        raise SetupError("iTerm2: profiles loaded from a custom preferences folder are not supported")
+    if palette not in await iterm2.ColorPreset.async_get_list(connection):
+        raise SetupError(f"iTerm2: import the matching {palette}.itermcolors preset first")
+    preset = await iterm2.ColorPreset.async_get(connection, palette)
+    colors = {color.key: components(color) for color in preset.values} if preset else {}
+    if hashlib.sha256(json.dumps(colors, sort_keys=True).encode()).hexdigest() != PALETTES[palette][1]:
+        raise SetupError(f"iTerm2: imported {palette} does not match the full preset in the setup guide")
+
+    def saved_colors(snapshot):
+        return {key: components(snapshot.get_color_with_key(key)) for key in colors}
+
+    profile = await get_profile()
+    before = saved_colors(profile)
+    for change in files:
+        change.check_snapshot()
+    results["iTerm2"] = "uncertain (write or readback did not finish)"
+    write_failed = False
+    if before != colors:
+        try:
+            await asyncio.wait_for(profile.async_set_color_preset(preset), timeout=10)
+        except Exception:
+            write_failed = True
+    observed = saved_colors(await get_profile())
+    results["iTerm2"] = describe(before, colors, observed)
+    if write_failed or observed != colors:
+        raise SetupError("iTerm2: full preset write or readback failed")
+
+    for change in files:
+        results[change.name] = "uncertain (could not read back saved settings)"
+        write_failed = False
+        try:
+            change.save()
+        except (OSError, SetupError):
+            write_failed = True
+        observed = change.observed()
+        results[change.name] = describe(change.before, change.after, observed)
+        if write_failed or observed != change.after:
+            raise SetupError(f"{change.name}: could not save and verify {change.selected}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("palette", choices=PALETTES)
+    palette = parser.parse_args().palette
+    results = dict.fromkeys(("iTerm2", "Herdr", "agnoster", "Pi"), "not attempted")
+    try:
+        if sys.platform != "darwin":
+            raise SetupError("fight-theme only supports macOS")
+        try:
+            import iterm2
+            import tomlkit
+        except ImportError as error:
+            raise SetupError("Install the iterm2 and tomlkit Python packages as shown in the setup guide") from error
+        files = local_settings(palette, tomlkit)
+        try:
+            guid = str(UUID(os.environ.get("FIGHT_THEME_ITERM_PROFILE_GUID", "")))
+        except ValueError as error:
+            raise SetupError("iTerm2: set FIGHT_THEME_ITERM_PROFILE_GUID to the intended default profile's GUID") from error
+        suite = os.environ.get("IT2_SUITE", "iTerm2")
+        if not (Path.home() / "Library/Application Support" / suite / "private/socket").is_socket():
+            raise SetupError("iTerm2: start the intended app and enable its Python API manually")
+
+        async def run(connection):
+            try:
+                await asyncio.wait_for(apply(connection, iterm2, palette, guid, files, results), timeout=30)
+            except SetupError as error:
+                return str(error)
+            except Exception as error:
+                return f"Could not finish saving or reading settings ({type(error).__name__})"
+            return None
+
+        try:
+            problem = iterm2.Connection().run_until_complete(run, retry=False)
+        except (Exception, SystemExit) as error:
+            raise SetupError("iTerm2: API unavailable; check the running app, Python API permission and SDK version") from error
+        if problem:
+            raise SetupError(problem)
+    except (SetupError, OSError, UnicodeError, RuntimeError) as error:
+        print(f"fight-theme: {error}", file=sys.stderr)
+        for target, status in results.items():
+            print(f"  {target}: {status}", file=sys.stderr)
+        if any(status != "not attempted" for status in results.values()):
+            print("Inspect the saved values, fix the reported problem, and rerun the same command. No rollback was attempted.",
+                  file=sys.stderr)
+        return 1
+    for target, status in results.items():
+        print(f"{target}: {status}")
+    print(f"Saved {palette} defaults. No sessions were restarted; open iTerm2 tabs using the profile may recolor.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

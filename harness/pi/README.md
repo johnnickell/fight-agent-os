@@ -93,6 +93,73 @@ Missing mappings/stack/custody stay unavailable, never silently fall back to mai
 conversation context. `/fight-workspace [open|close]` provides manual open/recovery and companion-only close.
 See [workspace ownership, controls and recovery](WORKSPACE.md).
 
+### Set matching Gruvbox defaults on macOS
+
+`fight-theme gruvbox-dark` and `fight-theme gruvbox-light` set saved defaults for Herdr, iTerm2,
+Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either command:
+
+1. Install Python 3.11 or newer, and make a private environment for the command:
+
+   ```sh
+   python3 -m venv "$HOME/.local/share/fight-theme"
+   "$HOME/.local/share/fight-theme/bin/python" -m pip install 'iterm2>=2.33' tomlkit
+   mkdir -p "$HOME/.local/bin" "${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme"
+   ```
+
+   Save this wrapper as `$HOME/.local/bin/fight-theme`, replace the checkout path, then run
+   `chmod +x "$HOME/.local/bin/fight-theme"`. Ensure `$HOME/.local/bin` is on your `PATH`.
+
+   ```sh
+   #!/bin/sh
+   exec "$HOME/.local/share/fight-theme/bin/python" '/absolute/checkout/harness/pi/bin/fight-theme' "$@"
+   ```
+
+2. In the `.zshrc` that loads Oh My Zsh, keep `ZSH_THEME=agnoster` and add the line below **after**
+   Oh My Zsh loads. Use the absolute checkout path and keep the `# fight-theme` marker. Open a new
+   shell when ready; do not re-source all of `.zshrc` just to change colors.
+
+   ```zsh
+   source '/absolute/checkout/harness/pi/agnoster/fight-theme.zsh' # fight-theme
+   ```
+
+3. Install the Fight package with `pi install /absolute/checkout/harness/pi` from the same checkout,
+   or copy both `themes/fight-gruvbox-*.json` files from it into your Pi agent directory's `themes/`.
+   Do not install duplicate copies of the same themes. In Herdr, select a fixed theme with no custom
+   color overrides. If Pi already has an explicit System or Automatic setting, choose a fixed user
+   theme first. These are deliberate setup choices; the command does not turn automatic modes off.
+4. In iTerm2, enable its Python API and grant the script permission if requested. Import the upstream
+   [gruvbox-dark.itermcolors][iterm-gruvbox-dark] and [gruvbox-light.itermcolors][iterm-gruvbox-light]
+   files using **Settings → Profiles → Colors → Color Presets → Import**. Keep the filenames as
+   shown; Fight checks every imported color against these files. Choose a regular local profile as
+   the default yourself. For that profile, turn off **Use separate colors for light and dark mode**.
+   Use **Other Actions → Save Profile as JSON** to find the profile's `Guid`. Export it in the shell
+   that will run the command:
+
+   ```sh
+   export FIGHT_THEME_ITERM_PROFILE_GUID='paste-the-profile-guid-here'
+   ```
+
+   iTerm2 must already be running. The command neither enables its API nor changes its default
+   profile. It refuses Dynamic Profiles, a custom preferences folder, and separate color slots:
+   the command writes one color set, not both appearance slots.
+
+Herdr uses `HERDR_CONFIG_PATH` if set, otherwise `${XDG_CONFIG_HOME:-$HOME/.config}/herdr/config.toml`.
+Pi uses `PI_CODING_AGENT_DIR` or `~/.pi/agent`; if you normally launch with `--agent-dir`, export
+that same path before running `fight-theme`. A trusted project's `theme` setting or Pi's `--use-theme`
+flag overrides the saved user default. For zsh, export `ZDOTDIR` before running the command if your
+startup file is not in `$HOME`. The hook reads the selected palette from
+`${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`, so use the same exported config directory
+when running the command and starting zsh.
+
+Run either command, then start new sessions normally. No existing sessions are restarted. Open
+iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
+defaults is written. If a write or readback fails, inspect the per-target report, correct the problem,
+and rerun the same command. Changes already made are not rolled back. To go back to a non-Gruvbox
+look, restore the Herdr, iTerm2 and Pi settings manually, and remove the zsh hook line.
+
+[iterm-gruvbox-dark]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-dark.itermcolors
+[iterm-gruvbox-light]: https://raw.githubusercontent.com/morhetz/gruvbox-contrib/150e9ca30fcd679400dc388c24930e5ec8c98a9f/iterm2/gruvbox-light.itermcolors
+
 <a id="match-herdrs-gruvbox-colors"></a>
 
 ### Match Herdr's built-in colors
