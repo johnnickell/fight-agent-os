@@ -28,19 +28,19 @@ final readonly class UserDirectoryData implements Arrayable
     public function toArray(): array
     {
         $records = [];
-        foreach ($this->page->users as $entry) {
+        foreach ($this->page->users() as $entry) {
             $roles = array_map(static fn(RoleView $role): array => [
                 'name'    => $role->getName()->toString(),
                 'managed' => $role->isManaged()
-            ], $entry->roles);
-            $records[] = new UserData($entry->user, $roles)->toArray();
+            ], $entry->roles());
+            $records[] = new UserData($entry->user(), $roles)->toArray();
         }
 
         return [
-            'page'          => $this->page->page,
-            'per_page'      => $this->page->perPage,
-            'total_pages'   => $this->page->totalPages,
-            'total_records' => $this->page->totalRecords,
+            'page'          => $this->page->page(),
+            'per_page'      => $this->page->perPage(),
+            'total_pages'   => $this->page->totalPages(),
+            'total_records' => $this->page->totalRecords(),
             'records'       => $records
         ];
     }

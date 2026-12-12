@@ -6,9 +6,9 @@ namespace App\Application\Installation\QueryHandler;
 
 use App\Application\Installation\Capability;
 use App\Application\Installation\InstallationProbe;
-use App\Application\Installation\Query\GetInstallationCapabilities;
 use App\Application\Installation\View\CapabilityView;
 use App\Application\Installation\View\InstallationCapabilitiesView;
+use App\Domain\Installation\Query\GetInstallationCapabilities;
 use Closure;
 use DateTimeImmutable;
 use Fight\Common\Application\Messaging\Query\QueryHandler;

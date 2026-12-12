@@ -102,7 +102,38 @@ test('narrow panes cannot apply a choice; fragmented arrows and coalesced mark/E
   const f = await fixture(t); await f.tick(); f.key('s'); await f.settle(); f.narrow(true);
   f.key('\x1b['); f.key('B \r'); await f.settle();
   assert.ok(f.logs.logs.menu); assert.equal(f.logs.logs.current, null);
+  f.key('\x1b[13u'); await f.settle();
+  assert.ok(f.logs.logs.menu); assert.equal(f.logs.logs.current, null);
   f.narrow(false); f.key('\r'); await f.settle();
+  assert.deepEqual(f.logs.logs.current.source.members.map(row => row.service), ['web']);
+});
+
+test('CSI-u Enter applies a service choice with bare and explicit unmodified presses', async t => {
+  for (const suffix of ['u', ';1u']) await t.test(`CSI 13${suffix}`, async t => {
+    const f = await fixture(t); await f.tick();
+    f.key('s\x1b[B \x1b['); f.key(`13${suffix}`); await f.settle();
+    assert.equal(f.logs.logs.menu, false);
+    assert.deepEqual(f.logs.logs.current.source.members.map(row => row.service), ['web']);
+  });
+});
+
+test('CSI-u Escape cancels a service choice with bare and explicit unmodified presses', async t => {
+  for (const suffix of ['u', ';1u']) await t.test(`CSI 27${suffix}`, async t => {
+    const f = await fixture(t); await f.tick();
+    f.key(`s\x1b[B \x1b[27${suffix}`); await f.settle();
+    assert.equal(f.logs.logs.menu, false);
+    assert.equal(f.logs.logs.current, null);
+    assert.equal(f.logs.logs.entries.get('main').cancelled, true);
+  });
+});
+
+test('modified and released CSI-u Enter/Escape do not apply or cancel', async t => {
+  const f = await fixture(t); await f.tick();
+  f.key('s\x1b[B '); await f.settle();
+  f.key('\x1b[13;2u\x1b[27;5u\x1b[13;1:3u\x1b[27;1:3u');
+  assert.equal(f.queue.pending(), 0);
+  assert.equal(f.logs.logs.menu, 'services'); assert.equal(f.logs.logs.current, null);
+  f.key('\r'); await f.settle();
   assert.deepEqual(f.logs.logs.current.source.members.map(row => row.service), ['web']);
 });
 

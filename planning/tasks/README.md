@@ -697,8 +697,8 @@
 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | done | — |
 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | done | — |
 | [TASK-00694](00694-TASK.md) | Show accurate account and invitation availability | done | — |
-| [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | ready-for-agent | — |
-| [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | ready-for-agent | — |
+| [TASK-00695](00695-TASK.md) | Accept terminal Enter and Escape in the Pi LOGS chooser | done | — |
+| [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | wontfix | — |
 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | ready-for-agent | — |
 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | ready-for-agent | — |
 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | ready-for-agent | — |
@@ -709,7 +709,7 @@
 | [TASK-00704](00704-TASK.md) | Complete the Wayfinder map and ticket CQRS boundary | done | — |
 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | done | — |
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | done | — |
-| [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
+| [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | done | — |
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | done | — |
 | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | done | — |
 | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | done | — |
@@ -719,4 +719,5 @@
 | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | done | [TICKET-00164](../tickets/00164-TICKET.md) |
 | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | ready-for-agent | — |
+| [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | ready-for-agent | — |
 <!-- /planning:records -->

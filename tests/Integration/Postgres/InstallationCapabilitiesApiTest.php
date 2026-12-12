@@ -237,9 +237,9 @@ final class InstallationCapabilitiesApiTest extends TestCase
                     new Process($command, env: ['DATABASE_URL' => $fixtureUrl], timeout: $timeout)
             );
             $database = $probe->observe(Capability::POSTGRESQL);
-            self::assertSame(CapabilityReason::AVAILABLE, $database->reason, $scheme);
-            self::assertSame($expectedVersion, $database->version?->number, $scheme);
-            self::assertSame(CapabilityReason::AVAILABLE, $probe->observe(Capability::MIGRATIONS)->reason, $scheme);
+            self::assertSame(CapabilityReason::AVAILABLE, $database->reason(), $scheme);
+            self::assertSame($expectedVersion, $database->version()?->number(), $scheme);
+            self::assertSame(CapabilityReason::AVAILABLE, $probe->observe(Capability::MIGRATIONS)->reason(), $scheme);
         }
     }
 
