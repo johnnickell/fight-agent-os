@@ -55,6 +55,34 @@ function fixture(t, role = 'engineer', linked = false) {
   return { root, ctx, request, options, child, assignment, registry, entries };
 }
 
+test('native first dispatch uses the prepared allowance, not another valid starting total', t => {
+  const f = fixture(t, 'engineer', true);
+  const { task, checkout, branch, head, repairsUsed, repairLimit, context } = f.request;
+  const run = dirname(context);
+  f.entries.push({ type: 'custom', customType: 'fight-build-intake-v1', data: { task, run } });
+  const ledger = join(run, 'ledger.md');
+  const prepared = `- Prepared start: ${JSON.stringify({ checkout, branch, head, repairsUsed, repairLimit })}\n`;
+  writeFileSync(ledger, prepared);
+  assert.throws(() => prepareStage(f.ctx, { ...f.request, repairLimit: 7 }, f.options), /prepared repair accounting differs/);
+  assert.throws(() => prepareStage(f.ctx, { ...f.request, repairsUsed: 1, repair: true }, f.options), /prepared repair accounting differs/);
+  writeFileSync(ledger, 'Original Build scope, but missing preparation facts.');
+  assert.throws(() => prepareStage(f.ctx, f.request, f.options), /prepared start facts.*missing/);
+  writeFileSync(ledger, prepared);
+  assert.equal(prepareStage(f.ctx, f.request, f.options).role, 'engineer');
+});
+
+test('native first dispatch refuses a changed HEAD even when the proposed commit matches live Git', t => {
+  const f = fixture(t, 'engineer', true);
+  const { task, checkout, branch, head, repairsUsed, repairLimit, context } = f.request;
+  const run = dirname(context);
+  f.entries.push({ type: 'custom', customType: 'fight-build-intake-v1', data: { task, run } });
+  writeFileSync(join(run, 'ledger.md'), `- Prepared start: ${JSON.stringify({ checkout, branch, head, repairsUsed, repairLimit })}\n`);
+  execFileSync('git', ['-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '--allow-empty', '-m', 'Changed prepared HEAD']);
+  const advanced = execFileSync('git', ['-C', checkout, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  assert.throws(() => prepareStage(f.ctx, { ...f.request, head: advanced }, f.options), /prepared target differs/);
+});
+
 test('default route requires actual session-local Build authority and excludes SDK subordinates', t => {
   const f = fixture(t), sibling = { getSessionId: f.ctx.sessionManager.getSessionId, getEntries: () => [] };
   assert.equal(sessionWorkflow(sibling), undefined);

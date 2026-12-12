@@ -26,7 +26,12 @@ async function mount(path = '/') {
   const navigate = vi.fn();
   render(<ApplicationView session={owner} pathname={path} navigate={navigate} />);
   await act(() => owner.coordinator.restore());
-  await screen.findByRole('heading', {
+  await act(async () => {
+    // Wait for the page module, then let React reveal the admitted route.
+    if (path === '/') await import('@/pages/DashboardPage');
+    await vi.dynamicImportSettled();
+  });
+  screen.getByRole('heading', {
     name: path === '/' ? 'Dashboard' : 'Account & Security',
     level: 1
   });

@@ -33,8 +33,26 @@ chosen registered checkout and pass it directly to the stage tool. Keep source i
 base through Git; canonical Review/QA reports there remain authoritative. Read existing reports/ledger before
 choosing a stage; resume current evidence, never reset repair usage or rebuild an accepted unchanged candidate.
 
-Use a private `.runs/build/<TASK-ID>/<run>/` and exclusive `active` directory. Inspect existing ownership before
-resume; release only your lock after children stop. One concise ledger holds authorization, project/subject,
+To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
+its TASK ID. Pi opens the owning session in its original working directory and shows the saved repair total.
+The same command works after a read-only selection such as `/skill:ask` in the original session. Use an
+ordinary, unforked terminal without a trusted launcher. A conflicting assignment in the owning history holds
+recovery instead of replacing that assignment. Keep the original scope, checkout and run. Read its ledger,
+latest outcome and current canonical reports before
+choosing the next unfinished step. Recovery spends no repair and needs no new approval. If Pi shows
+**Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
+an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
+never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+
+For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
+there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
+with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`
+(the operator's starting total, or five if they did not set one). Keep that line unchanged when you update the
+running repair totals. Pi saves the run identity at intake and checks these ledger facts at recovery and before
+first dispatch. Missing facts in a known run hold recovery; restore them only from original evidence, not from
+current Git, guessed defaults or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
+private `.runs/build/<TASK-ID>/<run>/`. Native Pi owns the shared task `active` directory; do not create, replace
+or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.
 Keep active coordinator/session protected. No duplicate resource registry or permanent local source archive.
 Use the target's resolved runtime/resource procedure; do not import application services into a library.
@@ -145,7 +163,8 @@ Start with **five shared repair cycles** across Review and QA unless the operato
 allowance up to ten. Debit one cycle before an Engineer repair; initial implementation is not a repair.
 New processes, QA failures and resumes never reset usage. After the last cycle, allow Review, QA and Land if
 passing; if findings still require repair, wait for the operator. The operator can [raise the approved total](../../../harness/pi/SUBAGENTS.md#dispatch-one-stage)
-with `/fight-repair-limit TASK-NNNNN TOTAL` in the original or exactly resumed Pi Build session. The starting
+with `/fight-repair-limit TASK-NNNNN TOTAL` in the owning Pi Build session. If it is closed, open it by TASK ID
+before asking for a higher total. The starting
 maximum does not cap this increase. Preserve all approvals and usage in the existing ledger. Approval starts no
 worker and consumes no repair. Debit one cycle on the next Engineer repair, then obtain fresh independent Review
 and applicable QA. Evidence recovery consumes no repair, but unchanged holds are not unlimited retries.

@@ -34,6 +34,32 @@ test('forks, legacy or conflicting provenance cannot recover privilege without o
   assert.equal(WorkflowAccess.restore({ sessionId, entries: [entry(fork.checkpoint(sessionId))], parentSession: '/parent/session.jsonl' }).role, 'land');
 });
 
+test('Build re-entry preserves the original checkout and refuses conflicting assignment history', () => {
+  const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
+  const target = '/project/linked checkout';
+  const original = new WorkflowAccess('local', { checkout: cwd });
+  const hasSkill = name => name === 'ask' || hasWorkflowSkill(name);
+  original.input(`/skill:build ${task} --checkout "${target}"`, 'interactive', hasSkill);
+  const roleEntry = access => ({ type: 'custom', customType: 'fight-workflow-role-v3', data: access.checkpoint(sessionId) });
+  const evidence = [roleEntry(original), { id: checkpoint }];
+  const restore = (entries, phase) => WorkflowAccess.restore({ phase, checkout: cwd, entries, sessionId });
+  const resume = (access, entries, persist) => access.resumeBuild({ entries, sessionId, checkpoint, task, target, cwd }, hasSkill, persist);
+  const inspect = restore(evidence);
+  inspect.input('/skill:ask', 'interactive', hasSkill);
+  const readOnly = [...evidence, roleEntry(inspect)];
+  const reopened = restore(readOnly);
+  let saved;
+  resume(reopened, readOnly, role => { saved = reopened.checkpoint(sessionId, role); });
+  assert.deepEqual(saved, original.checkpoint(sessionId));
+  assert.equal(reopened.checkout, target);
+  const other = restore(evidence);
+  other.input(`/skill:work ${task}`, 'interactive', hasSkill);
+  const conflict = [...evidence, roleEntry(other), roleEntry(inspect)];
+  const neverPersist = () => assert.fail('Conflicting selection was persisted');
+  assert.throws(() => resume(restore(conflict), conflict, neverPersist), /conflicts with a later assignment/);
+  assert.throws(() => resume(restore(readOnly, 'review'), readOnly, neverPersist), /selection is missing or conflicts/);
+});
+
 test('selection is persisted before authority changes and failed persistence cannot promote writes', () => {
   const access = new WorkflowAccess('review');
   const revision = access.revision;

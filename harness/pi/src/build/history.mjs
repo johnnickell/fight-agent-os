@@ -1,13 +1,23 @@
 import { isSdkSession, sessionWorkflow } from './authority.mjs';
 import { readCandidate, requireRegisteredCheckout } from './target.mjs';
 
-const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
+export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 const allowanceType = 'fight-build-repair-allowance-v1';
-const startingRepairMaximum = 10;
-const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
+export const startingRepairMaximum = 10;
+export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
-const missingEngineerOutput = attempt => attempt.role === 'engineer' && !attempt.settledCandidate;
-const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
+const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;
+export const legacyReviewRequired = (attempts, head) => {
+  const index = attempts.findLastIndex(attempt => attempt.role !== 'reviewer' || attempt.admitted !== false);
+  const previous = attempts[index];
+  return previous?.workflow === 'build' && missingEngineerOutput(previous) &&
+    (previous.head !== head || attempts.slice(index + 1).some(attempt => attempt.head !== previous.head));
+};
+export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
+export const matchesRepairApproval = (approval, previous) => approval.previousLimit === previous.repairLimit &&
+  approval.repairsUsed === previous.repairsUsed && Number.isSafeInteger(approval.limit) && approval.limit > previous.repairLimit;
+export const approvalRequiresReview = (previous, head) => previous.admitted === false ||
+  (missingEngineerOutput(previous) && previous.head !== head);
 
 export function repairAllowance(ctx, task, limit) {
   const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
@@ -63,17 +73,21 @@ export function stageHistory(entries, request, parentSession) {
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
+  if (request.workflow === 'build' && legacyReviewRequired(same, request.head)) {
+    const branch = historyCandidate(previous).branch ?? approval?.branch;
+    if (branch !== undefined && branch !== request.branch || request.role !== 'reviewer' || request.repair || request.repairLimit !== previous.repairLimit) {
+      throw new Error('stage-repair-accounting-changed: legacy-engineer-review-required');
+    }
+  }
   // The next stage carries the approved total even when it does not spend a repair.
   if (previous && (previous.repairLimit !== request.repairLimit || approval)) {
     const { head, branch } = historyCandidate(previous);
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
-        previous.context !== request.context || approval.previousLimit !== previous.repairLimit ||
-        approval.repairsUsed !== previous.repairsUsed || !Number.isSafeInteger(approval.limit) ||
-        approval.limit <= previous.repairLimit) throw new Error('stage-repair-accounting-changed');
+        previous.context !== request.context || !matchesRepairApproval(approval, previous)) throw new Error('stage-repair-accounting-changed');
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
-    const reviewFirst = (previous.admitted === false || (missingEngineerOutput(previous) && head !== request.head)) &&
+    const reviewFirst = approvalRequiresReview(previous, request.head) &&
       sameBranch && request.role === 'reviewer' && !request.repair && request.repairLimit === previous.repairLimit;
     if (!reviewFirst && (previous.admitted === false || head !== request.head || !sameBranch ||
         approval.limit !== request.repairLimit)) throw new Error('stage-repair-accounting-changed');
@@ -81,6 +95,10 @@ export function stageHistory(entries, request, parentSession) {
   // A fresh coordinator carries the original ledger allowance, including prior
   // process stages. It never assumes a new session means zero consumed repairs.
   if (!previous && request.repair && request.repairsUsed < 1) throw new Error('stage-repair-accounting-invalid');
+  if (request.workflow === 'build' && previous &&
+      (previous.workflow !== 'build' || previous.parent !== parentSession || previous.context !== request.context)) {
+    throw new Error('stage-build-run-changed');
+  }
   const pin = same.find(entry => entry.role === request.role);
   if (pin && ['provider', 'model', 'thinking'].some(key => pin[key] !== request[key])) throw new Error('stage-model-pin-changed');
   if (same.some(entry => entry.checkout !== request.checkout || entry.base !== request.base)) throw new Error('stage-target-changed');
