@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Diagram, Edge, Node
 
-SOURCE = 'eefc324c37acf8dd5e130402488cb3326efcc13c'
+SOURCE = 'c9bbd416ba4d6a46362f03723ca3bee94ed14f45'
 
 with Diagram(
     'Continue a Build by TASK ID\nExisting implementation · ' + SOURCE,
@@ -14,12 +14,13 @@ with Diagram(
     edge_attr={'fontname': 'DejaVu Sans', 'fontsize': '10'},
 ):
     terminal = Node('Native Pi terminal\nworkflow-extension.ts', nodeid='terminal')
-    evidence = Node('Run and owner lookup · repair-owner.mjs\nNative intake or saved SDK outcomes\nMatch Pi history, ledger and context', nodeid='evidence')
+    evidence = Node('Run and owner lookup · repair-owner.mjs\nMatch Pi history, ledger and context\nCheck the recorded checkout, branch and commit', nodeid='evidence')
     paused = Node('No dispatch or replacement\nUse the active owner or reconcile evidence', nodeid='paused')
-    owner = Node('Original Pi Build session\nRestore the selection and checkpoint\nKeep the original run and scope', nodeid='owner')
-    admission = Node('fight_build_stage · history.mjs\nCheck checkout, candidate and accounting\nAdvanced legacy Engineer: Review only', nodeid='admission')
+    owner = Node('Original Pi session · workflow/access.mjs\nRe-select the original Build after inspection\nRefuse conflicting assignments', nodeid='owner')
+    admission = Node('Stage admission · stages.mjs and history.mjs\nFirst stage: match the original prepared target and allowance\nAdvanced legacy Engineer: Review only', nodeid='admission')
     terminal >> Edge(label='1. Check the task lock and find the run', style='dotted') >> evidence
-    evidence >> Edge(label='Hold', style='dotted') >> paused
-    evidence >> Edge(label='2. Claim the task lock for the exact run\nOpen the original session', style='dotted') >> owner
+    evidence >> Edge(label='Lookup hold', style='dotted') >> paused
+    evidence >> Edge(label='2. Claim the lock for the exact run\nOpen the original session', style='dotted') >> owner
+    owner >> Edge(label='Conflicting selection', style='dotted') >> paused
     owner >> Edge(label='3. Coordinator requests the next stage\nNo replay or recovery debit', style='dotted') >> admission
     Node('Legend: dotted arrow = runtime interaction; this is not a verdict.', nodeid='legend', shape='note')
