@@ -408,10 +408,14 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const execute = execFileSync;
   const openPR = 'https://github.com/fixture/target/pull/50';
   const conflict = /competing open PR https:\/\/github\.com\/fixture\/target\/pull\/50/;
-  let state = 'MERGED', remote = merge, oldBranchOpen = false;
+  const ref = `refs/heads/${row.branch}`, locator = `origin/${ref}`;
+  let state = 'MERGED', remote = merge, oldBranchOpen = false, oldRemote, remoteUnavailable = false;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
-    if (command === 'git' && args[2] === 'ls-remote') return `${remote}\trefs/heads/develop\n`;
+    if (command === 'git' && args[2] === 'ls-remote') {
+      if (remoteUnavailable) throw Error('fixture remote unavailable');
+      return `${remote}\trefs/heads/develop\n` + (args.includes(ref) && oldRemote ? `${oldRemote}\t${ref}\n` : '');
+    }
     if (command !== 'gh') return execute(command, args, ...options);
     assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
     const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false,
@@ -436,7 +440,15 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.throws(() => prepareReopening(recovered, assert.fail), /original Build lock/);
   claimBuild(recovered.taskDir, recovered.parent, recovered.run);
   release = () => releaseBuilds(recovered.parent);
-  const ref = `refs/heads/${row.branch}`;
+  await t.test('locked preparation holds unmerged or unavailable original remote evidence before saving intent', () => {
+    const hold = () => prepareReopening(recovered, () => assert.fail('Saved replacement intent'));
+    oldRemote = later;
+    try {
+      assert.throws(hold, { message: `Original remote branch ${locator} is not at the verified Land closeout or merged PR head; preserve it and reconcile before retrying this Build` });
+      remoteUnavailable = true;
+      assert.throws(hold, error => error.message.includes(locator) && error.message.includes('verify'));
+    } finally { oldRemote = undefined; remoteUnavailable = false; }
+  });
   await t.test('a legacy retired checkout reports the competing open PR before replacement preparation', async () => {
     oldBranchOpen = true;
     try {
@@ -452,13 +464,16 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     await t.test(name, async () => {
       save(data);
       git('update-ref', ref, head);
-      const retained = await resolve();
-      assert.equal(retained.parent, recovered.parent);
-      assert.throws(() => prepareReopening(retained, (_type, next) => {
-        assert.deepEqual([next.published, next.merged.head], [b, c]);
-        throw Error('verified before creating replacement');
-      }), /verified before creating replacement/);
-      assert.equal(git('rev-parse', ref), head);
+      oldRemote = head;
+      try {
+        const retained = await resolve();
+        assert.equal(retained.parent, recovered.parent);
+        assert.throws(() => prepareReopening(retained, (_type, next) => {
+          assert.deepEqual([next.published, next.merged.head], [b, c]);
+          throw Error('verified before creating replacement');
+        }), /verified before creating replacement/);
+        assert.equal(git('rev-parse', ref), head);
+      } finally { oldRemote = undefined; }
     });
   }
   save(original);
@@ -509,6 +524,17 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.throws(() => prepareReopening(resumed, assert.fail), conflict);
     } finally { oldBranchOpen = false; }
     binding.check();
+  });
+  await t.test('unmerged original remote work appearing after preflight holds admission and re-entry', () => {
+    oldRemote = later;
+    try {
+      const namesBranch = error => error.message.includes(locator);
+      assert.throws(binding.check, namesBranch);
+      assert.throws(() => checkPublicationStage(ctx, request, entries), namesBranch);
+      assert.throws(() => prepareReopening(resumed, assert.fail), namesBranch);
+    } finally { oldRemote = c; }
+    binding.check(); // The verified historical remote head is safe; no new preparation is needed.
+    oldRemote = undefined;
   });
   git('update-ref', ref, a);
   assert.throws(binding.check, /retained local branch.*verified Land closeout or merged PR head/);

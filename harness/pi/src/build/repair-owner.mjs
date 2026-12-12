@@ -266,11 +266,19 @@ function validReopening(row, data) {
 export function replacementCheckout(run) { return replacement(run.previous, run.merged).checkout; }
 
 function verifyReplacementRemote(row, data, onto) {
-  const baseRef = 'refs/heads/develop', branchRef = `refs/heads/${data.branch}`;
+  const baseRef = 'refs/heads/develop', branchRef = `refs/heads/${data.branch}`, originalRef = `refs/heads/${row.branch}`;
+  const locator = `origin/${originalRef}`;
+  if (branchRef === originalRef) throw Error(`The replacement branch matches the original remote branch ${locator}; reconcile before retrying`);
   let remote;
-  try { remote = git(row.base, 'ls-remote', '--refs', 'origin', baseRef, branchRef); }
-  catch { throw Error('Could not verify the current base and replacement branch at origin'); }
-  if (remote !== `${onto}\t${baseRef}`) throw Error('Origin develop or the replacement branch changed; reconcile and retry the same Build');
+  try { remote = git(row.base, 'ls-remote', '--refs', 'origin', baseRef, branchRef, originalRef).split('\n'); }
+  catch { throw Error(`Could not verify the current base, replacement branch and original remote branch ${locator}; preserve the branches and retry the same Build`); }
+  const original = remote.filter(line => line.endsWith(`\t${originalRef}`));
+  if (original.length && (original.length !== 1 || ![data.published, data.merged.head].some(head => original[0] === `${head}\t${originalRef}`))) {
+    throw Error(`Original remote branch ${locator} is not at the verified Land closeout or merged PR head; preserve it and reconcile before retrying this Build`);
+  }
+  if (remote.filter(line => !original.includes(line)).join('\n') !== `${onto}\t${baseRef}`) {
+    throw Error('Origin develop or the replacement branch changed; reconcile and retry the same Build');
+  }
   const open = initialPublication({ ...row, head: data.onto, branch: data.branch }, 'develop', data.record, data.merged.pr);
   if (open?.pr) throw Error(`The replacement branch already has ${open.pr}; reconcile that publication before dispatch`);
 }
