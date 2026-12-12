@@ -724,4 +724,5 @@
 | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | done | — |
 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
+| [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | ready-for-agent | — |
 <!-- /planning:records -->
