@@ -199,24 +199,52 @@ class FightThemeTest(unittest.TestCase):
                     os.environ["HERDR_CONFIG_PATH"] = override
                 status, output = self.command("gruvbox-light")
                 self.assertEqual(1, status, output)
-                self.assertIn("unset XDG_CONFIG_HOME or set an absolute HERDR_CONFIG_PATH", output)
+                message = ("unset XDG_CONFIG_HOME or set an absolute HERDR_CONFIG_PATH" if override is None
+                           else "HERDR_CONFIG_PATH must be an absolute file path")
+                self.assertIn(message, output)
                 self.assertEqual(initial, tuple(map(COMMAND["read_file"], paths)))
                 self.assertEqual(0, self.profile.writes)
 
-    def test_unset_xdg_without_herdr_override_uses_home_config(self):
+    def test_herdr_override_must_be_absolute_even_with_normal_xdg(self):
         home = self.zshrc.parent
-        config = home / ".config/herdr/config.toml"
-        config.parent.mkdir(parents=True)
-        config.write_bytes(self.herdr.read_bytes())
-        self.agnoster = home / ".config/fight-theme/agnoster"
-        self.agnoster.parent.mkdir()
-        with patch.dict("os.environ"):
-            del os.environ["XDG_CONFIG_HOME"], os.environ["HERDR_CONFIG_PATH"]
-            status, output = self.command("gruvbox-light")
-        self.assertEqual(0, status, output)
-        self.assertIn(b'name = "gruvbox-light"', config.read_bytes())
-        self.assertIn(b'name = "nord"', self.herdr.read_bytes())
-        self.assertEqual(b"gruvbox-light\n", self.agnoster.read_bytes())
+        home_agnoster = home / ".config/fight-theme/agnoster"
+        home_agnoster.parent.mkdir(parents=True)
+        launch_configs = [home / folder / "herdr.toml" for folder in ("launch-a", "launch-b")]
+        for config in launch_configs:
+            config.parent.mkdir()
+            config.write_bytes(self.herdr.read_bytes())
+        paths = (*launch_configs, self.herdr, self.agnoster, home_agnoster, self.pi)
+        initial = tuple(map(COMMAND["read_file"], paths))
+        for xdg in (None, self.env["XDG_CONFIG_HOME"]):
+            for override in ("", "herdr.toml"):
+                with self.subTest(xdg=xdg, override=override), chdir(launch_configs[0].parent), patch.dict("os.environ"):
+                    if xdg is None:
+                        del os.environ["XDG_CONFIG_HOME"]
+                    os.environ["HERDR_CONFIG_PATH"] = override
+                    status, output = self.command("gruvbox-light")
+                    self.assertEqual(1, status, output)
+                    self.assertIn("HERDR_CONFIG_PATH must be an absolute file path", output)
+                    self.assertEqual(initial, tuple(map(COMMAND["read_file"], paths)))
+                    self.assertEqual(0, self.profile.writes)
+
+    def test_without_herdr_override_uses_config_directory(self):
+        cfg = self.agnoster.parent.parent
+        home_cfg = self.zshrc.parent / ".config"
+        for root in (cfg, home_cfg):
+            config = root / "herdr/config.toml"
+            config.parent.mkdir(parents=True)
+            config.write_bytes(self.herdr.read_bytes())
+            agnoster = root / "fight-theme/agnoster"
+            agnoster.parent.mkdir(exist_ok=True)
+            with self.subTest(root=root), patch.dict("os.environ"):
+                del os.environ["HERDR_CONFIG_PATH"]
+                if root == home_cfg:
+                    del os.environ["XDG_CONFIG_HOME"]
+                status, output = self.command("gruvbox-light")
+                self.assertEqual(0, status, output)
+                self.assertIn(b'name = "gruvbox-light"', config.read_bytes())
+                self.assertIn(b'name = "nord"', self.herdr.read_bytes())
+                self.assertEqual(b"gruvbox-light\n", agnoster.read_bytes())
 
     def test_preflight_never_writes(self):
         initial = self.settings()

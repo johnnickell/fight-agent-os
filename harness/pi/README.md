@@ -153,11 +153,14 @@ Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either comma
    profile. It refuses Dynamic Profiles, a custom preferences folder, and separate color slots:
    the command writes one color set, not both appearance slots.
 
-Herdr uses `HERDR_CONFIG_PATH` if set. Without that override, leave `XDG_CONFIG_HOME` unset for
+If you set `HERDR_CONFIG_PATH`, export the same absolute file path for `fight-theme` and Herdr.
+The command refuses empty or relative overrides: an empty override does not use the default, and a
+relative path depends on where Herdr starts. Without an override, leave `XDG_CONFIG_HOME` unset for
 `$HOME/.config/herdr/config.toml`, or export an absolute directory for `$XDG_CONFIG_HOME/herdr/config.toml`.
-An exported empty `XDG_CONFIG_HOME` can make Herdr read `herdr/config.toml` from the launch directory.
-`fight-theme` refuses that setup before any writes. Unset `XDG_CONFIG_HOME` or export an absolute
-`HERDR_CONFIG_PATH` for both `fight-theme` and Herdr.
+The command refuses a relative `XDG_CONFIG_HOME` even with an absolute Herdr override because agnoster
+also uses that directory. With an exported empty `XDG_CONFIG_HOME` and no override, Herdr can read
+`herdr/config.toml` from the launch directory. Unset `XDG_CONFIG_HOME` or use an absolute `HERDR_CONFIG_PATH`
+before running `fight-theme`.
 Pi uses `PI_CODING_AGENT_DIR` or `~/.pi/agent`; if you normally launch with `--agent-dir`, export
 that same absolute path before copying themes and running `fight-theme`. A trusted project's `theme` setting or Pi's `--use-theme`
 flag overrides the saved user default. For zsh, export `ZDOTDIR` before running the command if your

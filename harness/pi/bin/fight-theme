@@ -93,10 +93,15 @@ def local_settings(palette, tomlkit):
     if not config.is_absolute():
         raise SetupError("XDG_CONFIG_HOME must be an absolute directory")
     herdr_override = os.environ.get("HERDR_CONFIG_PATH")
-    # Unlike agnoster, Herdr can select a launch-directory-relative file when XDG is empty.
-    if xdg == "" and not Path(herdr_override or "").is_absolute():
-        raise SetupError("Herdr: XDG_CONFIG_HOME is empty; unset XDG_CONFIG_HOME or set an absolute HERDR_CONFIG_PATH")
-    herdr = Path(herdr_override) if herdr_override is not None else config / "herdr/config.toml"
+    if herdr_override is not None:
+        herdr = Path(herdr_override)
+        if not herdr.is_absolute():
+            raise SetupError("Herdr: HERDR_CONFIG_PATH must be an absolute file path, or unset to use the default")
+    else:
+        # Unlike agnoster, Herdr resolves an empty XDG directory relative to where it starts.
+        if xdg == "":
+            raise SetupError("Herdr: XDG_CONFIG_HOME is empty; unset XDG_CONFIG_HOME or set an absolute HERDR_CONFIG_PATH")
+        herdr = config / "herdr/config.toml"
     agent = Path(os.environ.get("PI_CODING_AGENT_DIR") or home / ".pi/agent").expanduser()
     zshrc = Path(os.environ.get("ZDOTDIR", str(home))) / ".zshrc"
     hook = ROOT / "agnoster/fight-theme.zsh"
