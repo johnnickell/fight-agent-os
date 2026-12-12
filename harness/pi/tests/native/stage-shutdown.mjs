@@ -23,13 +23,15 @@ function controlledMonitor() {
   // Park only the bootstrap in a private copy; never instrument the monitor used by Sync.
   const src = join(root, 'controlled/src');
   mkdirSync(join(src, 'observation'), { recursive: true });
-  for (const path of ['stage-roles.json', 'observation/stage-observation.php']) {
+  for (const path of ['stage-roles.json', monitor, 'observation/stage-observation.php', 'observation/StageProgress.php',
+    'observation/PassiveStageObservation.php', 'observation/SocketStageObservation.php']) {
     copyFileSync(join(source, path), join(src, path));
   }
-  const original = readFileSync(join(source, monitor), 'utf8');
+  const bootstrap = 'observation/StageChild.php';
+  const loop = 'observation/stage-monitor-functions.php';
   const beforeGroup = 'if (posix_setsid() < 0';
   const afterCancellation = 'if ($terminationAt !== null && $now - $terminationAt >= 5) {';
-  const parked = replaceOnce(original, beforeGroup, `touch('bootstrap-held');
+  const parked = replaceOnce(readFileSync(join(source, bootstrap), 'utf8'), beforeGroup, `touch('bootstrap-held');
             $deadline = hrtime(true) + 15_000_000_000;
             while (!file_exists('bootstrap-release')) {
                 if (hrtime(true) >= $deadline) { exit(98); }
@@ -37,10 +39,10 @@ function controlledMonitor() {
             }
             touch('bootstrap-released');
             ${beforeGroup}`);
-  const path = join(src, monitor);
-  writeFileSync(path, replaceOnce(parked, afterCancellation,
+  writeFileSync(join(src, bootstrap), parked);
+  writeFileSync(join(src, loop), replaceOnce(readFileSync(join(source, loop), 'utf8'), afterCancellation,
     `if ($forced) { touch('cancel-handled'); }\n            ${afterCancellation}`));
-  return path;
+  return join(src, monitor);
 }
 
 async function ready(path, child) {
