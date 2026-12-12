@@ -14,7 +14,31 @@ final readonly class WayfinderMapSummary
     /**
      * Constructs WayfinderMapSummary
      */
-    public function __construct(public WayfinderMapId $id, public string $slug, public int $version)
+    public function __construct(private WayfinderMapId $id, private string $slug, private int $version)
     {
+    }
+
+    /**
+     * Returns the map ID
+     */
+    public function getId(): WayfinderMapId
+    {
+        return $this->id;
+    }
+
+    /**
+     * Returns the slug
+     */
+    public function getSlug(): string
+    {
+        return $this->slug;
+    }
+
+    /**
+     * Returns the version
+     */
+    public function getVersion(): int
+    {
+        return $this->version;
     }
 }
