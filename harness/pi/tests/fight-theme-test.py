@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import runpy
 import shutil
+import subprocess
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -56,12 +57,21 @@ class FightThemeTest(unittest.TestCase):
         self.pi = agent / "settings.json"
         self.pi.write_text('{"theme":"dark","quietStartup":true}\n')
         self.zshrc = home / ".zshrc"
-        self.zshrc.write_text(f"source '{ROOT / 'agnoster/fight-theme.zsh'}' # fight-theme\n")
+        self.hook_line = f"source '{ROOT / 'agnoster/fight-theme.zsh'}' # fight-theme\n"
+        self.zshrc.write_text("ZSH_THEME=agnoster\nbuild_prompt() { :; }\nprompt_dir() { :; }\n"
+                              "PROMPT='$(build_prompt) '\n" + self.hook_line)
         self.profile = Profile()
+        bin_dir = home / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "fight-theme").symlink_to("/usr/bin/printenv")
         self.env = dict(HOME=str(home), ZDOTDIR=str(home), XDG_CONFIG_HOME=str(cfg),
+                        PATH=f"{bin_dir}:/usr/bin:/bin", TERM="xterm-256color",
                         HERDR_CONFIG_PATH=str(self.herdr), PI_CODING_AGENT_DIR=str(agent),
                         FIGHT_THEME_ITERM_PROFILE_GUID=self.profile.guid)
-        self.enterContext(patch.dict("os.environ", self.env, clear=True))
+        shell = self.zsh("fight-theme FIGHT_THEME_AGNOSTER_HOOK")
+        self.assertEqual(0, shell.returncode, shell.stdout + shell.stderr)
+        self.enterContext(patch.dict("os.environ", {**self.env, "FIGHT_THEME_AGNOSTER_HOOK": shell.stdout.strip()},
+                                     clear=True))
         self.present = True
         self.presets = {}
         fingerprints = {}
@@ -118,6 +128,54 @@ class FightThemeTest(unittest.TestCase):
         self.assertEqual(0, self.command("gruvbox-dark")[0])
         self.assertEqual(dark_state, self.settings())
         self.assertEqual(3, self.profile.writes)
+
+    def zsh(self, command, **env):
+        return subprocess.run(["/bin/zsh", "-ic", command], cwd=self.zshrc.parent,
+                              env={**self.env, **env}, capture_output=True, text=True, timeout=10)
+
+    def test_pi_package_declaration_does_not_replace_copied_themes(self):
+        shutil.rmtree(self.pi.parent / "themes")
+        self.pi.write_text(json.dumps({"theme": "dark", "packages": [str(ROOT)]}))
+        initial = self.settings()
+        status, output = self.command("gruvbox-light")
+        self.assertEqual(1, status, output)
+        self.assertIn("Pi: copy both Fight theme files", output)
+        self.assertEqual(initial, self.settings())
+        self.assertEqual(0, self.profile.writes)
+
+    def test_inactive_agnoster_hook_never_allows_writes(self):
+        initial = self.settings()
+        for startup in ("ZSH_THEME=robbyrussell\n", "ZSH_THEME=agnoster\n"):
+            with self.subTest(startup=startup):
+                self.zshrc.write_text(startup + self.hook_line)
+                shell = self.zsh("fight-theme FIGHT_THEME_AGNOSTER_HOOK")
+                self.assertEqual(1, shell.returncode, shell.stdout + shell.stderr)
+                self.assertEqual("", shell.stdout)
+                with patch.dict("os.environ", FIGHT_THEME_AGNOSTER_HOOK=shell.stdout.strip()):
+                    status, output = self.command("gruvbox-light")
+                self.assertEqual(1, status, output)
+                self.assertIn("agnoster: open a new interactive zsh", output)
+                self.assertEqual(initial, self.settings())
+                self.assertEqual(0, self.profile.writes)
+
+    def test_empty_xdg_uses_zsh_default_but_relative_xdg_is_refused(self):
+        default = self.zshrc.parent / ".config/fight-theme/agnoster"
+        default.parent.mkdir(parents=True)
+        initial = self.settings()
+        with patch.dict("os.environ", XDG_CONFIG_HOME="relative"):
+            status, output = self.command("gruvbox-light")
+        self.assertEqual(1, status, output)
+        self.assertIn("XDG_CONFIG_HOME must be an absolute directory", output)
+        self.assertEqual(initial, self.settings())
+        self.assertEqual(0, self.profile.writes)
+        with patch.dict("os.environ", XDG_CONFIG_HOME=""):
+            status, output = self.command("gruvbox-light")
+        self.assertEqual(0, status, output)
+        self.assertIsNone(COMMAND["read_file"](self.agnoster))
+        self.assertEqual(b"gruvbox-light\n", default.read_bytes())
+        shell = self.zsh('printf "%s/%s\\n" "$AGNOSTER_DIR_BG" "$AGNOSTER_DIR_FG"', XDG_CONFIG_HOME="")
+        self.assertEqual(0, shell.returncode, shell.stderr)
+        self.assertEqual("#076678/#fbf1c7\n", shell.stdout)
 
     def test_preflight_never_writes(self):
         initial = self.settings()

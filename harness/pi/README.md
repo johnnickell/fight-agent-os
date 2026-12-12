@@ -116,17 +116,27 @@ Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either comma
 
 2. In the `.zshrc` that loads Oh My Zsh, keep `ZSH_THEME=agnoster` and add the line below **after**
    Oh My Zsh loads. Use the absolute checkout path and keep the `# fight-theme` marker. Open a new
-   shell when ready; do not re-source all of `.zshrc` just to change colors.
+   interactive zsh after setup or changes to `.zshrc`. The hook supplies `fight-theme` in that shell
+   only after agnoster loads. Run it there by name, not by path or from a script.
 
    ```zsh
    source '/absolute/checkout/harness/pi/agnoster/fight-theme.zsh' # fight-theme
    ```
 
-3. Install the Fight package with `pi install /absolute/checkout/harness/pi` from the same checkout,
-   or copy both `themes/fight-gruvbox-*.json` files from it into your Pi agent directory's `themes/`.
-   Do not install duplicate copies of the same themes. In Herdr, select a fixed theme with no custom
-   color overrides. If Pi already has an explicit System or Automatic setting, choose a fixed user
-   theme first. These are deliberate setup choices; the command does not turn automatic modes off.
+3. Copy both Gruvbox theme files from the same checkout to your Pi agent directory. The command
+   checks the copies against the checkout; installing the Fight package alone is not enough.
+
+   ```sh
+   mkdir -p "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes"
+   cp '/absolute/checkout/harness/pi/themes/fight-gruvbox-dark.json' \
+     '/absolute/checkout/harness/pi/themes/fight-gruvbox-light.json' \
+     "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/themes/"
+   ```
+
+   If Pi already loads these two themes via the Fight package, [exclude those package copies](https://pi.dev/docs/latest/packages#select-package-resources)
+   to avoid duplicate names. In Herdr, select a fixed theme with no custom color overrides. If Pi already
+   has an explicit System or Automatic setting, choose a fixed user theme first. The command does not
+   turn automatic modes off.
 4. In iTerm2, enable its Python API and grant the script permission if requested. Import the upstream
    [gruvbox-dark.itermcolors][iterm-gruvbox-dark] and [gruvbox-light.itermcolors][iterm-gruvbox-light]
    files using **Settings → Profiles → Colors → Color Presets → Import**. Keep the filenames as
@@ -145,11 +155,12 @@ Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either comma
 
 Herdr uses `HERDR_CONFIG_PATH` if set, otherwise `${XDG_CONFIG_HOME:-$HOME/.config}/herdr/config.toml`.
 Pi uses `PI_CODING_AGENT_DIR` or `~/.pi/agent`; if you normally launch with `--agent-dir`, export
-that same path before running `fight-theme`. A trusted project's `theme` setting or Pi's `--use-theme`
+that same absolute path before copying themes and running `fight-theme`. A trusted project's `theme` setting or Pi's `--use-theme`
 flag overrides the saved user default. For zsh, export `ZDOTDIR` before running the command if your
 startup file is not in `$HOME`. The hook reads the selected palette from
-`${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`, so use the same exported config directory
-when running the command and starting zsh.
+`${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`, so use the same config directory when
+running the command and starting zsh. Leave `XDG_CONFIG_HOME` unset or empty for the default, or
+export an absolute directory.
 
 Run either command, then start new sessions normally. No existing sessions are restarted. Open
 iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four

@@ -88,23 +88,26 @@ def unique_object(pairs):
 
 def local_settings(palette, tomlkit):
     home = Path.home()
-    config = Path(os.environ.get("XDG_CONFIG_HOME", str(home / ".config")))
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
     if not config.is_absolute():
         raise SetupError("XDG_CONFIG_HOME must be an absolute directory")
     herdr = Path(os.environ.get("HERDR_CONFIG_PATH", str(config / "herdr/config.toml")))
-    agent = Path(os.environ.get("PI_CODING_AGENT_DIR", str(home / ".pi/agent")))
+    agent = Path(os.environ.get("PI_CODING_AGENT_DIR") or home / ".pi/agent").expanduser()
     zshrc = Path(os.environ.get("ZDOTDIR", str(home))) / ".zshrc"
     hook = ROOT / "agnoster/fight-theme.zsh"
     startup_line = f"source {shlex.quote(str(hook))} # fight-theme"
     marked = [line for line in zshrc.read_text().splitlines()
               if line.strip().endswith("# fight-theme")] if zshrc.is_file() else []
     try:
-        loaded = len(marked) == 1 and shlex.split(marked[0], comments=True) == ["source", str(hook)]
+        installed = len(marked) == 1 and shlex.split(marked[0], comments=True) == ["source", str(hook)]
     except ValueError:
-        loaded = False
-    if (not loaded or not hook.is_file()
+        installed = False
+    if (not installed or not hook.is_file()
             or not all((hook.parent / f"fight-{choice}.zsh").is_file() for choice in PALETTES)):
         raise SetupError(f"agnoster: install the Fight startup hook once in {zshrc}; expected: {startup_line}")
+    if os.environ.get("FIGHT_THEME_AGNOSTER_HOOK") != str(hook.resolve()):
+        raise SetupError("agnoster: open a new interactive zsh with Oh My Zsh agnoster and the Fight hook active, "
+                         "then run fight-theme there")
 
     def herdr_theme(before):
         try:
@@ -133,13 +136,9 @@ def local_settings(palette, tomlkit):
         old = settings.get("theme", "")
         if not isinstance(old, str) or old == "system" or "/" in old:
             raise SetupError("Pi: first select one fixed theme in user settings (not System or Automatic)")
-        packages = settings.get("packages", [])
-        direct_themes = all(
-            read_file(agent / "themes" / f"fight-{choice}.json") == (ROOT / "themes" / f"fight-{choice}.json").read_bytes()
-            for choice in PALETTES
-        )
-        if not direct_themes and not (isinstance(packages, list) and str(ROOT) in packages):
-            raise SetupError(f"Pi: install both themes in {agent / 'themes'} or install the Fight package from {ROOT}")
+        if not all(read_file(agent / "themes" / f"fight-{choice}.json")
+                   == (ROOT / "themes" / f"fight-{choice}.json").read_bytes() for choice in PALETTES):
+            raise SetupError(f"Pi: copy both Fight theme files from {ROOT / 'themes'} to {agent / 'themes'}")
         name = f"fight-{palette}"
         if old == name:
             return before
