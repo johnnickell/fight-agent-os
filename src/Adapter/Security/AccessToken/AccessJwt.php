@@ -41,8 +41,8 @@ final readonly class AccessJwt implements TokenEncoder, TokenDecoder
         try {
             $this->assertKeys($claims, self::PACKAGE_CLAIMS);
             $claims += [
-                'iss' => $this->keyring->issuer,
-                'aud' => [$this->keyring->audience],
+                'iss' => $this->keyring->issuer(),
+                'aud' => [$this->keyring->audience()],
                 'jti' => bin2hex(random_bytes(16)),
                 'nbf' => $claims['iat'],
                 // Normalize only JWT expiry downward; package/session clocks retain full precision.
@@ -50,7 +50,7 @@ final readonly class AccessJwt implements TokenEncoder, TokenDecoder
             ];
             $this->assertClaims($claims);
             $header = self::base64Url(json_encode([
-                'alg' => 'HS256', 'kid' => $this->keyring->activeKid, 'typ' => 'JWT'
+                'alg' => 'HS256', 'kid' => $this->keyring->activeKeyId(), 'typ' => 'JWT'
             ], JSON_THROW_ON_ERROR));
             $payload = self::base64Url(json_encode($claims, JSON_THROW_ON_ERROR));
             $message = $header.'.'.$payload;
@@ -140,8 +140,8 @@ final readonly class AccessJwt implements TokenEncoder, TokenDecoder
     {
         $this->assertKeys($claims, self::CLAIMS);
         if (
-            $claims['iss'] !== $this->keyring->issuer
-            || $claims['aud'] !== [$this->keyring->audience]
+            $claims['iss'] !== $this->keyring->issuer()
+            || $claims['aud'] !== [$this->keyring->audience()]
             || $claims['type'] !== 'access'
             || !is_string($claims['sub'])
             || !is_string($claims['sid'])

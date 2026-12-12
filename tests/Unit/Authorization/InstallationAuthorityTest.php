@@ -25,6 +25,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\TestCase;
+use Tests\Support\AuthorityQueries;
 
 /**
  * Proves fresh actor and installation scope checks before protected operations
@@ -181,7 +182,7 @@ final class InstallationAuthorityTest extends TestCase
         $permissions->method('getByName')->willReturn($permission);
 
         return [
-            new InstallationPermissionAdmission($users, $roles, $permissions),
+            new InstallationPermissionAdmission(AuthorityQueries::installation($users, $roles, $permissions)),
             $actor, $target, $permission, $role, $designated
         ];
     }

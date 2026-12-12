@@ -17,8 +17,16 @@ final class PasswordRejected extends RuleViolation
     /**
      * Constructs PasswordRejected
      */
-    public function __construct(public readonly PasswordRejection $reason)
+    public function __construct(private readonly PasswordRejection $reason)
     {
         parent::__construct('Password rejected: '.$reason->value);
+    }
+
+    /**
+     * Returns the safe rejection reason
+     */
+    public function reason(): PasswordRejection
+    {
+        return $this->reason;
     }
 }

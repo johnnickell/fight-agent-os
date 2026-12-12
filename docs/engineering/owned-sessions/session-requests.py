@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "3ffa136458adc762e3a83424372aa377d1b5c631"
+REVISION = "5196f2df2d795578aa5943659dccec1f6b2d77b7"
 
 
 def call(label):
@@ -18,7 +18,7 @@ with Diagram(
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="LR",
     graph_attr={
         "fontname": "DejaVu Sans", "fontsize": "17", "bgcolor": "white",
-        "pad": "0.3", "nodesep": "0.55", "ranksep": "0.7", "dpi": "120",
+        "pad": "0.3", "nodesep": "0.55", "ranksep": "0.7", "dpi": "120", "splines": "polyline",
     },
     node_attr={
         "shape": "box", "style": "rounded,filled", "fillcolor": "white", "fontname": "DejaVu Sans",
@@ -34,6 +34,7 @@ with Diagram(
 
     with Cluster("Agent OS | Application", graph_attr={"bgcolor": "#eff8ee"}):
         projection = Node("ListOwnedSessionsHandler\nReturns SessionPage with optional device hints", nodeid="projection")
+        owner = Node("GetSessionOwnerHandler\nReads the exact session owner", nodeid="owner")
 
     with Cluster("Fight Access Control | package handlers", graph_attr={"bgcolor": "#fff7e6"}):
         active = Node("ListActiveSessionsHandler\nAuthoritative page and current marker", nodeid="active")
@@ -43,4 +44,5 @@ with Diagram(
     security >> call("R1: DELETE_OWN_SESSIONS") >> revoking
     listing >> call("L2: via QueryBus") >> projection
     projection >> call("L3: via QueryBus") >> active
-    revoking >> call("R2: via CommandBus") >> revoke
+    revoking >> call("R2: via QueryBus") >> owner
+    revoking >> call("R3: via CommandBus after owner check") >> revoke

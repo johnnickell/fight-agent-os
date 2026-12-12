@@ -17,6 +17,7 @@ use App\Adapter\Persistence\PostgresManagedPolicyUnitOfWork;
 use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Adapter\Persistence\Repository\PostgresRefreshSessionRepository;
 use App\Domain\Authorization\MembershipEvidenceRepository;
+use App\Domain\Security\Session\BrowserSessionOwnership;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\ManagedPolicy\ManagedPolicyUnitOfWork;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
@@ -77,12 +78,15 @@ return static function (Container $container): void {
             $container->get(AuthenticationAuthorityFences::class)
         );
     });
-    $container->set(RefreshSessionRepository::class, static function (Container $container): RefreshSessionRepository {
-        return new PostgresRefreshSessionRepository(
+    $container->set(PostgresRefreshSessionRepository::class, static fn(Container $container) =>
+        new PostgresRefreshSessionRepository(
             $container->get(Connection::class),
             $container->get(AuthenticationAuthorityFences::class)
-        );
-    });
+        ));
+    $container->set(RefreshSessionRepository::class, static fn(Container $container): RefreshSessionRepository =>
+        $container->get(PostgresRefreshSessionRepository::class));
+    $container->set(BrowserSessionOwnership::class, static fn(Container $container): BrowserSessionOwnership =>
+        $container->get(PostgresRefreshSessionRepository::class));
     $container->set(PasswordResetGrantRepository::class, static function (
         Container $container
     ): PasswordResetGrantRepository {

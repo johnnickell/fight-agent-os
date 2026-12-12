@@ -17,7 +17,7 @@ final readonly class TrustedOperator
     /**
      * Constructs TrustedOperator
      */
-    public function __construct(public UserId $operatorId, public string $auditActorId)
+    public function __construct(private UserId $operatorId, private string $auditActorId)
     {
         if (
             preg_match('/\A[a-z][a-z0-9_-]{0,31}:[0-9a-f-]{36}\z/D', $auditActorId) !== 1
@@ -25,5 +25,21 @@ final readonly class TrustedOperator
         ) {
             throw new InvalidArgumentException('Invalid installation operator attribution.');
         }
+    }
+
+    /**
+     * Returns the operator identity
+     */
+    public function operatorId(): UserId
+    {
+        return $this->operatorId;
+    }
+
+    /**
+     * Returns the audit actor attribution
+     */
+    public function auditActorId(): string
+    {
+        return $this->auditActorId;
     }
 }

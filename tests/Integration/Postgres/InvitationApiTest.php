@@ -59,6 +59,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 use Tooling\OpenApi\Document;
 
 /**
@@ -145,9 +146,7 @@ final class InvitationApiTest extends TestCase
         $container->set(AuthenticateAccessToken::class, fn(Container $c): AuthenticateAccessToken =>
             new AuthenticateAccessToken(
                 $tokens->jwt,
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $this->clock
+                AuthorityQueries::withClock($c, $this->clock)
             ));
         $container->set(AuthoritativePrincipalResolver::class, fn(Container $c): AuthoritativePrincipalResolver =>
             new AuthoritativePrincipalResolver(

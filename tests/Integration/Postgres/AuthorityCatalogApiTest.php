@@ -27,10 +27,14 @@ use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
+use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
+use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
@@ -58,6 +62,7 @@ use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 use Tests\Support\CatalogQueryProbe;
 use Tooling\OpenApi\Document;
 
@@ -133,9 +138,7 @@ final class AuthorityCatalogApiTest extends TestCase
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
         $container->set(AuthenticateAccessToken::class, static fn(Container $c) => new AuthenticateAccessToken(
             $tokens->jwt,
-            $c->get(UserRepository::class),
-            $c->get(RefreshSessionRepository::class),
-            $tokens->clock
+            AuthorityQueries::withClock($c, $tokens->clock)
         ));
         $container->set(AuthoritativePrincipalResolver::class, static fn(Container $c) =>
             new AuthoritativePrincipalResolver(
@@ -181,7 +184,9 @@ final class AuthorityCatalogApiTest extends TestCase
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
         $this->token = $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
-        $this->probe = new CatalogQueryProbe();
+        $this->probe = new CatalogQueryProbe([
+            GetPermissionById::class, ListPermissions::class, GetRoleById::class, ListRoles::class
+        ]);
         $container->get('messaging.query.bus')->addFilter($this->probe);
     }
 

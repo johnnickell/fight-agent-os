@@ -22,6 +22,8 @@ use App\Adapter\Security\AccessToken\SystemAccessClock;
 use App\Adapter\Security\HmacCsrfProofs;
 use App\Application\Security\Csrf\Clock\CsrfClock;
 use App\Domain\Authorization\InstallationManagedPolicy;
+use App\Domain\Authorization\Permission\Query\GetPermissionByName;
+use App\Domain\Security\Session\Query\CheckAccessSession;
 use DateTimeImmutable;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
@@ -152,7 +154,9 @@ final class ApiActionSecurityTest extends TestCase
         $realQueries = $container->get(QueryBus::class);
         $spy = $this->createMock(QueryBus::class);
         $spy->method('fetch')->willReturnCallback(function ($query) use ($realQueries) {
-            ++$this->queries;
+            if (!$query instanceof CheckAccessSession && !$query instanceof GetPermissionByName) {
+                ++$this->queries;
+            }
 
             return $realQueries->fetch($query);
         });
@@ -201,7 +205,7 @@ final class ApiActionSecurityTest extends TestCase
     }
 
     /**
-     * Rejects missing, invalid and stale authority before Action construction and package query work
+     * Rejects missing, invalid and stale authority before Action construction and feature query work
      */
     #[DataProvider('refusals')]
     public function testRefusedBeforeConstruction(string $case): void
@@ -549,7 +553,7 @@ final class ApiActionSecurityTest extends TestCase
     }
 
     /**
-     * Refuses invalid authority across every protected operation before query dispatch or durable mutation
+     * Refuses invalid authority across every protected operation before feature query dispatch or durable mutation
      */
     #[DataProvider('integratedAuthorityStates')]
     public function testIntegratedAuthenticationDenials(string $state): void

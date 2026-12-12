@@ -24,8 +24,18 @@ final readonly class SessionPage
      * @phpstan-param ResultSet<SessionView> $sessions
      * @phpstan-param array<string, DeviceDescriptor> $devices
      */
-    public function __construct(public ResultSet $sessions, private array $devices = [])
+    public function __construct(private ResultSet $sessions, private array $devices = [])
     {
+    }
+
+    /**
+     * Returns the package session page
+     *
+     * @return ResultSet<SessionView>
+     */
+    public function sessions(): ResultSet
+    {
+        return $this->sessions;
     }
 
     /**

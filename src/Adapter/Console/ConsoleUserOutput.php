@@ -26,15 +26,16 @@ final class ConsoleUserOutput
         bool $suggestCorrection = true
     ): void {
         $text = $fallback;
-        if ($outcome->knownUserId !== null) {
+        $knownUserId = $outcome->knownUserId();
+        if ($knownUserId !== null) {
             $correction = './bin/console user:role:add --internal --operator='.$operatorId;
-            $correction .= ' --user='.$outcome->knownUserId->toString().' --role='.$roleId;
+            $correction .= ' --user='.$knownUserId->toString().' --role='.$roleId;
             $text = json_encode([
                 'status'     => 'partial_or_uncertain',
-                'user_id'    => $outcome->knownUserId->toString(),
+                'user_id'    => $knownUserId->toString(),
                 'role_id'    => $roleId,
-                'assignment' => $outcome->assignment,
-                'audit'      => $outcome->audit,
+                'assignment' => $outcome->assignment(),
+                'audit'      => $outcome->audit(),
                 ...($suggestCorrection ? [
                     'correction' => $correction
                 ] : [])

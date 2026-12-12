@@ -21,11 +21,11 @@ return static function (Container $container): void {
         return new HttpSecurityConfiguration($environment);
     });
     $container->set(SecurityHeaders::class, static fn(Container $container): SecurityHeaders =>
-        new SecurityHeaders($container->get(HttpSecurityConfiguration::class)->production));
+        new SecurityHeaders($container->get(HttpSecurityConfiguration::class)->isProduction()));
     $container->set(CanonicalTransport::class, static fn(Container $container): CanonicalTransport =>
         new CanonicalTransport(
             $container->get(HmacCsrfProofs::class),
-            $container->get(HttpSecurityConfiguration::class)->production
+            $container->get(HttpSecurityConfiguration::class)->isProduction()
         ));
     $container->set(SameOriginApi::class, static fn(Container $container): SameOriginApi =>
         new SameOriginApi($container->get(HmacCsrfProofs::class)));

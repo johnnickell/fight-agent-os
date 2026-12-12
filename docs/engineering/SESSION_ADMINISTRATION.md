@@ -52,7 +52,9 @@ adopts Common v1.5.0 at `06fb5cd3720af9cf8295198f74040d95b64c5155` while retaini
 see [current transaction composition and failure recovery](TRANSACTIONS.md). No vendor patch or development snapshot is used.
 
 `RevokeSession` accepts actor/current/target-session/reason, **not an explicit target user**. The HTTP adapter
-therefore checks the selected session's owner against the path user before dispatch. Session ownership is
+therefore reads the exact session owner through the registered `GetSessionOwner` query and compares it with
+the path user before dispatch. The owner read also covers inactive sessions so that the package, not the query,
+decides whether the session can be revoked. Session ownership is
 immutable: `PostgresRefreshSessionRepository::replace` rejects owner/ID changes and compares complete expected
 state/revision. The package handler rereads usable state and invokes its actor/actual-owner callback, then
 optimistically replaces only that session. With Access Control v0.11.0 and Common v1.5.1,

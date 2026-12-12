@@ -4,16 +4,24 @@ declare(strict_types=1);
 
 namespace App\Adapter\Authorization;
 
+use App\Domain\Authorization\Permission\Query\GetPermissionByName;
+use App\Domain\Authorization\Role\Query\GetRoleByName;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
+use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
+use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Messaging\Query\QueryBus;
+use UnexpectedValueException;
 
 /**
  * Class InstallationPermissionAdmission
@@ -25,11 +33,8 @@ final readonly class InstallationPermissionAdmission
     /**
      * Constructs InstallationPermissionAdmission
      */
-    public function __construct(
-        private UserRepository $users,
-        private RoleRepository $roles,
-        private PermissionRepository $permissions
-    ) {
+    public function __construct(private QueryBus $queryBus)
+    {
     }
 
     /**
@@ -44,18 +49,14 @@ final readonly class InstallationPermissionAdmission
         PermissionName $required,
         ?UserId $targetId = null
     ): void {
-        $actor = $this->users->getById($actorId);
-        if (
-            $actor === null
-            || !$actor->getId()->equals($actorId)
-            || $actor->getState() !== UserState::ACTIVE
-        ) {
+        $actor = $this->findUser($actorId);
+        if ($actor === null || $actor->getState() !== UserState::ACTIVE) {
             throw new PermissionDenied('The current actor cannot administer this installation.');
         }
 
-        $permission = $this->permissions->getByName($required);
+        $permission = $this->queryBus->fetch(new GetPermissionByName($required));
         if (
-            $permission === null
+            !$permission instanceof PermissionView
             || !$permission->getName()->equals($required)
             || !$permission->isManaged()
             || $permission->getTier() !== PermissionTier::SUPER_ADMIN_ONLY
@@ -63,22 +64,36 @@ final readonly class InstallationPermissionAdmission
             throw new PermissionDenied('The installation permission is unavailable.');
         }
 
-        $managedRole = $this->roles->getByName(RoleName::fromString(Role::SUPER_ADMIN_NAME));
+        $managedRole = $this->queryBus->fetch(new GetRoleByName(RoleName::fromString(Role::SUPER_ADMIN_NAME)));
         if (
-            $managedRole === null
+            !$managedRole instanceof RoleView
             || !$managedRole->isManaged()
             || $managedRole->getName()->toString() !== Role::SUPER_ADMIN_NAME
-            || !$actor->hasRole($managedRole->getId())
-            || !$managedRole->hasPermission($permission->getId())
+            || !array_any($actor->getRoleIds(), static fn(RoleId $id): bool => $id->equals($managedRole->getRoleId()))
+            || !array_any(
+                $managedRole->getPermissionIds(),
+                static fn(PermissionId $id): bool => $id->equals($permission->getPermissionId())
+            )
         ) {
             throw new PermissionDenied('The actor lacks the installation permission.');
         }
 
-        if ($targetId !== null) {
-            $target = $this->users->getById($targetId);
-            if ($target === null || !$target->getId()->equals($targetId)) {
-                throw new PermissionDenied('The target is outside the installation.');
-            }
+        if ($targetId !== null && $this->findUser($targetId) === null) {
+            throw new PermissionDenied('The target is outside the installation.');
         }
+    }
+
+    /**
+     * Resolves an exact installed user without disclosing absence or a mismatched lookup
+     */
+    private function findUser(UserId $userId): ?UserView
+    {
+        try {
+            $user = $this->queryBus->fetch(new GetUserById($userId));
+        } catch (ResourceNotFound | UnexpectedValueException) {
+            return null;
+        }
+
+        return $user instanceof UserView && $user->getUserId()->equals($userId) ? $user : null;
     }
 }

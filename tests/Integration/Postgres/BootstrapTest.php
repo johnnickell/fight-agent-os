@@ -6,7 +6,7 @@ namespace Tests\Integration\Postgres;
 
 use App\Adapter\Console\SafeConsoleApplication;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
-use App\Application\Authorization\IncompleteBootstrap;
+use App\Application\Bootstrap\IncompleteBootstrap;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Bootstrap\BootstrapProgress;
@@ -113,7 +113,7 @@ final class BootstrapTest extends TestCase
         self::assertTrue($this->bootstrap($command)->isComplete());
         $user = $this->connection->fetchAssociative('SELECT * FROM users');
         self::assertIsArray($user);
-        self::assertSame((string) $command->userId, $user['id']);
+        self::assertSame((string) $command->userId(), $user['id']);
         self::assertSame('pending_activation', $user['state']);
         self::assertNull($user['password_hash']);
         self::assertSame([InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID], $this->connection->fetchFirstColumn(
@@ -131,11 +131,11 @@ final class BootstrapTest extends TestCase
             'user.bootstrap_completed', 'user.invitation_delivery.failed', 'user.invited', 'user.role_assigned'
         ], array_column($audit, 'action'));
         foreach ($audit as $row) {
-            self::assertSame((string) $command->userId, $row['subject_id']);
+            self::assertSame((string) $command->userId(), $row['subject_id']);
             $context = json_decode($row['context'], true, flags: JSON_THROW_ON_ERROR);
             if ($row['action'] === 'user.bootstrap_completed') {
                 self::assertSame([], $context);
-                self::assertSame('bootstrap:'.$command->operator->operatorId, $row['actor_id']);
+                self::assertSame('bootstrap:'.$command->operator()->operatorId(), $row['actor_id']);
                 continue;
             }
             self::assertInstanceOf(SystemId::class, AuditEvidence::fromArray($context)->actorId());
@@ -145,7 +145,7 @@ final class BootstrapTest extends TestCase
             self::assertSame('system', $event['actor_kind']);
             self::assertSame(SystemId::generate()->toString(), $event['actor_id']);
         }
-        self::assertSame('refused', $this->bootstrap($this->command())->admission);
+        self::assertSame('refused', $this->bootstrap($this->command())->admission());
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
 
         $this->clock->time = $this->clock->now()->modify('+1 minute');
@@ -155,7 +155,7 @@ final class BootstrapTest extends TestCase
         self::assertSame($grant['delivery_id'], $due[0]->getDeliveryId()->toString());
         $worker->get(CommandBus::class)->execute(new DeliverUserInvitation(
             SystemId::generate(),
-            $command->userId,
+            $command->userId(),
             $due[0]->getDeliveryId()
         ));
         self::assertSame(2, $this->providerCalls);
@@ -172,17 +172,17 @@ final class BootstrapTest extends TestCase
         );
         $state = $this->bootstrap($this->command());
         self::assertFalse($state->isComplete());
-        self::assertSame('admitted', $state->admission);
-        self::assertSame($users === 0 ? 'missing' : 'confirmed', $state->invitation);
-        self::assertSame($assignments === 0 ? 'missing' : 'confirmed', $state->assignment);
-        self::assertSame('unconfirmed', $state->audit);
+        self::assertSame('admitted', $state->admission());
+        self::assertSame($users === 0 ? 'missing' : 'confirmed', $state->invitation());
+        self::assertSame($assignments === 0 ? 'missing' : 'confirmed', $state->assignment());
+        self::assertSame('unconfirmed', $state->audit());
         self::assertSame($users, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
         $before = $this->connection->fetchAllAssociative('SELECT * FROM activation_grants');
         $this->connection->executeStatement('ALTER TABLE '.$table.' DROP CONSTRAINT bootstrap_test_abort');
         $this->container = $this->newContainer();
         // Same email is a normal conflict, not automatic resend/resume of a retained invitation.
         $retry = $this->bootstrap($this->command());
-        self::assertSame($assignments === 0 ? 'admitted' : 'refused', $retry->admission);
+        self::assertSame($assignments === 0 ? 'admitted' : 'refused', $retry->admission());
         self::assertSame($users === 0, $retry->isComplete());
         if ($users !== 0) {
             self::assertSame($before, $this->connection->fetchAllAssociative('SELECT * FROM activation_grants'));
@@ -210,14 +210,14 @@ final class BootstrapTest extends TestCase
         $old = $this->command();
         $this->connection->insert('installation_bootstrap', [
             'singleton'   => true,
-            'operator_id' => $old->operator->operatorId->toString(),
-            'target_id'   => (string) $old->userId,
+            'operator_id' => $old->operator()->operatorId()->toString(),
+            'target_id'   => (string) $old->userId(),
             'email'       => 'historical@example.test'
         ]);
         $this->connection->insert('audit_evidence', [
-            'actor_id'     => $old->operator->auditActorId,
+            'actor_id'     => $old->operator()->auditActorId(),
             'action'       => 'user.bootstrap_claimed',
-            'subject_id'   => (string) $old->userId,
+            'subject_id'   => (string) $old->userId(),
             'subject_type' => 'user',
             'context'      => '{}'
         ]);
@@ -229,10 +229,10 @@ final class BootstrapTest extends TestCase
             'ALTER TABLE user_role_assignments ADD CONSTRAINT bootstrap_test_abort CHECK (FALSE)'
         );
         $first = $this->command();
-        self::assertSame('missing', $this->bootstrap($first)->assignment);
+        self::assertSame('missing', $this->bootstrap($first)->assignment());
         $grant = $this->connection->fetchAssociative(
             'SELECT * FROM activation_grants WHERE user_id = ?',
-            [(string) $first->userId]
+            [(string) $first->userId()]
         );
         $this->connection->executeStatement('ALTER TABLE user_role_assignments DROP CONSTRAINT bootstrap_test_abort');
         $environment = getenv();
@@ -254,7 +254,7 @@ final class BootstrapTest extends TestCase
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
         self::assertSame($grant, $this->connection->fetchAssociative(
             'SELECT * FROM activation_grants WHERE user_id = ?',
-            [(string) $first->userId]
+            [(string) $first->userId()]
         ));
         self::assertSame($history, $this->connection->fetchAllAssociative('SELECT * FROM installation_bootstrap'));
         self::assertSame($audit, $this->connection->fetchAssociative(
@@ -275,9 +275,9 @@ final class BootstrapTest extends TestCase
             }
         );
         $state = $this->bootstrap($this->command());
-        self::assertSame('confirmed', $state->invitation);
-        self::assertSame($assignment, $state->assignment);
-        self::assertSame('unconfirmed', $state->audit);
+        self::assertSame('confirmed', $state->invitation());
+        self::assertSame($assignment, $state->assignment());
+        self::assertSame('unconfirmed', $state->audit());
         self::assertFalse($state->isComplete());
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM activation_grants'));
     }
@@ -303,10 +303,10 @@ final class BootstrapTest extends TestCase
         self::assertTrue($this->bootstrap($command)->isComplete());
         $this->connection->executeStatement('UPDATE users SET state = ?, password_hash = ? WHERE id = ?', [
             $state, $state === 'pending_activation' ? null : password_hash(bin2hex(random_bytes(16)), PASSWORD_BCRYPT),
-            (string) $command->userId
+            (string) $command->userId()
         ]);
         $this->container = $this->newContainer();
-        self::assertSame('refused', $this->bootstrap($this->command())->admission);
+        self::assertSame('refused', $this->bootstrap($this->command())->admission());
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM users'));
     }
 
@@ -332,8 +332,8 @@ final class BootstrapTest extends TestCase
             'ALTER TABLE activation_grants ADD CONSTRAINT bootstrap_test_abort CHECK ('.$check.')'
         );
         $state = $this->bootstrap($this->command());
-        self::assertSame('confirmed', $state->invitation);
-        self::assertSame('missing', $state->assignment);
+        self::assertSame('confirmed', $state->invitation());
+        self::assertSame('missing', $state->assignment());
         self::assertSame($status, $this->connection->fetchOne('SELECT delivery_status FROM activation_grants'));
         self::assertSame($calls, $this->providerCalls);
         $this->connection->executeStatement('ALTER TABLE activation_grants DROP CONSTRAINT bootstrap_test_abort');
@@ -466,13 +466,13 @@ final class BootstrapTest extends TestCase
     {
         $command = $this->command();
         $progress = $this->container->get(BootstrapProgress::class);
-        self::assertSame('missing', $progress->inspect($command)->invitation);
+        self::assertSame('missing', $progress->inspect($command)->invitation());
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
         self::assertTrue($this->bootstrap($command)->isComplete());
         $this->connection->executeStatement("UPDATE users SET email = 'changed@example.test' WHERE id = ?", [
-            (string) $command->userId
+            (string) $command->userId()
         ]);
-        self::assertSame('unknown', $progress->inspect($command)->invitation);
+        self::assertSame('unknown', $progress->inspect($command)->invitation());
     }
 
     /**
@@ -483,7 +483,7 @@ final class BootstrapTest extends TestCase
         try {
             $this->container->get(CommandBus::class)->execute($command);
         } catch (IncompleteBootstrap $failure) {
-            return $failure->state;
+            return $failure->state();
         }
 
         return $this->container->get(BootstrapProgress::class)->inspect($command);

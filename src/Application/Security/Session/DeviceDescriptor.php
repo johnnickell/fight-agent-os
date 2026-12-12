@@ -15,8 +15,24 @@ final readonly class DeviceDescriptor
      * Constructs DeviceDescriptor
      */
     public function __construct(
-        public BrowserFamily $browserFamily = BrowserFamily::UNKNOWN,
-        public DeviceClass $deviceClass = DeviceClass::UNKNOWN
+        private BrowserFamily $browserFamily = BrowserFamily::UNKNOWN,
+        private DeviceClass $deviceClass = DeviceClass::UNKNOWN
     ) {
+    }
+
+    /**
+     * Returns the coarse browser family
+     */
+    public function browserFamily(): BrowserFamily
+    {
+        return $this->browserFamily;
+    }
+
+    /**
+     * Returns the coarse device class
+     */
+    public function deviceClass(): DeviceClass
+    {
+        return $this->deviceClass;
     }
 }

@@ -83,9 +83,9 @@ final class OrdinaryInvitationTest extends TestCase
         self::assertInstanceOf(AssignRoleToUser::class, $this->effects[1]);
         self::assertInstanceOf(SystemId::class, $this->effects[0]->getActorId());
         self::assertInstanceOf(SystemId::class, $this->effects[1]->getActorId());
-        self::assertSame('console:'.$message->operator->operatorId, $this->evidence[0]->actorId);
-        self::assertTrue($this->evidence[0]->userId->equals($message->userId));
-        self::assertTrue($this->evidence[0]->roleId->equals($this->effects[1]->getRoleId()));
+        self::assertSame('console:'.$message->operator->operatorId(), $this->evidence[0]->actorId());
+        self::assertTrue($this->evidence[0]->userId()->equals($message->userId));
+        self::assertTrue($this->evidence[0]->roleId()->equals($this->effects[1]->getRoleId()));
         self::assertSame($message->toArray(), InviteOrdinaryUser::fromArray($message->toArray())->toArray());
     }
 
@@ -174,18 +174,27 @@ final class OrdinaryInvitationTest extends TestCase
         });
         $message = $this->invitation();
         $outcome = $this->failure($operation, $message);
-        self::assertSame($message->userId, $outcome->knownUserId);
-        self::assertSame('missing', $outcome->assignment);
-        self::assertSame('unconfirmed', $outcome->audit);
+        self::assertSame($message->userId, $outcome->knownUserId());
+        self::assertSame('missing', $outcome->assignment());
+        self::assertSame('unconfirmed', $outcome->audit());
         self::assertSame([], $this->evidence);
+        $invocationId = Uuid::comb();
         $role = new AddUserRole(
             $message->operator,
             $message->userId,
             RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID),
-            Uuid::comb()
+            $invocationId
         );
         $this->operation()->execute($role);
-        self::assertSame($role->toArray(), AddUserRole::fromArray($role->toArray())->toArray());
+        $expected = [
+            'operator_id'    => $message->operator->operatorId()->toString(),
+            'audit_actor_id' => $message->operator->auditActorId(),
+            'user_id'        => $message->userId->toString(),
+            'role_id'        => InstallationManagedPolicy::USER_ROLE_ID,
+            'invocation_id'  => $invocationId->toString()
+        ];
+        self::assertSame($expected, $role->toArray());
+        self::assertSame($expected, AddUserRole::fromArray($expected)->toArray());
         self::assertCount(1, $this->evidence);
     }
 
@@ -200,13 +209,13 @@ final class OrdinaryInvitationTest extends TestCase
             throw new RuntimeException('private-marker');
         }, inspection: $inspection);
         $outcome = $this->failure($operation, $this->invitation());
-        self::assertNull($outcome->knownUserId);
-        self::assertSame('unknown', $outcome->assignment);
+        self::assertNull($outcome->knownUserId());
+        self::assertSame('unknown', $outcome->assignment());
         $target = UserId::generate();
         $this->user = $this->view($target);
         $outcome = $this->failure($operation, $this->roleAddition($target));
-        self::assertNull($outcome->knownUserId);
-        self::assertSame('unknown', $outcome->assignment);
+        self::assertNull($outcome->knownUserId());
+        self::assertSame('unknown', $outcome->assignment());
     }
 
     /**
@@ -384,7 +393,7 @@ final class OrdinaryInvitationTest extends TestCase
             return $normal;
         });
         $outcome = $this->failure($operation, $this->roleAddition($target));
-        self::assertSame('unconfirmed', $outcome->audit);
+        self::assertSame('unconfirmed', $outcome->audit());
         self::assertSame([], $this->evidence);
     }
 
@@ -489,10 +498,10 @@ final class OrdinaryInvitationTest extends TestCase
             }
 
             if ($outcome === 'confirmed') {
-                return new MembershipState($evidence->userId, 'confirmed', 'confirmed');
+                return new MembershipState($evidence->userId(), 'confirmed', 'confirmed');
             }
 
-            return new MembershipState($evidence->userId, 'missing', 'unconfirmed');
+            return new MembershipState($evidence->userId(), 'missing', 'unconfirmed');
         });
         $application = new SafeConsoleApplication();
         $application->setAutoExit(false);
@@ -633,17 +642,17 @@ final class OrdinaryInvitationTest extends TestCase
         $inspection->method('inspect')->willReturnCallback(function (
             OperatorMembershipEvidence $fact
         ): MembershipState {
-            if ($this->user === null || !$this->user->getUserId()->equals($fact->userId)) {
+            if ($this->user === null || !$this->user->getUserId()->equals($fact->userId())) {
                 return new MembershipState();
             }
             $confirmed = false;
             foreach ($this->evidence as $record) {
-                $confirmed = $confirmed || $record->invocationId->toString() === $fact->invocationId->toString();
+                $confirmed = $confirmed || $record->invocationId()->toString() === $fact->invocationId()->toString();
             }
 
             return new MembershipState(
-                $fact->userId,
-                in_array($fact->roleId, $this->user->getRoleIds()) ? 'confirmed' : 'missing',
+                $fact->userId(),
+                in_array($fact->roleId(), $this->user->getRoleIds()) ? 'confirmed' : 'missing',
                 $confirmed ? 'confirmed' : 'unconfirmed'
             );
         });
@@ -659,7 +668,7 @@ final class OrdinaryInvitationTest extends TestCase
         try {
             $bus->execute($command);
         } catch (IncompleteMembership $failure) {
-            return $failure->state;
+            return $failure->state();
         }
 
         self::fail('Expected incomplete membership.');
