@@ -2,7 +2,7 @@
 
 Shared controls, branding, and human-account screens for Fight applications. The ES module package uses React and React DOM 19, Bootstrap 5, React-Bootstrap, and strict TypeScript. The host supplies one copy of each React peer. Do not bring in Tailwind or a second styling system.
 
-This guide is for `0.2.0`. Once that exact version is available on the public npm registry, install it with `npm install --save-exact @fight-systems/react-foundation@0.2.0`. Before publication, install the reviewed `.tgz` by passing its path to `npm install --save-exact` instead. Commit the host manifest and lockfile together. Installing the library does not install account endpoints or provision users.
+This guide is for the `0.3.0` candidate. Once that exact version is available on the public npm registry, install it with `npm install --save-exact @fight-systems/react-foundation@0.3.0`. Before publication, install the reviewed `.tgz` by passing its path to `npm install --save-exact` instead. Commit the host manifest and lockfile together. Installing the library does not install account endpoints or provision users.
 
 ## Use the public entry points
 
@@ -151,6 +151,14 @@ Symfony's account endpoints were qualified in local `dev` mode. This handoff doe
 
 Mount `RolesPage` with `cache={session.authority}`, `catalog={session.authorityCatalog}` and
 `mutations={session.customRoles}`. Mount `PermissionsPage` with the same cache and catalog only.
+
+For `0.3.0`, upgrade the server and browser together. Grant and revoke send only `confirm: true` and the opaque
+`expected_revision` from membership or the previous confirmed response. Successful no-store JSend must return
+only `{ "revision": "…" }` in `data`. Use the revision established by that request, never a later snapshot.
+The Agent OS host uses Access Control `v0.12.0` for the revision check inside the transaction, including no-ops.
+On conflict, denial, lost or malformed response, or retired UI context, Apply stops. It shows partial results
+in the surviving context, reloads authorized state, and discards the draft. Do not retry without fresh
+confirmation. Older hosts should stay on a matching API/client pair until their adapters implement this contract.
 Register separate `READ_ROLES` and `READ_PERMISSIONS` requirements in the host router and navigation.
 Use `authorityCatalogTablePolicy` with the shared URL helpers to preserve safe table options through host
 navigation. The pages read sorted server pages and do not support free-text search or filters. The host can

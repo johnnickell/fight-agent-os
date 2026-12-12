@@ -347,7 +347,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00425](00425-TASK.md) | Initialize configuration and resolve the first database context | [TICKET-00103 — Register the created checkout and complete the handoff](../tickets/00103-TICKET.md) | needs-info | [TASK-00424](00424-TASK.md), [TASK-00405](00405-TASK.md), [TASK-00103](00103-TASK.md) | Identify supported new-Project database initialization distinct from Markdown migration and post-cutover guards | — |
 | — | [TASK-00428](00428-TASK.md) | Request and recover a bounded support explanation | [TICKET-00104 — Explain creation failures with bounded support assistance](../tickets/00104-TICKET.md) | needs-info | [TASK-00427](00427-TASK.md), [TASK-00250](00250-TASK.md), [TASK-00346](00346-TASK.md), [TASK-00354](00354-TASK.md) | Identify a legitimate attempt-Workspace-scoped Agent and Harness authority supplier before Project registration exists | — |
 | — | [TASK-00443](00443-TASK.md) | Configure and run currently authorized scheduled synchronization | [TICKET-00109 — Synchronize the designated checkout safely](../tickets/00109-TICKET.md) | needs-info | [TASK-00442](00442-TASK.md) | Resolve the genuine scheduled actor-delegation-revocation contract and qualify its enrolled synchronization target | — |
-| — | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | — (standalone bug) | needs-info | — | A published Access Control release must enforce the caller's Role revision for both membership commands. | — |
 
 ## Engineering qualification needed
 
@@ -777,5 +776,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00691](00691-TASK.md) | Expose the current realtime grant from the public account session | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #434](https://github.com/johnnickell/fight-agent-os/pull/434) |
 | — | [TASK-00701](00701-TASK.md) | Support safe realtime grant renewal across starter projects | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | done | — | [PR #442](https://github.com/johnnickell/fight-agent-os/pull/442) |
 | — | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | — (standalone bug) | done | — | [PR #448](https://github.com/johnnickell/fight-agent-os/pull/448) |
+| — | [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | — (standalone bug) | done | — | [PR #456](https://github.com/johnnickell/fight-agent-os/pull/456) |
 | — | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | — (standalone bug) | done | — | [PR #449](https://github.com/johnnickell/fight-agent-os/pull/449) |
 <!-- /planning:board -->

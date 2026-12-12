@@ -146,7 +146,10 @@ Doctrine transaction and owned PostgreSQL reference/optimistic fences protect wr
 {"operation":"apply","policy_sha256":"bcf091f15a00e0611174a14344242bff0e448a8b2e3dde2300cc3c64a0129e8b","status":"applied"}
 ```
 
-Repeat apply leaves unchanged definitions, memberships and timestamps unchanged. The tagged package emits
+Access Control v0.12.0 binds apply to a PostgreSQL transaction that takes an installation-wide advisory lock
+before the first inventory read, including on an empty installation. An overlapping apply rolls back with a
+conflict; the lock releases at commit or rollback. Repeat apply leaves definitions, memberships and timestamps
+unchanged. The tagged package emits
 `ManagedPolicyReconciled` **after commit even for a no-op**; this is an in-process event, not a durable audit/outbox
 receipt. There is no managed-policy subscriber installed. The console does not print raw events or serialize
 `CommandFailedEvent`, whose package payload can contain private failure details. Future subscribers must not

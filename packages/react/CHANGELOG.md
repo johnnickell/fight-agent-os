@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 — release candidate
+
+- **Breaking Roles API cutover:** Grant and revoke send `confirm: true` and `expected_revision`. Apply starts
+  with the displayed membership revision and uses each request's exact returned `data.revision` for the next
+  request. A conflict or unconfirmed response stops Apply, retains confirmed feedback, and requires a fresh
+  read and confirmation. Publish matching API and browser assets together; confirm-only requests and null
+  membership success data are not supported. Direct `changePermission` callers now receive the settled revision
+  instead of `true`.
+- Password Change displays fixed field feedback for a wrong current password without signing out. Lost authority
+  still follows the existing sign-in recovery path.
 
 - `ResetCompletionJourney` and `PasswordChangePage` clear the password fields and block resubmission when a sent request cannot be confirmed. Reset completion also clears the reset link and offers sign-in. Password change stays blocked after the app reopens and restores the old sign-in. The account session uses a marker with no credentials or account details and clears it on a successful new sign-in, not on cookie restoration. Preparation failures and definitive, correctable rejections still allow another attempt. Confirmed success is unchanged; no host workaround is needed.
 

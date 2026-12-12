@@ -159,6 +159,28 @@ describe('real authenticated change form', () => {
     expect(document.querySelector('input')).toBeNull();
     d.authority.dispose();
   });
+  it('focuses current-password feedback without retiring the session', async () => {
+    const d = passwordChangeDependencies(() =>
+      Promise.resolve(
+        jsonResponse(
+          {
+            status: 'fail',
+            data: { fields: { 'body.current_password': ['Current password is incorrect.'] } }
+          },
+          422,
+          false
+        )
+      )
+    );
+    await d.authority.load();
+    render(<PasswordChangePage {...d} />);
+    await enter();
+    await submit();
+    expect(await screen.findByText(/Current password is incorrect/)).toBeVisible();
+    expect(screen.getByLabelText('Current password (required)')).toHaveFocus();
+    expect(d.tokens.getAccessToken()).not.toBeNull();
+    d.authority.dispose();
+  });
   it('ignores superseded server feedback without clearing edited fields or exposing private messages', async () => {
     const pending = deferred<Response>();
     const d = passwordChangeDependencies(() => pending.promise);

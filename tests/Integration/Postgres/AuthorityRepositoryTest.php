@@ -291,7 +291,8 @@ final class AuthorityRepositoryTest extends TestCase
         $handler->handle(CommandMessage::create(new GrantPermissionToCustomRole(
             $actor,
             $role->getId(),
-            $eligible->getId()
+            $eligible->getId(),
+            $role->getRevision()
         )));
         self::assertTrue($this->roles->getById($role->getId())->hasPermission($eligible->getId()));
 
@@ -299,7 +300,8 @@ final class AuthorityRepositoryTest extends TestCase
         $handler->handle(CommandMessage::create(new GrantPermissionToCustomRole(
             $actor,
             $role->getId(),
-            $eligible->getId()
+            $eligible->getId(),
+            $role->getRevision()->next()
         )));
         self::assertEquals($at->modify('+1 second'), $this->roles->getById($role->getId())->getUpdatedAt());
 
@@ -307,7 +309,8 @@ final class AuthorityRepositoryTest extends TestCase
             $handler->handle(CommandMessage::create(new GrantPermissionToCustomRole(
                 $actor,
                 $role->getId(),
-                $protected->getId()
+                $protected->getId(),
+                $role->getRevision()->next()
             )));
             self::fail('A protected Permission must not be granted to a custom Role.');
         } catch (RuleViolation) {
