@@ -153,14 +153,18 @@ Oh My Zsh's agnoster prompt, and Pi. Set up all four before running either comma
    profile. It refuses Dynamic Profiles, a custom preferences folder, and separate color slots:
    the command writes one color set, not both appearance slots.
 
-Herdr uses `HERDR_CONFIG_PATH` if set, otherwise `${XDG_CONFIG_HOME:-$HOME/.config}/herdr/config.toml`.
+Herdr uses `HERDR_CONFIG_PATH` if set. Without that override, leave `XDG_CONFIG_HOME` unset for
+`$HOME/.config/herdr/config.toml`, or export an absolute directory for `$XDG_CONFIG_HOME/herdr/config.toml`.
+An exported empty `XDG_CONFIG_HOME` can make Herdr read `herdr/config.toml` from the launch directory.
+`fight-theme` refuses that setup before any writes. Unset `XDG_CONFIG_HOME` or export an absolute
+`HERDR_CONFIG_PATH` for both `fight-theme` and Herdr.
 Pi uses `PI_CODING_AGENT_DIR` or `~/.pi/agent`; if you normally launch with `--agent-dir`, export
 that same absolute path before copying themes and running `fight-theme`. A trusted project's `theme` setting or Pi's `--use-theme`
 flag overrides the saved user default. For zsh, export `ZDOTDIR` before running the command if your
 startup file is not in `$HOME`. The hook reads the selected palette from
 `${XDG_CONFIG_HOME:-$HOME/.config}/fight-theme/agnoster`, so use the same config directory when
-running the command and starting zsh. Leave `XDG_CONFIG_HOME` unset or empty for the default, or
-export an absolute directory.
+running the command and starting zsh. For agnoster, an unset or empty `XDG_CONFIG_HOME` uses
+`$HOME/.config`; an empty value still requires the absolute Herdr override described above.
 
 Run either command, then start new sessions normally. No existing sessions are restarted. Open
 iTerm2 tabs that inherit the designated profile may recolor. If preflight fails, none of the four
