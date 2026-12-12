@@ -156,14 +156,16 @@ The tool returns `sdk-outcome.json` identity/lifecycle metadata, not worker dial
 completion notification. `acceptance` is always false. Role pins and the shared repair usage persist in Build's
 existing session checkpoints; changed pins/target, allowance reset or unresolved prior execution refuse dispatch.
 From a new interactive Pi terminal in the same repository, `/skill:build TASK-NNNNN` finds the task’s run
-through the native intake or saved SDK outcomes and reopens the original Pi session. A prepared run with no
-dispatch can reopen through its saved intake, ledger and context. Before its first dispatch, the coordinator
-rechecks the original prepared checkout, branch, HEAD and allowance. For a run with outcomes, Pi checks that
-receipts and session evidence agree and that the recorded branch and candidate still match the registered
-checkout, except for the legacy Review-only path above. Pi shows used, approved and available repairs when
-there is stage accounting. The original history, findings, role pins and approvals stay in place. Recovery costs
-no repair. The coordinator reads the original ledger and current reports before choosing the next step. A TASK
-without Build evidence starts normally.
+through the native intake or saved SDK outcomes and reopens the original Pi session. This explicit selection
+can restore Build after an inspection such as `/skill:ask` without changing the original scope. A fork, trusted
+launcher or conflicting assignment cannot use this route to acquire Build authority. A run without any SDK
+outcomes needs its saved intake, context and the original [prepared start facts](../../.pi/skills/build/SKILL.md#bound-one-delivery)
+in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
+launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
+recorded candidate matches the registered checkout, except for the legacy Review-only path above. Pi shows
+used, approved and available repairs. Recovery spends none and preserves the original history, findings,
+role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
+without Build evidence starts normally; a known run missing preparation facts does not.
 
 Native Build claims the shared task `active` directory before switching or starting. If another terminal owns
 it, use that terminal. After a crash or an older/manual lock, verify the reported owner and exact SDK attempt

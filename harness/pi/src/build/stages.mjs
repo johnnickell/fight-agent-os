@@ -5,6 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
 import { stageHistory } from './history.mjs';
+import { checkPreparedStage } from './repair-owner.mjs';
 import { canonical, git, readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
@@ -44,7 +45,8 @@ export function prepareStage(ctx, request, { registry }) {
   const role = stageRole(request.role);
   if (!/^TASK-\d{5}$/.test(request.task) || !role) fail('stage-assignment-invalid');
   request = { ...request, role, workflow };
-  stageHistory(ctx.sessionManager.getEntries(), request, ctx.sessionManager.getSessionId());
+  const entries = ctx.sessionManager.getEntries();
+  stageHistory(entries, request, ctx.sessionManager.getSessionId());
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
@@ -60,6 +62,7 @@ export function prepareStage(ctx, request, { registry }) {
       typeof request.record !== 'string' || !inside(request.record, request.checkout)) fail('stage-target-context-mismatch');
   if (workflow === 'build' && (dirname(request.attempt) !== dirname(request.context) ||
       dirname(dirname(request.context)) !== join(base, '.runs/build', request.task))) fail('stage-build-run-changed');
+  checkPreparedStage(entries, request);
   const context = document(request.context), task = document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');

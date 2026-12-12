@@ -1,18 +1,18 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { open, readdir, realpath, stat } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { open, readdir, realpath } from 'node:fs/promises';
+import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { readCandidate, requireRegisteredCheckout } from './target.mjs';
-import { attemptEntry, approvalAfter, historyCandidate, legacyReviewRequired } from './history.mjs';
+import { attemptEntry, approvalAfter, historyCandidate, legacyReviewRequired, startingRepairMaximum } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
 const missing = error => error.code === 'ENOENT';
 const list = path => readdir(path, { withFileTypes: true }).catch(error => { if (missing(error)) return []; throw error; });
-const readDocument = async file => {
-  if (await realpath(file) !== file) throw new Error('not a canonical file');
-  const info = await stat(file);
+const readDocument = file => {
+  if (realpathSync(file) !== file) throw new Error('not a canonical file');
+  const info = statSync(file);
   if (!info.isFile() || info.size < 1 || info.size > 128 * 1024) throw new Error('not a bounded document');
   return readFileSync(file, 'utf8');
 };
@@ -25,6 +25,38 @@ export function worktreeRoots(cwd) {
 export const intakeType = 'fight-build-intake-v1';
 export const buildCheckpoint = entry => attemptEntry(entry) || entry.type === 'custom' &&
   [intakeType, 'fight-build-repair-allowance-v1'].includes(entry.customType);
+
+function preparedStart(run) {
+  const ledger = join(run, 'ledger.md'), context = join(run, 'context.md');
+  let rows;
+  try {
+    rows = [...readDocument(ledger).matchAll(/^- Prepared start: (.+)$/gm)];
+    readDocument(context);
+  } catch { throw new Error('the prepared ledger or project context is missing or unreadable'); }
+  let start;
+  try { if (rows.length === 1) start = JSON.parse(rows[0][1]); } catch { /* Diagnose the original ledger below. */ }
+  if (!start || !printable(start.checkout) || !isAbsolute(start.checkout) || !printable(start.branch) || !start.branch ||
+      typeof start.head !== 'string' || !/^[a-f0-9]{40}$/.test(start.head) || start.repairsUsed !== 0 ||
+      !Number.isSafeInteger(start.repairLimit) || start.repairLimit < 1 || start.repairLimit > startingRepairMaximum) {
+    throw new Error('prepared start facts are missing or invalid in ledger.md; verify the original checkout, branch, HEAD and starting allowance, without guessing or reapproval');
+  }
+  return { ...start, ledger, context };
+}
+
+export function checkPreparedStage(entries, request) {
+  if (request.workflow !== 'build' || entries.some(entry => attemptEntry(entry) && entry.data.task === request.task)) return;
+  const intakes = entries.filter(entry => entry.type === 'custom' && entry.customType === intakeType && entry.data.task === request.task);
+  if (!intakes.length) return; // Trusted non-native and older settled Build routes keep their existing admission.
+  const run = intakes[0].data.run;
+  if (intakes.length !== 1 || run !== dirname(request.context)) throw new Error('first stage must use the original native Build run');
+  const prepared = preparedStart(run);
+  if (['checkout', 'branch', 'head', 'context'].some(key => prepared[key] !== request[key])) {
+    throw new Error(`prepared target differs from ${prepared.checkout} on ${prepared.branch} at ${prepared.head}; reconcile the original ledger before dispatch`);
+  }
+  if (request.repairsUsed !== prepared.repairsUsed || request.repairLimit !== prepared.repairLimit || request.repair) {
+    throw new Error(`prepared repair accounting differs: ${prepared.repairsUsed} used, ${prepared.repairLimit} approved; use the original ledger`);
+  }
+}
 
 // A run name or receipt locates the native session; neither transfers approval.
 async function savedHistory(file, parent, roots) {
@@ -65,7 +97,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
       if (!child.isDirectory()) continue;
       const attempt = join(run, child.name), file = join(attempt, 'sdk-outcome.json');
       try {
-        const data = JSON.parse(await readDocument(file));
+        const data = JSON.parse(readDocument(file));
         if (data.task !== task || data.base !== base || data.attempt !== attempt || !sessionId.test(data.parent) ||
             !['build', 'sync'].includes(data.workflow)) throw new Error('wrong receipt subject');
         receipts.push(data);
@@ -102,11 +134,18 @@ export async function resolveBuild({ cwd, task, find, current }) {
     const entries = saved.evidence.filter(entry => entry.customType === intakeType && entry.data.task === task);
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
     if (!receipts.length && !previous) {
-      const context = join(run, 'context.md');
       if (saved.evidence.at(-1) !== entries[0]) hold('the native intake is not the current Build checkpoint');
-      try { await readDocument(ledger); await readDocument(context); }
-      catch { hold('the prepared ledger or project context is missing or unreadable'); }
-      return { taskDir, run, task, file: saved.file, parent, ledger, context, checkpoint: entries[0].id };
+      let prepared;
+      try { prepared = preparedStart(run); }
+      catch (error) { hold(error.message); }
+      let candidate;
+      try { requireRegisteredCheckout(cwd, { checkout: prepared.checkout, base }); candidate = readCandidate(prepared.checkout); }
+      catch { hold(`the prepared checkout is unavailable: ${prepared.checkout}`); }
+      if (candidate.branch !== prepared.branch || candidate.head !== prepared.head) {
+        hold(`prepared checkout branch or HEAD differs from ${prepared.branch} at ${prepared.head}`);
+      }
+      return { taskDir, run, task, file: saved.file, parent, ledger, context: prepared.context, checkout: prepared.checkout,
+        repairsUsed: prepared.repairsUsed, limit: prepared.repairLimit, checkpoint: entries[0].id };
     }
   }
   if (!previous || related.some(({ data }) => data.parent !== parent || data.workflow !== 'build' || data.base !== base ||
@@ -117,7 +156,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
   if (settled.size !== receipts.length || receipts.some(receipt => !isDeepStrictEqual(settled.get(receipt.attempt), receipt))) {
     hold('saved stage outcomes disagree with Pi history');
   }
-  try { await readDocument(ledger); await readDocument(previous.context); }
+  try { readDocument(ledger); readDocument(previous.context); }
   catch { hold('the ledger or project context is missing or unreadable'); }
   const approval = approvalAfter(saved.evidence, task, latest);
   const { repairsUsed, repairLimit } = previous;
@@ -138,6 +177,9 @@ export async function resolveBuild({ cwd, task, find, current }) {
   return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
     limit: reviewHead ? repairLimit : limit, ...(reviewHead && { reviewHead }), checkpoint: saved.evidence.at(-1).id };
 }
+
+// A one-shot interactive handoff across Pi's replacement extension instances.
+export const buildResumeHandoffs = new Map();
 
 // One native owner for the existing task lock. Unknown/possibly live locks are never stolen.
 const owners = new Map();

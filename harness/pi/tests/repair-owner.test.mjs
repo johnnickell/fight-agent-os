@@ -35,7 +35,21 @@ function fixture(t) {
     writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, entry, approval].map(value => JSON.stringify(value) + '\n').join(''));
     return { file, parent, ledger, run, row, approval, receipt };
   }
-  return { task, taskDir, files, resolve, build, attemptEntry, checkout, git };
+  function prepare() {
+    const parent = randomUUID(), run = intakeRun(taskDir, parent), file = join(taskDir, `${parent}.jsonl`);
+    const ledger = join(run, 'ledger.md'), context = join(run, 'context.md');
+    const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
+    mkdirSync(run, { recursive: true });
+    writeFileSync(ledger, `- Prepared start: ${JSON.stringify(facts)}\n`);
+    writeFileSync(context, 'Original prepared context.');
+    files.set(parent, file);
+    const intake = custom('fight-build-intake-v1', { task, run });
+    const save = (...entries) => writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, ...entries]
+      .map(entry => JSON.stringify(entry) + '\n').join(''));
+    save(intake);
+    return { parent, run, file, ledger, context, intake, save };
+  }
+  return { task, taskDir, files, resolve, build, prepare, attemptEntry, checkout, git };
 }
 
 test('resolves a pre-existing run without transferring its approved repair total', async t => {
@@ -87,18 +101,17 @@ test('recovers an advanced legacy Engineer only for independent Review at unchan
   await assert.rejects(resolve, /checkout branch or HEAD differs/);
 });
 
+test('prepared recovery holds if the registered branch advances before the first dispatch', async t => {
+  const { prepare, resolve, checkout, git } = fixture(t);
+  const { parent } = prepare();
+  assert.equal((await resolve()).parent, parent);
+  git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Changed prepared HEAD');
+  await assert.rejects(resolve, /prepared checkout branch or HEAD differs/);
+});
+
 test('recovers the native intake without a stage receipt and holds conflicting evidence', async t => {
-  const { task, taskDir, files, resolve, checkout, build, attemptEntry } = fixture(t);
-  const parent = randomUUID(), run = join(taskDir, `${parent}-build`), file = join(taskDir, `${parent}.jsonl`);
-  const ledger = join(run, 'ledger.md'), context = join(run, 'context.md');
-  mkdirSync(run, { recursive: true });
-  writeFileSync(ledger, 'Original prepared ledger; no stage has run.');
-  writeFileSync(context, 'Original prepared context.');
-  files.set(parent, file);
-  const intake = { type: 'custom', customType: 'fight-build-intake-v1', id: randomUUID(), data: { task, run } };
-  const save = (...entries) => writeFileSync(file, [{ type: 'session', id: parent, cwd: checkout }, ...entries]
-    .map(entry => JSON.stringify(entry) + '\n').join(''));
-  save(intake);
+  const { task, files, resolve, checkout, build, prepare, attemptEntry } = fixture(t);
+  const { parent, run, file, ledger, context, intake, save } = prepare();
   const recovered = await resolve();
   assert.deepEqual([recovered.parent, recovered.file, recovered.run, recovered.ledger, recovered.context, recovered.checkpoint],
     [parent, file, run, ledger, context, intake.id]);

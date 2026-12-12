@@ -35,15 +35,21 @@ choosing a stage; resume current evidence, never reset repair usage or rebuild a
 
 To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
 its TASK ID. Pi opens the owning session in its original working directory and shows the saved repair total.
-Keep the original scope, checkout and run. Read its ledger, latest outcome and current canonical reports before
+The same command works after a read-only selection such as `/skill:ask` in the original session. Use an
+ordinary, unforked terminal without a trusted launcher. A conflicting assignment in the owning history holds
+recovery instead of replacing that assignment. Keep the original scope, checkout and run. Read its ledger,
+latest outcome and current canonical reports before
 choosing the next unfinished step. No new approval or repair is consumed for recovery. If Pi reports an active
 owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
 never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
-there before the first dispatch. Pi saves the run identity at intake so a later terminal can recover the prepared
-Build even before a worker has run. Verify the prepared ledger's recorded checkout, branch, HEAD and original
-allowance before that first dispatch. For a trusted non-terminal coordinator without a native intake, use one
+there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
+with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`
+(the operator's starting total, or five if they did not set one). Keep that line unchanged when you update the
+running repair totals. Pi saves the run identity at intake and checks these ledger facts at recovery and before
+first dispatch. Missing facts in a known run hold recovery; restore them only from original evidence, not from
+current Git, guessed defaults or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
 private `.runs/build/<TASK-ID>/<run>/`. Native Pi owns the shared task `active` directory; do not create, replace
 or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.

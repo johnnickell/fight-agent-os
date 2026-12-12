@@ -3,7 +3,7 @@ import { readCandidate, requireRegisteredCheckout } from './target.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 const allowanceType = 'fight-build-repair-allowance-v1';
-const startingRepairMaximum = 10;
+export const startingRepairMaximum = 10;
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
 const missingEngineerOutput = attempt => attempt?.role === 'engineer' && !attempt.settledCandidate;

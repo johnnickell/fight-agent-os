@@ -12,6 +12,8 @@ export const skillEffects = Object.freeze({
   prototype: 'scratch', 'writing-for-agents': 'instructions', graphify: 'graph', release: 'release',
   what: 'inspect', ask: 'inspect', ci: 'inspect', simplify: 'inspect', handoff: 'scratch', learn: 'scratch',
 });
+const roleCheckpoint = entry => entry.type === 'custom' &&
+  ['fight-workflow-role-v1', 'fight-workflow-role-v2', 'fight-workflow-role-v3'].includes(entry.customType);
 const resolvesCheckout = skill => skill === 'build' || skill === 'sync';
 const skillRole = skill => ({ work: 'engineer', review: 'reviewer', qa: 'qa', land: 'land', build: 'qa', sync: 'qa' })[skill] ?? 'reviewer';
 const subject = value => typeof value === 'string' && /^(TASK|TICKET|EPIC|WF)-\d{3,5}$/.test(value);
@@ -41,8 +43,7 @@ export class WorkflowAccess {
     const access = new WorkflowAccess(phase, { taskId, checkout, mode });
     // An explicit launcher is a new trusted selection on every startup/reload.
     if (access.launcher !== null) return access;
-    const prior = [...entries].reverse().find(entry => entry.type === 'custom' &&
-      ['fight-workflow-role-v1', 'fight-workflow-role-v2', 'fight-workflow-role-v3'].includes(entry.customType));
+    const prior = entries.findLast(roleCheckpoint);
     const data = prior?.data;
     const checkoutRoot = data?.checkoutRoot ?? data?.syncRoot;
     if (['fight-workflow-role-v2', 'fight-workflow-role-v3'].includes(prior?.customType) && data?.sessionId === sessionId &&
@@ -62,6 +63,24 @@ export class WorkflowAccess {
       access.select('reviewer');
     }
     return access;
+  }
+  /** Re-select an exact Build from a verified native operator re-entry, not from session startup alone. */
+  resumeBuild({ entries, sessionId, checkpoint, task, target, cwd }, hasSkill, persist) {
+    const index = entries.findIndex(entry => entry.id === checkpoint);
+    const anchor = index < 0 ? -1 : entries.slice(0, index).findLastIndex(roleCheckpoint);
+    const fail = () => { throw new Error(`${task}: the owning session's Build selection is missing or conflicts with a later assignment. Reconcile its original scope before retrying.`); };
+    if (this.launcher !== null || anchor < 0) fail();
+    const restore = entry => entry.customType === 'fight-workflow-role-v3' && entry.data?.sessionId === sessionId && entry.data.launcher === null
+      ? WorkflowAccess.restore({ sessionId, checkout: cwd, entries: [entry] }) : null;
+    const original = restore(entries[anchor]);
+    const sameBuild = selection => selection?.skill === 'build' && selection.taskId === task && selection.mode === 'default' &&
+      (selection.checkout === null || selection.checkout === target) && selection.checkout === original?.checkout;
+    if (!sameBuild(original)) fail();
+    const safeSelection = selection => sameBuild(selection) || selection && skillEffects[selection.skill] === 'inspect' &&
+      (selection.taskId === null || selection.taskId === task) && (selection.checkout === cwd || selection.checkout === target);
+    if (!safeSelection(this) || entries.slice(anchor + 1).filter(roleCheckpoint).some(entry => !safeSelection(restore(entry)))) fail();
+    if (!sameBuild(this)) this.input(`/skill:build ${task}${original.checkout === null ? '' : ` --checkout "${original.checkout}"`}`,
+      'interactive', hasSkill, persist);
   }
   checkpoint(sessionId, role = this.role) {
     const current = this.pending && this.pending.role === role ? this.pending : this;
