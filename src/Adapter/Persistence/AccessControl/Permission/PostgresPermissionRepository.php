@@ -178,6 +178,13 @@ SQL,
             return false;
         }
 
+        if ($this->values($expected) === $this->values($replacement)) {
+            // All replacement/removal writers hold the same reference fence through commit.
+            $current = $this->getById($expected->getId());
+
+            return $current !== null && $this->values($current) === $this->values($expected);
+        }
+
         return PostgresUniqueConstraintRace::execute(
             $this->connection,
             'uq_permissions_name',
@@ -274,17 +281,13 @@ SQL
 
         $tier = PermissionTier::from((string) $row['tier']);
         if ($this->boolean($row['managed'])) {
-            $permission = Permission::defineManaged($id, $name, $tier, $createdAt);
-
-            if ($permission->getUpdatedAt() != new DateTimeImmutable((string) $row['updated_at'])) {
-                $permission = $permission->reconcileManaged(
-                    $name,
-                    $tier,
-                    new DateTimeImmutable((string) $row['updated_at'])
-                );
-            }
-
-            return $permission;
+            return PersistedPermission::reconstitute(
+                $id,
+                $name,
+                $tier,
+                $createdAt,
+                new DateTimeImmutable((string) $row['updated_at'])
+            );
         }
 
         if ($tier !== PermissionTier::ADMIN_SAFE) {

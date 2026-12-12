@@ -8,6 +8,7 @@ use App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RemoveRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RenameRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction;
+use App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome;
 use App\Adapter\Http\Responder\Api\V1\Authority\RoleMutationResponder;
 use Fight\AccessControl\Application\AccessControl\Role\CommandHandler\CreateCustomRoleHandler;
 use Fight\AccessControl\Application\AccessControl\Role\CommandHandler\GrantPermissionToCustomRoleHandler;
@@ -61,11 +62,18 @@ return static function (Container $container): void {
     }
     $container->set(RoleMutationResponder::class, static fn(Container $container) =>
         new RoleMutationResponder($container->get(JSendResponseFactory::class)));
-    $actions = [
-        CreateRoleAction::class, RemoveRoleAction::class,
-        GrantRolePermissionAction::class, RevokeRolePermissionAction::class
-    ];
-    foreach ($actions as $action) {
+    $container->set(RolePermissionOutcome::class, static fn(Container $container) => new RolePermissionOutcome(
+        $container->get(QueryBus::class),
+        $container->get(CommandBus::class)
+    ));
+    foreach ([GrantRolePermissionAction::class, RevokeRolePermissionAction::class] as $action) {
+        $container->set($action, static fn(Container $container) => new $action(
+            $container->get(RolePermissionOutcome::class),
+            $container->get(InstallationPermissionAdmission::class),
+            $container->get(RoleMutationResponder::class)
+        ));
+    }
+    foreach ([CreateRoleAction::class, RemoveRoleAction::class] as $action) {
         $container->set($action, static fn(Container $container) => new $action(
             $container->get(CommandBus::class),
             $container->get(InstallationPermissionAdmission::class),

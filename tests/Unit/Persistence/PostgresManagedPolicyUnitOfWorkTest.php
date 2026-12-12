@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Unit\Persistence;
+
+use App\Adapter\Persistence\PostgresManagedPolicyUnitOfWork;
+use Doctrine\DBAL\Connection;
+use Fight\Common\Application\Error\Exception\StateConflict;
+use Fight\Common\Application\Repository\TransactionalUnitOfWork;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Protects policy apply from starting inventory in a transaction owned by a competing apply
+ */
+final class PostgresManagedPolicyUnitOfWorkTest extends TestCase
+{
+    /**
+     * Runs the policy operation in the owning transaction only after the fence is acquired
+     */
+    #[DataProvider('availability')]
+    public function testFencesPolicyApply(bool $available): void
+    {
+        $transaction = $this->createMock(TransactionalUnitOfWork::class);
+        $transaction->expects(self::once())->method('commitTransactional')->willReturnCallback(
+            static fn(callable $operation): mixed => $operation()
+        );
+        $connection = $this->createStub(Connection::class);
+        $connection->method('fetchOne')->willReturn($available);
+        $unit = new PostgresManagedPolicyUnitOfWork($connection, $transaction);
+        $result = new \stdClass();
+        if (!$available) {
+            $this->expectException(StateConflict::class);
+        }
+        $outcome = $unit->commitManagedPolicy(static function () use ($available, $result): object {
+            self::assertTrue($available);
+
+            return $result;
+        });
+        self::assertSame($result, $outcome);
+    }
+
+    /**
+     * Supplies uncontested and contested installation claims
+     *
+     * @return iterable<string, array{bool}>
+     */
+    public static function availability(): iterable
+    {
+        yield 'available' => [true];
+        yield 'contended' => [false];
+    }
+}

@@ -20,7 +20,7 @@ are not trimmed, normalized or retained in messages. The shared `PasswordSetting
 enforces Unicode composition and the pinned local common-password corpus before package dispatch.
 See [password semantics](PASSWORDS.md). Client metadata never authorizes or replaces server checks.
 
-The HTTP action calls the locked Access Control v0.11.0 `PasswordManagement::changePassword()` directly
+The HTTP action calls the locked Access Control v0.12.0 `PasswordManagement::changePassword()` directly
 with the authenticated principal's ID. The package alone verifies current proof using its real/dummy path.
 It replaces the Argon2id hash, advances authentication authority, retires reset grants, revokes active sessions
 and records audit in one transaction. It dispatches `PasswordChanged` after commit. No password history or
@@ -28,9 +28,9 @@ requirement to differ is added.
 
 Success is HTTP 200, no-store `{"status":"success","data":{"changed":true}}`, with fixed refresh/nonce
 cookie deletion (Secure, HttpOnly, SameSite=Strict, Path=/api/v1/auth). No access/refresh token or identity
-is returned. Every old access version and refresh session fails after commit. Wrong current proof and
-safe package rejection share 409 fail with `data.message: "State conflict."`; the UI offers one safe message. Replacement policy
-uses published 422 feedback. Transport errors are 400/403, lost authentication 401, admission 429 and
+is returned. Every old access version and refresh session fails after commit. A wrong current password under
+an admitted session returns 422 with `data.fields["body.current_password"]` and leaves the session active.
+Replacement policy uses its existing 422 feedback. Transport errors are 400/403, lost authentication 401, admission 429 and
 unknown infrastructure faults sanitized 500. Declared limiter unavailability is 503, not a fabricated 429. A post-commit event/network failure can leave a completed change;
 there is no automatic mutation retry. Failure before commit leaves still-authoritative sessions intact.
 

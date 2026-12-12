@@ -683,7 +683,7 @@
 | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | ready-for-agent | [TICKET-00160](../tickets/00160-TICKET.md) |
 | [TASK-00679](00679-TASK.md) | Ship matching Gruvbox Dark and Light themes for Pi and agnoster | done | [TICKET-00161](../tickets/00161-TICKET.md) |
 | [TASK-00680](00680-TASK.md) | Ship matching Pi and agnoster themes for the remaining built-in Herdr palettes | done | [TICKET-00162](../tickets/00162-TICKET.md) |
-| [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | ready-for-agent | [TICKET-00163](../tickets/00163-TICKET.md) |
+| [TASK-00681](00681-TASK.md) | Qualify Herdr theme tracking and ship it only if supported | done | [TICKET-00163](../tickets/00163-TICKET.md) |
 | [TASK-00682](00682-TASK.md) | Support local Mailpit HTTPS for enrolled projects | done | — |
 | [TASK-00683](00683-TASK.md) | Support opt-in Mailpit HTTPS for enrolled TASK worktrees | done | — |
 | [TASK-00684](00684-TASK.md) | Assign local app names to multiple repos in one enrolled zone | done | — |
@@ -711,8 +711,11 @@
 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | ready-for-agent | — |
 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | ready-for-agent | — |
 | [TASK-00708](00708-TASK.md) | Retire unconfirmed password submissions | done | — |
-| [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | needs-info | — |
+| [TASK-00709](00709-TASK.md) | Require confirmed revisions for custom Role Permission changes | done | — |
 | [TASK-00710](00710-TASK.md) | Let the operator raise an existing Build’s repair total without a hard cap | done | — |
 | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | ready-for-agent | — |
 | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | ready-for-agent | — |
+| [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |
+| [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | ready-for-agent | [TICKET-00164](../tickets/00164-TICKET.md) |
+| [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | ready-for-agent | [TICKET-00166](../tickets/00166-TICKET.md) |
 <!-- /planning:records -->

@@ -964,30 +964,94 @@ SQL);
         });
         $path = '/api/v1/roles/'.$role->getId()->toString().'/permissions/'.$permission->getId()->toString();
         $before = $this->roleAuditCount();
-        $this->mutation('PUT', $path, ['confirm' => true], 200);
-        self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
+        $initial = $role->getRevision();
+        $intent = ['confirm' => true, 'expected_revision' => $initial->toString()];
+        foreach (['PUT', 'DELETE'] as $method) {
+            $this->mutation($method, $path, ['confirm' => true], 400);
+            $this->mutation($method, $path, ['confirm' => true, 'expected_revision' => 'invalid'], 400);
+            $this->mutation($method, $path, ['confirm' => false, 'expected_revision' => $initial->toString()], 400);
+        }
+        $granted = $initial->next();
+        self::assertSame(['revision' => $granted->toString()], $this->mutation('PUT', $path, $intent, 200)['data']);
+        foreach (['PUT', 'DELETE'] as $method) {
+            $this->mutation($method, $path, $intent, 409);
+            self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
+            self::assertEquals($granted, $roles->getById($role->getId())->getRevision());
+            self::assertSame($before + 1, $this->roleAuditCount());
+        }
+        $intent['expected_revision'] = $granted->toString();
+        self::assertSame(['revision' => $granted->toString()], $this->mutation('PUT', $path, $intent, 200)['data']);
         self::assertSame($before + 1, $this->roleAuditCount());
-        $this->mutation('PUT', $path, ['confirm' => true], 200);
         $this->connection->executeStatement(
             "ALTER TABLE audit_evidence ADD CONSTRAINT delegation_audit_abort CHECK (subject_type <> 'role') NOT VALID"
         );
         try {
-            $this->mutation('DELETE', $path, ['confirm' => true], 500);
+            $this->mutation('DELETE', $path, $intent, 500);
             self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
             self::assertSame($before + 1, $this->roleAuditCount());
         } finally {
             $this->connection->executeStatement('ALTER TABLE audit_evidence DROP CONSTRAINT delegation_audit_abort');
         }
-        $this->mutation('DELETE', $path, ['confirm' => true], 200);
+        $revoked = $granted->next()->toString();
+        self::assertSame(['revision' => $revoked], $this->mutation('DELETE', $path, $intent, 200)['data']);
+        $this->mutation('DELETE', $path, $intent, 409);
+        $intent['expected_revision'] = $revoked;
+        self::assertSame(['revision' => $revoked], $this->mutation('DELETE', $path, $intent, 200)['data']);
         self::assertFalse($roles->getById($role->getId())->hasPermission($permission->getId()));
         self::assertSame($before + 2, $this->roleAuditCount());
-        $managedPath = '/api/v1/roles/'.InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID;
+        $managedId = RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID);
         $this->mutation(
             'PUT',
-            $managedPath.'/permissions/'.$permission->getId()->toString(),
-            ['confirm' => true],
+            '/api/v1/roles/'.$managedId->toString().'/permissions/'.$permission->getId()->toString(),
+            ['confirm' => true, 'expected_revision' => $roles->getById($managedId)->getRevision()->toString()],
             409
         );
+    }
+
+    /**
+     * Returns the request's revision even if a second connection commits before it responds
+     */
+    public function testDelegationResponseDoesNotAdoptCompetingRevision(): void
+    {
+        $now = $this->container->get(Clock::class)->now();
+        $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_RESPONSE'), [], $now);
+        $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('OUTCOME_READ'), $now);
+        $roleId = $role->getId();
+        $permissionId = $permission->getId();
+        $writer = new PostgresRoleRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $this->connection->transactional(function () use ($writer, $role, $permission): void {
+            $writer->add($role);
+            $this->container->get(PermissionRepository::class)->add($permission);
+        });
+        $committed = $role->getRevision()->next();
+        $events = $this->createMock(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
+        $events->expects(self::once())->method('trigger')->willReturnCallback(
+            function (\Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRolePermissionGranted $event) use (
+                $committed,
+                $writer,
+                $roleId,
+                $now
+            ): void {
+                self::assertTrue($roleId->equals($event->getRoleId()));
+                $first = $writer->getById($roleId);
+                self::assertEquals($committed, $first->getRevision());
+                $this->connection->transactional(fn() => self::assertTrue($writer->replace(
+                    $first,
+                    $first->renameCustom(RoleName::fromString('ROLE_COMPETING'), $now)
+                )));
+            }
+        );
+        $this->container->set(\Fight\Common\Application\Messaging\Event\EventDispatcher::class, static fn() => $events);
+        $path = '/api/v1/roles/'.$roleId->toString().'/permissions/'.$permissionId->toString();
+        $result = $this->mutation('PUT', $path, [
+            'confirm'           => true,
+            'expected_revision' => $role->getRevision()->toString()
+        ], 200);
+        self::assertSame(['revision' => $committed->toString()], $result['data']);
+        self::assertEquals($committed->next(), $writer->getById($roleId)->getRevision());
+        $this->mutation('DELETE', $path, ['confirm' => true, 'expected_revision' => $result['data']['revision']], 409);
+        self::assertTrue($writer->getById($roleId)->hasPermission($permissionId));
+        self::assertSame(1, $this->roleAuditCount());
     }
 
     /**
@@ -1007,7 +1071,10 @@ SQL);
         $before = $this->roleAuditCount();
         foreach ([[$global, 409], [PermissionId::generate()->toString(), 404]] as [$permissionId, $status]) {
             $path = '/api/v1/roles/'.$role->getId()->toString().'/permissions/'.$permissionId;
-            $this->mutation('PUT', $path, ['confirm' => true], $status);
+            $this->mutation('PUT', $path, [
+                'confirm'           => true,
+                'expected_revision' => $role->getRevision()->toString()
+            ], $status);
             self::assertSame(0, (int) $this->connection->fetchOne(
                 'SELECT count(*) FROM role_permissions WHERE role_id = ?',
                 [$role->getId()->toString()]
@@ -1031,7 +1098,8 @@ SQL);
             $this->container->get(PermissionRepository::class)->add($permission);
         });
         $path = '/api/v1/roles/'.$role->getId()->toString().'/permissions/'.$permission->getId()->toString();
-        $this->mutation('PUT', $path, ['confirm' => true], 200);
+        $revision = $role->getRevision();
+        $this->mutation('PUT', $path, ['confirm' => true, 'expected_revision' => $revision->toString()], 200);
         self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
         $before = $this->roleAuditCount();
         $users = $this->container->get(UserRepository::class);
@@ -1041,7 +1109,10 @@ SQL);
         $revoked->removeRole(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID), $now);
         self::assertTrue($connection->transactional(fn() => $users->replaceRoleAssignments($expected, $revoked)));
         foreach (['DELETE', 'PUT'] as $method) {
-            $this->mutation($method, $path, ['confirm' => true], 403);
+            $this->mutation($method, $path, [
+                'confirm'           => true,
+                'expected_revision' => $revision->next()->toString()
+            ], 403);
             self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
             self::assertSame($before, $this->roleAuditCount());
         }

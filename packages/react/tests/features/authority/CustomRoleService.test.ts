@@ -151,10 +151,11 @@ describe('CustomRoleService', () => {
     ['grant', 'PUT'],
     ['revoke', 'DELETE']
   ] as const)(
-    'sends a confirmed %s without guessing current membership',
+    'sends the confirmed revision for %s and returns the settled revision',
     async (action, method) => {
       const permissionId = crypto.randomUUID();
-      const { service, fetch, load } = setup(200, null);
+      const settled = revision.replace(/:1$/, ':2');
+      const { service, fetch, load } = setup(200, { revision: settled });
       const permission = {
         permissionId,
         name: 'VIEW_DASHBOARD',
@@ -162,13 +163,17 @@ describe('CustomRoleService', () => {
         managed: true
       } as const;
       expect(await service.changePermission(displayed, permission, action, true)).toMatchObject({
-        ok: true
+        ok: true,
+        value: settled
       });
       expect(fetch).toHaveBeenCalledOnce();
       const [url, init] = fetch.mock.calls[0] as [string, RequestInit];
       expect(url).toBe(`/api/v1/roles/${roleId}/permissions/${permissionId}`);
       expect(init.method).toBe(method);
-      expect(JSON.parse(init.body as string)).toEqual({ confirm: true });
+      expect(JSON.parse(init.body as string)).toEqual({
+        confirm: true,
+        expected_revision: revision
+      });
       expect(load).toHaveBeenCalledOnce();
     }
   );
