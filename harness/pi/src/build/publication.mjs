@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
-import { relative } from 'node:path';
 import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './target.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
@@ -61,9 +60,8 @@ const taskRecord = (base, head, path) => {
 function legacyCloseout(row, publication) {
   const { base, task, head: input } = row, { head, pr, baseBranch } = publication;
   const path = `planning/tasks/${task.slice(5)}-TASK.md`;
-  if (baseBranch !== 'develop' || git(base, 'rev-list', '--parents', '-n', '1', head) !== `${head} ${input}`) {
-    fail('Legacy publication is not a direct closeout on the supported base');
-  }
+  if (baseBranch !== 'develop') fail('Legacy publication is not on the supported base');
+  verifyPublishedCommit(row, publication);
   const views = new Map([['planning/ROADMAP.md', ['epics', 'frontier']], ['planning/tasks/BOARD.md', ['board']],
     ['planning/tasks/README.md', ['records']]]);
   const changes = git(base, 'diff', '--raw', '--no-renames', input, head).split('\n');
@@ -226,7 +224,7 @@ export function recoverPublication(row, candidate, removed) {
   // Only older receipts can infer an output. Use committed TASK metadata, not pending edits or model prose.
   const committed = taskRecord(row.base, candidate?.head, `planning/tasks/${row.task.slice(5)}-TASK.md`);
   const pr = field(committed, 'pr');
-  const publication = observeOpen(row, pr && { pr, baseBranch: 'develop' });
+  const publication = observeOpen(row, pr ? checkedBase(row, { pr, baseBranch: 'develop' }) : undefined);
   if (!publication) {
     if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
     return null;
