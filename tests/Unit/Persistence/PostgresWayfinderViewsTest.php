@@ -77,17 +77,18 @@ final class PostgresWayfinderViewsTest extends TestCase
         $result = new PostgresWayfinderViews($database, $events)->map($query);
 
         self::assertNotNull($result);
-        self::assertEquals($query->getMapId(), $result->getMap()->id);
+        $map = $result->getMap();
+        self::assertEquals($query->getMapId(), $map->getId());
         self::assertSame(['path', 'A decision', 'One answer', 1], [
-            $result->getMap()->slug, $result->getDestination(), $result->getDoneCondition(), $result->getMap()->version
+            $map->getSlug(), $result->getDestination(), $result->getDoneCondition(), $map->getVersion()
         ]);
         $page = $result->getTickets();
         self::assertSame(2001, $page->page());
         self::assertSame(2002, $page->totalPages());
         self::assertCount(50, $page);
         $tickets = $page->records()->toArray();
-        self::assertSame('WF-051', $tickets[0]->reference->toString());
-        self::assertSame($rows[49]['id'], $tickets[49]->id->toString());
+        self::assertSame('WF-051', $tickets[0]->getReference()->toString());
+        self::assertSame($rows[49]['id'], $tickets[49]->getId()->toString());
     }
 
     /**
@@ -112,7 +113,7 @@ final class PostgresWayfinderViewsTest extends TestCase
         self::assertNotNull($page);
         self::assertSame(2, $page->totalPages());
         self::assertCount(1, $page);
-        self::assertEquals($mapId, $page->records()->toArray()[0]->id);
+        self::assertEquals($mapId, $page->records()->toArray()[0]->getId());
     }
 
     /**
@@ -218,8 +219,9 @@ final class PostgresWayfinderViewsTest extends TestCase
 
         self::assertNotNull($view);
         self::assertEquals($parent, $view->getMapId());
-        self::assertEquals($query->getTicketId(), $view->getTicket()->id);
-        self::assertSame('WF-101', $view->getTicket()->reference->toString());
+        $ticket = $view->getTicket();
+        self::assertEquals($query->getTicketId(), $ticket->getId());
+        self::assertSame('WF-101', $ticket->getReference()->toString());
         self::assertSame(['Which path?', 'This month'], [$view->getQuestion(), $view->getBoundary()]);
         self::assertEquals([new WayfinderHistoryEntry(
             'planning.wayfinder_ticket_created',

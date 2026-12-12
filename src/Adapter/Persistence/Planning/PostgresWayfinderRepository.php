@@ -90,7 +90,7 @@ final readonly class PostgresWayfinderRepository implements WayfinderMapReposito
             return null;
         }
         $map = $this->replayMap($mapId);
-        if (!$map->getCreation()->getProjectId()->equals($projectId)) {
+        if (!$map->getProjectId()->equals($projectId)) {
             throw new UnexpectedValueException('Wayfinder map scope does not match its stream.');
         }
 

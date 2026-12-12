@@ -164,6 +164,30 @@ final class WayfinderCreationTest extends TestCase
     }
 
     /**
+     * Hides a map and ticket when their IDs are read through another active Project
+     */
+    public function testReadsDoNotCrossProjectScope(): void
+    {
+        $mapId = $this->createMap();
+        $ticketId = WayfinderTicketId::generate();
+        $this->commandBus->execute($this->ticket($mapId, $ticketId));
+        $otherProjectId = $this->addProject('other');
+        $queryBus = $this->container->get(QueryBus::class);
+        $queries = [
+            new GetWayfinderMap($this->workspaceId, $otherProjectId, $mapId, Pagination::strict()),
+            new GetWayfinderTicket($this->workspaceId, $otherProjectId, $ticketId)
+        ];
+        foreach ($queries as $query) {
+            try {
+                $queryBus->fetch($query);
+                self::fail('Expected the resource to be unavailable through another Project');
+            } catch (ResourceNotFound $failure) {
+                self::assertSame(ResourceNotFound::class, $failure::class);
+            }
+        }
+    }
+
+    /**
      * Rolls back append, audit, payload, projection and allocation if required audit fails
      */
     public function testAuditFailureRollsBackAndTentativeReferenceMayBeSelectedAgain(): void

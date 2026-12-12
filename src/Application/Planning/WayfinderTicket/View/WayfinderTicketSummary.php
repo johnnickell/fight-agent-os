@@ -15,7 +15,34 @@ final readonly class WayfinderTicketSummary
     /**
      * Constructs WayfinderTicketSummary
      */
-    public function __construct(public WayfinderTicketId $id, public WayfinderReference $reference, public int $version)
+    public function __construct(
+        private WayfinderTicketId $id,
+        private WayfinderReference $reference,
+        private int $version
+    ) {
+    }
+
+    /**
+     * Returns the ticket ID
+     */
+    public function getId(): WayfinderTicketId
     {
+        return $this->id;
+    }
+
+    /**
+     * Returns the reference
+     */
+    public function getReference(): WayfinderReference
+    {
+        return $this->reference;
+    }
+
+    /**
+     * Returns the version
+     */
+    public function getVersion(): int
+    {
+        return $this->version;
     }
 }

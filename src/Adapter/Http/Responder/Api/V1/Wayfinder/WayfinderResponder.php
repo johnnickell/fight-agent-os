@@ -238,7 +238,7 @@ final readonly class WayfinderResponder
      */
     private function mapSummary(WayfinderMapSummary $map): array
     {
-        return ['id' => $map->id->toString(), 'slug' => $map->slug, 'version' => $map->version];
+        return ['id' => $map->getId()->toString(), 'slug' => $map->getSlug(), 'version' => $map->getVersion()];
     }
 
     /**
@@ -287,9 +287,9 @@ final readonly class WayfinderResponder
     private function ticketSummary(WayfinderTicketSummary $ticket): array
     {
         return [
-            'id'        => $ticket->id->toString(),
-            'reference' => $ticket->reference->toString(),
-            'version'   => $ticket->version
+            'id'        => $ticket->getId()->toString(),
+            'reference' => $ticket->getReference()->toString(),
+            'version'   => $ticket->getVersion()
         ];
     }
 }

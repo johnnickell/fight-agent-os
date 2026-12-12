@@ -3,7 +3,10 @@
 Wayfinder maps and tickets have separate PostgreSQL event streams. The API previews creation, creates records and
 reads their current state and history. It does not replace existing Markdown records or switch a Project's planning authority.
 The [HTTP admission flow](../project-registration/README.md#http-admission-flow) shows the Workspace and active
-Project checks that run before the Wayfinder operation is dispatched.
+Project checks that run before the Wayfinder operation is dispatched. `WayfinderAdmission` asks the configured
+query bus for `FindActiveProjectById` with both IDs. Only the registered Project query handler reads the Project
+repository for admission. The create handlers recheck the Project under lock, and ticket creation also locks
+and checks its parent map; these are write consistency checks, not a second permission gate.
 
 ## Ticket creation flow
 
@@ -29,15 +32,19 @@ All paths below are under `/api/v1/workspaces/{workspace_id}/projects/{project_i
 managed permission reconciliation process after applying the [migration](../../../database/migrations/Version20261209135952.php).
 The current HTTP scope is the initial Workspace administrator scope; this is not a new membership system.
 
-| Method and path | Permission | Result |
-| --- | --- | --- |
-| `POST /maps/creation-preview` | `CREATE_WAYFINDER_MAPS` | Current eligibility for the proposed map and slug |
-| `POST /maps` | `CREATE_WAYFINDER_MAPS` | Committed map ID from `slug`, `destination` and `done_condition` |
-| `POST /maps/{map_id}/tickets/creation-preview` | `CREATE_WAYFINDER_TICKETS` | Current eligibility for a ticket under the active same-Project map |
-| `POST /maps/{map_id}/tickets` | `CREATE_WAYFINDER_TICKETS` | Committed ticket ID from `question` and `boundary` under the active map |
-| `GET /maps` | `READ_WAYFINDER` | Page of root map IDs, slugs and versions |
-| `GET /maps/{map_id}` | `READ_WAYFINDER` | Current map, one page of tickets and safe semantic history |
-| `GET /tickets/{ticket_id}` | `READ_WAYFINDER` | Current ticket with its parent, WF reference and safe semantic history |
+Each [HTTP route](../../../config/routes/01-api-v1.php) dispatches the named message through the configured bus to
+its [registered handler](../../../config/application/wayfinder.php). Read handlers return typed Views. The HTTP
+responder reads the Views through typed methods and alone maps them to the JSON below.
+
+| Method and path | Permission | Message | Result |
+| --- | --- | --- | --- |
+| `POST /maps/creation-preview` | `CREATE_WAYFINDER_MAPS` | `PreviewWayfinderMapCreation` | Current eligibility for the proposed map and slug |
+| `POST /maps` | `CREATE_WAYFINDER_MAPS` | `CreateWayfinderMap` | Committed map ID from `slug`, `destination` and `done_condition` |
+| `POST /maps/{map_id}/tickets/creation-preview` | `CREATE_WAYFINDER_TICKETS` | `PreviewWayfinderTicketCreation` | Current eligibility for a ticket under the active same-Project map |
+| `POST /maps/{map_id}/tickets` | `CREATE_WAYFINDER_TICKETS` | `CreateWayfinderTicket` | Committed ticket ID from `question` and `boundary` under the active map |
+| `GET /maps` | `READ_WAYFINDER` | `ListWayfinderMaps` | Page of root map IDs, slugs and versions |
+| `GET /maps/{map_id}` | `READ_WAYFINDER` | `GetWayfinderMap` | Current map, one page of tickets and safe semantic history |
+| `GET /tickets/{ticket_id}` | `READ_WAYFINDER` | `GetWayfinderTicket` | Current ticket with its parent, WF reference and safe semantic history |
 
 Previews accept the same inputs and creation permission as the matching write. They validate the proposed
 content and return only `data.eligible`: a claimed slug or exhausted reference counter yields `false`; an
