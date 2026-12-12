@@ -13,7 +13,11 @@ if [[ -o interactive && ${ZSH_THEME:-} == agnoster && $PROMPT == *'$(build_promp
     [[ $_fight_theme_agnoster_selection == /* && -r $_fight_theme_agnoster_selection ]] || return 0
     IFS= read -r palette < "$_fight_theme_agnoster_selection" || return 0
     case $palette in
-      gruvbox-dark|gruvbox-light) source "${${(%):-%x}:A:h}/fight-${palette}.zsh" ;;
+      catppuccin|catppuccin-latte|tokyo-night|tokyo-night-day|dracula|nord|\
+      gruvbox-dark|gruvbox-light|one-dark|one-light|solarized|solarized-light|\
+      kanagawa|kanagawa-lotus|rose-pine|rose-pine-dawn|vesper)
+        source "${${(%):-%x}:A:h}/fight-${palette}.zsh" ;;
+    # Inheritance mode, custom paths and unknown names are not Fight palettes.
     esac
   }
 fi
