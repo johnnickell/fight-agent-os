@@ -401,17 +401,17 @@ final class UserDirectoryApiTest extends TestCase
         $logs = new TestHandler();
         $this->container->get('http.failure.logger')->setHandlers([$logs]);
         $handlerFactory = function (Container $container): ListDirectoryUsersHandler {
-            $bus = $container->get(QueryBus::class);
-            $queries = $this->createStub(QueryBus::class);
-            $queries->method('fetch')->willReturnCallback(static function (Query $query) use ($bus): mixed {
+            $realQueryBus = $container->get(QueryBus::class);
+            $queryBus = $this->createStub(QueryBus::class);
+            $queryBus->method('fetch')->willReturnCallback(static function (Query $query) use ($realQueryBus): mixed {
                 if ($query instanceof GetRoleById) {
                     throw new \RuntimeException('private-SQL-provider-marker');
                 }
 
-                return $bus->fetch($query);
+                return $realQueryBus->fetch($query);
             });
 
-            return new ListDirectoryUsersHandler($queries);
+            return new ListDirectoryUsersHandler($queryBus);
         };
         $this->container->set(ListDirectoryUsersHandler::class, $handlerFactory);
         self::assertSame(
@@ -591,13 +591,13 @@ final class UserDirectoryApiTest extends TestCase
             $this->container->get(UserRepository::class)->add($user);
         });
         $this->container->set(GetUserAction::class, function (Container $container): GetUserAction {
-            $bus = $container->get(QueryBus::class);
-            $queries = $this->createStub(QueryBus::class);
-            $queries->method('fetch')->willReturnCallback(static fn(Query $query): mixed =>
-                $query instanceof GetRoleById ? null : $bus->fetch($query));
+            $realQueryBus = $container->get(QueryBus::class);
+            $queryBus = $this->createStub(QueryBus::class);
+            $queryBus->method('fetch')->willReturnCallback(static fn(Query $query): mixed =>
+                $query instanceof GetRoleById ? null : $realQueryBus->fetch($query));
 
             return new GetUserAction(
-                $queries,
+                $queryBus,
                 $container->get(UserDetailResponder::class)
             );
         });

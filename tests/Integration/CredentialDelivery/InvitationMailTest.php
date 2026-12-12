@@ -126,8 +126,8 @@ HTML;
      */
     private function provider(MailDelivery $mail, ?TemplateEngine $templates = null): InvitationMailProvider
     {
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(function (FindCredentialDeliveryStatus $query) {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(function (FindCredentialDeliveryStatus $query) {
             $now = new DateTimeImmutable();
             $delivery = ActivationDelivery::create(
                 ActivationDeliveryId::fromString($query->getDeliveryId()),
@@ -145,7 +145,7 @@ HTML;
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $templates ?? $this->templates(),
             $mail,
-            $queries
+            $queryBus
         );
     }
 

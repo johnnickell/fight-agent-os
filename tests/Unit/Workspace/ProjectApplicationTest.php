@@ -115,14 +115,16 @@ final class ProjectApplicationTest extends TestCase
             $command->getActorId(),
             $now
         )->archive(1, false, $command->getActorId(), $now);
-        $projects = $this->createMock(ProjectRepository::class);
-        $projects->expects(self::once())->method('getById')->with($archived->getWorkspaceId(), $archived->getId())
+        $projectRepository = $this->createMock(ProjectRepository::class);
+        $projectRepository->expects(
+            self::once()
+        )->method('getById')->with($archived->getWorkspaceId(), $archived->getId())
             ->willReturn($archived);
-        $projects->expects(self::once())->method('hasActiveSlug')
+        $projectRepository->expects(self::once())->method('hasActiveSlug')
             ->with($archived->getWorkspaceId(), $archived->getSlug())->willReturn(false);
-        $projects->expects(self::once())->method('countActiveSourceOwners')
+        $projectRepository->expects(self::once())->method('countActiveSourceOwners')
             ->with($archived->getWorkspaceId(), $archived->getSources()->all())->willReturn(1);
-        $view = new GetProjectByIdHandler($projects)->handle(QueryMessage::create(
+        $view = new GetProjectByIdHandler($projectRepository)->handle(QueryMessage::create(
             new GetProjectById($archived->getWorkspaceId(), $archived->getId())
         ));
         self::assertSame($archived->getId(), $view->getProjectId());
@@ -139,15 +141,15 @@ final class ProjectApplicationTest extends TestCase
     public function testReconciliationReadRefusesMissingScope(bool $history, bool $wrongMessage): void
     {
         $command = $this->command();
-        $projects = $this->createMock(ProjectRepository::class);
-        $projects->expects($wrongMessage ? self::never() : self::once())->method('getById')
+        $projectRepository = $this->createMock(ProjectRepository::class);
+        $projectRepository->expects($wrongMessage ? self::never() : self::once())->method('getById')
             ->with($command->getWorkspaceId(), $command->getProjectId())->willReturn(null);
-        $projects->expects(self::never())->method('countActiveSourceOwners');
+        $projectRepository->expects(self::never())->method('countActiveSourceOwners');
         $audit = $this->createMock(ProjectChangeAudit::class);
         $audit->expects(self::never())->method('slice');
         $handler = match ($history) {
-            true    => new ListProjectHistoryHandler($projects, $audit),
-            false   => new PreviewProjectSourceChangeHandler($projects)
+            true    => new ListProjectHistoryHandler($projectRepository, $audit),
+            false   => new PreviewProjectSourceChangeHandler($projectRepository)
         };
         $query = match (true) {
             $wrongMessage => new FindInitialWorkspace(),

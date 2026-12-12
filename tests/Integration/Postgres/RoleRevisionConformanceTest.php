@@ -32,7 +32,7 @@ final class RoleRevisionConformanceTest extends RoleRevisionConformance
      */
     public function testRegistrationAndValidationFences(): void
     {
-        $roles = $this->repository();
+        $roleRepository = $this->repository();
         $now = new DateTimeImmutable('2026-10-20T12:00:00Z');
         $role = \Fight\AccessControl\Domain\AccessControl\Role\Role::define(
             \Fight\AccessControl\Domain\AccessControl\Role\RoleId::generate(),
@@ -40,16 +40,16 @@ final class RoleRevisionConformanceTest extends RoleRevisionConformance
             [],
             $now
         );
-        $this->transaction(fn() => $roles->add($role));
+        $this->transaction(fn() => $roleRepository->add($role));
         $other = DriverManager::getConnection($this->connection->getParams());
-        $competing = new PostgresRoleRepository($other, new AuthorizationReferenceFences($other));
+        $competingRoleRepository = new PostgresRoleRepository($other, new AuthorizationReferenceFences($other));
         try {
             $this->connection->beginTransaction();
-            self::assertTrue($roles->validateCurrent($role));
+            self::assertTrue($roleRepository->validateCurrent($role));
             $other->beginTransaction();
             $other->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
-                $competing->replace($role, $role->renameCustom(
+                $competingRoleRepository->replace($role, $role->renameCustom(
                     \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString('ROLE_RENAMED'),
                     $now
                 ));
@@ -63,46 +63,48 @@ final class RoleRevisionConformanceTest extends RoleRevisionConformance
                 \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString('ROLE_RENAMED'),
                 $now
             );
-            self::assertTrue($other->transactional(fn() => $competing->replace($role, $changed)));
+            self::assertTrue($other->transactional(fn() => $competingRoleRepository->replace($role, $changed)));
             $user = \Fight\AccessControl\Domain\AccessControl\User\User::invite(
                 \Fight\AccessControl\Domain\AccessControl\User\UserId::generate(),
                 \Fight\Common\Domain\Value\Internet\EmailAddress::fromString('registration-race@example.test'),
                 $now
             );
             $user->assignRole($role->getId(), $now);
-            $users = new \App\Adapter\Persistence\AccessControl\User\PostgresUserRepository(
+            $userRepository = new \App\Adapter\Persistence\AccessControl\User\PostgresUserRepository(
                 $this->connection,
                 new AuthorizationReferenceFences($this->connection),
                 new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
             );
-            self::assertFalse($this->connection->transactional(fn() => $users->addWithRoleAssignments($user, [$role])));
-            self::assertNull($users->getById($user->getId()));
+            self::assertFalse(
+                $this->connection->transactional(fn() => $userRepository->addWithRoleAssignments($user, [$role]))
+            );
+            self::assertNull($userRepository->getById($user->getId()));
             $this->connection->beginTransaction();
-            self::assertTrue($users->addWithRoleAssignments($user, [$changed]));
+            self::assertTrue($userRepository->addWithRoleAssignments($user, [$changed]));
             $other->beginTransaction();
             $other->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
-                $competing->remove($changed);
+                $competingRoleRepository->remove($changed);
                 self::fail('Removal overtook pending registration.');
             } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
             }
             $other->rollBack();
             $this->connection->commit();
-            self::assertFalse($other->transactional(fn() => $competing->remove($changed)));
+            self::assertFalse($other->transactional(fn() => $competingRoleRepository->remove($changed)));
             $unassigned = \Fight\AccessControl\Domain\AccessControl\Role\Role::define(
                 \Fight\AccessControl\Domain\AccessControl\Role\RoleId::generate(),
                 \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString('ROLE_REMOVED'),
                 [],
                 $now
             );
-            $this->transaction(fn() => $roles->add($unassigned));
-            self::assertTrue($other->transactional(fn() => $competing->remove($unassigned)));
+            $this->transaction(fn() => $roleRepository->add($unassigned));
+            self::assertTrue($other->transactional(fn() => $competingRoleRepository->remove($unassigned)));
             $orphan = clone $user;
             $orphan->removeRole($changed->getId(), $now);
             $orphan->assignRole($unassigned->getId(), $now);
             self::assertFalse($this->connection->transactional(
-                fn() => $users->addWithRoleAssignments($orphan, [$unassigned])
+                fn() => $userRepository->addWithRoleAssignments($orphan, [$unassigned])
             ));
         } finally {
             if ($this->connection->isTransactionActive()) {

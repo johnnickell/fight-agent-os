@@ -85,14 +85,17 @@ try {
         throw new RuntimeException('The running Compose test database must match the current image and tmpfs.');
     }
 
-    $var = array_column($web['volumes'], 'source', 'target')['/app/var'];
+    $runtimeOutputPath = array_column($web['volumes'], 'source', 'target')['/app/var'];
     foreach (['var', 'reports'] as $directory) {
         if (!mkdir($output.'/'.$directory, 0700, true)) {
             throw new RuntimeException('Cannot create private pilot output.');
         }
     }
     foreach (['openapi/openapi.json', 'validations/catalog.json'] as $relative) {
-        if (!mkdir($output.'/var/'.dirname($relative), 0700) || !copy($var.'/'.$relative, $output.'/var/'.$relative)) {
+        if (
+            !mkdir($output.'/var/'.dirname($relative), 0700)
+            || !copy($runtimeOutputPath.'/'.$relative, $output.'/var/'.$relative)
+        ) {
             throw new RuntimeException('Run ./bin/openapi export and ./bin/validations export first.');
         }
     }

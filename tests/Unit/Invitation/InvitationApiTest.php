@@ -389,10 +389,10 @@ final class InvitationApiTest extends TestCase
             ->willThrowException(new RuntimeException('private-marker'));
         $queryBus = $this->createMock(QueryBus::class);
         $queryBus->expects(self::never())->method('fetch');
-        $transactions = $this->createStub(TransactionalUnitOfWork::class);
-        $transactions->method('isClosed')->willReturn(true);
-        $audit = $this->createMock(MembershipEvidenceRepository::class);
-        $audit->expects(self::never())->method('add');
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method('isClosed')->willReturn(true);
+        $membershipEvidenceRepository = $this->createMock(MembershipEvidenceRepository::class);
+        $membershipEvidenceRepository->expects(self::never())->method('add');
 
         $failureEvents = [];
         $eventDispatcher = $this->createStub(EventDispatcher::class);
@@ -402,7 +402,13 @@ final class InvitationApiTest extends TestCase
                 throw new RuntimeException('Report unavailable.');
             }
         );
-        $handler = new IssueInvitationHandler($commandBus, $queryBus, $transactions, $audit, $eventDispatcher);
+        $handler = new IssueInvitationHandler(
+            $commandBus,
+            $queryBus,
+            $transactionalUnitOfWork,
+            $membershipEvidenceRepository,
+            $eventDispatcher
+        );
         try {
             $handler->handle(CommandMessage::create($intent));
             self::fail('Incomplete issuance was reported as complete.');
@@ -523,19 +529,19 @@ final class InvitationApiTest extends TestCase
             $session->getId(),
             $this->actor->getAuthenticationVersion()
         );
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($this->actor);
-        $sessions = $this->createStub(RefreshSessionRepository::class);
-        $sessions->method('getById')->willReturn($session);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByName')->willReturn($role);
-        $roles->method('getByIds')->willReturn([$role]);
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturn($this->actor);
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository->method('getById')->willReturn($session);
+        $roleRepository = $this->createStub(RoleRepository::class);
+        $roleRepository->method('getByName')->willReturn($role);
+        $roleRepository->method('getByIds')->willReturn([$role]);
         $permissionStore = $this->createStub(PermissionRepository::class);
         $permissionStore->method('getByIds')->willReturn($permissions);
         $principalResolver = new AuthoritativePrincipalResolver(
-            $users,
-            $sessions,
-            $roles,
+            $userRepository,
+            $refreshSessionRepository,
+            $roleRepository,
             $permissionStore,
             new AccessClock($now)
         );
@@ -544,8 +550,8 @@ final class InvitationApiTest extends TestCase
         $limiter->method('consume')->willReturnCallback(function (UserId $actor, InvitationOperation $operation): void {
             $this->admissions[] = $operation;
         });
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(function ($query) use ($now) {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(function ($query) use ($now) {
             if ($query instanceof IsInvitationEmailInUse) {
                 self::assertSame($query->getEmail()->canonical(), $query->getEmail()->toString());
 
@@ -607,8 +613,8 @@ final class InvitationApiTest extends TestCase
                 )
             );
         });
-        $commands = $this->createStub(CommandBus::class);
-        $commands->method('execute')->willReturnCallback(function ($command) use ($now): void {
+        $commandBus = $this->createStub(CommandBus::class);
+        $commandBus->method('execute')->willReturnCallback(function ($command) use ($now): void {
             if ($this->fault === 'race') {
                 throw new StateConflict(previous: new DuplicateEmailException('private-marker'));
             }
@@ -643,10 +649,14 @@ final class InvitationApiTest extends TestCase
                 throw new RuntimeException('private-marker');
             }
         });
-        $transactions = $this->createStub(TransactionalUnitOfWork::class);
-        $transactions->method('commitTransactional')->willReturnCallback(static fn(callable $work) => $work());
-        $audit = $this->createStub(MembershipEvidenceRepository::class);
-        $audit->method('add')->willReturnCallback(function (InvitationRoleEvidence $evidence): void {
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method(
+            'commitTransactional'
+        )->willReturnCallback(static fn(callable $work) => $work());
+        $membershipEvidenceRepository = $this->createStub(MembershipEvidenceRepository::class);
+        $membershipEvidenceRepository->method(
+            'add'
+        )->willReturnCallback(function (InvitationRoleEvidence $evidence): void {
             if (in_array($this->fault, ['audit', 'audit-and-delivery-query'], true)) {
                 throw new RuntimeException('private-marker');
             }
@@ -654,10 +664,10 @@ final class InvitationApiTest extends TestCase
         });
 
         $handler = new IssueInvitationHandler(
-            $commands,
-            $queries,
-            $transactions,
-            $audit,
+            $commandBus,
+            $queryBus,
+            $transactionalUnitOfWork,
+            $membershipEvidenceRepository,
             $this->createStub(EventDispatcher::class)
         );
         $handlers = new Container();
@@ -665,8 +675,8 @@ final class InvitationApiTest extends TestCase
         $router = new ServiceAwareCommandRouter($handlers);
         $router->registerHandlers([IssueInvitationHandler::commandRegistration() => IssueInvitationHandler::class]);
         $routingBus = new RoutingCommandBus($router);
-        $issuanceCommands = $this->createStub(CommandBus::class);
-        $issuanceCommands->method('execute')->willReturnCallback(function (IssueInvitation $intent) use (
+        $issuanceCommandBus = $this->createStub(CommandBus::class);
+        $issuanceCommandBus->method('execute')->willReturnCallback(function (IssueInvitation $intent) use (
             $routingBus
         ): void {
             ++$this->issuanceDispatches;
@@ -675,9 +685,9 @@ final class InvitationApiTest extends TestCase
         $action = new IssueInvitationAction(
             $guard,
             $limiter,
-            new InstallationAssignmentPolicy($queries, new \Tests\Support\InstallationCatalogFixture()),
-            $issuanceCommands,
-            $queries,
+            new InstallationAssignmentPolicy($queryBus, new \Tests\Support\InstallationCatalogFixture()),
+            $issuanceCommandBus,
+            $queryBus,
             new IssueInvitationResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
         );
 

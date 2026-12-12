@@ -95,9 +95,9 @@ final class PasswordActionsTest extends TestCase
     {
         $clock = new AccessClock();
         $user = $this->user($clock, false);
-        $users = $this->createMock(UserRepository::class);
-        $users->method('getById')->willReturn($user);
-        $users->expects(self::once())->method('replaceAuthenticationAuthorityAndAddRefreshSession')->with(
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->method('getById')->willReturn($user);
+        $userRepository->expects(self::once())->method('replaceAuthenticationAuthorityAndAddRefreshSession')->with(
             $user,
             self::isInstanceOf(User::class),
             self::isInstanceOf(RefreshSession::class)
@@ -111,12 +111,19 @@ final class PasswordActionsTest extends TestCase
             $user->getEmail(),
             'fixture-ciphertext'
         );
-        $grants = $this->createMock(ActivationGrantRepository::class);
-        $grants->method('getLatestByUserId')->willReturn($grant);
-        $grants->expects(self::once())->method('replace')->willReturn(true);
+        $activationGrantRepository = $this->createMock(ActivationGrantRepository::class);
+        $activationGrantRepository->method('getLatestByUserId')->willReturn($grant);
+        $activationGrantRepository->expects(self::once())->method('replace')->willReturn(true);
         $presentation = $this->createMock(SessionPresentation::class);
         $presentation->expects(self::once())->method('capture');
-        $action = $this->activation($clock, $users, $grants, $this->transaction(), $this->hasher(), $presentation);
+        $action = $this->activation(
+            $clock,
+            $userRepository,
+            $activationGrantRepository,
+            $this->transaction(),
+            $this->hasher(),
+            $presentation
+        );
 
         $response = $action->handle($this->request($user->getId()));
 
@@ -138,9 +145,9 @@ final class PasswordActionsTest extends TestCase
     {
         $clock = new AccessClock();
         $user = $this->user($clock);
-        $users = $this->createMock(UserRepository::class);
-        $users->expects(self::once())->method('getByEmail')->with($user->getEmail())->willReturn($user);
-        $users->expects(self::once())->method('replaceAuthenticationAuthorityAndAddRefreshSession')->with(
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->expects(self::once())->method('getByEmail')->with($user->getEmail())->willReturn($user);
+        $userRepository->expects(self::once())->method('replaceAuthenticationAuthorityAndAddRefreshSession')->with(
             $user,
             self::isInstanceOf(User::class),
             self::isInstanceOf(RefreshSession::class)
@@ -155,7 +162,7 @@ final class PasswordActionsTest extends TestCase
         $action = new LoginAction(
             $this->authentication(
                 $clock,
-                $users,
+                $userRepository,
                 $this->createStub(ActivationGrantRepository::class),
                 $this->transaction(),
                 $this->createStub(PasswordHasher::class),
@@ -184,17 +191,17 @@ final class PasswordActionsTest extends TestCase
     {
         $clock = new AccessClock();
         $user = $this->user($clock);
-        $users = $this->createMock(UserRepository::class);
-        $users->method('getById')->with($user->getId())->willReturn($user);
-        $users->expects(self::once())->method('replaceAuthenticationAuthority')->with($user)->willReturn(true);
-        $sessions = $this->sessions($clock, $user);
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->method('getById')->with($user->getId())->willReturn($user);
+        $userRepository->expects(self::once())->method('replaceAuthenticationAuthority')->with($user)->willReturn(true);
+        $refreshSessionRepository = $this->sessions($clock, $user);
         $validator = $this->createMock(PasswordValidator::class);
         $validator->expects(self::once())->method('validate')->with(self::CURRENT, $this->hash()->toString())
             ->willReturn(true);
         $action = $this->change($clock, $this->management(
             $clock,
-            $users,
-            $sessions,
+            $userRepository,
+            $refreshSessionRepository,
             $this->createStub(PasswordResetGrantRepository::class),
             $this->transaction(),
             $this->hasher(),
@@ -202,7 +209,7 @@ final class PasswordActionsTest extends TestCase
         ));
         $request = $this->request(UserId::generate())->withAttribute(
             CurrentPrincipalProvider::class,
-            $this->principal($clock, $user, $users, $sessions)
+            $this->principal($clock, $user, $userRepository, $refreshSessionRepository)
         );
 
         $response = $action->handle($request);
@@ -223,11 +230,11 @@ final class PasswordActionsTest extends TestCase
     {
         $clock = new AccessClock();
         $user = $this->user($clock);
-        $users = $this->createMock(UserRepository::class);
-        $users->method('getById')->with($user->getId())->willReturn($user);
-        $users->method('validateRecoveryAuthority')->willReturn(true);
-        $users->expects(self::once())->method('replaceAuthenticationAuthority')->with($user)->willReturn(true);
-        $sessions = $this->sessions($clock, $matching ? $user : $this->user($clock));
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->method('getById')->with($user->getId())->willReturn($user);
+        $userRepository->method('validateRecoveryAuthority')->willReturn(true);
+        $userRepository->expects(self::once())->method('replaceAuthenticationAuthority')->with($user)->willReturn(true);
+        $refreshSessionRepository = $this->sessions($clock, $matching ? $user : $this->user($clock));
         $grant = PasswordResetGrant::issue(
             $user->getId(),
             PasswordResetCredential::fromString(self::CREDENTIAL),
@@ -237,14 +244,14 @@ final class PasswordActionsTest extends TestCase
             'fixture-ciphertext',
             $user->getRecoveryAuthority()
         );
-        $grants = $this->createMock(PasswordResetGrantRepository::class);
-        $grants->method('getLatestByUserId')->with($user->getId())->willReturn($grant);
-        $grants->expects(self::once())->method('replace')->willReturn(true);
-        $action = $this->reset($clock, $sessions, $this->management(
+        $passwordResetGrantRepository = $this->createMock(PasswordResetGrantRepository::class);
+        $passwordResetGrantRepository->method('getLatestByUserId')->with($user->getId())->willReturn($grant);
+        $passwordResetGrantRepository->expects(self::once())->method('replace')->willReturn(true);
+        $action = $this->reset($clock, $refreshSessionRepository, $this->management(
             $clock,
-            $users,
-            $sessions,
-            $grants,
+            $userRepository,
+            $refreshSessionRepository,
+            $passwordResetGrantRepository,
             $this->transaction(),
             $this->hasher(),
             $this->createStub(PasswordValidator::class)
@@ -285,17 +292,17 @@ final class PasswordActionsTest extends TestCase
     ): void {
         $clock = new AccessClock();
         $user = $this->user($clock);
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($user);
-        $sessions = $this->sessions($clock, $user);
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturn($user);
+        $refreshSessionRepository = $this->sessions($clock, $user);
         $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
         $transactionalUnitOfWork->expects(self::once())->method('commitTransactional')->willThrowException($fault);
         $hasher = $this->createMock(PasswordHasher::class);
         $hasher->expects(self::never())->method('hash');
         $management = $this->management(
             $clock,
-            $users,
-            $sessions,
+            $userRepository,
+            $refreshSessionRepository,
             $this->createStub(PasswordResetGrantRepository::class),
             $transactionalUnitOfWork,
             $hasher,
@@ -304,19 +311,19 @@ final class PasswordActionsTest extends TestCase
         $action = match ($operation) {
             'activate' => $this->activation(
                 $clock,
-                $users,
+                $userRepository,
                 $this->createStub(ActivationGrantRepository::class),
                 $transactionalUnitOfWork,
                 $hasher,
                 $this->createStub(SessionPresentation::class)
             ),
             'change' => $this->change($clock, $management),
-            default => $this->reset($clock, $sessions, $management)
+            default => $this->reset($clock, $refreshSessionRepository, $management)
         };
         try {
             $action->handle($this->request($user->getId())->withAttribute(
                 CurrentPrincipalProvider::class,
-                $this->principal($clock, $user, $users, $sessions)
+                $this->principal($clock, $user, $userRepository, $refreshSessionRepository)
             ));
             self::fail('The action unexpectedly returned success.');
         } catch (Throwable $failure) {
@@ -397,8 +404,8 @@ final class PasswordActionsTest extends TestCase
      */
     public function testResetRequestDispatchesCanonicalEmail(): void
     {
-        $bus = $this->createMock(CommandBus::class);
-        $bus->expects(self::once())->method('execute')->with(self::equalTo(
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::once())->method('execute')->with(self::equalTo(
             new RequestPasswordReset(EmailAddress::fromString('fixture@example.test'))
         ));
         $timing = new ResetResponseTiming(static fn(): int => 0, static function (int $wait): void {
@@ -408,7 +415,7 @@ final class PasswordActionsTest extends TestCase
             JsonBody::class,
             ['email' => 'fixture@example.test']
         );
-        $response = new RequestPasswordResetAction($bus, $timing, new ResetRequestResponder($this->responses()))
+        $response = new RequestPasswordResetAction($commandBus, $timing, new ResetRequestResponder($this->responses()))
             ->handle($request);
         self::assertSame(200, $response->getStatusCode());
         self::assertSame([], $response->getHeader('Set-Cookie'));
@@ -420,8 +427,8 @@ final class PasswordActionsTest extends TestCase
      */
     private function activation(
         AccessClock $clock,
-        UserRepository $users,
-        ActivationGrantRepository $grants,
+        UserRepository $userRepository,
+        ActivationGrantRepository $activationGrantRepository,
         TransactionalUnitOfWork $transactionalUnitOfWork,
         PasswordHasher $hasher,
         SessionPresentation $presentation
@@ -430,8 +437,8 @@ final class PasswordActionsTest extends TestCase
             $this->policy(),
             $this->authentication(
                 $clock,
-                $users,
-                $grants,
+                $userRepository,
+                $activationGrantRepository,
                 $transactionalUnitOfWork,
                 $hasher,
                 $this->createStub(LoginThrottle::class),
@@ -447,8 +454,8 @@ final class PasswordActionsTest extends TestCase
      */
     private function authentication(
         AccessClock $clock,
-        UserRepository $users,
-        ActivationGrantRepository $grants,
+        UserRepository $userRepository,
+        ActivationGrantRepository $activationGrantRepository,
         TransactionalUnitOfWork $transactionalUnitOfWork,
         PasswordHasher $hasher,
         LoginThrottle $throttle,
@@ -458,8 +465,8 @@ final class PasswordActionsTest extends TestCase
         $credentials->method('generate')->willReturn(RefreshCredential::fromString(self::REFRESH));
 
         return new UserAuthentication(
-            $users,
-            $grants,
+            $userRepository,
+            $activationGrantRepository,
             $transactionalUnitOfWork,
             $clock,
             $throttle,
@@ -488,13 +495,13 @@ final class PasswordActionsTest extends TestCase
      */
     private function reset(
         AccessClock $clock,
-        RefreshSessionRepository $sessions,
+        RefreshSessionRepository $refreshSessionRepository,
         PasswordManagement $owner
     ): CompletePasswordResetAction {
         $ownership = $this->createStub(BrowserSessionOwnership::class);
         $ownership->method('matchesBrowserSession')->willReturnCallback(
             static fn(RefreshCredential $credential, UserId $target): bool =>
-                $sessions->getByCredential($credential)?->getUserId()->equals($target) ?? false
+                $refreshSessionRepository->getByCredential($credential)?->getUserId()->equals($target) ?? false
         );
 
         return new CompletePasswordResetAction(
@@ -510,17 +517,17 @@ final class PasswordActionsTest extends TestCase
      */
     private function management(
         AccessClock $clock,
-        UserRepository $users,
-        RefreshSessionRepository $sessions,
-        PasswordResetGrantRepository $grants,
+        UserRepository $userRepository,
+        RefreshSessionRepository $refreshSessionRepository,
+        PasswordResetGrantRepository $passwordResetGrantRepository,
         TransactionalUnitOfWork $transactionalUnitOfWork,
         PasswordHasher $hasher,
         PasswordValidator $validator
     ): PasswordManagement {
         return new PasswordManagement(
-            $users,
-            $grants,
-            new SessionRevocationService($sessions),
+            $userRepository,
+            $passwordResetGrantRepository,
+            new SessionRevocationService($refreshSessionRepository),
             $transactionalUnitOfWork,
             $clock,
             $hasher,
@@ -536,22 +543,22 @@ final class PasswordActionsTest extends TestCase
     private function principal(
         AccessClock $clock,
         User $user,
-        UserRepository $users,
-        RefreshSessionRepository $sessions
+        UserRepository $userRepository,
+        RefreshSessionRepository $refreshSessionRepository
     ): CurrentPrincipalProvider {
-        $session = $sessions->getByCredential(RefreshCredential::fromString(self::REFRESH));
+        $session = $refreshSessionRepository->getByCredential(RefreshCredential::fromString(self::REFRESH));
         self::assertNotNull($session);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByIds')->willReturn([]);
+        $roleRepository = $this->createStub(RoleRepository::class);
+        $roleRepository->method('getByIds')->willReturn([]);
 
         return new CurrentPrincipalProvider(new RequestAuthenticationContext(new AuthenticationContext(
             $user->getId(),
             $session->getId(),
             $user->getAuthenticationVersion()
         )), new AuthoritativePrincipalResolver(
-            $users,
-            $sessions,
-            $roles,
+            $userRepository,
+            $refreshSessionRepository,
+            $roleRepository,
             $this->createStub(PermissionRepository::class),
             $clock
         ));
@@ -562,17 +569,17 @@ final class PasswordActionsTest extends TestCase
      */
     private function sessions(AccessClock $clock, User $user): RefreshSessionRepository
     {
-        $sessions = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
         $session = $this->issuer()->startSession(
             $user,
             RefreshCredential::fromString(self::REFRESH),
             $clock->time,
             false
         );
-        $sessions->method('getById')->willReturn($session);
-        $sessions->method('getByCredential')->willReturn($session);
+        $refreshSessionRepository->method('getById')->willReturn($session);
+        $refreshSessionRepository->method('getByCredential')->willReturn($session);
 
-        return $sessions;
+        return $refreshSessionRepository;
     }
 
     /**

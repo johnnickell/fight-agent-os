@@ -78,20 +78,20 @@ final class SessionActionsTest extends TestCase
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('reader@example.test'), $now);
         $this->actor->activate(PasswordHash::fromString(password_hash('fixture-password', PASSWORD_BCRYPT)), $now);
         $this->current = $this->session(RefreshSessionId::generate(), $this->actor->getId());
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($this->actor);
-        $sessions = $this->createStub(RefreshSessionRepository::class);
-        $sessions->method('getById')->willReturn($this->current);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByIds')->willReturn([]);
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturn($this->actor);
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository->method('getById')->willReturn($this->current);
+        $roleRepository = $this->createStub(RoleRepository::class);
+        $roleRepository->method('getByIds')->willReturn([]);
         $this->provider = new CurrentPrincipalProvider(new RequestAuthenticationContext(new AuthenticationContext(
             $this->actor->getId(),
             $this->current->getId(),
             $this->actor->getAuthenticationVersion()
         )), new AuthoritativePrincipalResolver(
-            $users,
-            $sessions,
-            $roles,
+            $userRepository,
+            $refreshSessionRepository,
+            $roleRepository,
             $this->createStub(PermissionRepository::class),
             $this->clock
         ));
@@ -107,13 +107,13 @@ final class SessionActionsTest extends TestCase
             $this->current,
             $this->current->getId()
         )]);
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->with(self::callback(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->with(self::callback(
             fn(ListOwnedSessions $query): bool => $query->userId()->equals($this->actor->getId())
                 && $query->currentSessionId()->equals($this->current->getId()) && $query->pagination()->page() === 2
                 && $query->pagination()->perPage() === 1
         ))->willReturn(new SessionPage(new ResultSet(2, 1, 2, $records)));
-        $action = new ListOwnedSessionsAction($queries, new OwnedSessionsResponder($this->responses));
+        $action = new ListOwnedSessionsAction($queryBus, new OwnedSessionsResponder($this->responses));
         $request = $this->request()->withAttribute(QueryString::class, ['page' => '2', 'per_page' => '1']);
         $response = $action->handle($request);
         $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
@@ -130,11 +130,11 @@ final class SessionActionsTest extends TestCase
     #[DataProvider('readScopes')]
     public function testListRequiresPrincipal(bool $administrative): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
         $responder = new OwnedSessionsResponder($this->responses);
-        $action = $administrative ? new ListUserSessionsAction($queries, $responder) : new ListOwnedSessionsAction(
-            $queries,
+        $action = $administrative ? new ListUserSessionsAction($queryBus, $responder) : new ListOwnedSessionsAction(
+            $queryBus,
             $responder
         );
         $this->expectException(AuthenticationRequired::class);
@@ -161,13 +161,13 @@ final class SessionActionsTest extends TestCase
         $session = $this->session(RefreshSessionId::generate(), $target);
         $view = SessionView::fromSession($session, $this->current->getId());
         $records = ArrayList::of(SessionView::class)->replace([$view]);
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->with(self::callback(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->with(self::callback(
             fn(ListActiveSessions $query): bool => $query->getActorId()->equals($this->actor->getId())
                 && $query->getUserId()->equals($target)
                 && $query->getCurrentSessionId()->equals($this->current->getId())
         ))->willReturn(new ResultSet(1, 25, 1, $records));
-        $action = new ListUserSessionsAction($queries, new OwnedSessionsResponder($this->responses));
+        $action = new ListUserSessionsAction($queryBus, new OwnedSessionsResponder($this->responses));
         $response = $action->handle($this->request('userId', $target->toString()));
         $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR)['data'];
         self::assertSame($session->getId()->toString(), $data['records'][0]['session_id']);
@@ -181,20 +181,20 @@ final class SessionActionsTest extends TestCase
     #[DataProvider('administrativeRefusals')]
     public function testAdministrativeRefusal(string $case, Throwable $exception): void
     {
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         if ($case === 'denied') {
-            $queries->expects(self::once())->method('fetch')->willThrowException(
+            $queryBus->expects(self::once())->method('fetch')->willThrowException(
                 new SessionAdministrationAuthorizationException()
             );
         } else {
-            $queries->expects(self::never())->method('fetch');
+            $queryBus->expects(self::never())->method('fetch');
         }
         $value = match ($case) {
             'invalid' => 'invalid',
             'self'    => $this->actor->getId()->toString(),
             default   => UserId::generate()->toString()
         };
-        $action = new ListUserSessionsAction($queries, new OwnedSessionsResponder($this->responses));
+        $action = new ListUserSessionsAction($queryBus, new OwnedSessionsResponder($this->responses));
         $this->expectException($exception::class);
         $action->handle($this->request('userId', $value));
     }
@@ -217,18 +217,18 @@ final class SessionActionsTest extends TestCase
     public function testOwnedRevocation(): void
     {
         $target = RefreshSessionId::generate();
-        $sessions = $this->createMock(RefreshSessionRepository::class);
-        $sessions->expects(self::once())->method('getById')->with($target)
+        $refreshSessionRepository = $this->createMock(RefreshSessionRepository::class);
+        $refreshSessionRepository->expects(self::once())->method('getById')->with($target)
             ->willReturn($this->session($target, $this->actor->getId()));
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')->with(self::callback(
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::once())->method('execute')->with(self::callback(
             fn(RevokeSession $command): bool => $command->getActorId()->equals($this->actor->getId())
                 && $command->getCurrentSessionId()->equals($this->current->getId())
                 && $command->getTargetSessionId()->equals($target) && $command->getReason() === null
         ));
         $action = new RevokeOwnedSessionAction(
-            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
-            $commands,
+            AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
+            $commandBus,
             new SessionRevocationResponder($this->responses)
         );
         $response = $action->handle($this->request('sessionId', $target->toString()));
@@ -244,23 +244,23 @@ final class SessionActionsTest extends TestCase
     public function testOwnedRevocationRefusal(string $case, Throwable $exception): void
     {
         $target = RefreshSessionId::generate();
-        $sessions = $this->createMock(RefreshSessionRepository::class);
+        $refreshSessionRepository = $this->createMock(RefreshSessionRepository::class);
         if ($case === 'unauthenticated' || $case === 'invalid') {
-            $sessions->expects(self::never())->method('getById');
+            $refreshSessionRepository->expects(self::never())->method('getById');
         } else {
             $record = match ($case) {
                 'foreign' => $this->session($target, UserId::generate()),
                 'aliased' => $this->session(RefreshSessionId::generate(), $this->actor->getId()),
                 default   => null
             };
-            $sessions->expects(self::once())->method('getById')->with($target)->willReturn($record);
+            $refreshSessionRepository->expects(self::once())->method('getById')->with($target)->willReturn($record);
         }
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $request = $this->request('sessionId', $case === 'invalid' ? 'invalid' : $target->toString());
         $action = new RevokeOwnedSessionAction(
-            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
-            $commands,
+            AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
+            $commandBus,
             new SessionRevocationResponder($this->responses)
         );
         if ($case === 'unauthenticated') {
@@ -292,18 +292,18 @@ final class SessionActionsTest extends TestCase
         $owner = UserId::generate();
         $target = RefreshSessionId::generate();
         $reason = 'Device retired';
-        $sessions = $this->createMock(RefreshSessionRepository::class);
-        $sessions->expects(self::once())->method('getById')->with($target)
+        $refreshSessionRepository = $this->createMock(RefreshSessionRepository::class);
+        $refreshSessionRepository->expects(self::once())->method('getById')->with($target)
             ->willReturn($this->session($target, $owner));
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')->with(self::callback(
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::once())->method('execute')->with(self::callback(
             fn(RevokeSession $command): bool => $command->getActorId()->equals($this->actor->getId())
                 && $command->getCurrentSessionId()->equals($this->current->getId())
                 && $command->getTargetSessionId()->equals($target) && $command->getReason()?->toString() === $reason
         ));
         $action = new RevokeUserSessionAction(
-            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
-            $commands,
+            AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
+            $commandBus,
             new SessionRevocationResponder($this->responses)
         );
 
@@ -335,19 +335,19 @@ final class SessionActionsTest extends TestCase
         if ($case === 'unauthenticated') {
             $request = $request->withoutAttribute(CurrentPrincipalProvider::class);
         }
-        $sessions = $this->createMock(RefreshSessionRepository::class);
+        $refreshSessionRepository = $this->createMock(RefreshSessionRepository::class);
         if ($case === 'unknown' || $case === 'wrong owner') {
-            $sessions->expects(self::once())->method('getById')->with($target)->willReturn(
+            $refreshSessionRepository->expects(self::once())->method('getById')->with($target)->willReturn(
                 $case === 'unknown' ? null : $this->session($target, UserId::generate())
             );
         } else {
-            $sessions->expects(self::never())->method('getById');
+            $refreshSessionRepository->expects(self::never())->method('getById');
         }
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $action = new RevokeUserSessionAction(
-            AuthorityQueries::through(new GetSessionOwnerHandler($sessions)),
-            $commands,
+            AuthorityQueries::through(new GetSessionOwnerHandler($refreshSessionRepository)),
+            $commandBus,
             new SessionRevocationResponder($this->responses)
         );
         $this->expectException($expected::class);

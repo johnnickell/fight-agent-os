@@ -41,8 +41,8 @@ final class IdentityRepositoryTest extends TestCase
 {
     private Connection $connection;
     private DbalTransactionalUnitOfWork $unitOfWork;
-    private PostgresUserRepository $users;
-    private PostgresRoleRepository $roles;
+    private PostgresUserRepository $userRepository;
+    private PostgresRoleRepository $roleRepository;
 
     /**
      * @inheritDoc
@@ -55,12 +55,12 @@ TRUNCATE refresh_session_used_credentials, refresh_sessions, user_role_assignmen
     user_email_claims, users, role_permissions, roles, permissions CASCADE
 SQL
         );
-        $this->users = new PostgresUserRepository(
+        $this->userRepository = new PostgresUserRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection),
             new AuthenticationAuthorityFences($this->connection)
         );
-        $this->roles = new PostgresRoleRepository(
+        $this->roleRepository = new PostgresRoleRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
@@ -87,11 +87,11 @@ SQL
         $user->assignRole($roleId, $this->clock('2026-10-01T12:00:01+00:00'));
         $this->commitAdd($user);
 
-        self::assertUserEquals($user, $this->users->getById($user->getId()));
-        self::assertUserEquals($user, $this->users->getByEmail($user->getEmail()));
-        self::assertNull($this->users->getById(UserId::generate()));
-        self::assertTrue($this->users->hasRoleAssignment($roleId));
-        self::assertSame(1, $this->users->getAll(new Pagination())->totalRecords());
+        self::assertUserEquals($user, $this->userRepository->getById($user->getId()));
+        self::assertUserEquals($user, $this->userRepository->getByEmail($user->getEmail()));
+        self::assertNull($this->userRepository->getById(UserId::generate()));
+        self::assertTrue($this->userRepository->hasRoleAssignment($roleId));
+        self::assertSame(1, $this->userRepository->getAll(new Pagination())->totalRecords());
     }
 
     /**
@@ -109,13 +109,13 @@ SQL
         );
         if ($confirm) {
             self::assertTrue($this->unitOfWork->commitTransactional(
-                fn(): bool => $this->users->replaceEmailChangeReservation($user, $emailChange)
+                fn(): bool => $this->userRepository->replaceEmailChangeReservation($user, $emailChange)
             ));
             $user = clone $emailChange;
             $emailChange->confirmEmailChange($this->clock('2026-10-01T12:00:05+00:00'));
         }
         $other = $this->connection();
-        $otherUsers = new PostgresUserRepository(
+        $otherUserRepository = new PostgresUserRepository(
             $other,
             new AuthorizationReferenceFences($other),
             new AuthenticationAuthorityFences($other),
@@ -124,30 +124,30 @@ SQL
         try {
             $this->connection->beginTransaction();
             if ($confirm) {
-                $replaced = $this->users->replaceEmailChangeConfirmation($user, $emailChange);
+                $replaced = $this->userRepository->replaceEmailChangeConfirmation($user, $emailChange);
             } else {
-                $replaced = $this->users->replaceEmailChangeReservation($user, $emailChange);
+                $replaced = $this->userRepository->replaceEmailChangeReservation($user, $emailChange);
             }
             self::assertTrue($replaced);
             $other->beginTransaction();
             $other->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
-                $otherUsers->getById($user->getId());
+                $otherUserRepository->getById($user->getId());
                 self::fail('A lifecycle snapshot must wait for the in-flight email writer.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
             }
             $other->rollBack();
             $this->connection->commit();
-            $other->transactional(function () use ($otherUsers, $user, $emailChange): void {
-                $current = $otherUsers->getById($user->getId());
+            $other->transactional(function () use ($otherUserRepository, $user, $emailChange): void {
+                $current = $otherUserRepository->getById($user->getId());
                 self::assertNotNull($current);
                 self::assertEquals($emailChange->getPendingEmailChange(), $current->getPendingEmailChange());
                 $disabled = clone $current;
                 $disabled->disable($this->clock('2026-10-01T12:00:06+00:00'));
-                self::assertTrue($otherUsers->replaceLifecycleState($current, $disabled));
+                self::assertTrue($otherUserRepository->replaceLifecycleState($current, $disabled));
             });
-            $stored = $this->users->getById($user->getId());
+            $stored = $this->userRepository->getById($user->getId());
             self::assertNotNull($stored);
             self::assertSame(UserState::DISABLED, $stored->getState());
             self::assertEquals($emailChange->getPendingEmailChange(), $stored->getPendingEmailChange());
@@ -193,14 +193,14 @@ SQL
 
         $reserving = $this->activeUser('reserving@example.test');
         $this->commitAdd($reserving);
-        $current = $this->users->getById($reserving->getId());
+        $current = $this->userRepository->getById($reserving->getId());
         $replacement = clone $current;
         $replacement->requestEmailChange(
             EmailAddress::fromString('reserved@example.test'),
             $this->clock('2026-10-01T12:00:05+00:00')
         );
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceEmailChangeReservation($current, $replacement)
+            fn(): bool => $this->userRepository->replaceEmailChangeReservation($current, $replacement)
         ));
 
         try {
@@ -219,22 +219,22 @@ SQL
     {
         $user = $this->activeUser('authority@example.test');
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         $replacement = clone $expected;
         $replacement->changePassword($this->passwordHash('new-secret'), $this->clock('2026-10-01T12:01:00+00:00'));
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthority($expected, $replacement)
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthority($expected, $replacement)
         ));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthority($expected, $replacement)
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthority($expected, $replacement)
         ));
-        self::assertUserEquals($replacement, $this->users->getById($user->getId()));
+        self::assertUserEquals($replacement, $this->userRepository->getById($user->getId()));
 
         $stale = clone $expected;
         $stale->changePassword($this->passwordHash('stale-secret'), $this->clock('2026-10-01T12:02:00+00:00'));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthority($expected, $stale)
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthority($expected, $stale)
         ));
 
         // The released password transition now advances the revision itself. Reconstitute an invalid
@@ -255,9 +255,9 @@ SQL
             $replacement->getCanonicalEmailRevision()
         );
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthority($replacement, $missingRevision)
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthority($replacement, $missingRevision)
         ));
-        self::assertUserEquals($replacement, $this->users->getById($user->getId()));
+        self::assertUserEquals($replacement, $this->userRepository->getById($user->getId()));
     }
 
     /**
@@ -267,19 +267,19 @@ SQL
     {
         $user = $this->activeUser('coupled@example.test');
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         $replacement = clone $expected;
         $replacement->recordSuccessfulLogin($this->clock('2026-10-01T12:05:00+00:00'));
         $session = $this->session($replacement, $this->clock('2026-10-01T12:05:00+00:00'));
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                 $expected,
                 $replacement,
                 $session
             )
         ));
-        self::assertUserEquals($replacement, $this->users->getById($user->getId()));
+        self::assertUserEquals($replacement, $this->userRepository->getById($user->getId()));
         self::assertSame(
             1,
             (int) $this->connection->fetchOne('SELECT COUNT(*) FROM refresh_sessions')
@@ -287,7 +287,7 @@ SQL
 
         $foreignSession = $this->session($replacement, $this->clock('2026-10-01T12:06:00+00:00'), UserId::generate());
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                 $replacement,
                 $this->withAdvancedAuthority($replacement),
                 $foreignSession
@@ -306,36 +306,36 @@ SQL
     {
         $user = $this->activeUser('coupled-rollback@example.test');
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         self::assertNotNull($expected);
         $replacement = $this->withAdvancedAuthority($expected);
         $existingSession = $this->session($replacement, $this->clock('2026-10-01T12:05:00+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                 $expected,
                 $replacement,
                 $existingSession
             )
         ));
 
-        $afterFirst = $this->users->getById($user->getId());
+        $afterFirst = $this->userRepository->getById($user->getId());
         self::assertNotNull($afterFirst);
         $afterSecond = $this->withAdvancedAuthority($afterFirst);
         // The duplicate ID fails only after the conditional authority update has succeeded.
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                 $afterFirst,
                 $afterSecond,
                 $existingSession
             )
         ));
-        self::assertUserEquals($afterFirst, $this->users->getById($user->getId()));
+        self::assertUserEquals($afterFirst, $this->userRepository->getById($user->getId()));
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM refresh_sessions'));
 
         $newSession = $this->session($afterSecond, $this->clock('2026-10-01T12:06:00+00:00'));
         try {
             $this->unitOfWork->commitTransactional(function () use ($afterFirst, $afterSecond, $newSession): never {
-                self::assertTrue($this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+                self::assertTrue($this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                     $afterFirst,
                     $afterSecond,
                     $newSession
@@ -347,7 +347,7 @@ SQL
             self::assertSame('Injected failure after session insertion', $exception->getMessage());
         }
 
-        self::assertUserEquals($afterFirst, $this->users->getById($user->getId()));
+        self::assertUserEquals($afterFirst, $this->userRepository->getById($user->getId()));
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM refresh_sessions'));
         self::assertSame(
             1,
@@ -362,7 +362,7 @@ SQL
     {
         $user = $this->activeUser('reset-login-race@example.test');
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         self::assertNotNull($expected);
         $reset = clone $expected;
         $reset->resetPassword($this->passwordHash('reset'), $this->clock('2026-10-01T12:15:00+00:00'));
@@ -370,7 +370,7 @@ SQL
         $firstSession = $this->session($login, $this->clock('2026-10-01T12:16:00+00:00'));
 
         $competingConnection = $this->connection();
-        $competingUsers = new PostgresUserRepository(
+        $competingUserRepository = new PostgresUserRepository(
             $competingConnection,
             new AuthorizationReferenceFences($competingConnection),
             new AuthenticationAuthorityFences($competingConnection)
@@ -379,9 +379,13 @@ SQL
             $this->connection->beginTransaction();
             $competingConnection->beginTransaction();
             $competingConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
-            self::assertTrue($this->users->replaceAuthenticationAuthority($expected, $reset));
+            self::assertTrue($this->userRepository->replaceAuthenticationAuthority($expected, $reset));
             try {
-                $competingUsers->replaceAuthenticationAuthorityAndAddRefreshSession($expected, $login, $firstSession);
+                $competingUserRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
+                    $expected,
+                    $login,
+                    $firstSession
+                );
                 self::fail('Login must wait for the reset authority fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -390,16 +394,16 @@ SQL
             $competingConnection->rollBack();
 
             self::assertFalse($this->unitOfWork->commitTransactional(
-                fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+                fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                     $expected,
                     $login,
                     $firstSession
                 )
             ));
-            self::assertUserEquals($reset, $this->users->getById($user->getId()));
+            self::assertUserEquals($reset, $this->userRepository->getById($user->getId()));
             self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM refresh_sessions'));
 
-            $postReset = $this->users->getById($user->getId());
+            $postReset = $this->userRepository->getById($user->getId());
             self::assertNotNull($postReset);
             $secondLogin = $this->withAdvancedAuthority($postReset);
             $secondSession = $this->session($secondLogin, $this->clock('2026-10-01T12:17:00+00:00'));
@@ -409,13 +413,13 @@ SQL
             $this->connection->beginTransaction();
             $competingConnection->beginTransaction();
             $competingConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
-            self::assertTrue($this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+            self::assertTrue($this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                 $postReset,
                 $secondLogin,
                 $secondSession
             ));
             try {
-                $competingUsers->replaceAuthenticationAuthority($postReset, $laterReset);
+                $competingUserRepository->replaceAuthenticationAuthority($postReset, $laterReset);
                 self::fail('Reset must wait for the coupled login authority fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -424,9 +428,9 @@ SQL
             $competingConnection->rollBack();
 
             self::assertFalse($this->unitOfWork->commitTransactional(
-                fn(): bool => $this->users->replaceAuthenticationAuthority($postReset, $laterReset)
+                fn(): bool => $this->userRepository->replaceAuthenticationAuthority($postReset, $laterReset)
             ));
-            self::assertUserEquals($secondLogin, $this->users->getById($user->getId()));
+            self::assertUserEquals($secondLogin, $this->userRepository->getById($user->getId()));
             self::assertSame(
                 $secondSession->getId()->toString(),
                 $this->connection->fetchOne('SELECT id FROM refresh_sessions')
@@ -452,32 +456,32 @@ SQL
         $user = $this->activeUser('assignments@example.test');
         $user->assignRole($first, $this->clock('2026-10-01T12:00:01+00:00'));
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         $replacement = clone $expected;
         $replacement->assignRole($second, $this->clock('2026-10-01T12:07:00+00:00'));
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceRoleAssignments($expected, $replacement)
+            fn(): bool => $this->userRepository->replaceRoleAssignments($expected, $replacement)
         ));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceRoleAssignments($expected, $replacement)
+            fn(): bool => $this->userRepository->replaceRoleAssignments($expected, $replacement)
         ));
-        self::assertUserEquals($replacement, $this->users->getById($user->getId()));
+        self::assertUserEquals($replacement, $this->userRepository->getById($user->getId()));
 
-        $removal = clone $this->users->getById($user->getId());
+        $removal = clone $this->userRepository->getById($user->getId());
         $removal->removeRole($first, $this->clock('2026-10-01T12:08:00+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceRoleAssignments(
-                $this->users->getById($user->getId()),
+            fn(): bool => $this->userRepository->replaceRoleAssignments(
+                $this->userRepository->getById($user->getId()),
                 $removal
             )
         ));
 
-        $unknown = clone $this->users->getById($user->getId());
+        $unknown = clone $this->userRepository->getById($user->getId());
         $unknown->assignRole(RoleId::generate(), $this->clock('2026-10-01T12:09:00+00:00'));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceRoleAssignments(
-                $this->users->getById($user->getId()),
+            fn(): bool => $this->userRepository->replaceRoleAssignments(
+                $this->userRepository->getById($user->getId()),
                 $unknown
             )
         ));
@@ -494,24 +498,24 @@ SQL
         $this->commitAdd($second);
         $destination = EmailAddress::fromString('shared-destination@example.test');
 
-        $firstExpected = $this->users->getById($first->getId());
+        $firstExpected = $this->userRepository->getById($first->getId());
         $firstReplacement = clone $firstExpected;
         $firstReplacement->requestEmailChange($destination, $this->clock('2026-10-01T12:20:00+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceEmailChangeReservation($firstExpected, $firstReplacement)
+            fn(): bool => $this->userRepository->replaceEmailChangeReservation($firstExpected, $firstReplacement)
         ));
 
-        $secondExpected = $this->users->getById($second->getId());
+        $secondExpected = $this->userRepository->getById($second->getId());
         $secondReplacement = clone $secondExpected;
         $secondReplacement->requestEmailChange($destination, $this->clock('2026-10-01T12:21:00+00:00'));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceEmailChangeReservation($secondExpected, $secondReplacement)
+            fn(): bool => $this->userRepository->replaceEmailChangeReservation($secondExpected, $secondReplacement)
         ));
         self::assertSame(
             $destination->toString(),
-            $this->users->getById($first->getId())?->getPendingEmailChange()?->toString()
+            $this->userRepository->getById($first->getId())?->getPendingEmailChange()?->toString()
         );
-        self::assertNull($this->users->getById($second->getId())?->getPendingEmailChange());
+        self::assertNull($this->userRepository->getById($second->getId())?->getPendingEmailChange());
     }
 
     /**
@@ -521,37 +525,37 @@ SQL
     {
         $user = $this->activeUser('emailchange@example.test');
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         $reserving = clone $expected;
         $reserving->requestEmailChange(
             EmailAddress::fromString('destination@example.test'),
             $this->clock('2026-10-01T12:10:00+00:00')
         );
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceEmailChangeReservation($expected, $reserving)
+            fn(): bool => $this->userRepository->replaceEmailChangeReservation($expected, $reserving)
         ));
-        self::assertUserEquals($reserving, $this->users->getById($user->getId()));
+        self::assertUserEquals($reserving, $this->userRepository->getById($user->getId()));
 
         $confirming = clone $reserving;
         $confirming->confirmEmailChange($this->clock('2026-10-01T12:11:00+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceEmailChangeConfirmation($reserving, $confirming)
+            fn(): bool => $this->userRepository->replaceEmailChangeConfirmation($reserving, $confirming)
         ));
-        self::assertUserEquals($confirming, $this->users->getById($user->getId()));
-        self::assertUserEquals($confirming, $this->users->getByEmail($confirming->getEmail()));
+        self::assertUserEquals($confirming, $this->userRepository->getById($user->getId()));
+        self::assertUserEquals($confirming, $this->userRepository->getByEmail($confirming->getEmail()));
 
         $pending = $this->pendingUser('correct@pending.example.test');
         $this->commitAdd($pending);
-        $pendingExpected = $this->users->getById($pending->getId());
+        $pendingExpected = $this->userRepository->getById($pending->getId());
         $corrected = clone $pendingExpected;
         $corrected->correctPendingInvitationEmail(
             EmailAddress::fromString('corrected@pending.example.test'),
             $this->clock('2026-10-01T12:12:00+00:00')
         );
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replacePendingInvitationEmail($pendingExpected, $corrected)
+            fn(): bool => $this->userRepository->replacePendingInvitationEmail($pendingExpected, $corrected)
         ));
-        self::assertUserEquals($corrected, $this->users->getById($pending->getId()));
+        self::assertUserEquals($corrected, $this->userRepository->getById($pending->getId()));
     }
 
     /**
@@ -562,55 +566,55 @@ SQL
         $user = $this->activeUser('lifecycle@example.test');
         $this->commitAdd($user);
 
-        $disabled = clone $this->users->getById($user->getId());
+        $disabled = clone $this->userRepository->getById($user->getId());
         $disabled->disable($this->clock('2026-10-01T12:13:00+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceLifecycleState(
-                $this->users->getById($user->getId()),
+            fn(): bool => $this->userRepository->replaceLifecycleState(
+                $this->userRepository->getById($user->getId()),
                 $disabled
             )
         ));
 
-        $enabled = clone $this->users->getById($user->getId());
+        $enabled = clone $this->userRepository->getById($user->getId());
         $enabled->enable($this->clock('2026-10-01T12:13:30+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceLifecycleState(
-                $this->users->getById($user->getId()),
+            fn(): bool => $this->userRepository->replaceLifecycleState(
+                $this->userRepository->getById($user->getId()),
                 $enabled
             )
         ));
 
-        $deleted = clone $this->users->getById($user->getId());
+        $deleted = clone $this->userRepository->getById($user->getId());
         $deleted->delete($this->clock('2026-10-01T12:13:45+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceLifecycleState(
-                $this->users->getById($user->getId()),
+            fn(): bool => $this->userRepository->replaceLifecycleState(
+                $this->userRepository->getById($user->getId()),
                 $deleted
             )
         ));
 
-        $restored = clone $this->users->getById($user->getId());
+        $restored = clone $this->userRepository->getById($user->getId());
         $restored->restore(UserState::PENDING_ACTIVATION, $this->clock('2026-10-01T12:14:00+00:00'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceLifecycleState(
-                $this->users->getById($user->getId()),
+            fn(): bool => $this->userRepository->replaceLifecycleState(
+                $this->userRepository->getById($user->getId()),
                 $restored
             )
         ));
-        self::assertNull($this->users->getById($user->getId())?->getPasswordHash());
+        self::assertNull($this->userRepository->getById($user->getId())?->getPasswordHash());
 
         $rollback = $this->activeUser('rollback@example.test');
 
         try {
             $this->unitOfWork->commitTransactional(function () use ($rollback): never {
-                $this->users->add($rollback);
+                $this->userRepository->add($rollback);
                 throw new RuntimeException('Injected failure');
             });
         } catch (RuntimeException $exception) {
             self::assertSame('Injected failure', $exception->getMessage());
         }
 
-        self::assertNull($this->users->getById($rollback->getId()));
+        self::assertNull($this->userRepository->getById($rollback->getId()));
     }
 
     /**
@@ -620,14 +624,14 @@ SQL
     {
         $user = $this->activeUser('race@example.test');
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         $winner = clone $expected;
         $winner->changePassword($this->passwordHash('winner'), $this->clock('2026-10-01T12:15:00+00:00'));
         $loser = clone $expected;
         $loser->changePassword($this->passwordHash('loser'), $this->clock('2026-10-01T12:15:01+00:00'));
 
         $competingConnection = $this->connection();
-        $competingUsers = new PostgresUserRepository(
+        $competingUserRepository = new PostgresUserRepository(
             $competingConnection,
             new AuthorizationReferenceFences($competingConnection),
             new AuthenticationAuthorityFences($competingConnection)
@@ -638,9 +642,9 @@ SQL
         $competingConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
 
         try {
-            self::assertTrue($this->users->replaceAuthenticationAuthority($expected, $winner));
+            self::assertTrue($this->userRepository->replaceAuthenticationAuthority($expected, $winner));
             try {
-                $competingUsers->replaceAuthenticationAuthority($expected, $loser);
+                $competingUserRepository->replaceAuthenticationAuthority($expected, $loser);
                 self::fail('A competing authority replacement must wait on the per-user fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -657,7 +661,7 @@ SQL
             $competingConnection->close();
         }
 
-        self::assertUserEquals($winner, $this->users->getById($user->getId()));
+        self::assertUserEquals($winner, $this->userRepository->getById($user->getId()));
     }
 
     /**
@@ -668,12 +672,12 @@ SQL
         $roleId = $this->role('ROLE_FENCED');
         $user = $this->activeUser('fenced@example.test');
         $this->commitAdd($user);
-        $expected = $this->users->getById($user->getId());
+        $expected = $this->userRepository->getById($user->getId());
         $replacement = clone $expected;
         $replacement->assignRole($roleId, $this->clock('2026-10-01T12:16:00+00:00'));
 
         $competingConnection = $this->connection();
-        $competingRoles = new PostgresRoleRepository(
+        $competingRoleRepository = new PostgresRoleRepository(
             $competingConnection,
             new AuthorizationReferenceFences($competingConnection)
         );
@@ -683,11 +687,11 @@ SQL
         $competingConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
 
         try {
-            self::assertTrue($this->users->replaceRoleAssignments($expected, $replacement));
-            $role = $this->roles->getById($roleId);
+            self::assertTrue($this->userRepository->replaceRoleAssignments($expected, $replacement));
+            $role = $this->roleRepository->getById($roleId);
             self::assertNotNull($role);
             try {
-                $competingRoles->remove($role);
+                $competingRoleRepository->remove($role);
                 self::fail('A competing role removal must wait on the role-reference fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -704,7 +708,7 @@ SQL
             $competingConnection->close();
         }
 
-        self::assertTrue($this->users->hasRoleAssignment($roleId));
+        self::assertTrue($this->userRepository->hasRoleAssignment($roleId));
     }
 
     /**
@@ -715,7 +719,7 @@ SQL
         $user = $this->pendingUser('original@example.test');
         $this->commitAdd($user);
         try {
-            $this->connection->transactional(fn() => $this->users->add($user));
+            $this->connection->transactional(fn() => $this->userRepository->add($user));
             self::fail('A duplicate identity must fail.');
         } catch (\App\Adapter\Persistence\PersistenceConflict $exception) {
             self::assertSame('The user identity is already in use.', $exception->getMessage());
@@ -723,14 +727,14 @@ SQL
         $invalid = $this->pendingUser('invalid-role@example.test');
         $invalid->assignRole(RoleId::generate(), $this->clock('2026-10-01T12:01:00Z'));
         try {
-            $this->connection->transactional(fn() => $this->users->add($invalid));
+            $this->connection->transactional(fn() => $this->userRepository->add($invalid));
             self::fail('A missing role must fail.');
         } catch (\App\Adapter\Persistence\PersistenceConflict $exception) {
             self::assertSame('The user identity or role reference is invalid.', $exception->getMessage());
         }
-        self::assertNull($this->users->getById($invalid->getId()));
-        self::assertNull($this->users->getByEmail($invalid->getEmail()));
-        self::assertUserEquals($user, $this->users->getById($user->getId()));
+        self::assertNull($this->userRepository->getById($invalid->getId()));
+        self::assertNull($this->userRepository->getByEmail($invalid->getEmail()));
+        self::assertUserEquals($user, $this->userRepository->getById($user->getId()));
     }
 
     /**
@@ -740,12 +744,12 @@ SQL
     {
         $role = $this->role('ROLE_PRESENT');
         self::assertTrue($this->connection->transactional(
-            fn(): bool => $this->users->validateRoleAssignmentReference($role)
+            fn(): bool => $this->userRepository->validateRoleAssignmentReference($role)
         ));
         self::assertFalse($this->connection->transactional(
-            fn(): bool => $this->users->validateRoleAssignmentReference(RoleId::generate())
+            fn(): bool => $this->userRepository->validateRoleAssignmentReference(RoleId::generate())
         ));
-        self::assertFalse($this->users->hasRoleAssignment($role));
+        self::assertFalse($this->userRepository->hasRoleAssignment($role));
     }
 
     /**
@@ -759,7 +763,9 @@ SQL
             ['replaceRoleAssignments', 'replaceEmailChangeReservation', 'replaceEmailChangeConfirmation',
             'replacePendingInvitationEmail', 'replaceLifecycleState'] as $method
         ) {
-            self::assertFalse($this->connection->transactional(fn(): bool => $this->users->{$method}($user, $user)));
+            self::assertFalse(
+                $this->connection->transactional(fn(): bool => $this->userRepository->{$method}($user, $user))
+            );
         }
         $reserved = clone $user;
         $reserved->requestEmailChange(
@@ -767,21 +773,21 @@ SQL
             $this->clock('2026-10-01T12:01:00Z')
         );
         self::assertTrue($this->connection->transactional(
-            fn(): bool => $this->users->replaceEmailChangeReservation($user, $reserved)
+            fn(): bool => $this->userRepository->replaceEmailChangeReservation($user, $reserved)
         ));
         self::assertFalse($this->connection->transactional(
-            fn(): bool => $this->users->replaceEmailChangeReservation($user, $reserved)
+            fn(): bool => $this->userRepository->replaceEmailChangeReservation($user, $reserved)
         ));
         $confirmed = clone $reserved;
         $confirmed->confirmEmailChange($this->clock('2026-10-01T12:02:00Z'));
         self::assertTrue($this->connection->transactional(
-            fn(): bool => $this->users->replaceEmailChangeConfirmation($reserved, $confirmed)
+            fn(): bool => $this->userRepository->replaceEmailChangeConfirmation($reserved, $confirmed)
         ));
         self::assertFalse($this->connection->transactional(
-            fn(): bool => $this->users->replaceEmailChangeConfirmation($reserved, $confirmed)
+            fn(): bool => $this->userRepository->replaceEmailChangeConfirmation($reserved, $confirmed)
         ));
-        self::assertUserEquals($confirmed, $this->users->getById($user->getId()));
-        self::assertNull($this->users->getByEmail($user->getEmail()));
+        self::assertUserEquals($confirmed, $this->userRepository->getById($user->getId()));
+        self::assertNull($this->userRepository->getByEmail($user->getEmail()));
     }
 
     /**
@@ -796,22 +802,22 @@ SQL
         $conflicting = clone $pending;
         $conflicting->correctPendingInvitationEmail($taken->getEmail(), $this->clock('2026-10-01T12:01:00Z'));
         self::assertFalse($this->connection->transactional(
-            fn(): bool => $this->users->replacePendingInvitationEmail($pending, $conflicting)
+            fn(): bool => $this->userRepository->replacePendingInvitationEmail($pending, $conflicting)
         ));
-        self::assertUserEquals($pending, $this->users->getById($pending->getId()));
+        self::assertUserEquals($pending, $this->userRepository->getById($pending->getId()));
         $corrected = clone $pending;
         $corrected->correctPendingInvitationEmail(
             EmailAddress::fromString('available@example.test'),
             $this->clock('2026-10-01T12:01:00Z')
         );
         self::assertTrue($this->connection->transactional(
-            fn(): bool => $this->users->replacePendingInvitationEmail($pending, $corrected)
+            fn(): bool => $this->userRepository->replacePendingInvitationEmail($pending, $corrected)
         ));
         self::assertFalse($this->connection->transactional(
-            fn(): bool => $this->users->replacePendingInvitationEmail($pending, $corrected)
+            fn(): bool => $this->userRepository->replacePendingInvitationEmail($pending, $corrected)
         ));
-        self::assertUserEquals($corrected, $this->users->getById($pending->getId()));
-        self::assertUserEquals($taken, $this->users->getByEmail($taken->getEmail()));
+        self::assertUserEquals($corrected, $this->userRepository->getById($pending->getId()));
+        self::assertUserEquals($taken, $this->userRepository->getByEmail($taken->getEmail()));
     }
 
     /**
@@ -823,10 +829,12 @@ SQL
         $destination = EmailAddress::fromString('reserved@example.test');
         $user->requestEmailChange($destination, $this->clock('2026-10-01T12:01:00Z'));
         $this->commitAdd($user);
-        self::assertUserEquals($user, $this->users->getById($user->getId()));
-        self::assertNull($this->users->getByEmail($destination));
+        self::assertUserEquals($user, $this->userRepository->getById($user->getId()));
+        self::assertNull($this->userRepository->getByEmail($destination));
         $this->expectException(DuplicateEmailException::class);
-        $this->connection->transactional(fn() => $this->users->add($this->pendingUser($destination->toString())));
+        $this->connection->transactional(
+            fn() => $this->userRepository->add($this->pendingUser($destination->toString()))
+        );
     }
 
     /**
@@ -835,7 +843,7 @@ SQL
     public function testAddFailsClosedWithoutAnEnclosingTransaction(): void
     {
         $this->expectException(\LogicException::class);
-        $this->users->add($this->pendingUser('no-transaction@example.test'));
+        $this->userRepository->add($this->pendingUser('no-transaction@example.test'));
     }
 
     /**
@@ -843,7 +851,7 @@ SQL
      */
     private function commitAdd(User $user): void
     {
-        $this->unitOfWork->commitTransactional(fn() => $this->users->add($user));
+        $this->unitOfWork->commitTransactional(fn() => $this->userRepository->add($user));
     }
 
     /**
@@ -858,7 +866,7 @@ SQL
             [],
             $this->clock('2026-10-01T11:00:00+00:00')
         );
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
 
         return $roleId;
     }

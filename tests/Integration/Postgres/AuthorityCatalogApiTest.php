@@ -129,8 +129,8 @@ final class AuthorityCatalogApiTest extends TestCase
                 return $result;
             }
         };
-        $reader->afterQuery = function (array $params): void {
-            ($this->afterRead)?->__invoke($params);
+        $reader->afterQuery = function (array $parameters): void {
+            ($this->afterRead)?->__invoke($parameters);
         };
         $container->set(Connection::class, static fn(): Connection => $reader);
         $this->observeJourneyDiagnostics($container);
@@ -385,20 +385,23 @@ final class AuthorityCatalogApiTest extends TestCase
         $now = new DateTimeImmutable('2026-01-01T00:00:00Z');
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('CUSTOM_READ'), $now);
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_CUSTOM'), [], $now);
-        $writer = new PostgresRoleRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $roleRepository = new PostgresRoleRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
         $this->container->get(Connection::class)->transactional(function () use ($role, $permission): void {
             $this->container->get(PermissionRepository::class)->add($permission);
             $this->container->get(RoleRepository::class)->add($role);
         });
         $id = $role->getId()->toString();
         $granted = $role->grantPermissionToCustom($permission->getId(), $now->modify('+1 second'));
-        $this->afterRead = function (array $params) use ($id, $writer, $role, $granted): void {
-            if (!in_array($id, $params, true)) {
+        $this->afterRead = function (array $parameters) use ($id, $roleRepository, $role, $granted): void {
+            if (!in_array($id, $parameters, true)) {
                 return;
             }
             // The reader has a PostgreSQL result; commit on a separate connection before it continues.
             $this->afterRead = null;
-            self::assertTrue($this->connection->transactional(fn() => $writer->replace($role, $granted)));
+            self::assertTrue($this->connection->transactional(fn() => $roleRepository->replace($role, $granted)));
         };
 
         $response = $this->request('/api/v1/roles/'.$id.'/permissions');
@@ -829,11 +832,13 @@ SQL);
             self::assertTrue($grants->add($grant));
         });
         if ($auditFails) {
-            $audit = $this->createStub(AuditEvidenceRepository::class);
-            $audit->method('add')->willThrowException(new \RuntimeException('private audit diagnostics'));
+            $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
+            $auditEvidenceRepository->method(
+                'add'
+            )->willThrowException(new \RuntimeException('private audit diagnostics'));
             $this->container->set(
                 AuditEvidenceRepository::class,
-                static fn() => $audit
+                static fn() => $auditEvidenceRepository
             );
         }
         $message = match ($command) {
@@ -879,9 +884,12 @@ SQL);
     public function testRolePublicationFailure(): void
     {
         $logs = $this->captureExpectedFailure();
-        $events = $this->createStub(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
-        $events->method('trigger')->willThrowException(new \RuntimeException('private publisher diagnostic'));
-        $this->container->set(\Fight\Common\Application\Messaging\Event\EventDispatcher::class, static fn() => $events);
+        $eventDispatcher = $this->createStub(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willThrowException(new \RuntimeException('private publisher diagnostic'));
+        $this->container->set(
+            \Fight\Common\Application\Messaging\Event\EventDispatcher::class,
+            static fn() => $eventDispatcher
+        );
         $result = $this->mutation('POST', '/api/v1/roles', ['name' => 'ROLE_COMMITTED'], 500);
         self::assertSame(['status' => 'error', 'message' => 'Internal server error.'], $result);
         $this->assertSanitizedFailure($logs);
@@ -962,9 +970,11 @@ SQL);
         $now = $this->container->get(Clock::class)->now();
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_DELEGATED'), [], $now);
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('DELEGATED_READ'), $now);
-        $roles = $this->container->get(RoleRepository::class);
-        $this->container->get(Connection::class)->transactional(function () use ($role, $permission, $roles): void {
-            $roles->add($role);
+        $roleRepository = $this->container->get(RoleRepository::class);
+        $this->container->get(
+            Connection::class
+        )->transactional(function () use ($role, $permission, $roleRepository): void {
+            $roleRepository->add($role);
             $this->container->get(PermissionRepository::class)->add($permission);
         });
         $path = '/api/v1/roles/'.$role->getId()->toString().'/permissions/'.$permission->getId()->toString();
@@ -980,8 +990,8 @@ SQL);
         self::assertSame(['revision' => $granted->toString()], $this->mutation('PUT', $path, $intent, 200)['data']);
         foreach (['PUT', 'DELETE'] as $method) {
             $this->mutation($method, $path, $intent, 409);
-            self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
-            self::assertEquals($granted, $roles->getById($role->getId())->getRevision());
+            self::assertTrue($roleRepository->getById($role->getId())->hasPermission($permission->getId()));
+            self::assertEquals($granted, $roleRepository->getById($role->getId())->getRevision());
             self::assertSame($before + 1, $this->roleAuditCount());
         }
         $intent['expected_revision'] = $granted->toString();
@@ -992,7 +1002,7 @@ SQL);
         );
         try {
             $this->mutation('DELETE', $path, $intent, 500);
-            self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
+            self::assertTrue($roleRepository->getById($role->getId())->hasPermission($permission->getId()));
             self::assertSame($before + 1, $this->roleAuditCount());
         } finally {
             $this->connection->executeStatement('ALTER TABLE audit_evidence DROP CONSTRAINT delegation_audit_abort');
@@ -1002,13 +1012,13 @@ SQL);
         $this->mutation('DELETE', $path, $intent, 409);
         $intent['expected_revision'] = $revoked;
         self::assertSame(['revision' => $revoked], $this->mutation('DELETE', $path, $intent, 200)['data']);
-        self::assertFalse($roles->getById($role->getId())->hasPermission($permission->getId()));
+        self::assertFalse($roleRepository->getById($role->getId())->hasPermission($permission->getId()));
         self::assertSame($before + 2, $this->roleAuditCount());
         $managedId = RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID);
         $this->mutation(
             'PUT',
             '/api/v1/roles/'.$managedId->toString().'/permissions/'.$permission->getId()->toString(),
-            ['confirm' => true, 'expected_revision' => $roles->getById($managedId)->getRevision()->toString()],
+            ['confirm' => true, 'expected_revision' => $roleRepository->getById($managedId)->getRevision()->toString()],
             409
         );
     }
@@ -1023,39 +1033,45 @@ SQL);
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('OUTCOME_READ'), $now);
         $roleId = $role->getId();
         $permissionId = $permission->getId();
-        $writer = new PostgresRoleRepository($this->connection, new AuthorizationReferenceFences($this->connection));
-        $this->connection->transactional(function () use ($writer, $role, $permission): void {
-            $writer->add($role);
+        $roleRepository = new PostgresRoleRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
+        $this->connection->transactional(function () use ($roleRepository, $role, $permission): void {
+            $roleRepository->add($role);
             $this->container->get(PermissionRepository::class)->add($permission);
         });
         $committed = $role->getRevision()->next();
-        $events = $this->createMock(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
-        $events->expects(self::once())->method('trigger')->willReturnCallback(
+        $eventDispatcher = $this->createMock(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
+        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
             function (\Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRolePermissionGranted $event) use (
                 $committed,
-                $writer,
+                $roleRepository,
                 $roleId,
                 $now
             ): void {
                 self::assertTrue($roleId->equals($event->getRoleId()));
-                $first = $writer->getById($roleId);
+                $first = $roleRepository->getById($roleId);
                 self::assertEquals($committed, $first->getRevision());
-                $this->connection->transactional(fn() => self::assertTrue($writer->replace(
+                $this->connection->transactional(fn() => self::assertTrue($roleRepository->replace(
                     $first,
                     $first->renameCustom(RoleName::fromString('ROLE_COMPETING'), $now)
                 )));
             }
         );
-        $this->container->set(\Fight\Common\Application\Messaging\Event\EventDispatcher::class, static fn() => $events);
+        $this->container->set(
+            \Fight\Common\Application\Messaging\Event\EventDispatcher::class,
+            static fn() => $eventDispatcher
+        );
         $path = '/api/v1/roles/'.$roleId->toString().'/permissions/'.$permissionId->toString();
         $result = $this->mutation('PUT', $path, [
             'confirm'           => true,
             'expected_revision' => $role->getRevision()->toString()
         ], 200);
         self::assertSame(['revision' => $committed->toString()], $result['data']);
-        self::assertEquals($committed->next(), $writer->getById($roleId)->getRevision());
+        self::assertEquals($committed->next(), $roleRepository->getById($roleId)->getRevision());
         $this->mutation('DELETE', $path, ['confirm' => true, 'expected_revision' => $result['data']['revision']], 409);
-        self::assertTrue($writer->getById($roleId)->hasPermission($permissionId));
+        self::assertTrue($roleRepository->getById($roleId)->hasPermission($permissionId));
         self::assertSame(1, $this->roleAuditCount());
     }
 
@@ -1096,29 +1112,31 @@ SQL);
         $now = $this->container->get(Clock::class)->now();
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_NEXT_REQUEST'), [], $now);
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('NEXT_READ'), $now);
-        $roles = $this->container->get(RoleRepository::class);
+        $roleRepository = $this->container->get(RoleRepository::class);
         $connection = $this->container->get(Connection::class);
-        $connection->transactional(function () use ($role, $permission, $roles): void {
-            $roles->add($role);
+        $connection->transactional(function () use ($role, $permission, $roleRepository): void {
+            $roleRepository->add($role);
             $this->container->get(PermissionRepository::class)->add($permission);
         });
         $path = '/api/v1/roles/'.$role->getId()->toString().'/permissions/'.$permission->getId()->toString();
         $revision = $role->getRevision();
         $this->mutation('PUT', $path, ['confirm' => true, 'expected_revision' => $revision->toString()], 200);
-        self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
+        self::assertTrue($roleRepository->getById($role->getId())->hasPermission($permission->getId()));
         $before = $this->roleAuditCount();
-        $users = $this->container->get(UserRepository::class);
-        $expected = $users->getById($this->actor->getId());
+        $userRepository = $this->container->get(UserRepository::class);
+        $expected = $userRepository->getById($this->actor->getId());
         self::assertInstanceOf(User::class, $expected);
         $revoked = clone $expected;
         $revoked->removeRole(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID), $now);
-        self::assertTrue($connection->transactional(fn() => $users->replaceRoleAssignments($expected, $revoked)));
+        self::assertTrue(
+            $connection->transactional(fn() => $userRepository->replaceRoleAssignments($expected, $revoked))
+        );
         foreach (['DELETE', 'PUT'] as $method) {
             $this->mutation($method, $path, [
                 'confirm'           => true,
                 'expected_revision' => $revision->next()->toString()
             ], 403);
-            self::assertTrue($roles->getById($role->getId())->hasPermission($permission->getId()));
+            self::assertTrue($roleRepository->getById($role->getId())->hasPermission($permission->getId()));
             self::assertSame($before, $this->roleAuditCount());
         }
     }

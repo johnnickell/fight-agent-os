@@ -30,7 +30,7 @@ use PHPUnit\Framework\TestCase;
 final class PostgresRoleRepositoryTest extends TestCase
 {
     private Connection&MockObject $connection;
-    private PostgresRoleRepository $roles;
+    private PostgresRoleRepository $roleRepository;
     private Role $role;
     private PermissionId $permission;
     private DateTimeImmutable $at;
@@ -46,7 +46,7 @@ final class PostgresRoleRepositoryTest extends TestCase
         $this->connection->method('createQueryBuilder')->willReturnCallback(
             fn(): QueryBuilder => new QueryBuilder($this->connection)
         );
-        $this->roles = new PostgresRoleRepository(
+        $this->roleRepository = new PostgresRoleRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
@@ -80,7 +80,7 @@ final class PostgresRoleRepositoryTest extends TestCase
             }
         );
 
-        $roles = $this->roles->getByIds([$missing, $this->role->getId(), $missing, $this->role->getId()]);
+        $roles = $this->roleRepository->getByIds([$missing, $this->role->getId(), $missing, $this->role->getId()]);
 
         self::assertSame([$missing->toString(), $this->role->getId()->toString()], $reads);
         self::assertCount(1, $roles);
@@ -126,10 +126,14 @@ final class PostgresRoleRepositoryTest extends TestCase
             }
         );
 
-        $named = $this->roles->getByName($role->getName());
+        $named = $this->roleRepository->getByName($role->getName());
         self::assertNotNull($named);
         self::assertTrue($role->hasSameState($named));
-        foreach ([$this->roles->getManaged(), $this->roles->getContainingPermission($this->permission)] as $selected) {
+        $results = [
+            $this->roleRepository->getManaged(),
+            $this->roleRepository->getContainingPermission($this->permission)
+        ];
+        foreach ($results as $selected) {
             self::assertCount(1, $selected);
             self::assertTrue($role->hasSameState($selected[0]));
         }
@@ -159,7 +163,7 @@ final class PostgresRoleRepositoryTest extends TestCase
             }
         );
 
-        $page = $this->roles->getAll(new Pagination(3, 2));
+        $page = $this->roleRepository->getAll(new Pagination(3, 2));
 
         self::assertSame(5, $page->totalRecords());
         $records = iterator_to_array($page->records());
@@ -206,7 +210,7 @@ final class PostgresRoleRepositoryTest extends TestCase
             return 1;
         });
 
-        $this->roles->add($role);
+        $this->roleRepository->add($role);
     }
 
     /**
@@ -230,7 +234,7 @@ final class PostgresRoleRepositoryTest extends TestCase
 
         $this->expectException(PersistenceConflict::class);
         $this->expectExceptionMessage($eligible ? 'already in use' : 'not authoritative');
-        $this->roles->add($this->role);
+        $this->roleRepository->add($this->role);
     }
 
     /**
@@ -291,7 +295,7 @@ final class PostgresRoleRepositoryTest extends TestCase
             'role_id' => $this->role->getId()->toString(), 'permission_id' => $this->permission->toString()
         ])->willReturn(1);
 
-        self::assertSame($success, $this->roles->replace($this->role, $replacement));
+        self::assertSame($success, $this->roleRepository->replace($this->role, $replacement));
     }
 
     /**
@@ -317,7 +321,7 @@ final class PostgresRoleRepositoryTest extends TestCase
         $this->connection->expects(self::never())->method('insert');
         $this->connection->expects(self::exactly(2))->method('executeStatement')->willReturn(1);
 
-        $this->roles->add($role);
+        $this->roleRepository->add($role);
     }
 
     /**
@@ -336,7 +340,7 @@ final class PostgresRoleRepositoryTest extends TestCase
         )->willReturn([$this->permission->toString()]);
         $this->connection->expects(self::never())->method('executeStatement');
 
-        self::assertFalse($this->roles->replace($this->role, $replacement));
+        self::assertFalse($this->roleRepository->replace($this->role, $replacement));
     }
 
     /**
@@ -361,7 +365,7 @@ final class PostgresRoleRepositoryTest extends TestCase
         });
         $this->connection->expects(self::never())->method('executeStatement');
 
-        self::assertFalse($this->roles->replace($this->role, $replacement));
+        self::assertFalse($this->roleRepository->replace($this->role, $replacement));
     }
 
     /**
@@ -373,7 +377,7 @@ final class PostgresRoleRepositoryTest extends TestCase
         $this->connection->expects(self::never())->method('executeQuery');
         $this->connection->expects(self::never())->method('executeStatement');
 
-        self::assertFalse($this->roles->replace($this->role, $other));
+        self::assertFalse($this->roleRepository->replace($this->role, $other));
     }
 
     /**
@@ -385,7 +389,7 @@ final class PostgresRoleRepositoryTest extends TestCase
         $this->expectRoleSnapshot($current);
         $this->connection->expects(self::never())->method('executeStatement');
 
-        self::assertSame($current, $this->roles->replace($this->role, $this->role));
+        self::assertSame($current, $this->roleRepository->replace($this->role, $this->role));
     }
 
     /**
@@ -401,7 +405,7 @@ final class PostgresRoleRepositoryTest extends TestCase
                 ->willReturn($deleted);
         }
 
-        self::assertSame($current && $deleted === 1, $this->roles->remove($this->role));
+        self::assertSame($current && $deleted === 1, $this->roleRepository->remove($this->role));
     }
 
     /**
@@ -422,8 +426,8 @@ final class PostgresRoleRepositoryTest extends TestCase
         $this->connection->expects(self::exactly(2))->method('fetchOne')->with('SHOW transaction_isolation')
             ->willReturn('read committed');
 
-        self::assertTrue($this->roles->validatePermissionReference($this->permission));
-        self::assertFalse($this->roles->validateCustomPermissionGrant($permission));
+        self::assertTrue($this->roleRepository->validatePermissionReference($this->permission));
+        self::assertFalse($this->roleRepository->validateCustomPermissionGrant($permission));
     }
 
     /**
@@ -451,7 +455,7 @@ final class PostgresRoleRepositoryTest extends TestCase
             }
         );
 
-        self::assertSame($current, $this->roles->validateCustomPermissionGrant($permission));
+        self::assertSame($current, $this->roleRepository->validateCustomPermissionGrant($permission));
     }
 
     /**

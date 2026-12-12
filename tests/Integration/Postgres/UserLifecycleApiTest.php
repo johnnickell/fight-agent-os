@@ -339,9 +339,9 @@ final class UserLifecycleApiTest extends TestCase
     {
         $target = $this->user(false);
         $this->tokenFor($target);
-        $audit = $this->createStub(AuditEvidenceRepository::class);
-        $audit->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
-        $this->container->set(AuditEvidenceRepository::class, static fn() => $audit);
+        $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
+        $auditEvidenceRepository->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
+        $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $this->check($this->request($target->getId(), 'disable'), 500, 'disable');
         $stored = $this->container->get(UserRepository::class)->getById($target->getId());
         self::assertNotNull($stored);
@@ -662,9 +662,9 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT * FROM users WHERE id = ?',
             [$target->getId()->toString()]
         );
-        $audit = $this->createStub(AuditEvidenceRepository::class);
-        $audit->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
-        $this->container->set(AuditEvidenceRepository::class, static fn() => $audit);
+        $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
+        $auditEvidenceRepository->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
+        $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $body = $operation === 'restore' ? '{"confirm":true,"restoration_state":"pending_activation"}' : null;
         $this->check($this->request($target->getId(), $operation, $body), 500, $operation);
         self::assertSame($before, $this->connection->fetchAssociative(
@@ -688,9 +688,9 @@ final class UserLifecycleApiTest extends TestCase
         if ($operation === 'restore') {
             $this->check($this->request($target->getId(), 'delete'), 200, 'delete');
         }
-        $events = $this->createStub(EventDispatcher::class);
-        $events->method('trigger')->willThrowException(new \RuntimeException('private-event-failure'));
-        $this->container->set(EventDispatcher::class, static fn() => $events);
+        $eventDispatcher = $this->createStub(EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willThrowException(new \RuntimeException('private-event-failure'));
+        $this->container->set(EventDispatcher::class, static fn() => $eventDispatcher);
         $this->check($this->request($target->getId(), $operation), 500, $operation);
         self::assertSame($operation === 'delete' ? 'deleted' : 'active', $this->connection->fetchOne(
             'SELECT state FROM users WHERE id = ?',
@@ -908,9 +908,9 @@ final class UserLifecycleApiTest extends TestCase
             'DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE name = ?)',
             ['MANAGE_USER_ROLES']
         );
-        $bus = $this->createMock(CommandBus::class);
-        $bus->expects(self::never())->method('execute');
-        $this->container->set(CommandBus::class, static fn() => $bus);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $this->container->set(CommandBus::class, static fn() => $commandBus);
         foreach (['PUT', 'DELETE'] as $method) {
             self::assertSame(403, $this->roleRequest(
                 $target,
@@ -927,9 +927,9 @@ final class UserLifecycleApiTest extends TestCase
     public function testRoleAuthenticationAndProtectedRemovalNeverDispatch(): void
     {
         $target = $this->user(true);
-        $bus = $this->createMock(CommandBus::class);
-        $bus->expects(self::never())->method('execute');
-        $this->container->set(CommandBus::class, static fn() => $bus);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $this->container->set(CommandBus::class, static fn() => $commandBus);
         foreach (['PUT', 'DELETE'] as $method) {
             self::assertSame(401, $this->roleRequest(
                 $target,
@@ -960,9 +960,9 @@ final class UserLifecycleApiTest extends TestCase
                 [$state, $state, $target->getId()->toString()]
             );
         }
-        $bus = $this->createMock(CommandBus::class);
-        $bus->expects(self::never())->method('execute');
-        $this->container->set(CommandBus::class, static fn() => $bus);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $this->container->set(CommandBus::class, static fn() => $commandBus);
         self::assertSame(409, $this->roleRequest(
             $target,
             InstallationManagedPolicy::USER_ROLE_ID,
@@ -996,9 +996,11 @@ final class UserLifecycleApiTest extends TestCase
             self::assertSame(200, $this->roleRequest($target, $role, 'DELETE')->getStatusCode());
         }
         $this->connection->executeStatement('TRUNCATE audit_evidence');
-        $audit = $this->createStub(AuditEvidenceRepository::class);
-        $audit->method('add')->willThrowException(new \RuntimeException('private-role-audit-failure'));
-        $this->container->set(AuditEvidenceRepository::class, static fn() => $audit);
+        $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
+        $auditEvidenceRepository->method(
+            'add'
+        )->willThrowException(new \RuntimeException('private-role-audit-failure'));
+        $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $response = $this->roleRequest($target, $role, $method);
         self::assertSame(500, $response->getStatusCode());
         self::assertStringNotContainsString('private-role-audit-failure', (string) $response->getBody());

@@ -195,8 +195,8 @@ final class ActivationApiTest extends TestCase
         $invitationCredential = $this->credential;
         $resetUser = UserId::generate();
         $resetEmail = EmailAddress::fromString('purpose-reset@example.test');
-        $bus = $this->container->get(CommandBus::class);
-        $bus->execute(new InvitePendingUser(UserId::generate(), $resetUser, $resetEmail));
+        $commandBus = $this->container->get(CommandBus::class);
+        $commandBus->execute(new InvitePendingUser(UserId::generate(), $resetUser, $resetEmail));
         $this->assertResponse($this->request(['user_id' => $resetUser->toString()]), 200);
         $this->credential = $invitationCredential;
 
@@ -207,7 +207,7 @@ final class ActivationApiTest extends TestCase
             PasswordResetCredentialGenerator::class,
             static fn(): PasswordResetCredentialGenerator => $generator
         );
-        $bus->execute(new RequestPasswordReset($resetEmail));
+        $commandBus->execute(new RequestPasswordReset($resetEmail));
         $grant = $this->container->get(PasswordResetGrantRepository::class)->getLatestByUserId($resetUser);
         self::assertNotNull($grant);
         self::assertTrue($grant->matchesCredential($resetCredential));

@@ -599,9 +599,9 @@ final class InvitationRecoveryApiTest extends TestCase
      */
     public function testPostcommitUncertainty(): void
     {
-        $events = $this->createStub(EventDispatcher::class);
-        $events->method('trigger')->willThrowException(new EventDispatchFailed([]));
-        $this->container->set(EventDispatcher::class, static fn(): EventDispatcher => $events);
+        $eventDispatcher = $this->createStub(EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willThrowException(new EventDispatchFailed([]));
+        $this->container->set(EventDispatcher::class, static fn(): EventDispatcher => $eventDispatcher);
         $before = $this->grant();
         $this->assertResponse($this->recover('retry'), 503, 'retry');
         self::assertSame($before['id'], $this->grant()['id']);

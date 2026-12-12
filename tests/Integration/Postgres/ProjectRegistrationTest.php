@@ -397,9 +397,9 @@ SQL);
         self::assertNull($sourceLess['primary_source']);
         self::assertSame([], $sourceLess['equivalent_sources']);
 
-        $queries = new TestHandler();
+        $queryLogHandler = new TestHandler();
         $configuration = new Configuration();
-        $configuration->setMiddlewares([new Middleware(new Logger('project-page-queries', [$queries]))]);
+        $configuration->setMiddlewares([new Middleware(new Logger('project-page-queries', [$queryLogHandler]))]);
         $connection = DriverManager::getConnection($this->connection->getParams(), $configuration);
         $connection->beginTransaction();
         try {
@@ -428,13 +428,13 @@ SQL);
                 'full with next page' => [0, 2, [$views[0], $views[1]], true]
             ];
             foreach ($cases as $case => [$offset, $limit, $items, $hasMore]) {
-                $queries->clear();
+                $queryLogHandler->clear();
                 $response = $this->request('GET', '?limit='.$limit.'&offset='.$offset, connection: $connection);
                 self::assertSame([
                     'items' => $items, 'has_more' => $hasMore, 'offset' => $offset, 'limit' => $limit
                 ], $this->assertResponse($response, 200, 'list')['data'], $case);
                 $counts[$case] = count(array_filter(
-                    $queries->getRecords(),
+                    $queryLogHandler->getRecords(),
                     static fn($record): bool => preg_match(
                         '/\bFROM\s+(?:projects|project_sources)\b/i',
                         (string) ($record->context['sql'] ?? '')
@@ -1749,9 +1749,9 @@ SQL);
             403,
             'register'
         );
-        $sessions = $this->container->get(RefreshSessionRepository::class);
+        $refreshSessionRepository = $this->container->get(RefreshSessionRepository::class);
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn(): bool => $sessions->replace($this->session, $this->session->revoke())
+            fn(): bool => $refreshSessionRepository->replace($this->session, $this->session->revoke())
         ));
         $this->assertResponse($this->request('GET'), 401, 'list');
         self::assertSame($before, $this->counts());
@@ -1762,13 +1762,13 @@ SQL);
      */
     public function testWorkspaceMembershipAndBootstrapAbsence(): void
     {
-        $users = $this->container->get(UserRepository::class);
-        $expected = $users->getById($this->actor->getId());
+        $userRepository = $this->container->get(UserRepository::class);
+        $expected = $userRepository->getById($this->actor->getId());
         self::assertInstanceOf(User::class, $expected);
         $replacement = clone $expected;
         $replacement->removeRole(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID), $this->time);
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn(): bool => $users->replaceRoleAssignments($expected, $replacement)
+            fn(): bool => $userRepository->replaceRoleAssignments($expected, $replacement)
         ));
         $this->assertResponse($this->request('POST', '', $this->input('denied')), 403, 'register');
         $this->assertResponse($this->request('GET'), 403, 'list');
@@ -2492,13 +2492,13 @@ JSON);
     private function revokeOperation(string $name, bool $custom = true): void
     {
         $this->freshApplication();
-        $roles = $this->container->get(RoleRepository::class);
-        $expected = $roles->getById($this->operationRole->getId());
+        $roleRepository = $this->container->get(RoleRepository::class);
+        $expected = $roleRepository->getById($this->operationRole->getId());
         $permission = $this->container->get(PermissionRepository::class)->getByName(PermissionName::fromString($name));
         $replacement = $custom ? $expected->revokePermissionFromCustom($permission->getId(), $this->time) : null;
         // The approved complete-catalog default now grants this through Super Admin too.
         // Revoke every fixture grant to exercise actual operation denial, not just custom-role removal.
-        $super = $roles->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
+        $super = $roleRepository->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
         $superReplacement = $super->reconcileManaged(
             $super->getName(),
             array_values(array_filter(
@@ -2508,11 +2508,11 @@ JSON);
             $this->time
         );
         $this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            function () use ($roles, $expected, $replacement, $super, $superReplacement): void {
+            function () use ($roleRepository, $expected, $replacement, $super, $superReplacement): void {
                 if ($replacement !== null) {
-                    self::assertTrue($roles->replace($expected, $replacement));
+                    self::assertTrue($roleRepository->replace($expected, $replacement));
                 }
-                self::assertTrue($roles->replace($super, $superReplacement));
+                self::assertTrue($roleRepository->replace($super, $superReplacement));
             }
         );
     }

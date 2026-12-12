@@ -127,9 +127,9 @@ final class WayfinderActionsTest extends TestCase
     #[DataProvider('creationKinds')]
     public function testCreateAcknowledgementUsesDispatchedIdentity(bool $ticket): void
     {
-        $commands = $this->createMock(CommandBus::class);
+        $commandBus = $this->createMock(CommandBus::class);
         $id = null;
-        $commands->expects(self::once())->method('execute')->willReturnCallback(function (
+        $commandBus->expects(self::once())->method('execute')->willReturnCallback(function (
             CreateWayfinderMap|CreateWayfinderTicket $command
         ) use (
             &$id,
@@ -158,7 +158,7 @@ final class WayfinderActionsTest extends TestCase
         $request = $this->request()->withAttribute(JsonBody::class, $input)
             ->withAttribute(ApiResponseBoundary::CORRELATION_ATTRIBUTE, str_repeat('a', 32));
 
-        $response = $this->createAction($ticket, $commands)->handle($request);
+        $response = $this->createAction($ticket, $commandBus)->handle($request);
 
         self::assertNotNull($id);
         $this->assertEnvelope(201, ['id' => $id], $response);
@@ -170,13 +170,13 @@ final class WayfinderActionsTest extends TestCase
     #[DataProvider('creationKinds')]
     public function testInvalidNarrativeCannotDispatchACommand(bool $ticket): void
     {
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $input = $ticket ? ['question' => ' ', 'boundary' => 'This Project'] : [
             'slug' => 'new-map', 'destination' => ' ', 'done_condition' => 'One answer'
         ];
         $this->expectException(RuleViolation::class);
-        $this->createAction($ticket, $commands)->handle($this->request()->withAttribute(JsonBody::class, $input));
+        $this->createAction($ticket, $commandBus)->handle($this->request()->withAttribute(JsonBody::class, $input));
     }
 
     /**
@@ -188,8 +188,8 @@ final class WayfinderActionsTest extends TestCase
         $input = $ticket ? ['question' => 'Which path?', 'boundary' => 'This Project'] : [
             'slug' => 'New-Map', 'destination' => 'Decide', 'done_condition' => 'One answer'
         ];
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->willReturnCallback(function (
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->willReturnCallback(function (
             PreviewWayfinderMapCreation|PreviewWayfinderTicketCreation $query
         ) use ($ticket): WayfinderCreationPreview {
             self::assertSame($this->project->getId(), $query->getProjectId());
@@ -208,8 +208,8 @@ final class WayfinderActionsTest extends TestCase
         });
         $admission = $this->admission();
         $action = match ($ticket) {
-            true => new PreviewWayfinderTicketCreationAction($queries, $admission, $this->responder),
-            false => new PreviewWayfinderMapCreationAction($queries, $admission, $this->responder)
+            true => new PreviewWayfinderTicketCreationAction($queryBus, $admission, $this->responder),
+            false => new PreviewWayfinderMapCreationAction($queryBus, $admission, $this->responder)
         };
 
         $response = $action->handle($this->request()->withAttribute(JsonBody::class, $input));
@@ -222,9 +222,9 @@ final class WayfinderActionsTest extends TestCase
      */
     public function testOutOfRangePageDoesNotDispatch(): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
-        $action = new ListWayfinderMapsAction($queries, $this->admission(), $this->responder);
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $action = new ListWayfinderMapsAction($queryBus, $this->admission(), $this->responder);
         $this->expectException(RuleViolation::class);
         $action->handle($this->request()->withAttribute(QueryString::class, ['page' => PHP_INT_MAX.'0']));
     }
@@ -245,9 +245,9 @@ final class WayfinderActionsTest extends TestCase
      */
     public function testInvalidTicketIdDoesNotDispatchAQuery(): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
-        $action = new GetWayfinderTicketAction($queries, $this->admission(), $this->responder);
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $action = new GetWayfinderTicketAction($queryBus, $this->admission(), $this->responder);
         $this->expectException(ResourceNotFound::class);
         $action->handle($this->request('not-a-ticket-id'));
     }
@@ -258,9 +258,9 @@ final class WayfinderActionsTest extends TestCase
     #[DataProvider('unavailableProjects')]
     public function testUnavailableProjectDoesNotDispatchAWayfinderQuery(string $availability): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
-        $action = new ListWayfinderMapsAction($queries, $this->admission($availability), $this->responder);
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $action = new ListWayfinderMapsAction($queryBus, $this->admission($availability), $this->responder);
         $this->expectException(ResourceNotFound::class);
         $action->handle($this->request());
     }
@@ -316,7 +316,7 @@ final class WayfinderActionsTest extends TestCase
             'request_correlation_id' => null,
             'occurred_at'            => '2026-12-01T12:00:00.123456+00:00'
         ]];
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         $admission = $this->admission();
         $pagination = Pagination::strict(3, 2, ['ID' => 'DESC']);
         $pageData = ['page' => 3, 'per_page' => 2, 'total_pages' => 3, 'total_records' => 5];
@@ -337,13 +337,13 @@ final class WayfinderActionsTest extends TestCase
                     'tickets'        => $pageData + ['records' => [$ticketData]],
                     'history'        => $historyData
                 ],
-                new GetWayfinderMapAction($queries, $admission, $this->responder)
+                new GetWayfinderMapAction($queryBus, $admission, $this->responder)
             ],
             'maps' => [
                 new ListWayfinderMaps($workspace, $project, $pagination),
                 ResultSet::strict(3, 2, 5, ArrayList::of(WayfinderMapSummary::class)->replace([$map])),
                 $pageData + ['records' => [$mapData]],
-                new ListWayfinderMapsAction($queries, $admission, $this->responder)
+                new ListWayfinderMapsAction($queryBus, $admission, $this->responder)
             ],
             default => [
                 new GetWayfinderTicket($workspace, $project, $this->ticket),
@@ -355,10 +355,10 @@ final class WayfinderActionsTest extends TestCase
                     'boundary' => 'This Project',
                     'history'  => $historyData
                 ],
-                new GetWayfinderTicketAction($queries, $admission, $this->responder)
+                new GetWayfinderTicketAction($queryBus, $admission, $this->responder)
             ]
         };
-        $queries->expects(self::once())->method('fetch')->with(self::equalTo($query))->willReturn($view);
+        $queryBus->expects(self::once())->method('fetch')->with(self::equalTo($query))->willReturn($view);
 
         $response = $action->handle($this->request()->withAttribute(QueryString::class, [
             'page' => '003', 'per_page' => '2', 'sort' => 'ID', 'order' => 'desc'
@@ -384,15 +384,15 @@ final class WayfinderActionsTest extends TestCase
      */
     private function createAction(
         bool $ticket,
-        CommandBus $commands
+        CommandBus $commandBus
     ): CreateWayfinderMapAction|CreateWayfinderTicketAction {
         $admission = $this->admission();
 
         if ($ticket) {
-            return new CreateWayfinderTicketAction($commands, $admission, $this->responder);
+            return new CreateWayfinderTicketAction($commandBus, $admission, $this->responder);
         }
 
-        return new CreateWayfinderMapAction($commands, $admission, $this->responder);
+        return new CreateWayfinderMapAction($commandBus, $admission, $this->responder);
     }
 
     /**
@@ -405,14 +405,14 @@ final class WayfinderActionsTest extends TestCase
             'archived' => $this->project->archive(1, false, $this->actor->getId(), $this->at),
             default    => $this->project
         };
-        $projects = $this->createMock(ProjectRepository::class);
-        $projects->expects(self::once())->method('getById')
+        $projectRepository = $this->createMock(ProjectRepository::class);
+        $projectRepository->expects(self::once())->method('getById')
             ->with($this->project->getWorkspaceId(), $this->project->getId())->willReturn($project);
-        $projects->expects(self::never())->method('hasActiveSlug');
-        $projects->expects(self::never())->method('countActiveSourceOwners');
-        $handler = new FindActiveProjectByIdHandler($projects);
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(fn (Query $query): mixed => match (true) {
+        $projectRepository->expects(self::never())->method('hasActiveSlug');
+        $projectRepository->expects(self::never())->method('countActiveSourceOwners');
+        $handler = new FindActiveProjectByIdHandler($projectRepository);
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(fn (Query $query): mixed => match (true) {
             $query instanceof FindInitialWorkspace => new WorkspaceView($this->project->getWorkspaceId(), $this->at),
             $query instanceof GetRoleById => RoleView::fromRole(
                 Role::defineManaged($this->managedRole, RoleName::fromString('ROLE_SUPER_ADMIN'), [], $this->at)
@@ -422,7 +422,7 @@ final class WayfinderActionsTest extends TestCase
             default => self::fail('Unexpected admission query.')
         });
 
-        return new WayfinderAdmission(new ProjectWorkspaceAdmission($queries), $queries);
+        return new WayfinderAdmission(new ProjectWorkspaceAdmission($queryBus), $queryBus);
     }
 
     /**

@@ -80,9 +80,9 @@ final class ActivationRaceWorker
             }
             $container = require dirname(__DIR__, 2).'/config/services.php';
             $container->set(Connection::class, static fn(): Connection => $connection);
-            $inner = $container->get(ActivationGrantRepository::class);
+            $activationGrantRepository = $container->get(ActivationGrantRepository::class);
             $waited = false;
-            $barrier = new RecoveryGrantBarrier($inner, static function () use (&$waited): void {
+            $barrier = new RecoveryGrantBarrier($activationGrantRepository, static function () use (&$waited): void {
                 if ($waited) {
                     return;
                 }

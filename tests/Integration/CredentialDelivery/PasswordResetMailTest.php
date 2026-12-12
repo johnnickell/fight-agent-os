@@ -41,9 +41,9 @@ final class PasswordResetMailTest extends TestCase
     {
         $grant = $this->grant();
         $view = CredentialDeliveryStatusView::fromDelivery('password_reset', $grant->getDelivery(), 0, null);
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         $seenQueries = [];
-        $queries->method('fetch')->willReturnCallback(static function (FindCredentialDeliveryStatus $query) use (
+        $queryBus->method('fetch')->willReturnCallback(static function (FindCredentialDeliveryStatus $query) use (
             $view,
             &$seenQueries
         ): CredentialDeliveryStatusView {
@@ -101,16 +101,16 @@ HTML;
 
             return $outcome;
         });
-        $activationQueries = $this->createMock(QueryBus::class);
-        $activationQueries->expects(self::never())->method('fetch');
+        $activationQueryBus = $this->createMock(QueryBus::class);
+        $activationQueryBus->expects(self::never())->method('fetch');
         $provider = new CredentialMailProvider(
             new InvitationMailProvider(
                 new CanonicalCredentialLink('https://example.test', '/activate'),
                 $this->templates(),
                 $mail,
-                $activationQueries
+                $activationQueryBus
             ),
-            $this->provider($queries, $mail)
+            $this->provider($queryBus, $mail)
         );
         $invocation = $this->invocation($grant);
         $outcomes = [$provider->deliver($invocation), $provider->deliver($invocation)];
@@ -185,12 +185,12 @@ HTML;
      * Builds the provider with isolated collaborators
      */
     private function provider(
-        QueryBus $queries,
+        QueryBus $queryBus,
         MailDelivery $mail,
         ?TemplateEngine $templates = null
     ): PasswordResetMailProvider {
         return new PasswordResetMailProvider(
-            $queries,
+            $queryBus,
             CanonicalCredentialLink::fromPasswordResetConfiguration(
                 'https://example.test',
                 'https://example.test',

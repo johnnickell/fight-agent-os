@@ -156,7 +156,7 @@ final class CsrfContractTest extends TestCase
         $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
         $records = new TestHandler(Level::Error);
         $app->getContainer()?->get('http.failure.logger')->setHandlers([$records]);
-        $bus = new class implements QueryBus {
+        $queryBus = new class implements QueryBus {
             /**
              * @inheritDoc
              */
@@ -173,7 +173,7 @@ final class CsrfContractTest extends TestCase
                 throw new \LogicException('Unexpected dispatch path');
             }
         };
-        $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $bus);
+        $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $queryBus);
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('X-Correlation-ID', str_repeat('b', 32));
         $response = $app->handle($request);

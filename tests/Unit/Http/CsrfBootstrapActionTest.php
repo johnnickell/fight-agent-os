@@ -32,8 +32,10 @@ final class CsrfBootstrapActionTest extends TestCase
     {
         $nonce = bin2hex(random_bytes(32));
         $dispatched = null;
-        $bus = $this->createStub(QueryBus::class);
-        $bus->method('fetch')->willReturnCallback(static function (Query $query) use (&$dispatched): CsrfProofView {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method(
+            'fetch'
+        )->willReturnCallback(static function (Query $query) use (&$dispatched): CsrfProofView {
             $dispatched = $query;
 
             return self::view();
@@ -41,7 +43,7 @@ final class CsrfBootstrapActionTest extends TestCase
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('Cookie', '__Secure-agent_os_csrf='.$nonce);
 
-        $this->action($bus)->handle($request);
+        $this->action($queryBus)->handle($request);
 
         self::assertSame($nonce, $dispatched instanceof GetCsrfProof ? $dispatched->nonce : null);
     }
@@ -52,8 +54,10 @@ final class CsrfBootstrapActionTest extends TestCase
     public function test_that_invalid_cookie_maps_to_absent_nonce(): void
     {
         $dispatched = null;
-        $bus = $this->createStub(QueryBus::class);
-        $bus->method('fetch')->willReturnCallback(static function (Query $query) use (&$dispatched): CsrfProofView {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method(
+            'fetch'
+        )->willReturnCallback(static function (Query $query) use (&$dispatched): CsrfProofView {
             $dispatched = $query;
 
             return self::view();
@@ -61,7 +65,7 @@ final class CsrfBootstrapActionTest extends TestCase
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('Cookie', '__Secure-agent_os_csrf=unsafe');
 
-        $this->action($bus)->handle($request);
+        $this->action($queryBus)->handle($request);
 
         self::assertNull($dispatched instanceof GetCsrfProof ? $dispatched->nonce : 'unexpected query');
     }
@@ -71,13 +75,13 @@ final class CsrfBootstrapActionTest extends TestCase
      */
     public function test_that_ambiguous_cookie_is_rejected(): void
     {
-        $bus = $this->createStub(QueryBus::class);
-        $bus->method('fetch')->willThrowException(new \LogicException('Ambiguous cookie reached the query bus.'));
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willThrowException(new \LogicException('Ambiguous cookie reached the query bus.'));
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('Cookie', '__Secure-agent_os_csrf=x; __Secure-agent_os_csrf=y');
         $this->expectException(HttpBadRequestException::class);
 
-        $this->action($bus)->handle($request);
+        $this->action($queryBus)->handle($request);
     }
 
     /**
@@ -85,12 +89,12 @@ final class CsrfBootstrapActionTest extends TestCase
      */
     public function testRejectsMultipleCookieHeaders(): void
     {
-        $bus = $this->createMock(QueryBus::class);
-        $bus->expects(self::never())->method('fetch');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('Cookie', ['a=b', 'c=d']);
         $this->expectException(HttpBadRequestException::class);
-        $this->action($bus)->handle($request);
+        $this->action($queryBus)->handle($request);
     }
 
     /**
@@ -98,21 +102,21 @@ final class CsrfBootstrapActionTest extends TestCase
      */
     public function test_that_unexpected_query_result_is_rejected(): void
     {
-        $bus = $this->createStub(QueryBus::class);
-        $bus->method('fetch')->willReturn('unsafe');
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturn('unsafe');
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf');
         $this->expectException(\TypeError::class);
 
-        $this->action($bus)->handle($request);
+        $this->action($queryBus)->handle($request);
     }
 
     /**
      * Creates the Action and real responder from injected capabilities
      */
-    private function action(QueryBus $bus): CsrfBootstrapAction
+    private function action(QueryBus $queryBus): CsrfBootstrapAction
     {
         return new CsrfBootstrapAction(
-            $bus,
+            $queryBus,
             new CsrfBootstrapResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
         );
     }

@@ -132,9 +132,9 @@ final class InitialHostCommandTest extends TestCase
             );
             self::assertStringNotContainsString('private-value', $console->getDisplay());
         }
-        $failedRead = $this->createStub(QueryBus::class);
-        $failedRead->method('fetch')->willThrowException(new RuntimeException('private-value'));
-        $console = new CommandTester(new InitialHostCommand($this->createStub(CommandBus::class), $failedRead));
+        $failingQueryBus = $this->createStub(QueryBus::class);
+        $failingQueryBus->method('fetch')->willThrowException(new RuntimeException('private-value'));
+        $console = new CommandTester(new InitialHostCommand($this->createStub(CommandBus::class), $failingQueryBus));
         self::assertSame(1, $console->execute(['--internal' => true]));
         self::assertSame("Host enrollment state could not be read.\n", $console->getDisplay());
     }

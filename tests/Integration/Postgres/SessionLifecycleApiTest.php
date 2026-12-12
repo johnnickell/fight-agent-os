@@ -490,18 +490,20 @@ final class SessionLifecycleApiTest extends TestCase
             if ($winner === 'logout') {
                 $this->assertDeleted($this->request('logout', $credential), 200, 'logout');
             } elseif ($winner === 'disable' || $winner === 'version') {
-                $users = $this->container->get(UserRepository::class);
+                $userRepository = $this->container->get(UserRepository::class);
                 $id = UserId::fromString($this->connection->fetchOne('SELECT id FROM users'));
-                $this->container->get(Connection::class)->transactional(function () use ($users, $id, $winner): void {
-                    $expected = $users->getById($id);
+                $this->container->get(
+                    Connection::class
+                )->transactional(function () use ($userRepository, $id, $winner): void {
+                    $expected = $userRepository->getById($id);
                     self::assertInstanceOf(User::class, $expected);
                     $replacement = clone $expected;
                     if ($winner === 'disable') {
                         $replacement->disable($this->clock->now());
-                        self::assertTrue($users->replaceLifecycleState($expected, $replacement));
+                        self::assertTrue($userRepository->replaceLifecycleState($expected, $replacement));
                     } else {
                         $replacement->changePassword($expected->getPasswordHash(), $this->clock->now());
-                        self::assertTrue($users->replaceAuthenticationAuthority($expected, $replacement));
+                        self::assertTrue($userRepository->replaceAuthenticationAuthority($expected, $replacement));
                     }
                 });
             }

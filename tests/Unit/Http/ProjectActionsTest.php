@@ -208,11 +208,11 @@ final class ProjectActionsTest extends TestCase
      */
     private function referenceAction(Connection $database, string $denial = ''): GenerateExceptionalReferenceAction
     {
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'), $denial);
+        $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'), $denial);
 
         return new GenerateExceptionalReferenceAction(
             new ExceptionalReferences($database, new AccessClock($this->at)),
-            $this->admission($queries),
+            $this->admission($queryBus),
             new GenerateExceptionalReferenceResponder($this->responses)
         );
     }
@@ -222,9 +222,9 @@ final class ProjectActionsTest extends TestCase
      */
     public function testRegistrationReturnsTheDispatchedIdentity(): void
     {
-        $commands = $this->createMock(CommandBus::class);
+        $commandBus = $this->createMock(CommandBus::class);
         $dispatched = null;
-        $commands->expects(self::once())->method('execute')->willReturnCallback(
+        $commandBus->expects(self::once())->method('execute')->willReturnCallback(
             function (RegisterProject $command) use (&$dispatched): void {
                 self::assertTrue($this->workspace->equals($command->getWorkspaceId()));
                 self::assertTrue($this->actor->getId()->equals($command->getActorId()));
@@ -233,9 +233,9 @@ final class ProjectActionsTest extends TestCase
                 $dispatched = $command->getProjectId()->toString();
             }
         );
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
-        $admission = $this->admission($queries);
-        $action = new RegisterProjectAction($commands, $admission, new RegisterProjectResponder($this->responses));
+        $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $admission = $this->admission($queryBus);
+        $action = new RegisterProjectAction($commandBus, $admission, new RegisterProjectResponder($this->responses));
         $request = $this->request()->withAttribute(JsonBody::class, [
             'display_name' => 'Project Alpha', 'slug' => 'project-alpha', 'actor_id' => UserId::generate()->toString()
         ]);
@@ -252,12 +252,12 @@ final class ProjectActionsTest extends TestCase
      */
     public function testRegistrationDoesNotDispatchForOtherWorkspace(): void
     {
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'));
         $action = new RegisterProjectAction(
-            $commands,
-            $this->admission($queries),
+            $commandBus,
+            $this->admission($queryBus),
             new RegisterProjectResponder($this->responses)
         );
         $request = $this->request(WorkspaceId::generate())->withAttribute(JsonBody::class, [
@@ -273,14 +273,18 @@ final class ProjectActionsTest extends TestCase
      */
     public function testDetailReturnsSafeProjectFacts(): void
     {
-        $queries = $this->queries(function (Query $query): ProjectView {
+        $queryBus = $this->createQueryBus(function (Query $query): ProjectView {
             self::assertInstanceOf(GetProjectById::class, $query);
             self::assertTrue($this->workspace->equals($query->getWorkspaceId()));
             self::assertTrue($this->project->equals($query->getProjectId()));
 
             return $this->view();
         });
-        $action = new GetProjectAction($queries, $this->admission($queries), new GetProjectResponder($this->responses));
+        $action = new GetProjectAction(
+            $queryBus,
+            $this->admission($queryBus),
+            new GetProjectResponder($this->responses)
+        );
 
         $response = $action->handle($this->request());
 
@@ -318,7 +322,7 @@ final class ProjectActionsTest extends TestCase
      */
     public function testListPreservesPaginationAndReturnedPage(): void
     {
-        $queries = $this->queries(function (Query $query): ProjectPage {
+        $queryBus = $this->createQueryBus(function (Query $query): ProjectPage {
             self::assertInstanceOf(ListProjects::class, $query);
             self::assertTrue($this->workspace->equals($query->getWorkspaceId()));
             self::assertSame([0, 25], [$query->getOffset(), $query->getLimit()]);
@@ -326,8 +330,8 @@ final class ProjectActionsTest extends TestCase
             return new ProjectPage([$this->view()], true, 0, 25);
         });
         $action = new ListProjectsAction(
-            $queries,
-            $this->admission($queries),
+            $queryBus,
+            $this->admission($queryBus),
             new ListProjectsResponder($this->responses)
         );
 
@@ -344,7 +348,7 @@ final class ProjectActionsTest extends TestCase
      */
     public function testConflictPreviewDoesNotRevealAnotherProject(): void
     {
-        $queries = $this->queries(function (Query $query): ProjectConflicts {
+        $queryBus = $this->createQueryBus(function (Query $query): ProjectConflicts {
             self::assertInstanceOf(PreviewProjectConflicts::class, $query);
             self::assertTrue($this->workspace->equals($query->getWorkspaceId()));
             self::assertSame('project-alpha', $query->getMetadata()->getSlug());
@@ -352,8 +356,8 @@ final class ProjectActionsTest extends TestCase
             return new ProjectConflicts(false, true);
         });
         $action = new PreviewProjectConflictsAction(
-            $queries,
-            $this->admission($queries),
+            $queryBus,
+            $this->admission($queryBus),
             new PreviewProjectConflictsResponder($this->responses)
         );
         $request = $this->request()->withAttribute(JsonBody::class, [
@@ -369,7 +373,7 @@ final class ProjectActionsTest extends TestCase
     public function testCheckoutPreviewMapsSafeRequestAndEnvelope(): void
     {
         $host = HostId::generate();
-        $queries = $this->queries(function (Query $query) use ($host): CheckoutLinkPreview {
+        $queryBus = $this->createQueryBus(function (Query $query) use ($host): CheckoutLinkPreview {
             self::assertInstanceOf(PreviewCheckoutLink::class, $query);
             self::assertSame([
                 'workspace_id'  => $this->workspace->toString(),
@@ -383,8 +387,8 @@ final class ProjectActionsTest extends TestCase
             return new CheckoutLinkPreview('no_approved_source_match', 'root:fixtures', '', '.git', 1, 2, 'branch');
         });
         $action = new PreviewCheckoutLinkAction(
-            $queries,
-            $this->admission($queries),
+            $queryBus,
+            $this->admission($queryBus),
             new PreviewCheckoutLinkResponder($this->responses)
         );
         $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
@@ -410,9 +414,9 @@ final class ProjectActionsTest extends TestCase
     {
         $host = HostId::generate();
         $proof = '1700000000.'.str_repeat('a', 64);
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects($confirm ? self::once() : self::never())->method('execute')->willReturnCallback(
+        $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects($confirm ? self::once() : self::never())->method('execute')->willReturnCallback(
             function (LinkCheckout $command) use ($host, $proof): void {
                 self::assertEquals($this->workspace, $command->getWorkspaceId());
                 self::assertEquals($this->project, $command->getProjectId());
@@ -424,8 +428,8 @@ final class ProjectActionsTest extends TestCase
             }
         );
         $action = new LinkCheckoutAction(
-            $commands,
-            $this->admission($queries),
+            $commandBus,
+            $this->admission($queryBus),
             new ProjectCheckoutsResponder($this->responses)
         );
         if (!$confirm) {
@@ -457,10 +461,10 @@ final class ProjectActionsTest extends TestCase
     public function testDesignationMapsExpectedRevision(int $revision, bool $validId): void
     {
         $worktree = WorktreeId::generate();
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
-        $commands = $this->createMock(CommandBus::class);
+        $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $commandBus = $this->createMock(CommandBus::class);
         $valid = $validId && $revision >= 1 && $revision <= 2147483647;
-        $commands->expects($valid ? self::once() : self::never())->method('execute')->willReturnCallback(
+        $commandBus->expects($valid ? self::once() : self::never())->method('execute')->willReturnCallback(
             function (DesignateWorktree $command) use ($worktree, $revision): void {
                 self::assertEquals($this->workspace, $command->getWorkspaceId());
                 self::assertEquals($this->project, $command->getProjectId());
@@ -470,8 +474,8 @@ final class ProjectActionsTest extends TestCase
             }
         );
         $action = new DesignateWorktreeAction(
-            $commands,
-            $this->admission($queries),
+            $commandBus,
+            $this->admission($queryBus),
             new ProjectCheckoutsResponder($this->responses)
         );
         if (!$valid) {
@@ -525,7 +529,7 @@ final class ProjectActionsTest extends TestCase
             null,
             null
         );
-        $queries = $this->queries(function (Query $query) use ($active, $retained): ProjectCheckoutsView {
+        $queryBus = $this->createQueryBus(function (Query $query) use ($active, $retained): ProjectCheckoutsView {
             self::assertInstanceOf(ListProjectCheckouts::class, $query);
             self::assertEquals($this->workspace, $query->getWorkspaceId());
             self::assertEquals($this->project, $query->getProjectId());
@@ -533,8 +537,8 @@ final class ProjectActionsTest extends TestCase
             return new ProjectCheckoutsView(2, [$active, $retained], []);
         });
         $action = new ListProjectCheckoutsAction(
-            $queries,
-            $this->admission($queries),
+            $queryBus,
+            $this->admission($queryBus),
             new ProjectCheckoutsResponder($this->responses)
         );
         $expectedWorktrees = [
@@ -575,9 +579,9 @@ final class ProjectActionsTest extends TestCase
     #[DataProvider('projectTransitions')]
     public function testProjectTransitionMapsExactIntent(string $operation, bool $valid): void
     {
-        $queries = $this->queries(static fn (Query $query): never => self::fail('Unexpected query.'));
-        $admission = $this->admission($queries);
-        $commands = $this->createMock(CommandBus::class);
+        $queryBus = $this->createQueryBus(static fn (Query $query): never => self::fail('Unexpected query.'));
+        $admission = $this->admission($queryBus);
+        $commandBus = $this->createMock(CommandBus::class);
         $responder = new ProjectMutationResponder($this->responses);
         $worktree = WorktreeId::generate();
         $host = HostId::generate();
@@ -586,17 +590,17 @@ final class ProjectActionsTest extends TestCase
         $upstream = (object) ['type' => 'git_network_v1', 'locator' => 'https://github.com/Origin/Project.git'];
         $input = ['expected_revision' => 3, 'actor_id' => UserId::generate()->toString()];
         [$action, $extra] = match ($operation) {
-            'source' => [new ChangeProjectSourceAction($commands, $admission, $responder), [
+            'source' => [new ChangeProjectSourceAction($commandBus, $admission, $responder), [
                 'expected_lifecycle_revision' => 2,
                 'reason'                      => $valid ? 'upstream_changed' : 'unknown',
                 'primary_source'              => $descriptor,
                 'upstream_source'             => $upstream
             ]],
-            'archive' => [new ArchiveProjectAction($commands, $admission, $responder), []],
-            'restore' => [new RestoreProjectAction($commands, $admission, $responder), [
+            'archive' => [new ArchiveProjectAction($commandBus, $admission, $responder), []],
+            'restore' => [new RestoreProjectAction($commandBus, $admission, $responder), [
                 'expected_source_revision' => $valid ? 2 : 0
             ]],
-            default => [new RelinkCheckoutAction($commands, $admission, $responder), [
+            default => [new RelinkCheckoutAction($commandBus, $admission, $responder), [
                 'host_id'      => $host->toString(),
                 'worktree_id'  => $worktree->toString(),
                 'root_locator' => 'root:fixtures',
@@ -605,10 +609,10 @@ final class ProjectActionsTest extends TestCase
             ]]
         };
         if (!$valid) {
-            $commands->expects(self::never())->method('execute');
+            $commandBus->expects(self::never())->method('execute');
             $this->expectException(ProjectInputRejected::class);
         } else {
-            $commands->expects(self::once())->method('execute')->willReturnCallback(function (Command $command) use (
+            $commandBus->expects(self::once())->method('execute')->willReturnCallback(function (Command $command) use (
                 $operation,
                 $host,
                 $proof,
@@ -665,7 +669,7 @@ final class ProjectActionsTest extends TestCase
     {
         $host = HostId::generate();
         $worktree = WorktreeId::generate();
-        $queries = $this->queries(function (Query $query) use ($host, $worktree): CheckoutMatchView {
+        $queryBus = $this->createQueryBus(function (Query $query) use ($host, $worktree): CheckoutMatchView {
             self::assertInstanceOf(ExplainCheckoutMatch::class, $query);
             self::assertEquals($host, $query->getHostId());
             self::assertEquals($this->project, $query->getProjectId());
@@ -675,8 +679,8 @@ final class ProjectActionsTest extends TestCase
             return new CheckoutMatchView('refused', 'ambiguous_source', 'select_source', 2);
         });
         $action = new ExplainCheckoutMatchAction(
-            $queries,
-            $this->admission($queries),
+            $queryBus,
+            $this->admission($queryBus),
             new CheckoutMatchResponder($this->responses)
         );
         $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
@@ -738,18 +742,18 @@ final class ProjectActionsTest extends TestCase
         $repository->expects(self::once())->method('countActiveSourceOwners')
             ->with($this->workspace, [$source], $this->project)->willReturn(1);
         $handler = new PreviewProjectSourceChangeHandler($repository);
-        $router = new InMemoryQueryRouter();
-        $router->registerHandler($handler::queryRegistration(), $handler);
-        $bus = new RoutingQueryBus($router);
-        $queries = $this->queries(static function (Query $query) use ($bus): mixed {
+        $queryRouter = new InMemoryQueryRouter();
+        $queryRouter->registerHandler($handler::queryRegistration(), $handler);
+        $realQueryBus = new RoutingQueryBus($queryRouter);
+        $queryBus = $this->createQueryBus(static function (Query $query) use ($realQueryBus): mixed {
             self::assertInstanceOf(PreviewProjectSourceChange::class, $query);
             self::assertEquals($query, PreviewProjectSourceChange::fromArray($query->toArray()));
 
-            return $bus->fetch($query);
+            return $realQueryBus->fetch($query);
         });
         $action = new PreviewProjectSourceChangeAction(
-            $queries,
-            $this->admission($queries),
+            $queryBus,
+            $this->admission($queryBus),
             new ProjectReconciliationReadsResponder($this->responses)
         );
         $response = $action->handle($this->request()->withAttribute(JsonBody::class, [
@@ -795,18 +799,18 @@ final class ProjectActionsTest extends TestCase
             new ProjectChange($actor, $this->at, 1, 2, ProjectLifecycle::ACTIVE, ProjectLifecycle::ARCHIVED)
         ]);
         $handler = new ListProjectHistoryHandler($repository, $audit);
-        $router = new InMemoryQueryRouter();
-        $router->registerHandler($handler::queryRegistration(), $handler);
-        $bus = new RoutingQueryBus($router);
-        $queries = $this->queries(static function (Query $query) use ($bus): mixed {
+        $queryRouter = new InMemoryQueryRouter();
+        $queryRouter->registerHandler($handler::queryRegistration(), $handler);
+        $realQueryBus = new RoutingQueryBus($queryRouter);
+        $queryBus = $this->createQueryBus(static function (Query $query) use ($realQueryBus): mixed {
             self::assertInstanceOf(ListProjectHistory::class, $query);
             self::assertEquals($query, ListProjectHistory::fromArray($query->toArray()));
 
-            return $bus->fetch($query);
+            return $realQueryBus->fetch($query);
         });
         $action = new ListProjectHistoryAction(
-            $queries,
-            $this->admission($queries),
+            $queryBus,
+            $this->admission($queryBus),
             new ProjectReconciliationReadsResponder($this->responses)
         );
         $data = $this->data($action->handle($this->request()->withAttribute(QueryString::class, [
@@ -849,10 +853,10 @@ final class ProjectActionsTest extends TestCase
      *
      * @param callable(Query): mixed $projectQuery
      */
-    private function queries(callable $projectQuery, string $denial = ''): QueryBus
+    private function createQueryBus(callable $projectQuery, string $denial = ''): QueryBus
     {
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(function (Query $query) use ($projectQuery, $denial): mixed {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(function (Query $query) use ($projectQuery, $denial): mixed {
             if ($query instanceof FindInitialWorkspace) {
                 return new WorkspaceView($this->workspace, $this->at);
             }
@@ -881,15 +885,15 @@ final class ProjectActionsTest extends TestCase
             return $projectQuery($query);
         });
 
-        return $queries;
+        return $queryBus;
     }
 
     /**
      * Uses the actual scope check with an authoritative current user and role result
      */
-    private function admission(QueryBus $queries): ProjectWorkspaceAdmission
+    private function admission(QueryBus $queryBus): ProjectWorkspaceAdmission
     {
-        return new ProjectWorkspaceAdmission($queries);
+        return new ProjectWorkspaceAdmission($queryBus);
     }
 
     /**

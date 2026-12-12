@@ -22,7 +22,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
     /**
      * Constructs RecoveryGrantBarrier
      */
-    public function __construct(private ActivationGrantRepository $inner, private Closure $observe)
+    public function __construct(private ActivationGrantRepository $activationGrantRepository, private Closure $observe)
     {
     }
 
@@ -31,7 +31,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function getLatestByUserId(UserId $userId): ?ActivationGrant
     {
-        $grant = $this->inner->getLatestByUserId($userId);
+        $grant = $this->activationGrantRepository->getLatestByUserId($userId);
         ($this->observe)();
 
         return $grant;
@@ -42,7 +42,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function findDue(DateTimeImmutable $at, int $limit): array
     {
-        return $this->inner->findDue($at, $limit);
+        return $this->activationGrantRepository->findDue($at, $limit);
     }
 
     /**
@@ -50,7 +50,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function findExpired(DateTimeImmutable $at, int $limit): array
     {
-        return $this->inner->findExpired($at, $limit);
+        return $this->activationGrantRepository->findExpired($at, $limit);
     }
 
     /**
@@ -58,7 +58,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function getById(ActivationGrantId $activationGrantId): ?ActivationGrant
     {
-        return $this->inner->getById($activationGrantId);
+        return $this->activationGrantRepository->getById($activationGrantId);
     }
 
     /**
@@ -66,7 +66,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function getByDeliveryId(ActivationDeliveryId $activationDeliveryId): ?ActivationGrant
     {
-        return $this->inner->getByDeliveryId($activationDeliveryId);
+        return $this->activationGrantRepository->getByDeliveryId($activationDeliveryId);
     }
 
     /**
@@ -74,7 +74,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function add(ActivationGrant $activationGrant): bool
     {
-        return $this->inner->add($activationGrant);
+        return $this->activationGrantRepository->add($activationGrant);
     }
 
     /**
@@ -82,7 +82,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function replace(ActivationGrant $predecessor, ActivationGrant $replacement): bool
     {
-        return $this->inner->replace($predecessor, $replacement);
+        return $this->activationGrantRepository->replace($predecessor, $replacement);
     }
 
     /**
@@ -93,7 +93,7 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
         ActivationGrant $terminalPredecessor,
         ActivationGrant $successor
     ): bool {
-        return $this->inner->replaceWithSuccessor($predecessor, $terminalPredecessor, $successor);
+        return $this->activationGrantRepository->replaceWithSuccessor($predecessor, $terminalPredecessor, $successor);
     }
 
     /**
@@ -101,6 +101,6 @@ final readonly class RecoveryGrantBarrier implements ActivationGrantRepository
      */
     public function addSuccessor(ActivationGrant $successor): bool
     {
-        return $this->inner->addSuccessor($successor);
+        return $this->activationGrantRepository->addSuccessor($successor);
     }
 }

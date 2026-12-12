@@ -86,8 +86,8 @@ final class ProjectTransitionTest extends TestCase
         };
         $auditFailure = new RuntimeException('Required audit unavailable');
         $publicationFailure = new RuntimeException('Event delivery unavailable');
-        $transactions = $this->createMock(TransactionalUnitOfWork::class);
-        $transactions->expects($outcome === 'wrong_command' ? self::never() : self::once())
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects($outcome === 'wrong_command' ? self::never() : self::once())
             ->method('commitTransactional')->willReturnCallback(function (callable $work): mixed {
                 $this->inside = true;
                 try {
@@ -177,16 +177,28 @@ final class ProjectTransitionTest extends TestCase
         $references->method('hasNonterminalReferences')->willReturn($outcome === 'open_reference');
         $clock = new AccessClock($at);
         $handler = match ($operation) {
-            'source' => new ChangeProjectSourceHandler($repository, $audit, $transactions, $clock, $eventDispatcher),
+            'source' => new ChangeProjectSourceHandler(
+                $repository,
+                $audit,
+                $transactionalUnitOfWork,
+                $clock,
+                $eventDispatcher
+            ),
             'archive' => new ArchiveProjectHandler(
                 $repository,
                 $audit,
-                $transactions,
+                $transactionalUnitOfWork,
                 $clock,
                 $eventDispatcher,
                 new ProjectArchiveReferences([$references])
             ),
-            default => new RestoreProjectHandler($repository, $audit, $transactions, $clock, $eventDispatcher)
+            default => new RestoreProjectHandler(
+                $repository,
+                $audit,
+                $transactionalUnitOfWork,
+                $clock,
+                $eventDispatcher
+            )
         };
         $exception = match ($outcome) {
             'wrong_command' => InvalidArgumentException::class,

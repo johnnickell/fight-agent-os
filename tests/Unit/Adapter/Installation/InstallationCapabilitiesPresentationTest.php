@@ -41,9 +41,9 @@ final class InstallationCapabilitiesPresentationTest extends TestCase
             $stale = $reason === CapabilityReason::STALE;
             $rows[] = new CapabilityView(Capability::APPROVED_ROOTS, $reading, $now, $stale);
         }
-        $bus = $this->createStub(QueryBus::class);
-        $bus->method('fetch')->willReturn(new InstallationCapabilitiesView($now, $rows));
-        $action = new GetInstallationCapabilitiesAction($bus, self::responder());
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturn(new InstallationCapabilitiesView($now, $rows));
+        $action = new GetInstallationCapabilitiesAction($queryBus, self::responder());
         $get = new ServerRequestFactory()->createServerRequest('GET', '/api/v1/installation/capabilities');
         $json = $action->handle($get);
         $report = json_decode((string) $json->getBody(), true, flags: JSON_THROW_ON_ERROR);
@@ -63,9 +63,9 @@ final class InstallationCapabilitiesPresentationTest extends TestCase
      */
     public function testUnexpectedViewFailsClosed(): void
     {
-        $bus = $this->createStub(QueryBus::class);
-        $bus->method('fetch')->willReturn('private exception marker');
-        $action = new GetInstallationCapabilitiesAction($bus, self::responder());
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturn('private exception marker');
+        $action = new GetInstallationCapabilitiesAction($queryBus, self::responder());
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage('Installation diagnostics are unavailable.');
         $action->handle(new ServerRequestFactory()->createServerRequest('GET', '/api/v1/installation/capabilities'));

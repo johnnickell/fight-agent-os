@@ -198,24 +198,24 @@ final class InvitationRecoveryTest extends TestCase
             EmailAddress::fromString('pending@example.test'),
             new DateTimeImmutable()
         );
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         if (in_array($rejection, [null, 'missing', 'unavailable'], true)) {
-            $lookup = $queries->expects(self::once())->method('fetch')->with(new GetUserById($target->getId()));
+            $lookup = $queryBus->expects(self::once())->method('fetch')->with(new GetUserById($target->getId()));
             if ($rejection === 'missing') {
                 $lookup->willThrowException(new ResourceNotFound());
             } else {
                 $lookup->willReturn($rejection === 'unavailable' ? null : UserView::fromUser($target));
             }
         } else {
-            $queries->expects(self::never())->method('fetch');
+            $queryBus->expects(self::never())->method('fetch');
         }
-        $bus = $this->createMock(CommandBus::class);
+        $commandBus = $this->createMock(CommandBus::class);
         $limiter = $this->createMock(InvitationRateLimiter::class);
         if ($rejection !== null) {
-            $bus->expects(self::never())->method('execute');
+            $commandBus->expects(self::never())->method('execute');
             $limiter->expects(self::never())->method('consume');
         } else {
-            $bus->expects(self::once())->method('execute')->willReturnCallback(function (Command $command) use (
+            $commandBus->expects(self::once())->method('execute')->willReturnCallback(function (Command $command) use (
                 $failure
             ): void {
                 if ($failure !== null) {
@@ -238,7 +238,7 @@ final class InvitationRecoveryTest extends TestCase
             'resend' => ResendInvitationAction::class,
             default => CorrectInvitationAction::class
         };
-        $action = new $class($bus, $queries, $limiter, $responder);
+        $action = new $class($commandBus, $queryBus, $limiter, $responder);
         $route = $this->createStub(RouteInterface::class);
         $route->method('getArgument')->willReturn(
             $rejection === 'malformed' ? 'not-a-user-id' : $target->getId()->toString()

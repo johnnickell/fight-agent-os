@@ -70,8 +70,8 @@ final class AuthorityRepositoryTest extends TestCase
 {
     private Connection $connection;
     private DbalTransactionalUnitOfWork $unitOfWork;
-    private PostgresPermissionRepository $permissions;
-    private PostgresRoleRepository $roles;
+    private PostgresPermissionRepository $permissionRepository;
+    private PostgresRoleRepository $roleRepository;
 
     /**
      * @inheritDoc
@@ -81,8 +81,8 @@ final class AuthorityRepositoryTest extends TestCase
         $this->connection = $this->connection();
         $this->connection->executeStatement('TRUNCATE agents, role_permissions, roles, permissions CASCADE');
         $fences = new AuthorizationReferenceFences($this->connection);
-        $this->permissions = new PostgresPermissionRepository($this->connection, $fences);
-        $this->roles = new PostgresRoleRepository($this->connection, $fences);
+        $this->permissionRepository = new PostgresPermissionRepository($this->connection, $fences);
+        $this->roleRepository = new PostgresRoleRepository($this->connection, $fences);
         $this->unitOfWork = new DbalTransactionalUnitOfWork($this->connection);
     }
 
@@ -113,17 +113,17 @@ final class AuthorityRepositoryTest extends TestCase
             PermissionTier::SUPER_ADMIN_ONLY,
             $createdAt->modify('+1 second')
         );
-        $this->permissions->add($custom);
-        $this->permissions->add($managed);
+        $this->permissionRepository->add($custom);
+        $this->permissionRepository->add($managed);
 
-        self::assertPermissionEquals($custom, $this->permissions->getById($custom->getId()));
-        self::assertPermissionEquals($managed, $this->permissions->getByName($managed->getName()));
-        self::assertNull($this->permissions->getById(PermissionId::generate()));
+        self::assertPermissionEquals($custom, $this->permissionRepository->getById($custom->getId()));
+        self::assertPermissionEquals($managed, $this->permissionRepository->getByName($managed->getName()));
+        self::assertNull($this->permissionRepository->getById(PermissionId::generate()));
         self::assertSame(
             [$managed->getId()->toString(), $custom->getId()->toString()],
             array_map(
                 static fn(Permission $permission): string => $permission->getId()->toString(),
-                $this->permissions->getByIds([
+                $this->permissionRepository->getByIds([
                     $managed->getId(),
                     PermissionId::generate(),
                     $custom->getId(),
@@ -131,12 +131,12 @@ final class AuthorityRepositoryTest extends TestCase
                 ])
             )
         );
-        self::assertSame(2, $this->permissions->getAll(new Pagination(1, 1))->totalRecords());
+        self::assertSame(2, $this->permissionRepository->getAll(new Pagination(1, 1))->totalRecords());
         self::assertSame(
             [$managed->getId()->toString()],
             array_map(
                 static fn(Permission $permission): string => $permission->getId()->toString(),
-                $this->permissions->getManaged()
+                $this->permissionRepository->getManaged()
             )
         );
     }
@@ -147,7 +147,7 @@ final class AuthorityRepositoryTest extends TestCase
     public function testPermissionReplacementComparesCompleteExpectedState(): void
     {
         $current = $this->managedPermission('MANAGE_USERS');
-        $this->permissions->add($current);
+        $this->permissionRepository->add($current);
         $replacement = $current->reconcileManaged(
             PermissionName::fromString('ADMINISTER_USERS'),
             PermissionTier::ADMIN_SAFE,
@@ -155,12 +155,12 @@ final class AuthorityRepositoryTest extends TestCase
         );
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->permissions->replace($current, $replacement)
+            fn(): bool => $this->permissionRepository->replace($current, $replacement)
         ));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->permissions->replace($current, $replacement)
+            fn(): bool => $this->permissionRepository->replace($current, $replacement)
         ));
-        self::assertPermissionEquals($replacement, $this->permissions->getById($current->getId()));
+        self::assertPermissionEquals($replacement, $this->permissionRepository->getById($current->getId()));
     }
 
     /**
@@ -169,10 +169,10 @@ final class AuthorityRepositoryTest extends TestCase
     public function testKnownIdentityConflictsAreSafeAndDoNotLeakSql(): void
     {
         $first = $this->customPermission('VIEW_USERS');
-        $this->permissions->add($first);
+        $this->permissionRepository->add($first);
 
         try {
-            $this->permissions->add(Permission::define(
+            $this->permissionRepository->add(Permission::define(
                 PermissionId::generate(),
                 $first->getName(),
                 $first->getCreatedAt()
@@ -192,32 +192,32 @@ final class AuthorityRepositoryTest extends TestCase
     {
         $first = $this->customPermission('VIEW_USERS');
         $second = $this->managedPermission('MANAGE_USERS');
-        $this->permissions->add($first);
-        $this->permissions->add($second);
+        $this->permissionRepository->add($first);
+        $this->permissionRepository->add($second);
         $role = Role::defineManaged(
             RoleId::generate(),
             RoleName::fromString('ROLE_SUPER_ADMIN'),
             [$second->getId(), $first->getId()],
             new DateTimeImmutable('2026-10-01T13:00:00+00:00')
         );
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
 
-        self::assertRoleEquals($role, $this->roles->getById($role->getId()));
-        self::assertRoleEquals($role, $this->roles->getByName($role->getName()));
+        self::assertRoleEquals($role, $this->roleRepository->getById($role->getId()));
+        self::assertRoleEquals($role, $this->roleRepository->getByName($role->getName()));
         self::assertSame(
             [$role->getId()->toString()],
             array_map(
                 static fn(Role $candidate): string => $candidate->getId()->toString(),
-                $this->roles->getContainingPermission($first->getId())
+                $this->roleRepository->getContainingPermission($first->getId())
             )
         );
-        self::assertSame(1, $this->roles->getAll(new Pagination())->totalRecords());
-        self::assertCount(1, $this->roles->getManaged());
+        self::assertSame(1, $this->roleRepository->getAll(new Pagination())->totalRecords());
+        self::assertCount(1, $this->roleRepository->getManaged());
         self::assertSame(
             [$role->getId()->toString()],
             array_map(
                 static fn(Role $candidate): string => $candidate->getId()->toString(),
-                $this->roles->getByIds([$role->getId(), RoleId::generate(), $role->getId()])
+                $this->roleRepository->getByIds([$role->getId(), RoleId::generate(), $role->getId()])
             )
         );
     }
@@ -233,27 +233,29 @@ final class AuthorityRepositoryTest extends TestCase
             PermissionTier::SUPER_ADMIN_ONLY,
             new DateTimeImmutable('2026-10-01T12:00:00Z')
         );
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $role = Role::defineManaged(
             RoleId::generate(),
             RoleName::fromString('ROLE_SUPER_ADMIN'),
             [],
             new DateTimeImmutable('2026-10-01T13:00:00Z')
         );
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
         $updated = $role->reconcileManaged(
             $role->getName(),
             [$permission->getId()],
             new DateTimeImmutable('2026-10-01T13:01:00Z')
         );
-        self::assertTrue($this->unitOfWork->commitTransactional(fn(): bool => $this->roles->replace($role, $updated)));
-        self::assertRoleEquals($updated, $this->roles->getById($role->getId()));
+        self::assertTrue(
+            $this->unitOfWork->commitTransactional(fn(): bool => $this->roleRepository->replace($role, $updated))
+        );
+        self::assertRoleEquals($updated, $this->roleRepository->getById($role->getId()));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->roles->validateCustomPermissionGrant($permission)
+            fn(): bool => $this->roleRepository->validateCustomPermissionGrant($permission)
         ));
         $this->expectException(PersistenceConflict::class);
         $this->expectExceptionMessage('The role identity or name is already in use.');
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
     }
 
     /**
@@ -274,16 +276,16 @@ final class AuthorityRepositoryTest extends TestCase
             PermissionTier::SUPER_ADMIN_ONLY,
             $at
         );
-        $this->permissions->add($eligible);
-        $this->permissions->add($protected);
+        $this->permissionRepository->add($eligible);
+        $this->permissionRepository->add($protected);
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_READER'), [], $at);
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
 
         $clock = $this->createStub(Clock::class);
         $clock->method('now')->willReturn($at->modify('+1 second'));
         $handler = new GrantPermissionToCustomRoleHandler(
-            $this->roles,
-            $this->permissions,
+            $this->roleRepository,
+            $this->permissionRepository,
             $clock,
             $this->unitOfWork,
             $this->createStub(EventDispatcher::class)
@@ -295,7 +297,7 @@ final class AuthorityRepositoryTest extends TestCase
             $eligible->getId(),
             $role->getRevision()
         )));
-        self::assertTrue($this->roles->getById($role->getId())->hasPermission($eligible->getId()));
+        self::assertTrue($this->roleRepository->getById($role->getId())->hasPermission($eligible->getId()));
 
         // A repeated grant is a no-op, but must still validate current eligibility.
         $handler->handle(CommandMessage::create(new GrantPermissionToCustomRole(
@@ -304,7 +306,7 @@ final class AuthorityRepositoryTest extends TestCase
             $eligible->getId(),
             $role->getRevision()->next()
         )));
-        self::assertEquals($at->modify('+1 second'), $this->roles->getById($role->getId())->getUpdatedAt());
+        self::assertEquals($at->modify('+1 second'), $this->roleRepository->getById($role->getId())->getUpdatedAt());
 
         try {
             $handler->handle(CommandMessage::create(new GrantPermissionToCustomRole(
@@ -315,7 +317,7 @@ final class AuthorityRepositoryTest extends TestCase
             )));
             self::fail('A protected Permission must not be granted to a custom Role.');
         } catch (RuleViolation) {
-            self::assertFalse($this->roles->getById($role->getId())->hasPermission($protected->getId()));
+            self::assertFalse($this->roleRepository->getById($role->getId())->hasPermission($protected->getId()));
         }
     }
 
@@ -362,15 +364,15 @@ final class AuthorityRepositoryTest extends TestCase
             EmailAddress::fromString('target-'.$actorId->toString().'@example.test'),
             $at
         );
-        $users = new PostgresUserRepository(
+        $userRepository = new PostgresUserRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection),
             new AuthenticationAuthorityFences($this->connection)
         );
         $authority = new InstallationPermissionAdmission(AuthorityQueries::installation(
-            $users,
-            $this->roles,
-            $this->permissions
+            $userRepository,
+            $this->roleRepository,
+            $this->permissionRepository
         ));
         $readCallback = InstallationSessionAdministration::forRead($authority);
         $revokeCallback = InstallationSessionAdministration::forRevocation($authority);
@@ -378,11 +380,11 @@ final class AuthorityRepositoryTest extends TestCase
 
         $this->connection->beginTransaction();
         try {
-            $this->permissions->add($permission);
-            $this->permissions->add($sessionRead);
-            $this->roles->add($role);
-            $users->add($actor);
-            $users->add($target);
+            $this->permissionRepository->add($permission);
+            $this->permissionRepository->add($sessionRead);
+            $this->roleRepository->add($role);
+            $userRepository->add($actor);
+            $userRepository->add($target);
             $authority->assertInstallationPermission($actorId, $permission->getName(), $target->getId());
             $readCallback->assertCanManageSessions($actorId, $target->getId());
             try {
@@ -395,30 +397,33 @@ final class AuthorityRepositoryTest extends TestCase
                 $emailCallback->assertCanManageEmailChange($actorId, $target->getId());
                 self::fail('No cross-user email-change permission has been approved.');
             } catch (EmailChangeAdministrationAuthorizationException) {
-                self::assertSame($target->getId()->toString(), $users->getById($target->getId())->getId()->toString());
+                self::assertSame(
+                    $target->getId()->toString(),
+                    $userRepository->getById($target->getId())->getId()->toString()
+                );
             }
-            $this->permissions->add($sessionDelete);
+            $this->permissionRepository->add($sessionDelete);
             $roleWithDelete = $role->reconcileManaged(
                 $role->getName(),
                 [$permission->getId(), $sessionRead->getId(), $sessionDelete->getId()],
                 $at->modify('+1 second')
             );
-            self::assertTrue($this->roles->replace($role, $roleWithDelete));
+            self::assertTrue($this->roleRepository->replace($role, $roleWithDelete));
             $revokeCallback->assertCanManageSessions($actorId, $target->getId());
             $updated = clone $actor;
             $updated->removeRole($role->getId(), $at->modify('+1 second'));
-            self::assertTrue($users->replaceRoleAssignments($actor, $updated));
+            self::assertTrue($userRepository->replaceRoleAssignments($actor, $updated));
             try {
                 $authority->assertInstallationPermission($actorId, $permission->getName(), $target->getId());
                 self::fail('Revoked membership must be observed on the next decision.');
             } catch (PermissionDenied) {
-                self::assertSame([], $users->getById($actorId)->getRoleIds());
+                self::assertSame([], $userRepository->getById($actorId)->getRoleIds());
             }
             try {
                 $readCallback->assertCanManageSessions($actorId, $target->getId());
                 self::fail('Revoked role membership cannot read another user sessions.');
             } catch (SessionAdministrationAuthorizationException) {
-                self::assertSame([], $users->getById($actorId)->getRoleIds());
+                self::assertSame([], $userRepository->getById($actorId)->getRoleIds());
             }
         } finally {
             $this->connection->rollBack();
@@ -430,9 +435,12 @@ final class AuthorityRepositoryTest extends TestCase
      */
     public function testAgentAuthorityRoundTripsAndRetainsDirectPermissions(): void
     {
-        $agents = new PostgresAgentRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $agentRepository = new PostgresAgentRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
         $permission = $this->customPermission('AGENT_READ');
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $at = new DateTimeImmutable('2026-10-10T12:00:00Z');
         $agent = Agent::provision(
             AgentId::generate(),
@@ -441,33 +449,33 @@ final class AuthorityRepositoryTest extends TestCase
             'opaque-fixture-envelope',
             $at
         );
-        self::assertNull($agents->getById($agent->getId()));
-        self::assertFalse($agents->hasPermissionAssignment($permission->getId()));
+        self::assertNull($agentRepository->getById($agent->getId()));
+        self::assertFalse($agentRepository->hasPermissionAssignment($permission->getId()));
 
         $this->connection->beginTransaction();
         try {
-            $agents->add($agent);
-            $loaded = $agents->getByCredentialId($agent->getCredentialId());
+            $agentRepository->add($agent);
+            $loaded = $agentRepository->getByCredentialId($agent->getCredentialId());
             self::assertSame($agent->getId()->toString(), $loaded->getId()->toString());
             self::assertSame('opaque-fixture-envelope', $loaded->getEncryptedHmacSharedSecretEnvelope());
-            self::assertSame(1, $agents->getAll(new Pagination())->totalRecords());
-            self::assertTrue($agents->validatePermissionAssignments([$permission]));
+            self::assertSame(1, $agentRepository->getAll(new Pagination())->totalRecords());
+            self::assertTrue($agentRepository->validatePermissionAssignments([$permission]));
             $granted = $loaded->grantPermission($permission->getId(), $at->modify('+1 second'));
-            self::assertTrue($agents->replacePermissionAssignments($loaded, $granted));
-            self::assertFalse($agents->replacePermissionAssignments($loaded, $granted));
-            self::assertTrue($agents->hasPermissionAssignment($permission->getId()));
-            self::assertSame(2, $agents->getById($agent->getId())->getPermissionAssignmentRevision());
-            self::assertFalse($this->permissions->remove($permission));
+            self::assertTrue($agentRepository->replacePermissionAssignments($loaded, $granted));
+            self::assertFalse($agentRepository->replacePermissionAssignments($loaded, $granted));
+            self::assertTrue($agentRepository->hasPermissionAssignment($permission->getId()));
+            self::assertSame(2, $agentRepository->getById($agent->getId())->getPermissionAssignmentRevision());
+            self::assertFalse($this->permissionRepository->remove($permission));
             $renamedAt = $at->modify('+2 seconds');
-            self::assertEquals($renamedAt, $agents->rename(
+            self::assertEquals($renamedAt, $agentRepository->rename(
                 $agent->getId(),
                 AgentName::fromString('renamed-agent'),
                 static fn(): DateTimeImmutable => $renamedAt
             ));
-            self::assertSame('renamed-agent', $agents->getById($agent->getId())->getName()->toString());
-            self::assertFalse($agents->replace($granted, $granted->revoke($at->modify('+3 seconds'))));
-            $current = $agents->getById($agent->getId());
-            self::assertNull($agents->rename(
+            self::assertSame('renamed-agent', $agentRepository->getById($agent->getId())->getName()->toString());
+            self::assertFalse($agentRepository->replace($granted, $granted->revoke($at->modify('+3 seconds'))));
+            $current = $agentRepository->getById($agent->getId());
+            self::assertNull($agentRepository->rename(
                 $agent->getId(),
                 $current->getName(),
                 static fn(): DateTimeImmutable => $renamedAt
@@ -480,18 +488,18 @@ final class AuthorityRepositoryTest extends TestCase
                 'opaque-replacement-envelope',
                 $at->modify('+3 seconds')
             );
-            self::assertTrue($agents->replace($current, $rotated));
-            self::assertNull($agents->getByCredentialId($agent->getCredentialId()));
+            self::assertTrue($agentRepository->replace($current, $rotated));
+            self::assertNull($agentRepository->getByCredentialId($agent->getCredentialId()));
             self::assertSame(
                 $agent->getId()->toString(),
-                $agents->getByCredentialId($successorId)->getId()->toString()
+                $agentRepository->getByCredentialId($successorId)->getId()->toString()
             );
-            self::assertFalse($agents->replace($current, $current->revoke($at->modify('+4 seconds'))));
-            $current = $agents->getById($agent->getId());
-            self::assertTrue($agents->replace($current, $current->revoke($at->modify('+4 seconds'))));
-            self::assertSame('revoked', $agents->getById($agent->getId())->getState()->value);
+            self::assertFalse($agentRepository->replace($current, $current->revoke($at->modify('+4 seconds'))));
+            $current = $agentRepository->getById($agent->getId());
+            self::assertTrue($agentRepository->replace($current, $current->revoke($at->modify('+4 seconds'))));
+            self::assertSame('revoked', $agentRepository->getById($agent->getId())->getState()->value);
             try {
-                $agents->getOperationContract();
+                $agentRepository->getOperationContract();
                 self::fail('The missing operation cohort cannot be advertised as ready.');
             } catch (AgentOperationRejectedException $failure) {
                 self::assertSame(AgentOperationFailure::UNAVAILABLE, $failure->getReason());
@@ -500,8 +508,8 @@ final class AuthorityRepositoryTest extends TestCase
         } finally {
             $this->connection->rollBack();
         }
-        self::assertNull($agents->getById($agent->getId()));
-        self::assertFalse($agents->hasPermissionAssignment($permission->getId()));
+        self::assertNull($agentRepository->getById($agent->getId()));
+        self::assertFalse($agentRepository->hasPermissionAssignment($permission->getId()));
     }
 
     /**
@@ -510,8 +518,11 @@ final class AuthorityRepositoryTest extends TestCase
     public function testTaggedAgentGrantDoesNotAdmitRepositoryOnlyAuthority(): void
     {
         $permission = $this->customPermission('AGENT_NOT_ACTIVE');
-        $this->permissions->add($permission);
-        $agents = new PostgresAgentRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $this->permissionRepository->add($permission);
+        $agentRepository = new PostgresAgentRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
         $agent = Agent::provision(
             AgentId::generate(),
             AgentName::fromString('not-admitted'),
@@ -519,10 +530,10 @@ final class AuthorityRepositoryTest extends TestCase
             'opaque-fixture-envelope',
             $permission->getCreatedAt()
         );
-        $this->unitOfWork->commitTransactional(fn() => $agents->add($agent));
+        $this->unitOfWork->commitTransactional(fn() => $agentRepository->add($agent));
         $handler = new GrantPermissionToAgentHandler(
-            $agents,
-            $this->permissions,
+            $agentRepository,
+            $this->permissionRepository,
             $this->createStub(Clock::class),
             $this->unitOfWork,
             $this->createStub(EventDispatcher::class)
@@ -539,8 +550,8 @@ final class AuthorityRepositoryTest extends TestCase
                 self::assertSame(AgentOperationFailure::UNAVAILABLE, $failure->getReason());
                 self::assertNull($failure->getPrevious());
             }
-            self::assertFalse($agents->hasPermissionAssignment($permission->getId()));
-            self::assertSame(1, $agents->getById($agent->getId())->getPermissionAssignmentRevision());
+            self::assertFalse($agentRepository->hasPermissionAssignment($permission->getId()));
+            self::assertSame(1, $agentRepository->getById($agent->getId())->getPermissionAssignmentRevision());
         } finally {
             $this->connection->executeStatement('DELETE FROM agents WHERE id = ?', [$agent->getId()->toString()]);
         }
@@ -558,8 +569,11 @@ final class AuthorityRepositoryTest extends TestCase
             PermissionTier::SUPER_ADMIN_ONLY,
             $at
         );
-        $this->permissions->add($protected);
-        $agents = new PostgresAgentRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $this->permissionRepository->add($protected);
+        $agentRepository = new PostgresAgentRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
         $agent = Agent::provision(
             AgentId::generate(),
             AgentName::fromString('protected-fixture'),
@@ -576,19 +590,19 @@ final class AuthorityRepositoryTest extends TestCase
         );
         $this->connection->beginTransaction();
         try {
-            $agents->add($agent);
-            self::assertFalse($agents->validatePermissionAssignments([$protected]));
-            self::assertFalse($agents->replacePermissionAssignments(
+            $agentRepository->add($agent);
+            self::assertFalse($agentRepository->validatePermissionAssignments([$protected]));
+            self::assertFalse($agentRepository->replacePermissionAssignments(
                 $agent,
                 $agent->grantPermission($protected->getId(), $at->modify('+1 second'))
             ));
-            self::assertFalse($agents->hasPermissionAssignment($protected->getId()));
+            self::assertFalse($agentRepository->hasPermissionAssignment($protected->getId()));
             try {
-                $agents->add($duplicate);
+                $agentRepository->add($duplicate);
                 self::fail('A credential cannot identify two Agents.');
             } catch (PersistenceConflict) {
-                self::assertNull($agents->getById($duplicate->getId()));
-                self::assertSame(1, $agents->getAll(new Pagination())->totalRecords());
+                self::assertNull($agentRepository->getById($duplicate->getId()));
+                self::assertSame(1, $agentRepository->getAll(new Pagination())->totalRecords());
             }
             $other = Agent::provision(
                 AgentId::generate(),
@@ -597,7 +611,7 @@ final class AuthorityRepositoryTest extends TestCase
                 'second-opaque-envelope',
                 $at
             );
-            $agents->add($other);
+            $agentRepository->add($other);
             $conflictingRotation = $agent->rotateRecoverableCredential(
                 $agent->getCredentialId(),
                 $agent->getCredentialRevision(),
@@ -605,10 +619,10 @@ final class AuthorityRepositoryTest extends TestCase
                 'rotated-opaque-envelope',
                 $at->modify('+1 second')
             );
-            self::assertFalse($agents->replace($agent, $conflictingRotation));
+            self::assertFalse($agentRepository->replace($agent, $conflictingRotation));
             self::assertSame(
                 $agent->getCredentialId()->toString(),
-                $agents->getById($agent->getId())->getCredentialId()->toString()
+                $agentRepository->getById($agent->getId())->getCredentialId()->toString()
             );
         } finally {
             $this->connection->rollBack();
@@ -622,7 +636,7 @@ final class AuthorityRepositoryTest extends TestCase
     public function testAgentGrantAndPromotionCannotBothCommit(bool $grantWins): void
     {
         $permission = $this->managedPermission('AGENT_GRANT_RACE');
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $promoted = $permission->reconcileManaged(
             $permission->getName(),
             PermissionTier::SUPER_ADMIN_ONLY,
@@ -635,25 +649,31 @@ final class AuthorityRepositoryTest extends TestCase
             'opaque-fixture-envelope',
             $permission->getCreatedAt()
         );
-        $agents = new PostgresAgentRepository($this->connection, new AuthorizationReferenceFences($this->connection));
-        $this->unitOfWork->commitTransactional(fn() => $agents->add($agent));
+        $agentRepository = new PostgresAgentRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
+        $this->unitOfWork->commitTransactional(fn() => $agentRepository->add($agent));
         $granted = $agent->grantPermission($permission->getId(), $permission->getCreatedAt()->modify('+1 second'));
         $second = $this->connection();
-        $secondAgents = new PostgresAgentRepository($second, new AuthorizationReferenceFences($second));
-        $secondPermissions = new PostgresPermissionRepository($second, new AuthorizationReferenceFences($second));
+        $secondAgentRepository = new PostgresAgentRepository($second, new AuthorizationReferenceFences($second));
+        $secondPermissionRepository = new PostgresPermissionRepository(
+            $second,
+            new AuthorizationReferenceFences($second)
+        );
         $this->connection->beginTransaction();
         $second->beginTransaction();
         $second->executeStatement("SET LOCAL lock_timeout = '100ms'");
         try {
             if ($grantWins) {
-                self::assertTrue($agents->validatePermissionAssignments([$permission]));
-                self::assertTrue($agents->replacePermissionAssignments($agent, $granted));
+                self::assertTrue($agentRepository->validatePermissionAssignments([$permission]));
+                self::assertTrue($agentRepository->replacePermissionAssignments($agent, $granted));
             } else {
-                self::assertTrue($this->permissions->replace($permission, $promoted));
+                self::assertTrue($this->permissionRepository->replace($permission, $promoted));
             }
             $compete = match ($grantWins) {
-                true => fn(): bool => $secondPermissions->replace($permission, $promoted),
-                false => fn(): bool => $secondAgents->validatePermissionAssignments([$permission])
+                true => fn(): bool => $secondPermissionRepository->replace($permission, $promoted),
+                false => fn(): bool => $secondAgentRepository->validatePermissionAssignments([$permission])
             };
             try {
                 $compete();
@@ -665,15 +685,15 @@ final class AuthorityRepositoryTest extends TestCase
             $this->connection->commit();
             $second->beginTransaction();
             if ($grantWins) {
-                self::assertFalse($secondPermissions->replace($permission, $promoted));
+                self::assertFalse($secondPermissionRepository->replace($permission, $promoted));
                 self::assertSame(
                     PermissionTier::ADMIN_SAFE,
-                    $this->permissions->getById($permission->getId())->getTier()
+                    $this->permissionRepository->getById($permission->getId())->getTier()
                 );
             } else {
-                self::assertFalse($secondAgents->validatePermissionAssignments([$permission]));
-                self::assertFalse($secondAgents->replacePermissionAssignments($agent, $granted));
-                self::assertFalse($secondAgents->hasPermissionAssignment($permission->getId()));
+                self::assertFalse($secondAgentRepository->validatePermissionAssignments([$permission]));
+                self::assertFalse($secondAgentRepository->replacePermissionAssignments($agent, $granted));
+                self::assertFalse($secondAgentRepository->hasPermissionAssignment($permission->getId()));
             }
         } finally {
             if ($this->connection->isTransactionActive()) {
@@ -691,9 +711,12 @@ final class AuthorityRepositoryTest extends TestCase
      */
     public function testUncorrelatedAgentAuthorityCannotEnableProtectedPromotion(): void
     {
-        $agents = new PostgresAgentRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $agentRepository = new PostgresAgentRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
         $permission = $this->managedPermission('AGENT_SCOPE');
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $protected = $permission->reconcileManaged(
             $permission->getName(),
             PermissionTier::SUPER_ADMIN_ONLY,
@@ -721,17 +744,20 @@ final class AuthorityRepositoryTest extends TestCase
                 'agent_id'      => $agentId->toString(),
                 'permission_id' => $permission->getId()->toString()
             ]);
-            self::assertTrue($agents->hasPermissionAssignment($permission->getId()));
-            self::assertFalse($agents->hasPermissionAssignment(PermissionId::generate()));
-            self::assertFalse($this->permissions->replace($permission, $protected));
-            self::assertFalse($this->permissions->remove($permission));
-            self::assertSame($agentId->toString(), $agents->getById($agentId)->getId()->toString());
-            self::assertSame(1, $agents->getAll(new Pagination())->totalRecords());
+            self::assertTrue($agentRepository->hasPermissionAssignment($permission->getId()));
+            self::assertFalse($agentRepository->hasPermissionAssignment(PermissionId::generate()));
+            self::assertFalse($this->permissionRepository->replace($permission, $protected));
+            self::assertFalse($this->permissionRepository->remove($permission));
+            self::assertSame($agentId->toString(), $agentRepository->getById($agentId)->getId()->toString());
+            self::assertSame(1, $agentRepository->getAll(new Pagination())->totalRecords());
         } finally {
             $this->connection->rollBack();
         }
-        self::assertFalse($agents->hasPermissionAssignment($permission->getId()));
-        self::assertSame(PermissionTier::ADMIN_SAFE, $this->permissions->getById($permission->getId())->getTier());
+        self::assertFalse($agentRepository->hasPermissionAssignment($permission->getId()));
+        self::assertSame(
+            PermissionTier::ADMIN_SAFE,
+            $this->permissionRepository->getById($permission->getId())->getTier()
+        );
     }
 
     /**
@@ -741,9 +767,9 @@ final class AuthorityRepositoryTest extends TestCase
     {
         $first = $this->customPermission('FEATURE_FIRST');
         $second = $this->customPermission('FEATURE_SECOND');
-        $this->permissions->add($first);
-        $this->permissions->add($second);
-        $features = new PostgresFeatureRepository(
+        $this->permissionRepository->add($first);
+        $this->permissionRepository->add($second);
+        $featureRepository = new PostgresFeatureRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
@@ -751,33 +777,33 @@ final class AuthorityRepositoryTest extends TestCase
 
         $this->connection->beginTransaction();
         try {
-            $features->add($feature);
-            self::assertTrue($this->permissions->hasFeatureReference($first->getId()));
-            self::assertFalse($this->permissions->remove($first));
+            $featureRepository->add($feature);
+            self::assertTrue($this->permissionRepository->hasFeatureReference($first->getId()));
+            self::assertFalse($this->permissionRepository->remove($first));
             self::assertSame(
                 $feature->getId()->toString(),
-                $features->getByName($feature->getName())->getId()->toString()
+                $featureRepository->getByName($feature->getName())->getId()->toString()
             );
-            self::assertSame(1, $features->getAll(new Pagination(1, 10))->totalRecords());
-            self::assertTrue($features->replace($feature, $feature));
+            self::assertSame(1, $featureRepository->getAll(new Pagination(1, 10))->totalRecords());
+            self::assertTrue($featureRepository->replace($feature, $feature));
             $intermediate = $feature->withPermission($second->getId());
             $changed = $intermediate->withStatus(FeatureStatus::ON);
-            self::assertTrue($features->replace($feature, $intermediate));
-            self::assertFalse($features->replace($feature, $intermediate));
-            self::assertTrue($features->replace($intermediate, $changed));
-            self::assertSame(FeatureStatus::ON, $features->getById($feature->getId())->getStatus());
-            self::assertFalse($this->permissions->hasFeatureReference($first->getId()));
-            self::assertTrue($this->permissions->remove($first));
-            self::assertFalse($this->permissions->remove($second));
-            self::assertFalse($features->remove($feature));
-            self::assertTrue($features->remove($changed));
-            self::assertTrue($this->permissions->remove($second));
-            self::assertNull($features->getByName($feature->getName()));
+            self::assertTrue($featureRepository->replace($feature, $intermediate));
+            self::assertFalse($featureRepository->replace($feature, $intermediate));
+            self::assertTrue($featureRepository->replace($intermediate, $changed));
+            self::assertSame(FeatureStatus::ON, $featureRepository->getById($feature->getId())->getStatus());
+            self::assertFalse($this->permissionRepository->hasFeatureReference($first->getId()));
+            self::assertTrue($this->permissionRepository->remove($first));
+            self::assertFalse($this->permissionRepository->remove($second));
+            self::assertFalse($featureRepository->remove($feature));
+            self::assertTrue($featureRepository->remove($changed));
+            self::assertTrue($this->permissionRepository->remove($second));
+            self::assertNull($featureRepository->getByName($feature->getName()));
         } finally {
             $this->connection->rollBack();
         }
-        self::assertNull($features->getById($feature->getId()));
-        self::assertNotNull($this->permissions->getById($first->getId()));
+        self::assertNull($featureRepository->getById($feature->getId()));
+        self::assertNotNull($this->permissionRepository->getById($first->getId()));
     }
 
     /**
@@ -786,8 +812,8 @@ final class AuthorityRepositoryTest extends TestCase
     public function testFeatureDuplicateAndMissingReferenceReject(): void
     {
         $permission = $this->customPermission('FEATURE_VALID');
-        $this->permissions->add($permission);
-        $features = new PostgresFeatureRepository(
+        $this->permissionRepository->add($permission);
+        $featureRepository = new PostgresFeatureRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
@@ -798,33 +824,35 @@ final class AuthorityRepositoryTest extends TestCase
         );
         $this->connection->beginTransaction();
         try {
-            $features->add($feature);
+            $featureRepository->add($feature);
             try {
-                $features->add(Feature::define(FeatureId::generate(), $feature->getName(), $permission->getId()));
+                $featureRepository->add(
+                    Feature::define(FeatureId::generate(), $feature->getName(), $permission->getId())
+                );
                 self::fail('A duplicate Feature name cannot replace its stored identity.');
             } catch (FeatureConflictException) {
                 self::assertSame(
                     $feature->getId()->toString(),
-                    $features->getByName($feature->getName())->getId()->toString()
+                    $featureRepository->getByName($feature->getName())->getId()->toString()
                 );
             }
             try {
-                $features->add(Feature::define(
+                $featureRepository->add(Feature::define(
                     FeatureId::generate(),
                     FeatureName::fromString('feature-missing'),
                     PermissionId::generate()
                 ));
                 self::fail('A missing Permission cannot be referenced.');
             } catch (FeatureReferenceException) {
-                self::assertNull($features->getByName(FeatureName::fromString('feature-missing')));
+                self::assertNull($featureRepository->getByName(FeatureName::fromString('feature-missing')));
             }
             try {
-                $features->replace($feature, $feature->withPermission(PermissionId::generate()));
+                $featureRepository->replace($feature, $feature->withPermission(PermissionId::generate()));
                 self::fail('A missing replacement Permission cannot be referenced.');
             } catch (FeatureReferenceException) {
                 self::assertSame(
                     $permission->getId()->toString(),
-                    $features->getById($feature->getId())->getPermissionId()->toString()
+                    $featureRepository->getById($feature->getId())->getPermissionId()->toString()
                 );
             }
         } finally {
@@ -839,15 +867,18 @@ final class AuthorityRepositoryTest extends TestCase
     {
         $permission = $this->customPermission('FEATURE_RACE');
         $other = $this->customPermission('FEATURE_OTHER_RACE');
-        $this->permissions->add($permission);
-        $this->permissions->add($other);
-        $first = new PostgresFeatureRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $this->permissionRepository->add($permission);
+        $this->permissionRepository->add($other);
+        $firstFeatureRepository = new PostgresFeatureRepository(
+            $this->connection,
+            new AuthorizationReferenceFences($this->connection)
+        );
         $secondConnection = $this->connection();
-        $second = new PostgresFeatureRepository(
+        $secondFeatureRepository = new PostgresFeatureRepository(
             $secondConnection,
             new AuthorizationReferenceFences($secondConnection)
         );
-        $secondPermissions = new PostgresPermissionRepository(
+        $secondPermissionRepository = new PostgresPermissionRepository(
             $secondConnection,
             new AuthorizationReferenceFences($secondConnection)
         );
@@ -859,11 +890,11 @@ final class AuthorityRepositoryTest extends TestCase
         $otherFeature = Feature::define(FeatureId::generate(), FeatureName::fromString('other-race'), $other->getId());
         try {
             $this->connection->beginTransaction();
-            $first->add($feature);
+            $firstFeatureRepository->add($feature);
             $secondConnection->beginTransaction();
             $secondConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
-                $secondPermissions->remove($permission);
+                $secondPermissionRepository->remove($permission);
                 self::fail('A competing removal must wait for the reference writer.');
             } catch (DriverException $failure) {
                 self::assertSame('55P03', $failure->getSQLState());
@@ -871,15 +902,15 @@ final class AuthorityRepositoryTest extends TestCase
             $secondConnection->rollBack();
             $this->connection->commit();
             $secondConnection->beginTransaction();
-            self::assertFalse($secondPermissions->remove($permission));
+            self::assertFalse($secondPermissionRepository->remove($permission));
             $secondConnection->rollBack();
 
             $this->connection->beginTransaction();
-            self::assertTrue($this->permissions->remove($other));
+            self::assertTrue($this->permissionRepository->remove($other));
             $secondConnection->beginTransaction();
             $secondConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
-                $second->add($otherFeature);
+                $secondFeatureRepository->add($otherFeature);
                 self::fail('A competing reference writer must wait for removal.');
             } catch (\Throwable $failure) {
                 self::assertInstanceOf(DriverException::class, $failure);
@@ -889,10 +920,10 @@ final class AuthorityRepositoryTest extends TestCase
             $this->connection->commit();
             $secondConnection->beginTransaction();
             try {
-                $second->add($otherFeature);
+                $secondFeatureRepository->add($otherFeature);
                 self::fail('A removed Permission cannot be referenced after commit.');
             } catch (FeatureReferenceException) {
-                self::assertNull($second->getById($otherFeature->getId()));
+                self::assertNull($secondFeatureRepository->getById($otherFeature->getId()));
             }
             $secondConnection->rollBack();
         } finally {
@@ -912,8 +943,8 @@ final class AuthorityRepositoryTest extends TestCase
     public function testMalformedFeatureStateFailsClosed(): void
     {
         $permission = $this->customPermission('FEATURE_STATE');
-        $this->permissions->add($permission);
-        $features = new PostgresFeatureRepository(
+        $this->permissionRepository->add($permission);
+        $featureRepository = new PostgresFeatureRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
@@ -924,10 +955,10 @@ final class AuthorityRepositoryTest extends TestCase
         );
         $this->connection->beginTransaction();
         try {
-            $features->add($feature);
+            $featureRepository->add($feature);
             $this->connection->update('features', ['name' => 'INVALID'], ['id' => $feature->getId()->toString()]);
             $this->expectException(FeatureStateException::class);
-            $features->getById($feature->getId());
+            $featureRepository->getById($feature->getId());
         } finally {
             $this->connection->rollBack();
         }
@@ -947,7 +978,7 @@ final class AuthorityRepositoryTest extends TestCase
 
         $this->expectException(PersistenceConflict::class);
         $this->expectExceptionMessage('Role permission membership is not authoritative.');
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
     }
 
     /**
@@ -957,27 +988,27 @@ final class AuthorityRepositoryTest extends TestCase
     {
         $first = $this->customPermission('VIEW_USERS');
         $second = $this->customPermission('EDIT_USERS');
-        $this->permissions->add($first);
-        $this->permissions->add($second);
+        $this->permissionRepository->add($first);
+        $this->permissionRepository->add($second);
         $current = Role::define(
             RoleId::generate(),
             RoleName::fromString('ROLE_EDITOR'),
             [$first->getId()],
             new DateTimeImmutable('2026-10-01T13:00:00+00:00')
         );
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($current));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($current));
         $replacement = $current->grantPermissionToCustom(
             $second->getId(),
             $current->getUpdatedAt()->modify('+1 second')
         );
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->roles->replace($current, $replacement)
+            fn(): bool => $this->roleRepository->replace($current, $replacement)
         ));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->roles->replace($current, $replacement)
+            fn(): bool => $this->roleRepository->replace($current, $replacement)
         ));
-        self::assertRoleEquals($replacement, $this->roles->getById($current->getId()));
+        self::assertRoleEquals($replacement, $this->roleRepository->getById($current->getId()));
     }
 
     /**
@@ -987,8 +1018,8 @@ final class AuthorityRepositoryTest extends TestCase
     {
         $winner = $this->managedPermission('MANAGE_USERS');
         $loser = $this->managedPermission('MANAGE_ROLES');
-        $this->permissions->add($winner);
-        $this->permissions->add($loser);
+        $this->permissionRepository->add($winner);
+        $this->permissionRepository->add($loser);
         $replacementName = PermissionName::fromString('MANAGE_AUTHORITY');
         $winnerReplacement = $winner->reconcileManaged(
             $replacementName,
@@ -1010,7 +1041,7 @@ final class AuthorityRepositoryTest extends TestCase
         $competingConnection->beginTransaction();
         try {
             self::assertNotNull($competingRepository->getById($loser->getId()));
-            self::assertTrue($this->permissions->replace($winner, $winnerReplacement));
+            self::assertTrue($this->permissionRepository->replace($winner, $winnerReplacement));
             $this->connection->commit();
 
             self::assertFalse($competingRepository->replace($loser, $loserReplacement));
@@ -1026,8 +1057,8 @@ final class AuthorityRepositoryTest extends TestCase
             $competingConnection->close();
         }
 
-        self::assertPermissionEquals($winnerReplacement, $this->permissions->getById($winner->getId()));
-        self::assertPermissionEquals($loser, $this->permissions->getById($loser->getId()));
+        self::assertPermissionEquals($winnerReplacement, $this->permissionRepository->getById($winner->getId()));
+        self::assertPermissionEquals($loser, $this->permissionRepository->getById($loser->getId()));
     }
 
     /**
@@ -1047,8 +1078,8 @@ final class AuthorityRepositoryTest extends TestCase
             [],
             new DateTimeImmutable('2026-10-01T13:00:01+00:00')
         );
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($winner));
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($loser));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($winner));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($loser));
         $replacementName = RoleName::fromString('ROLE_AUTHORITY_MANAGER');
         $winnerReplacement = $winner->renameCustom(
             $replacementName,
@@ -1068,7 +1099,7 @@ final class AuthorityRepositoryTest extends TestCase
         $competingConnection->beginTransaction();
         try {
             self::assertNotNull($competingRepository->getById($loser->getId()));
-            self::assertTrue($this->roles->replace($winner, $winnerReplacement));
+            self::assertTrue($this->roleRepository->replace($winner, $winnerReplacement));
             $this->connection->commit();
 
             self::assertFalse($competingRepository->replace($loser, $loserReplacement));
@@ -1084,8 +1115,8 @@ final class AuthorityRepositoryTest extends TestCase
             $competingConnection->close();
         }
 
-        self::assertRoleEquals($winnerReplacement, $this->roles->getById($winner->getId()));
-        self::assertRoleEquals($loser, $this->roles->getById($loser->getId()));
+        self::assertRoleEquals($winnerReplacement, $this->roleRepository->getById($winner->getId()));
+        self::assertRoleEquals($loser, $this->roleRepository->getById($loser->getId()));
     }
 
     /**
@@ -1094,25 +1125,25 @@ final class AuthorityRepositoryTest extends TestCase
     public function testPermissionRemovalRejectsRoleMembershipAndThenSucceeds(): void
     {
         $permission = $this->customPermission('VIEW_USERS');
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $role = Role::define(
             RoleId::generate(),
             RoleName::fromString('ROLE_VIEWER'),
             [$permission->getId()],
             new DateTimeImmutable('2026-10-01T13:00:00+00:00')
         );
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
 
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->permissions->remove($permission)
+            fn(): bool => $this->permissionRepository->remove($permission)
         ));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->roles->remove($role)
+            fn(): bool => $this->roleRepository->remove($role)
         ));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->permissions->remove($permission)
+            fn(): bool => $this->permissionRepository->remove($permission)
         ));
-        self::assertNull($this->permissions->getById($permission->getId()));
+        self::assertNull($this->permissionRepository->getById($permission->getId()));
     }
 
     /**
@@ -1124,14 +1155,14 @@ final class AuthorityRepositoryTest extends TestCase
 
         try {
             $this->unitOfWork->commitTransactional(function () use ($permission): never {
-                $this->permissions->add($permission);
+                $this->permissionRepository->add($permission);
                 throw new RuntimeException('Injected failure');
             });
         } catch (RuntimeException $exception) {
             self::assertSame('Injected failure', $exception->getMessage());
         }
 
-        self::assertNull($this->permissions->getById($permission->getId()));
+        self::assertNull($this->permissionRepository->getById($permission->getId()));
     }
 
     /**
@@ -1140,24 +1171,24 @@ final class AuthorityRepositoryTest extends TestCase
     public function testReferenceFenceSerializesCompetingMembershipAndRemoval(): void
     {
         $permission = $this->customPermission('VIEW_USERS');
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $first = $this->connection;
         $second = $this->connection();
-        $secondPermissions = new PostgresPermissionRepository(
+        $secondPermissionRepository = new PostgresPermissionRepository(
             $second,
             new AuthorizationReferenceFences($second)
         );
 
         $first->beginTransaction();
-        self::assertTrue($this->roles->validatePermissionReference($permission->getId()));
+        self::assertTrue($this->roleRepository->validatePermissionReference($permission->getId()));
         $second->beginTransaction();
         $second->executeStatement("SET LOCAL lock_timeout = '100ms'");
 
         try {
-            $secondPermissions->remove($permission);
+            $secondPermissionRepository->remove($permission);
             self::fail('A competing removal must wait on the permission-reference fence.');
         } catch (DriverException) {
-            self::assertNotNull($this->permissions->getById($permission->getId()));
+            self::assertNotNull($this->permissionRepository->getById($permission->getId()));
         } finally {
             $second->rollBack();
             $first->commit();
@@ -1171,7 +1202,7 @@ final class AuthorityRepositoryTest extends TestCase
     public function testFencedOperationsFailClosedWithoutAnEnclosingTransaction(): void
     {
         $this->expectException(LogicException::class);
-        $this->roles->validatePermissionReference(PermissionId::generate());
+        $this->roleRepository->validatePermissionReference(PermissionId::generate());
     }
 
     /**
@@ -1180,7 +1211,7 @@ final class AuthorityRepositoryTest extends TestCase
     public function testPermissionReplacementCannotClaimCustomOwnership(): void
     {
         $custom = $this->customPermission('VIEW_USERS');
-        $this->permissions->add($custom);
+        $this->permissionRepository->add($custom);
         $claimed = Permission::defineManaged(
             $custom->getId(),
             $custom->getName(),
@@ -1188,9 +1219,9 @@ final class AuthorityRepositoryTest extends TestCase
             $custom->getCreatedAt()
         );
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->permissions->replace($custom, $claimed)
+            fn(): bool => $this->permissionRepository->replace($custom, $claimed)
         ));
-        self::assertFalse($this->permissions->getById($custom->getId())->isManaged());
+        self::assertFalse($this->permissionRepository->getById($custom->getId())->isManaged());
     }
 
     /**
@@ -1200,12 +1231,12 @@ final class AuthorityRepositoryTest extends TestCase
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');
         $custom = Role::define(RoleId::generate(), RoleName::fromString('ROLE_EDITOR'), [], $at);
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($custom));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($custom));
         $claimed = Role::defineManaged($custom->getId(), $custom->getName(), [], $at);
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->roles->replace($custom, $claimed)
+            fn(): bool => $this->roleRepository->replace($custom, $claimed)
         ));
-        self::assertFalse($this->roles->getById($custom->getId())->isManaged());
+        self::assertFalse($this->roleRepository->getById($custom->getId())->isManaged());
     }
 
     /**
@@ -1214,12 +1245,12 @@ final class AuthorityRepositoryTest extends TestCase
     public function testTierFencesRejectStaleSnapshotIsolation(): void
     {
         $permission = $this->customPermission('VIEW_USERS');
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $this->connection->beginTransaction();
         $this->connection->executeStatement('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         try {
             $this->expectException(LogicException::class);
-            $this->roles->validateCustomPermissionGrant($permission);
+            $this->roleRepository->validateCustomPermissionGrant($permission);
         } finally {
             $this->connection->rollBack();
         }
@@ -1243,28 +1274,31 @@ final class AuthorityRepositoryTest extends TestCase
             PermissionTier::SUPER_ADMIN_ONLY,
             $at->modify('+1 second')
         );
-        $this->permissions->add($permission);
+        $this->permissionRepository->add($permission);
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_EDITOR'), [], $at);
-        $this->unitOfWork->commitTransactional(fn() => $this->roles->add($role));
+        $this->unitOfWork->commitTransactional(fn() => $this->roleRepository->add($role));
         $granted = $role->grantPermissionToCustom($permission->getId(), $at->modify('+1 second'));
         $second = $this->connection();
-        $secondPermissions = new PostgresPermissionRepository($second, new AuthorizationReferenceFences($second));
-        $secondRoles = new PostgresRoleRepository($second, new AuthorizationReferenceFences($second));
+        $secondPermissionRepository = new PostgresPermissionRepository(
+            $second,
+            new AuthorizationReferenceFences($second)
+        );
+        $secondRoleRepository = new PostgresRoleRepository($second, new AuthorizationReferenceFences($second));
         $this->connection->beginTransaction();
         $second->beginTransaction();
         $second->executeStatement("SET LOCAL lock_timeout = '100ms'");
         try {
             if ($grantWins) {
-                self::assertTrue($this->roles->validateCustomPermissionGrant($permission));
-                self::assertTrue($this->roles->replace($role, $granted));
+                self::assertTrue($this->roleRepository->validateCustomPermissionGrant($permission));
+                self::assertTrue($this->roleRepository->replace($role, $granted));
                 // Already-granted validation must hold the same fence through commit.
-                self::assertTrue($this->roles->validateCustomPermissionGrant($permission));
+                self::assertTrue($this->roleRepository->validateCustomPermissionGrant($permission));
             } else {
-                self::assertTrue($this->permissions->replace($permission, $promoted));
+                self::assertTrue($this->permissionRepository->replace($permission, $promoted));
             }
             $compete = match ($grantWins) {
-                true => fn(): bool => $secondPermissions->replace($permission, $promoted),
-                false => fn(): bool => $secondRoles->validateCustomPermissionGrant($permission)
+                true => fn(): bool => $secondPermissionRepository->replace($permission, $promoted),
+                false => fn(): bool => $secondRoleRepository->validateCustomPermissionGrant($permission)
             };
             try {
                 $compete();
@@ -1276,15 +1310,15 @@ final class AuthorityRepositoryTest extends TestCase
             $this->connection->commit();
             $second->beginTransaction();
             if ($grantWins) {
-                self::assertFalse($secondPermissions->replace($permission, $promoted));
+                self::assertFalse($secondPermissionRepository->replace($permission, $promoted));
                 self::assertSame(
                     PermissionTier::ADMIN_SAFE,
-                    $secondPermissions->getById($permission->getId())->getTier()
+                    $secondPermissionRepository->getById($permission->getId())->getTier()
                 );
             } else {
-                self::assertFalse($secondRoles->validateCustomPermissionGrant($permission));
-                self::assertFalse($secondRoles->replace($role, $granted));
-                self::assertSame([], $secondRoles->getById($role->getId())->getPermissionIds());
+                self::assertFalse($secondRoleRepository->validateCustomPermissionGrant($permission));
+                self::assertFalse($secondRoleRepository->replace($role, $granted));
+                self::assertSame([], $secondRoleRepository->getById($role->getId())->getPermissionIds());
             }
             $second->commit();
         } finally {

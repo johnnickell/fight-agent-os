@@ -98,10 +98,10 @@ final class PostgresWayfinderRepositoryTest extends TestCase
 
             return 1;
         });
-        $events = $this->createMock(EventStore::class);
-        $events->expects(self::once())->method('append')->with($stored->streamId(), 0, [$event]);
+        $eventStore = $this->createMock(EventStore::class);
+        $eventStore->expects(self::once())->method('append')->with($stored->streamId(), 0, [$event]);
 
-        $this->add($kind, new PostgresWayfinderRepository($database, $events), $event);
+        $this->add($kind, new PostgresWayfinderRepository($database, $eventStore), $event);
     }
 
     /**
@@ -171,11 +171,11 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     {
         $database = $this->createStub(Connection::class);
         $database->method('isTransactionActive')->willReturn($inTransaction);
-        $events = $this->createMock(EventStore::class);
-        $events->expects(self::never())->method('append');
+        $eventStore = $this->createMock(EventStore::class);
+        $eventStore->expects(self::never())->method('append');
         $this->expectException(LogicException::class);
         $this->expectExceptionMessage($inTransaction ? 'must match its Wayfinder aggregate' : 'enclosing transaction');
-        $this->add('map', new PostgresWayfinderRepository($database, $events), $this->stored('ticket')->message());
+        $this->add('map', new PostgresWayfinderRepository($database, $eventStore), $this->stored('ticket')->message());
     }
 
     /**
@@ -187,11 +187,13 @@ final class PostgresWayfinderRepositoryTest extends TestCase
         $database = $this->createMock(Connection::class);
         $database->method('isTransactionActive')->willReturn(true);
         $database->expects(self::never())->method('insert');
-        $events = $this->createStub(EventStore::class);
-        $events->method('append')->willThrowException(new OptimisticConcurrencyException($stored->streamId(), 0, 1));
+        $eventStore = $this->createStub(EventStore::class);
+        $eventStore->method(
+            'append'
+        )->willThrowException(new OptimisticConcurrencyException($stored->streamId(), 0, 1));
 
         $this->expectException(WayfinderCreationConflict::class);
-        $this->add('map', new PostgresWayfinderRepository($database, $events), $stored->message());
+        $this->add('map', new PostgresWayfinderRepository($database, $eventStore), $stored->message());
     }
 
     /**
@@ -248,8 +250,8 @@ final class PostgresWayfinderRepositoryTest extends TestCase
                 [$this->map->getCreation()->contentKey()], [],
                 json_encode($this->narrative('map'), JSON_THROW_ON_ERROR)]
         ]);
-        $events = $this->createMock(EventStore::class);
-        $events->expects($state === 'missing' ? self::never() : self::once())->method('readStream')
+        $eventStore = $this->createMock(EventStore::class);
+        $eventStore->expects($state === 'missing' ? self::never() : self::once())->method('readStream')
             ->willReturn([$this->stored('map')]);
         if ($state === 'different') {
             $this->expectException(UnexpectedValueException::class);
@@ -257,7 +259,7 @@ final class PostgresWayfinderRepositoryTest extends TestCase
         }
         self::assertEquals(
             $state === 'missing' ? null : $this->map,
-            new PostgresWayfinderRepository($database, $events)->lockActiveMap($project, $mapId)
+            new PostgresWayfinderRepository($database, $eventStore)->lockActiveMap($project, $mapId)
         );
     }
 
@@ -312,13 +314,13 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     {
         $database = $this->createStub(Connection::class);
         $database->method('fetchOne')->willReturn(false);
-        $events = $this->createStub(EventStore::class);
-        $events->method('readStream')->willReturn(match ($state) {
+        $eventStore = $this->createStub(EventStore::class);
+        $eventStore->method('readStream')->willReturn(match ($state) {
             'empty' => [],
             'different' => [$this->stored($kind === 'map' ? 'ticket' : 'map')],
             default => [$this->stored($kind)]
         });
-        $repository = new PostgresWayfinderRepository($database, $events);
+        $repository = new PostgresWayfinderRepository($database, $eventStore);
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage($failure);
         if ($kind === 'map') {
@@ -369,9 +371,9 @@ final class PostgresWayfinderRepositoryTest extends TestCase
             ['wayfinder_maps', $this->projection('map'), [], 1],
             ['wayfinder_tickets', $this->projection('ticket'), [], 1]
         ]);
-        $events = $this->createMock(EventStore::class);
-        $events->expects(self::never())->method('append');
-        $events->expects(self::exactly(2))->method('readStream')->willReturnCallback(
+        $eventStore = $this->createMock(EventStore::class);
+        $eventStore->expects(self::never())->method('append');
+        $eventStore->expects(self::exactly(2))->method('readStream')->willReturnCallback(
             static function (StreamId $stream) use ($map, $ticket): array {
                 $stored = $stream->aggregateName() === 'wayfinder_map' ? $map : $ticket;
                 self::assertEquals($stored->streamId(), $stream);
@@ -379,10 +381,10 @@ final class PostgresWayfinderRepositoryTest extends TestCase
                 return [$stored];
             }
         );
-        $events->expects(self::once())->method('readAllAfter')->with(0, 200)
+        $eventStore->expects(self::once())->method('readAllAfter')->with(0, 200)
             ->willReturn([$map, $ticket, $this->stored('ticket', 3)]);
 
-        new PostgresWayfinderRepository($database, $events)->rebuildProject($project);
+        new PostgresWayfinderRepository($database, $eventStore)->rebuildProject($project);
 
         $scope = [$project->toString()];
         self::assertSame([
@@ -401,11 +403,11 @@ final class PostgresWayfinderRepositoryTest extends TestCase
         $database = $this->createStub(Connection::class);
         $database->method('isTransactionActive')->willReturn(true);
         $database->method('fetchOne')->willReturnOnConsecutiveCalls($hasProject ? 'present' : false, 1);
-        $events = $this->createStub(EventStore::class);
-        $events->method('readAllAfter')->willReturn([]);
+        $eventStore = $this->createStub(EventStore::class);
+        $eventStore->method('readAllAfter')->willReturn([]);
         $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage($hasProject ? 'ended before the recorded position' : 'absent Project');
-        new PostgresWayfinderRepository($database, $events)->rebuildProject(ProjectId::generate());
+        new PostgresWayfinderRepository($database, $eventStore)->rebuildProject(ProjectId::generate());
     }
 
     /**

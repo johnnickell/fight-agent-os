@@ -75,10 +75,10 @@ final class UsersReadActionsTest extends TestCase
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('reader@example.test'), $now);
         $this->target = User::invite(UserId::generate(), EmailAddress::fromString('target@example.test'), $now);
         $this->result = UserView::fromUser($this->target);
-        $bus = $this->createStub(QueryBus::class);
-        $bus->method('fetch')->willReturnCallback(function (Query $query) use ($bus): mixed {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(function (Query $query) use ($queryBus): mixed {
             if ($query instanceof ListDirectoryUsers) {
-                return (new ListDirectoryUsersHandler($bus))->handle(QueryMessage::create($query));
+                return (new ListDirectoryUsersHandler($queryBus))->handle(QueryMessage::create($query));
             }
             $this->queries[] = $query;
             if ($query instanceof GetUserById) {
@@ -104,8 +104,8 @@ final class UsersReadActionsTest extends TestCase
             return $this->result;
         });
         $responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
-        $this->detail = new GetUserAction($bus, new UserDetailResponder($responses));
-        $this->directory = new ListUsersAction($bus, new UserDirectoryResponder($responses));
+        $this->detail = new GetUserAction($queryBus, new UserDetailResponder($responses));
+        $this->directory = new ListUsersAction($queryBus, new UserDirectoryResponder($responses));
         $route = $this->createStub(RouteInterface::class);
         $route->method('getArgument')->willReturn($this->target->getId()->toString());
         $this->request = (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/users')

@@ -42,7 +42,7 @@ final class CsrfBootstrapTest extends TestCase
     public function test_that_invalid_body_never_dispatches_query(): void
     {
         $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
-        $bus = new class implements QueryBus {
+        $queryBus = new class implements QueryBus {
             public int $calls = 0;
 
             /**
@@ -63,14 +63,14 @@ final class CsrfBootstrapTest extends TestCase
                 throw new \LogicException('Unexpected dispatch path.');
             }
         };
-        $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $bus);
+        $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $queryBus);
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withBody((new StreamFactory())->createStream('not-json'))
             ->withHeader('X-Correlation-ID', str_repeat('d', 32));
 
         $response = $app->handle($request);
 
-        self::assertSame(0, $bus->calls);
+        self::assertSame(0, $queryBus->calls);
         self::assertSame(400, $response->getStatusCode());
         self::assertSame(str_repeat('d', 32), $response->getHeaderLine('X-Correlation-ID'));
     }

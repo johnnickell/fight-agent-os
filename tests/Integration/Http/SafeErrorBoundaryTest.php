@@ -69,7 +69,7 @@ final class SafeErrorBoundaryTest extends TestCase
         $logs = new TestHandler();
         $logs->setFormatter(new JsonFormatter());
         $app->getContainer()?->get('http.failure.logger')->setHandlers([$logs]);
-        $bus = new class ($failure) implements QueryBus {
+        $queryBus = new class ($failure) implements QueryBus {
             /**
              * Constructs FailingQueryBus
              */
@@ -93,7 +93,7 @@ final class SafeErrorBoundaryTest extends TestCase
                 throw $this->failure;
             }
         };
-        $app->getContainer()?->set(QueryBus::class, static fn(): QueryBus => $bus);
+        $app->getContainer()?->set(QueryBus::class, static fn(): QueryBus => $queryBus);
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('X-Correlation-ID', str_repeat('b', 32))
             ->withHeader('Authorization', 'Bearer secret')->withHeader('Cookie', 'session=secret');
@@ -137,9 +137,9 @@ final class SafeErrorBoundaryTest extends TestCase
         $logs = new TestHandler();
         $logs->setFormatter(new JsonFormatter());
         $app->getContainer()?->get('http.failure.logger')->setHandlers([$logs]);
-        $bus = $this->createMock(QueryBus::class);
-        $bus->method('fetch')->willThrowException($failure);
-        $app->getContainer()?->set(QueryBus::class, static fn(): QueryBus => $bus);
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->method('fetch')->willThrowException($failure);
+        $app->getContainer()?->set(QueryBus::class, static fn(): QueryBus => $queryBus);
         $request = (new ServerRequestFactory())->createServerRequest(
             'GET',
             'https://agent-os.test/api/v1/auth/csrf'

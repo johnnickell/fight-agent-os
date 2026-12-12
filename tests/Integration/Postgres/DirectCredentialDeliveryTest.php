@@ -212,7 +212,7 @@ final class DirectCredentialDeliveryTest extends TestCase
 
             return CredentialDeliveryOutcome::RETRYABLE_FAILURE;
         });
-        self::assertCount(2, $this->queries()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
+        self::assertCount(2, $this->queryBus()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
         $this->dispatch('activation');
         $this->dispatch('password_reset');
         self::assertCount(2, $seen);
@@ -220,9 +220,9 @@ final class DirectCredentialDeliveryTest extends TestCase
         self::assertNull($this->row('activation')['delivery_ciphertext']);
         self::assertSame('retry_pending', $this->row('password_reset')['delivery_status']);
         self::assertSame($reset->getDelivery()->getId()->toString(), $seen[1][1]);
-        $due = $this->queries()->fetch(new FindDueCredentialDeliveries($this->now->modify('+1 minute'), 10));
+        $due = $this->queryBus()->fetch(new FindDueCredentialDeliveries($this->now->modify('+1 minute'), 10));
         self::assertSame($seen[1][1], $due[0]->getDeliveryId()->toString());
-        $status = $this->queries()->fetch(new FindCredentialDeliveryStatus('password_reset', $seen[1][1]));
+        $status = $this->queryBus()->fetch(new FindCredentialDeliveryStatus('password_reset', $seen[1][1]));
         self::assertSame(CredentialDeliveryStatus::RETRY_PENDING, $status->getStatus());
         self::assertSame(CredentialDeliveryFailure::RETRYABLE_PROVIDER, $status->getLastFailure());
         self::assertStringNotContainsString($seen[1][2], var_export($status, true));
@@ -270,7 +270,7 @@ final class DirectCredentialDeliveryTest extends TestCase
         $this->dispatch('activation');
         self::assertSame('permanent_failure', $this->row('activation')['delivery_status']);
         self::assertNull($this->row('activation')['delivery_ciphertext']);
-        self::assertSame([], $this->queries()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
+        self::assertSame([], $this->queryBus()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
         $this->expectException(StateConflict::class);
         try {
             $this->dispatch('activation');
@@ -296,7 +296,7 @@ final class DirectCredentialDeliveryTest extends TestCase
         $before = $this->row($purpose);
         self::assertSame('retry_pending', $before['delivery_status']);
         self::assertSame(1, (int) $before['delivery_attempt_count']);
-        self::assertSame([], $this->queries()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
+        self::assertSame([], $this->queryBus()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
         $this->expectException(StateConflict::class);
         try {
             $this->dispatch($purpose);
@@ -444,7 +444,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             ));
         } finally {
             self::assertSame(0, $calls);
-            self::assertSame([], $this->queries()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
+            self::assertSame([], $this->queryBus()->fetch(new FindDueCredentialDeliveries($this->now, 10)));
         }
     }
 
@@ -508,7 +508,7 @@ final class DirectCredentialDeliveryTest extends TestCase
         self::assertSame('unexpected_provider', $row['delivery_last_failure']);
         self::assertSame($before['credential_digest'], $row['credential_digest']);
         self::assertSame($before['delivery_ciphertext'], $row['delivery_ciphertext']);
-        $status = $this->queries()->fetch(new FindCredentialDeliveryStatus(
+        $status = $this->queryBus()->fetch(new FindCredentialDeliveryStatus(
             $purpose,
             $grant->getDelivery()->getId()->toString()
         ));
@@ -550,7 +550,7 @@ final class DirectCredentialDeliveryTest extends TestCase
         } finally {
             self::assertSame([$grant->getDelivery()->getId()->toString()], $seen);
             self::assertSame('claimed', $this->row('activation')['delivery_status']);
-            $due = $this->queries()->fetch(new FindDueCredentialDeliveries($clock->time, 10));
+            $due = $this->queryBus()->fetch(new FindDueCredentialDeliveries($clock->time, 10));
             self::assertSame($seen[0], $due[0]->getDeliveryId()->toString());
         }
     }
@@ -646,17 +646,17 @@ final class DirectCredentialDeliveryTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $this->container->get(TemplateEngine::class),
             $mail,
-            $this->queries()
+            $this->queryBus()
         );
         $worker = $this->freshWorker($provider);
-        $real = $worker->get(TransactionalUnitOfWork::class);
-        $interrupted = new class ($real) implements TransactionalUnitOfWork {
+        $innerUnitOfWork = $worker->get(TransactionalUnitOfWork::class);
+        $interrupted = new class ($innerUnitOfWork) implements TransactionalUnitOfWork {
             private int $commits = 0;
 
             /**
              * Constructs the controlled outcome-persistence interruption
              */
-            public function __construct(private readonly TransactionalUnitOfWork $real)
+            public function __construct(private readonly TransactionalUnitOfWork $innerUnitOfWork)
             {
             }
 
@@ -669,7 +669,7 @@ final class DirectCredentialDeliveryTest extends TestCase
                     throw new \RuntimeException('Controlled loss before outcome persistence.');
                 }
 
-                return $this->real->commitTransactional($operation);
+                return $this->innerUnitOfWork->commitTransactional($operation);
             }
 
             /**
@@ -677,7 +677,7 @@ final class DirectCredentialDeliveryTest extends TestCase
              */
             public function isClosed(): bool
             {
-                return $this->real->isClosed();
+                return $this->innerUnitOfWork->isClosed();
             }
         };
         $worker->set(TransactionalUnitOfWork::class, static fn(): TransactionalUnitOfWork => $interrupted);
@@ -729,7 +729,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $this->container->get(TemplateEngine::class),
             $mail,
-            $this->queries()
+            $this->queryBus()
         );
         $this->container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
         try {
@@ -861,12 +861,12 @@ final class DirectCredentialDeliveryTest extends TestCase
         $grant = $this->seed($purpose);
         $provider = new InMemoryCredentialDeliveryProvider([$purpose => CredentialDeliveryOutcome::DELIVERED]);
         $worker = $this->freshWorker($provider);
-        $real = $worker->get(TransactionalUnitOfWork::class);
-        $crashProbe = new class ($real) implements TransactionalUnitOfWork {
+        $innerUnitOfWork = $worker->get(TransactionalUnitOfWork::class);
+        $crashProbe = new class ($innerUnitOfWork) implements TransactionalUnitOfWork {
             /**
              * Constructs the post-commit crash probe
              */
-            public function __construct(private readonly TransactionalUnitOfWork $real)
+            public function __construct(private readonly TransactionalUnitOfWork $innerUnitOfWork)
             {
             }
 
@@ -875,7 +875,7 @@ final class DirectCredentialDeliveryTest extends TestCase
              */
             public function commitTransactional(callable $operation): mixed
             {
-                $this->real->commitTransactional($operation);
+                $this->innerUnitOfWork->commitTransactional($operation);
                 throw new \RuntimeException('Controlled loss after claim commit.');
             }
 
@@ -884,7 +884,7 @@ final class DirectCredentialDeliveryTest extends TestCase
              */
             public function isClosed(): bool
             {
-                return $this->real->isClosed();
+                return $this->innerUnitOfWork->isClosed();
             }
         };
         $worker->set(TransactionalUnitOfWork::class, static fn(): TransactionalUnitOfWork => $crashProbe);
@@ -969,22 +969,22 @@ final class DirectCredentialDeliveryTest extends TestCase
     public function testRecoveryWorkersFenceLiveAndStaleOutcomes(string $purpose): void
     {
         $grant = $this->seed($purpose);
-        $snapshot = $this->queries()->fetch(new FindDueCredentialDeliveries($this->now, 1));
+        $snapshot = $this->queryBus()->fetch(new FindDueCredentialDeliveries($this->now, 1));
         $memory = new InMemoryCredentialDeliveryProvider([$purpose => CredentialDeliveryOutcome::DELIVERED]);
         $competing = $this->freshWorker($memory);
-        $pausedQueries = $this->createMock(QueryBus::class);
-        $pausedQueries->method('fetch')->willReturn($snapshot);
+        $pausedQueryBus = $this->createMock(QueryBus::class);
+        $pausedQueryBus->method('fetch')->willReturn($snapshot);
         $observations = [];
         $this->provider(function (CredentialDeliveryInvocation $invocation) use (
             $competing,
-            $pausedQueries,
+            $pausedQueryBus,
             $memory,
             &$observations
         ): CredentialDeliveryOutcome {
             $observations['transaction_active'] = $this->connection->isTransactionActive();
             // Worker B discovered before A claimed but resumes only after A's claim commits.
             $runner = new CredentialRecoveryRunner(
-                $pausedQueries,
+                $pausedQueryBus,
                 $competing->get(CommandBus::class),
                 $competing->get(Clock::class)
             );
@@ -1146,13 +1146,13 @@ final class DirectCredentialDeliveryTest extends TestCase
         }
         $before = $this->row($purpose);
         $expiry = $this->now->modify('+1 hour');
-        self::assertSame([], $this->queries()->fetch(
+        self::assertSame([], $this->queryBus()->fetch(
             new FindExpiredCredentialDeliveries($expiry->modify('-1 microsecond'), 1)
         ));
-        $work = $this->queries()->fetch(new FindExpiredCredentialDeliveries($expiry, 1));
+        $work = $this->queryBus()->fetch(new FindExpiredCredentialDeliveries($expiry, 1));
         self::assertCount(1, $work);
         self::assertSame($grant->getDelivery()->getId()->toString(), $work[0]->getDeliveryId()->toString());
-        self::assertSame([], $this->queries()->fetch(new FindDueCredentialDeliveries($expiry, 1)));
+        self::assertSame([], $this->queryBus()->fetch(new FindDueCredentialDeliveries($expiry, 1)));
         $this->container->get(Clock::class)->time = $expiry;
         $provider = new InMemoryCredentialDeliveryProvider();
         $worker = $this->freshWorker($provider);
@@ -1213,10 +1213,10 @@ SQL);
         self::assertSame(1, $this->expire($worker)->run()['dispatched']);
         $after = $this->row($purpose);
         $other = $this->freshWorker(new InMemoryCredentialDeliveryProvider());
-        $paused = $this->createMock(QueryBus::class);
-        $paused->expects(self::exactly(2))->method('fetch')->willReturnOnConsecutiveCalls($snapshot, []);
+        $pausedQueryBus = $this->createMock(QueryBus::class);
+        $pausedQueryBus->expects(self::exactly(2))->method('fetch')->willReturnOnConsecutiveCalls($snapshot, []);
         $runner = new CredentialExpiryRunner(
-            $paused,
+            $pausedQueryBus,
             $other->get(SynchronousCommandBus::class),
             $other->get(Clock::class)
         );
@@ -1301,7 +1301,7 @@ SQL);
         $this->container->get(Clock::class)->time = $at;
         $ids = [$invitation->getDelivery()->getId()->toString(), $reset->getDelivery()->getId()->toString()];
         sort($ids);
-        $work = $this->queries()->fetch(new FindExpiredCredentialDeliveries($at, 1));
+        $work = $this->queryBus()->fetch(new FindExpiredCredentialDeliveries($at, 1));
         self::assertCount(1, $work);
         self::assertSame($ids[0], $work[0]->getDeliveryId()->toString());
         self::assertSame(
@@ -1311,7 +1311,7 @@ SQL);
         $first = $this->expire($this->container)->run(1, 1);
         self::assertTrue($first['budget_exhausted']);
         self::assertSame(1, $first['remaining']);
-        $work = $this->queries()->fetch(new FindExpiredCredentialDeliveries($at, 1));
+        $work = $this->queryBus()->fetch(new FindExpiredCredentialDeliveries($at, 1));
         self::assertSame($ids[1], $work[0]->getDeliveryId()->toString());
         $second = $this->expire($this->freshWorker(new InMemoryCredentialDeliveryProvider()))->run(1, 1);
         self::assertSame(0, $second['remaining']);
@@ -1335,7 +1335,7 @@ SQL);
         $this->connection->insert('users', $user);
         $this->now = $this->now->modify('+1 minute');
         $eligible = $this->seed($purpose);
-        $work = $this->queries()->fetch(new FindExpiredCredentialDeliveries($this->now->modify('+2 hours'), 1));
+        $work = $this->queryBus()->fetch(new FindExpiredCredentialDeliveries($this->now->modify('+2 hours'), 1));
         self::assertCount(1, $work);
         self::assertSame($eligible->getDelivery()->getId()->toString(), $work[0]->getDeliveryId()->toString());
         self::assertSame($this->userId->toString(), $work[0]->getUserId()->toString());
@@ -1349,7 +1349,7 @@ SQL);
         $old = $this->seed('password_reset');
         $oldId = $old->getDelivery()->getId()->toString();
         $query = new FindCredentialDeliveryStatus('password_reset', $oldId);
-        $before = $this->queries()->fetch($query);
+        $before = $this->queryBus()->fetch($query);
         self::assertSame('password_reset', $before->getPurpose());
         self::assertSame($oldId, $before->getDeliveryId());
         self::assertTrue($this->userId->equals($before->getUserId()));
@@ -1358,16 +1358,16 @@ SQL);
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
             fn(): bool => $grantRepository->replaceWithSuccessor($old, $old->revoke($this->now), $new)
         ));
-        $after = $this->queries()->fetch($query);
+        $after = $this->queryBus()->fetch($query);
         self::assertSame($oldId, $after->getDeliveryId());
         self::assertTrue($before->getUserId()->equals($after->getUserId()));
         self::assertSame('invalidated', $after->getStatus()->value);
         $latestId = $grantRepository->getLatestByUserId($this->userId)->getDelivery()->getId()->toString();
         self::assertSame($new->getDelivery()->getId()->toString(), $latestId);
-        self::assertInstanceOf(CredentialDeliveryAbsent::class, $this->queries()->fetch(
+        self::assertInstanceOf(CredentialDeliveryAbsent::class, $this->queryBus()->fetch(
             new FindCredentialDeliveryStatus('activation', $oldId)
         ));
-        self::assertInstanceOf(CredentialDeliveryAbsent::class, $this->queries()->fetch(
+        self::assertInstanceOf(CredentialDeliveryAbsent::class, $this->queryBus()->fetch(
             new FindCredentialDeliveryStatus('password_reset', PasswordResetDeliveryId::generate()->toString())
         ));
         $safe = json_encode($after->toArray(), JSON_THROW_ON_ERROR);
@@ -1416,7 +1416,7 @@ SQL);
             return CredentialDeliveryOutcome::DELIVERED;
         });
         $provider = new PasswordResetMailProvider(
-            $this->queries(),
+            $this->queryBus(),
             new CanonicalCredentialLink('https://example.test', '/reset-password'),
             $this->container->get(TemplateEngine::class),
             $mail
@@ -1460,7 +1460,7 @@ SQL);
     {
         $old = $this->seed('password_reset');
         $new = $this->issue('password_reset');
-        $realQueries = $this->queries();
+        $realQueryBus = $this->queryBus();
         $other = $this->freshWorker(new NullCredentialDeliveryProvider());
         $grantRepository = $other->get(PasswordResetGrantRepository::class);
         $replace = function () use ($grantRepository, $other, $new): bool {
@@ -1470,10 +1470,10 @@ SQL);
                 fn(): bool => $grantRepository->replaceWithSuccessor($claimed, $claimed->revoke($this->now), $new)
             );
         };
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         $replaced = false;
-        $queries->method('fetch')->willReturnCallback(static function (FindCredentialDeliveryStatus $query) use (
-            $realQueries,
+        $queryBus->method('fetch')->willReturnCallback(static function (FindCredentialDeliveryStatus $query) use (
+            $realQueryBus,
             $replace,
             $beforeLookup,
             &$replaced
@@ -1481,7 +1481,7 @@ SQL);
             if ($beforeLookup) {
                 $replaced = $replace();
             }
-            $view = $realQueries->fetch($query);
+            $view = $realQueryBus->fetch($query);
             if (!$beforeLookup) {
                 $replaced = $replace();
             }
@@ -1504,7 +1504,7 @@ SQL);
             return CredentialDeliveryOutcome::DELIVERED;
         });
         $provider = new PasswordResetMailProvider(
-            $queries,
+            $queryBus,
             new CanonicalCredentialLink('https://example.test', '/reset-password'),
             $this->container->get(TemplateEngine::class),
             $mail
@@ -1704,7 +1704,7 @@ SQL);
     /**
      * Returns the registered package query bus
      */
-    private function queries(): QueryBus
+    private function queryBus(): QueryBus
     {
         return $this->container->get(QueryBus::class);
     }

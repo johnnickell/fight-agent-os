@@ -563,13 +563,13 @@ final class LoginApiTest extends TestCase
                 self::assertSame('ready', trim((string) fgets($pipes[1])));
             }
             if ($disableWins) {
-                $users = $this->container->get(UserRepository::class);
-                $this->container->get(Connection::class)->transactional(function () use ($users): void {
-                    $expected = $users->getById($this->target);
+                $userRepository = $this->container->get(UserRepository::class);
+                $this->container->get(Connection::class)->transactional(function () use ($userRepository): void {
+                    $expected = $userRepository->getById($this->target);
                     self::assertInstanceOf(User::class, $expected);
                     $replacement = clone $expected;
                     $replacement->disable($this->clock->now());
-                    self::assertTrue($users->replaceLifecycleState($expected, $replacement));
+                    self::assertTrue($userRepository->replaceLifecycleState($expected, $replacement));
                 });
             }
             foreach ($children as $index => [$process, $pipes]) {

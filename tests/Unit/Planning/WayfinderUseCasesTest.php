@@ -114,9 +114,11 @@ final class WayfinderUseCasesTest extends TestCase
         $mapRepository = $this->createMock(WayfinderMapRepository::class);
         $ticketRepository = $this->createMock(WayfinderTicketRepository::class);
         $audit = $this->createMock(WayfinderCreationAudit::class);
-        $events = $this->createMock(EventDispatcher::class);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
         $failureNotification = null;
-        $events->expects($publicationFails ? self::once() : self::never())->method('trigger')->willReturnCallback(
+        $eventDispatcher->expects(
+            $publicationFails ? self::once() : self::never()
+        )->method('trigger')->willReturnCallback(
             static function (CommandFailedEvent $event) use (&$failureNotification): void {
                 $failureNotification = $event;
             }
@@ -149,7 +151,7 @@ final class WayfinderUseCasesTest extends TestCase
             self::assertSame($command->getProjectId(), $projectId);
             self::assertSame($persisted, $event);
         });
-        $events->expects(self::once())->method('dispatch')->willReturnCallback(function (
+        $eventDispatcher->expects(self::once())->method('dispatch')->willReturnCallback(function (
             EventMessage $event
         ) use (
             &$persisted,
@@ -177,14 +179,14 @@ final class WayfinderUseCasesTest extends TestCase
             $audit,
             $this->unitOfWork(),
             $this->clock(),
-            $events
+            $eventDispatcher
         ) : new CreateWayfinderMapHandler(
             $projectRepository,
             $mapRepository,
             $audit,
             $this->unitOfWork(),
             $this->clock(),
-            $events
+            $eventDispatcher
         );
         self::assertSame($command::class, $handler::commandRegistration());
         try {
@@ -236,28 +238,35 @@ final class WayfinderUseCasesTest extends TestCase
     public function testFailureNotificationIsSafeAndDoesNotMaskTheError(bool $ticket): void
     {
         $original = new RuntimeException('private-transaction-marker');
-        $transaction = $this->createStub(TransactionalUnitOfWork::class);
-        $transaction->method('commitTransactional')->willThrowException($original);
-        $events = $this->createMock(EventDispatcher::class);
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method('commitTransactional')->willThrowException($original);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
         $notification = null;
-        $events->expects(self::once())->method('trigger')->willReturnCallback(
+        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
             static function (CommandFailedEvent $event) use (&$notification): never {
                 $notification = $event;
                 throw new RuntimeException('The notification also failed');
             }
         );
-        $projects = $this->createStub(ProjectRepository::class);
-        $maps = $this->createStub(WayfinderMapRepository::class);
+        $projectRepository = $this->createStub(ProjectRepository::class);
+        $wayfinderMapRepository = $this->createStub(WayfinderMapRepository::class);
         $audit = $this->createStub(WayfinderCreationAudit::class);
         $handler = $ticket ? new CreateWayfinderTicketHandler(
-            $projects,
-            $maps,
+            $projectRepository,
+            $wayfinderMapRepository,
             $this->createStub(WayfinderTicketRepository::class),
             $audit,
-            $transaction,
+            $transactionalUnitOfWork,
             $this->clock(),
-            $events
-        ) : new CreateWayfinderMapHandler($projects, $maps, $audit, $transaction, $this->clock(), $events);
+            $eventDispatcher
+        ) : new CreateWayfinderMapHandler(
+            $projectRepository,
+            $wayfinderMapRepository,
+            $audit,
+            $transactionalUnitOfWork,
+            $this->clock(),
+            $eventDispatcher
+        );
         try {
             $handler->handle(CommandMessage::create($ticket ? $this->ticketCommand : $this->mapCommand));
             self::fail('Expected the original creation failure.');
@@ -279,14 +288,14 @@ final class WayfinderUseCasesTest extends TestCase
      */
     public function testMapRequiresAnActiveProject(): void
     {
-        $projects = $this->createStub(ProjectRepository::class);
-        $projects->method('lock')->willReturn(null);
-        $maps = $this->createMock(WayfinderMapRepository::class);
-        $maps->expects(self::never())->method('addMap');
+        $projectRepository = $this->createStub(ProjectRepository::class);
+        $projectRepository->method('lock')->willReturn(null);
+        $wayfinderMapRepository = $this->createMock(WayfinderMapRepository::class);
+        $wayfinderMapRepository->expects(self::never())->method('addMap');
         $this->expectException(ResourceNotFound::class);
         (new CreateWayfinderMapHandler(
-            $projects,
-            $maps,
+            $projectRepository,
+            $wayfinderMapRepository,
             $this->createStub(WayfinderCreationAudit::class),
             $this->unitOfWork(),
             $this->clock(),
@@ -316,17 +325,17 @@ final class WayfinderUseCasesTest extends TestCase
     #[DataProvider('creationKinds')]
     public function testTicketRequiresAnActiveProjectAndMap(bool $hasProject): void
     {
-        $projects = $this->createStub(ProjectRepository::class);
-        $projects->method('lock')->willReturn($hasProject ? $this->project : null);
-        $maps = $this->createStub(WayfinderMapRepository::class);
-        $maps->method('lockActiveMap')->willReturn(null);
-        $tickets = $this->createMock(WayfinderTicketRepository::class);
-        $tickets->expects(self::never())->method('nextReference');
+        $projectRepository = $this->createStub(ProjectRepository::class);
+        $projectRepository->method('lock')->willReturn($hasProject ? $this->project : null);
+        $wayfinderMapRepository = $this->createStub(WayfinderMapRepository::class);
+        $wayfinderMapRepository->method('lockActiveMap')->willReturn(null);
+        $wayfinderTicketRepository = $this->createMock(WayfinderTicketRepository::class);
+        $wayfinderTicketRepository->expects(self::never())->method('nextReference');
         $this->expectException(ResourceNotFound::class);
         (new CreateWayfinderTicketHandler(
-            $projects,
-            $maps,
-            $tickets,
+            $projectRepository,
+            $wayfinderMapRepository,
+            $wayfinderTicketRepository,
             $this->createStub(WayfinderCreationAudit::class),
             $this->unitOfWork(),
             $this->clock(),

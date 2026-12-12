@@ -152,27 +152,33 @@ final class ApiActionSecurityTest extends TestCase
             'auth_version' => $user->getAuthenticationVersion(),
             'iat'          => $now->getTimestamp()
         ];
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($user);
-        $sessions = $this->createStub(RefreshSessionRepository::class);
-        $sessions->method('getById')->willReturn($session);
-        $permissions = $this->createMock(PermissionRepository::class);
-        $permissions->expects($case === 'public' ? self::never() : self::once())->method('getByName')
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturn($user);
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository->method('getById')->willReturn($session);
+        $permissionRepository = $this->createMock(PermissionRepository::class);
+        $permissionRepository->expects($case === 'public' ? self::never() : self::once())->method('getByName')
             ->with(PermissionName::fromString('READ_USERS'))->willReturn($case === 'undeclared' ? null : $permission);
-        $permissions->method('getByIds')->willReturn($case === 'allowed' ? [$permission] : []);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByIds')->willReturn($case === 'allowed' ? [$role] : []);
+        $permissionRepository->method('getByIds')->willReturn($case === 'allowed' ? [$permission] : []);
+        $roleRepository = $this->createStub(RoleRepository::class);
+        $roleRepository->method('getByIds')->willReturn($case === 'allowed' ? [$role] : []);
 
         $queryBus = AuthorityQueries::through(
-            new CheckAccessSessionHandler($users, $sessions, $tokens->clock),
-            new GetPermissionByNameHandler($permissions)
+            new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $tokens->clock),
+            new GetPermissionByNameHandler($permissionRepository)
         );
 
         return [
             new ApiActionSecurity(
                 new BearerCredential(),
                 new AuthenticateAccessToken($tokens->jwt, $queryBus),
-                new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $tokens->clock),
+                new AuthoritativePrincipalResolver(
+                    $userRepository,
+                    $refreshSessionRepository,
+                    $roleRepository,
+                    $permissionRepository,
+                    $tokens->clock
+                ),
                 $queryBus,
                 new PermissionGuard()
             ),
