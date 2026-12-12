@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "5152fec2cb42a21d943ee784dcd154f4229ad468"
+REVISION = "cffba4077205762079e77ce950a98d10d9665510"
 
 with Diagram(
     "Pi Build publication and recovery | existing implementation\n"
@@ -18,7 +18,7 @@ with Diagram(
     with Cluster("Fight provider | coordinating Pi session"):
         land = Node("stages.mjs\nFirst Land preflight and settlement\nSave verified publication in the outcome", nodeid="land")
         resume = Node("repair-owner.mjs\nTASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
-        admission = Node("stages.mjs + repair-owner.mjs\nRevision preflight and child admission\nRecheck prepared start, branch, PR and head", nodeid="admission")
+        admission = Node("stages.mjs + repair-owner.mjs\nEvery revision preflight and SDK admission\nRecheck receipt, target and publication", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
         check = Node("publication.mjs\nVerify publication\nRetired at settlement: match origin-tracking ref\nLegacy: prove direct closeout and Board placement", nodeid="check")
         report = Node("Still open with no checkout, or TASK still done\nReport only; no replacement or stage", nodeid="report")
@@ -39,8 +39,10 @@ with Diagram(
     merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
     merged >> Edge(label="Missing or conflicting evidence") >> hold
     resume >> Edge(label="3: retained checkout and open PR") >> admission
-    admission >> Edge(label="4: recheck PR or replacement binding") >> check
-    admission >> Edge(label="Prepared ledger conflict") >> hold
+    admission >> Edge(label="4: retained: recheck exact open PR") >> check
+    admission >> Edge(label="4: replacement: recheck exact merge") >> github
+    admission >> Edge(label="4: replacement: check runnable TASK and live origin refs") >> git
+    admission >> Edge(label="Stale base, changed TASK or conflicting evidence") >> hold
     check >> Edge(label="Read Git evidence") >> git
     check >> Edge(label="Read open PR") >> github
     check >> Edge(label="Conflict / unverifiable") >> hold

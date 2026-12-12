@@ -237,7 +237,12 @@ asks what to do with a missing working directory, choose **Continue** in the inv
 loses custody of the original intake. If the original selection pinned its checkout, use the exact `--checkout`
 command Pi displays to confirm the replacement. The checkpoint binds the revised TASK, current base and
 replacement branch. Re-entry checks the saved preparation and reuses it instead of creating another checkout.
-Before binding Engineer, Pi checks the lock, original receipt, origin, revision and replacement checkout again.
+At every replacement stage preflight and SDK admission, Pi checks the lock, original receipt, exact merged
+PR, upstream TASK revision and replacement target. It compares the local `origin/develop` to the live remote;
+a stale tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not
+an upstream revision. Work's evidence and Land's authorized closeout on the replacement branch do not
+supersede upstream approval. A closed or changed upstream record holds the next dispatch without discarding
+saved work. A conflicting recorded open-PR subject also holds, even if the original checkout is gone.
 Keep the merged PR and its acceptance as history. Use unchanged repair accounting and role pins, fresh
 Engineer and independent Review, applicable QA, and one new PR to `develop` through Land. Follow the
 [Build skill](../../.pi/skills/build/SKILL.md#bound-one-delivery) for operator restrictions and delivery scope.

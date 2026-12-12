@@ -64,9 +64,13 @@ operator restriction still prohibits a new PR, ask whether one new PR to `develo
 
 Use the replacement target Pi displays instead of the old paths in the saved context. Start fresh Engineer
 with `repair: false`, then obtain fresh independent Review, applicable QA and Land for one new PR to `develop`.
-Keep the old PR, prior report bytes, role pins and repair accounting. After interruption, use the same command
-and continue after the last verified effect. A TASK still marked done stays closed. Missing or conflicting
-proof holds; do not reconstruct the old checkout, replay Land or start a second run. See the
+Keep the old PR, prior report bytes, role pins and repair accounting. Before dispatch and SDK admission of
+each replacement stage, Build rechecks the merged PR and the approved TASK on `origin/develop`. Work can
+record implementation evidence and Land can close out the accepted TASK on the replacement branch; neither
+changes the upstream approval. If the upstream record is closed or superseded, preserve the candidate and
+resolve the scope with the maintainer before continuing. If the remote moved, refresh and reconcile the base
+before retrying. After interruption, use the same command and continue after the last verified effect. Missing
+or conflicting proof holds; do not reconstruct the old checkout, replay Land or start a second run. See the
 [merged recovery checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
