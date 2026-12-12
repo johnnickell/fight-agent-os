@@ -113,6 +113,8 @@ Call `fight_build_stage` with:
 - `task`; canonical `role: engineer|reviewer|qa|land`; exact canonical registered `checkout`; current full `head`;
   fresh absolute `attempt` containing `request.md`;
 - target canonical evidence `base`, current exact `branch`, absolute target `record` and task-owned Build `context`;
+- for first GitHub-backed Build Land, `publicationBase`: the intended PR base branch resolved from the target's
+  delivery rules, not from the PR lookup. The branch must exist locally; a revision uses the original PR binding;
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
 - `repairLimit` and `repairsUsed` from the **existing** shared ledger; `repair: true` only for an Engineer repair,
   with that cycle already consumed. Initial Work is not a repair. Assessors/Land carry unchanged usage and false.
@@ -189,7 +191,9 @@ old terminal status alone is not quiescence. Reload restores the unresolved-atte
 execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or
 switch execution routes to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
-head in the settled outcome. The head may equal Land's input or follow it. If Land removed its worktree,
+head in the settled outcome. First Land checks the independently resolved base and any recorded or already
+open PR before binding the child, then again at settlement. The head may equal Land's input or follow it.
+If Land removed its worktree,
 recovery compares the retained branch with the PR and reports the verified publication without selecting a
 checkout or starting a stage.
 
@@ -199,12 +203,20 @@ same run and displayed repair count, then name the same PR and requested revisio
 again before SDK dispatch and before binding the child. Recovery spends no repair; use the existing ledger
 rules for the subsequent Engineer stage. Do not replay Land or replace the Build. Review and applicable QA
 must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
+All revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
+any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
+in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
+or conflict with that observation, the coordinator must recover the original evidence before replacement. Copies
+are historical evidence, not verdicts for the revised commit.
 
 For an older settled outcome without publication evidence, recovery supports a same-repository GitHub PR
 into `develop` tied to the committed TASK record. If the published head differs from Land's input, it must
-have that input as its only parent, with changes limited to the TASK closeout, generated planning sections and
-planning lines that identify this TASK or PR. Pending edits and prose are not publication evidence. If Pi reports conflicting history, a changed PR, unverified
-closeout or uncertain execution, reconcile that evidence with the original owner before retrying. If Pi
+have that input as its only parent. Only the TASK's `status`, `order` and `pr` metadata and recognized administrative
+rows in the generated Board, TASK index and Roadmap can change. A TASK or PR mention does not make an authored
+line administrative. Even a new `Completion` section is prose the legacy receipt cannot verify. Pending edits are
+not publication evidence. If Pi reports conflicting history, a changed PR, unverified closeout or uncertain
+execution, reconcile that evidence with the original owner before retrying. See the
+[publication and recovery flow](../../docs/engineering/pi-build-publication/README.md). If Pi
 reports another active owner, use that terminal; do not remove its lock to retry.
 
 If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and

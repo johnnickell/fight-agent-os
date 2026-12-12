@@ -48,10 +48,12 @@ If Land already published and the maintainer asks for a substantive revision, us
 fresh ordinary Pi terminal after [safe adoption](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption).
 Name the requested revision and the same PR in the owning terminal. Use the published commit Pi verified,
 not Land's input. Preserve pending edits, the original reports, the role pins and the repair ledger. Start with
-fresh Engineer on the retained checkout, then obtain fresh independent Review, applicable QA and hosted
-proof at the exact revised PR head. Prior acceptance covers only the original work. Do not switch PRs or
-replay Land. A verified publication with a removed checkout is report-only; reconcile the original checkout
-with its owner before asking Build to dispatch.
+fresh Engineer on the retained checkout and original branch, then obtain fresh independent Review,
+applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
+canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
+its receipt; if an observed digest disagrees, recover the original report before dispatch. Prior acceptance
+covers only the original work. Do not switch branches or PRs or replay Land. A verified publication with a
+removed checkout is report-only; reconcile the original checkout with its owner before asking Build to dispatch.
 
 For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
 there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
@@ -125,8 +127,10 @@ Write and read back the request under the shared [readability rules](../../../do
 before dispatch, including when adapting an earlier or compressed handoff.
 
 For SDK dispatch, pass the current target base/branch/record/context, exact checkout/head/attempt, canonical role,
-that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. Carry `repairLimit`
-and `repairsUsed` from the existing ledger. Set `repair: true` only for Engineer repair and consume its cycle
+that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For first
+GitHub-backed Land, pass `publicationBase`: the target's intended PR base from its own delivery rules, with a
+verified local branch of that name. Do not select it from the PR being checked. Carry `repairLimit` and
+`repairsUsed` from the existing ledger. Set `repair: true` only for Engineer repair and consume its cycle
 **before** dispatch; all other stages carry unchanged usage with `repair: false`. The host refuses reset/drift
 and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
