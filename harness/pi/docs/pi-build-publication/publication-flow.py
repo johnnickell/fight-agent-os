@@ -3,7 +3,7 @@ from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
 
-REVISION = "5ee8bf12abe50d451321770c6a1b0fe4f0f266fb"
+REVISION = "79008df5008f5937c437fd56ca24eabf3f94aacd"
 
 with Diagram(
     "Pi Build publication and recovery | existing implementation\n"
@@ -33,14 +33,14 @@ with Diagram(
     resume >> Edge(label="2: check recorded or\nlegacy publication") >> check
     resume >> Edge(label="Open PR; original checkout absent") >> report
     resume >> Edge(label="Retired checkout and merged PR") >> merged
-    merged >> Edge(label="Read verified merge identity") >> github
+    merged >> Edge(label="Verify the merge and check for open PRs\non the original branch") >> github
     merged >> Edge(label="Fetch origin/develop and verify ancestry") >> git
     merged >> Edge(label="Still done") >> report
     merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
-    merged >> Edge(label="Missing or conflicting evidence,\nincluding an old branch at another head or checkout") >> hold
+    merged >> Edge(label="Competing open PR, conflicting old ref\nor other unverified evidence") >> hold
     resume >> Edge(label="3: retained checkout and open PR") >> admission
     admission >> Edge(label="4: retained: recheck exact open PR") >> check
-    admission >> Edge(label="4: replacement: recheck exact merge") >> github
+    admission >> Edge(label="4: replacement: recheck exact merge\nand open PRs on original branch") >> github
     admission >> Edge(label="4: replacement: check runnable TASK and live origin refs") >> git
     admission >> Edge(label="Stale base, changed TASK or conflicting evidence") >> hold
     check >> Edge(label="Read Git evidence") >> git
