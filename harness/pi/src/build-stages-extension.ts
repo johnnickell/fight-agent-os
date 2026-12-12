@@ -1,9 +1,9 @@
-import { SessionManager, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
 import { repairAllowance } from './build/history.mjs';
-import { repairOwnerHint, worktreeRoots } from './build/repair-owner.mjs';
+import { buildTaskDir, claimBuild, ownsBuild } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 
 /** Execute fresh role owners for an explicitly selected Build or Sync coordinator */
@@ -22,7 +22,9 @@ export default function installBuildStages(pi: ExtensionAPI) {
         if (!match) throw new Error('Usage: /fight-repair-limit TASK-NNNNN TOTAL (a positive whole number)');
         if (running || unresolved) throw new Error('Settle the current stage before changing the repair limit.');
         const approval = repairAllowance(ctx, match[1], Number(match[2]));
+        claimBuild(buildTaskDir(ctx.cwd, match[1]), ctx.sessionManager.getSessionId());
         pi.appendEntry('fight-build-repair-allowance-v1', approval);
+        ctx.ui.setStatus('fight-build-resume', `${approval.task}: ${approval.repairsUsed} used, ${approval.limit} approved, ${approval.limit - approval.repairsUsed} available`);
         ctx.ui.notify(`${approval.task}: ${approval.repairsUsed} repairs used. Approved total ${approval.limit}; ${approval.limit - approval.repairsUsed} available. No repair started.`, 'info');
       } catch (error) {
         let message = error instanceof Error ? error.message : 'Repair allowance unavailable';
@@ -40,13 +42,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
           message = `No new approval recorded. ${action} independent Review of the current candidate on the Build branch, using the last stage’s repair total and unchanged usage. Once Review binds and settles, enter /fight-repair-limit again.`;
         }
         if (match && ['build-repair-operator-required', 'build-repair-history-required'].includes(message)) {
-          if (ctx.mode === 'tui' && !isSdkSession(ctx.sessionManager)) {
-            try {
-              const directory = ctx.sessionManager.getSessionDir();
-              message = await repairOwnerHint({ roots: worktreeRoots(ctx.cwd), task: match[1], current: ctx.sessionManager.getSessionId(),
-                find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
-            } catch { message = 'Build session lookup unavailable. Check /session and /fight-workflow in the original Build terminal.'; }
-          } else message = 'Enter /fight-repair-limit in the original interactive Pi Build terminal.';
+          message = `No new approval recorded. In an interactive Pi terminal in the same repository, enter /skill:build ${match[1]} to recover its owning Build. Then retry /fight-repair-limit if needed.`;
         }
         ctx.ui.notify(message, 'warning');
       }
@@ -76,6 +72,11 @@ export default function installBuildStages(pi: ExtensionAPI) {
     async execute(_id, request, signal, update, ctx) {
       if (running) throw new Error('A Build or Sync stage is still running.');
       if (unresolved) throw new Error('Reconcile the existing SDK stage attempt before any replacement. For Land after verified cleanup, follow the original host exit procedure in harness/pi/SUBAGENTS.md.');
+      const selected = sessionWorkflow(ctx.sessionManager);
+      if (ctx.mode === 'tui' && selected?.skill === 'build' && selected.launcher === null && !isSdkSession(ctx.sessionManager) &&
+          /^TASK-\d{5}$/.test(request.task) && !ownsBuild(buildTaskDir(ctx.cwd, request.task), ctx.sessionManager.getSessionId())) {
+        throw new Error(`Select /skill:build ${request.task} in this repository to acquire its native Build lock before dispatch.`);
+      }
       running = true;
       try {
         const outcome = await runStage(pi, ctx, request, { registry: (globalThis as Record<symbol, unknown>)[Symbol.for('pi-subagents:manager')], signal,
@@ -88,6 +89,9 @@ export default function installBuildStages(pi: ExtensionAPI) {
         });
         unresolved = outcome.executionSettled !== true;
         pi.appendEntry('fight-build-sdk-attempt-v1', outcome);
+        if (selected?.skill === 'build' && ctx.mode === 'tui') {
+          ctx.ui.setStatus('fight-build-resume', `${request.task}: ${request.repairsUsed} used, ${request.repairLimit} approved, ${request.repairLimit - request.repairsUsed} available`);
+        }
         return { content: [{ type: 'text', text: JSON.stringify(outcome) }], details: outcome,
           isError: !outcome.admitted || outcome.state !== 'completed' || !!outcome.reason || !outcome.executionSettled };
       } finally { running = false; }

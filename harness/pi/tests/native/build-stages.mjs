@@ -442,6 +442,74 @@ for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLO
 ({ session } = await create());
 try { await refused(session, fresh('without-build'), /build-authority-required/, 'ordinary unassigned parent cannot dispatch'); }
 finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
+// Recover a saved TASK-00317 run, then exercise stage admission through the real SDK.
+// The native terminal journey is qualified separately; this creates no operator authority.
+const recoverInterruptedBuild = async () => {
+  const { resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
+  const task = 'TASK-00317', branch = git('branch', '--show-current'), head = git('rev-parse', 'HEAD');
+  const run = join(root, '.runs/build', task, 'legacy-run'), context = join(run, 'context.md');
+  const record = join(run, 'record.md');
+  mkdirSync(run, { recursive: true });
+  writeFileSync(context, 'Controlled target and original scope; no publication.');
+  writeFileSync(record, '# TASK-00317\nControlled pause at Review 24, finding R18.');
+  writeFileSync(join(run, 'ledger.md'), 'Review attempt 24 requested R18; no publication.');
+  const requestFor = (name, role, repairsUsed, repairLimit, repair = false) => {
+    const attempt = join(run, name); mkdirSync(attempt);
+    writeFileSync(join(attempt, 'request.md'), 'Controlled SDK continuation. No genuine verdict or publication.');
+    return { checkout: root, base: root, head, branch, task, role, attempt, context, record,
+      provider: 'faux', model: role, thinking: 'high', timeout: 20, repairsUsed, repairLimit, repair };
+  };
+  const manager = sdk.SessionManager.create(root, settingsData.sessionDir), parent = manager.getSessionId();
+  // Seed the same persisted selection and legacy approval format that real Pi uses.
+  manager.appendCustomEntry('fight-workflow-role-v3', { sessionId: parent, launcher: null, role: 'qa',
+    skill: 'build', taskId: task, checkout: null, checkoutRoot: root, mode: 'default' });
+  manager.appendMessage({ role: 'user', content: 'Controlled original Build; R18 waits for repair 11.', timestamp: Date.now() });
+  for (let index = 1; index <= 24; index++) {
+    const role = index % 2 ? 'engineer' : 'reviewer', used = Math.min(10, Math.floor((index - 1) / 2));
+    const data = { ...requestFor(`legacy-${index}`, role, used, 10, role === 'engineer' && used > 0),
+      parent, workflow: 'build', executionSettled: true, admitted: true, state: 'completed' };
+    manager.appendCustomEntry('fight-build-sdk-attempt-v1', data);
+    writeFileSync(join(data.attempt, 'sdk-outcome.json'), JSON.stringify(data));
+  }
+  manager.appendCustomEntry('fight-build-repair-allowance-v1', { task, afterEntry: manager.getEntries().at(-1).id,
+    repairsUsed: 10, previousLimit: 10, limit: 15, branch });
+  manager.appendMessage({ ...ai.fauxAssistantMessage('Controlled pause: retain R18 and approval.'), timestamp: Date.now() });
+  const recover = () => resolveBuild({ cwd: root, task,
+    find: (cwd, id) => sdk.SessionManager.findById(cwd, id, settingsData.sessionDir) });
+  const first = await recover();
+  assert.deepEqual([first.parent, first.previous.attempt, first.repairsUsed, first.limit], [parent, join(run, 'legacy-24'), 10, 15]);
+  let { session: owner } = await create(sdk.SessionManager.open(first.file, settingsData.sessionDir));
+  const stop = async () => { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); };
+  const repair = requestFor('repair-11', 'engineer', 11, 15, true);
+  try {
+    let entered, finish;
+    const running = new Promise(resolve => { entered = resolve; });
+    faux.setResponses([() => new Promise(resolve => { finish = resolve; entered(); })]);
+    const dispatch = call(owner, 'fight_build_stage', repair);
+    try {
+      await Promise.race([running, dispatch.then(result => { throw new Error(text(result)); })]);
+      await assert.rejects(recover, /dispatch has not settled/);
+      assert.equal((await call(owner, 'fight_build_stage', repair)).isError, true);
+    } finally { finish?.(ai.fauxAssistantMessage('Controlled Engineer repair finished.')); }
+    const result = await dispatch;
+    assert.equal(result.isError, false, text(result));
+    const outcome = JSON.parse(text(result));
+    assert.equal(outcome.repairLimit - outcome.repairsUsed, 4);
+  } finally { await stop(); }
+  const second = await recover();
+  assert.deepEqual([second.parent, second.previous.attempt, second.repairsUsed, second.limit], [parent, repair.attempt, 11, 15]);
+  ({ session: owner } = await create(sdk.SessionManager.open(second.file, settingsData.sessionDir)));
+  try {
+    for (const role of ['reviewer', 'qa', 'land']) {
+      faux.setResponses([ai.fauxAssistantMessage(`Controlled ${role} reachability only.`)]);
+      const result = await call(owner, 'fight_build_stage', requestFor(`next-${role}`, role, 11, 15));
+      assert.equal(result.isError, false, text(result));
+      assert.equal(JSON.parse(text(result)).acceptance, false);
+    }
+  } finally { await stop(); }
+  console.log('PASS: TASK-00317 recovery, one repair debit, unsettled hold, fresh Review/QA/Land reachability');
+};
+await recoverInterruptedBuild();
 await exerciseSync({
   fixture, root, git, fresh, refuse: refused,
   async start() {

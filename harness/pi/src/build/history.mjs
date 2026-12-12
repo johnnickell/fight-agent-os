@@ -1,13 +1,13 @@
 import { isSdkSession, sessionWorkflow } from './authority.mjs';
 import { readCandidate, requireRegisteredCheckout } from './target.mjs';
 
-const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
+export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 const allowanceType = 'fight-build-repair-allowance-v1';
 const startingRepairMaximum = 10;
-const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
+export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&
   entry.customType === allowanceType && entry.data.task === task && entry.data.afterEntry === attempt.id)?.data;
 const missingEngineerOutput = attempt => attempt.role === 'engineer' && !attempt.settledCandidate;
-const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
+export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
 
 export function repairAllowance(ctx, task, limit) {
   const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
@@ -81,6 +81,10 @@ export function stageHistory(entries, request, parentSession) {
   // A fresh coordinator carries the original ledger allowance, including prior
   // process stages. It never assumes a new session means zero consumed repairs.
   if (!previous && request.repair && request.repairsUsed < 1) throw new Error('stage-repair-accounting-invalid');
+  if (request.workflow === 'build' && previous &&
+      (previous.workflow !== 'build' || previous.parent !== parentSession || previous.context !== request.context)) {
+    throw new Error('stage-build-run-changed');
+  }
   const pin = same.find(entry => entry.role === request.role);
   if (pin && ['provider', 'model', 'thinking'].some(key => pin[key] !== request[key])) throw new Error('stage-model-pin-changed');
   if (same.some(entry => entry.checkout !== request.checkout || entry.base !== request.base)) throw new Error('stage-target-changed');

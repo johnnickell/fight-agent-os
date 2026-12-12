@@ -117,17 +117,16 @@ Call `fight_build_stage` with:
 - `repairLimit` and `repairsUsed` from the **existing** shared ledger; `repair: true` only for an Engineer repair,
   with that cycle already consumed. Initial Work is not a repair. Assessors/Land carry unchanged usage and false.
 
-Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the original
-native Build session or resume that exact session. Enter a whole number larger than the current approved total
+Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
+Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
+Enter a whole number larger than the current approved total
 that Pi can store exactly. The starting maximum of ten does not cap operator-approved extensions. The command
 checks the registered checkout against the latest settled attempt before recording approval. The commit and any
 recorded branch must match. Older entries without a branch can still qualify on the recorded commit; the approval
 then pins the current branch. The command shows the used, approved and available counts and starts no worker.
 The next stage carries the amended total for the same candidate and context. Only an Engineer repair
-charges one cycle. Keep the original session: a new or forked host cannot adopt an extended total above the
-starting maximum. From a different interactive session, the command uses the TASK's stage receipts to locate saved
-Build history and prints the session ID, repair count and shell command to resume it. If several Builds match,
-choose the intended run. A rejected preflight launches no worker.
+charges one cycle. The approval belongs to the original saved Build session, not to another run or a fork.
+A rejected preflight launches no worker.
 
 If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
 the command defers approval. In the same Build, run ordinary independent Review of the current candidate with
@@ -155,7 +154,18 @@ before a provider request. An unbound SDK child stays Reviewer regardless of tra
 The tool returns `sdk-outcome.json` identity/lifecycle metadata, not worker dialogue. It consumes its own engine
 completion notification. `acceptance` is always false. Role pins and the shared repair usage persist in Build's
 existing session checkpoints; changed pins/target, allowance reset or unresolved prior execution refuse dispatch.
-A new host still consumes the original ledger; its absent checkpoints do not create a fresh repair allowance.
+From a new interactive Pi terminal in the same repository, `/skill:build TASK-NNNNN` finds the task’s run
+through the saved SDK outcomes and reopens the original Pi session. It checks the original ledger and context
+are present, that receipt and session evidence agree, and that the recorded branch and candidate still match the
+registered checkout. The original history, findings, role pins and repair approvals stay in place. Pi shows
+used, approved and available repairs. Recovery costs no repair; the coordinator reads the existing ledger and
+current canonical reports before taking the next unfinished step. A TASK without Build evidence starts normally.
+
+Native Build claims the shared task `active` directory before switching or starting. If another terminal owns
+it, use that terminal. After a crash or an older/manual lock, verify the reported owner and exact SDK attempt
+are stopped, reconcile uncertain effects, and clear only the confirmed stale lock. A missing Pi session, changed
+checkout, conflicting evidence or multiple runs holds the Build; recover that original evidence instead of
+starting over. No session path or checkout argument is needed for a uniquely identified, settled Build.
 
 Review/QA report locations derive from the resolved **canonical base**, not model-selected output paths. Only
 actual independent owners write them under their owning skills. `reportObservation` records path/digest, changed

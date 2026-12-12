@@ -58,6 +58,8 @@ export function prepareStage(ctx, request, { registry }) {
   if (!definition) fail('stage-assignment-invalid');
   if (typeof request.context !== 'string' || !inside(request.context, join(base, '.runs/build', request.task)) ||
       typeof request.record !== 'string' || !inside(request.record, request.checkout)) fail('stage-target-context-mismatch');
+  if (workflow === 'build' && (dirname(request.attempt) !== dirname(request.context) ||
+      dirname(dirname(request.context)) !== join(base, '.runs/build', request.task))) fail('stage-build-run-changed');
   const context = document(request.context), task = document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');
