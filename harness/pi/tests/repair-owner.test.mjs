@@ -339,6 +339,9 @@ test('recovers a legacy Land closeout at B without touching the original evidenc
   const cleaned = await resolve();
   assert.deepEqual([cleaned.previous.checkout, cleaned.publication.head, cleaned.publication.removed], [checkout, b, true]);
   assert.throws(() => checkPublicationStage(ctx, request, [entry]), /Only a fresh Engineer/);
+  git('branch', '-f', row.branch, c);
+  await assert.rejects(resolve, /retained local branch differs from the published head/);
+  assert.equal(git('rev-parse', `refs/heads/${row.branch}`), c);
   git('branch', '-D', row.branch); // Only the disposable test branch.
   assert.throws(() => capturePublication(row, { baseBranch: 'develop' }), /origin-tracking ref/);
   git('update-ref', `refs/remotes/origin/${row.branch}`, a);
@@ -395,8 +398,12 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const original = { ...row, head: a };
   const file = join(row.base, `${row.parent}.jsonl`);
   const entry = { id: randomUUID(), type: 'custom', customType: 'fight-build-sdk-attempt-v1', data: original };
-  writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, entry].map(value => JSON.stringify(value) + '\n').join(''));
-  writeFileSync(receipt, JSON.stringify(original));
+  const save = data => {
+    writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, { ...entry, data }]
+      .map(value => JSON.stringify(value) + '\n').join(''));
+    writeFileSync(receipt, JSON.stringify(data));
+  };
+  save(original);
   const execute = execFileSync;
   let state = 'MERGED', remote = merge;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
@@ -404,9 +411,13 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     if (command === 'git' && args[2] === 'ls-remote') return `${remote}\trefs/heads/develop\n`;
     if (command !== 'gh') return execute(command, args, ...options);
     assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
-    return JSON.stringify(args.includes('merged') && state === 'MERGED' ? [{ url: pr, state,
-      title: `${row.task} fixture`, isCrossRepository: false, headRefName: row.branch,
-      headRefOid: c, baseRefName: 'develop', mergeCommit: { oid: merge } }] : []);
+    const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false,
+      headRefName: row.branch, headRefOid: c, baseRefName: 'develop', mergeCommit: { oid: merge } };
+    if (args[1] === 'view') {
+      assert.equal(args[2], pr);
+      return JSON.stringify(publication);
+    }
+    return JSON.stringify(args.includes('merged') && state === 'MERGED' ? [publication] : []);
   });
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
@@ -420,6 +431,34 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.throws(() => prepareReopening(recovered, assert.fail), /original Build lock/);
   claimBuild(recovered.taskDir, recovered.parent, recovered.run);
   release = () => releaseBuilds(recovered.parent);
+  const ref = `refs/heads/${row.branch}`;
+  for (const [name, head, data] of [
+    ['legacy Land receipt with the closeout ref', b, original],
+    ['recorded Land publication with the merged PR head ref', c,
+      { ...original, publication: { pr, branch: row.branch, baseBranch: 'develop', head: b } }],
+  ]) {
+    await t.test(name, async () => {
+      save(data);
+      git('update-ref', ref, head);
+      const retained = await resolve();
+      assert.equal(retained.parent, recovered.parent);
+      assert.throws(() => prepareReopening(retained, (_type, next) => {
+        assert.deepEqual([next.published, next.merged.head], [b, c]);
+        throw Error('verified before creating replacement');
+      }), /verified before creating replacement/);
+      assert.equal(git('rev-parse', ref), head);
+    });
+  }
+  save(original);
+  git('update-ref', ref, a);
+  const conflicting = await resolve();
+  assert.throws(() => prepareReopening(conflicting, assert.fail), /retained local branch.*verified Land closeout or merged PR head/);
+  assert.equal(git('rev-parse', ref), a);
+  git('update-ref', ref, b);
+  const reattached = `${checkout}-reattached`;
+  git('worktree', 'add', reattached, row.branch);
+  assert.throws(() => prepareReopening(recovered, assert.fail), /branch is registered to another worktree/);
+  git('worktree', 'remove', reattached);
   remote = git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit-tree',
     `${b}^{tree}`, '-p', merge, '-m', 'TASK stayed closed');
   assert.equal(prepareReopening(recovered, assert.fail), undefined);
@@ -444,6 +483,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.throws(() => stageHistory(entries, { ...request, repairsUsed: 0 }, row.parent, undefined, data), /accounting-changed/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'reviewer' }, entries), /fresh Engineer/);
   const binding = checkPublicationStage(ctx, request, entries);
+  binding.check();
+  git('update-ref', ref, a);
+  assert.throws(binding.check, /retained local branch.*verified Land closeout or merged PR head/);
+  git('update-ref', ref, b);
   binding.check();
   remote = c;
   assert.throws(binding.check, /Origin develop.*changed/);
@@ -485,6 +528,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.throws(qaBinding.check, /original merged publication changed/);
   assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), candidate);
   assert.deepEqual(JSON.parse(readFileSync(receipt, 'utf8')), original);
+  assert.equal(git('rev-parse', ref), b);
 });
 
 test('the active lock identifies another coordinator until the owner releases it', async t => {

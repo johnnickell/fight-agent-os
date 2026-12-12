@@ -191,9 +191,13 @@ function exactRef(base, ref) {
     .find(line => line.startsWith(`${ref}\t`))?.split('\t')[1];
 }
 
+function branchRegistered(base, ref) {
+  return git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`branch ${ref}`);
+}
+
 function verifyRetiredPublication(row, publication, recorded) {
   const { base, branch } = row, ref = `refs/heads/${branch}`;
-  if (git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`branch ${ref}`)) {
+  if (branchRegistered(base, ref)) {
     fail('The original publication branch is registered to another worktree');
   }
   const local = exactRef(base, ref);
@@ -230,7 +234,6 @@ export function observeMerged(row) {
       !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid) || !oid.test(pr.mergeCommit?.oid)) {
     throw Error('Merged PR does not match the original TASK, repository, develop or branch');
   }
-  verifyRetiredPublication(row, { head: recorded?.head ?? pr.headRefOid }, true);
   return { pr: pr.url, branch, head: pr.headRefOid, merge: pr.mergeCommit.oid, baseBranch: pr.baseRefName };
 }
 
@@ -254,6 +257,12 @@ export function reopenedTask(row, merged) {
       field(current, 'id') !== task) throw Error('The Land closeout and current develop TASK do not match the merged publication');
   try { ancestor(row.head, published); ancestor(published, merged.head); }
   catch { throw Error('The recorded Land closeout is not an ancestor of the merged PR head'); }
+  const ref = `refs/heads/${row.branch}`;
+  if (branchRegistered(base, ref)) throw Error('The original publication branch is registered to another worktree');
+  const local = exactRef(base, ref);
+  if (local && local !== published && local !== merged.head) {
+    throw Error('The retained local branch does not match the verified Land closeout or merged PR head');
+  }
   if (field(current, 'status') === 'done') return { onto, published, closed: true };
   const reopened = taskRecord(base, merged.head, path), revision = git(base, 'rev-parse', `${onto}:${path}`);
   if (published === merged.head || !['ready-for-agent', 'in-progress'].includes(field(current, 'status')) ||
