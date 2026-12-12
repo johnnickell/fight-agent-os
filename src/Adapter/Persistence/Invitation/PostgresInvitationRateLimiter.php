@@ -41,7 +41,8 @@ final readonly class PostgresInvitationRateLimiter implements InvitationRateLimi
         $this->connection->transactional(function () use ($actorId, $operation, $targetId): void {
             $this->connection->executeQuery('SELECT pg_advisory_xact_lock(24121, 41)');
             $now = $this->clock->now()->getTimestamp();
-            $end = (int) (floor($now / $this->policy->windowSeconds) + 1) * $this->policy->windowSeconds;
+            $windowSeconds = $this->policy->getWindowSeconds();
+            $end = (int) (floor($now / $windowSeconds) + 1) * $windowSeconds;
             $this->connection->executeStatement('DELETE FROM invitation_rate_limits WHERE window_end <= ?', [$now]);
             $scopes = $targetId === null ? [''] : ['', $targetId->toString()];
             $missing = 0;
@@ -60,7 +61,7 @@ SQL,
                 }
             }
             $count = (int) $this->connection->fetchOne('SELECT count(*) FROM invitation_rate_limits');
-            if ($count + $missing > $this->policy->capacity) {
+            if ($count + $missing > $this->policy->getCapacity()) {
                 $earliest = $this->connection->fetchOne('SELECT min(window_end) FROM invitation_rate_limits');
                 throw new RateLimitExceeded(
                     retryDelaySeconds: max(1, min(86400, ($earliest === null ? $end : (int) $earliest) - $now))

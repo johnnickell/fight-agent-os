@@ -9,9 +9,9 @@ use App\Adapter\Console\InviteUserCommand;
 use App\Adapter\Console\SafeConsoleApplication;
 use App\Adapter\CredentialDelivery\RandomActivationCredentialGenerator;
 use App\Application\Authorization\CommandHandler\AddUserRoleHandler;
-use App\Application\Authorization\CommandHandler\InviteOrdinaryUserHandler;
 use App\Application\Authorization\IncompleteMembership;
 use App\Application\Authorization\InstallationAssignmentPolicy;
+use App\Application\Invitation\CommandHandler\InviteOrdinaryUserHandler;
 use App\Domain\Authorization\Command\AddUserRole;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\MembershipEvidenceRepository;
@@ -83,8 +83,8 @@ final class OrdinaryInvitationTest extends TestCase
         self::assertInstanceOf(AssignRoleToUser::class, $this->effects[1]);
         self::assertInstanceOf(SystemId::class, $this->effects[0]->getActorId());
         self::assertInstanceOf(SystemId::class, $this->effects[1]->getActorId());
-        self::assertSame('console:'.$message->operator->operatorId, $this->evidence[0]->actorId);
-        self::assertTrue($this->evidence[0]->userId->equals($message->userId));
+        self::assertSame('console:'.$message->getOperator()->operatorId, $this->evidence[0]->actorId);
+        self::assertTrue($this->evidence[0]->userId->equals($message->getUserId()));
         self::assertTrue($this->evidence[0]->roleId->equals($this->effects[1]->getRoleId()));
         self::assertSame($message->toArray(), InviteOrdinaryUser::fromArray($message->toArray())->toArray());
     }
@@ -174,13 +174,13 @@ final class OrdinaryInvitationTest extends TestCase
         });
         $message = $this->invitation();
         $outcome = $this->failure($operation, $message);
-        self::assertSame($message->userId, $outcome->knownUserId);
+        self::assertSame($message->getUserId(), $outcome->knownUserId);
         self::assertSame('missing', $outcome->assignment);
         self::assertSame('unconfirmed', $outcome->audit);
         self::assertSame([], $this->evidence);
         $role = new AddUserRole(
-            $message->operator,
-            $message->userId,
+            $message->getOperator(),
+            $message->getUserId(),
             RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID),
             Uuid::comb()
         );
@@ -217,7 +217,7 @@ final class OrdinaryInvitationTest extends TestCase
         $bus = $this->operation(loseAuditAcknowledgement: true);
         $invitation = $this->invitation();
         $bus->execute($invitation);
-        $bus->execute($this->roleAddition($invitation->userId));
+        $bus->execute($this->roleAddition($invitation->getUserId()));
         self::assertCount(2, $this->evidence);
     }
 
@@ -341,7 +341,7 @@ final class OrdinaryInvitationTest extends TestCase
     {
         $message = $this->invitation();
         $view = $defect === 'absent' ? null : $this->view(
-            $defect === 'target' ? UserId::generate() : $message->userId,
+            $defect === 'target' ? UserId::generate() : $message->getUserId(),
             $defect === 'email' ? 'other@example.test' : 'new.user@example.test',
             $defect === 'state' ? UserState::ACTIVE : UserState::PENDING_ACTIVATION,
             $defect === 'role' ? [] : [RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID)]

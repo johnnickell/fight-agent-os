@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Invitation\CommandHandler;
 
-use App\Application\Failure\IncompleteInvitation;
-use App\Application\Invitation\InvitationIssuance;
+use App\Application\Invitation\Failure\IncompleteInvitation;
+use App\Application\Invitation\View\InvitationIssuanceView;
 use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Invitation\Command\IssueInvitation;
 use App\Domain\Invitation\InvitationRoleEvidence;
@@ -64,7 +64,11 @@ final readonly class IssueInvitationHandler implements CommandHandler
             throw new InvalidArgumentException('Unexpected invitation command.');
         }
         try {
-            $this->commandBus->execute(new InvitePendingUser($intent->actorId, $intent->userId, $intent->email));
+            $this->commandBus->execute(new InvitePendingUser(
+                $intent->getActorId(),
+                $intent->getUserId(),
+                $intent->getEmail()
+            ));
         } catch (Throwable $failure) {
             if ($failure instanceof StateConflict && $failure->getPrevious() instanceof DuplicateEmailException) {
                 throw new StateConflict();
@@ -73,9 +77,9 @@ final readonly class IssueInvitationHandler implements CommandHandler
         }
         try {
             $this->commandBus->execute(new AssignRoleToUser(
-                $intent->actorId,
-                $intent->userId,
-                $intent->mode->roleId()
+                $intent->getActorId(),
+                $intent->getUserId(),
+                $intent->getMode()->roleId()
             ));
             $user = $this->findTarget($intent);
             if (
@@ -85,7 +89,11 @@ final readonly class IssueInvitationHandler implements CommandHandler
             ) {
                 throw new LogicException('Invitation membership is unconfirmed.');
             }
-            $evidence = InvitationRoleEvidence::confirmed($intent->actorId, $intent->userId, $intent->mode);
+            $evidence = InvitationRoleEvidence::confirmed(
+                $intent->getActorId(),
+                $intent->getUserId(),
+                $intent->getMode()
+            );
             $this->transactionalUnitOfWork->commitTransactional(fn() => $this->membershipEvidenceRepository->add(
                 $evidence
             ));
@@ -98,10 +106,10 @@ final readonly class IssueInvitationHandler implements CommandHandler
     /**
      * Reads retained origin only when the shared transaction boundary remains usable
      */
-    private function inspect(IssueInvitation $intent): InvitationIssuance
+    private function inspect(IssueInvitation $intent): InvitationIssuanceView
     {
         if ($this->transactionalUnitOfWork->isClosed()) {
-            return new InvitationIssuance(null, 'unknown', false, null);
+            return new InvitationIssuanceView(null, 'unknown', false, null);
         }
 
         try {
@@ -110,21 +118,21 @@ final readonly class IssueInvitationHandler implements CommandHandler
             $user = null;
         }
         if ($user === null || !in_array($user->getState(), [UserState::PENDING_ACTIVATION, UserState::ACTIVE], true)) {
-            return new InvitationIssuance(null, 'unknown', false, null);
+            return new InvitationIssuanceView(null, 'unknown', false, null);
         }
         if ($user->getState() === UserState::ACTIVE) {
-            return new InvitationIssuance($intent->userId, 'unconfirmed', false, null);
+            return new InvitationIssuanceView($intent->getUserId(), 'unconfirmed', false, null);
         }
         try {
             /** @var InvitationDeliveryStatusView|CredentialDeliveryAbsent $status */
-            $status = $this->queryBus->fetch(new FindInvitationDeliveryStatus($intent->userId));
+            $status = $this->queryBus->fetch(new FindInvitationDeliveryStatus($intent->getUserId()));
             $delivery = $status instanceof CredentialDeliveryAbsent ? null : $status;
         } catch (Throwable) {
             $delivery = null;
         }
 
-        return new InvitationIssuance(
-            $intent->userId,
+        return new InvitationIssuanceView(
+            $intent->getUserId(),
             $this->hasExpectedMembership($user, $intent) ? 'confirmed' : 'unconfirmed',
             false,
             $delivery
@@ -137,9 +145,9 @@ final readonly class IssueInvitationHandler implements CommandHandler
     private function findTarget(IssueInvitation $intent): ?UserView
     {
         /** @var UserView $user */
-        $user = $this->queryBus->fetch(new GetUserById($intent->userId));
+        $user = $this->queryBus->fetch(new GetUserById($intent->getUserId()));
 
-        return $user->getEmail()->canonical() === $intent->email->canonical() ? $user : null;
+        return $user->getEmail()->canonical() === $intent->getEmail()->canonical() ? $user : null;
     }
 
     /**
@@ -149,6 +157,6 @@ final readonly class IssueInvitationHandler implements CommandHandler
     {
         $roles = $user->getRoleIds();
 
-        return count($roles) === 1 && $roles[0]->equals($intent->mode->roleId());
+        return count($roles) === 1 && $roles[0]->equals($intent->getMode()->roleId());
     }
 }

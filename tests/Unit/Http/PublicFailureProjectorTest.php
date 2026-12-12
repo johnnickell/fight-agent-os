@@ -6,10 +6,10 @@ namespace Tests\Unit\Http;
 
 use App\Adapter\Http\Api\Failure\ProjectInputFailure;
 use App\Adapter\Http\Api\Failure\PublicFailureProjector;
-use App\Application\Failure\IncompleteInvitation;
-use App\Application\Failure\InvitationConfirmationRequired;
-use App\Application\Failure\InvitationRecoveryUncertain;
-use App\Application\Invitation\InvitationIssuance;
+use App\Application\Invitation\Failure\IncompleteInvitation;
+use App\Application\Invitation\Failure\InvitationConfirmationRequired;
+use App\Application\Invitation\Failure\InvitationRecoveryUncertain;
+use App\Application\Invitation\View\InvitationIssuanceView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -58,7 +58,7 @@ final class PublicFailureProjectorTest extends TestCase
         $id = UserId::generate();
         $projector = new PublicFailureProjector();
         $issuance = $projector->project(
-            new IncompleteInvitation(new InvitationIssuance($id, 'unconfirmed', false, null)),
+            new IncompleteInvitation(new InvitationIssuanceView($id, 'unconfirmed', false, null)),
             503
         );
         $recovery = $projector->project(new InvitationRecoveryUncertain('Private diagnostic'), 503);

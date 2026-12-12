@@ -9,7 +9,7 @@
 | Runtime call | Source and responsibility |
 | --- | --- |
 | Admit the operation and report safe results | [CredentialDeliveryCommand](../../../src/Adapter/Console/CredentialDeliveryCommand.php), `execute`: selects status, expiry, or expiry followed by recovery. |
-| Discover work | [CredentialExpiryRunner](../../../src/Adapter/CredentialDelivery/CredentialExpiryRunner.php) and [CredentialRecoveryRunner](../../../src/Adapter/CredentialDelivery/CredentialRecoveryRunner.php), `run`: send bounded package queries through the configured QueryBus. |
+| Discover work | [CredentialExpiryRunner](../../../src/Application/CredentialDelivery/CredentialExpiryRunner.php) and [CredentialRecoveryRunner](../../../src/Application/CredentialDelivery/CredentialRecoveryRunner.php), `run`: send bounded package queries through the configured QueryBus. |
 | Offer work | [Command registrations](../../../config/common/command.php) route delivery and expiry through the configured bus. The package handlers own transactions, state changes, and audit. |
 | Invoke mail | [CredentialMailProvider](../../../src/Adapter/CredentialDelivery/CredentialMailProvider.php), `deliver`: routes invitation or reset after the package claim commit. The package commits the expected outcome separately. |
 

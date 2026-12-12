@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Adapter\CredentialDelivery;
+namespace App\Application\CredentialDelivery;
 
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;

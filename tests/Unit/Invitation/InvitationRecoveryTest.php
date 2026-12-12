@@ -12,7 +12,7 @@ use App\Adapter\Http\Api\Invitation\InvitationRateLimiter;
 use App\Adapter\Http\Api\Invitation\InvitationRatePolicy;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Responder\Api\V1\Invitations\InvitationMutationResponder;
-use App\Application\Failure\InvitationRecoveryUncertain;
+use App\Application\Invitation\Failure\InvitationRecoveryUncertain;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\ResendInvitationDelivery;
@@ -22,15 +22,18 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Exception\Activatio
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\CorrectPendingInvitation;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\PendingInvitationCorrectionException;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatchFailed;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
@@ -152,6 +155,7 @@ final class InvitationRecoveryTest extends TestCase
             yield "$operation missing authentication" => [$operation, 'unauthenticated', AuthenticationRequired::class];
             yield "$operation malformed target" => [$operation, 'malformed', ValidationException::class];
             yield "$operation unknown target" => [$operation, 'missing', PermissionDenied::class];
+            yield "$operation unavailable lookup" => [$operation, 'unavailable', \UnexpectedValueException::class];
         }
     }
 
@@ -194,12 +198,16 @@ final class InvitationRecoveryTest extends TestCase
             EmailAddress::fromString('pending@example.test'),
             new DateTimeImmutable()
         );
-        $users = $this->createMock(UserRepository::class);
-        if ($rejection === null || $rejection === 'missing') {
-            $users->expects(self::once())->method('getById')->with($target->getId())
-                ->willReturn($rejection === 'missing' ? null : $target);
+        $queries = $this->createMock(QueryBus::class);
+        if (in_array($rejection, [null, 'missing', 'unavailable'], true)) {
+            $lookup = $queries->expects(self::once())->method('fetch')->with(new GetUserById($target->getId()));
+            if ($rejection === 'missing') {
+                $lookup->willThrowException(new ResourceNotFound());
+            } else {
+                $lookup->willReturn($rejection === 'unavailable' ? null : UserView::fromUser($target));
+            }
         } else {
-            $users->expects(self::never())->method('getById');
+            $queries->expects(self::never())->method('fetch');
         }
         $bus = $this->createMock(CommandBus::class);
         $limiter = $this->createMock(InvitationRateLimiter::class);
@@ -230,7 +238,7 @@ final class InvitationRecoveryTest extends TestCase
             'resend' => ResendInvitationAction::class,
             default => CorrectInvitationAction::class
         };
-        $action = new $class($bus, $users, $limiter, $responder);
+        $action = new $class($bus, $queries, $limiter, $responder);
         $route = $this->createStub(RouteInterface::class);
         $route->method('getArgument')->willReturn(
             $rejection === 'malformed' ? 'not-a-user-id' : $target->getId()->toString()

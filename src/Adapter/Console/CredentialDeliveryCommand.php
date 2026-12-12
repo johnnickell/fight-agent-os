@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Console;
 
-use App\Adapter\CredentialDelivery\CredentialExpiryRunner;
-use App\Adapter\CredentialDelivery\CredentialRecoveryRunner;
+use App\Application\CredentialDelivery\CredentialExpiryRunner;
+use App\Application\CredentialDelivery\CredentialRecoveryRunner;
 use Closure;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;

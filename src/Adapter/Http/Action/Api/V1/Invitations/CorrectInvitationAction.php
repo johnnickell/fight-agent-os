@@ -9,18 +9,21 @@ use App\Adapter\Http\Api\Invitation\InvitationRateLimiter;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Invitations\InvitationMutationResponder;
-use App\Application\Failure\InvitationRecoveryUncertain;
+use App\Application\Invitation\Failure\InvitationRecoveryUncertain;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Domain\AccessControl\User\Command\CorrectPendingInvitation;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\PendingInvitationCorrectionException;
+use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
+use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Attribute\Validation;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
+use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatchFailed;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use OpenApi\Attributes as OA;
@@ -28,6 +31,7 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Routing\RouteContext;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * Class CorrectInvitationAction
@@ -42,7 +46,7 @@ final readonly class CorrectInvitationAction
      */
     public function __construct(
         private CommandBus $commandBus,
-        private UserRepository $userRepository,
+        private QueryBus $queryBus,
         private InvitationRateLimiter $invitationRateLimiter,
         private InvitationMutationResponder $responder
     ) {
@@ -135,7 +139,12 @@ final readonly class CorrectInvitationAction
         $input = $request->getAttribute(JsonBody::class);
 
         // ApiActionSecurity owns exact current operation permission and trusted request identity.
-        if ($this->userRepository->getById($target) === null) {
+        try {
+            $user = $this->queryBus->fetch(new GetUserById($target));
+            if (!$user instanceof UserView || !$user->getUserId()->equals($target)) {
+                throw new UnexpectedValueException('Invitation target admission is unavailable.');
+            }
+        } catch (ResourceNotFound) {
             throw new PermissionDenied();
         }
         $email = EmailAddress::fromString($input['email']);

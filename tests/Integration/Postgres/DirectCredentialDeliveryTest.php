@@ -6,8 +6,6 @@ namespace Tests\Integration\Postgres;
 
 use App\Adapter\Console\SafeConsoleApplication;
 use App\Adapter\CredentialDelivery\CanonicalCredentialLink;
-use App\Adapter\CredentialDelivery\CredentialExpiryRunner;
-use App\Adapter\CredentialDelivery\CredentialRecoveryRunner;
 use App\Adapter\CredentialDelivery\InMemoryCredentialDeliveryProvider;
 use App\Adapter\CredentialDelivery\InvitationMailProvider;
 use App\Adapter\CredentialDelivery\NullCredentialDeliveryProvider;
@@ -17,6 +15,8 @@ use App\Adapter\Mail\MailDelivery;
 use App\Adapter\Mail\MailMessage;
 use App\Adapter\Persistence\AccessControl\ActivationGrant\PostgresActivationGrantRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
+use App\Application\CredentialDelivery\CredentialExpiryRunner;
+use App\Application\CredentialDelivery\CredentialRecoveryRunner;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -646,7 +646,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $this->container->get(TemplateEngine::class),
             $mail,
-            $this->container->get(ActivationGrantRepository::class)
+            $this->queries()
         );
         $worker = $this->freshWorker($provider);
         $real = $worker->get(TransactionalUnitOfWork::class);
@@ -729,7 +729,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $this->container->get(TemplateEngine::class),
             $mail,
-            $this->container->get(ActivationGrantRepository::class)
+            $this->queries()
         );
         $this->container->set(CredentialDeliveryProvider::class, static fn(): CredentialDeliveryProvider => $provider);
         try {

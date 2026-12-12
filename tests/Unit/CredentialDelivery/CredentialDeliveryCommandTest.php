@@ -6,8 +6,8 @@ namespace Tests\Unit\CredentialDelivery;
 
 use App\Adapter\Console\CredentialDeliveryCommand;
 use App\Adapter\Console\SafeConsoleApplication;
-use App\Adapter\CredentialDelivery\CredentialExpiryRunner;
-use App\Adapter\CredentialDelivery\CredentialRecoveryRunner;
+use App\Application\CredentialDelivery\CredentialExpiryRunner;
+use App\Application\CredentialDelivery\CredentialRecoveryRunner;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDelivery;

@@ -22,10 +22,10 @@ final readonly class InviteOrdinaryUser implements Command
      * Constructs InviteOrdinaryUser
      */
     public function __construct(
-        public TrustedOperator $operator,
-        public EmailAddress $email,
-        public UserId $userId,
-        public Uuid $invocationId
+        private TrustedOperator $operator,
+        private EmailAddress $email,
+        private UserId $userId,
+        private Uuid $invocationId
     ) {
     }
 
@@ -48,6 +48,38 @@ final readonly class InviteOrdinaryUser implements Command
             UserId::fromString($data['user_id']),
             Uuid::fromString($data['invocation_id'])
         );
+    }
+
+    /**
+     * Returns the admitted operator
+     */
+    public function getOperator(): TrustedOperator
+    {
+        return $this->operator;
+    }
+
+    /**
+     * Returns the invitation address
+     */
+    public function getEmail(): EmailAddress
+    {
+        return $this->email;
+    }
+
+    /**
+     * Returns the intended User identity
+     */
+    public function getUserId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
+     * Returns the audit correlation identifier
+     */
+    public function getInvocationId(): Uuid
+    {
+        return $this->invocationId;
     }
 
     /**

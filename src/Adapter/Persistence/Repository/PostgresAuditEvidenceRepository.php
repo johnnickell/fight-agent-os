@@ -46,22 +46,26 @@ final readonly class PostgresAuditEvidenceRepository implements AuditEvidenceRep
             $subjectType = $payload['subject']['kind'];
             $subjectId = $payload['subject']['id'];
             $context = $payload;
+        } elseif ($evidence instanceof InvitationRoleEvidence) {
+            $actorId = $evidence->getActorId()->toString();
+            $action = 'user.invitation_role_confirmed';
+            $subjectType = 'user';
+            $subjectId = $evidence->getUserId()->toString();
+            $context = [
+                'role_id' => $evidence->getRoleId()->toString(),
+                'result'  => 'membership_confirmed'
+            ];
         } else {
             $actorId = (string) $evidence->actorId;
-            $action = match (true) {
-                $evidence instanceof BootstrapEvidence      => 'user.bootstrap_completed',
-                $evidence instanceof OperatorMembershipEvidence  => 'user.console_role_assigned',
-                $evidence instanceof InvitationRoleEvidence => 'user.invitation_role_confirmed'
-            };
+            $bootstrap = $evidence instanceof BootstrapEvidence;
+            $action = $bootstrap ? 'user.bootstrap_completed' : 'user.console_role_assigned';
             $subjectType = 'user';
             $subjectId = $evidence->userId->toString();
             // Keep historical facts; new operator confirmations identify their invocation.
             $context = $evidence instanceof BootstrapEvidence ? (object) [] : [
-                'role_id' => $evidence->roleId->toString(),
-                'result'  => 'membership_confirmed',
-                ...($evidence instanceof OperatorMembershipEvidence ? [
-                    'invocation_id' => $evidence->invocationId->toString()
-                ] : [])
+                'role_id'       => $evidence->roleId->toString(),
+                'result'        => 'membership_confirmed',
+                'invocation_id' => $evidence->invocationId->toString()
             ];
         }
 
