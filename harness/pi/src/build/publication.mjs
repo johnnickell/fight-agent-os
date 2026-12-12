@@ -9,6 +9,7 @@ const prUrl = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/;
 const originUrl = /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
 const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRefOid';
 const fail = reason => { throw new Error(`${reason}. Reconcile the original Land attempt and exact open PR before dispatch; do not replay Land`); };
+const competingOpen = pr => fail(`Found a competing open PR ${pr} on the original branch`);
 const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
   cwd, encoding: 'utf8', timeout: 10000, maxBuffer: 128 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
 }));
@@ -41,10 +42,11 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false) {
   const pr = rows[0];
   if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false ||
       pr.headRefName !== branch || !pr.baseRefName || pr.baseRefName === branch || !oid.test(pr.headRefOid) ||
-      !new RegExp(`\\b${task}\\b`).test(pr.title) || expected?.pr && pr.url !== expected.pr ||
-      expected?.baseBranch && pr.baseRefName !== expected.baseBranch) {
+      !new RegExp(`\\b${task}\\b`).test(pr.title)) {
     fail('Publication PR, repository, base or branch changed');
   }
+  if (expected?.pr && pr.url !== expected.pr) competingOpen(pr.url);
+  if (expected?.baseBranch && pr.baseRefName !== expected.baseBranch) fail('Publication PR, repository, base or branch changed');
   return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid };
 }
 
@@ -234,6 +236,9 @@ export function observeMerged(row) {
       !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid) || !oid.test(pr.mergeCommit?.oid)) {
     throw Error('Merged PR does not match the original TASK, repository, develop or branch');
   }
+  // A historical merge does not rule out another delivery on the same branch.
+  const open = observeOpen(row, { repo });
+  if (open) competingOpen(open.pr);
   return { pr: pr.url, branch, head: pr.headRefOid, merge: pr.mergeCommit.oid, baseBranch: pr.baseRefName };
 }
 

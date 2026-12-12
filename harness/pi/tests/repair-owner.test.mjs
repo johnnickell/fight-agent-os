@@ -389,6 +389,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const a = commit('ready-for-agent', '# Original requirement');
   const b = commit('done', '# Original requirement', pr);
   const c = commit('ready-for-agent', '# Revised requirement');
+  const later = commit('in-progress', '# Work already underway on the original branch');
   const merge = git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit-tree',
     `${c}^{tree}`, '-p', row.head, '-p', c, '-m', 'Merge the later PR head');
   git('remote', 'add', 'origin', 'git@github.com:fixture/target.git');
@@ -405,7 +406,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   };
   save(original);
   const execute = execFileSync;
-  let state = 'MERGED', remote = merge;
+  const openPR = 'https://github.com/fixture/target/pull/50';
+  const conflict = /competing open PR https:\/\/github\.com\/fixture\/target\/pull\/50/;
+  let state = 'MERGED', remote = merge, oldBranchOpen = false;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
     if (command === 'git' && args[2] === 'ls-remote') return `${remote}\trefs/heads/develop\n`;
@@ -417,7 +420,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.equal(args[2], pr);
       return JSON.stringify(publication);
     }
-    return JSON.stringify(args.includes('merged') && state === 'MERGED' ? [publication] : []);
+    if (args[args.indexOf('--head') + 1] !== row.branch) return '[]';
+    if (args.includes('merged')) return JSON.stringify(state === 'MERGED' ? [publication] : []);
+    return JSON.stringify(oldBranchOpen ? [{ ...publication, url: openPR, state: 'OPEN', headRefOid: later }] : []);
   });
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
@@ -432,10 +437,17 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   claimBuild(recovered.taskDir, recovered.parent, recovered.run);
   release = () => releaseBuilds(recovered.parent);
   const ref = `refs/heads/${row.branch}`;
+  await t.test('a legacy retired checkout reports the competing open PR before replacement preparation', async () => {
+    oldBranchOpen = true;
+    try {
+      assert.throws(() => prepareReopening(recovered, () => assert.fail('Saved replacement intent')), conflict);
+      await assert.rejects(resolve, conflict);
+    } finally { oldBranchOpen = false; }
+  });
+  const recorded = { ...original, publication: { pr, branch: row.branch, baseBranch: 'develop', head: b } };
   for (const [name, head, data] of [
     ['legacy Land receipt with the closeout ref', b, original],
-    ['recorded Land publication with the merged PR head ref', c,
-      { ...original, publication: { pr, branch: row.branch, baseBranch: 'develop', head: b } }],
+    ['recorded Land publication with the merged PR head ref', c, recorded],
   ]) {
     await t.test(name, async () => {
       save(data);
@@ -463,8 +475,14 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     `${b}^{tree}`, '-p', merge, '-m', 'TASK stayed closed');
   assert.equal(prepareReopening(recovered, assert.fail), undefined);
   remote = merge;
+  save(recorded);
+  entry.data = recorded;
+  const recordedRecovery = await resolve();
+  oldBranchOpen = true;
+  try { await assert.rejects(resolve, conflict); }
+  finally { oldBranchOpen = false; }
   let transition;
-  assert.throws(() => prepareReopening(recovered, (customType, data) => {
+  assert.throws(() => prepareReopening(recordedRecovery, (customType, data) => {
     transition = { type: 'custom', customType, data, id: randomUUID() };
     appendFileSync(file, JSON.stringify(transition) + '\n');
     git('branch', data.branch, data.onto); // Simulate interruption after Git allocated the ref, before source exists.
@@ -483,7 +501,15 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.throws(() => stageHistory(entries, { ...request, repairsUsed: 0 }, row.parent, undefined, data), /accounting-changed/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'reviewer' }, entries), /fresh Engineer/);
   const binding = checkPublicationStage(ctx, request, entries);
-  binding.check();
+  await t.test('a competing open PR appearing after recorded-publication preflight holds admission', async () => {
+    oldBranchOpen = true;
+    try {
+      assert.throws(binding.check, conflict);
+      assert.throws(() => checkPublicationStage(ctx, request, entries), conflict);
+      assert.throws(() => prepareReopening(resumed, assert.fail), conflict);
+    } finally { oldBranchOpen = false; }
+    binding.check();
+  });
   git('update-ref', ref, a);
   assert.throws(binding.check, /retained local branch.*verified Land closeout or merged PR head/);
   git('update-ref', ref, b);
@@ -527,7 +553,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   state = 'CLOSED';
   assert.throws(qaBinding.check, /original merged publication changed/);
   assert.equal(git('-C', data.checkout, 'rev-parse', 'HEAD'), candidate);
-  assert.deepEqual(JSON.parse(readFileSync(receipt, 'utf8')), original);
+  assert.deepEqual(JSON.parse(readFileSync(receipt, 'utf8')), recorded);
   assert.equal(git('rev-parse', ref), b);
 });
 
