@@ -29,7 +29,8 @@ final class PasswordSettingTest extends TestCase
             $setting->requireAccepted('short');
             self::fail('Expected safe rejection.');
         } catch (PasswordRejected $failure) {
-            self::assertSame(PasswordRejection::LENGTH, $failure->reason);
+            self::assertSame(PasswordRejection::LENGTH, $failure->reason());
+            self::assertSame('Password rejected: length', $failure->getMessage());
             self::assertNull($failure->getPrevious());
         }
     }
@@ -46,7 +47,7 @@ final class PasswordSettingTest extends TestCase
             $setting->requireAccepted('P@ssw0rd');
             self::fail('Expected common-password rejection.');
         } catch (PasswordRejected $failure) {
-            self::assertSame(PasswordRejection::COMMON_PASSWORD, $failure->reason);
+            self::assertSame(PasswordRejection::COMMON_PASSWORD, $failure->reason());
         }
     }
 

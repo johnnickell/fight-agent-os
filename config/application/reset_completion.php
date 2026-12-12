@@ -11,8 +11,8 @@ use App\Adapter\Http\Middleware\Api\Auth\ResetCompletionGuard;
 use App\Adapter\Http\Responder\Api\V1\Auth\ResetCompletionResponder;
 use App\Adapter\Security\Authentication\AuthAdmission;
 use App\Application\Security\Password\PasswordSetting;
+use App\Domain\Security\Session\BrowserSessionOwnership;
 use Fight\AccessControl\Application\AccessControl\User\PasswordManagement;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Service\Container;
 
@@ -20,7 +20,7 @@ return static function (Container $container): void {
     $container->set(ResetBrowserSession::class, static fn(Container $container): ResetBrowserSession =>
         new ResetBrowserSession(
             $container->get(RefreshCookie::class),
-            $container->get(RefreshSessionRepository::class)
+            $container->get(BrowserSessionOwnership::class)
         ));
     $container->set(ResetCompletionResponder::class, static fn(Container $container): ResetCompletionResponder =>
         new ResetCompletionResponder(

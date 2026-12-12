@@ -41,8 +41,9 @@ final readonly class PostgresMembershipProgress implements MembershipProgress
      */
     private function inspectSnapshot(OperatorMembershipEvidence $evidence, ?EmailAddress $pendingEmail): MembershipState
     {
-        $userId = $evidence->userId->toString();
-        $roleId = $evidence->roleId->toString();
+        $memberId = $evidence->userId();
+        $userId = $memberId->toString();
+        $roleId = $evidence->roleId()->toString();
         $user = $this->inspection->fetchAssociative('SELECT email, state FROM users WHERE id = ?', [$userId]);
         if (
             $user === false || ($pendingEmail !== null && (
@@ -66,9 +67,9 @@ WHERE actor_id = ? AND subject_id = ? AND subject_type = 'user' AND action = 'us
 AND context->>'role_id' = ? AND context->>'invocation_id' = ?
 LIMIT 1
 SQL,
-            [$evidence->actorId, $userId, $roleId, $evidence->invocationId->toString()]
+            [$evidence->actorId(), $userId, $roleId, $evidence->invocationId()->toString()]
         );
 
-        return new MembershipState($evidence->userId, $assignment, $audit === false ? 'unconfirmed' : 'confirmed');
+        return new MembershipState($memberId, $assignment, $audit === false ? 'unconfirmed' : 'confirmed');
     }
 }

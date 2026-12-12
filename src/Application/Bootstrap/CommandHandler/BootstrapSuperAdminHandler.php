@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace App\Application\Authorization\CommandHandler;
+namespace App\Application\Bootstrap\CommandHandler;
 
-use App\Application\Authorization\IncompleteBootstrap;
+use App\Application\Bootstrap\IncompleteBootstrap;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\ManagedPolicyCatalog;
 use App\Domain\Authorization\MembershipEvidenceRepository;
@@ -96,10 +96,10 @@ final readonly class BootstrapSuperAdminHandler implements CommandHandler
                 throw new LogicException('Managed bootstrap authority is unavailable.');
             }
             $systemId = SystemId::generate();
-            $this->commands->execute(new InvitePendingUser($systemId, $command->userId, $command->email));
-            $this->commands->execute(new AssignRoleToUser($systemId, $command->userId, $roleId));
+            $this->commands->execute(new InvitePendingUser($systemId, $command->userId(), $command->email()));
+            $this->commands->execute(new AssignRoleToUser($systemId, $command->userId(), $roleId));
             $state = $this->progress->inspect($command);
-            if ($state->invitation !== 'confirmed' || $state->assignment !== 'confirmed') {
+            if ($state->invitation() !== 'confirmed' || $state->assignment() !== 'confirmed') {
                 throw new LogicException('Bootstrap completion is unavailable.');
             }
             $this->transactionalUnitOfWork->commitTransactional(
@@ -112,7 +112,12 @@ final readonly class BootstrapSuperAdminHandler implements CommandHandler
         }
         try {
             $observed = $this->progress->inspect($command);
-            $state = new BootstrapState('admitted', $observed->invitation, $observed->assignment, $observed->audit);
+            $state = new BootstrapState(
+                'admitted',
+                $observed->invitation(),
+                $observed->assignment(),
+                $observed->audit()
+            );
         } catch (Throwable) {
             $state = new BootstrapState('admitted');
         }

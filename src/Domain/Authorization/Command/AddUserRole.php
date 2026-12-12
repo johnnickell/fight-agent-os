@@ -22,10 +22,10 @@ final readonly class AddUserRole implements Command
      * Constructs AddUserRole
      */
     public function __construct(
-        public TrustedOperator $operator,
-        public UserId $userId,
-        public RoleId $roleId,
-        public Uuid $invocationId
+        private TrustedOperator $operator,
+        private UserId $userId,
+        private RoleId $roleId,
+        private Uuid $invocationId
     ) {
     }
 
@@ -51,13 +51,45 @@ final readonly class AddUserRole implements Command
     }
 
     /**
+     * Returns the admitted operator attribution
+     */
+    public function operator(): TrustedOperator
+    {
+        return $this->operator;
+    }
+
+    /**
+     * Returns the target user identity
+     */
+    public function userId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
+     * Returns the role to add
+     */
+    public function roleId(): RoleId
+    {
+        return $this->roleId;
+    }
+
+    /**
+     * Returns the identity of this assignment invocation
+     */
+    public function invocationId(): Uuid
+    {
+        return $this->invocationId;
+    }
+
+    /**
      * @inheritDoc
      */
     public function toArray(): array
     {
         return [
-            'operator_id'    => $this->operator->operatorId->toString(),
-            'audit_actor_id' => $this->operator->auditActorId,
+            'operator_id'    => $this->operator->operatorId()->toString(),
+            'audit_actor_id' => $this->operator->auditActorId(),
             'user_id'        => $this->userId->toString(),
             'role_id'        => $this->roleId->toString(),
             'invocation_id'  => $this->invocationId->toString()

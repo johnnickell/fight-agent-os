@@ -9,7 +9,9 @@ use App\Adapter\Http\Action\Api\V1\Users\GetUserAction;
 use App\Adapter\Http\Api\Auth\BearerCredential;
 use App\Adapter\Http\Middleware\Api\Auth\ApiActionSecurity;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
+use App\Application\Authorization\Permission\QueryHandler\GetPermissionByNameHandler;
 use App\Application\Authorization\PermissionGuard;
+use App\Application\Security\Session\QueryHandler\CheckAccessSessionHandler;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
@@ -45,6 +47,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 
 /**
  * Exercises protected Action admission without an HTTP server or a database
@@ -160,12 +163,17 @@ final class ApiActionSecurityTest extends TestCase
         $roles = $this->createStub(RoleRepository::class);
         $roles->method('getByIds')->willReturn($case === 'allowed' ? [$role] : []);
 
+        $queryBus = AuthorityQueries::through(
+            new CheckAccessSessionHandler($users, $sessions, $tokens->clock),
+            new GetPermissionByNameHandler($permissions)
+        );
+
         return [
             new ApiActionSecurity(
                 new BearerCredential(),
-                new AuthenticateAccessToken($tokens->jwt, $users, $sessions, $tokens->clock),
+                new AuthenticateAccessToken($tokens->jwt, $queryBus),
                 new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $tokens->clock),
-                $permissions,
+                $queryBus,
                 new PermissionGuard()
             ),
             $tokens->jwt->encode($claims, $now->modify('+900 seconds')),

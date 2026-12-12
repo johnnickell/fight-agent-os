@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\Auth;
 
+use App\Domain\Security\Session\BrowserSessionOwnership;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
-use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Psr\Http\Message\ServerRequestInterface;
 
@@ -19,7 +19,7 @@ final readonly class ResetBrowserSession
     /**
      * Constructs ResetBrowserSession
      */
-    public function __construct(private RefreshCookie $cookie, private RefreshSessionRepository $sessions)
+    public function __construct(private RefreshCookie $cookie, private BrowserSessionOwnership $browserSessionOwnership)
     {
     }
 
@@ -33,8 +33,7 @@ final readonly class ResetBrowserSession
             return false;
         }
         $value = RefreshCredential::fromString($credential);
-        $session = $this->sessions->getByCredential($value) ?? $this->sessions->getByUsedCredential($value);
 
-        return $session !== null && $session->getUserId()->equals($target);
+        return $this->browserSessionOwnership->matchesBrowserSession($value, $target);
     }
 }

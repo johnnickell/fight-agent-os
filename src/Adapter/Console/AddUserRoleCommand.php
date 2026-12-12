@@ -91,8 +91,8 @@ final class AddUserRoleCommand extends Command
         } catch (IncompleteMembership $failure) {
             ConsoleUserOutput::failure(
                 $error,
-                $failure->state,
-                $operator->operatorId->toString(),
+                $failure->state(),
+                $operator->operatorId()->toString(),
                 $roleId->toString(),
                 self::FAILURE_MESSAGE,
                 false

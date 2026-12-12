@@ -28,6 +28,7 @@ use App\Application\Security\Password\PasswordSetting;
 use App\Application\Security\Session\SessionPresentation;
 use App\Domain\Security\Password\PasswordRejection;
 use App\Domain\Security\Password\PasswordStructure;
+use App\Domain\Security\Session\BrowserSessionOwnership;
 use DateInterval;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
@@ -490,10 +491,16 @@ final class PasswordActionsTest extends TestCase
         RefreshSessionRepository $sessions,
         PasswordManagement $owner
     ): CompletePasswordResetAction {
+        $ownership = $this->createStub(BrowserSessionOwnership::class);
+        $ownership->method('matchesBrowserSession')->willReturnCallback(
+            static fn(RefreshCredential $credential, UserId $target): bool =>
+                $sessions->getByCredential($credential)?->getUserId()->equals($target) ?? false
+        );
+
         return new CompletePasswordResetAction(
             $this->policy(),
             $owner,
-            new ResetBrowserSession(new RefreshCookie(), $sessions),
+            new ResetBrowserSession(new RefreshCookie(), $ownership),
             new ResetCompletionResponder($this->responses(), new BrowserSessionCookies($clock))
         );
     }

@@ -94,8 +94,8 @@ final class InviteUserCommand extends Command
         } catch (IncompleteMembership $failure) {
             ConsoleUserOutput::failure(
                 $error,
-                $failure->state,
-                $operator->operatorId->toString(),
+                $failure->state(),
+                $operator->operatorId()->toString(),
                 InstallationManagedPolicy::USER_ROLE_ID,
                 self::FAILURE_MESSAGE
             );

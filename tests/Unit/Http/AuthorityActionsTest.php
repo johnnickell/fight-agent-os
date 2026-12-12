@@ -64,6 +64,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
+use Tests\Support\AuthorityQueries;
 
 /**
  * Protects authority HTTP translation after central authentication
@@ -516,7 +517,7 @@ final class AuthorityActionsTest extends TestCase
             static fn(PermissionName $requested): ?Permission => $definitions[$requested->toString()] ?? null
         );
 
-        return new InstallationPermissionAdmission($users, $roles, $permissions);
+        return new InstallationPermissionAdmission(AuthorityQueries::installation($users, $roles, $permissions));
     }
 
     /**

@@ -9,12 +9,14 @@ use App\Adapter\Http\Api\Auth\BearerCredential;
 use App\Adapter\Http\Api\Auth\RequestAuthenticationContext;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
 use App\Application\Authorization\PermissionGuard;
+use App\Domain\Authorization\Permission\Query\GetPermissionByName;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\CurrentPrincipalProvider;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
+use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Messaging\Query\QueryBus;
 use LogicException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -37,7 +39,7 @@ final readonly class ApiActionSecurity implements MiddlewareInterface
         private BearerCredential $credentials,
         private AuthenticateAccessToken $authentication,
         private AuthoritativePrincipalResolver $principals,
-        private PermissionRepository $permissions,
+        private QueryBus $queryBus,
         private PermissionGuard $guard
     ) {
     }
@@ -48,13 +50,13 @@ final readonly class ApiActionSecurity implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $access = ActionAccess::inspect(RouteContext::fromRequest($request)->getRoute()?->getCallable());
-        if ($access->public) {
+        if ($access->isPublic()) {
             return $handler->handle($request);
         }
         // Invalid or unavailable catalog metadata is a configuration failure, never an authority grant.
-        foreach ($access->permissions as $name) {
-            $permission = $this->permissions->getByName($name);
-            if ($permission === null || !$permission->getName()->equals($name)) {
+        foreach ($access->permissions() as $name) {
+            $permission = $this->queryBus->fetch(new GetPermissionByName($name));
+            if (!$permission instanceof PermissionView || !$permission->getName()->equals($name)) {
                 throw new LogicException('Unavailable API Action permission declaration.');
             }
         }
@@ -69,7 +71,7 @@ final readonly class ApiActionSecurity implements MiddlewareInterface
         } catch (Throwable) {
             throw new AuthenticationRequired();
         }
-        $this->guard->assertAllowed($context, $access->permissions);
+        $this->guard->assertAllowed($context, $access->permissions());
 
         return $handler->handle($request
             ->withAttribute(AuthenticationContext::class, $authentication)

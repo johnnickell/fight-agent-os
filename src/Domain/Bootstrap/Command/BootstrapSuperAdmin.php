@@ -21,11 +21,11 @@ final readonly class BootstrapSuperAdmin implements Command
      * Constructs BootstrapSuperAdmin
      */
     public function __construct(
-        public TrustedOperator $operator,
-        public EmailAddress $email,
-        public UserId $userId
+        private TrustedOperator $operator,
+        private EmailAddress $email,
+        private UserId $userId
     ) {
-        if ($operator->operatorId->equals($userId)) {
+        if ($operator->operatorId()->equals($userId)) {
             throw new InvalidArgumentException('Bootstrap operator and target must differ.');
         }
     }
@@ -51,13 +51,37 @@ final readonly class BootstrapSuperAdmin implements Command
     }
 
     /**
+     * Returns the trusted operator
+     */
+    public function operator(): TrustedOperator
+    {
+        return $this->operator;
+    }
+
+    /**
+     * Returns the first administrator's invitation address
+     */
+    public function email(): EmailAddress
+    {
+        return $this->email;
+    }
+
+    /**
+     * Returns the intended first administrator identity
+     */
+    public function userId(): UserId
+    {
+        return $this->userId;
+    }
+
+    /**
      * @inheritDoc
      */
     public function toArray(): array
     {
         return [
-            'operator_id'    => $this->operator->operatorId->toString(),
-            'audit_actor_id' => $this->operator->auditActorId,
+            'operator_id'    => $this->operator->operatorId()->toString(),
+            'audit_actor_id' => $this->operator->auditActorId(),
             'email'          => $this->email->toString(),
             'user_id'        => $this->userId->toString()
         ];

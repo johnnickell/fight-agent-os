@@ -57,10 +57,11 @@ timing representations agree; they are not subsecond-identical. Future login/ref
 whole-second timing no later than JWT expiry, not round package DateTime upward. [Activation](ACTIVATION.md) now supplies this response mapping through `SessionResponder`; [canonical login](LOGIN.md) now reuses that response mapping. [Refresh](SESSION_CONTINUITY.md) uses the matching whole-second representation. Tests use representative fractional clocks and persisted hard deadlines, not only
 whole-second fixtures.
 
-The security adapter `AuthenticateAccessToken` resolves session and user fresh on every request using package repository ports,
-requires active lifecycle, owned usable session, matching token/user/session versions, and issuance no earlier
-than session creation. It rechecks token expiry after store access. Store failure denies without preserving
-SQL/exception chains. It returns package `AuthenticationContext` without permission projection.
+`AuthenticateAccessToken` verifies the token synchronously and sends only the needed non-secret claims through
+`QueryBus` to the registered `CheckAccessSessionHandler`. The handler reads the package user and session fresh,
+requires an active user and a usable owned session, and compares the authentication versions and issuance time.
+It rechecks token expiry after both reads. A failed check or store outage denies without exposing the exception.
+Only the adapter constructs the package `AuthenticationContext`; the query returns a boolean, not a principal.
 
 The registered API-v1 group uses `ApiActionSecurity` inside the [safe API boundary](SAFE_HTTP_ERRORS.md).
 It uses `BearerCredential` and the security adapter before constructing a fresh package

@@ -29,13 +29,13 @@ final readonly class OwnedSessionsData implements Arrayable
     {
         $records = [];
         $utc = new DateTimeZone('UTC');
-        $sessions = $this->page->sessions;
+        $sessions = $this->page->sessions();
         foreach ($sessions->records() as $session) {
             $device = $this->page->deviceFor($session->getSessionId());
             $records[] = [
                 'session_id'          => $session->getSessionId()->toString(),
-                'browser_family'      => $device->browserFamily->value,
-                'device_class'        => $device->deviceClass->value,
+                'browser_family'      => $device->browserFamily()->value,
+                'device_class'        => $device->deviceClass()->value,
                 'created_at'          => $session->getCreatedAt()->setTimezone($utc)->format(DATE_ATOM),
                 'last_activity_at'    => $session->getLastActivityAt()->setTimezone($utc)->format(DATE_ATOM),
                 'idle_expires_at'     => $session->getIdleExpiresAt()->setTimezone($utc)->format(DATE_ATOM),

@@ -43,6 +43,7 @@ use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
+use Tests\Support\AuthorityQueries;
 use Tooling\OpenApi\Document;
 
 /**
@@ -177,9 +178,7 @@ final class ResetCompletionApiTest extends TestCase
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM refresh_sessions'));
         $verifier = new AuthenticateAccessToken(
             $this->tokens->jwt,
-            $this->container->get(UserRepository::class),
-            $this->container->get(RefreshSessionRepository::class),
-            $this->clock
+            AuthorityQueries::withClock($this->container, $this->clock)
         );
         foreach ([$first, $second] as $prior) {
             try {

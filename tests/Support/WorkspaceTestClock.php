@@ -64,9 +64,7 @@ final class WorkspaceTestClock
         $container->set(AuthenticateAccessToken::class, static fn(Container $c): AuthenticateAccessToken =>
             new AuthenticateAccessToken(
                 $c->get(AccessJwt::class),
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $clock
+                AuthorityQueries::withClock($c, $clock)
             ));
         $container->set(AuthoritativePrincipalResolver::class, static fn(
             Container $c

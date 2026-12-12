@@ -43,22 +43,22 @@ final readonly class PostgresBootstrapProgress implements BootstrapProgress
     private function inspectSnapshot(BootstrapSuperAdmin $command): BootstrapState
     {
         $user = $this->inspection->fetchAssociative('SELECT email, state FROM users WHERE id = ?', [
-            $command->userId->toString()
+            $command->userId()->toString()
         ]);
         if ($user === false) {
             return new BootstrapState('unknown', 'missing', 'missing');
         }
-        if ($user['email'] !== $command->email->toString() || $user['state'] !== 'pending_activation') {
+        if ($user['email'] !== $command->email()->toString() || $user['state'] !== 'pending_activation') {
             return new BootstrapState('unknown');
         }
         $roles = $this->inspection->fetchFirstColumn('SELECT role_id FROM user_role_assignments WHERE user_id = ?', [
-            $command->userId->toString()
+            $command->userId()->toString()
         ]);
         $completed = $this->inspection->fetchOne(
             <<<'SQL'
 SELECT 1 FROM audit_evidence WHERE actor_id = ? AND subject_id = ? AND subject_type = 'user' AND action = ?
 SQL,
-            [$command->operator->auditActorId, $command->userId->toString(), 'user.bootstrap_completed']
+            [$command->operator()->auditActorId(), $command->userId()->toString(), 'user.bootstrap_completed']
         ) !== false;
 
         // Target state alone cannot show that the handler passed its presence check.
