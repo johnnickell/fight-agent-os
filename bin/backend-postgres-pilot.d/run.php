@@ -10,6 +10,18 @@ use Testcontainers\Wait\WaitForExec;
 use Throwable;
 
 $root = dirname(__DIR__, 2);
+$entries = scandir($root);
+if ($entries === false) {
+    fwrite(STDERR, "Cannot check the checkout for local environment files.\n");
+    exit(2);
+}
+foreach ($entries as $entry) {
+    $name = strtolower($entry);
+    if ($name === '.env' || (str_starts_with($name, '.env.') && $entry !== '.env.example')) {
+        fwrite(STDERR, "Refusing .env or .env.* (except .env.example). Use a clean isolated worktree.\n");
+        exit(2);
+    }
+}
 $autoload = $root.'/var/postgres-pilot/vendor/autoload.php';
 if (!is_file($autoload)) {
     fwrite(STDERR, "Run ./bin/backend-postgres-pilot setup first.\n");
