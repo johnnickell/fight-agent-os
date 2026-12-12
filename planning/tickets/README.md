@@ -169,4 +169,5 @@
 | [TICKET-00164](00164-TICKET.md) | Set matching macOS workspace defaults with one command | done | [EPIC-00032](../epics/00032-EPIC.md) |
 | [TICKET-00165](00165-TICKET.md) | Research Ghostty, Bash, Vim, and other theme targets | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
 | [TICKET-00166](00166-TICKET.md) | Save web appearance as a user preference | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
+| [TICKET-00167](00167-TICKET.md) | Keep task source and disposable runtime outside shared development mounts | ready-for-agent | [EPIC-00033](../epics/00033-EPIC.md) |
 <!-- /planning:records -->
