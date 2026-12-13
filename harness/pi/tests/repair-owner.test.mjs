@@ -823,11 +823,35 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         oldBranchOpen = true;
         await assert.rejects(resolve, conflict);
         assert.throws(onRestart.check, conflict);
+        oldBranchOpen = false;
+
+        const cancelled = stageEntry({ ...failedDispatch.data, attempt: join(resumed.run, 'replacement-qa-cancelled'),
+          executionSettled: true, admitted: false, state: 'not-started', id: null, reason: 'abort', acceptance: false });
+        completed.push(cancelled.data);
+        mkdirSync(cancelled.data.attempt);
+        writeFileSync(receiptPath(cancelled), JSON.stringify(cancelled.data));
+        const afterCancellation = [prior[0], prior[1], cancelled, ...saved.slice(-2)];
+        save(afterCancellation);
+        rmSync(failedOutcome.data.attempt, { recursive: true });
+        rmSync(additional.at(-1).data.attempt, { recursive: true });
+        const resumedQa = await resolve();
+        assert.deepEqual([resumedQa.previous, resumedQa.repairsUsed, resumedQa.limit], [refused, 1, 5]);
+        const preflightAfterCancellation = [...entries, ...afterCancellation];
+        checkPublicationStage(ctx, retryRequest, preflightAfterCancellation).check();
+        assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, preflightAfterCancellation), /retry the refused replacement stage/i);
+        assert.equal(readFileSync(receiptPath(cancelled), 'utf8'), JSON.stringify(cancelled.data));
+
+        const strayDispatch = stageEntry({ ...failedDispatch.data, attempt: cancelled.data.attempt });
+        assert.throws(() => checkPublicationStage(ctx, retryRequest,
+          [...entries, ...afterCancellation.slice(0, 2), strayDispatch, ...afterCancellation.slice(2)]), /dispatch and reopening checkpoint/);
+        writeFileSync(receiptPath(cancelled), JSON.stringify({ ...cancelled.data, reason: 'launch-failed' }));
+        await assert.rejects(resolve, /saved stage outcomes disagree with Pi history/);
+        assert.throws(() => checkPublicationStage(ctx, retryRequest, preflightAfterCancellation), /outcome disagrees with Pi history/);
       }
     } finally {
       oldBranchOpen = false;
       writeFileSync(file, before);
-      for (const outcome of completed) rmSync(outcome.attempt, { recursive: true });
+      for (const outcome of completed) rmSync(outcome.attempt, { recursive: true, force: true });
     }
   });
   // Upstream re-closure between stages must hold, even after the coordinator has fetched it.

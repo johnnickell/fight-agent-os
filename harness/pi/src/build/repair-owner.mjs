@@ -243,12 +243,12 @@ const unadmittedPublication = row => row.executionSettled === true && row.admitt
 const matchesDispatch = (dispatch, outcome) => dispatch?.executionSettled === false && dispatch.attempt === outcome.attempt &&
   Object.keys(dispatch).every(key => key === 'executionSettled' || isDeepStrictEqual(dispatch[key], outcome[key]));
 
-const matchesReplacementDispatch = (dispatch, outcome, reopening) => matchesDispatch(dispatch, outcome) &&
+const replacementIdentity = (row, reopening) =>
   ['workflow', 'context', 'route', 'parent', 'task', 'attempt', 'role', 'checkout', 'base', 'branch', 'head',
-    'provider', 'model', 'thinking', 'requestDigest'].every(key => typeof dispatch[key] === 'string' && dispatch[key].length > 0) &&
-  dispatch.route === 'upstream-sdk-stage' && /^[0-9a-f]{40}$/.test(dispatch.head) && /^[0-9a-f]{64}$/.test(dispatch.requestDigest) &&
-  typeof dispatch.repair === 'boolean' && Number.isSafeInteger(dispatch.repairsUsed) && Number.isSafeInteger(dispatch.repairLimit) &&
-  (outcome.role !== 'land' || dispatch.publicationBase === reopening.merged.baseBranch);
+    'provider', 'model', 'thinking', 'requestDigest'].every(key => typeof row[key] === 'string' && row[key].length > 0) &&
+  row.route === 'upstream-sdk-stage' && /^[0-9a-f]{40}$/.test(row.head) && /^[0-9a-f]{64}$/.test(row.requestDigest) &&
+  typeof row.repair === 'boolean' && Number.isSafeInteger(row.repairsUsed) && Number.isSafeInteger(row.repairLimit) &&
+  (row.role !== 'land' || row.publicationBase === reopening.merged.baseBranch);
 
 function replacementCandidate(stages, request, reopening) {
   const engineer = stages.findLast(row => row.role === 'engineer' && row.admitted === true);
@@ -273,20 +273,28 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   const mismatch = () => Error('The unadmitted replacement does not match its dispatch and reopening checkpoint');
   if (!unadmittedPublication(last)) throw mismatch();
   let index = attempts.length - 1;
-  // A refusal and a settled assessor error can alternate without replacing the verified candidate.
-  while (index > anchor && attempts[index].data.state === 'error') {
-    const outcome = attempts[index].data, dispatch = attempts[index - 1];
-    const assessorError = ['reviewer', 'qa'].includes(outcome.role) && outcome.executionSettled === true &&
-      outcome.admitted === true && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
-    if ((!unadmittedPublication(outcome) && !assessorError) || index - 1 <= anchor ||
-        !matchesReplacementDispatch(dispatch.data, outcome, reopening) || outcome.role !== last.role || outcome.head !== last.head ||
-        outcome.revisionPublication !== undefined || ['workflow', 'parent', 'task', 'base', 'context'].some(key => outcome[key] !== land[key]) ||
+  // These outcomes did not replace the verified candidate. A pre-dispatch outcome has no paired row.
+  while (index > anchor && ['error', 'not-started'].includes(attempts[index].data.state)) {
+    const entry = attempts[index], outcome = entry.data, dispatch = attempts[index - 1];
+    const noDispatch = outcome.state === 'not-started';
+    const noPublication = !outcome.publication && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
+    const assessorError = outcome.state === 'error' && ['reviewer', 'qa'].includes(outcome.role) &&
+      outcome.executionSettled === true && outcome.admitted === true && noPublication;
+    const notStarted = noDispatch && outcome.executionSettled === true && outcome.admitted === false && outcome.id === null &&
+      outcome.acceptance === false && outcome.session === undefined && outcome.effective === undefined && noPublication &&
+      !attempts.some(other => other !== entry && other.data.attempt === outcome.attempt);
+    const start = noDispatch ? entry : dispatch;
+    if (!(noDispatch ? notStarted && replacementIdentity(outcome, reopening) :
+        (unadmittedPublication(outcome) || assessorError) && index - 1 > anchor &&
+        matchesDispatch(dispatch.data, outcome) && replacementIdentity(dispatch.data, reopening)) ||
+        outcome.role !== last.role || outcome.head !== last.head || outcome.revisionPublication !== undefined ||
+        ['workflow', 'parent', 'task', 'base', 'context'].some(key => outcome[key] !== land[key]) ||
         dirname(outcome.attempt) !== dirname(land.attempt) || outcome.checkout !== reopening.checkout || outcome.branch !== reopening.branch) {
       throw mismatch();
     }
-    stageHistory(entries.slice(0, entries.indexOf(dispatch)), outcome, land.parent, undefined, reopening);
+    stageHistory(entries.slice(0, entries.indexOf(start)), outcome, land.parent, undefined, reopening);
     checkReceipt(outcome);
-    index -= 2;
+    index -= noDispatch ? 1 : 2;
   }
   if (index === anchor) {
     if (last.role !== 'engineer' || last.head !== reopening.onto) throw mismatch();
