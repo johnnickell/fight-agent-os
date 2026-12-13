@@ -49,6 +49,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -309,6 +311,13 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
+| — | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | ready-for-agent | [TASK-00735](00735-TASK.md) | — |
+| — | [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | ready-for-agent | [TASK-00736](00736-TASK.md), [TASK-00737](00737-TASK.md) | — |
+| — | [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
+| — | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
+| — | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
+| — | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
+| — | [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md), [TASK-00740](00740-TASK.md), [TASK-00741](00741-TASK.md) | — |
 
 ## Owner decision needed
 

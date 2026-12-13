@@ -170,4 +170,7 @@
 | [TICKET-00165](00165-TICKET.md) | Research Ghostty, Bash, Vim, and other theme targets | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
 | [TICKET-00166](00166-TICKET.md) | Save web appearance as a user preference | ready-for-agent | [EPIC-00032](../epics/00032-EPIC.md) |
 | [TICKET-00167](00167-TICKET.md) | Keep task source and disposable runtime outside shared development mounts | ready-for-agent | [EPIC-00033](../epics/00033-EPIC.md) |
+| [TICKET-00168](00168-TICKET.md) | Explain execution and hand selected improvements to Planning | ready-for-agent | [EPIC-00034](../epics/00034-EPIC.md) |
+| [TICKET-00169](00169-TICKET.md) | Check whether a change improved delivery across comparable work | ready-for-agent | [EPIC-00034](../epics/00034-EPIC.md) |
+| [TICKET-00170](00170-TICKET.md) | Scale a manual audit across workers and repositories | ready-for-agent | [EPIC-00034](../epics/00034-EPIC.md) |
 <!-- /planning:records -->

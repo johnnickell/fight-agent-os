@@ -737,4 +737,13 @@
 | [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00733](00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | ready-for-agent | — |
+| [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
+| [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
 <!-- /planning:records -->
