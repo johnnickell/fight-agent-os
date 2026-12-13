@@ -116,10 +116,13 @@ the shell takes precedence. No per-terminal export is needed for ordinary startu
 
 Compose files, project and env files are selected explicitly, independent of ambient `COMPOSE_FILE`, project
 names or auto-loaded overrides. Ordinary main uses only `compose.yaml` and its explicit `.env`; it never loads
-`var/main-ingress.yaml` or generated task overrides. Worktree overrides/settings live in canonical ignored
-`var/worktrees/<project>/`. Source mounts/build contexts point to the registered checkout; output is separate
-per project and execution evidence stays under
-`.runs/compose/<project>/`. Tooling mounts the native Git common directory read-only at its actual absolute
+`var/main-ingress.yaml` or generated task overrides. For a worktree, use
+`bin/runtime --worktree /absolute/checkout inspect` to see its selected runtime. Overrides and private settings
+live there; Compose mounts its `output/` at `/app/var`. Legacy runtimes use `<main>/var/worktrees/<project>`
+and `<main>/.runs/compose/<project>` for the cache. A sibling runtime uses `compose/` within its selected runtime
+as the cache. See [how paths are selected](resource-lifecycle/README.md#worktree-path-and-runtime-selection)
+and the [layout contract](LOCAL_TOOLING.md#worktree-layout-support). Source mounts and build contexts point to
+the registered checkout. Tooling mounts the native Git common directory read-only at its actual absolute
 path so registered-worktree `.git` locators work inside the container; no metadata copy or write mount is added.
 Application boot never depends on execution evidence under `.runs/`.
 

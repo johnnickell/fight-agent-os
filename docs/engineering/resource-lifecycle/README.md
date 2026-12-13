@@ -18,6 +18,24 @@ The arrows show ordered effects and continuations, not necessarily direct calls.
 host tooling source; it is not a runtime observation. It omits the application request path, shared ingress
 supply, main runtime, runtime-free fixtures, and detailed filesystem, publication and consumer guards.
 
+## Worktree path and runtime selection
+
+![Worktree selection, runtime mappings, refusal, and guarded retirement](worktree-paths.png)
+
+**Existing implementation at `bff1295b9fa951af4e6d8d3852d74c953b94902b`.** The diagram above this section records
+an earlier implementation. This view traces only how the host chooses the paths for an existing worktree.
+[Editable Python](worktree-paths.py) · [Layout contract](../LOCAL_TOOLING.md#worktree-layout-support).
+
+| Step | Source trace at `bff1295b9fa951af4e6d8d3852d74c953b94902b` |
+|---|---|
+| 1 | [`Installation::resolve/project`](../../../scripts/Runtime/Installation.php) checks the Git common directory, selects the exact registered path and derives the branch-independent Compose project. A removed-source retry selects the original path or a validated locator; a live registration takes precedence over the locator's recorded ref. |
+| 2a–2b | [`WorktreeLayout::state/check`](../../../scripts/Runtime/WorktreeLayout.php) checks both roots and the legacy cache. Existing legacy state or cache stays in place. An exact sibling source slot with neither uses its sibling runtime. Competing state, aliases, or a sibling runtime without the corresponding source slot are refused. |
+| 3–4 | [`Installation::locator/writeLocator/prepare/cache`](../../../scripts/Runtime/Installation.php) validates the saved path and project and, for a pinned locator, the canonical main, runtime path and directory identity. Preparation preserves a valid existing locator, including legacy bytes. Compose binds the selected `output/` and cache, not the other layout. |
+| 5 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) runs teardown before independent source/ref qualification. The locator does not waive exact revision, publication or fixture proof, effective-hook checks, or the native consumer guards. |
+
+This is a source trace, not a runtime observation. It omits main startup, QA selector handling, certificate
+planning, actual consumer checks and the supplier's HTTPS routing. New allocation still uses the legacy default.
+
 ## Automatic retirement of delivered task dependencies
 
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
