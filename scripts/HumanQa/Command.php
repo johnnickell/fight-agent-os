@@ -294,10 +294,13 @@ final class Command
      */
     private function environments(?string $branch = null, ?array $slots = null, ?string $task = null): array
     {
-        $claims = $task === null ? null : fn (array $entry): bool => $this->claimsTask($entry, $task);
+        $claims = $task === null ? null : fn (string $path, string $ref): bool => $this->claimsTask($path, $ref, $task);
         $entries = [];
         foreach (Native::registrations($this->main) as $entry) {
-            if (($branch !== null && $entry['branch'] !== $branch) || ($claims !== null && !$claims($entry))) {
+            if (
+                ($branch !== null && $entry['branch'] !== $branch)
+                || ($claims !== null && !$claims($entry['path'], $entry['branch']))
+            ) {
                 continue;
             }
             if (preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
@@ -360,14 +363,12 @@ final class Command
 
     /**
      * Checks for a possible claim before qualifying its registration or locator
-     *
-     * @phpstan-param array{path:string,branch:string} $entry
      */
-    private function claimsTask(array $entry, string $task): bool
+    private function claimsTask(string $path, string $branch, string $task): bool
     {
-        return str_starts_with($entry['branch'], 'qa/'.$task.'/')
-            || (preg_match(self::QA_SLUG, basename($entry['path']), $match) === 1 && $match[1] === $task
-                && in_array($entry['path'], $this->slots($task, $match[2]), true));
+        return str_starts_with($branch, 'qa/'.$task.'/')
+            || (preg_match(self::QA_SLUG, basename($path), $match) === 1 && $match[1] === $task
+                && in_array($path, $this->slots($task, $match[2]), true));
     }
 
     /**

@@ -104,7 +104,7 @@ final readonly class Installation
      * Lists validated state locators, optionally discovering additional claims outside known slots
      *
      * @phpstan-param list<string>|null $checkouts
-     * @phpstan-param (callable(array{path:string,branch:string}): bool)|null $claims
+     * @phpstan-param (callable(string, string): bool)|null $claims
      * @return list<array{path:string,branch:string}>
      */
     public static function located(string $main, ?array $checkouts = null, ?callable $claims = null): array
@@ -129,11 +129,9 @@ final readonly class Installation
                 continue;
             }
             if (!$exact) {
-                $identity = [
-                    'path'   => is_string($data['path'] ?? null) ? $data['path'] : '',
-                    'branch' => is_string($data['branch'] ?? null) ? $data['branch'] : ''
-                ];
-                if ($claims === null || !$claims($identity)) {
+                $source = is_string($data['path'] ?? null) ? $data['path'] : '';
+                $branch = is_string($data['branch'] ?? null) ? $data['branch'] : '';
+                if ($claims === null || !$claims($source, $branch)) {
                     continue;
                 }
             }
