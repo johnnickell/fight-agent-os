@@ -339,12 +339,14 @@ with `--force-delete` while its ordinary clean-worktree and approved-hook checks
 The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
 Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
 
-If source is already gone but configuration remains, repeat down through its locator, then let Worktrunk handle
-the exact surviving branch under Land's source/delivery qualification. An explicitly owned fixture with absent source/registration can
-instead resume with its exact unchanged expected ref OID and canonical HEAD ancestry proof, just like a present
-fixture; no fabricated delivery callback is needed. Effective hooks and native non-force policy still apply.
-If source, ref and registration are all absent, the same guarded
-callable completes public down and retires the remaining locator/config without requiring publication again.
+If source is already gone but configuration remains, repeat through the exact original path. Down still uses
+`locator.json`. Just before invoking Worktrunk, guarded removal writes `finish.json` beside the locator, with
+its qualified branch, expected revision and removal mode. The original locator is not rewritten after a rename.
+On retry, Worktrunk can handle that exact surviving branch under the usual delivery, QA or fixture checks.
+Without exact finish proof, retain ref and config rather than guessing from the preparation branch. Older QA
+sessions can still use the validated, fixed QA-purpose ref and full OID. If the proven source, ref and
+registration are all absent, the guard completes public down and retires the remaining config without requiring
+publication again.
 After configuration retirement, repeat public down/finish with the **exact original absolute path**. Successful
 native inventory still checks/disposes that path's deterministic Docker project without writing replacement
 configuration. Only an absent original path/registration is already completed; no branch discovery/deletion or

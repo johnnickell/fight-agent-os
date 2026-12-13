@@ -102,8 +102,10 @@ intentionally retained unmerged ref is labeled separately, not reported as a run
 Existing QA registrations and teardown locators keep their exact path. List and reuse recognize
 `<main>/.runs/worktrees/`, the [repository-scoped sibling layout](LOCAL_TOOLING.md#worktree-layout-support),
 and the former flat `<main-parent>/.worktrees/`. Each uses the matching `qa-task-NNNNN-FULL_OID` slug.
-List folds a registration and its locator into one row. Down accepts a full OID when it selects one environment;
-use the exact checkout if more than one matches. Exact-path down remains repeatable after locator retirement.
+List folds a registration and its locator into one row. If a full OID matches independent QA refs, use the
+exact checkout to select one. If two paths claim the same QA ref, both are held even when selected by exact
+path. Reconcile which registration or locator owns that ref before retrying; do not discard either to force
+a match. An unrelated exact-path down can still proceed. Exact-path down remains repeatable after locator retirement.
 New allocations still use `<main>/.runs/worktrees/`. An alias or an arbitrary moved path does not gain
 ownership from its ref name.
 

@@ -100,16 +100,25 @@ final readonly class Installation
     /**
      * Lists validated, deduplicated state locators for local discovery
      *
+     * @phpstan-param list<string>|null $checkouts
      * @return list<array{path:string,branch:string}>
      */
-    public static function located(string $main): array
+    public static function located(string $main, ?array $checkouts = null): array
     {
+        $projects = $checkouts === null ? null : array_map(
+            static fn (string $checkout): string => self::project($main, $checkout),
+            $checkouts
+        );
         $result = [];
-        foreach (WorktreeLayout::locators($main) as $path) {
+        foreach (WorktreeLayout::locators($main, $projects) as $path) {
             $entry = self::readLocator($path);
             $checkout = $entry['path'];
             $installation = new self($main, $checkout, self::project($main, $checkout), null, true);
-            Native::require($installation->state().'/locator.json' === $path, 'Invalid teardown locator: '.$path);
+            Native::require(
+                $installation->state().'/locator.json' === $path
+                && ($checkouts === null || in_array($checkout, $checkouts, true)),
+                'Invalid teardown locator: '.$path
+            );
             $locator = $installation->locator();
             Native::require($locator !== null, 'Runtime locator disappeared: '.$path);
             $result[] = $locator;

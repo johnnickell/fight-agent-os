@@ -78,14 +78,25 @@ final class WorktreeLayout
     /**
      * Returns the exact locator files in both reserved state roots
      *
+     * @phpstan-param list<string>|null $projects
      * @return list<string>
      */
-    public static function locators(string $main): array
+    public static function locators(string $main, ?array $projects = null): array
     {
         $result = [];
         foreach (self::roots($main) as $root) {
             self::check($root);
             if (!is_dir($root)) {
+                continue;
+            }
+            if ($projects !== null) {
+                foreach ($projects as $project) {
+                    $directory = $root.'/'.$project;
+                    self::check($directory);
+                    if (Native::exists($directory.'/locator.json')) {
+                        $result[] = $directory.'/locator.json';
+                    }
+                }
                 continue;
             }
             foreach (new \FilesystemIterator($root) as $entry) {

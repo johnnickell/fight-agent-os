@@ -288,13 +288,15 @@ final class Command
     /**
      * Lists native QA registrations, interruption locators and retained refs
      *
+     * @phpstan-param list<string>|null $slots
      * @return list<Entry>
      */
-    private function environments(): array
+    private function environments(?string $branch = null, ?array $slots = null): array
     {
         $entries = [];
         foreach (Native::registrations($this->main) as $entry) {
-            if (preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
+            if (($branch === null || $entry['branch'] === $branch)
+                && preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
                 Native::require(
                     $this->known($entry['path'], $match[1], $match[2]),
                     'QA ref registered at an unexpected path; inspect ownership'
@@ -302,7 +304,7 @@ final class Command
                 $entries[$entry['path']] = $entry + ['task' => strtoupper($match[1]), 'revision' => $match[2]];
             }
         }
-        foreach (Installation::located($this->main) as $entry) {
+        foreach (Installation::located($this->main, $slots) as $entry) {
             if (preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
                 $checkout = $entry['path'];
                 Native::require(
@@ -319,16 +321,19 @@ final class Command
             'git', 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads/qa/'
             ], $this->main)) as $row
         ) {
-            [$branch, $actual] = explode(' ', $row, 2);
+            [$ref, $actual] = explode(' ', $row, 2);
+            if ($branch !== null && $ref !== $branch) {
+                continue;
+            }
             Native::require(
-                preg_match(self::QA_REF, $branch, $match) === 1,
+                preg_match(self::QA_REF, $ref, $match) === 1,
                 'Unknown QA-purpose ref; inspect native Git inventory'
             );
-            if (!isset($branches[$branch])) {
+            if (!isset($branches[$ref])) {
                 $checkout = $this->location($match[1], $match[2]);
                 $entries[$checkout] ??= [
                     'path'         => $checkout,
-                    'branch'       => $branch,
+                    'branch'       => $ref,
                     'task'         => strtoupper($match[1]),
                     'revision'     => $match[2],
                     'ref_revision' => $actual
@@ -493,7 +498,24 @@ final class Command
      */
     private function down(string $selector): int
     {
-        $entries = $this->environments();
+        $requested = null;
+        if (str_starts_with($selector, '/')) {
+            Native::require(
+                preg_match(self::QA_SLUG, basename($selector), $match) === 1
+                && $this->known($selector, $match[1], $match[2]),
+                'No matching QA environment; use the exact original QA checkout path'
+            );
+            $branch = 'qa/'.$match[1].'/'.$match[2];
+            $requested = [
+                'path'     => $selector,
+                'task'     => strtoupper($match[1]),
+                'revision' => $match[2],
+                'branch'   => $branch
+            ];
+            $entries = $this->environments($branch, $this->slots($match[1], $match[2]));
+        } else {
+            $entries = $this->environments();
+        }
         $matches = array_values(array_filter($entries, static fn (array $entry): bool => in_array(
             $selector,
             [$entry['path'], $entry['branch'], $entry['task'], $entry['revision'], basename($entry['path'])],
@@ -503,20 +525,8 @@ final class Command
             count($matches) <= 1,
             'Ambiguous QA selector; matching paths: '.implode(', ', array_column($matches, 'path'))
         );
-        $entry = $matches[0] ?? null;
-        if ($entry === null) {
-            Native::require(
-                preg_match(self::QA_SLUG, basename($selector), $match) === 1
-                && $this->known($selector, $match[1], $match[2]),
-                'No matching QA environment; use the exact original QA checkout path'
-            );
-            $entry = [
-                'path'     => $selector,
-                'task'     => strtoupper($match[1]),
-                'revision' => $match[2],
-                'branch'   => 'qa/'.$match[1].'/'.$match[2]
-            ];
-        }
+        $entry = $matches[0] ?? $requested;
+        Native::require($entry !== null, 'No matching QA environment; use the exact original QA checkout path');
         $branch = $entry['branch'];
         self::checkCompetingPaths(array_filter(
             $entries,
@@ -649,15 +659,29 @@ final class Command
      */
     private function known(string $checkout, string $task, string $oid): bool
     {
-        $current = $this->location($task, $oid);
-        $former = dirname($this->main).'/.worktrees/'.basename($current);
-        $external = WorktreeLayout::external($this->main).'/source/'.basename($current);
-        if (!in_array($checkout, [$current, $former, $external], true)) {
+        if (!in_array($checkout, $this->slots($task, $oid), true)) {
             return false;
         }
         WorktreeLayout::check($checkout);
 
         return true;
+    }
+
+    /**
+     * Lists every legal owner path for one QA-purpose ref
+     *
+     * @return list<string>
+     */
+    private function slots(string $task, string $oid): array
+    {
+        $current = $this->location($task, $oid);
+        $slug = basename($current);
+
+        return [
+            $current,
+            dirname($this->main).'/.worktrees/'.$slug,
+            WorktreeLayout::external($this->main).'/source/'.$slug
+        ];
     }
 
     /**

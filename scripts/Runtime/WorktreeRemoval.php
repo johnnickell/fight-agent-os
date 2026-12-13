@@ -91,7 +91,16 @@ final class WorktreeRemoval
             $workingDirectory !== false && $checkout !== $main && $checkout !== realpath($workingDirectory),
             'Main/current checkout is never disposable; runtime qualification completed'
         );
+        $present = in_array($checkout, array_column(Native::registrations($main), 'path'), true);
+        Native::require(
+            $present === Native::exists($checkout) && !is_link($checkout),
+            'Source path/registration mismatch; inspect partial effects'
+        );
+        $mode = $delivery !== null ? 'delivery' : ($qaRevision ? 'qa' : 'fixture');
         $branch = $entry['branch'];
+        if (!$present && !$runtimeFreeFixture) {
+            $branch = self::finishBranch($installation, $mode, $oid, $qaRevision ? $branch : null);
+        }
         $retireDependencies = $delivery !== null && !$qaRevision && !$runtimeFreeFixture
             && str_starts_with($branch, 'feature/');
         Native::require(!$runtimeFreeFixture || !str_starts_with(
@@ -104,11 +113,6 @@ final class WorktreeRemoval
         ).'$~D', $branch) === 1
             && preg_match('/^[a-f0-9]{40}$/D', $oid) === 1), 'Exact QA-purpose ref/revision required');
         $ref = $branch === '' ? null : 'refs/heads/'.$branch;
-        $present = in_array($checkout, array_column(Native::registrations($main), 'path'), true);
-        Native::require(
-            $present === Native::exists($checkout) && !is_link($checkout),
-            'Source path/registration mismatch; inspect partial effects'
-        );
         $refOid = static function () use ($main, $ref): string {
             if ($ref === null) {
                 return '';
@@ -264,6 +268,16 @@ final class WorktreeRemoval
         SourceProtection::release($installation, $targets);
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
+        if ($present && !$runtimeFreeFixture) {
+            $state = $installation->state();
+            Native::writePrivate($state.'/finish.json', Native::json([
+                'locator' => self::locatorDigest($state),
+                'mode'    => $mode,
+                'oid'     => $oid,
+                'branch'  => $branch
+            ])."\n");
+            $sourceState();
+        }
         [
             $exit,
             $stdout
@@ -302,6 +316,46 @@ final class WorktreeRemoval
         );
 
         return $complete($actual['branch_outcome']);
+    }
+
+    /**
+     * Recovers the qualified finish branch without using the preparation ref as proof
+     */
+    private static function finishBranch(Installation $installation, string $mode, string $oid, ?string $qa): string
+    {
+        $state = $installation->state();
+        $path = $state.'/finish.json';
+        if (!Native::exists($path) && $qa !== null) {
+            // Older QA sessions have an exact fixed-purpose ref in the validated locator.
+            return $qa;
+        }
+        Native::require(
+            is_file($path) && Native::canonical($path) === $path,
+            'Exact finish ref is unproven; retain local ref and configuration: '.$path
+        );
+        $proof = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+        Native::require(
+            is_string($proof['branch'] ?? null) && ($qa === null || $proof['branch'] === $qa)
+            && ($proof['mode'] ?? null) === $mode && ($proof['oid'] ?? null) === $oid
+            && ($proof['locator'] ?? null) === self::locatorDigest($state),
+            'Exact finish proof does not match this request; retain local ref and configuration: '.$path
+        );
+        if ($proof['branch'] !== '') {
+            Native::run(['git', 'check-ref-format', 'refs/heads/'.$proof['branch']], $installation->main);
+        }
+
+        return $proof['branch'];
+    }
+
+    /**
+     * Binds finish proof to the existing runtime locator without changing the locator
+     */
+    private static function locatorDigest(string $state): string
+    {
+        $path = $state.'/locator.json';
+        Native::require(is_file($path) && Native::canonical($path) === $path, 'Missing exact finish locator: '.$path);
+
+        return hash('sha256', Native::read($path));
     }
 
     /**

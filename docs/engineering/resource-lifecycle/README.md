@@ -34,7 +34,10 @@ an earlier implementation. This view traces only how the host chooses the paths 
 | 5 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) runs teardown before independent source/ref qualification. The locator does not waive exact revision, publication or fixture proof, effective-hook checks, or the native consumer guards. |
 
 This is a source trace, not a runtime observation. It omits main startup, QA selector handling, certificate
-planning, actual consumer checks and the supplier's HTTPS routing. New allocation still uses the legacy default.
+planning, actual consumer checks, detailed finish-ref recovery and the supplier's HTTPS routing. Step 5 still
+applies to [finish-ref recovery](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task): a surviving
+locator can identify the runtime without proving which ref was qualified for removal. New allocation still uses
+the legacy default.
 
 ## Automatic retirement of delivered task dependencies
 
