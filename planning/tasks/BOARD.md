@@ -806,5 +806,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | — (standalone bug) | done | — | [PR #477](https://github.com/johnnickell/fight-agent-os/pull/477) |
 | — | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | — (standalone bug) | done | — | [PR #473](https://github.com/johnnickell/fight-agent-os/pull/473) |
 | — | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #484](https://github.com/johnnickell/fight-agent-os/pull/484) |
-| — | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | — |
+| — | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #485](https://github.com/johnnickell/fight-agent-os/pull/485) |
 <!-- /planning:board -->
