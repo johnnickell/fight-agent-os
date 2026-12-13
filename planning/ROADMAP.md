@@ -115,6 +115,12 @@ instructions they are evaluating.
    separate. Revisit scheduling after the manual loop proves useful and production identity, memory and
    access controls are ready for a separate decision.
 
+**Aim for a 10× improvement every year.** Use a [monthly, operator-led retro](tasks/00744-TASK.md) to
+check the previous change, find the next constraint and propose one measurable experiment. Pilot accepted
+user outcomes per active human hour on a fixed mix of work. Count recovery and failed attempts. Compare
+with the prior year and credit gains only within agreed quality, elapsed time and cost limits. Report
+the measured result even when it falls short. Keep scheduling a separate decision.
+
 The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
 ## Current planning handoff

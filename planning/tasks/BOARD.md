@@ -318,6 +318,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
 | — | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
 | — | [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md), [TASK-00740](00740-TASK.md), [TASK-00741](00741-TASK.md) | — |
+| — | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00741](00741-TASK.md) | — |
 
 ## Owner decision needed
 
