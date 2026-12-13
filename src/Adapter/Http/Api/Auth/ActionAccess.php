@@ -30,13 +30,18 @@ final readonly class ActionAccess
     /**
      * Constructs ActionAccess
      *
-     * @param boolean                 $public
+     * @param boolean          $public
      * @param PermissionName[] $permissions
+     * @param PermissionName[] $installationPermissions
      *
      * @phpstan-param list<PermissionName> $permissions
+     * @phpstan-param list<PermissionName> $installationPermissions
      */
-    private function __construct(private bool $public, private array $permissions)
-    {
+    private function __construct(
+        private bool $public,
+        private array $permissions,
+        private array $installationPermissions
+    ) {
     }
 
     /**
@@ -87,12 +92,17 @@ final readonly class ActionAccess
                 throw new LogicException();
             }
             $permissions = [];
+            $installationPermissions = [];
             foreach ($required as $marker) {
                 $permission = $marker->newInstance();
-                $permissions[] = PermissionName::fromString($permission->name());
+                $name = PermissionName::fromString($permission->name());
+                $permissions[] = $name;
+                if ($permission->requiresInstallationAdmission()) {
+                    $installationPermissions[] = $name;
+                }
             }
 
-            return new self($public !== [], $permissions);
+            return new self($public !== [], $permissions, $installationPermissions);
         } catch (Throwable) {
             throw new LogicException('Invalid API Action access declaration.');
         }
@@ -114,5 +124,15 @@ final readonly class ActionAccess
     public function permissions(): array
     {
         return $this->permissions;
+    }
+
+    /**
+     * Returns the permissions that also require installation admission
+     *
+     * @return list<PermissionName>
+     */
+    public function installationPermissions(): array
+    {
+        return $this->installationPermissions;
     }
 }

@@ -24,8 +24,11 @@ try {
     ...Object.values(manifest.bin), ...manifest.pi.extensions,
     ...engineManifest.pi.extensions.map((path) => `${engine}/${path.replace(/^\.\//, '')}`),
     'README.md', 'SUBAGENTS.md', 'WORKFLOW.md', 'WORKFLOW_RULE.md', 'WORKSPACE.md',
+    'docs/pi-build-publication/README.md', 'docs/pi-build-publication/publication-flow.png',
     'COMPACTION.md', 'TOOL_POLICY.md', 'src/observation/session-file-birth.php', 'src/observation/process-birth.php',
     'src/observation/run-stage.php', 'src/observation/stage-observation.php', 'src/observation/stage-discovery.php',
+    ...['StageChild', 'StageProgress', 'PassiveStageDiscovery', 'PassiveStageObservation', 'SocketStageObservation',
+      'stage-monitor-functions', 'process-birth-functions', 'session-file-birth-functions'].map(name => `src/observation/${name}.php`),
     `${engine}/README.md`, `${engine}/docs/packages.md`,
   ]) assert.ok(files.includes(path.replace(/^\.\//, '')), `Missing packaged file: ${path}`);
   for (const directory of [...manifest.pi.subagents.agents, 'profiles']) {

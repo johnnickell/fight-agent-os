@@ -17,7 +17,7 @@ final readonly class RequiresPermission
     /**
      * Constructs RequiresPermission
      */
-    public function __construct(private string $name)
+    public function __construct(private string $name, private bool $installation = false)
     {
     }
 
@@ -27,5 +27,13 @@ final readonly class RequiresPermission
     public function name(): string
     {
         return $this->name;
+    }
+
+    /**
+     * Requires managed Super Admin installation admission for this permission
+     */
+    public function requiresInstallationAdmission(): bool
+    {
+        return $this->installation;
     }
 }

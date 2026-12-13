@@ -27,10 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | — (standalone bug) | ready-for-agent | — | — |
-| 10 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | ready-for-agent | — | — |
-| 11 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | — (standalone chore) | ready-for-agent | — | — |
-| 12 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | — (standalone chore) | ready-for-agent | — | — |
+| 1 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
 | 13 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | — (standalone chore) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
@@ -51,11 +48,14 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | ready-for-agent | — | — |
+| — | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 2 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00720](00720-TASK.md) | — |
 | 40 | [TASK-00139](00139-TASK.md) | Start and inspect an authorized TASK from the terminal | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00496](00496-TASK.md), [TASK-00498](00498-TASK.md) | — |
 | 41 | [TASK-00140](00140-TASK.md) | Prepare and recover owned worktrees containers and test databases | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00139](00139-TASK.md), [TASK-00374](00374-TASK.md) | — |
 | 42 | [TASK-00141](00141-TASK.md) | Delegate one TASK through Team Lead and Software Engineer in Pi | [TICKET-00032 — Start and recover TASK execution in an isolated local workspace](../tickets/00032-TICKET.md) | ready-for-agent | [TASK-00140](00140-TASK.md), [TASK-00264](00264-TASK.md), [TASK-00377](00377-TASK.md) | — |
@@ -469,6 +469,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00661](00661-TASK.md) | Report uncertain invitation writes without claiming they were saved | — (standalone bug) | done | — | [PR #401](https://github.com/johnnickell/fight-agent-os/pull/401) |
 | 1 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | — (standalone chore) | done | — | [PR #436](https://github.com/johnnickell/fight-agent-os/pull/436) |
 | 1 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | — (standalone chore) | done | — | [PR #439](https://github.com/johnnickell/fight-agent-os/pull/439) |
+| 1 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | — (standalone bug) | done | — | [PR #470](https://github.com/johnnickell/fight-agent-os/pull/470) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |
@@ -536,16 +537,19 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 10 | [TASK-00121](00121-TASK.md) | Authorize user role assignments and removals | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #315](https://github.com/johnnickell/fight-agent-os/pull/315) |
 | 10 | [TASK-00644](00644-TASK.md) | Wait for PostgreSQL network readiness on cold startup | [TICKET-00156 — Make local runtime startup safe to retry](../tickets/00156-TICKET.md) | done | — | [PR #374](https://github.com/johnnickell/fight-agent-os/pull/374) |
 | 10 | [TASK-00670](00670-TASK.md) | Preserve agent-pane pins through discovery failures and concurrent updates | — (standalone bug) | done | — | [PR #412](https://github.com/johnnickell/fight-agent-os/pull/412) |
+| 10 | [TASK-00696](00696-TASK.md) | Require the Checkout inspection dependencies used at runtime | — (standalone chore) | wontfix | — | — |
 | 11 | [TASK-00011](00011-TASK.md) | Accept the PostgreSQL consistency and durable-effects ADR | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #15](https://github.com/johnnickell/fight-agent-os/pull/15) |
 | 11 | [TASK-00123](00123-TASK.md) | Operate full user administration in the browser | [TICKET-00030 — Administer installation users and cross-user sessions](../tickets/00030-TICKET.md) | done | — | [PR #319](https://github.com/johnnickell/fight-agent-os/pull/319) |
 | 11 | [TASK-00574](00574-TASK.md) | Give Workspace bootstrap and reference generation explicit owners | [TICKET-00134 — Register and inspect Projects through aggregate-owned CQRS](../tickets/00134-TICKET.md) | done | — | [PR #236](https://github.com/johnnickell/fight-agent-os/pull/236) |
 | 11 | [TASK-00645](00645-TASK.md) | Reuse application build evidence after a Graphify-only change | [TICKET-00157 — Keep application build evidence reusable after a graph refresh](../tickets/00157-TICKET.md) | done | — | [PR #376](https://github.com/johnnickell/fight-agent-os/pull/376) |
 | 11 | [TASK-00671](00671-TASK.md) | Batch macOS worktree protection checks without weakening them | — (standalone chore) | done | — | [PR #416](https://github.com/johnnickell/fight-agent-os/pull/416) |
+| 11 | [TASK-00697](00697-TASK.md) | Bring Pi observation PHP into the Fight style check | — (standalone chore) | done | — | [PR #472](https://github.com/johnnickell/fight-agent-os/pull/472) |
 | 12 | [TASK-00012](00012-TASK.md) | Establish guarded PostgreSQL persistence through managed authority | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #17](https://github.com/johnnickell/fight-agent-os/pull/17) |
 | 12 | [TASK-00070](00070-TASK.md) | Remove build and test self-verification bloat | — (standalone chore) | done | — | [PR #16](https://github.com/johnnickell/fight-agent-os/pull/16) |
 | 12 | [TASK-00127](00127-TASK.md) | Guard custom-role permission delegation at every entry path | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #318](https://github.com/johnnickell/fight-agent-os/pull/318) |
 | 12 | [TASK-00575](00575-TASK.md) | Cut registration and inspection over to Project-owned CQRS | [TICKET-00134 — Register and inspect Projects through aggregate-owned CQRS](../tickets/00134-TICKET.md) | done | — | [PR #243](https://github.com/johnnickell/fight-agent-os/pull/243) |
 | 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | done | — | [PR #373](https://github.com/johnnickell/fight-agent-os/pull/373) |
+| 12 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | — (standalone chore) | done | — | [PR #475](https://github.com/johnnickell/fight-agent-os/pull/475) |
 | 13 | [TASK-00013](00013-TASK.md) | Persist identities and refresh sessions atomically | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #20](https://github.com/johnnickell/fight-agent-os/pull/20) |
 | 13 | [TASK-00128](00128-TASK.md) | Operate custom roles and the read-only permission catalog | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #323](https://github.com/johnnickell/fight-agent-os/pull/323) |
 | 13 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | — (standalone chore) | done | — | [PR #344](https://github.com/johnnickell/fight-agent-os/pull/344) |
@@ -780,4 +784,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00711](00711-TASK.md) | Resume an existing Build by TASK ID from a fresh Pi session | — (standalone bug) | done | — | [PR #458](https://github.com/johnnickell/fight-agent-os/pull/458) |
 | — | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | [PR #459](https://github.com/johnnickell/fight-agent-os/pull/459) |
 | — | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | [PR #465](https://github.com/johnnickell/fight-agent-os/pull/465) |
+| — | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | — (standalone bug) | done | — | [PR #477](https://github.com/johnnickell/fight-agent-os/pull/477) |
+| — | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | — (standalone bug) | done | — | [PR #473](https://github.com/johnnickell/fight-agent-os/pull/473) |
 <!-- /planning:board -->

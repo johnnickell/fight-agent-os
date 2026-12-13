@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Authority;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\V1\Authority\CatalogInput;
 use App\Adapter\Http\Attribute\QueryString;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Authority\CatalogResponder;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\Common\Application\Attribute\Validation;
@@ -23,7 +21,7 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Class ListRolesAction
  */
-#[RequiresPermission('READ_ROLES')]
+#[RequiresPermission('READ_ROLES', installation: true)]
 final readonly class ListRolesAction
 {
     /**
@@ -31,7 +29,6 @@ final readonly class ListRolesAction
      */
     public function __construct(
         private QueryBus $queryBus,
-        private InstallationPermissionAdmission $installationAuthority,
         private CatalogResponder $responder
     ) {
     }
@@ -85,10 +82,6 @@ final readonly class ListRolesAction
         /** @var array{page?: string, per_page?: string, sort?: string, order?: string} $input */
         $input = $request->getAttribute(QueryString::class);
 
-        $this->installationAuthority->assertInstallationPermission(
-            CatalogInput::authentication($request)->getUserId(),
-            PermissionName::fromString('READ_ROLES')
-        );
         /** @var ResultSet<RoleView> $page */
         $page = $this->queryBus->fetch(new ListRoles(Pagination::strict(
             (int) ($input['page'] ?? '1'),

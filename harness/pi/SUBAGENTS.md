@@ -113,6 +113,8 @@ Call `fight_build_stage` with:
 - `task`; canonical `role: engineer|reviewer|qa|land`; exact canonical registered `checkout`; current full `head`;
   fresh absolute `attempt` containing `request.md`;
 - target canonical evidence `base`, current exact `branch`, absolute target `record` and task-owned Build `context`;
+- for first GitHub-backed Build Land, `publicationBase`: the intended PR base branch resolved from the target's
+  delivery rules, not from the PR lookup. The branch must exist locally; a revision uses the original PR binding;
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
 - `repairLimit` and `repairsUsed` from the **existing** shared ledger; `repair: true` only for an Engineer repair,
   with that cycle already consumed. Initial Work is not a repair. Assessors/Land carry unchanged usage and false.
@@ -188,8 +190,48 @@ wall-clock jumps. Missing/replaced records, unsettled execution or possibly-star
 old terminal status alone is not quiescence. Reload restores the unresolved-attempt hold. Inspect the original
 execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or
 switch execution routes to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
-A completed Land worker may have removed its own checkout. The coordinator checks the stopped worker's
-original binding and reads the publication and cleanup receipts from the canonical checkout.
+A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
+head in the settled outcome. First Land checks the independently resolved base and any recorded or already
+open PR before binding the child, then again at settlement. The head may equal Land's input or follow it.
+If cleanup retired both the worktree and local branch, settlement matches the exact open PR head to the
+local `origin` tracking ref left by publication and checks the commit's ancestry. No new ref or worktree
+is created. On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
+local commit ancestry and the exact open PR; it does not need the deleted branch or the tracking ref to
+survive. A retained local branch must still match and must not be registered to another worktree.
+If the original checkout is gone, Build only reports the publication. It selects no checkout and starts
+no stage. Missing settlement proof, partially removed source, a reattached branch or a changed PR holds
+recovery. Reconcile the original evidence with its owner; do not recreate source or replay Land.
+
+To revise the open PR, stay in the **owning Pi terminal** and enter
+`/skill:build TASK-NNNNN --revise <request>`. Pi shows the PR URL, branch, published commit and pending edits.
+If there are edits, cancel or set them aside yourself without discarding them and confirm to recheck. Pi
+starts no Engineer until the checkout is clean; it never moves or includes pending edits for you. If the
+original terminal has already exited, enter `/skill:build TASK-NNNNN` in an ordinary Pi terminal in the same
+repository first. Then enter the revision request in the reopened session. If that copy of the Harness lacks
+this support, follow the [one-time safe-boundary update](WORKFLOW.md#safe-boundary-adoption); do not update a
+live run. Pi rechecks the publication and any prepared start before SDK dispatch and again before binding the
+fresh Engineer. Recovery and the initial revision spend no repair. Do not replay Land or replace the Build.
+Review and applicable QA
+must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
+All revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
+any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
+in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
+or conflict with that observation, the coordinator must recover the original evidence before replacement. Copies
+are historical evidence, not verdicts for the revised commit.
+
+For an older settled outcome without publication evidence, recovery supports a same-repository GitHub PR
+into `develop` tied to the committed TASK record. If the published head differs from Land's input, it must
+descend from that input. Land may have closed the TASK and recorded the PR link in separate commits; recovery
+checks the final change, not the commit count, shape or messages. Only the TASK's `status`, `order` and `pr`
+metadata and recognized administrative
+rows in the generated Board, TASK index and Roadmap can change. If the closed TASK still appears on the Board,
+it belongs under `Recently Closed`, and empty sections must retain their generated placeholders. A TASK or PR
+mention does not make an authored line administrative. Even a new `Completion` section is prose the legacy
+receipt cannot verify. Pending edits are
+not publication evidence. If Pi reports conflicting history, a changed PR, unverified closeout or uncertain
+execution, reconcile that evidence with the original owner before retrying. See the
+[publication and recovery flow](docs/pi-build-publication/README.md). If Pi
+reports another active owner, use that terminal; do not remove its lock to retry.
 
 If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and
 canonical ledger first. Confirm the exact PR and remote head, the completed cleanup and the absence of

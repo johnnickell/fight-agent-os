@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Postgres;
 
+use App\Adapter\Http\Action\Api\V1\Authority\GetRoleAction;
 use App\Adapter\Persistence\AccessControl\Role\PostgresRoleRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
@@ -503,7 +504,11 @@ final class AuthorityCatalogApiTest extends TestCase
     {
         $this->assertResponse($this->request('/api/v1/roles'), 200);
         $this->connection->executeStatement("UPDATE permissions SET tier = 'ADMIN_SAFE' WHERE name = 'READ_ROLES'");
+        $this->container->set(GetRoleAction::class, static function (): never {
+            self::fail('A denied Action must not be constructed.');
+        });
         $this->assertResponse($this->request('/api/v1/roles'), 403);
+        $this->assertResponse($this->request('/api/v1/roles/not-an-id'), 403);
         $this->assertQueries(1);
     }
 
@@ -1020,6 +1025,50 @@ SQL);
             '/api/v1/roles/'.$managedId->toString().'/permissions/'.$permission->getId()->toString(),
             ['confirm' => true, 'expected_revision' => $roleRepository->getById($managedId)->getRevision()->toString()],
             409
+        );
+    }
+
+    /**
+     * Returns this rename's name and revision when a later rename commits before the response
+     */
+    public function testRenameResponseDoesNotAdoptCompetingWrite(): void
+    {
+        $now = $this->container->get(Clock::class)->now();
+        $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_ORIGINAL'), [], $now);
+        $roleId = $role->getId();
+        $writer = new PostgresRoleRepository($this->connection, new AuthorizationReferenceFences($this->connection));
+        $this->connection->transactional(fn() => $writer->add($role));
+        $committed = $role->getRevision()->next();
+        $events = $this->createMock(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
+        $events->expects(self::once())->method('trigger')->willReturnCallback(
+            function (\Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRoleRenamed $event) use (
+                $committed,
+                $writer,
+                $roleId,
+                $now
+            ): void {
+                self::assertTrue($roleId->equals($event->getRoleId()));
+                $first = $writer->getById($roleId);
+                self::assertSame('ROLE_FIRST', $first->getName()->toString());
+                self::assertEquals($committed, $first->getRevision());
+                $this->connection->transactional(fn() => self::assertTrue($writer->replace(
+                    $first,
+                    $first->renameCustom(RoleName::fromString('ROLE_LATER'), $now)
+                )));
+            }
+        );
+        $this->container->set(\Fight\Common\Application\Messaging\Event\EventDispatcher::class, static fn() => $events);
+        $result = $this->mutation('PATCH', '/api/v1/roles/'.$roleId->toString(), [
+            'name'              => 'ROLE_FIRST',
+            'expected_revision' => $role->getRevision()->toString()
+        ], 200);
+        $later = $writer->getById($roleId);
+        self::assertSame('ROLE_LATER', $later->getName()->toString());
+        self::assertEquals($committed->next(), $later->getRevision());
+        self::assertSame(1, $this->roleAuditCount());
+        self::assertSame(
+            ['ROLE_FIRST', $committed->toString()],
+            [$result['data']['name'], $result['data']['revision']]
         );
     }
 

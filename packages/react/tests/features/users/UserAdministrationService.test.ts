@@ -1,14 +1,10 @@
-import { AuthorityCache, UserAdministrationService } from '@fight-systems/react-foundation/account';
-import {
-  directoryDependencies,
-  directoryPage,
-  directoryResponse
-} from '@fixtures/userDirectoryFixtures';
 import { expect, it, vi } from 'vitest';
 
-import { deferred } from '../apiFixtures';
+import { ApiClient } from '../../../src/api/ApiClient.js';
+import { AuthorityCache } from '../../../src/features/authority/AuthorityCache.js';
+import { UserAdministrationService } from '../../../src/features/users/UserAdministrationService.js';
 
-import type { DirectoryUser } from '@fight-systems/react-foundation/account';
+import type { DirectoryUser } from '../../../src/features/users/UserDirectoryService.js';
 
 type AdminAction = Parameters<UserAdministrationService['change']>[1];
 
@@ -41,6 +37,42 @@ const permissions = [
   'DELETE_SESSIONS'
 ];
 
+function directoryPage(records: unknown[], overrides: Record<string, unknown> = {}) {
+  return {
+    page: 1,
+    per_page: 25,
+    total_pages: 1,
+    total_records: records.length,
+    records,
+    ...overrides
+  };
+}
+
+function directoryResponse(data: unknown, status = 200) {
+  return new Response(
+    JSON.stringify(
+      status === 200
+        ? { status: 'success', data }
+        : {
+            status: 'fail',
+            data: { message: status === 403 ? 'Permission denied.' : 'Authentication required.' }
+          }
+    ),
+    {
+      status,
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+    }
+  );
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((finish) => {
+    resolve = finish;
+  });
+  return { promise, resolve };
+}
+
 async function setup(
   reply: () => Response | Promise<Response> = () => directoryResponse(null),
   grants = permissions,
@@ -50,8 +82,24 @@ async function setup(
     Promise.resolve(reply())
   );
   const refresh = vi.fn();
-  const { api, cache: fallback } = directoryDependencies(fetch, grants);
-  const cache = authority ?? fallback;
+  const api = new ApiClient(
+    { schemaVersion: 2, apiBasePath: '/api/v1' },
+    { fetch, accessTokens: { getAccessToken: () => 'test.access.signature' } }
+  );
+  const identity = crypto.randomUUID();
+  const cache =
+    authority ??
+    new AuthorityCache(() =>
+      Promise.resolve({
+        status: 'principal',
+        principal: {
+          userId: identity,
+          email: 'reader@example.test',
+          roles: ['ROLE_SUPER_ADMIN'],
+          permissions: grants
+        }
+      })
+    );
   await cache.load();
   return {
     api,

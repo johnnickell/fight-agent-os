@@ -1,0 +1,238 @@
+import { execFileSync } from 'node:child_process';
+import { lstatSync } from 'node:fs';
+import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './target.mjs';
+
+const oid = /^[0-9a-f]{40}$/;
+const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+const prUrl = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/;
+const originUrl = /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
+const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRefOid';
+const fail = reason => { throw new Error(`${reason}. Reconcile the original Land attempt and exact open PR before dispatch; do not replay Land`); };
+const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
+  cwd, encoding: 'utf8', timeout: 10000, maxBuffer: 128 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
+}));
+const repoFor = base => {
+  let origin;
+  try { origin = git(base, 'remote', 'get-url', 'origin'); }
+  catch { return; } // A local-only target cannot supply a GitHub publication binding.
+  return originUrl.exec(origin)?.[1];
+};
+export const completedLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
+  row.executionSettled === true && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason &&
+  row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
+
+function observeOpen({ base, branch, task }, expected) {
+  const repo = repoFor(base);
+  if (!repo && !expected) return null;
+  if (!repo || expected?.repo && expected.repo !== repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) {
+    fail('Publication repository changed');
+  }
+  const options = ['--repo', `github.com/${repo}`, '--json', fields];
+  let rows;
+  try {
+    rows = gh(base, 'pr', 'list', '--state', 'open', '--head', branch, '--limit', '2', ...options);
+  } catch { fail('Publication could not be read from GitHub'); }
+  if (!Array.isArray(rows) || rows.length > 1) fail('Ambiguous publication for the original branch');
+  if (!rows.length) {
+    if (expected?.pr) fail('The original PR is no longer the open PR for this branch');
+    return null;
+  }
+  const pr = rows[0];
+  if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false ||
+      pr.headRefName !== branch || !pr.baseRefName || pr.baseRefName === branch || !oid.test(pr.headRefOid) ||
+      !new RegExp(`\\b${task}\\b`).test(pr.title) || expected?.pr && pr.url !== expected.pr ||
+      expected?.baseBranch && pr.baseRefName !== expected.baseBranch) {
+    fail('Publication PR, repository, base or branch changed');
+  }
+  return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid };
+}
+
+const record = (base, head, path) => /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(gitOutput(base, 'show', `${head}:${path}`));
+const field = (record, key) => {
+  const rows = [...(record?.[1] ?? '').matchAll(new RegExp(`^${key}:[ \\t]*(.*)$`, 'gm'))];
+  return rows.length === 1 ? rows[0][1].trim() : undefined;
+};
+const taskRecord = (base, head, path) => {
+  try { return record(base, head, path); } catch { return null; }
+};
+
+// No arbitrary Markdown, new records, rename, mode change or changed requirements qualify for legacy inference.
+function legacyCloseout(row, publication) {
+  const { base, task, head: input } = row, { head, pr, baseBranch } = publication;
+  const path = `planning/tasks/${task.slice(5)}-TASK.md`;
+  if (baseBranch !== 'develop') fail('Legacy publication is not on the supported base');
+  verifyPublishedCommit(row, publication);
+  const views = new Map([['planning/ROADMAP.md', ['epics', 'frontier']], ['planning/tasks/BOARD.md', ['board']],
+    ['planning/tasks/README.md', ['records']]]);
+  const changes = git(base, 'diff', '--raw', '--no-renames', input, head).split('\n');
+  const changed = changes.map(line => /^:100644 100644 [\da-f]+ [\da-f]+ M\t(.+)$/.exec(line)?.[1]);
+  if (!changed.includes(path) || changed.some(file => file !== path && !views.has(file))) fail('Legacy publication contains a non-closeout delta');
+  const before = record(base, input, path), after = record(base, head, path);
+  const status = field(before, 'status'), oldPR = field(before, 'pr');
+  if (field(before, 'id') !== task || field(after, 'id') !== task || !status || field(after, 'status') !== 'done' ||
+      field(after, 'pr') !== pr || oldPR === undefined || oldPR && oldPR !== pr) {
+    fail('Legacy TASK closeout does not identify this open PR');
+  }
+  const order = field(after, 'order');
+  const stableFields = value => value.replace(/^(?:status|order|pr):[^\n]*\n?/gm, '');
+  if (stableFields(before[1]) !== stableFields(after[1]) || order && order !== field(before, 'order') ||
+      [before, after].some(doc => [...doc[1].matchAll(/^order:/gm)].length > 1)) {
+    fail('Legacy publication changes TASK metadata outside closeout');
+  }
+  if (before[2] !== after[2]) fail('Legacy publication changes TASK requirements or appends unverified prose');
+  // Only exact TASK rows in known generated sections have mutable administrative cells.
+  const link = new RegExp(`^\\[${task}\\]\\((?:tasks/)?${task.slice(5)}-TASK\\.md\\)$`);
+  const unverified = () => fail('Legacy publication changes unrelated planning text or unverified generated rows');
+  const project = (ref, file) => {
+    const boardRows = [], viewStatus = ref === input ? status : 'done';
+    const text = gitOutput(base, 'show', `${ref}:${file}`).replace(
+      /^(<!-- planning:([\w-]+) -->)\r?\n([\s\S]*?)^(<!-- \/planning:\2 -->)\r?$/gm, (block, start, name, body, end) => {
+        if (!views.get(file).includes(name)) return block;
+        if (name === 'board') {
+          const projected = body.replace(/^## ([^\n]+)\n(\n?\| Order \|[^\n]+\n\|[-: |]+\n)((?:\|[^\n]+\n)*)/gm,
+            (table, section, header, rows) => {
+              if (header.split('\n').find(line => line.startsWith('|')).split('|').length !== 9) return table;
+              const empty = '| None | — | — | — | — | — | — |\n';
+              if (rows === empty) return `## ${section}\n${header}`;
+              if (!rows || rows.includes(empty)) unverified();
+              const kept = rows.split('\n').filter(line => {
+                const cells = line.trim().split('|').map(cell => cell.trim());
+                if (cells.length !== 9 || cells[0] !== '' || cells[8] !== '' || !link.test(cells[2]) ||
+                    !['—', field(before, 'order'), order].includes(cells[1]) || cells[5] !== viewStatus ||
+                    !['—', '', pr, `[PR #${pr.split('/').at(-1)}](${pr})`].includes(cells[7])) return true;
+                if (ref !== input && section !== 'Recently Closed') unverified();
+                boardRows.push([cells[2], cells[3], cells[4], cells[6]].join('|'));
+                return false;
+              });
+              return `## ${section}\n${header}${kept.join('\n')}`;
+            });
+          if (boardRows.length > 1) unverified();
+          return `${start}\n${projected}${end}`;
+        }
+        const rows = body.split('\n').map(line => {
+          const cells = line.trim().split('|').map(cell => cell.trim());
+          const index = cells.length === 4 ? 2 : 3;
+          if (cells[0] !== '' || cells.at(-1) !== '' || !link.test(cells[1]) || cells[index] !== viewStatus) return line;
+          cells[index] = '<status>';
+          return cells.join('|');
+        });
+        return `${start}\n${rows.join('\n')}${end}`;
+      });
+    return { text, boardRows };
+  };
+  if (changed.some(file => {
+    if (!views.has(file)) return false;
+    const old = project(input, file), next = project(head, file);
+    return old.text !== next.text || next.boardRows.some(row => !old.boardRows.includes(row));
+  })) unverified();
+}
+
+export function verifyPublication(row, expected) {
+  if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
+    fail('Recorded publication is missing its exact PR, base, branch or head');
+  }
+  const actual = observeOpen(row, expected);
+  if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
+  return actual;
+}
+
+export function checkoutRemoved({ base, checkout }) {
+  if (checkout === base) return false;
+  try { lstatSync(checkout); return false; }
+  catch (error) { if (error.code !== 'ENOENT') throw error; }
+  return !git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`worktree ${checkout}`);
+}
+
+export function initialPublication(row, baseBranch, recordPath) {
+  const repo = repoFor(row.base);
+  if (!repo) return;
+  const committed = taskRecord(row.base, row.head, recordPath);
+  const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
+  const expected = { repo, baseBranch, ...(pr && { pr }) };
+  return { ...expected, ...observeOpen(row, checkedBase(row, expected)) };
+}
+
+function checkedBase(row, expected) {
+  if (!repoFor(row.base)) return expected;
+  const branch = expected?.baseBranch;
+  if (!branch || branch === row.branch) fail('The independently resolved target base branch is required');
+  try {
+    git(row.base, 'check-ref-format', `refs/heads/${branch}`);
+    git(row.base, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`);
+  } catch { fail(`The resolved target base has no verified local branch: ${branch}`); }
+  return expected;
+}
+
+export function capturePublication(row, expected) {
+  const publication = observeOpen(row, checkedBase(row, expected));
+  if (!publication) {
+    const head = checkoutRemoved(row) ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
+    if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
+    return null;
+  }
+  if (checkoutRemoved(row)) verifyRetiredPublication(row, publication, false);
+  else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
+  verifyPublishedCommit(row, publication);
+  return publication;
+}
+
+function verifyPublishedCommit(row, publication) {
+  try {
+    if (git(row.base, 'cat-file', '-t', publication.head) !== 'commit') throw new Error();
+    git(row.base, 'merge-base', '--is-ancestor', row.head, publication.head);
+  } catch { fail('The published head is not a local commit descending from the Land input'); }
+}
+
+function exactRef(base, ref) {
+  return git(base, 'for-each-ref', '--format=%(refname)%09%(objectname)', ref).split('\n')
+    .find(line => line.startsWith(`${ref}\t`))?.split('\t')[1];
+}
+
+function verifyRetiredPublication(row, publication, recorded) {
+  const { base, branch } = row, ref = `refs/heads/${branch}`;
+  if (git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`branch ${ref}`)) {
+    fail('The original publication branch is registered to another worktree');
+  }
+  const local = exactRef(base, ref);
+  if (local && local !== publication.head) fail('The retained local branch differs from the published head');
+  if (!local && !recorded && exactRef(base, `refs/remotes/origin/${branch}`) !== publication.head) {
+    fail('No matching local origin-tracking ref proves the retired Land output');
+  }
+}
+
+function publishedCandidate(row) {
+  requireRegisteredCheckout(row.base, row);
+  const candidate = readCandidate(row.checkout);
+  if (candidate.branch !== row.branch) fail('The original checkout branch changed');
+  return candidate.head;
+}
+
+export function recoverPublication(row, candidate, removed) {
+  if (row.publication) {
+    const publication = verifyPublication(row, row.publication);
+    if (removed) {
+      // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
+      verifyRetiredPublication(row, publication, true);
+      verifyPublishedCommit(row, publication);
+    } else if (publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
+    return publication;
+  }
+  if (row.publication === null) {
+    if (candidate?.head !== row.head || observeOpen(row)) fail('Land did not record publication of the current head');
+    return null;
+  }
+  // Only older receipts can infer an output. Use committed TASK metadata, not pending edits or model prose.
+  const committed = taskRecord(row.base, candidate?.head, `planning/tasks/${row.task.slice(5)}-TASK.md`);
+  const pr = field(committed, 'pr');
+  const publication = observeOpen(row, pr ? checkedBase(row, { pr, baseBranch: 'develop' }) : undefined);
+  if (!publication) {
+    if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
+    return null;
+  }
+  if (publication.head !== candidate?.head) fail('Original checkout and published PR head disagree');
+  if (publication.head !== row.head) legacyCloseout(row, publication);
+  else if (publication.baseBranch !== 'develop' || field(committed, 'id') !== row.task || pr !== publication.pr) {
+    fail('Legacy publication is missing an exact TASK and base binding');
+  }
+  return publication;
+}

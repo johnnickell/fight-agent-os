@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\Auth\BearerCredential;
 use App\Adapter\Http\Middleware\Api\Auth\ApiActionSecurity;
 use App\Adapter\Security\AccessToken\AccessJwt;
@@ -73,7 +74,8 @@ return static function (Container $container): void {
         $container->get(AuthenticateAccessToken::class),
         $container->get(AuthoritativePrincipalResolver::class),
         $container->get(QueryBus::class),
-        $container->get(PermissionGuard::class)
+        $container->get(PermissionGuard::class),
+        $container->get(InstallationPermissionAdmission::class)
     ));
 
     // Fail at boot in every environment; public routes never bypass invalid signing configuration.

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
+use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Action\Api\V1\Auth\LoginAction;
+use App\Adapter\Http\Action\Api\V1\Authority\ListRolesAction;
 use App\Adapter\Http\Action\Api\V1\Users\GetUserAction;
 use App\Adapter\Http\Api\Auth\BearerCredential;
 use App\Adapter\Http\Middleware\Api\Auth\ApiActionSecurity;
@@ -20,6 +22,7 @@ use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
@@ -107,6 +110,38 @@ final class ApiActionSecurityTest extends TestCase
     }
 
     /**
+     * Applies installation policy after the exact permission check and before forwarding
+     */
+    #[DataProvider('installationCases')]
+    public function testInstallationAdmission(string $case, bool $allowed): void
+    {
+        [$middleware, $bearer] = $this->fixture($case, 'READ_ROLES');
+        $request = $this->request(ListRolesAction::class)->withHeader('Authorization', 'Bearer '.$bearer);
+        $handler = $this->createMock(RequestHandlerInterface::class);
+        $response = new ResponseFactory()->createResponse(204);
+        if ($allowed) {
+            $handler->expects(self::once())->method('handle')->willReturn($response);
+        } else {
+            $handler->expects(self::never())->method('handle');
+            $this->expectException(PermissionDenied::class);
+        }
+
+        self::assertSame($response, $middleware->process($request, $handler));
+    }
+
+    /**
+     * Supplies exact permission denial, installation denial and managed Super Admin admission
+     *
+     * @return iterable<array{string, bool}>
+     */
+    public static function installationCases(): iterable
+    {
+        yield ['denied', false];
+        yield ['drifted', false];
+        yield ['allowed', true];
+    }
+
+    /**
      * Supplies distinct authority failure classes and a permitted request
      *
      * @return iterable<string, array{string, ?class-string<\Throwable>}>
@@ -124,15 +159,28 @@ final class ApiActionSecurityTest extends TestCase
      *
      * @return array{ApiActionSecurity, string, UserId}
      */
-    private function fixture(string $case): array
+    private function fixture(string $case, string $permissionName = 'READ_USERS'): array
     {
         $accessTokenFixture = new AccessTokens();
         $now = $accessTokenFixture->clock->now();
         $user = User::invite(UserId::generate(), EmailAddress::fromString('owner@example.test'), $now);
         $user->activate(PasswordHash::fromString(password_hash('test-only', PASSWORD_BCRYPT, ['cost' => 4])), $now);
-        $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('READ_USERS'), $now);
-        $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_READER'), [$permission->getId()], $now);
-        if ($case === 'allowed') {
+        $installation = $permissionName === 'READ_ROLES';
+        $allowed = in_array($case, ['allowed', 'drifted'], true);
+        $name = PermissionName::fromString($permissionName);
+        $permission = $installation ? Permission::defineManaged(
+            PermissionId::generate(),
+            $name,
+            $case === 'drifted' ? PermissionTier::ADMIN_SAFE : PermissionTier::SUPER_ADMIN_ONLY,
+            $now
+        ) : Permission::define(PermissionId::generate(), $name, $now);
+        $role = $installation ? Role::defineManaged(
+            RoleId::generate(),
+            RoleName::fromString(Role::SUPER_ADMIN_NAME),
+            [$permission->getId()],
+            $now
+        ) : Role::define(RoleId::generate(), RoleName::fromString('ROLE_READER'), [$permission->getId()], $now);
+        if ($allowed) {
             $user->assignRole($role->getId(), $now);
         }
         $session = RefreshSession::start(
@@ -157,11 +205,13 @@ final class ApiActionSecurityTest extends TestCase
         $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
         $refreshSessionRepository->method('getById')->willReturn($session);
         $permissionRepository = $this->createMock(PermissionRepository::class);
-        $permissionRepository->expects($case === 'public' ? self::never() : self::once())->method('getByName')
-            ->with(PermissionName::fromString('READ_USERS'))->willReturn($case === 'undeclared' ? null : $permission);
-        $permissionRepository->method('getByIds')->willReturn($case === 'allowed' ? [$permission] : []);
+        $catalogLookups = $case === 'public' ? 0 : ($installation && $allowed ? 2 : 1);
+        $permissionRepository->expects(self::exactly($catalogLookups))->method('getByName')->with($name)
+            ->willReturn($case === 'undeclared' ? null : $permission);
+        $permissionRepository->method('getByIds')->willReturn($allowed ? [$permission] : []);
         $roleRepository = $this->createStub(RoleRepository::class);
-        $roleRepository->method('getByIds')->willReturn($case === 'allowed' ? [$role] : []);
+        $roleRepository->method('getByName')->willReturn($installation ? $role : null);
+        $roleRepository->method('getByIds')->willReturn($allowed ? [$role] : []);
 
         $queryBus = AuthorityQueries::through(
             new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $accessTokenFixture->clock),
@@ -180,7 +230,10 @@ final class ApiActionSecurityTest extends TestCase
                     $accessTokenFixture->clock
                 ),
                 $queryBus,
-                new PermissionGuard()
+                new PermissionGuard(),
+                new InstallationPermissionAdmission(
+                    AuthorityQueries::installation($userRepository, $roleRepository, $permissionRepository)
+                )
             ),
             $accessTokenFixture->jwt->encode($claims, $now->modify('+900 seconds')),
             $user->getId()

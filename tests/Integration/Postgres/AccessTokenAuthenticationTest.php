@@ -486,7 +486,8 @@ final class AccessTokenAuthenticationTest extends TestCase
                 $this->fixture->clock
             ),
             $queryBus,
-            new PermissionGuard()
+            new PermissionGuard(),
+            new \App\Adapter\Authorization\InstallationPermissionAdmission($queryBus)
         );
     }
 
