@@ -60,13 +60,17 @@ tracks remaining capabilities. Future managed identities and phase order follow 
 
 During Work, [PHP backend engineering](php-backend-engineering/SKILL.md) guides use-case and adapter decisions. [React UI engineering](react-ui-engineering/SKILL.md) guides production component design, performance and accessibility. Both use the current assignment's authority.
 
-Read-only engineering skills are available locally: [audit](audit/SKILL.md) for scoped conformance,
-[architecture](architecture/SKILL.md) for design options, [security-audit](security-audit/SKILL.md) for trust
+Use [`/skill:audit-code`](audit-code/SKILL.md) to assess a named code boundary against accepted standards.
+This replaces the old `audit` name without an alias. It does not explain slow runs, retries or time spent.
+Update explicit invocations and skill path filters, and see [safe-boundary adoption](../../harness/pi/WORKFLOW.md#safe-boundary-adoption)
+if you use a separately installed Harness.
+
+Other read-only engineering skills include [architecture](architecture/SKILL.md) for design options, [security-audit](security-audit/SKILL.md) for trust
 boundaries, and [adopt](adopt/SKILL.md) for Agent OS alignment choices. [Fix](fix/SKILL.md) diagnoses bugs and prepares
 a tracking handoff; `work` owns repair. None substitutes for independent `review`.
 
 [Compare](compare/SKILL.md) provides peer-project synthesis and a polished offline HTML report, distinct from
-single-boundary audit, provider-focused adopt, cleanup proposals and independent review. Invoke `/skill:compare`
+the single-boundary `audit-code` assessment, provider-focused adopt, cleanup proposals and independent review. Invoke `/skill:compare`
 or `/skill:compare --projects project-slim,project-yii`; selection and settings follow the owning
 [scope contract](../../docs/engineering/COMPARISON_SCOPE.md). Request PDF and/or Desktop delivery separately and
 explicitly. The skill uses native reads and a static layout, not a comparison engine. It writes only ignored
@@ -86,7 +90,7 @@ updating Markdown alone does not update a running extension's recognized skill l
 
 [Shared quality checks](../../docs/engineering/QUALITY.md) help `work` catch weak tests while writing them and
 keep directly affected docs accurate with detail consulted on demand. `review` owns the detailed architecture,
-code, test, instruction and README/CHANGELOG assessment; `audit` applies it to its declared sample; `architecture` identifies contract and documentation
+code, test, instruction and README/CHANGELOG assessment; `audit-code` applies it to its declared sample; `architecture` identifies contract and documentation
 impacts. `writing-for-agents` handles authorized instruction reconciliation. These checks preserve each skill's
 scope and authority and do not install or automatically run an external cleanup workflow.
 

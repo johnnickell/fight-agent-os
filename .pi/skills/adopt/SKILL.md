@@ -35,7 +35,7 @@ global standards rollout, version updates, runtime enrollment, commit or PR foll
 
 Stop with the human decision or target-owned planning handoff. An approved change uses that project's own
 planning/checkout process. [Architecture](../architecture/SKILL.md) explores a selected design tradeoff;
-[audit](../audit/SKILL.md) assesses implementation against already accepted rules; [review](../review/SKILL.md)
+[audit-code](../audit-code/SKILL.md) assesses implementation against already accepted rules; [review](../review/SKILL.md)
 independently evaluates an implementation within its authority. This skill does not perform those later stages
 implicitly. The [source comparison](../../../docs/engineering/SKILL_GAPS.md) records the deliberately narrower
 scope than an automated adoption-and-publication workflow.

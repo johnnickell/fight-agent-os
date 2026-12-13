@@ -4,7 +4,7 @@
 - `adopt/SKILL.md`
 - `architecture/SKILL.md`
 - `ask/SKILL.md`
-- `audit/SKILL.md`
+- `audit-code/SKILL.md`
 - `build/SKILL.md`
 - `ci/SKILL.md`
 - `compare/SKILL.md`
