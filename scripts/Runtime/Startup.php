@@ -167,9 +167,9 @@ final class Startup
             Native::require(preg_match(
                 '/^127\.0\.0\.1:([0-9]+)$/D',
                 $address,
-                $port
+                $portMatch
             ) === 1, 'HTTPS requires a loopback port mapping');
-            Ingress::probe($checkout, $url, ['--connect-to', 'localhost:18443:127.0.0.1:'.$port[1]], false);
+            Ingress::probe($checkout, $url, ['--connect-to', 'localhost:18443:127.0.0.1:'.$portMatch[1]], false);
         }
         echo $url."\n";
         if ($mailpit) {

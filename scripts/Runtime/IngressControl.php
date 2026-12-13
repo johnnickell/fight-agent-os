@@ -85,8 +85,8 @@ final class IngressControl
                         Ingress::checkLeaf($supplier, $name);
                     }
                 }
-                $up = ['up', '--detach', '--force-recreate', '--wait', '--wait-timeout', '60'];
-                Ingress::compose($supplier, $up, false);
+                $startupArguments = ['up', '--detach', '--force-recreate', '--wait', '--wait-timeout', '60'];
+                Ingress::compose($supplier, $startupArguments, false);
                 Ingress::ready($supplier);
                 Ingress::compose($supplier, ['exec', '-T', 'nginx', 'nginx', '-s', 'reload']);
                 echo "Ingress services ready; application URLs require their own verified root/CSRF readiness.\n";

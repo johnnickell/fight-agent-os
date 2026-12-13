@@ -21,21 +21,25 @@ final class Ingress
     /**
      * Verifies a regular certificate/key pair without disclosing key material
      */
-    public static function verifyKey(string $root, string $openssl, string $cert, string $key): void
-    {
-        foreach ([$cert, $key] as $path) {
+    public static function verifyKey(
+        string $root,
+        string $openssl,
+        string $certificatePath,
+        string $privateKeyPath
+    ): void {
+        foreach ([$certificatePath, $privateKeyPath] as $path) {
             Native::require(
                 is_file($path) && !is_link($path) && filesize($path) > 0,
                 'Missing regular TLS leaf/key files; prepare explicitly with ./bin/https setup'
             );
         }
-        Native::text([$openssl, 'x509', '-in', $cert, '-checkend', '86400', '-noout'], $root);
-        $publicKey = Native::text([$openssl, 'x509', '-in', $cert, '-pubkey', '-noout'], $root);
+        Native::text([$openssl, 'x509', '-in', $certificatePath, '-checkend', '86400', '-noout'], $root);
+        $publicKey = Native::text([$openssl, 'x509', '-in', $certificatePath, '-pubkey', '-noout'], $root);
         $privateKeyPublicPart = Native::text([
                 $openssl,
                 'pkey',
                 '-in',
-                $key,
+                $privateKeyPath,
                 '-passin',
                 'pass:',
                 '-pubout'
@@ -72,17 +76,20 @@ final class Ingress
             'Aliased certificate directory refused'
         );
         $zone = DomainBinding::certificateNamespace($host);
-        $cert = $directory.'/localhost.pem';
-        $key = $directory.'/localhost-key.pem';
-        $ca = self::state($main).'/certs/rootCA.pem';
+        $certificatePath = $directory.'/localhost.pem';
+        $privateKeyPath = $directory.'/localhost-key.pem';
+        $caPath = self::state($main).'/certs/rootCA.pem';
         Native::require(
-            is_file($ca) && !is_link($ca) && filesize($ca) > 0,
+            is_file($caPath) && !is_link($caPath) && filesize($caPath) > 0,
             'Missing regular actual-name CA; explicitly run ./bin/https setup --ingress'
         );
         $openssl = self::openssl($main);
-        self::verifyKey($main, $openssl, $cert, $key);
-        $san = Native::lines(Native::text([$openssl, 'x509', '-in', $cert, '-noout', '-ext', 'subjectAltName'], $main));
-        $observed = explode(', ', trim(implode('', array_slice($san, 1))));
+        self::verifyKey($main, $openssl, $certificatePath, $privateKeyPath);
+        $sanLines = Native::lines(Native::text(
+            [$openssl, 'x509', '-in', $certificatePath, '-noout', '-ext', 'subjectAltName'],
+            $main
+        ));
+        $observed = explode(', ', trim(implode('', array_slice($sanLines, 1))));
         $expected = $zone === null ? ['DNS:'.$host] : ['DNS:'.$zone, 'DNS:*.'.$zone];
         sort($observed);
         sort($expected);
@@ -94,12 +101,12 @@ final class Ingress
             $openssl,
             'x509',
             '-in',
-            $cert,
+            $certificatePath,
             '-checkhost',
             $host,
             '-noout'
         ], $main), 'does match certificate'), 'Leaf does not cover the exact canonical hostname');
-        Native::text([$openssl, 'verify', '-CAfile', $ca, '-verify_hostname', $host, $cert], $main);
+        Native::text([$openssl, 'verify', '-CAfile', $caPath, '-verify_hostname', $host, $certificatePath], $main);
 
         return $directory;
     }
@@ -209,8 +216,8 @@ final class Ingress
         $mailpit = DomainBinding::mailNamespace($host) !== null;
         [$frontDoorMode, $port] = self::listeners(self::model($main));
         if ($frontDoorMode === 'herd') {
-            $connection = ['--connect-to', $host.':443:127.0.0.1:'.$port];
-            self::probe($main, 'https://'.$host, $connection, true, $preview, $retry, $mailpit);
+            $connectionArguments = ['--connect-to', $host.':443:127.0.0.1:'.$port];
+            self::probe($main, 'https://'.$host, $connectionArguments, true, $preview, $retry, $mailpit);
         }
         self::probe($main, 'https://'.$host, DomainBinding::certificateNamespace($host) === null ? [
             '--resolve',
@@ -225,14 +232,18 @@ final class Ingress
     {
         $environment = Installation::environment($installation->isolated);
         unset($environment['APP_BROWSER_ORIGIN']);
-        $compose = [...$installation->compose(), '--profile', 'https'];
+        $composeArguments = [...$installation->compose(), '--profile', 'https'];
         $origin = $installation->isolated ? null : self::mainSharedOrigin(
             $installation->checkout,
-            $compose,
+            $composeArguments,
             $environment
         );
         if ($origin === null) {
-            $model = Native::query([...$compose, 'config', '--format', 'json'], $installation->checkout, $environment);
+            $model = Native::query(
+                [...$composeArguments, 'config', '--format', 'json'],
+                $installation->checkout,
+                $environment
+            );
             $origin = $model['services']['https_php']['environment']['APP_BROWSER_ORIGIN'] ?? '';
         }
         Native::require(
@@ -250,12 +261,12 @@ final class Ingress
     /**
      * Checks the root and CSRF endpoints with verification and bounded retries
      *
-     * @phpstan-param list<string> $connection
+     * @phpstan-param list<string> $connectionArguments
      */
     public static function probe(
         string $root,
         string $origin,
-        array $connection,
+        array $connectionArguments,
         bool $noProxy,
         bool $preview = false,
         bool $retry = true,
@@ -276,7 +287,7 @@ final class Ingress
                 '3',
                 '--max-time',
                 '10',
-                ...$connection,
+                ...$connectionArguments,
                 '--output',
                 '/dev/null',
                 $origin.$path
@@ -571,13 +582,16 @@ final class Ingress
     /**
      * Reads main's shared origin from the running gateway, not a retained override
      *
-     * @phpstan-param list<string> $compose
+     * @phpstan-param list<string> $composeArguments
      * @phpstan-param array<string,string> $commandEnvironment
      */
-    private static function mainSharedOrigin(string $checkout, array $compose, array $commandEnvironment): ?string
-    {
+    private static function mainSharedOrigin(
+        string $checkout,
+        array $composeArguments,
+        array $commandEnvironment
+    ): ?string {
         $ids = Native::lines(Native::run(
-            [...$compose, 'ps', '--status', 'running', '--quiet', 'https'],
+            [...$composeArguments, 'ps', '--status', 'running', '--quiet', 'https'],
             $checkout,
             $commandEnvironment,
             capture: true
