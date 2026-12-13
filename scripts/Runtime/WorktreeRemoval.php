@@ -319,7 +319,7 @@ final class WorktreeRemoval
     }
 
     /**
-     * Recovers the qualified finish branch without using the preparation ref as proof
+     * Resolves the qualified finish branch without using the preparation ref as proof
      */
     private static function finishBranch(Installation $installation, string $mode, string $oid, ?string $qa): string
     {
@@ -348,7 +348,7 @@ final class WorktreeRemoval
     }
 
     /**
-     * Binds finish proof to the existing runtime locator without changing the locator
+     * Computes the existing locator digest without changing the locator
      */
     private static function locatorDigest(string $state): string
     {

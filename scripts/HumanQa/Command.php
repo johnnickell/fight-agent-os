@@ -295,8 +295,10 @@ final class Command
     {
         $entries = [];
         foreach (Native::registrations($this->main) as $entry) {
-            if (($branch === null || $entry['branch'] === $branch)
-                && preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
+            if (
+                ($branch === null || $entry['branch'] === $branch)
+                && preg_match(self::QA_REF, $entry['branch'], $match) === 1
+            ) {
                 Native::require(
                     $this->known($entry['path'], $match[1], $match[2]),
                     'QA ref registered at an unexpected path; inspect ownership'
