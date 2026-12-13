@@ -13,7 +13,7 @@ Start with the question, affected use cases, maintainer's constraints and inspec
 contract, and applicable ADRs with their explicit amendments, especially
 [ADR 0001](../../../planning/adr/0001-application-ownership-and-orchestration.md). Distinguish approved target,
 current source and qualified supplier APIs; source disagreement is not policy. Scope gaps before expanding a scan.
-This is design exploration; cross-module compliance belongs to [audit](../audit/SKILL.md), and independent TASK
+This is design exploration; cross-module compliance belongs to [audit-code](../audit-code/SKILL.md), and independent TASK
 acceptance belongs to [review](../review/SKILL.md).
 
 Trace the real caller, input contract, policy owner and outcome before proposing a new layer. As relevant, inspect:

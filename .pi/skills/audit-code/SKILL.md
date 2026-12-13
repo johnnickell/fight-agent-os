@@ -1,15 +1,18 @@
 ---
-name: audit
-description: Assess a named code boundary against accepted project standards with read-only traces, counterchecked findings and explicit sampling limits.
+name: audit-code
+description: Assess a named code boundary against accepted project standards with read-only traces, counterchecked findings and explicit sampling limits. Not for explaining runs, retries or elapsed time.
 ---
 
-# Audit
+# Audit Code
 
 Use bounded native discovery and direct file reads under the shared
 [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md); load mandatory instructions directly.
 
-Use for a scoped code assessment beyond one implementation diff. Establish the repository, revision or dirty-tree
-identity, selected modules/use cases, question and evidence limits from the request. Read its applicable instructions
+Use for a scoped code assessment beyond one implementation diff. If the request is only about a slow run or
+execution history, do not start a code assessment or substitute one for run analysis.
+
+Establish the repository, revision or dirty-tree identity, selected modules/use cases, question and evidence
+limits from the request. Read its applicable instructions
 and accepted decisions. For Agent OS use [engineering standards](../../../docs/engineering/STANDARDS.md) and
 [ADR 0001](../../../planning/adr/0001-application-ownership-and-orchestration.md). Another project's rules remain
 its authority. Ask only for missing scope that materially changes the assessment.
