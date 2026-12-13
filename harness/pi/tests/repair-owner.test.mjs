@@ -786,7 +786,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         const [, , failedDispatch, failedOutcome] = prior;
         const uncertain = { ...failedOutcome, data: { ...failedOutcome.data, executionSettled: false, state: 'uncertain' } };
         assert.throws(() => checkPublicationStage(ctx, retryRequest,
-          [...entries, ...prior.slice(0, 2), failedDispatch, uncertain, ...saved.slice(-2)]), /unreconciled|checkpoint/);
+          [...entries, ...prior.slice(0, 2), failedDispatch, uncertain, ...saved.slice(-2)]), /cannot verify.*settled.*original Pi session/i);
         const retryAttempt = join(resumed.run, 'replacement-qa-refusal-again');
         const repeated = { ...refused, attempt: retryAttempt };
         mkdirSync(retryAttempt);
@@ -879,6 +879,27 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             assert.throws(preflight.check, conflict);
             oldBranchOpen = false;
             assert.equal(readFileSync(receiptPath(stopped), 'utf8'), JSON.stringify(stopped.data));
+
+            if (admitted && upstreamStatus === 'stopped') {
+              const saveOutcome = data => {
+                history[3] = { ...stopped, data };
+                writeFileSync(receiptPath(stopped), JSON.stringify(data));
+                save(history);
+                return [...entries, ...history];
+              };
+              const relabelled = saveOutcome({ ...stopped.data, state: 'aborted' });
+              const recovered = await resolve();
+              assert.deepEqual([recovered.previous, recovered.repairsUsed, recovered.limit], [refused, 1, 5]);
+              assert.match(recovered.retryWarning, /aborted.*stopped/);
+              const warnings = [];
+              checkPublicationStage({ ...ctx, hasUI: true, ui: { notify: (text, level) => warnings.push([text, level]) } },
+                retryRequest, relabelled).check();
+              assert.deepEqual(warnings, [[recovered.retryWarning, 'warning']]);
+              const unknown = saveOutcome({ ...stopped.data, executionSettled: false, state: 'uncertain' });
+              const guidance = /cannot verify.*settled.*original Pi session/i;
+              await assert.rejects(resolve, guidance);
+              assert.throws(() => checkPublicationStage(ctx, retryRequest, unknown), guidance);
+            }
 
             const contradictions = upstreamStatus === 'error' ? [
               { upstreamStatus: 'running' }, { acceptance: true }, { upstreamStatus: 'completed' },

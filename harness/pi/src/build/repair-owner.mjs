@@ -172,6 +172,8 @@ export async function resolveBuild({ cwd, task, find, current }) {
       dirname(data.attempt) !== run || dirname(data.context) !== run || data.context !== previous.context)) {
     hold(`Pi session ${parent} does not match the run and checkout`);
   }
+  const unfinished = receipts.find(row => row.executionSettled === false);
+  if (unfinished) hold(unsettledAttempt(unfinished).message);
   const settledEntries = related.filter(entry => entry.data.executionSettled === true);
   const settled = new Map(settledEntries.map(({ data }) => [data.attempt, data]));
   if (settled.size !== settledEntries.length || settled.size !== receipts.length ||
@@ -204,11 +206,12 @@ export async function resolveBuild({ cwd, task, find, current }) {
   const recovery = { taskDir, run, task, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: saved.evidence.at(-1).id };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
-  let publication, revisionReady, legacyInput;
+  let publication, revisionReady, legacyInput, retryWarning;
   try {
     if (active && previous.checkout === active.data.checkout && previous.publicationAdmissionError && !previous.revisionPublication) {
-      const land = checkReplacementRefusals(related, saved.evidence, active.data);
-      verifyReplacement(land, active.data);
+      const retry = checkReplacementRefusals(related, saved.evidence, active.data);
+      verifyReplacement(retry.land, active.data);
+      retryWarning = retry.warning;
     } else ({ publication, revisionReady, legacyInput } = publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true }));
   } catch (error) { hold(error.message); }
   if (publication?.removed) return { ...recovery, publication };
@@ -232,6 +235,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
   return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
     limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...(publication && { publication, prepared, revisionReady, legacyInput }), ...(active && { reopening: active.data, originalCwd: saved.cwd }),
+    ...(retryWarning && { retryWarning }),
     checkpoint: saved.evidence.at(-1).id };
 }
 
@@ -277,8 +281,11 @@ function settledAssessorFailure(row) {
   const unbound = row.session === null && row.effective === null;
   if (!(bound || !row.admitted && unbound)) return false;
   if (row.state === 'error') return !row.admitted || row.upstreamStatus === 'error' || !!row.reason && printable(row.reason);
-  return row.admitted && row.state !== 'completed' && row.state === row.upstreamStatus;
+  return row.admitted && row.state !== 'completed' && sdkTerminalStatus(row.state);
 }
+
+const unsettledAttempt = row => Error(`Cannot verify that the ${row.role} attempt at ${row.attempt} settled. ` +
+  'Open the original Pi session with /resume and check whether that worker is still running or left unresolved effects. Do not start another attempt until verified.');
 
 function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = () => {}) {
   const anchor = attempts.findIndex(entry => entry.id === reopening.afterEntry);
@@ -288,10 +295,11 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   }
   const mismatch = () => Error('The unadmitted replacement does not match its dispatch and reopening checkpoint');
   if (!unadmittedPublication(last)) throw mismatch();
-  let index = attempts.length - 1;
+  let index = attempts.length - 1, warning;
   // These outcomes did not replace the verified candidate. A pre-dispatch outcome has no paired row.
   while (index > anchor && attempts[index].data.state !== 'completed') {
     const entry = attempts[index], outcome = entry.data, dispatch = attempts[index - 1];
+    if (outcome.executionSettled !== true || outcome.state === 'uncertain') throw unsettledAttempt(outcome);
     const noDispatch = outcome.state === 'not-started';
     const noPublication = !outcome.publication && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
     const assessorFailure = noPublication && settledAssessorFailure(outcome);
@@ -307,8 +315,14 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
         dirname(outcome.attempt) !== dirname(land.attempt) || outcome.checkout !== reopening.checkout || outcome.branch !== reopening.branch) {
       throw mismatch();
     }
-    stageHistory(entries.slice(0, entries.indexOf(start)), outcome, land.parent, undefined, reopening);
+    const history = entries.slice(0, entries.indexOf(start));
+    const preceding = history.findLast(attemptEntry)?.data;
+    if (preceding && preceding.executionSettled !== true) throw unsettledAttempt(preceding);
+    stageHistory(history, outcome, land.parent, undefined, reopening);
     checkReceipt(outcome);
+    if (assessorFailure && outcome.state !== 'error' && outcome.state !== outcome.upstreamStatus) {
+      warning ??= `The settled ${outcome.role} attempt at ${outcome.attempt} is labelled ${outcome.state} in Fight and ${outcome.upstreamStatus} in the SDK. The verified evidence allows only the refused role to retry; this is not acceptance.`;
+    }
     index -= noDispatch ? 1 : 2;
   }
   if (index === anchor) {
@@ -323,7 +337,7 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     const proof = replacementCandidate(stages, last, reopening);
     for (const row of new Set([previous, ...proof])) if (row) checkReceipt(row);
   }
-  return land;
+  return { land, warning };
 }
 
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false } = {}) {
@@ -495,17 +509,18 @@ export function checkPublicationStage(ctx, request, entries) {
     const latestEngineer = stages.findLast(row => row.role === 'engineer' && row.admitted === true);
     const run = dirname(request.context), taskDir = dirname(run);
     const check = () => {
+      let warning;
       if (!completedLand(old) || !validReopening(old, reopening) || old.parent !== ctx.sessionManager.getSessionId() ||
           request.context !== reopening.context || request.base !== old.base || request.checkout !== reopening.checkout ||
           request.branch !== reopening.branch || request.record !== join(request.checkout, reopening.record) ||
           !ownsBuild(taskDir, old.parent, run)) throw Error('The reopened TASK does not match the lock and recorded replacement target');
       checkPriorLand(run, old, entries, reopening.prepared);
       if (previous.checkout === reopening.checkout && previous.publicationAdmissionError) {
-        checkReplacementRefusals(attempts, entries, reopening, row => {
+        ({ warning } = checkReplacementRefusals(attempts, entries, reopening, row => {
           if (!isDeepStrictEqual(JSON.parse(readDocument(join(row.attempt, 'sdk-outcome.json'))), row)) {
             throw Error('The unadmitted replacement outcome disagrees with Pi history');
           }
-        });
+        }));
         if (request.role !== previous.role) throw Error(`Retry the refused replacement stage: ${previous.role}`);
       }
       verifyReplacement(old, reopening);
@@ -517,8 +532,10 @@ export function checkPublicationStage(ctx, request, entries) {
         replacementCandidate(stages, request, reopening);
         git(old.base, 'merge-base', '--is-ancestor', reopening.onto, request.head);
       }
+      return warning;
     };
-    check();
+    const warning = check();
+    if (warning && ctx.hasUI) ctx.ui.notify(warning, 'warning');
     return { reopening, check };
   }
   const hold = reason => {
