@@ -783,7 +783,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00712](00712-TASK.md) | Use descriptive names and standardize PHP message handling | — (standalone chore) | done | — | [PR #479](https://github.com/johnnickell/fight-agent-os/pull/479) |
 | — | [TASK-00713](00713-TASK.md) | Set Gruvbox Dark and Light workspace defaults with fight-theme on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | [PR #459](https://github.com/johnnickell/fight-agent-os/pull/459) |
 | — | [TASK-00714](00714-TASK.md) | Extend fight-theme to the remaining qualified Herdr palettes on macOS | [TICKET-00164 — Set matching macOS workspace defaults with one command](../tickets/00164-TICKET.md) | done | — | [PR #465](https://github.com/johnnickell/fight-agent-os/pull/465) |
-| — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | done | — | — |
+| — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | done | — | [PR #480](https://github.com/johnnickell/fight-agent-os/pull/480) |
 | — | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | — (standalone bug) | done | — | [PR #477](https://github.com/johnnickell/fight-agent-os/pull/477) |
 | — | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | — (standalone bug) | done | — | [PR #473](https://github.com/johnnickell/fight-agent-os/pull/473) |
 <!-- /planning:board -->
