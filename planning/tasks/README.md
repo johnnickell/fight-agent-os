@@ -100,13 +100,13 @@
 | [TASK-00095](00095-TASK.md) | Version TASK sequencing and queue overrides | ready-for-agent | [TICKET-00027](../tickets/00027-TICKET.md) |
 | [TASK-00096](00096-TASK.md) | Resolve canonical executable TASK eligibility | ready-for-agent | [TICKET-00027](../tickets/00027-TICKET.md) |
 | [TASK-00097](00097-TASK.md) | Expose canonical Roadmap and work-queue views | ready-for-agent | [TICKET-00027](../tickets/00027-TICKET.md) |
-| [TASK-00098](00098-TASK.md) | Inventory immutable Markdown Planning source | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00099](00099-TASK.md) | Map complete Markdown baseline events | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00100](00100-TASK.md) | Rehearse and compare complete PostgreSQL import | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00101](00101-TASK.md) | Approve an exact Planning migration rehearsal | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00102](00102-TASK.md) | Cut over Planning authority atomically | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00103](00103-TASK.md) | Enforce database-only Planning consumers | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
-| [TASK-00104](00104-TASK.md) | Migrate Fight Agent OS Planning authority | ready-for-human | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00098](00098-TASK.md) | Inventory immutable Markdown Planning source | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00099](00099-TASK.md) | Map complete Markdown baseline events | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00100](00100-TASK.md) | Rehearse and compare complete PostgreSQL import | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00101](00101-TASK.md) | Approve an exact Planning migration rehearsal | wontfix | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00102](00102-TASK.md) | Activate an empty hosted Planning workspace atomically | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00103](00103-TASK.md) | Enforce database-only Planning consumers after activation | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00104](00104-TASK.md) | Activate hosted Planning for Fight Agent OS and retire its file backlog | ready-for-human | [TICKET-00028](../tickets/00028-TICKET.md) |
 | [TASK-00105](00105-TASK.md) | Explore the registered Planning workspace design | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00106](00106-TASK.md) | Independently accept the Planning workspace handoff | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00107](00107-TASK.md) | Deliver Project registration, selection, and context workspace | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
@@ -114,9 +114,9 @@
 | [TASK-00109](00109-TASK.md) | Edit Planning through semantic forms | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00110](00110-TASK.md) | Operate guarded lifecycle and relationship work | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00111](00111-TASK.md) | Operate the canonical Roadmap and work queue | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00112](00112-TASK.md) | Operate migration and Planning authority | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
+| [TASK-00112](00112-TASK.md) | Preview and confirm hosted Planning activation in the dashboard | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00113](00113-TASK.md) | Complete integrated Planning Dashboard states and accessibility | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00114](00114-TASK.md) | Qualify the migrated Planning Dashboard | ready-for-human | [TICKET-00029](../tickets/00029-TICKET.md) |
+| [TASK-00114](00114-TASK.md) | Qualify the fresh hosted Planning dashboard | ready-for-human | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00115](00115-TASK.md) | Remove redundant root index and placeholder and align path indentation | done | — |
 | [TASK-00116](00116-TASK.md) | Reconcile the real access-control API and security work plan | done | — |
 | [TASK-00117](00117-TASK.md) | Guard API-v1 Actions with JWT and permission attributes | done | [TICKET-00010](../tickets/00010-TICKET.md) |
@@ -726,4 +726,25 @@
 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | ready-for-agent | — |
 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | ready-for-agent | — |
+| [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
+| [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
+| [TASK-00726](00726-TASK.md) | Choose a unique project prefix in web setup | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
+| [TASK-00727](00727-TASK.md) | Allocate project task keys and resolve them across the harness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
+| [TASK-00728](00728-TASK.md) | Prove empty activation and recovery on staging | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00729](00729-TASK.md) | Prepare the retirement of tracked planning documents | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00730](00730-TASK.md) | Bridge file-based skills to hosted Planning | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
+| [TASK-00731](00731-TASK.md) | Expose project and Planning operations to the custom harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
+| [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
+| [TASK-00733](00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
+| [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | ready-for-agent | — |
+| [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
+| [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
+| [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 <!-- /planning:records -->

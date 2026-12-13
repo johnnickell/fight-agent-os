@@ -7,6 +7,10 @@ status: ready-for-agent
 
 # Deliver the registered Planning Dashboard
 
+## December 13 delivery decision
+
+Project registration, selection and prefix choice precede activation. Support an empty queue. Use [TICKET-00028](00028-TICKET.md) for activation and retire the import UI. Local skills and browser users share one authority.
+
 ## Problem statement
 
 Authenticated users need one honest browser workspace for registered Project identity, resolved context, and
@@ -34,7 +38,7 @@ resumable browser Agent conversations and AI-authored proposals belong to the ne
 | Edit Planning directly | Dispatch the exact TICKET-00026 semantic command represented by the form | Query current aggregate version, validation choices and impact preview | The owning Planning aggregate emits its semantic event | One reviewed field/section/child/relation changes or the stale command is rejected; no whole-document overwrite occurs |
 | Perform guarded lifecycle or relationship work | Dispatch exact closeout, reopen, wontfix, reparent, dependency, waiver, archive or restore command | Preview eligibility, downstream impact, child/evidence state and retained links | Owning aggregate events only | Required confirmation is explicit and no cascade, inferred status or hidden secondary mutation occurs |
 | View and reorder Roadmap/queue | Dispatch TICKET-00027 intent-specific reorder/override commands | Canonical Roadmap, queue, eligibility and explanation queries | TICKET-00027 semantic events | UI reflects server-confirmed ordering; rejected/stale drags return to authoritative state with reason |
-| Inspect migration and authority | Dispatch only authorized rehearsal/approval/cutover operations exposed by TICKET-00028 | Query current mode, source/report revision, warnings and rendered Markdown | TICKET-00028 migration/authority events | Users can operate the guarded transition without treating a rehearsal or render as authority |
+| Inspect activation and authority | Dispatch only authorized readiness/confirmation/activation operations exposed by TICKET-00028 | Query current mode, project revision and prefix, warnings and rendered Markdown | TICKET-00028 activation/authority events | Users can operate the guarded transition without treating a preview or render as authority |
 | Archive and restore visibility | Dispatch artifact-specific archive/restore commands | Independently paginated current or archived result queries | Owning aggregate archive/restore events | The complete result mode changes without implying completion, cancellation or deletion |
 
 ## Validation and permissions
@@ -50,29 +54,29 @@ or control visibility never grants access.
 
 Viewing Project registration, context, Planning, history/evidence and archive may have distinct scopes.
 Creating/revising records, relationships/dependencies, Roadmap/queue, lifecycle, closeout, waiver, archive/restore,
-configuration and migration/cutover use independently justified Permissions. Unknown/stale principal or Project
+configuration and activation/cutover use independently justified Permissions. Unknown/stale principal or Project
 scope fails closed. Safe API responses exclude filesystem details not needed by the actor, secrets, raw events,
 persistence models and unauthorized records.
 
 Provide explicit loading, empty, denied, not-found, stale revision, partial query, conflict, unavailable checkout,
-unavailable service, frozen Markdown, migration warning/failure and offline read-only states. V1 does not persist
+unavailable service, legacy Git links, activation warning/failure and offline read-only states. V1 does not persist
 manual form drafts or autosave keystrokes; warn before leaving dirty forms. Preserve durable authoritative state on
 failure and never imply that a client-side optimistic move succeeded before server confirmation.
 
 ## Acceptance and evidence
 
 - An authenticated authorized user can select Fight Agent OS, understand its registration/designated-checkout and
-  current context/Planning authority, and navigate all migrated Planning record types.
+  current context/Planning authority, and navigate all hosted Planning record types.
 - Direct forms dispatch shared semantic commands, show validation/impact, reject stale revisions without data loss
   to authority, and never expose a generic Markdown/document update route.
 - Roadmap, queue, hierarchy progress and eligibility explanations match TICKET-00027 rather than client rules.
 - Current/archive modes, lifecycle actions, closeout, dependencies and guarded operations preserve TICKET-00026
   invariants and exact server permissions.
-- Migration rehearsal, approval, cutover state and on-demand Markdown rendering are understandable without
-  presenting rehearsal/render output as authority.
+- Prefix selection, confirmation, cutover state and on-demand Markdown rendering are understandable without
+  presenting preview/render output as authority.
 - Responsive narrow/wide, keyboard/focus, loading/empty/error/denied/stale/partial/offline states receive focused
   component/behavior evidence under the accepted design system.
-- Manually operate the real migrated Fight Agent OS Planning workspace. Automate owned client behavior and critical
+- Manually operate the real hosted Fight Agent OS Planning workspace. Automate owned client behavior and critical
   API contracts, but do not add broad browser suites or tests of React, routing, documentation or framework
   mechanics merely to prove that the browser works.
 
@@ -88,9 +92,10 @@ failure and never imply that a client-side optimistic move succeeded before serv
 | [TASK-00109](../tasks/00109-TASK.md) | Edit Planning through semantic forms | ready-for-agent |
 | [TASK-00110](../tasks/00110-TASK.md) | Operate guarded lifecycle and relationship work | ready-for-agent |
 | [TASK-00111](../tasks/00111-TASK.md) | Operate the canonical Roadmap and work queue | ready-for-agent |
-| [TASK-00112](../tasks/00112-TASK.md) | Operate migration and Planning authority | ready-for-agent |
+| [TASK-00112](../tasks/00112-TASK.md) | Preview and confirm hosted Planning activation in the dashboard | ready-for-agent |
 | [TASK-00113](../tasks/00113-TASK.md) | Complete integrated Planning Dashboard states and accessibility | ready-for-agent |
-| [TASK-00114](../tasks/00114-TASK.md) | Qualify the migrated Planning Dashboard | ready-for-human |
+| [TASK-00114](../tasks/00114-TASK.md) | Qualify the fresh hosted Planning dashboard | ready-for-human |
+| [TASK-00726](../tasks/00726-TASK.md) | Choose a unique project prefix in web setup | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress

@@ -34,10 +34,10 @@ labeling does not rebuild bytes. CalVer does not establish schema compatibility 
 selection creates no branch, changes no CI trigger and authorizes no deletion of existing tags.
 
 Apply approved schema evolution explicitly through the existing Doctrine migration path before dependent traffic;
-do not create schema opportunistically at startup. Coordinate initial database Planning migration with
-TICKET-00028's immutable inventory/digests, rehearsal, exact approval, complete atomic import/authority switch and
-retained frozen Markdown. TICKET-00026/00027 retain semantics/order. Until verified approved cutover Markdown stays
-authoritative: no partial import, dual writer, automatic archive or second migration engine.
+do not create schema opportunistically at startup. Coordinate Planning activation with
+TICKET-00028. Verify readiness, prefix, paused file writers, human approval, atomic switch and recovery.
+TICKET-00026/00027 retain semantics and ordering. Keep file authority until activation. Start empty.
+Retain historical records in Git. No backlog import, dual writer or automatic archive.
 
 First production must deliver the existing database-backed browser Wayfinder journey: authorized Project,
 explicit matching/new map choice, initiating user's protected OpenRouter connection, one HITL decision and explicit
@@ -98,8 +98,8 @@ universal orchestration platform. Current account/connection authority is not gr
 - Actual authorized rollout produces observed target identity and useful database-backed browser Wayfinder through
   the qualified existing owners. Explicit Apply, private history, per-user connection, reconnect and truthful usage
   survive the release; simulations do not qualify live production generation.
-- Planning cutover uses its owner's approved immutable inventory/rehearsal and atomic switch, preserving frozen
-  Markdown without dual authority or premature archive. No release-specific migration substitute is introduced.
+- Verify the operator-approved empty activation and Git history reference. Confirm one hosted writer.
+  A release cannot activate a Project or reverse the switch on its own.
 - Interrupted and partial operations remain inspectable and recover through original identities; no duplicate paid
   retry, blind mail resend, erased uncertainty or inference of completion from command acknowledgment.
 - Exercise compatible application rollback without data rewind. Incompatible/unknown schema requires a human choice;
@@ -159,10 +159,9 @@ Optional allowance, AFK work, generic decomposition UI and complete managed team
 
 TASK-00104 remains the existing human-operated real Planning cutover owner, inherited by the browser suppliers.
 TASK-00532 and TASK-00530 provide early release/recovery readiness without reverse-waiting for the final browser
-journey. No new TASK or release-specific migration replaces the clean source freeze, two equivalent rehearsals,
-exact human approval, atomic switch, frozen Markdown retention and first-write boundary. If already cut over,
-verify actual current authority instead of repeating import. Different target/data authority needs its own approved
-operation. After cutover, Planning evidence/closeout uses database authority, not edits to frozen Markdown.
+journey. Use TASK-00728 staging evidence and verify the exact Project, prefix, activation receipt and current
+authority. Never repeat activation on deployment. A different target or data authority needs separate approval.
+After the switch, record work in hosted Planning. Keep the old files accessible through Git history.
 
 Both slices preserve exact CalVer/source/digest identity without mandatory Git tags, no deploy-on-merge/green behavior,
 explicit Doctrine changes, original-operation reconciliation and compatible application-only rollback. Compatibility

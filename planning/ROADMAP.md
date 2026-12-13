@@ -2,8 +2,7 @@
 
 The Roadmap owns delivery strategy; the [TASK Board](tasks/BOARD.md) owns executable priority and active work.
 EPICs, TICKETs and TASKs retain their accepted requirements, dependencies and evidence. The
-[capability inventory](FOUNDATION.md) distinguishes components from complete journeys. Markdown remains
-Planning authority until an explicitly approved, verified cutover.
+[capability inventory](FOUNDATION.md) distinguishes components from complete journeys. Each Project keeps file Planning authority until its verified empty activation.
 
 ## Approved blended delivery strategy
 
@@ -36,7 +35,7 @@ which slices can proceed together; each owning record supplies acceptance and re
 | Outcome | Existing owners | Delivery boundary |
 |---|---|---|
 | Humans can access and operate the application | [Web foundation](epics/00003-EPIC.md), [authenticated shell](epics/00004-EPIC.md), [local installation](tickets/00023-TICKET.md) | Complete invitation/authentication and current-authority journeys with qualified operation; a React shell or identity component alone is not this milestone. |
-| A repository has usable, authoritative Planning context | [Registered Planning](epics/00005-EPIC.md), [Harness and browser Planning Agents](epics/00006-EPIC.md) | Registration, context and versioned resources feed their real consumers. Deterministic Planning and protected Agent assistance retain separate prerequisites. Markdown-to-database cutover remains an explicit operation. |
+| A repository has usable, authoritative Planning context | [Registered Planning](epics/00005-EPIC.md), [Harness and browser Planning Agents](epics/00006-EPIC.md) | Registration, context and versioned resources feed their real consumers. Deterministic Planning and protected Agent assistance retain separate prerequisites. Choose the prefix in setup and activate an empty board explicitly. |
 | Human-operated Pi work becomes safer and easier to inspect | [Harness protection](epics/00006-EPIC.md#approved-incremental-harness-protection-and-retrieval--2026-10-07), [terminal workspace](tickets/00110-TICKET.md) | Deliver bounded local controls, screening and the independent local activity/log pane without claiming managed enrollment, isolation or full observability. |
 | One approved TASK reaches durable Awaiting review | [Execution](epics/00007-EPIC.md), [startup and recovery](tickets/00032-TICKET.md), [managed team](epics/00014-EPIC.md) | Authorized start/inspect, recoverable preparation, distinct Lead/Engineer sessions, protected evidence and parallel/recovery qualification. This remains the first managed implementation proof, not a requirement to finish before browser work. |
 | Reviewed work reaches a human PR handoff | [Review and delivery](epics/00008-EPIC.md) | Extend the same Workflow through independent Senior Engineer review, QA and Release Manager landing. Local skills do not prove managed role delivery; release/deployment remain separately scoped. |
@@ -58,7 +57,7 @@ summary, not a complete list of holds or an instruction to implement these recor
 | Agent creation, Team binding and initial authority | [TASK-00253](tasks/00253-TASK.md), [TASK-00258](tasks/00258-TASK.md): accept and qualify supported package/application composition; sequential calls or nested transactions do not establish the required guarantees. |
 | Initial templates and later Triage input | [TASK-00299](tasks/00299-TASK.md), [Triage owner](tasks/00200-TASK.md): reconcile initial-catalog readiness with independently supplied Triage content. The existing hold remains until its owner contract is amended or satisfied. |
 | Protected host, broker and real session lifecycle | [TASK-00350](tasks/00350-TASK.md), [delegation](tasks/00264-TASK.md): map reusable operational suppliers and prove authority, contribution and fresh-session enforcement without a circular dependency on completed managed delegation. |
-| New-repository database authority | [TASK-00422](tasks/00422-TASK.md), [TASK-00425](tasks/00425-TASK.md), [Planning authority owner](tickets/00028-TICKET.md): allocate and qualify fresh initialization; existing migration/post-cutover consumers are not that supplier. |
+| New-repository database authority | [TASK-00422](tasks/00422-TASK.md), [TASK-00425](tasks/00425-TASK.md), [Planning authority owner](tickets/00028-TICKET.md): qualify new-Project initialization separately from the existing-Project activation operation. |
 | Human filesystem/Git effects and scheduling | [Save/Delete](tasks/00432-TASK.md), [fast-forward](tasks/00442-TASK.md), [scheduled synchronization](tasks/00443-TASK.md): settle protected transport, physical exclusion/conditional effects and actual current actor/delegation. Metadata fences alone do not prove filesystem isolation. |
 | Recovery and operational qualification | [Real cutover](tasks/00104-TASK.md), [Agent restoration](tasks/00227-TASK.md), [observability qualification](tasks/00487-TASK.md): retain each owner's actual restore, independent-witness, resource and failure evidence. Restart persistence or a small synthetic probe does not certify recovery. |
 
@@ -69,10 +68,64 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ## Near-term delivery sequence
 
-Prioritize the [Board’s ordered reliability fixes](tasks/BOARD.md#ready-frontier). Begin with the remaining session consistency and browser deadline work. Follow with build evidence reuse and Project page query cost. Measure fresh local full builds against the ten-minute goal and assess the [hosted verification pilot](tasks/00620-TASK.md) separately.
+**December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
+codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
+can overlap as dependencies clear. Keep the current improvement work, including [Pi LOGS](tasks/00699-TASK.md),
+[Deptrac guidance](tasks/00700-TASK.md), [repair continuation](tasks/00722-TASK.md) and
+[PHP imports](tasks/00723-TASK.md). Measure fresh local builds against ten minutes separately from
+[hosted verification](tasks/00620-TASK.md). Preserve independent Review, QA and human merge.
+
+1. **Separate workspaces.** [Read both layouts](tasks/00720-TASK.md) before [changing defaults](tasks/00721-TASK.md).
+   Pilot with Slim, compare cleanup and concurrent startup and then qualify each consumer. Preserve existing paths.
+   Keep canonical `.runs` for coordination, independent results and recovery. [Fix writers](tasks/00724-TASK.md)
+   before [reviewing historical paths](tasks/00725-TASK.md). Never bulk move active state.
+2. **Build Planning and staging in parallel.** Qualify [access](tasks/00498-TASK.md), [artifact and queue semantics](tickets/00026-TICKET.md)
+   and [work selection](tickets/00027-TICKET.md). Choose the [Project prefix](tasks/00726-TASK.md) in production web setup.
+   Start each Project at 00001 with [project-qualified TASK keys](tasks/00727-TASK.md) and Project context on EPICs
+   and TICKETs. Follow [hosting](tickets/00122-TICKET.md) and [recovery](tickets/00124-TICKET.md) dependencies.
+   Resolve existing packaging, mail and operator holds explicitly. Local demonstrations do not certify staging.
+3. **Start empty.** The [authority contract](tickets/00028-TICKET.md) supersedes legacy import plans. Qualify the
+   [file-skill bridge](tasks/00730-TASK.md), [document retirement](tasks/00729-TASK.md) and [staging proof](tasks/00728-TASK.md).
+   The [human switch](tasks/00104-TASK.md) activates this Project first and retires old planning documents through a
+   reviewed change. Keep history in Git and preserve durable guidance. No historical import or counter carryover.
+   Select any remaining work anew in the hosted queue. Record the switch outside the retired backlog.
+4. **Connect the custom harness immediately afterward.** Prepare contracts before activation. Use the hosted
+   [Planning tools](tasks/00731-TASK.md), then [run coordination and handoffs](tasks/00732-TASK.md) and
+   [private memory and trusted skills](tasks/00733-TASK.md). Preserve these outcome descriptions in the handoff
+   to the new operator. Create fresh hosted work only by deliberate selection. Do not require the full MCP suite
+   for cutover. Keep file-based skills available while hosted tools qualify.
 
 Agent OS and the [Symfony starter](tasks/00598-TASK.md) qualified the same packed frontend for sign-in,
 authorized administration and a host-owned page. Select subsequent framework adoptions according to consumer need.
+
+### Continuous engineering improvement
+
+Start the [manual Pi audit loop](epics/00034-EPIC.md) alongside the priorities above. The operator starts each
+audit and selects improvements. Auditors explain what happened and recommend work. They never change the
+instructions they are evaluating.
+
+1. Preserve static assessment as [audit-code](tasks/00735-TASK.md). Give findings a [shared handoff](tasks/00736-TASK.md).
+   Use [existing evidence](tasks/00737-TASK.md) in [audit-runs](tasks/00738-TASK.md) to explain successes,
+   failures and incomplete work, including interventions, repeated checks, time and usage.
+2. [Measure one CI improvement](tasks/00739-TASK.md) before scaling the team. Confirm that a faster result
+   still detects a known failure. Extend [compare](tasks/00740-TASK.md) to identify transferable practices and
+   use [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.
+3. Qualify [bounded explorers](tasks/00742-TASK.md) against a single-auditor baseline. Route only selected
+   recommendations to [batch planning](tasks/00743-TASK.md) in each owning repository. Keep implementation
+   separate. Revisit scheduling after the manual loop proves useful and production identity, memory and
+   access controls are ready for a separate decision.
+
+**Aim for a 10× improvement every year.** Use a [monthly, operator-led retro](tasks/00744-TASK.md) to
+check the previous change, find the next constraint and propose one measurable experiment. Pilot accepted
+user outcomes per active human hour on a fixed mix of work. Count recovery and failed attempts. Compare
+with the prior year and credit gains only within agreed quality, elapsed time and cost limits. Report
+the measured result even when it falls short. Keep scheduling a separate decision.
+
+**Turn settled decisions into software.** Use audit-runs to find expensive or inconsistent decisions
+that recur. Ask the owner to resolve ambiguous cases with examples. Once the rule is clear, give one
+tool responsibility for applying it and explaining its result. Keep judgment for exceptions. For example,
+verification scope can select suites from changed inputs and run the full set when impact is unknown.
+Use retro to check whether the change saved effort and reduced variation without missing defects.
 
 The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
@@ -480,6 +533,7 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00031](epics/00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | herdr-companion-themes | done |
 | [EPIC-00032](epics/00032-EPIC.md) | Make Fight appearance easy to change and keep | coordinated-appearance-defaults | ready-for-agent |
 | [EPIC-00033](epics/00033-EPIC.md) | Finish isolated work without disturbing the main development stack | external-worktree-layout | ready-for-agent |
+| [EPIC-00034](epics/00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | continuous-engineering-improvement | ready-for-agent |
 <!-- /planning:epics -->
 
 ## Planning Frontier
