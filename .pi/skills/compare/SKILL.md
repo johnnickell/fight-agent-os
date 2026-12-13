@@ -5,7 +5,7 @@ description: Compare selected related projects, distinguish drift from justified
 
 # Compare
 
-Use for peer-project synthesis, not [audit](../audit/SKILL.md)'s scoped conformance assessment,
+Use for peer-project synthesis, not [audit-code](../audit-code/SKILL.md)'s scoped conformance assessment,
 [adopt](../adopt/SKILL.md)'s Agent OS alignment choices, [simplify](../simplify/SKILL.md)'s cleanup proposals,
 or independent [review](../review/SKILL.md). Reports and proposals supply no acceptance or implementation authority.
 

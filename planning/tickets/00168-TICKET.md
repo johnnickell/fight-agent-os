@@ -35,7 +35,7 @@ Show the difference between a necessary retry and duplicated work, including on 
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00735](../tasks/00735-TASK.md) | Rename the static Pi audit to audit-code | ready-for-agent |
+| [TASK-00735](../tasks/00735-TASK.md) | Rename the static Pi audit to audit-code | done |
 | [TASK-00736](../tasks/00736-TASK.md) | Hand off selectable audit findings without authorizing changes | ready-for-agent |
 | [TASK-00737](../tasks/00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | ready-for-agent |
 | [TASK-00738](../tasks/00738-TASK.md) | Explain successes and friction in one audit-runs report | ready-for-agent |
