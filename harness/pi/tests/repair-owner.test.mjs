@@ -795,6 +795,34 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         appendFileSync(file, additional.map(value => JSON.stringify(value) + '\n').join(''));
         assert.deepEqual((await resolve()).previous, repeated);
         checkPublicationStage(ctx, retryRequest, [...retry, ...additional]).check();
+
+        const save = history => writeFileSync(file, before + history.map(value => JSON.stringify(value) + '\n').join(''));
+        const receiptPath = stage => join(stage.data.attempt, 'sdk-outcome.json');
+        // Matching dispatches and receipts are insufficient if QA changed the carry-forward count or limit.
+        for (const accounting of [{ repairsUsed: 2 }, { repairLimit: 6 }]) {
+          const changed = [...saved.slice(2), ...additional].map(stage => ({ ...stage, data: { ...stage.data, ...accounting } }));
+          for (const stage of changed.filter(stage => stage.data.executionSettled)) {
+            writeFileSync(receiptPath(stage), JSON.stringify(stage.data));
+          }
+          const discontinuous = [...prior.slice(0, 2), ...changed];
+          save(discontinuous);
+          await assert.rejects(resolve, /stage-repair-accounting-changed/);
+          assert.throws(() => checkPublicationStage(ctx, retryRequest, [...entries, ...discontinuous]), /stage-repair-accounting-changed/);
+        }
+        for (const stage of [failedOutcome, saved.at(-1), additional.at(-1)]) {
+          writeFileSync(receiptPath(stage), JSON.stringify(stage.data));
+        }
+
+        const alternating = [...prior.slice(0, 2), ...additional, failedDispatch, failedOutcome, ...saved.slice(-2)];
+        save(alternating);
+        const recoveredAgain = await resolve();
+        assert.deepEqual([recoveredAgain.previous, recoveredAgain.repairsUsed, recoveredAgain.limit], [refused, 1, 5]);
+        const onRestart = checkPublicationStage(ctx, retryRequest, [...entries, ...alternating]);
+        onRestart.check();
+        assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, [...entries, ...alternating]), /retry the refused replacement stage/i);
+        oldBranchOpen = true;
+        await assert.rejects(resolve, conflict);
+        assert.throws(onRestart.check, conflict);
       }
     } finally {
       oldBranchOpen = false;

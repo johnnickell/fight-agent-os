@@ -271,29 +271,21 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     throw Error(last.publicationAdmissionError);
   }
   const mismatch = () => Error('The unadmitted replacement does not match its dispatch and reopening checkpoint');
+  if (!unadmittedPublication(last)) throw mismatch();
   let index = attempts.length - 1;
-  while (index > anchor && unadmittedPublication(attempts[index].data)) {
+  // A refusal and a settled assessor error can alternate without replacing the verified candidate.
+  while (index > anchor && attempts[index].data.state === 'error') {
     const outcome = attempts[index].data, dispatch = attempts[index - 1];
-    if (index - 1 <= anchor || !matchesReplacementDispatch(dispatch.data, outcome, reopening) ||
-        outcome.role !== last.role || outcome.head !== last.head ||
+    const assessorError = ['reviewer', 'qa'].includes(outcome.role) && outcome.executionSettled === true &&
+      outcome.admitted === true && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
+    if ((!unadmittedPublication(outcome) && !assessorError) || index - 1 <= anchor ||
+        !matchesReplacementDispatch(dispatch.data, outcome, reopening) || outcome.role !== last.role || outcome.head !== last.head ||
         outcome.revisionPublication !== undefined || ['workflow', 'parent', 'task', 'base', 'context'].some(key => outcome[key] !== land[key]) ||
         dirname(outcome.attempt) !== dirname(land.attempt) || outcome.checkout !== reopening.checkout || outcome.branch !== reopening.branch) {
       throw mismatch();
     }
     stageHistory(entries.slice(0, entries.indexOf(dispatch)), outcome, land.parent, undefined, reopening);
     checkReceipt(outcome);
-    index -= 2;
-  }
-  if (index === attempts.length - 1) throw mismatch();
-  // A settled assessor error on this candidate did not replace the verified Work or authorize delivery.
-  while (index > anchor && ['reviewer', 'qa'].includes(last.role) && attempts[index].data.state === 'error') {
-    const earlier = attempts[index].data, dispatch = attempts[index - 1].data;
-    if (index - 1 <= anchor || earlier.executionSettled !== true || earlier.admitted !== true || earlier.role !== last.role ||
-        earlier.checkout !== last.checkout || earlier.branch !== last.branch || earlier.head !== last.head ||
-        earlier.publicationError || earlier.publicationAdmissionError || !matchesReplacementDispatch(dispatch, earlier, reopening)) {
-      throw mismatch();
-    }
-    checkReceipt(earlier);
     index -= 2;
   }
   if (index === anchor) {
