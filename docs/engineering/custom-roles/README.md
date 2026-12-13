@@ -1,20 +1,21 @@
-# Who owns a custom Role mutation?
+# Where is protected Role API admission, and what does rename return?
 
-![Protected HTTP entries dispatch Role commands to Access Control, which writes state and audit in one transaction before dispatching success](role-mutation.png)
+![Matched security runs before validation and the Action; rename reads one predecessor and returns this request’s result after dispatch](role-mutation.png)
 
-Source: Agent OS TASK-00578 at `4eddaf0fc7a85e22dad78135cf4de668a4b7f321`, Access Control
-`6258682512e2c8d76a3fa655dd633167bd8f55b6`, and Common
-`c73690164a9f112dbf14d774c56a7c01519b88aa`. [Editable diagram](role-mutation.py).
+Existing implementation: Agent OS `094d1ed16e10548562b7e7bff334aa2d9ab396cf` (TASK-00718) and Fight Access Control
+`3802c3c34b94b5eb8ad74fe2140d2e35f65698c6` (v0.12.0, pinned in [composer.lock](../../../composer.lock)).
+[Editable diagram](role-mutation.py). The numbered dotted arrows show request and result flow, not static dependencies.
 
 | Steps | Source | What the source shows |
 |---|---|---|
-| 1 | [Role Actions](../../../src/Adapter/Http/Action/Api/V1/Authority/), [installation admission](../../../src/Adapter/Authorization/InstallationPermissionAdmission.php) | The entry checks the actor’s exact operation permission and protected installation assignment. The create Action supplies a generated Role ID. |
-| 2 | [Role registration](../../../config/application/custom_roles.php), [shared command pipeline](../../../config/common/command.php) | The Action calls the injected `CommandBus`; the registered router selects the package handler. This is not a private call to a handler. |
-| 3–4 | [Access Control Role handlers at the selected source](https://github.com/johnnickell/fight-access-control/tree/6258682512e2c8d76a3fa655dd633167bd8f55b6/src/Application/AccessControl/Role/CommandHandler), [shared persistence](../../../config/common/persistence.php) | Each handler supplies a callback to `commitTransactional` and coordinates the Role and audit writes inside it. `PostgresRoleRepository` and `PostgresAuditEvidenceRepository` use the same DBAL `Connection` as Common's `DbalTransactionalUnitOfWork`. |
-| 5 | The same package handlers, after `commitTransactional` returns | The handlers publish the corresponding created, renamed or removed event only after commit. Failure to publish does not undo the commit. |
+| 1–2 | [API v1 route group](../../../config/routes/01-api-v1.php), [`ActionAccess::inspect`](../../../src/Adapter/Http/Api/Auth/ActionAccess.php), [`ApiActionSecurity::process`](../../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php), [`InstallationPermissionAdmission::assertInstallationPermission`](../../../src/Adapter/Authorization/InstallationPermissionAdmission.php) | Slim's last-added middleware runs first. Security inspects the matched Action without constructing it, validates the catalog declarations, authenticates and resolves current authority, then checks every exact permission. For each protected opt-in it also checks active managed Super Admin membership and the managed permission's tier and assignment. Neither denial reaches input validation or the Action. Rename requires `UPDATE_ROLES`, not `READ_ROLES`. The membership read requires both `READ_ROLES` and `READ_PERMISSIONS`. |
+| 3 | [`ApiInputValidation::process`](../../../src/Adapter/Http/Middleware/Api/Validation/ApiInputValidation.php), [`RenameRoleAction::handle`](../../../src/Adapter/Http/Action/Api/V1/Authority/RenameRoleAction.php) | Validation runs before the matched Action. The Action takes the actor from request authentication and parses the Role ID, requested name and original revision. |
+| 4–5 | [`RenameRoleAction::handle`](../../../src/Adapter/Http/Action/Api/V1/Authority/RenameRoleAction.php), [query registration](../../../config/application/authority_catalogs.php), [query pipeline](../../../config/common/query.php), [`GetRoleByIdHandler`](https://github.com/johnnickell/fight-access-control/blob/3802c3c34b94b5eb8ad74fe2140d2e35f65698c6/src/Application/AccessControl/Role/QueryHandler/GetRoleByIdHandler.php) | The registered query reads one predecessor. Missing Role returns 404. A revision mismatch returns 409 before command dispatch, even if the name matches. The bus hop is indirect, not a private call to the handler. |
+| 6 | [command registration](../../../config/application/custom_roles.php), [command pipeline](../../../config/common/command.php), [`RenameCustomRoleHandler::handle`](https://github.com/johnnickell/fight-access-control/blob/3802c3c34b94b5eb8ad74fe2140d2e35f65698c6/src/Application/AccessControl/Role/CommandHandler/RenameCustomRoleHandler.php), [shared persistence](../../../config/common/persistence.php) | The Action dispatches the original revision through the registered bus, even for a same-name request. The package handler owns the revision check and the transaction. It fences a same-name request without a write, mutation audit or success event. On change, it commits the fenced Role write and audit on the shared connection before publishing `CustomRoleRenamed`. |
+| 7 | [`RenameRoleAction::handle`](../../../src/Adapter/Http/Action/Api/V1/Authority/RenameRoleAction.php), [`RoleMutationResponder::respond`](../../../src/Adapter/Http/Responder/Api/V1/Authority/RoleMutationResponder.php), [`RoleRevision::next`](https://github.com/johnnickell/fight-access-control/blob/3802c3c34b94b5eb8ad74fe2140d2e35f65698c6/src/Domain/AccessControl/Role/RoleRevision.php) | After successful dispatch, the Action returns the unchanged predecessor for a no-op or a safe view with the requested name and the next revision. The responder returns no-store HTTP 200 without reading later state. A failure after commit is not a successful response or a rollback. |
 
-This static trace describes successful changes, not every runtime branch. A current same-name rename writes
-neither state nor successful audit and emits no success event. An audit insert failure rolls the mutation back.
-Removal's reference checks, authoritative reads, response mapping, and transport details are outside this view.
-See the [Role runbook](../CUSTOM_ROLES.md) and [TASK-00573](../../../planning/tasks/00573-TASK.md) for behavior
-and verification. The diagram is not evidence of runtime correctness or independent acceptance.
+This static source trace shows the shared protected entry and the rename path, not all transport, transaction
+or failure branches. Create and remove internals, permission mutations and session administration are outside
+this view. See the [Role runbook](../CUSTOM_ROLES.md) and the [historical TASK-00578 ownership view](https://github.com/johnnickell/fight-agent-os/blob/fec2bd117ec864b4dce69619ffeb5744ea742144/docs/engineering/custom-roles/README.md)
+for broader context. The historical view's Action-local admission no longer applies. Neither view proves runtime
+correctness, security, independent acceptance or deployment.

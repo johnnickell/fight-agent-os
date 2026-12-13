@@ -53,8 +53,8 @@ already committed. A current same-name request still goes through the handler an
 A lost creation response may leave a Role whose ID the caller has not received; reconcile the authorized catalog instead
 of retrying creation.
 
-See the [Role mutation ownership diagram](custom-roles/README.md) for the protected entry, configured bus
-and handler-owned transaction.
+See the [protected entry and rename flow](custom-roles/README.md) for the middleware order, predecessor read,
+handler-owned transaction and exact response.
 
 ## Permission delegation
 
