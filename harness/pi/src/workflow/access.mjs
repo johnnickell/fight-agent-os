@@ -14,7 +14,8 @@ export const skillEffects = Object.freeze({
 });
 const roleCheckpoint = entry => entry.type === 'custom' &&
   ['fight-workflow-role-v1', 'fight-workflow-role-v2', 'fight-workflow-role-v3'].includes(entry.customType);
-const resolvesCheckout = skill => skill === 'build' || skill === 'sync';
+const taskCheckout = (skill, task) => ['build', 'work'].includes(skill) && /^TASK-\d{5}$/.test(task);
+const resolvesCheckout = (skill, task) => skill === 'build' || skill === 'sync' || taskCheckout(skill, task);
 const skillRole = skill => ({ work: 'engineer', review: 'reviewer', qa: 'qa', land: 'land', build: 'qa', sync: 'qa' })[skill] ?? 'reviewer';
 const subject = value => typeof value === 'string' && /^(TASK|TICKET|EPIC|WF)-\d{3,5}$/.test(value);
 const releaseVersion = value => typeof value === 'string' && value.length <= 96 ?
@@ -35,6 +36,7 @@ export class WorkflowAccess {
     this.role = 'engineer'; this.revision = 0;
     this.defaultCheckout = scope.checkout ?? null;
     this.skill = 'work'; this.taskId = scope.taskId ?? null; this.checkout = this.defaultCheckout; this.mode = scope.mode ?? 'default';
+    this.nativeCheckout = null;
     if (phase !== 'local') this.select(phase);
     this.launcher = phase === 'local' ? null : this.role;
   }
@@ -52,10 +54,13 @@ export class WorkflowAccess {
       if (prior.customType === 'fight-workflow-role-v3' && Object.hasOwn(skillEffects, data.skill) &&
           skillRole(data.skill) === data.role && (data.taskId === null || scopedSubject(data.skill, data.taskId)) &&
           ((typeof data.checkout === 'string' && isAbsolute(data.checkout)) ||
-            (resolvesCheckout(data.skill) && data.taskId !== null && data.checkout === null &&
+            (resolvesCheckout(data.skill, data.taskId) && data.taskId !== null && data.checkout === null &&
               typeof checkoutRoot === 'string' && isAbsolute(checkoutRoot) && checkoutRoot === checkout)) &&
           ['default', 'query', 'status'].includes(data.mode)) {
         access.skill = data.skill; access.taskId = data.taskId; access.checkout = data.checkout; access.mode = data.mode;
+        if (taskCheckout(data.skill, data.taskId) && data.checkout !== null && ['default', 'explicit'].includes(data.nativeCheckout)) {
+          access.nativeCheckout = data.nativeCheckout;
+        }
       } else if (prior.customType === 'fight-workflow-role-v3') access.select('review');
     }
     else if (prior || parentSession || entries.some(entry => ['message', 'custom_message'].includes(entry.type))) {
@@ -83,22 +88,23 @@ export class WorkflowAccess {
       [cwd, originalCwd, target, replacement].includes(selection.checkout);
     if (!safeSelection(this) || entries.slice(anchor + 1).filter(roleCheckpoint).some(entry => !safeSelection(restore(entry)))) fail();
     if (prepare) {
-      if (original.checkout !== null && original.checkout !== replacement && !confirmed && !recorded) {
+      if (original.checkout !== null && original.nativeCheckout !== 'default' && original.checkout !== replacement && !confirmed && !recorded) {
         throw Error(`The original Build was explicitly restricted to ${original.checkout}. To replace that checkout and use a new PR, enter /skill:build ${task} --checkout "${replacement}" in this terminal.`);
       }
       if (!prepare()) return false;
     }
     const selected = replacement ?? original.checkout;
-    if (!sameBuild(this) || this.checkout !== selected) this.input(`/skill:build ${task}${selected === null ? '' : ` --checkout "${selected}"`}`,
-      'interactive', hasSkill, persist);
+    if (!sameBuild(this) || this.checkout !== selected) this.input(`/skill:build ${task}${selected === null || original.nativeCheckout ? '' : ` --checkout "${selected}"`}`,
+      'interactive', hasSkill, persist, original.nativeCheckout ? { checkout: selected, kind: original.nativeCheckout } : undefined);
     return true;
   }
   checkpoint(sessionId, role = this.role) {
     const current = this.pending && this.pending.role === role ? this.pending : this;
     return { sessionId, role, launcher: this.launcher,
-      ...(current.checkout || (resolvesCheckout(current.skill) && current.role === role) ?
+      ...(current.checkout || (resolvesCheckout(current.skill, current.taskId) && current.role === role) ?
         { skill: current.role === role ? current.skill : 'review', taskId: current.taskId,
           checkout: current.checkout, mode: current.mode,
+          ...(current.nativeCheckout && current.role === role ? { nativeCheckout: current.nativeCheckout } : {}),
           ...(current.checkout === null ? { checkoutRoot: this.defaultCheckout } : {}) } : {}) };
   }
   select(value, persist = () => {}) {
@@ -107,14 +113,14 @@ export class WorkflowAccess {
     if (!role) throw new Unavailable('unknown-workflow-role');
     const skill = Object.hasOwn(skillEffects, key) ? key : key === 'team-lead' ? 'build' : ({ engineer: 'work', reviewer: 'review', qa: 'qa', land: 'land' })[role];
     const next = { role, skill, taskId: this.taskId, checkout: this.checkout ?? this.defaultCheckout,
-      mode: this.mode, ...this.requested };
+      mode: this.mode, nativeCheckout: null, ...this.requested };
     this.pending = next;
     try { persist(role); } finally { this.pending = undefined; }
-    if (['role', 'skill', 'taskId', 'checkout', 'mode'].some(key => next[key] !== this[key])) {
+    if (['role', 'skill', 'taskId', 'checkout', 'mode', 'nativeCheckout'].some(key => next[key] !== this[key])) {
       Object.assign(this, next); this.revision++;
     }
   }
-  input(text, source, hasSkill, persist) {
+  input(text, source, hasSkill, persist, native = undefined) {
     if (source !== 'interactive' || !text.startsWith('/skill:')) return;
     // Match Pi's expansion token: only a literal space separates the name from its arguments.
     const separator = text.indexOf(' ');
@@ -129,11 +135,15 @@ export class WorkflowAccess {
     const syncInput = sync ? /^\s*(TASK-\d{5})(?:\s+--checkout\s+("[^"\r\n]+"|'[^'\r\n]+'|\/[^\s"']+))?\s*$/.exec(args) : null;
     if (sync && !syncInput) throw new Unavailable('workflow-subject-required');
     const checkoutOption = sync ? null : /(?:^|\s)--checkout\s+(.+)$/.exec(args);
+    if (['build', 'work'].includes(skill)) {
+      const options = args.match(/(?:^|\s)--checkout(?=\s|=|$)/g);
+      if (options && (options.length !== 1 || !checkoutOption)) throw new Unavailable('workflow-checkout-required');
+    }
     const releaseAssessment = releaseAssessor(skill) && /^\s*release(?:\s|$)/.test(args);
     const subjectText = args.slice(0, checkoutOption?.index);
     const releaseArgs = subjectText.trim().split(/\s+/).slice(releaseAssessment ? 1 : 0);
     const reactFoundation = (skill === 'release' || releaseAssessment) && releaseArgs[0] === reactFoundationTarget;
-    const selectionText = skill === 'build' ? subjectText : args;
+    const selectionText = ['build', 'work'].includes(skill) ? subjectText : args;
     const taskId = sync ? syncInput[1] : skill === 'writing-for-agents' ?
       subjectText.match(/\bTASK-\d{5}\b/)?.[0] ?? null :
       skill === 'land' ? subjectText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ?? null :
@@ -150,8 +160,8 @@ export class WorkflowAccess {
     const checkout = (sync ? syncInput[2] : checkoutOption?.[1])?.replace(/^(?:"(.*)"|'(.*)')$/, '$1$2');
     if (checkout !== undefined && (!isAbsolute(checkout) || /[\x00-\x1f\x7f]/.test(checkout))) throw new Unavailable('workflow-checkout-required');
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
-    this.requested = { taskId, checkout: checkout ? resolve(checkout) :
-      resolvesCheckout(skill) && taskId !== null ? null : this.defaultCheckout,
+    this.requested = { taskId, checkout: native?.checkout ?? (checkout ? resolve(checkout) :
+      resolvesCheckout(skill, taskId) && taskId !== null ? null : this.defaultCheckout), nativeCheckout: native?.kind ?? null,
       mode: reactFoundation ? (skill === 'release' && releaseArgs[2] === 'status' ? 'status' : 'default') :
         sync ? 'default' : /\b(query|trace)\b/.test(selectionText) ? 'query' :
         /\b(status|preview|dry-run)\b/.test(selectionText) ? 'status' : 'default' };

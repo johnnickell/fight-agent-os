@@ -27,11 +27,14 @@ A TICKET reference does not select a TASK. If it has exactly one eligible TASK, 
 how to proceed; do not guess or decompose the TICKET. Before setting up or dispatching any stage, confirm that
 an explicit operator invocation selected that exact TASK in the trusted Build workflow.
 
-Verify cwd/origin/branch/base/status, blockers, existing PR and unrelated changes. Reuse the operator's selected
-checkout; ask main versus worktree only when missing. If the native checkout is null, resolve or create the
-chosen registered checkout and pass it directly to the stage tool. Keep source in that checkout. Resolve canonical
-base through Git; canonical Review/QA reports there remain authoritative. Read existing reports/ledger before
-choosing a stage; resume current evidence, never reset repair usage or rebuild an accepted unchanged candidate.
+Verify origin, TASK approval and blockers, branch, base, status, active ownership and any existing PR.
+Apply the [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). On fresh Build,
+use the native selection when present; otherwise reuse an eligible isolated TASK checkout or create one under
+the target's rules. Use main only with explicit `--checkout /absolute/registered/checkout`. If the selection
+conflicts, is unsafe or cannot be allocated, stop; never fall back to main. Use the same registered checkout
+for every stage. Resolve the canonical base through Git; canonical Review/QA reports there remain authoritative.
+Read the existing reports and ledger before choosing a stage. Resume current evidence without resetting repair
+usage or rebuilding an accepted unchanged candidate.
 
 To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
 its TASK ID. Pi opens the owning session in its original working directory and shows the saved repair total.
@@ -65,7 +68,7 @@ to check `origin/develop`: a TASK still marked done is report-only, and only an 
 continue. If Pi asks
 about a missing session directory, choose **Continue** in the invoking repository, not **Fork**. Build verifies the
 merge and the committed runnable revision before preparing one replacement checkout in the original run. The
-old instruction to reuse that PR or checkout no longer describes the delivery. If the original selection pinned
+old instruction to reuse that PR or checkout no longer describes the delivery. If the original selection explicitly pinned
 its checkout, use the exact `--checkout` command Pi displays to authorize the replacement. If a separate
 operator restriction still prohibits a new PR, ask whether one new PR to `develop` is allowed before dispatch.
 
@@ -126,7 +129,7 @@ Launch **one child at a time** through
 [`fight_build_stage` for every role](../../../harness/pi/SUBAGENTS.md#all-role-build-default), including repairs
 and cleanup-only Land. This is the default and sole fresh Build route; no execution-selector flag is required.
 Build requires authority for the same TASK in default mode. Use the bound path when supplied, or resolve
-the chosen checkout within the invoking repository. SDK subordinates cannot
+the isolated checkout within the invoking repository. SDK subordinates cannot
 coordinate nested stages even if a tool is visible. An Agent, profile, request or pane label cannot grant authority.
 Never inherit Engineer conversation into assessors, resume an old assessor as a fresh verdict, or dispatch an SDK
 demonstration in place of the assigned Work.

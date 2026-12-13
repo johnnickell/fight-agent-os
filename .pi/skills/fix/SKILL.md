@@ -31,7 +31,7 @@ then refresh and validate generated planning views. A rejected draft creates no 
 returns the counterevidence and existing owner; unavailable reproduction remains an explicit gap, not a green check.
 
 Finish with diagnosis confidence/limits, proposed or existing TASK, actual acceptance state and next action.
-[Work](../work/SKILL.md) owns implementation after scope acceptance and the required checkout choice; its bug path
+[Work](../work/SKILL.md) owns implementation after scope acceptance, using Work's checkout rules; its bug path
 reproduces the failure and adds a failing regression before repair. Preserve choices already made. This skill does
 not write product/test code, silently start repair, commit or publish. When the user also authorized repair, make
 the explicit handoff to `work` rather than treating diagnosis as authority for those effects.

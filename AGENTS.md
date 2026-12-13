@@ -66,7 +66,8 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
   Preserve original Review/QA reports; code overlap alone needs no new acceptance. New behavior/defect repair
   retains normal independent acceptance. Sync updates only the same existing open PR, never rebases or force-pushes
 - Before task publication, record completed implementation and verification; keep formal review and merge status separate. Follow the [authored routing boundary](planning/CONVENTIONS.md#authored-routing-boundary): keep acceptance/delivery journals in owning records, not the Board
-- Ask for checkout/worktree choice before implementation unless already provided. Use `feature/*` from `develop`
+- Fresh Build and Work default to an isolated TASK worktree. Main requires explicit `--checkout`; resume and
+  trusted stages retain their assigned checkout. Follow the [branch and checkout rules](docs/engineering/EXECUTION.md#branches-and-commits)
 - Prefer the simplest native-tool workflow; delete unnecessary machinery instead of adding compatibility/proof/recovery layers
 - Maintainability is the primary project goal. For integrations, identify surviving callers and delete superseded
   implementations, redundant adapters and obsolete tests/docs after replacement verification. Keep required live

@@ -15,9 +15,13 @@ successful integration to Review. Preserve original acceptance reports; return t
 to Sync for automatic Land. A prompt cannot promote this Engineer into Sync or authorize dispatch/publication.
 Ordinary new implementation and repairs retain the complete sequence below.
 
-1. Verify cwd/origin/branch/base/status and accepted scope. Preserve unrelated work. Ask main checkout versus
-   worktree only if not already selected; apply the target's branch/base policy (Agent OS uses
-   `feature/task-NNNNN-<slug>` from `develop`). Keep scratch in
+1. Verify origin, TASK approval and blockers, branch, base, status and active ownership. Apply the
+   [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). Keep a trusted stage or
+   saved Work checkout. On a fresh `/skill:work TASK-NNNNN`, use the native selection when present;
+   otherwise reuse an eligible isolated TASK checkout or create one under the target's rules. Use main only
+   with explicit `--checkout /absolute/registered/checkout`. Pi's starting directory need not be the selected
+   checkout: use absolute tool paths and run shell commands from the selected checkout. If it is unsafe or
+   allocation fails, stop without falling back to main. Preserve unrelated work. Keep scratch in
    canonical `.runs/tasks/<TASK-ID>/runs/`, outside disposable checkouts.
 2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
    finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset
