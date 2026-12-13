@@ -1,0 +1,272 @@
+import { createHash } from 'node:crypto';
+import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+
+const outcomes = ['successful', 'failed', 'cancelled', 'interrupted', 'abandoned', 'active', 'unknown'];
+const stages = ['build', 'engineer', 'reviewer', 'qa', 'land', 'ci', 'unknown'];
+const sources = ['index', 'sdk', 'handoff', 'review', 'qa', 'ci', 'usage'];
+const metrics = ['fresh', 'reused', 'unaffected', 'skipped', 'repeated', 'extraPrompts', 'blockedActions', 'retries',
+  'requiredDecisions', 'avoidableInterventions', 'tokens', 'workerMs'];
+const gaps = ['absent', 'inaccessible', 'expired', 'unavailable', 'invalid', 'unplaced', 'conflicting', 'incompleteIndex'];
+const id = value => typeof value === 'string' && /^[\w][\w.:-]{0,159}$/.test(value);
+const oid = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
+const taskId = value => typeof value === 'string' && /^TASK-\d{5}$/.test(value);
+const count = value => Number.isSafeInteger(value) && value >= 0;
+const totals = keys => Object.fromEntries(keys.map(key => [key, 0]));
+const key = (...values) => JSON.stringify(values);
+const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const ordered = map => [...map.keys()].sort(compare).map(k => map.get(k));
+const clean = (fields, object) => Object.fromEntries(fields.filter(field => object[field] !== undefined).map(field => [field, object[field]]));
+
+function time(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?(?:Z|[+-]\d\d:\d\d)$/.test(value)) return null;
+  const day = Date.parse(`${value.slice(0, 10)}T00:00:00Z`);
+  if (!Number.isFinite(day) || new Date(day).toISOString().slice(0, 10) !== value.slice(0, 10) || value.slice(11, 13) === '24') return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function interval(start, end) {
+  return start != null && end != null && start <= end ? [start, end] : null;
+}
+
+function selector(input) {
+  const { project, refs, from, to } = input;
+  if (!id(project)) throw new TypeError('Select one project');
+  if (refs !== undefined && from === undefined && to === undefined && Array.isArray(refs) && refs.length > 0 &&
+      refs.every(ref => taskId(ref?.task) && id(ref.run) && (ref.revision === undefined || oid(ref.revision)) &&
+        (ref.attempt === undefined || id(ref.attempt) && oid(ref.revision)))) {
+    return { project, refs: refs.map(ref => clean(['task', 'run', 'revision', 'attempt'], ref)) };
+  }
+  if (refs === undefined && time(from) !== null && time(to) !== null && time(from) < time(to)) return { project, from, to };
+  throw new TypeError('Select exact run references or a nonempty interval with a timezone');
+}
+
+function selected(scope, ref) {
+  if (scope.refs) return scope.refs.some(({ task, run, revision, attempt }) => task === ref.task && run === ref.run &&
+    (!revision || ref.revision === revision) && (!attempt || ref.attempt === attempt));
+  const from = time(scope.from), to = time(scope.to);
+  const at = time(ref.observedAt), start = time(ref.runStartedAt), end = time(ref.runEndedAt);
+  if (at !== null && at >= from && at < to) return true;
+  if (start !== null && start >= from && start < to) return true;
+  if (interval(start, end)) return start < to && end > from;
+  if (start !== null && start >= to || end !== null && end <= from) return false;
+  return null;
+}
+
+function validRef(ref) {
+  return ref && taskId(ref.task) && id(ref.run) && oid(ref.revision) && id(ref.locator) && sources.includes(ref.source) &&
+    (ref.attempt === undefined || id(ref.attempt));
+}
+
+function sdk(ref, data, base) {
+  // Embedded paths bind a native receipt to its original owner, not to today's checkout.
+  const root = typeof base === 'string' && base.startsWith('/') && join(base) === base && base !== '/' ? base : null;
+  const run = root && join(root, '.runs', 'build', ref.task, ref.run);
+  if (!run || ref.attempt === undefined || data.task !== ref.task || data.head !== ref.revision || data.base !== root ||
+      data.attempt !== join(run, ref.attempt) || data.route !== 'upstream-sdk-stage' ||
+      !['build', 'sync'].includes(data.workflow) || data.workflow === 'build' && data.context !== join(run, 'context.md') ||
+      !['engineer', 'reviewer', 'qa', 'land'].includes(data.role) || typeof data.executionSettled !== 'boolean' && data.state !== 'dispatched') return null;
+  let outcome = 'unknown';
+  if (data.executionSettled === true) {
+    if (data.reason === 'parent-shutdown-or-reload' || data.reason === 'timeout' || data.state === 'steered') outcome = 'interrupted';
+    else if (data.reason === 'abort' || ['aborted', 'stopped'].includes(data.state)) outcome = 'cancelled';
+    else if (data.state === 'completed' && data.admitted === true) outcome = 'successful';
+    else if (['error', 'not-started'].includes(data.state)) outcome = 'failed';
+  }
+  return { receipt: 'sdk-outcome', stage: data.role, outcome, sessions: id(data.session) ? [data.session] : [],
+    ...(data.repair === true && { metrics: { retries: 1 } }) };
+}
+
+function ci(ref, data) {
+  if (!count(data.databaseId) || data.databaseId === 0 || !count(data.attempt) || data.attempt < 1 ||
+      data.headSha !== ref.revision || ref.attempt !== `${data.databaseId}:${data.attempt}`) return null;
+  const conclusion = new Map([['success', 'successful'], ['failure', 'failed'], ['cancelled', 'cancelled'],
+    ['timed_out', 'interrupted'], ['startup_failure', 'failed']]);
+  return { receipt: `ci:${data.databaseId}:${data.attempt}`, stage: 'ci',
+    outcome: ['queued', 'in_progress', 'waiting', 'requested', 'pending'].includes(data.status) ? 'active' :
+      data.status === 'completed' ? conclusion.get(data.conclusion) ?? 'unknown' : 'unknown',
+    // createdAt is queue entry, and updatedAt does not prove completion time.
+    start: data.runStartedAt, end: data.completedAt };
+}
+
+function review(ref, data, digest) {
+  if (typeof data !== 'string' || data.length > 128 * 1024 ||
+      createHash('sha256').update(data).digest('hex') !== digest) return null;
+  const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(data)?.[1];
+  const field = name => {
+    const matches = [...(header ?? '').matchAll(new RegExp(`^${name}: ([^\\r\\n]+)$`, 'gm'))];
+    return matches.length === 1 ? matches[0][1] : null;
+  };
+  if (!['2', '3'].includes(field('review_handoff_version')) || field('task') !== ref.task ||
+      field('head_commit') !== ref.revision || !['accept', 'revise'].includes(field('verdict'))) return null;
+  return { receipt: `review:${digest}`, stage: 'reviewer', disposition: field('verdict') };
+}
+
+function normalize(ref, result) {
+  const data = result.data;
+  if (ref.source === 'review' && typeof data === 'string') {
+    const row = review(ref, data, result.boundDigest);
+    return row && ref.attempt ? normalize(ref, { data: { ...ref, ...row } }) : null;
+  }
+  if (!data || typeof data !== 'object') return null;
+  const row = ref.source === 'sdk' ? sdk(ref, data, result.evidenceBase) : ref.source === 'ci' ? ci(ref, data) :
+    ['project', 'task', 'run', 'revision', 'attempt'].every(field => ref[field] === data[field]) ? data : null;
+  if (!row || !id(row.receipt) || ref.attempt && row.stage !== undefined && !stages.includes(row.stage) ||
+      ['review', 'qa'].includes(ref.source) && (!ref.attempt || row.stage !== (ref.source === 'review' ? 'reviewer' : 'qa'))) return null;
+  const start = time(row.start), end = time(row.end);
+  const wait = Array.isArray(row.wait) && row.wait.every(pair => Array.isArray(pair) && pair.length === 2 &&
+    interval(time(pair[0]), time(pair[1]))) ? row.wait.map(pair => pair.map(time)) : null;
+  const usage = {};
+  for (const metric of metrics) if (count(row.metrics?.[metric])) usage[metric] = row.metrics[metric];
+  const { cost } = row;
+  return { receipt: row.receipt, stage: row.stage ?? null,
+    outcome: outcomes.includes(row.outcome) ? row.outcome : 'unknown', start, end, wait, usage,
+    sessions: [...new Set(Array.isArray(row.sessions) ? row.sessions.filter(id) : [])].sort(compare),
+    cost: cost && ['measured', 'estimate'].includes(cost.kind) && /^[A-Z]{3}$/.test(cost.currency) &&
+      Number.isFinite(cost.amount) && cost.amount >= 0 && (cost.kind === 'measured' || id(cost.basis)) ?
+      { ...clean(['kind', 'currency', 'amount'], cost), ...(cost.kind === 'estimate' && { basis: cost.basis }) } : null,
+    disposition: ref.source === 'review' && ['accept', 'revise'].includes(row.disposition) ||
+      ref.source === 'qa' && ['PASS', 'FAIL', 'INCOMPLETE', 'N/A'].includes(row.disposition) ? row.disposition : null };
+}
+
+function known(values, coverage) {
+  const unique = [...new Set(values.filter(value => value !== null))];
+  if (unique.length > 1) coverage.conflicting++;
+  return unique.length === 1 ? unique[0] : null;
+}
+
+function duration(intervals) {
+  if (!intervals.length) return 0;
+  const sorted = [...intervals].sort((a, b) => a[0] - b[0]);
+  let total = 0, [start, end] = sorted[0];
+  for (const [next, stop] of sorted.slice(1)) {
+    if (next > end) { total += end - start; start = next; }
+    end = Math.max(end, stop);
+  }
+  return total + end - start;
+}
+
+function observations(rows, coverage) {
+  const receipts = new Map();
+  for (const row of rows) {
+    const { sessions, ...facts } = row;
+    const receipt = receipts.get(row.receipt) ?? { facts, sessions: new Set(), conflict: false };
+    if (!isDeepStrictEqual(receipt.facts, facts)) receipt.conflict = true;
+    for (const session of sessions) receipt.sessions.add(session);
+    receipts.set(row.receipt, receipt);
+  }
+  return ordered(receipts).flatMap(({ facts, sessions, conflict }) => {
+    if (!conflict) return [{ ...facts, sessions: [...sessions].sort(compare) }];
+    coverage.conflicting++;
+    return [];
+  });
+}
+
+function costs(items) {
+  const buckets = new Map();
+  for (const { amount, ...price } of items) {
+    const k = key(price.kind, price.currency, price.basis);
+    const bucket = buckets.get(k) ?? { ...price, amount: 0, receipts: 0 };
+    bucket.amount += amount;
+    bucket.receipts++;
+    buckets.set(k, bucket);
+  }
+  return ordered(buckets);
+}
+
+function describe(rows, coverage) {
+  rows = observations(rows, coverage);
+  const start = known(rows.map(row => row.start), coverage), end = known(rows.map(row => row.end), coverage);
+  const states = rows.map(row => row.outcome).filter(state => state !== 'unknown');
+  const waits = rows.filter(row => row.wait !== null).map(row => row.wait);
+  const span = interval(start, end);
+  if (start !== null && end !== null && !span) coverage.invalid++;
+  return { outcome: known(states, coverage) ?? 'unknown', start, end, elapsedMs: span ? duration([span]) : null,
+    waits: waits.length ? waits.flat() : null, rows };
+}
+
+function rollup(attempts) {
+  return { attempts: attempts.length, metrics: Object.fromEntries(metrics.map(metric => {
+    const known = attempts.map(attempt => attempt.metrics[metric]).filter(value => value !== null);
+    return [metric, { observed: known.length ? known.reduce((sum, value) => sum + value, 0) : null, attemptsWithData: known.length }];
+  })), costs: costs(attempts.flatMap(attempt => attempt.prices)), attemptsWithCost: attempts.filter(attempt => attempt.prices.length).length };
+}
+
+/** Read only through the caller's authorized evidence source. No filesystem, provider or session discovery. */
+export async function inventoryRuns(input, source) {
+  const scope = selector(input), coverage = totals(gaps), runs = new Map();
+  let discovery;
+  try { discovery = await source.discover(structuredClone(scope)); }
+  catch { discovery = { refs: [], complete: false }; coverage.unavailable++; }
+  if (!Array.isArray(discovery?.refs) || discovery.refs.length > 10_000) throw new TypeError('Expected a bounded authorized evidence index');
+  if (discovery.complete !== true) coverage.incompleteIndex++;
+  for (const gap of ['absent', 'inaccessible', 'expired']) if (count(discovery.gaps?.[gap])) coverage[gap] += discovery.gaps[gap];
+  const refs = new Set(), matched = new Set();
+  let available = 0;
+  for (const ref of discovery.refs) {
+    if (ref?.project !== scope.project) continue;
+    if (!validRef(ref)) { coverage.invalid++; continue; }
+    const match = selected(scope, ref);
+    if (match !== true) { if (match === null) coverage.unplaced++; continue; }
+    const exact = clean(['project', 'task', 'run', 'revision', 'attempt', 'source', 'locator'], ref);
+    const refKey = key(exact);
+    if (refs.has(refKey)) continue;
+    refs.add(refKey);
+    if (scope.refs) scope.refs.forEach((wanted, index) => { if (selected({ refs: [wanted] }, ref)) matched.add(index); });
+    let result;
+    try { result = await source.read(structuredClone(exact)); }
+    catch { coverage.unavailable++; continue; }
+    if (['absent', 'inaccessible', 'expired'].includes(result?.status)) { coverage[result.status]++; continue; }
+    const row = result?.status === 'available' ? normalize(exact, result) : null;
+    if (!row) { coverage.invalid++; continue; }
+    available++;
+    const runKey = key(ref.task, ref.run);
+    const run = runs.get(runKey) ?? { task: ref.task, run: ref.run, revisions: new Set(), rows: [], attempts: new Map() };
+    runs.set(runKey, run);
+    run.revisions.add(ref.revision);
+    if (ref.attempt === undefined) { run.rows.push(row); continue; }
+    const attemptKey = key(ref.revision, ref.attempt);
+    const attempt = run.attempts.get(attemptKey) ?? { revision: ref.revision, attempt: ref.attempt, rows: [] };
+    run.attempts.set(attemptKey, attempt);
+    attempt.rows.push(row);
+  }
+  if (scope.refs && discovery.complete === true && !coverage.inaccessible && !coverage.expired && !coverage.unavailable) {
+    coverage.absent += scope.refs.length - matched.size;
+  }
+  const runOutcomes = totals(outcomes), attemptOutcomes = totals(outcomes), allAttempts = [];
+  const inventory = ordered(runs).map(({ task, run, revisions, rows, attempts }) => {
+    const summary = describe(rows, coverage);
+    runOutcomes[summary.outcome]++;
+    const stageSpans = [], waits = [], items = ordered(attempts).map(({ revision, attempt, rows }) => {
+      const { start, end, elapsedMs, waits: observedWaits, outcome, rows: unique } = describe(rows, coverage);
+      if (elapsedMs !== null) stageSpans.push([start, end]);
+      if (observedWaits !== null) waits.push(...observedWaits);
+      attemptOutcomes[outcome]++;
+      const prices = unique.flatMap(row => row.cost ? [row.cost] : []);
+      const item = { revision, attempt, outcome, start, end, elapsedMs, waitMs: observedWaits === null ? null : duration(observedWaits),
+        stage: known(unique.map(row => row.stage), coverage) ?? 'unknown',
+        sessions: [...new Set(unique.flatMap(row => row.sessions))].sort(compare),
+        dispositions: [...new Set(unique.flatMap(row => row.disposition ? [row.disposition] : []))].sort(compare),
+        receipts: unique.map(row => row.receipt),
+        metrics: Object.fromEntries(metrics.map(metric => {
+          const values = unique.flatMap(row => row.usage[metric] === undefined ? [] : [row.usage[metric]]);
+          return [metric, values.length ? values.reduce((sum, value) => sum + value, 0) : null];
+        })), costs: costs(prices) };
+      allAttempts.push({ ...item, prices });
+      return item;
+    });
+    return { task, run, revisions: [...revisions].sort(compare), outcome: summary.outcome, start: summary.start, end: summary.end,
+      elapsedMs: summary.elapsedMs, observedStageWallMs: stageSpans.length ? duration(stageSpans) : null,
+      receipts: summary.rows.map(row => row.receipt), attemptsWithElapsed: stageSpans.length,
+      attemptsWithWait: items.filter(item => item.waitMs !== null).length,
+      observedWaitMs: summary.waits === null && items.every(item => item.waitMs === null) ? null : duration([...waits, ...(summary.waits ?? [])]),
+      attempts: items };
+  });
+  return { project: scope.project, window: scope.refs ? null : { from: scope.from, to: scope.to },
+    requestedReferences: scope.refs?.length ?? null, selectedEvidence: refs.size, availableEvidence: available,
+    coverage, discoveryComplete: Object.values(coverage).every(value => value === 0),
+    runCount: runs.size, attemptCount: allAttempts.length, runOutcomes, attemptOutcomes,
+    stages: Object.fromEntries(stages.map(stage => [stage, rollup(allAttempts.filter(attempt => attempt.stage === stage))])),
+    runs: inventory };
+}

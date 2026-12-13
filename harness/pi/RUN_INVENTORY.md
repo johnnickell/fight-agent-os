@@ -1,0 +1,78 @@
+# Read a scoped run inventory
+
+Use `inventoryRuns(scope, source)` in [`src/run-inventory.mjs`](src/run-inventory.mjs) to reconstruct
+runs from evidence the auditor can currently read. It returns data, not a verdict or a recommendation.
+It does not open a session, start a worker, call a model, write evidence or make a hosted request.
+
+## Select evidence before reading it
+
+- Choose one project identity from the authorized source, not a checkout name or a TASK number.
+- For exact references use `{ project, refs: [{ task, run }] }`. Add a full `revision` to narrow the
+  run, and `attempt` with `revision` to narrow it further. An exact attempt selection does not read
+  other attempts or borrow the run's outcome.
+- For a period use `{ project, from, to }` with an explicit timezone on each timestamp. The interval
+  includes `from` and excludes `to`. Include a run that starts in it, has a proven overlap with it,
+  or has a recorded observation within it. An open-ended run that started before the window needs
+  an in-window observation; otherwise it is unplaced, not abandoned. The inventory measures the
+  selected runs, not a clipping of their work to that period.
+
+The caller supplies its existing authorized source:
+
+| Operation | Contract |
+|---|---|
+| `discover(scope)` | Return `{ refs, complete, gaps }` from existing authorized indexes or exact grants. `complete: true` means all index sources for this selection were checked, not that all work ever performed left records. Report unlisted `absent`, `inaccessible` and `expired` entries as counts, not identifiers. Return at most 10,000 refs; for a larger result narrow the selection or mark a bounded result incomplete. |
+| Index reference | `{ project, task, run, revision, attempt?, source, locator }`. Use the original run and attempt identity, not the current session. `locator` is an opaque key understood only by this source. For a window supply the run's indexed `runStartedAt`/`runEndedAt` or `observedAt` on each eligible locator. This lets intake reject out-of-scope reads before asking for evidence. |
+| `read(ref)` | Resolve the exact ref against that source, apply the current grant before fetching any content, and return `{ status: 'available', data }` or one of `absent`, `inaccessible`, `expired`. Check project, scope, identity, revision and retention at read time. A reference or a digest alone is not permission. Deny private material and do not return protected identifiers or exception details. |
+
+Use [canonical ownership](../../docs/engineering/SCRATCH.md): Build/Sync evidence in `.runs/build/<TASK>/<run>/`,
+TASK handoffs in `.runs/tasks/<TASK>/runs/`, and independent reports in `.runs/reviews/<TASK>/` and
+`.runs/qa/<TASK>/`. Resolve historical locators only through an authorized existing reference or verified
+mapping. Do not recursively walk `.runs`, search home directories, open Pi sessions (including saved
+transcripts), or read old and new paths speculatively. A source that cannot enumerate selected evidence
+safely must report incomplete discovery. Intake does not provide a new file server, grant, archive or
+collector. The index and read callback are the access boundary; do not bind them to raw, unchecked paths.
+
+## Map existing evidence
+
+| Source | Input |
+|---|---|
+| `sdk` | Authorized parsed `sdk-outcome.json` and its original `evidenceBase` beside `data`. Intake checks the embedded TASK, revision, original project base, run and attempt. It uses only explicit execution state, worker session ID and repair flag. It does not read the parent or child session. A dispatch with no settled outcome is unknown, not active or abandoned. |
+| `review` | An approved projection, or authorized canonical version 2/3 report text and its `boundDigest` from the indexed observation of this attempt. Intake requires a matching SHA-256, TASK and revision; only the header verdict is returned. A digest mismatch never substitutes the latest Review for an older attempt. Use projections if the auditor may read only an excerpt. |
+| `ci` | Approved GitHub run-attempt metadata (`databaseId`, `attempt`, `headSha`, `status`, `conclusion`, `runStartedAt` and a proven `completedAt` if available). Use `databaseId:attempt` as the attempt key and attach it to a run only where the existing evidence proves that link. A same commit or TASK label alone does not prove it. An update time is not an end time. |
+| `index`, `handoff`, `qa`, `usage` | Pass authorized fields from the existing run index, stage handoff, QA report or usage receipt as the projection below. Do the same for `review` if using an excerpt. A QA or Review disposition remains separate from the worker or run outcome. The projection is an in-memory input, not a new receipt format on disk. |
+
+A projection repeats the reference's `project`, `task`, `run`, `revision` and `attempt` (omit it for
+run-wide facts), and adds a stable, shareable `receipt` ID. Supply only facts established by the
+source. Optional fields are `stage` (`build`, `engineer`, `reviewer`, `qa`, `land` or `ci`), `outcome`
+(`successful`, `failed`, `cancelled`, `interrupted`, `abandoned`, `active` or `unknown`), `start`, `end`,
+`wait` (a list of timestamp pairs), `sessions` (approved opaque IDs with evidence of association),
+`disposition` (`accept`/`revise` or `PASS`/`FAIL`/`INCOMPLETE`/`N/A`), `metrics`, and `cost`.
+
+- Keep run-level evidence on the run. A successful stage does not prove a successful Build. A run
+  can span commits; each attempt is distinct by revision and attempt ID within its run.
+- Use the same accounting receipt ID for copies of the same measurement, including after resume.
+  Within an attempt, admit disjoint increments, not both a total and its components. Distinct readings
+  of the same field with the same receipt ID must agree; conflicting copies are excluded. A session
+  ID alone does not prove a retry, additional work or identity across runs.
+- `metrics` accepts observed nonnegative integer counts: `fresh`, `reused`, `unaffected`, `skipped`,
+  `repeated`, `extraPrompts`, `blockedActions`, `retries`, `requiredDecisions`, `avoidableInterventions`,
+  `tokens`, and `workerMs`. Use one work classification per observation and treat a repeated execution
+  as `repeated`, not also `fresh`. Count decisions or interventions only when classified by the
+  evidence. Omit a count when unknown; zero must be observed. Do not infer effort from stage elapsed time.
+- `cost` is `{ kind: 'measured' | 'estimate', currency, amount, basis? }`. Measured means a charge supplied
+  by the owning evidence. Estimates must name a shareable pricing basis (for example a model and dated
+  rate card ID); the inventory never prices tokens with current model defaults. Send either the recorded
+  charge or an estimate for the same usage, not both. Separate currencies and estimate bases stay separate.
+
+## Read the result
+
+Run elapsed time needs both run endpoints. `observedStageWallMs` and `observedWaitMs` merge overlap;
+use their denominators to see missing evidence. Worker effort is reported as separately observed
+`workerMs`. Timestamps in the result are epoch milliseconds. `null` means unknown, not zero. Stage
+metric and cost sums cover only recorded observations; `attemptsWithData` and `attemptsWithCost` are
+coverage counts, not claims that every event within those attempts was captured. Report gaps alongside
+any denominator, including when no authorized runs are discoverable. Failure to read one receipt does
+not hide an unrelated authorized result.
+
+Qualify the intake without private evidence: `node harness/pi/tests/native/run-inventory.mjs` from the
+repository root runs the hand-counted synthetic case.

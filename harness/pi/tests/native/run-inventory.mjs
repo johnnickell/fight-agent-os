@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { inventoryRuns } from '../../src/run-inventory.mjs';
+
+// Hand count: seven outcome examples, eight attempts in the first run, two
+// overlapping timed stages (10+10 minutes of stage time, 15 on the clock).
+// The measured elapsed run is 20 minutes, wait union is 4, worker effort is 12.
+const minute = 60_000, project = 'project-one', task = 'TASK-00737';
+const revision = '1'.repeat(40), newer = '2'.repeat(40);
+const run = randomUUID(), first = randomUUID(), resumed = randomUUID(), secret = randomUUID();
+const at = n => `2026-05-14T12:${String(n).padStart(2, '0')}:00Z`;
+const scope = { project, from: '2026-05-14T14:00:00+02:00', to: at(30) };
+const identity = { project, task, run, revision };
+const index = [], storage = new Map();
+function add(locator, source, subject, data, extra = {}) {
+  index.push({ ...identity, runStartedAt: at(0), ...subject, source, locator });
+  storage.set(locator, { status: 'available', data: { ...identity, ...subject, receipt: locator, ...data }, ...extra });
+}
+const engine = { attempt: '01-engineer' };
+const reviewer = { attempt: '02-reviewer', revision: newer };
+const base = '/fixture/project-one', native = `${base}/.runs/build/${task}/${run}`;
+add('run', 'index', {}, { outcome: 'successful', start: at(0), end: at(20) });
+add('worker', 'handoff', engine, { stage: 'engineer', start: at(0), end: at(10), wait: [[at(2), at(4)]],
+  metrics: { workerMs: 7 * minute, fresh: 1, unaffected: 1, repeated: 1, extraPrompts: 2, requiredDecisions: 1,
+    avoidableInterventions: 1, blockedActions: 1 } });
+add('sdk', 'sdk', engine, {}, { evidenceBase: base, data: { task, head: revision, base, attempt: `${native}/01-engineer`,
+  context: `${native}/context.md`, route: 'upstream-sdk-stage', workflow: 'build', role: 'engineer', state: 'completed',
+  executionSettled: true, session: first, admitted: true } });
+const estimate = { kind: 'estimate', currency: 'USD', amount: 0.05, basis: 'provider-model:rate-card-202605' };
+add('usage-a', 'usage', engine, { receipt: 'provider-call-1', sessions: [first], metrics: { tokens: 42 }, cost: estimate });
+add('usage-a-copy', 'usage', engine, { receipt: 'provider-call-1', sessions: [resumed], metrics: { tokens: 42 }, cost: estimate });
+add('usage-b', 'usage', engine, { sessions: [resumed], metrics: { tokens: 8 }, cost: { kind: 'measured', currency: 'USD', amount: 0.01 } });
+add('review-time', 'handoff', reviewer, { stage: 'reviewer', start: at(5), end: at(15),
+  wait: [[at(3), at(6)]], metrics: { workerMs: 5 * minute, reused: 1, skipped: 1, retries: 0 } });
+const review = `---\nreview_handoff_version: 3\ntask: ${task}\nhead_commit: ${newer}\nverdict: accept\n---\nPrivate prose`;
+add('review', 'review', reviewer, {}, { data: review, boundDigest: createHash('sha256').update(review).digest('hex') });
+add('qa', 'qa', { attempt: '03-qa', revision: newer }, { start: at(9), stage: 'qa', disposition: 'INCOMPLETE' });
+add('retry', 'sdk', { attempt: '04-engineer', revision: newer }, {}, { evidenceBase: base, data: {
+  task, head: newer, base, attempt: `${native}/04-engineer`, context: `${native}/context.md`, route: 'upstream-sdk-stage',
+  workflow: 'build', role: 'engineer', state: 'aborted', reason: 'timeout', executionSettled: true, repair: true } });
+add('ci-first', 'ci', { attempt: '901:1', revision: newer }, {}, { data: { databaseId: 901, attempt: 1,
+  headSha: newer, status: 'completed', conclusion: 'failure', runStartedAt: at(8), updatedAt: at(15) } });
+add('ci-rerun', 'ci', { attempt: '901:2', revision: newer }, {}, { data: { databaseId: 901, attempt: 2,
+  headSha: newer, status: 'completed', conclusion: 'success', runStartedAt: at(15), completedAt: at(19) } });
+add('pending', 'ci', { attempt: '902:1', revision: newer }, {}, { data: { databaseId: 902, attempt: 1,
+  headSha: newer, status: 'in_progress' } });
+add('land', 'handoff', { attempt: '05-land', revision: newer }, { stage: 'land', outcome: 'cancelled' });
+for (const outcome of ['failed', 'cancelled', 'interrupted', 'abandoned', 'active', 'unknown']) {
+  const bounds = outcome === 'abandoned' ? { runStartedAt: '2026-05-13T12:00:00Z', runEndedAt: at(1) } : {};
+  add(`run-${outcome}`, 'index', { run: `run-${outcome}`, ...bounds }, { outcome });
+}
+add('other', 'index', { project: 'project-two' }, { outcome: 'failed' });
+add('until-boundary', 'index', { runStartedAt: at(30), run: 'outside' }, {});
+add('older-ongoing', 'index', { run: 'older', runStartedAt: '2026-05-13T12:00:00Z' }, {});
+for (const status of ['expired', 'absent', 'inaccessible', 'exception']) {
+  add(`${secret}:${status}`, 'usage', { run: `${secret}:${status}`, attempt: secret }, {}, { status });
+}
+index.push({ ...index[1] });
+const read = [], fetched = [];
+const supplier = {
+  discover: async () => ({ refs: index, complete: false, gaps: { inaccessible: 1 } }),
+  read: async ({ locator }) => {
+    read.push(locator);
+    const entry = storage.get(locator);
+    if (entry.status === 'exception') throw new Error(`Protected ${secret}`);
+    // The locator was indexed, but the grant can be revoked before payload access.
+    if (entry.status !== 'available') return { status: entry.status };
+    fetched.push(locator);
+    return entry;
+  },
+};
+const report = await inventoryRuns(scope, supplier);
+assert.equal(report.runCount, 7);
+assert.equal(report.attemptCount, 8);
+assert.ok(Object.values(report.runOutcomes).every(value => value === 1));
+assert.deepEqual(report.attemptOutcomes, { successful: 2, failed: 1, cancelled: 1, interrupted: 1, abandoned: 0, active: 1, unknown: 2 });
+assert.deepEqual(report.coverage, { absent: 1, inaccessible: 2, expired: 1, unavailable: 1, invalid: 0, unplaced: 1, conflicting: 0, incompleteIndex: 1 });
+assert.equal(report.discoveryComplete, false);
+assert.equal(report.selectedEvidence - report.availableEvidence, 4);
+assert.ok(!JSON.stringify(report).includes(secret));
+assert.ok(!JSON.stringify(report).includes('Private prose'));
+assert.ok(!JSON.stringify(report).includes(base));
+assert.ok(['other', 'until-boundary', 'older-ongoing'].every(locator => !read.includes(locator)));
+assert.equal(read.filter(locator => locator === 'worker').length, 1);
+assert.ok(read.includes(`${secret}:inaccessible`));
+assert.ok(fetched.every(locator => !locator.includes(secret)));
+const row = report.runs.find(item => item.run === run);
+assert.equal(row.elapsedMs, 20 * minute);
+assert.equal(row.attemptsWithElapsed, 3);
+assert.equal(row.observedStageWallMs, 19 * minute); // 15-minute stage union plus the 4-minute CI rerun.
+assert.equal(row.observedWaitMs, 4 * minute);
+assert.equal(row.attemptsWithWait, 2);
+assert.deepEqual(row.revisions, [revision, newer]);
+assert.equal(row.attempts.find(item => item.stage === 'qa').elapsedMs, null);
+assert.deepEqual(row.attempts.find(item => item.stage === 'qa').dispositions, ['INCOMPLETE']);
+assert.deepEqual(row.attempts.find(item => item.stage === 'reviewer').dispositions, ['accept']);
+const actual = row.attempts.find(item => item.revision === revision);
+assert.deepEqual(actual.sessions, [first, resumed].sort());
+assert.equal(actual.metrics.retries, null);
+assert.equal(actual.metrics.extraPrompts, 2);
+assert.equal(actual.metrics.blockedActions, 1);
+assert.equal(actual.metrics.requiredDecisions, 1);
+assert.equal(actual.metrics.avoidableInterventions, 1);
+assert.deepEqual(report.stages.engineer.metrics.tokens, { observed: 50, attemptsWithData: 1 });
+assert.deepEqual(report.stages.engineer.metrics.retries, { observed: 1, attemptsWithData: 1 });
+assert.deepEqual(report.stages.reviewer.metrics.retries, { observed: 0, attemptsWithData: 1 });
+assert.deepEqual(report.stages.engineer.costs, [{ ...estimate, receipts: 1 },
+  { kind: 'measured', currency: 'USD', amount: 0.01, receipts: 1 }]);
+assert.equal(report.stages.engineer.metrics.workerMs.observed + report.stages.reviewer.metrics.workerMs.observed, 12 * minute);
+assert.deepEqual([actual.metrics.fresh, actual.metrics.repeated, actual.metrics.unaffected,
+  report.stages.reviewer.metrics.reused.observed, report.stages.reviewer.metrics.skipped.observed], [1, 1, 1, 1, 1]);
+
+const explicit = { project, refs: [{ task, run, revision, attempt: engine.attempt }] };
+const exact = await inventoryRuns(explicit, { ...supplier, discover: async () => ({ complete: true, refs: [...index].reverse() }) });
+assert.equal(exact.discoveryComplete, true);
+assert.equal(exact.runCount, 1);
+assert.equal(exact.attemptCount, 1);
+assert.deepEqual(exact.runs[0].attempts[0], actual);
+const both = await inventoryRuns(scope, { ...supplier, discover: async () => ({ refs: [...index].reverse(), complete: false, gaps: { inaccessible: 1 } }) });
+assert.deepEqual(both, report);
+
+// Equal accounting keys with conflicting values are not picked by list order.
+storage.get('usage-a-copy').data.metrics.tokens = 7;
+storage.get('usage-a-copy').data.privateNotes = secret;
+const conflict = await inventoryRuns(explicit, supplier);
+assert.equal(conflict.coverage.conflicting, 1);
+assert.equal(conflict.stages.engineer.metrics.tokens.observed, 8);
+// Independent report must match the attempt's authorized digest, even at the same TASK and revision.
+storage.get('review').boundDigest = '0'.repeat(64);
+const mismatch = await inventoryRuns(scope, supplier);
+assert.equal(mismatch.coverage.invalid, 1);
+assert.deepEqual(mismatch.runs.find(item => item.run === run).attempts.find(item => item.stage === 'reviewer').dispositions, []);
+await assert.rejects(inventoryRuns({ project, from: '2026-05-14T12:00:00', to: at(30) }, supplier), /timezone/);
+await assert.rejects(inventoryRuns({ project, from: '2026-02-30T12:00:00Z', to: at(30) }, supplier), /timezone/);
+console.log('Scoped run inventory: hand-counted outcomes, overlap, resume, identity, cost and access checks passed.');
