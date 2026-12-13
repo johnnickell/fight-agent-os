@@ -34,9 +34,10 @@ final class Teardown
         }
         $state = $locator = null;
         $model = self::EMPTY_MODEL;
-        $failures = $installation->teardownOnly
-            ? ['Source path/registration mismatch: '.$checkout.'; source, ref and configuration retained']
-            : [];
+        $failures = [];
+        if ($installation->teardownOnly) {
+            $failures[] = 'Source path/registration mismatch: '.$checkout.'; source, ref and configuration retained';
+        }
         try {
             $state = $installation->state();
             if ($installation->registration !== null) {
