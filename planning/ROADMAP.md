@@ -121,6 +121,12 @@ user outcomes per active human hour on a fixed mix of work. Count recovery and f
 with the prior year and credit gains only within agreed quality, elapsed time and cost limits. Report
 the measured result even when it falls short. Keep scheduling a separate decision.
 
+**Turn settled decisions into software.** Use audit-runs to find expensive or inconsistent decisions
+that recur. Ask the owner to resolve ambiguous cases with examples. Once the rule is clear, give one
+tool responsibility for applying it and explaining its result. Keep judgment for exceptions. For example,
+verification scope can select suites from changed inputs and run the full set when impact is unknown.
+Use retro to check whether the change saved effort and reduced variation without missing defects.
+
 The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
 ## Current planning handoff
