@@ -193,6 +193,82 @@ test('complementary receipt views count once in either source order', async () =
   assert.deepEqual(actual.stages.engineer.costs, [{ ...charge, receipts: 1 }]);
 });
 
+test('Build-wide measurements stay separate from attempt components', async () => {
+  const runReceipt = { ...identity, source: 'index', locator: 'build-total' };
+  const component = { ...identity, ...engine, source: 'usage', locator: 'build-component' };
+  const metrics = { extraPrompts: 2, requiredDecisions: 1, avoidableInterventions: 1, blockedActions: 1,
+    retries: 1, repeated: 1, tokens: 50, workerMs: 120_000 };
+  const charge = { kind: 'measured', currency: 'USD', amount: 1 };
+  const measure = refs => inventoryRuns({ project, refs: [{ task, run }] }, {
+    discover: async () => ({ refs, complete: true }),
+    read: async ({ locator, ...subject }) => ({ status: 'available', data: {
+      ...subject, receipt: subject.attempt ? locator : 'build-total', stage: 'build',
+      ...(subject.attempt ? { metrics: { tokens: 20 }, cost: { ...charge, amount: 0.5 } } :
+        { outcome: 'successful', start: at(0), end: at(2), metrics, cost: charge }),
+    } }),
+  });
+  const alone = await measure([runReceipt]);
+  const [build] = alone.runs;
+  assert.equal(alone.discoveryComplete, true);
+  assert.equal(alone.availableEvidence, 1);
+  assert.equal(alone.runCount, 1);
+  assert.equal(alone.attemptCount, 0);
+  assert.deepEqual(build.attempts, []);
+  assert.equal(build.outcome, 'successful');
+  assert.equal(build.elapsedMs, 120_000);
+  assert.deepEqual(build.costs, [{ ...charge, receipts: 1 }]);
+  assert.equal(build.metrics.fresh, null);
+  const runScope = alone.stages.build.runScope;
+  assert.equal(runScope.runs, 1);
+  assert.equal(runScope.runsWithCost, 1);
+  assert.deepEqual(runScope.costs, build.costs);
+  for (const [metric, observed] of Object.entries(metrics)) {
+    assert.equal(build.metrics[metric], observed);
+    assert.deepEqual(runScope.metrics[metric], { observed, runsWithData: 1 });
+  }
+  assert.deepEqual(runScope.metrics.fresh, { observed: null, runsWithData: 0 });
+  assert.equal(alone.stages.build.attempts, 0);
+  assert.deepEqual(alone.stages.build.costs, []);
+
+  const mixed = await measure([component, { ...runReceipt, locator: 'build-total-copy' }, runReceipt]);
+  assert.equal(mixed.attemptCount, 1);
+  assert.deepEqual(mixed.stages.build.metrics.tokens, { observed: 20, attemptsWithData: 1 });
+  assert.deepEqual(mixed.stages.build.costs, [{ ...charge, amount: 0.5, receipts: 1 }]);
+  assert.deepEqual(mixed.stages.build.runScope, runScope);
+  assert.deepEqual(mixed.runs[0].metrics, build.metrics);
+  assert.deepEqual(mixed.runs[0].costs, build.costs);
+});
+
+test('CI completion supersedes a running observation, but incompatible terminal facts conflict', async () => {
+  const subject = { ...identity, attempt: '901:1' };
+  const views = {
+    running: { status: 'in_progress', updatedAt: at(5) },
+    completed: { status: 'completed', conclusion: 'success', completedAt: at(10) },
+    untimed: { status: 'completed', conclusion: 'success', updatedAt: at(10) },
+    failed: { status: 'completed', conclusion: 'failure', completedAt: at(10) },
+    otherEnd: { status: 'completed', conclusion: 'success', completedAt: at(11) },
+    neutral: { status: 'completed', conclusion: 'neutral', completedAt: at(10) },
+  };
+  const measure = locators => inventoryRuns({ project, refs: [subject] }, {
+    discover: async () => ({ complete: true, refs: locators.map(locator => ({ ...subject, source: 'ci', locator })) }),
+    read: async ({ locator }) => ({ status: 'available', data: {
+      databaseId: 901, attempt: 1, headSha: revision, runStartedAt: at(0), ...views[locator],
+    } }),
+  });
+  for (const [view, outcome, elapsedMs, conflicts] of [
+    ['completed', 'successful', 10 * minute, 0], ['untimed', 'successful', null, 0], ['neutral', 'unknown', 10 * minute, 0],
+    ['failed', 'unknown', null, 1], ['otherEnd', 'unknown', null, 1],
+  ]) {
+    const locators = ['running', view, ...(conflicts ? ['completed'] : [])];
+    const actual = await measure(locators);
+    assert.equal(actual.attemptCount, 1);
+    assert.equal(actual.coverage.conflicting, conflicts);
+    assert.equal(actual.attemptOutcomes[outcome], 1);
+    assert.equal(actual.runs[0].attempts[0].elapsedMs, elapsedMs);
+    assert.deepEqual(actual, await measure([...locators].reverse()));
+  }
+});
+
 test('exact Build grants admit native SDK receipts and recheck before opening a file', async t => {
   const scratch = join('.runs', 'build', 'tmp');
   mkdirSync(scratch, { recursive: true });

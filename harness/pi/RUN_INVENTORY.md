@@ -66,6 +66,10 @@ what remains. It does not qualify access to any live Build or the completeness o
 | `ci` | Approved GitHub run-attempt metadata (`databaseId`, `attempt`, `headSha`, `status`, `conclusion`, `runStartedAt` and a proven `completedAt` if available). Use `databaseId:attempt` as the attempt key and attach it to a run only where the existing evidence proves that link. A same commit or TASK label alone does not prove it. An update time is not an end time. |
 | `index`, `handoff`, `qa`, `usage` | Pass authorized fields from the existing run index, stage handoff, QA report or usage receipt as the projection below. Do the same for `review` if using an excerpt. A QA or Review disposition remains separate from the worker or run outcome. The projection is an in-memory input, not a new receipt format on disk. |
 
+For the same CI attempt and revision, an authorized `completed` observation supersedes queued or running
+status in either source order. A missing conclusion stays unknown, and a missing completion time stays
+unknown. Incompatible conclusions or timestamp readings still count as conflicts.
+
 A projection repeats the reference's `project`, `task`, `run`, `revision` and `attempt` (omit it for
 run-wide facts), and adds a stable, shareable `receipt` ID. Supply only facts established by the
 source. Optional fields are `stage` (`build`, `engineer`, `reviewer`, `qa`, `land` or `ci`), `outcome`
@@ -76,9 +80,9 @@ source. Optional fields are `stage` (`build`, `engineer`, `reviewer`, `qa`, `lan
 - Keep run-level evidence on the run. A successful stage does not prove a successful Build. A run
   can span commits; each attempt is distinct by revision and attempt ID within its run.
 - Use the same accounting receipt ID for copies of the same measurement, including after resume.
-  Within an attempt, admit disjoint increments, not both a total and its components. Copies can supply
-  complementary fields. Readings of the same field (including each metric) must agree; discard the
-  receipt on a true conflict. Supply cost as one complete value, not as individual cost fields. A session
+  Within a run or attempt scope, admit disjoint increments, not both a total and its components. Copies
+  can supply complementary fields. Readings of the same field (including each metric) must agree;
+  discard the receipt on a true conflict. Supply cost as one complete value, not as individual cost fields. A session
   ID alone does not prove a retry, additional work or identity across runs.
 - `metrics` accepts observed nonnegative integer counts: `fresh`, `reused`, `unaffected`, `skipped`,
   `repeated`, `extraPrompts`, `blockedActions`, `retries`, `requiredDecisions`, `avoidableInterventions`,
@@ -94,11 +98,16 @@ source. Optional fields are `stage` (`build`, `engineer`, `reviewer`, `qa`, `lan
 
 Run elapsed time needs both run endpoints. `observedStageWallMs` and `observedWaitMs` merge overlap;
 use their denominators to see missing evidence. Worker effort is reported as separately observed
-`workerMs`. Timestamps in the result are epoch milliseconds. `null` means unknown, not zero. Stage
-metric and cost sums cover only recorded observations; `attemptsWithData` and `attemptsWithCost` are
-coverage counts, not claims that every event within those attempts was captured. Report gaps alongside
-any denominator, including when no authorized runs are discoverable. Failure to read one receipt does
-not hide an unrelated authorized result.
+`workerMs`. Timestamps in the result are epoch milliseconds. `null` means unknown, not zero.
+
+Each run's `metrics` and `costs` come only from receipts without an attempt. Each stage's `runScope`
+summarizes that run-level evidence for the named stage (or `unknown` when no stage is recorded), with
+`runsWithData` and `runsWithCost` as coverage counts. The stage's attempt sums use only attempt receipts,
+with `attemptsWithData` and `attemptsWithCost` as coverage counts. Do not add the two scopes: a run total
+can already include the work recorded in its attempts. Likewise, the stage breakdown is another view
+of the same run-level evidence, not additional work. These counts do not prove every event was captured.
+Report gaps alongside any denominator. Failure to read one receipt does not hide an unrelated authorized result.
 
 Qualify the intake without private evidence: `node --test harness/pi/tests/native/run-inventory.mjs`
-from the repository root runs the hand-counted case, window and receipt regressions, and exact Build grant probe.
+from the repository root runs the hand-counted case, window, receipt, run accounting and CI lifecycle
+regressions, and the exact Build grant probe.

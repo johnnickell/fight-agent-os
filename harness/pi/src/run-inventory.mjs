@@ -82,11 +82,13 @@ function sdk(ref, data, base) {
 function ci(ref, data) {
   if (!count(data.databaseId) || data.databaseId === 0 || !count(data.attempt) || data.attempt < 1 ||
       data.headSha !== ref.revision || ref.attempt !== `${data.databaseId}:${data.attempt}`) return null;
-  const conclusion = new Map([['success', 'successful'], ['failure', 'failed'], ['cancelled', 'cancelled'],
+  const outcomesByConclusion = new Map([['success', 'successful'], ['failure', 'failed'], ['cancelled', 'cancelled'],
     ['timed_out', 'interrupted'], ['startup_failure', 'failed']]);
-  return { receipt: `ci:${data.databaseId}:${data.attempt}`, stage: 'ci',
-    outcome: ['queued', 'in_progress', 'waiting', 'requested', 'pending'].includes(data.status) ? 'active' :
-      data.status === 'completed' ? conclusion.get(data.conclusion) ?? 'unknown' : 'unknown',
+  const completed = data.status === 'completed';
+  const ciConclusion = completed && id(data.conclusion) ? data.conclusion : undefined;
+  return { receipt: `ci:${data.databaseId}:${data.attempt}`, stage: 'ci', outcome: outcomesByConclusion.get(ciConclusion),
+    ciConclusion, ciCompleted: completed || undefined,
+    ciActive: ['queued', 'in_progress', 'waiting', 'requested', 'pending'].includes(data.status) || undefined,
     // createdAt is queue entry, and updatedAt does not prove completion time.
     start: data.runStartedAt, end: data.completedAt };
 }
@@ -113,7 +115,7 @@ function normalize(ref, result) {
   if (!data || typeof data !== 'object') return null;
   const row = ref.source === 'sdk' ? sdk(ref, data, result.evidenceBase) : ref.source === 'ci' ? ci(ref, data) :
     ['project', 'task', 'run', 'revision', 'attempt'].every(field => ref[field] === data[field]) ? data : null;
-  if (!row || !id(row.receipt) || ref.attempt && row.stage !== undefined && !stages.includes(row.stage) ||
+  if (!row || !id(row.receipt) || row.stage !== undefined && !stages.includes(row.stage) ||
       ['review', 'qa'].includes(ref.source) && (!ref.attempt || row.stage !== (ref.source === 'review' ? 'reviewer' : 'qa'))) return null;
   const start = time(row.start), end = time(row.end);
   const wait = Array.isArray(row.wait) && row.wait.every(pair => Array.isArray(pair) && pair.length === 2 &&
@@ -122,6 +124,7 @@ function normalize(ref, result) {
   for (const metric of metrics) if (count(row.metrics?.[metric])) usage[metric] = row.metrics[metric];
   const { cost } = row;
   return { receipt: row.receipt, stage: row.stage ?? null,
+    ...(ref.source === 'ci' && clean(['ciActive', 'ciCompleted', 'ciConclusion'], row)),
     outcome: row.outcome !== 'unknown' && outcomes.includes(row.outcome) ? row.outcome : null, start, end, wait, usage,
     sessions: [...new Set(Array.isArray(row.sessions) ? row.sessions.filter(id) : [])].sort(compare),
     cost: cost && ['measured', 'estimate'].includes(cost.kind) && /^[A-Z]{3}$/.test(cost.currency) &&
@@ -167,7 +170,11 @@ function observations(rows, coverage) {
     receipts.set(row.receipt, receipt);
   }
   return ordered(receipts).flatMap(({ facts, sessions, conflict }) => {
-    if (!conflict) return [{ ...facts, sessions: [...sessions].sort(compare) }];
+    if (!conflict) {
+      // A running snapshot is not a competing terminal result for the same CI attempt.
+      const outcome = facts.outcome ?? (facts.ciActive && !facts.ciCompleted ? 'active' : null);
+      return [{ ...facts, outcome, sessions: [...sessions].sort(compare) }];
+    }
     coverage.conflicting++;
     return [];
   });
@@ -195,11 +202,21 @@ function describe(rows, coverage) {
     waits: waits.length ? waits.flat() : null, rows };
 }
 
-function rollup(attempts) {
-  return { attempts: attempts.length, metrics: Object.fromEntries(metrics.map(metric => {
-    const known = attempts.map(attempt => attempt.metrics[metric]).filter(value => value !== null);
-    return [metric, { observed: known.length ? known.reduce((sum, value) => sum + value, 0) : null, attemptsWithData: known.length }];
-  })), costs: costs(attempts.flatMap(attempt => attempt.prices)), attemptsWithCost: attempts.filter(attempt => attempt.prices.length).length };
+const sumObserved = values => values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+
+function measurements(rows) {
+  return {
+    metrics: Object.fromEntries(metrics.map(metric => [metric,
+      sumObserved(rows.map(row => row.usage[metric]).filter(value => value !== undefined))])),
+    prices: rows.flatMap(row => row.cost ? [row.cost] : []),
+  };
+}
+
+function rollup(items, unit) {
+  return { [unit]: items.length, metrics: Object.fromEntries(metrics.map(metric => {
+    const known = items.map(item => item.metrics[metric]).filter(value => value !== null);
+    return [metric, { observed: sumObserved(known), [`${unit}WithData`]: known.length }];
+  })), costs: costs(items.flatMap(item => item.prices)), [`${unit}WithCost`]: items.filter(item => item.prices.length).length };
 }
 
 /** Read only through the caller's authorized evidence source. No filesystem, provider or session discovery. */
@@ -256,30 +273,33 @@ export async function inventoryRuns(input, source) {
     coverage.absent += scope.refs.length - matched.size;
   }
   const runOutcomes = totals(outcomes), attemptOutcomes = totals(outcomes), allAttempts = [];
+  const runsByStage = new Map(stages.map(stage => [stage, []]));
   const inventory = ordered(runs).map(({ task, run, revisions, rows, attempts }) => {
     const summary = describe(rows, coverage);
+    const runMeasures = measurements(summary.rows);
+    for (const stage of stages) {
+      const stageRows = summary.rows.filter(row => (row.stage ?? 'unknown') === stage);
+      if (stageRows.length) runsByStage.get(stage).push(measurements(stageRows));
+    }
     runOutcomes[summary.outcome]++;
     const stageSpans = [], waits = [], items = ordered(attempts).map(({ revision, attempt, rows }) => {
       const { start, end, elapsedMs, waits: observedWaits, outcome, rows: unique } = describe(rows, coverage);
       if (elapsedMs !== null) stageSpans.push([start, end]);
       if (observedWaits !== null) waits.push(...observedWaits);
       attemptOutcomes[outcome]++;
-      const prices = unique.flatMap(row => row.cost ? [row.cost] : []);
+      const { metrics, prices } = measurements(unique);
       const item = { revision, attempt, outcome, start, end, elapsedMs, waitMs: observedWaits === null ? null : duration(observedWaits),
         stage: known(unique.map(row => row.stage), coverage) ?? 'unknown',
         sessions: [...new Set(unique.flatMap(row => row.sessions))].sort(compare),
         dispositions: [...new Set(unique.flatMap(row => row.disposition ? [row.disposition] : []))].sort(compare),
-        receipts: unique.map(row => row.receipt),
-        metrics: Object.fromEntries(metrics.map(metric => {
-          const values = unique.flatMap(row => row.usage[metric] === undefined ? [] : [row.usage[metric]]);
-          return [metric, values.length ? values.reduce((sum, value) => sum + value, 0) : null];
-        })), costs: costs(prices) };
+        receipts: unique.map(row => row.receipt), metrics, costs: costs(prices) };
       allAttempts.push({ ...item, prices });
       return item;
     });
     return { task, run, revisions: [...revisions].sort(compare), outcome: summary.outcome, start: summary.start, end: summary.end,
       elapsedMs: summary.elapsedMs, observedStageWallMs: stageSpans.length ? duration(stageSpans) : null,
-      receipts: summary.rows.map(row => row.receipt), attemptsWithElapsed: stageSpans.length,
+      receipts: summary.rows.map(row => row.receipt), metrics: runMeasures.metrics, costs: costs(runMeasures.prices),
+      attemptsWithElapsed: stageSpans.length,
       attemptsWithWait: items.filter(item => item.waitMs !== null).length,
       observedWaitMs: summary.waits === null && items.every(item => item.waitMs === null) ? null : duration([...waits, ...(summary.waits ?? [])]),
       attempts: items };
@@ -288,6 +308,9 @@ export async function inventoryRuns(input, source) {
     requestedReferences: scope.refs?.length ?? null, selectedEvidence: refs.size, availableEvidence: available,
     coverage, discoveryComplete: Object.values(coverage).every(value => value === 0),
     runCount: runs.size, attemptCount: allAttempts.length, runOutcomes, attemptOutcomes,
-    stages: Object.fromEntries(stages.map(stage => [stage, rollup(allAttempts.filter(attempt => attempt.stage === stage))])),
+    stages: Object.fromEntries(stages.map(stage => [stage, {
+      ...rollup(allAttempts.filter(attempt => attempt.stage === stage), 'attempts'),
+      runScope: rollup(runsByStage.get(stage), 'runs'),
+    }])),
     runs: inventory };
 }
