@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Authority;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\V1\Authority\CatalogInput;
 use App\Adapter\Http\Api\V1\Authority\RoleMutationInput;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Authority\RoleMutationResponder;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\CreateCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\Common\Application\Attribute\Validation;
@@ -22,7 +20,7 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * Class CreateRoleAction
  */
-#[RequiresPermission('CREATE_ROLES')]
+#[RequiresPermission('CREATE_ROLES', installation: true)]
 final readonly class CreateRoleAction
 {
     /**
@@ -30,7 +28,6 @@ final readonly class CreateRoleAction
      */
     public function __construct(
         private CommandBus $commandBus,
-        private InstallationPermissionAdmission $installationAuthority,
         private RoleMutationResponder $responder
     ) {
     }
@@ -86,10 +83,6 @@ final readonly class CreateRoleAction
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $actorId = CatalogInput::authentication($request)->getUserId();
-        $this->installationAuthority->assertInstallationPermission(
-            $actorId,
-            PermissionName::fromString('CREATE_ROLES')
-        );
         /** @var array{name: string} $input */
         $input = $request->getAttribute(JsonBody::class);
         $name = RoleMutationInput::name($input['name']);

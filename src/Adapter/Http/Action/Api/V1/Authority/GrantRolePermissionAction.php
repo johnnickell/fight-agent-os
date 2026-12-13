@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Action\Api\V1\Authority;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\V1\Authority\CatalogInput;
 use App\Adapter\Http\Api\V1\Authority\RoleMutationInput;
 use App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome;
@@ -12,7 +11,6 @@ use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\RequiresPermission;
 use App\Adapter\Http\Responder\Api\V1\Authority\RoleMutationResponder;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\GrantPermissionToCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\Common\Application\Attribute\Validation;
@@ -26,7 +24,7 @@ use Throwable;
 /**
  * Class GrantRolePermissionAction
  */
-#[RequiresPermission('MANAGE_ROLE_PERMISSIONS')]
+#[RequiresPermission('MANAGE_ROLE_PERMISSIONS', installation: true)]
 final readonly class GrantRolePermissionAction
 {
     /**
@@ -34,7 +32,6 @@ final readonly class GrantRolePermissionAction
      */
     public function __construct(
         private RolePermissionOutcome $outcome,
-        private InstallationPermissionAdmission $installationAuthority,
         private RoleMutationResponder $responder
     ) {
     }
@@ -92,10 +89,6 @@ final readonly class GrantRolePermissionAction
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
         $actorId = CatalogInput::authentication($request)->getUserId();
-        $this->installationAuthority->assertInstallationPermission(
-            $actorId,
-            PermissionName::fromString('MANAGE_ROLE_PERMISSIONS')
-        );
         /** @var array{confirm: bool, expected_revision: string} $input */
         $input = $request->getAttribute(JsonBody::class);
         if (!$input['confirm']) {

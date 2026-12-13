@@ -1,4 +1,4 @@
-"""Render the Role mutation ownership view; see README.md for source traces."""
+"""Render the protected entry and exact Role rename flow; see README.md for traces."""
 from pathlib import Path
 
 from diagrams import Cluster, Diagram, Edge, Node
@@ -9,31 +9,33 @@ def step(label):
 
 
 with Diagram(
-    "Custom Role mutations | existing implementation\n"
-    "Dotted arrows show runtime calls, not dependency direction. Source: README.md",
+    "Protected Role API and rename result | existing implementation\n"
+    "Numbered dotted arrows show request and result flow. Source: README.md",
     filename=str(Path(__file__).with_suffix("")),
     outformat="png",
     show=False,
     direction="TB",
-    graph_attr={"fontname": "DejaVu Sans", "fontsize": "17", "pad": "0.35", "ranksep": "0.65"},
-    node_attr={"shape": "box", "style": "rounded,filled", "fillcolor": "white",
-               "fontname": "DejaVu Sans", "fontsize": "12", "fixedsize": "false"},
+    graph_attr={"fontname": "DejaVu Sans", "fontsize": "17", "pad": "0.25",
+                "ranksep": "0.35", "splines": "polyline"},
+    node_attr={"shape": "box", "style": "rounded,filled", "fillcolor": "#eef4fa",
+               "fontname": "DejaVu Sans", "fontsize": "12", "fixedsize": "false",
+               "height": "0.45", "labelloc": "c", "margin": "0.14,0.08"},
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10"},
 ):
-    with Cluster("Agent OS | protected HTTP and admission", graph_attr={"bgcolor": "#eef4fa"}):
-        actions = Node("CreateRoleAction / RenameRoleAction / RemoveRoleAction", nodeid="actions")
-        admission = Node("InstallationPermissionAdmission", nodeid="admission")
-    with Cluster("Fight Access Control | mutation and audit coordination", graph_attr={"bgcolor": "#eff8ee"}):
-        handlers = Node("CreateCustomRoleHandler / RenameCustomRoleHandler\nRemoveCustomRoleHandler", nodeid="handlers")
-        events = Node("CustomRoleCreated / CustomRoleRenamed\nCustomRoleRemoved", nodeid="events")
-    with Cluster("Common DBAL + Agent OS persistence | one PostgreSQL connection",
-                 graph_attr={"bgcolor": "#fff7e6"}):
-        transaction = Node("DbalTransactionalUnitOfWork", nodeid="transaction")
-        role = Node("PostgresRoleRepository", nodeid="role")
-        audit = Node("PostgresAuditEvidenceRepository", nodeid="audit")
-    actions >> step("1. Check protected installation scope") >> admission
-    actions >> step("2. Dispatch through configured CommandBus") >> handlers
-    handlers >> step("3. Run handler callback in transaction") >> transaction
-    handlers >> step("4a. Write Role in callback") >> role
-    handlers >> step("4b. Append audit in callback") >> audit
-    handlers >> step("5. Dispatch success after commit") >> events
+    with Cluster("Agent OS | matched HTTP entry", graph_attr={"bgcolor": "#f7faff"}):
+        route = Node("Matched Role or Permission route\nRename: PATCH /api/v1/roles/{roleId}", nodeid="route")
+        security = Node("ApiActionSecurity\nInspect declarations and authenticate\nCheck every exact permission, then call\nInstallationPermissionAdmission for each opt-in", nodeid="security")
+        validation = Node("ApiInputValidation\nReject invalid input", nodeid="validation")
+        action = Node("RenameRoleAction\nParse Role ID, name and caller revision", nodeid="action")
+    compare = Node("Agent OS | RenameRoleAction\nCompare caller revision to predecessor\nReject stale intent, even for the same name", nodeid="compare")
+    result = Node("Agent OS | RenameRoleAction and RoleMutationResponder\nSame name: return predecessor unchanged\nChanged name: return requested name and successor revision\nSafe HTTP 200, no-store; no readback", nodeid="result")
+    predecessor = Node("Fight Access Control | GetRoleByIdHandler\nRead the RoleView predecessor", nodeid="predecessor", fillcolor="#eff8ee")
+    command = Node("Fight Access Control | RenameCustomRoleHandler\nCheck revision and fence write or no-op in transaction\nOn change, commit Role and audit before success event", nodeid="command", fillcolor="#eff8ee")
+
+    route >> step("1. Inspect matched Action metadata") >> security
+    security >> step("2. Only if both checks pass") >> validation
+    validation >> step("3. Forward validated rename") >> action
+    action >> step("4. GetRoleById via registered QueryBus") >> predecessor
+    predecessor >> step("5. Return predecessor through QueryBus") >> compare
+    compare >> step("6. RenameCustomRole via registered CommandBus\nwith the original caller revision, even for no-op") >> command
+    command >> step("7. On successful dispatch, assemble this request’s result") >> result

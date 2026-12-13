@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Http;
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Action\Api\V1\Authority\CreateRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetPermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleAction;
@@ -22,7 +21,6 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Service\Authenti
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
-use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionTier;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\GetPermissionById;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
@@ -37,12 +35,9 @@ use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
-use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
-use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
-use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
@@ -53,7 +48,6 @@ use Fight\Common\Domain\Collection\ArrayList;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Repository\ResultSet;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
-use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
@@ -64,7 +58,6 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
-use Tests\Support\AuthorityQueries;
 
 /**
  * Protects authority HTTP translation after central authentication
@@ -84,60 +77,73 @@ final class AuthorityActionsTest extends TestCase
     {
         $this->at = new DateTimeImmutable('2026-11-20T12:00:00Z');
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('admin@example.test'), $this->at);
-        $this->actor->activate(PasswordHash::fromString(password_hash('fixture', PASSWORD_BCRYPT)), $this->at);
         $this->roleId = RoleId::generate();
         $this->revision = RoleRevision::initial();
         $this->responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }
 
     /**
-     * Distinguishes a lost authoritative read after a successful mutation from ordinary missing input
+     * Rejects a missing or stale Role before dispatch, even when the stale request submits the same name
      */
-    public function testRenameNeedsReconciliationAfterSuccessfulDispatch(): void
+    #[DataProvider('flags')]
+    public function testRenameRejectsMissingOrStaleRole(bool $missing): void
     {
         $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')->with(new RenameCustomRole(
-            $this->actor->getId(),
-            $this->roleId,
-            RoleName::fromString('ROLE_RENAMED'),
-            $this->revision
-        ));
+        $commands->expects(self::never())->method('execute');
         $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))
-            ->willThrowException(new ResourceNotFound());
-        $action = new RenameRoleAction(
-            $commands,
-            $queries,
-            $this->admission('UPDATE_ROLES'),
-            new RoleMutationResponder($this->responses)
-        );
-
-        $this->expectException(LogicException::class);
-        $this->expectExceptionMessage('The Role mutation outcome requires reconciliation.');
+        $fetch = $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId));
+        if ($missing) {
+            $fetch->willThrowException(new ResourceNotFound());
+            $this->expectException(ResourceNotFound::class);
+        } else {
+            $fetch->willReturn(new RoleView(
+                $this->roleId,
+                RoleName::fromString('ROLE_RENAMED'),
+                false,
+                [],
+                $this->revision->next()
+            ));
+            $this->expectException(\Fight\Common\Application\Error\Exception\StateConflict::class);
+        }
+        $action = new RenameRoleAction($commands, $queries, new RoleMutationResponder($this->responses));
         $action->handle($this->request($this->roleId->toString()));
     }
 
     /**
-     * Returns the authoritative read rather than synthesizing a response from the request
+     * Dispatches the submitted token for a change or no-op and returns the exact safe result
      */
-    public function testRenameReturnsCurrentRole(): void
+    #[DataProvider('flags')]
+    public function testRenameReturnsRequestResult(bool $sameName): void
     {
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturn(RoleView::fromRole(Role::define(
-            $this->roleId,
-            RoleName::fromString('ROLE_CURRENT'),
-            [],
-            $this->at
-        )));
-        $action = new RenameRoleAction(
-            $this->createStub(CommandBus::class),
-            $queries,
-            $this->admission('UPDATE_ROLES'),
-            new RoleMutationResponder($this->responses)
+        $name = RoleName::fromString('ROLE_RENAMED');
+        $queries = $this->createMock(QueryBus::class);
+        $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
+            new RoleView(
+                $this->roleId,
+                $sameName ? $name : RoleName::fromString('ROLE_ORIGINAL'),
+                false,
+                [PermissionId::generate()],
+                $this->revision
+            )
         );
+        $commands = $this->createMock(CommandBus::class);
+        $commands->expects(self::once())->method('execute')->with(new RenameCustomRole(
+            $this->actor->getId(),
+            $this->roleId,
+            $name,
+            $this->revision
+        ));
+        $action = new RenameRoleAction($commands, $queries, new RoleMutationResponder($this->responses));
 
         $response = $action->handle($this->request($this->roleId->toString()));
-        self::assertStringContainsString('ROLE_CURRENT', (string) $response->getBody());
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
+        $body = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([
+            'role_id'  => $this->roleId->toString(),
+            'name'     => 'ROLE_RENAMED',
+            'managed'  => false,
+            'revision' => ($sameName ? $this->revision : $this->revision->next())->toString()
+        ], $body['data']);
     }
 
     /**
@@ -152,7 +158,7 @@ final class AuthorityActionsTest extends TestCase
                 $createdId = $command->getRoleId()->toString();
             }
         );
-        $action = new CreateRoleAction($commands, $this->admission('CREATE_ROLES'), new RoleMutationResponder(
+        $action = new CreateRoleAction($commands, new RoleMutationResponder(
             $this->responses
         ));
 
@@ -179,7 +185,7 @@ final class AuthorityActionsTest extends TestCase
             $commands->expects(self::never())->method('execute');
             $this->expectException(ValidationException::class);
         }
-        $action = new RemoveRoleAction($commands, $this->admission('DELETE_ROLES'), new RoleMutationResponder(
+        $action = new RemoveRoleAction($commands, new RoleMutationResponder(
             $this->responses
         ));
 
@@ -212,12 +218,7 @@ final class AuthorityActionsTest extends TestCase
             }
         );
         $responder = new CatalogResponder($this->responses);
-        $admission = $this->admission($roles ? 'READ_ROLES' : 'READ_PERMISSIONS');
-        $action = $roles ? new ListRolesAction($queries, $admission, $responder) : new ListPermissionsAction(
-            $queries,
-            $admission,
-            $responder
-        );
+        $action = $roles ? new ListRolesAction($queries, $responder) : new ListPermissionsAction($queries, $responder);
 
         $response = $action->handle($this->request('')->withAttribute(QueryString::class, [
             'page' => '2', 'per_page' => '3', 'sort' => 'Name', 'order' => 'desc'
@@ -247,12 +248,7 @@ final class AuthorityActionsTest extends TestCase
         $responder = new CatalogResponder($this->responses);
         $permission = $this->permission('READ_PERMISSIONS');
         $id = $roles ? $this->roleId : $permission->getId();
-        $admission = $this->admission($roles ? 'READ_ROLES' : 'READ_PERMISSIONS');
-        $action = $roles ? new GetRoleAction($queries, $admission, $responder) : new GetPermissionAction(
-            $queries,
-            $admission,
-            $responder
-        );
+        $action = $roles ? new GetRoleAction($queries, $responder) : new GetPermissionAction($queries, $responder);
         if ($valid) {
             $queries->expects(self::once())->method('fetch')->with(
                 $roles ? new GetRoleById($this->roleId) : new GetPermissionById($permission->getId())
@@ -304,7 +300,6 @@ final class AuthorityActionsTest extends TestCase
         }
         $action = new GetRoleMembershipAction(
             $queries,
-            $this->admission('READ_ROLES', 'READ_PERMISSIONS'),
             new CatalogResponder($this->responses)
         );
         $response = $action->handle($this->request($valid ? $this->roleId->toString() : 'not-an-id'));
@@ -324,21 +319,6 @@ final class AuthorityActionsTest extends TestCase
                 'managed'       => true
             ]]
         ], $body['data']);
-    }
-
-    /**
-     * Refuses a catalog read without the verified authentication context
-     */
-    public function testCatalogWithoutAuthenticationDoesNotDispatch(): void
-    {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
-        $action = new ListRolesAction($queries, $this->admission('READ_ROLES'), new CatalogResponder(
-            $this->responses
-        ));
-
-        $this->expectException(AuthenticationRequired::class);
-        $action->handle($this->request('')->withoutAttribute(AuthenticationContext::class));
     }
 
     /**
@@ -375,7 +355,6 @@ final class AuthorityActionsTest extends TestCase
         }
         $action = new $class(
             new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queries, $commands),
-            $this->admission('MANAGE_ROLE_PERMISSIONS'),
             new RoleMutationResponder($this->responses)
         );
         $response = $action->handle($this->request($this->roleId->toString(), $confirmed));
@@ -389,7 +368,7 @@ final class AuthorityActionsTest extends TestCase
     }
 
     /**
-     * Rejects unauthenticated, unprivileged and malformed permission intents before dispatch
+     * Rejects unauthenticated, malformed or stale permission intents before dispatch
      */
     #[DataProvider('delegationFailures')]
     public function testDelegationFailure(bool $grant, string $failure): void
@@ -410,15 +389,12 @@ final class AuthorityActionsTest extends TestCase
         }
         $action = new $class(
             new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queries, $commands),
-            $this->admission($failure === 'authority' ? 'READ_ROLES' : 'MANAGE_ROLE_PERMISSIONS'),
             new RoleMutationResponder($this->responses)
         );
         $request = $this->request($this->roleId->toString());
         if ($failure === 'authentication') {
             $request = $request->withoutAttribute(AuthenticationContext::class);
             $this->expectException(AuthenticationRequired::class);
-        } elseif ($failure === 'authority') {
-            $this->expectException(\Fight\Common\Application\Error\Exception\PermissionDenied::class);
         } elseif ($failure === 'stale') {
             $this->expectException(\Fight\Common\Application\Error\Exception\StateConflict::class);
         } else {
@@ -440,7 +416,7 @@ final class AuthorityActionsTest extends TestCase
     public static function delegationFailures(): iterable
     {
         foreach ([true, false] as $grant) {
-            foreach (['authentication', 'authority', 'permission', 'stale'] as $failure) {
+            foreach (['authentication', 'permission', 'stale'] as $failure) {
                 yield [$grant, $failure];
             }
         }
@@ -486,38 +462,6 @@ final class AuthorityActionsTest extends TestCase
         ])->withAttribute(QueryString::class, [])->withAttribute(RouteContext::ROUTE, $route)
             ->withAttribute(RouteContext::ROUTE_PARSER, $this->createStub(RouteParserInterface::class))
             ->withAttribute(RouteContext::ROUTING_RESULTS, $this->createStub(RoutingResults::class));
-    }
-
-    /**
-     * Grants just the exact installation permission needed by the Action
-     */
-    private function admission(string ...$names): InstallationPermissionAdmission
-    {
-        $definitions = [];
-        foreach ($names as $name) {
-            $definitions[$name] = $this->permission($name);
-        }
-        $permissionIds = array_map(
-            static fn(Permission $permission): PermissionId => $permission->getId(),
-            $definitions
-        );
-        $role = Role::defineManaged(
-            RoleId::generate(),
-            RoleName::fromString(Role::SUPER_ADMIN_NAME),
-            array_values($permissionIds),
-            $this->at
-        );
-        $this->actor->assignRole($role->getId(), $this->at);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByName')->willReturn($role);
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($this->actor);
-        $permissions = $this->createStub(PermissionRepository::class);
-        $permissions->method('getByName')->willReturnCallback(
-            static fn(PermissionName $requested): ?Permission => $definitions[$requested->toString()] ?? null
-        );
-
-        return new InstallationPermissionAdmission(AuthorityQueries::installation($users, $roles, $permissions));
     }
 
     /**

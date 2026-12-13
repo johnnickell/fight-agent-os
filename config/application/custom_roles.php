@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Action\Api\V1\Authority\CreateRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RemoveRoleAction;
@@ -69,21 +68,18 @@ return static function (Container $container): void {
     foreach ([GrantRolePermissionAction::class, RevokeRolePermissionAction::class] as $action) {
         $container->set($action, static fn(Container $container) => new $action(
             $container->get(RolePermissionOutcome::class),
-            $container->get(InstallationPermissionAdmission::class),
             $container->get(RoleMutationResponder::class)
         ));
     }
     foreach ([CreateRoleAction::class, RemoveRoleAction::class] as $action) {
         $container->set($action, static fn(Container $container) => new $action(
             $container->get(CommandBus::class),
-            $container->get(InstallationPermissionAdmission::class),
             $container->get(RoleMutationResponder::class)
         ));
     }
     $container->set(RenameRoleAction::class, static fn(Container $container) => new RenameRoleAction(
         $container->get(CommandBus::class),
         $container->get(QueryBus::class),
-        $container->get(InstallationPermissionAdmission::class),
         $container->get(RoleMutationResponder::class)
     ));
 };
