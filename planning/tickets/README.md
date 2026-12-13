@@ -30,7 +30,7 @@
 | [TICKET-00025](00025-TICKET.md) | Resolve versioned Project context | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00026](00026-TICKET.md) | Establish authoritative Planning artifacts and lifecycles | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00027](00027-TICKET.md) | Deliver the canonical Planning queue and Roadmap | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
-| [TICKET-00028](00028-TICKET.md) | Migrate and cut over Markdown Planning authority | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
+| [TICKET-00028](00028-TICKET.md) | Activate an empty hosted Planning workspace | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00029](00029-TICKET.md) | Deliver the registered Planning Dashboard | ready-for-agent | [EPIC-00005](../epics/00005-EPIC.md) |
 | [TICKET-00030](00030-TICKET.md) | Administer installation users and cross-user sessions | done | [EPIC-00004](../epics/00004-EPIC.md) |
 | [TICKET-00031](00031-TICKET.md) | Read authority catalogs and administer custom roles | done | [EPIC-00004](../epics/00004-EPIC.md) |

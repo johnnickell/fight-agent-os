@@ -65,8 +65,8 @@ express a specific command intent but cannot apply or simulate a successful auth
 - Direct and transitive dependency explanations remain readable and blocked work retains its authored priority.
 - Queue projections expose current/archived and derived lanes without persisting Blocked or conflating TASK Done,
   Review, PR, merge and delivery facts.
-- Manually compare the migrated Fight Agent OS Board/next frontier with the canonical query after TICKET-00028;
-  discrepancies block cutover or require explicit migration correction, not test-only normalization.
+- On staging, compare the empty queue and then fresh records across the dashboard, terminal and canonical
+  query at the same revision. Resolve discrepancies before activation. Never seed the old queue.
 
 ## TASKs
 

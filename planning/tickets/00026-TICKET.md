@@ -7,6 +7,10 @@ status: ready-for-agent
 
 # Establish authoritative Planning artifacts and lifecycles
 
+## December 13 delivery decision
+
+[TASK-00727](../tasks/00727-TASK.md) adds Project-scoped numbering to new hosted artifacts. Keep legacy identifiers in their original Git context. Historical planning documents are not input to new streams.
+
 ## Problem statement
 
 Fight Agent OS needs one PostgreSQL-authoritative model for complete Wayfinder and EPIC → TICKET → TASK Planning.
@@ -102,6 +106,7 @@ Emergency redaction is narrow, attributed and tombstoned; it never becomes ordin
 | [TASK-00091](../tasks/00091-TASK.md) | Record stable Planning criteria and evidence | ready-for-agent |
 | [TASK-00092](../tasks/00092-TASK.md) | Complete Planning lifecycle and archive operations | ready-for-agent |
 | [TASK-00093](../tasks/00093-TASK.md) | Rebuild, redact and render Planning authority | ready-for-agent |
+| [TASK-00727](../tasks/00727-TASK.md) | Allocate project task keys and resolve them across the harness | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
@@ -110,4 +115,4 @@ Implements [WF-010 — Define the authoritative Planning domain and lifecycle](.
 and reuses [ADR 0001](../adr/0001-application-ownership-and-orchestration.md) plus
 [ADR 0002](../adr/0002-postgresql-consistency-and-durable-effects.md). It depends on the EPIC-00003 persistence
 foundation and the TICKET-00024 Project identity contract; domain work may proceed once that contract is stable.
-TICKET-00027 adds priority/eligibility, and TICKET-00028 owns Markdown import and authority switching.
+TICKET-00027 adds priority/eligibility, and TICKET-00028 owns empty activation and authority switching.
