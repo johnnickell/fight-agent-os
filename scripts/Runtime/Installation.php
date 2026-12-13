@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use JsonException;
+use RuntimeException;
+
 /**
  * Class Installation
  */
@@ -98,25 +101,48 @@ final readonly class Installation
     }
 
     /**
-     * Lists validated, deduplicated state locators for local discovery
+     * Lists validated state locators, optionally discovering additional claims outside known slots
      *
      * @phpstan-param list<string>|null $checkouts
+     * @phpstan-param (callable(array{path:string,branch:string}): bool)|null $claims
      * @return list<array{path:string,branch:string}>
      */
-    public static function located(string $main, ?array $checkouts = null): array
+    public static function located(string $main, ?array $checkouts = null, ?callable $claims = null): array
     {
         $projects = $checkouts === null ? null : array_map(
             static fn (string $checkout): string => self::project($main, $checkout),
             $checkouts
         );
+        $paths = array_fill_keys(WorktreeLayout::locators($main, $projects), true);
+        if ($claims !== null) {
+            $paths += array_fill_keys(WorktreeLayout::locators($main, discover: true), false);
+        }
         $result = [];
-        foreach (WorktreeLayout::locators($main, $projects) as $path) {
-            $entry = self::readLocator($path);
+        foreach ($paths as $path => $exact) {
+            try {
+                $data = self::readLocator($path);
+            } catch (JsonException | RuntimeException $error) {
+                if ($exact) {
+                    throw $error;
+                }
+                // An unreadable locator outside the known slots cannot identify a task.
+                continue;
+            }
+            if (!$exact) {
+                $identity = [
+                    'path'   => is_string($data['path'] ?? null) ? $data['path'] : '',
+                    'branch' => is_string($data['branch'] ?? null) ? $data['branch'] : ''
+                ];
+                if ($claims === null || !$claims($identity)) {
+                    continue;
+                }
+            }
+            $entry = self::locatorEntry($data, $path);
             $checkout = $entry['path'];
             $installation = new self($main, $checkout, self::project($main, $checkout), null, true);
             Native::require(
                 $installation->state().'/locator.json' === $path
-                && ($checkouts === null || in_array($checkout, $checkouts, true)),
+                && (!$exact || $checkouts === null || in_array($checkout, $checkouts, true)),
                 'Invalid teardown locator: '.$path
             );
             $locator = $installation->locator();
@@ -416,16 +442,24 @@ final readonly class Installation
 
     /**
      * Reads a regular locator without accepting aliases
-     *
-     * @return array{path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed}
      */
-    private static function readLocator(string $path): array
+    private static function readLocator(string $path): mixed
     {
         Native::require(
             !is_link($path) && is_file($path) && Native::canonical($path) === $path,
             'Runtime locator alias or non-file refused: '.$path
         );
-        $data = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+
+        return json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Qualifies the locator's required identity fields
+     *
+     * @return array{path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed}
+     */
+    private static function locatorEntry(mixed $data, string $path): array
+    {
         Native::require(
             is_string($data['path'] ?? null) && is_string($data['branch'] ?? null),
             'Invalid teardown locator: '.$path
@@ -460,7 +494,7 @@ final readonly class Installation
         if (!Native::exists($file)) {
             return null;
         }
-        $data = self::readLocator($file);
+        $data = self::locatorEntry(self::readLocator($file), $file);
         Native::require(
             $data['path'] === $this->checkout && $this->checkout !== $this->main
             && ($data['project'] ?? null) === $this->project,

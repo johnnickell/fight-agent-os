@@ -76,12 +76,14 @@ final class WorktreeLayout
     }
 
     /**
-     * Returns the exact locator files in both reserved state roots
+     * Returns locator files in both reserved state roots
+     *
+     * Discovery skips unsafe directories; exact selection still validates their paths
      *
      * @phpstan-param list<string>|null $projects
      * @return list<string>
      */
-    public static function locators(string $main, ?array $projects = null): array
+    public static function locators(string $main, ?array $projects = null, bool $discover = false): array
     {
         $result = [];
         foreach (self::roots($main) as $root) {
@@ -105,7 +107,11 @@ final class WorktreeLayout
                     continue;
                 }
                 $directory = $entry->getPathname();
-                self::check($directory);
+                if (!$discover) {
+                    self::check($directory);
+                } elseif ($entry->isLink() || !$entry->isDir()) {
+                    continue;
+                }
                 $locator = $directory.'/locator.json';
                 if (Native::exists($locator)) {
                     $result[] = $locator;
