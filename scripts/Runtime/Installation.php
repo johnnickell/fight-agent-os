@@ -82,11 +82,8 @@ final readonly class Installation
         Native::require($checkout !== $main, 'Main checkout is not disposable; omit --worktree to select main');
         WorktreeLayout::check($checkout);
         $candidate = new self($main, $checkout, self::project($main, $checkout), $entry, true);
+        // The locator pins runtime identity, not the branch of a live registration.
         $locator = $candidate->locator();
-        Native::require(
-            $locator === null || $entry === null || $locator === $entry,
-            'Runtime locator conflicts with Git registration: '.$checkout
-        );
         if (in_array($entry, $entries, true)) {
             $candidate->verifyLinkedCheckout();
 
@@ -394,12 +391,7 @@ final readonly class Installation
     public function writeLocator(): void
     {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
-        $existing = $this->locator();
-        Native::require(
-            $existing === null || $existing === $this->registration,
-            'Runtime locator conflicts with Git registration: '.$this->checkout
-        );
-        if ($existing !== null) {
+        if ($this->locator() !== null) {
             return;
         }
         Native::mkdir($this->state());

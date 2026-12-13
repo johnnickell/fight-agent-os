@@ -153,8 +153,9 @@ final class Command
         [$oid, $source] = Revision::select($this->root, $this->main, $task, $ref);
 
         return $this->serialize(function () use ($task, $oid, $source): int {
-            $active = array_values(array_filter($this->environments(), fn (array $entry): bool =>
-                $entry['task'] === $task && !$this->retired($entry)));
+            $entries = array_filter($this->environments(), static fn (array $entry): bool => $entry['task'] === $task);
+            self::checkCompetingPaths($entries);
+            $active = array_values(array_filter($entries, fn (array $entry): bool => !$this->retired($entry)));
             Native::require(
                 count($active) <= 1,
                 'Ambiguous QA sessions: '.implode(', ', array_column($active, 'path'))
@@ -297,12 +298,7 @@ final class Command
                 $entries[$checkout] ??= $entry + ['task' => strtoupper($match[1]), 'revision' => $match[2]];
             }
         }
-        $branches = [];
-        foreach ($entries as $entry) {
-            $other = $branches[$entry['branch']] ?? null;
-            Native::require($other === null, 'Competing QA paths: '.$other.' and '.$entry['path']);
-            $branches[$entry['branch']] = $entry['path'];
-        }
+        $branches = array_column($entries, 'branch', 'branch');
         foreach (
             Native::lines(Native::text([
             'git', 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads/qa/'
@@ -326,6 +322,21 @@ final class Command
         }
 
         return array_values($entries);
+    }
+
+    /**
+     * Refuses multiple checkout paths claiming the same QA ref
+     *
+     * @phpstan-param array<int,Entry> $entries
+     */
+    private static function checkCompetingPaths(array $entries): void
+    {
+        $paths = [];
+        foreach ($entries as $entry) {
+            $other = $paths[$entry['branch']] ?? null;
+            Native::require($other === null, 'Competing QA paths: '.$other.' and '.$entry['path']);
+            $paths[$entry['branch']] = $entry['path'];
+        }
     }
 
     /**
@@ -446,6 +457,7 @@ final class Command
     private function inventory(): int
     {
         $entries = $this->environments();
+        self::checkCompetingPaths($entries);
         $inventory = 'available';
         try {
             Native::text(['docker', 'info', '--format', '{{.ID}}'], $this->main);
@@ -481,27 +493,37 @@ final class Command
      */
     private function down(string $selector): int
     {
-        $matches = array_values(array_filter($this->environments(), static fn (array $entry): bool => in_array(
+        $entries = $this->environments();
+        $matches = array_values(array_filter($entries, static fn (array $entry): bool => in_array(
             $selector,
             [$entry['path'], $entry['branch'], $entry['task'], $entry['revision'], basename($entry['path'])],
             true
         )));
-        Native::require(count($matches) <= 1, 'Ambiguous QA selector; use the exact checkout path');
-        if ($matches !== []) {
-            return $this->dispose($matches[0]);
-        }
         Native::require(
-            preg_match(self::QA_SLUG, basename($selector), $match) === 1
-            && $this->known($selector, $match[1], $match[2]),
-            'No matching QA environment; use the exact original QA checkout path'
+            count($matches) <= 1,
+            'Ambiguous QA selector; matching paths: '.implode(', ', array_column($matches, 'path'))
         );
+        $entry = $matches[0] ?? null;
+        if ($entry === null) {
+            Native::require(
+                preg_match(self::QA_SLUG, basename($selector), $match) === 1
+                && $this->known($selector, $match[1], $match[2]),
+                'No matching QA environment; use the exact original QA checkout path'
+            );
+            $entry = [
+                'path'     => $selector,
+                'task'     => strtoupper($match[1]),
+                'revision' => $match[2],
+                'branch'   => 'qa/'.$match[1].'/'.$match[2]
+            ];
+        }
+        $branch = $entry['branch'];
+        self::checkCompetingPaths(array_filter(
+            $entries,
+            static fn (array $item): bool => $item['branch'] === $branch
+        ));
 
-        return $this->dispose([
-            'path'     => $selector,
-            'task'     => strtoupper($match[1]),
-            'revision' => $match[2],
-            'branch'   => 'qa/'.$match[1].'/'.$match[2]
-        ]);
+        return $this->dispose($entry);
     }
 
     /**
