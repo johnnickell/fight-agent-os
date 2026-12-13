@@ -198,9 +198,9 @@ local `origin` tracking ref left by publication and checks the commit's ancestry
 is created. On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
 local commit ancestry and the exact open PR; it does not need the deleted branch or the tracking ref to
 survive. A retained local branch must still match and must not be registered to another worktree.
-If the original checkout is gone, Build only reports the publication. It selects no checkout and starts
-no stage. Missing settlement proof, partially removed source, a reattached branch or a changed PR holds
-recovery. Reconcile the original evidence with its owner; do not recreate source or replay Land.
+If the original checkout is gone and the PR is still open, Build reports the verified publication without
+selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
+holds. Reconcile the original evidence with its owner; do not recreate source or replay Land.
 
 To revise the open PR, stay in the **owning Pi terminal** and enter
 `/skill:build TASK-NNNNN --revise <request>`. Pi shows the PR URL, branch, published commit and pending edits.
@@ -211,27 +211,56 @@ repository first. Then enter the revision request in the reopened session. If th
 this support, follow the [one-time safe-boundary update](WORKFLOW.md#safe-boundary-adoption); do not update a
 live run. Pi rechecks the publication and any prepared start before SDK dispatch and again before binding the
 fresh Engineer. Recovery and the initial revision spend no repair. Do not replay Land or replace the Build.
-Review and applicable QA
-must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
-All revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
+If a changed PR stops the Engineer before binding, restore the exact publication proof and use TASK-only
+recovery to check it. Then enter a fresh revision request in the owning terminal. This does not replay the
+refused attempt or debit a repair. Review and applicable QA must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
+All **open-PR** revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
 any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
 in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
 or conflict with that observation, the coordinator must recover the original evidence before replacement. Copies
 are historical evidence, not verdicts for the revised commit.
 
-For an older settled outcome without publication evidence, recovery supports a same-repository GitHub PR
-into `develop` tied to the committed TASK record. If the published head differs from Land's input, it must
-descend from that input. Land may have closed the TASK and recorded the PR link in separate commits; recovery
-checks the final change, not the commit count, shape or messages. Only the TASK's `status`, `order` and `pr`
-metadata and recognized administrative
-rows in the generated Board, TASK index and Roadmap can change. If the closed TASK still appears on the Board,
-it belongs under `Recently Closed`, and empty sections must retain their generated placeholders. A TASK or PR
-mention does not make an authored line administrative. Even a new `Completion` section is prose the legacy
-receipt cannot verify. Pending edits are
-not publication evidence. If Pi reports conflicting history, a changed PR, unverified closeout or uncertain
+If the original Land receipt predates publication evidence, Pi verifies the settled attempt and matches the
+registered checkout and branch to a single open, same-repository PR for the TASK. Its exact head must descend
+from Land's input, and the base must match any recorded base. Pi cannot tell from the old receipt what Land
+published. It shows the exact PR head and a short summary of the committed changes since Land's input and
+asks the owner to confirm that starting point for new work. Inspect the full diff yourself if the summary
+isn't enough. This does not accept the changes, and TASK-only recovery does not confirm or start a revision.
+Pending edits are not publication evidence. If Pi reports conflicting history, a changed PR or uncertain
 execution, reconcile that evidence with the original owner before retrying. See the
 [publication and recovery flow](docs/pi-build-publication/README.md). If Pi
 reports another active owner, use that terminal; do not remove its lock to retry.
+
+For a retired checkout and a **merged PR**, Build ties the hosted repository, base, PR head and merge commit
+back to the original Land receipt. With no saved publication, it checks the administrative commits in order
+from Land's input. The status and PR link may have been recorded separately. If that history is ambiguous,
+Build holds rather than treating the later merged head as Land's closeout. It fetches `origin/develop` under
+the task lock and verifies that the merge is included and that
+its revised, runnable TASK record is still current. Before saving a replacement, Build checks the original
+branch locally and at live `origin`. Either ref may be absent or at the proved Land closeout or exact merged
+PR head. Build leaves both refs untouched. A local registration in another worktree, a different head, or an
+unverified remote stops recovery. Build names the remote ref or any competing open PR it finds; preserve
+that work and reconcile the original branch before retrying the same Build. A TASK still marked done stays
+closed. If you use `--revise` for a verified merged PR, Pi gives the TASK-only command instead of asking
+you to recover an open PR. An unrelated or unverified merge, a closed-unmerged PR, no approved revision,
+or conflicting targets do not start work.
+
+Pi keeps the owning session and writes one replacement checkpoint before creating the Git worktree. If Pi
+asks what to do with a missing working directory, choose **Continue** in the invoking repository; forking
+loses custody of the original intake. If the original selection pinned its checkout, use the exact `--checkout`
+command Pi displays to confirm the replacement. The checkpoint binds the revised TASK, current base and
+replacement branch. Re-entry checks the saved preparation and reuses it instead of creating another checkout.
+If the first replacement Engineer settles without binding, fix the named conflict and run the TASK-only
+command again. Pi checks the original dispatch, receipt, and current proof before starting a fresh attempt.
+At every replacement stage preflight and SDK admission, Pi checks the lock, original receipt, exact merged
+PR, absence of a competing open PR on the original branch, upstream TASK revision and replacement target.
+It repeats the live original-branch check and compares local `origin/develop` to the live remote. A stale
+tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not an upstream revision. Work's evidence and
+Land's authorized closeout on the replacement branch do not supersede upstream approval. A closed or changed upstream record holds the next dispatch without discarding
+saved work. A conflicting recorded open-PR subject also holds, even if the original checkout is gone.
+Keep the merged PR and its acceptance as history. Use unchanged repair accounting and role pins, fresh
+Engineer and independent Review, applicable QA, and one new PR to `develop` through Land. Follow the
+[Build skill](../../.pi/skills/build/SKILL.md#bound-one-delivery) for operator restrictions and delivery scope.
 
 If an older host recorded an uncertain Land attempt after verified cleanup, inspect the original worker and
 canonical ledger first. Confirm the exact PR and remote head, the completed cleanup and the absence of

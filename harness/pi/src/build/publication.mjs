@@ -8,6 +8,7 @@ const prUrl = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/;
 const originUrl = /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
 const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRefOid';
 const fail = reason => { throw new Error(`${reason}. Reconcile the original Land attempt and exact open PR before dispatch; do not replay Land`); };
+const competingOpen = pr => fail(`Found a competing open PR ${pr} on the original branch`);
 const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
   cwd, encoding: 'utf8', timeout: 10000, maxBuffer: 128 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
 }));
@@ -21,7 +22,7 @@ export const completedLand = row => row?.workflow === 'build' && row.role === 'l
   row.executionSettled === true && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason &&
   row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
 
-function observeOpen({ base, branch, task }, expected) {
+function observeOpen({ base, branch, task }, expected, allowMissing = false) {
   const repo = repoFor(base);
   if (!repo && !expected) return null;
   if (!repo || expected?.repo && expected.repo !== repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) {
@@ -34,16 +35,17 @@ function observeOpen({ base, branch, task }, expected) {
   } catch { fail('Publication could not be read from GitHub'); }
   if (!Array.isArray(rows) || rows.length > 1) fail('Ambiguous publication for the original branch');
   if (!rows.length) {
-    if (expected?.pr) fail('The original PR is no longer the open PR for this branch');
+    if (expected?.pr && !allowMissing) fail('The original PR is no longer the open PR for this branch');
     return null;
   }
   const pr = rows[0];
   if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false ||
       pr.headRefName !== branch || !pr.baseRefName || pr.baseRefName === branch || !oid.test(pr.headRefOid) ||
-      !new RegExp(`\\b${task}\\b`).test(pr.title) || expected?.pr && pr.url !== expected.pr ||
-      expected?.baseBranch && pr.baseRefName !== expected.baseBranch) {
+      !new RegExp(`\\b${task}\\b`).test(pr.title)) {
     fail('Publication PR, repository, base or branch changed');
   }
+  if (expected?.pr && pr.url !== expected.pr) competingOpen(pr.url);
+  if (expected?.baseBranch && pr.baseRefName !== expected.baseBranch) fail('Publication PR, repository, base or branch changed');
   return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid };
 }
 
@@ -56,8 +58,11 @@ const taskRecord = (base, head, path) => {
   try { return record(base, head, path); } catch { return null; }
 };
 
-// No arbitrary Markdown, new records, rename, mode change or changed requirements qualify for legacy inference.
-function legacyCloseout(row, publication) {
+export const publicationDiff = (base, input, head) => git(base, '-c', 'core.quotePath=true', 'diff',
+  '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--stat=90,60,8', input, head, '--') || 'No file changes.';
+
+// Merged recovery must distinguish the historical closeout from later changes to the approved TASK.
+function legacyCloseout(row, publication, pendingPR = false) {
   const { base, task, head: input } = row, { head, pr, baseBranch } = publication;
   const path = `planning/tasks/${task.slice(5)}-TASK.md`;
   if (baseBranch !== 'develop') fail('Legacy publication is not on the supported base');
@@ -70,8 +75,8 @@ function legacyCloseout(row, publication) {
   const before = record(base, input, path), after = record(base, head, path);
   const status = field(before, 'status'), oldPR = field(before, 'pr');
   if (field(before, 'id') !== task || field(after, 'id') !== task || !status || field(after, 'status') !== 'done' ||
-      field(after, 'pr') !== pr || oldPR === undefined || oldPR && oldPR !== pr) {
-    fail('Legacy TASK closeout does not identify this open PR');
+      field(after, 'pr') !== (pendingPR ? '' : pr) || oldPR === undefined || oldPR && oldPR !== pr) {
+    fail('Legacy TASK closeout does not identify this PR');
   }
   const order = field(after, 'order');
   const stableFields = value => value.replace(/^(?:status|order|pr):[^\n]*\n?/gm, '');
@@ -127,11 +132,12 @@ function legacyCloseout(row, publication) {
   })) unverified();
 }
 
-export function verifyPublication(row, expected) {
+export function verifyPublication(row, expected, allowMissing = false) {
   if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
   }
-  const actual = observeOpen(row, expected);
+  const actual = observeOpen(row, expected, allowMissing);
+  if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
   return actual;
 }
@@ -143,12 +149,12 @@ export function checkoutRemoved({ base, checkout }) {
   return !git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`worktree ${checkout}`);
 }
 
-export function initialPublication(row, baseBranch, recordPath) {
+export function initialPublication(row, baseBranch, recordPath, historicalPR) {
   const repo = repoFor(row.base);
   if (!repo) return;
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
-  const expected = { repo, baseBranch, ...(pr && { pr }) };
+  const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }) };
   return { ...expected, ...observeOpen(row, checkedBase(row, expected)) };
 }
 
@@ -188,9 +194,13 @@ function exactRef(base, ref) {
     .find(line => line.startsWith(`${ref}\t`))?.split('\t')[1];
 }
 
+function branchRegistered(base, ref) {
+  return git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`branch ${ref}`);
+}
+
 function verifyRetiredPublication(row, publication, recorded) {
   const { base, branch } = row, ref = `refs/heads/${branch}`;
-  if (git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`branch ${ref}`)) {
+  if (branchRegistered(base, ref)) {
     fail('The original publication branch is registered to another worktree');
   }
   const local = exactRef(base, ref);
@@ -207,9 +217,92 @@ function publishedCandidate(row) {
   return candidate.head;
 }
 
-export function recoverPublication(row, candidate, removed) {
-  if (row.publication) {
-    const publication = verifyPublication(row, row.publication);
+export function observeMerged(row) {
+  const { base, branch, task } = row, recorded = row.publication;
+  const repo = repoFor(base), priorPR = recorded?.pr;
+  if (!repo || recorded === null) return;
+  if (recorded && (recorded.branch !== branch || recorded.baseBranch !== 'develop' || !oid.test(recorded.head) ||
+      prUrl.exec(priorPR)?.[1] !== repo)) throw Error('Recorded Land publication does not match this repository, branch and develop');
+  const options = ['--repo', `github.com/${repo}`, '--json', `${fields},mergeCommit`];
+  let rows;
+  try {
+    rows = priorPR ? [gh(base, 'pr', 'view', priorPR, ...options)] :
+      gh(base, 'pr', 'list', '--state', 'merged', '--head', branch, '--limit', '2', ...options);
+  } catch { throw Error(`Could not check the merged PR for ${branch} in ${repo}`); }
+  if (!Array.isArray(rows) || rows.length > 1) throw Error('Ambiguous merged publication for the original branch');
+  const pr = rows[0];
+  if (!pr || priorPR && pr.state !== 'MERGED') return;
+  if (prUrl.exec(pr.url)?.[1] !== repo || priorPR && pr.url !== priorPR || pr.state !== 'MERGED' ||
+      pr.isCrossRepository !== false || pr.headRefName !== branch ||
+      !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid) || !oid.test(pr.mergeCommit?.oid)) {
+    throw Error('Merged PR does not match the original TASK, repository or branch');
+  }
+  if (row.publicationBase !== undefined && row.publicationBase !== pr.baseRefName) {
+    throw Error(`Land recorded base ${JSON.stringify(row.publicationBase)}, but the merged PR targeted ${JSON.stringify(pr.baseRefName)}. Verify the original Land and PR before retrying.`);
+  }
+  if (pr.baseRefName !== 'develop') throw Error('Merged PR does not match the required develop base');
+  // A historical merge does not rule out another delivery on the same branch.
+  const open = observeOpen(row, { repo });
+  if (open) competingOpen(open.pr);
+  return { pr: pr.url, branch, head: pr.headRefOid, merge: pr.mergeCommit.oid, baseBranch: pr.baseRefName };
+}
+
+export function reopenedTask(row, merged) {
+  const { base, task } = row, path = `planning/tasks/${task.slice(5)}-TASK.md`;
+  const onto = git(base, 'rev-parse', '--verify', 'refs/remotes/origin/develop^{commit}');
+  const ancestor = (older, newer) => git(base, 'merge-base', '--is-ancestor', older, newer);
+  try { ancestor(row.head, merged.head); ancestor(merged.head, merged.merge); ancestor(merged.merge, onto); }
+  catch { throw Error('The original Land input and merged PR head are not verified in origin/develop'); }
+  let published = row.publication?.head;
+  if (!published) {
+    const before = taskRecord(base, row.head, path);
+    if (field(before, 'status') === 'done' && field(before, 'pr') === merged.pr) published = row.head;
+    else {
+      // Prove the administrative prefix in order; never skip an unexplained commit to find a later match.
+      const commits = git(base, 'rev-list', '--first-parent', '--max-count=101', merged.head).split('\n');
+      const input = commits.indexOf(row.head);
+      if (input < 0) throw Error('The Land input is not on the bounded first-parent history of the merged PR head');
+      const prefix = commits.slice(0, input).reverse();
+      for (const [index, head] of prefix.entries()) {
+        const pendingPR = field(taskRecord(base, head, path), 'pr') === '';
+        legacyCloseout(row, { ...merged, head }, pendingPR);
+        if (pendingPR) continue;
+        const next = prefix[index + 1] && taskRecord(base, prefix[index + 1], path);
+        if (field(next, 'status') === 'done' && next[2] === before[2]) {
+          throw Error('More than one commit could be the legacy Land closeout');
+        }
+        published = head;
+        break;
+      }
+      if (!published) throw Error('No verified legacy Land closeout identifies the merged PR');
+    }
+  }
+  const closed = taskRecord(base, published, path), current = taskRecord(base, onto, path);
+  if (field(closed, 'id') !== task || field(closed, 'status') !== 'done' || field(closed, 'pr') !== merged.pr ||
+      field(current, 'id') !== task) throw Error('The Land closeout and current develop TASK do not match the merged publication');
+  try { ancestor(row.head, published); ancestor(published, merged.head); }
+  catch { throw Error('The recorded Land closeout is not an ancestor of the merged PR head'); }
+  const ref = `refs/heads/${row.branch}`;
+  if (branchRegistered(base, ref)) throw Error('The original publication branch is registered to another worktree');
+  const local = exactRef(base, ref);
+  if (local && local !== published && local !== merged.head) {
+    throw Error('The retained local branch does not match the verified Land closeout or merged PR head');
+  }
+  if (field(current, 'status') === 'done') return { onto, published, closed: true };
+  const reopened = taskRecord(base, merged.head, path), revision = git(base, 'rev-parse', `${onto}:${path}`);
+  if (published === merged.head || !['ready-for-agent', 'in-progress'].includes(field(current, 'status')) ||
+      !['', merged.pr].includes(field(current, 'pr')) || (field(current, 'blocked_by') ?? '') ||
+      !current[2].trim() || reopened?.[2] === closed[2] || git(base, 'rev-parse', `${merged.head}:${path}`) !== revision ||
+      git(base, 'rev-parse', `${merged.merge}:${path}`) !== revision) {
+    throw Error('Current develop does not carry the same runnable TASK revision from the merged PR');
+  }
+  return { onto, published, record: path, revision };
+}
+
+export function recoverPublication(row, candidate, removed, allowMissing = false) {
+  if (row.publication !== undefined && row.publication !== null) {
+    const publication = verifyPublication(row, row.publication, allowMissing);
+    if (!publication) return;
     if (removed) {
       // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
       verifyRetiredPublication(row, publication, true);
@@ -221,18 +314,16 @@ export function recoverPublication(row, candidate, removed) {
     if (candidate?.head !== row.head || observeOpen(row)) fail('Land did not record publication of the current head');
     return null;
   }
-  // Only older receipts can infer an output. Use committed TASK metadata, not pending edits or model prose.
-  const committed = taskRecord(row.base, candidate?.head, `planning/tasks/${row.task.slice(5)}-TASK.md`);
-  const pr = field(committed, 'pr');
-  const publication = observeOpen(row, pr ? checkedBase(row, { pr, baseBranch: 'develop' }) : undefined);
+  // A legacy receipt can locate a candidate, not prove Land published it. Only the native owner can choose it.
+  const expected = row.publicationBase === undefined ? undefined : checkedBase(row, { baseBranch: row.publicationBase });
+  const publication = observeOpen(row, expected);
   if (!publication) {
     if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
     return null;
   }
   if (publication.head !== candidate?.head) fail('Original checkout and published PR head disagree');
-  if (publication.head !== row.head) legacyCloseout(row, publication);
-  else if (publication.baseBranch !== 'develop' || field(committed, 'id') !== row.task || pr !== publication.pr) {
-    fail('Legacy publication is missing an exact TASK and base binding');
-  }
+  checkedBase(row, publication);
+  if (!oid.test(row.head)) fail('The legacy Land input is not an exact commit ID');
+  verifyPublishedCommit(row, publication);
   return publication;
 }

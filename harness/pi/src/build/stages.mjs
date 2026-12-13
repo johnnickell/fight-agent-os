@@ -5,8 +5,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
-import { attemptEntry, stageHistory } from './history.mjs';
-import { checkPreparedStage, checkPublicationStage } from './repair-owner.mjs';
+import { attemptEntry, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { checkPreparedStage, checkPublicationStage, reopeningEntry } from './repair-owner.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
@@ -14,7 +14,6 @@ import { stageRole } from '../stage-roles.mjs';
 import { syncInstructions, syncScope } from './sync.mjs';
 
 const harness = fileURLToPath(new URL('../..', import.meta.url));
-const terminal = new Set(['completed', 'steered', 'aborted', 'stopped', 'error']);
 const fail = code => { throw new Error(code); };
 const inside = (path, root) => path.startsWith(root + sep);
 const documentBytes = path => {
@@ -51,7 +50,8 @@ export function prepareStage(ctx, request, { registry }) {
   const entries = ctx.sessionManager.getEntries();
   let publication;
   const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries);
-  stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication);
+  stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication,
+    workflow === 'build' ? entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data : undefined);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
@@ -88,15 +88,17 @@ export function prepareStage(ctx, request, { registry }) {
   const report = role === 'reviewer' ? join(base, '.runs/reviews', request.task, 'review.md') :
     role === 'qa' ? join(base, '.runs/qa', request.task, 'qa.md') : null;
   const reportBefore = reportSnapshot(report);
-  const original = publication?.publication;
+  const original = publication?.publication, reopening = publication?.reopening;
+  if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const initial = workflow === 'build' && role === 'land' && !original ?
-    () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record)) : null;
+    () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr) : null;
   const expectedPublication = original ?? initial?.();
-  const reportEvidence = original && report ? entries.findLast(entry => attemptEntry(entry) && entry.data.task === request.task &&
+  const reportEvidence = (original || reopening) && report ? entries.findLast(entry => attemptEntry(entry) && entry.data.task === request.task &&
     entry.data.parent === ctx.sessionManager.getSessionId() && entry.data.context === request.context &&
     entry.data.admitted === true && entry.data.executionSettled === true && entry.data.role === role &&
     entry.data.reportObservation?.changed === true && entry.data.reportObservation.path === report)?.data.reportObservation : undefined;
-  const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : '';
+  const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
+    `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const requiredExtensions = ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => join(harness, 'src', path));
   const prepared = { workflow, sync, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
@@ -116,7 +118,7 @@ function reportSnapshot(path) {
 }
 
 function priorReportBytes(prepared) {
-  if (!prepared.report || !prepared.publication?.publication) return;
+  if (!prepared.report || !(prepared.publication?.publication || prepared.publication?.reopening)) return;
   const expected = prepared.reportEvidence;
   let bytes;
   try { bytes = documentBytes(prepared.report); }
@@ -168,14 +170,14 @@ export async function runStage(pi, ctx, request, options) {
     // Queued startup may install its first promise later. A resume is never a fresh stage.
     run ??= { startedAt: record.startedAt, abortController: record.abortController, promise: record.promise };
     if (record.startedAt !== run.startedAt || record.abortController !== run.abortController ||
-        run.promise && record.promise !== run.promise || terminalSeen && !terminal.has(record.status)) return false;
+        run.promise && record.promise !== run.promise || terminalSeen && !sdkTerminalStatus(record.status)) return false;
     run.promise ??= record.promise;
     if (run.promise && !watchedPromise) {
       watchedPromise = run.promise;
       const settle = () => { if (currentRun(registry.getRecord(id))) settled = true; };
       watchedPromise.then(settle, settle);
     }
-    terminalSeen ||= terminal.has(record.status);
+    terminalSeen ||= sdkTerminalStatus(record.status);
     return true;
   };
   const aborted = () => cancel('abort');
@@ -229,7 +231,7 @@ export async function runStage(pi, ctx, request, options) {
         if ((record.promise || session) && !watchRun(record)) {
           unknown = true; cancel('stage-run-changed'); break;
         }
-        if (terminal.has(record.status) && settled && !session?.isStreaming) break;
+        if (sdkTerminalStatus(record.status) && settled && !session?.isStreaming) break;
         if (abortAt !== undefined && performance.now() - abortAt > 10000) { unknown = true; break; }
         if (performance.now() >= nextProgress) {
           options.progress?.({ id, task: request.task, role: prepared.role, state: record.status, reason, admitted: binding?.admitted === true });
@@ -252,7 +254,10 @@ export async function runStage(pi, ctx, request, options) {
     let publication, publicationError;
     if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
         prepared.workflow === 'build' && prepared.role === 'land') {
-      try { publication = capturePublication(identity, prepared.expectedPublication); }
+      try {
+        publication = capturePublication(identity, prepared.expectedPublication);
+        if (prepared.publication?.reopening && !publication) fail('The replacement Land did not verify a new open PR');
+      }
       catch (error) { publicationError = error.message; }
     }
     const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),

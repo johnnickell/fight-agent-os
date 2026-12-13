@@ -65,22 +65,33 @@ export class WorkflowAccess {
     return access;
   }
   /** Re-select an exact Build from a verified native operator re-entry, not from session startup alone. */
-  resumeBuild({ entries, sessionId, checkpoint, task, target, cwd }, hasSkill, persist) {
+  resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, originalCwd = cwd,
+    replacement = undefined, confirmed = false, recorded = false, prepare = undefined }, hasSkill, persist) {
     const index = entries.findIndex(entry => entry.id === checkpoint);
     const anchor = index < 0 ? -1 : entries.slice(0, index).findLastIndex(roleCheckpoint);
     const fail = () => { throw new Error(`${task}: the owning session's Build selection is missing or conflicts with a later assignment. Reconcile its original scope before retrying.`); };
     if (this.launcher !== null || anchor < 0) fail();
     const restore = entry => entry.customType === 'fight-workflow-role-v3' && entry.data?.sessionId === sessionId && entry.data.launcher === null
-      ? WorkflowAccess.restore({ sessionId, checkout: cwd, entries: [entry] }) : null;
+      ? WorkflowAccess.restore({ sessionId, checkout: entry.data.checkoutRoot === cwd ? cwd : originalCwd, entries: [entry] }) : null;
     const original = restore(entries[anchor]);
     const sameBuild = selection => selection?.skill === 'build' && selection.taskId === task && selection.mode === 'default' &&
       (selection.checkout === null || selection.checkout === target) && selection.checkout === original?.checkout;
     if (!sameBuild(original)) fail();
-    const safeSelection = selection => sameBuild(selection) || selection && skillEffects[selection.skill] === 'inspect' &&
-      (selection.taskId === null || selection.taskId === task) && (selection.checkout === cwd || selection.checkout === target);
+    const safeSelection = selection => sameBuild(selection) || recorded && selection?.skill === 'build' &&
+      selection.taskId === task && selection.mode === 'default' && selection.checkout === replacement ||
+      selection && skillEffects[selection.skill] === 'inspect' && (selection.taskId === null || selection.taskId === task) &&
+      [cwd, originalCwd, target, replacement].includes(selection.checkout);
     if (!safeSelection(this) || entries.slice(anchor + 1).filter(roleCheckpoint).some(entry => !safeSelection(restore(entry)))) fail();
-    if (!sameBuild(this)) this.input(`/skill:build ${task}${original.checkout === null ? '' : ` --checkout "${original.checkout}"`}`,
+    if (prepare) {
+      if (original.checkout !== null && original.checkout !== replacement && !confirmed && !recorded) {
+        throw Error(`The original Build was explicitly restricted to ${original.checkout}. To replace that checkout and use a new PR, enter /skill:build ${task} --checkout "${replacement}" in this terminal.`);
+      }
+      if (!prepare()) return false;
+    }
+    const selected = replacement ?? original.checkout;
+    if (!sameBuild(this) || this.checkout !== selected) this.input(`/skill:build ${task}${selected === null ? '' : ` --checkout "${selected}"`}`,
       'interactive', hasSkill, persist);
+    return true;
   }
   checkpoint(sessionId, role = this.role) {
     const current = this.pending && this.pending.role === role ? this.pending : this;
