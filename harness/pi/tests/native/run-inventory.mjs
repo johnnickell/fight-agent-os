@@ -95,6 +95,7 @@ assert.equal(row.observedStageWallMs, 19 * minute); // 15-minute stage union plu
 assert.equal(row.observedWaitMs, 4 * minute);
 assert.equal(row.attemptsWithWait, 2);
 assert.deepEqual(row.revisions, [revision, newer]);
+assert.deepEqual(row.sessions, []);
 assert.equal(row.attempts.find(item => item.stage === 'qa').elapsedMs, null);
 assert.deepEqual(row.attempts.find(item => item.stage === 'qa').dispositions, ['INCOMPLETE']);
 assert.deepEqual(row.attempts.find(item => item.stage === 'reviewer').dispositions, ['accept']);
@@ -166,6 +167,73 @@ test('the window selects a run, not individual receipts', async () => {
   assert.equal(actual.coverage.unplaced, 0);
   assert.equal(actual.coverage.inaccessible, 1);
   assert.deepEqual(checked.sort(), ['late-unknown-time', 'late-usage', 'open-run']);
+});
+
+test('window placement joins only compatible bounds for the same project, TASK and run', async () => {
+  const start = '2026-05-14T11:00:00Z', end = '2026-05-14T13:00:00Z';
+  const started = { ...identity, source: 'index', locator: 'split-start', runStartedAt: start };
+  const ended = { ...identity, revision: newer, source: 'index', locator: 'split-end', runEndedAt: end };
+  async function measure(refs, expectedReads, window = { project, from: at(0), to: at(30) }) {
+    const reads = [];
+    const result = await inventoryRuns(window, {
+      discover: async () => ({ refs, complete: true }),
+      read: async ({ locator, ...subject }) => {
+        reads.push(locator);
+        return { status: 'available', data: { ...subject, receipt: locator,
+          ...(locator === 'split-start' ? { start } : { end, outcome: 'successful' }) } };
+      },
+    });
+    assert.deepEqual(reads.sort(), expectedReads.toSorted());
+    return result;
+  }
+  for (const refs of [[started, ended], [ended, started]]) {
+    const selected = await measure(refs, ['split-start', 'split-end']);
+    assert.equal(selected.discoveryComplete, true);
+    assert.equal(selected.runCount, 1);
+    assert.equal(selected.runs[0].outcome, 'successful');
+    assert.equal(selected.runs[0].elapsedMs, 120 * minute);
+    assert.deepEqual(selected.runs[0].revisions, [revision, newer]);
+  }
+  for (const subject of [{ project: 'project-two' }, { task: 'TASK-00738' }, { run: 'other-run' }]) {
+    const separate = await measure([started, { ...ended, ...subject }], []);
+    assert.equal(separate.runCount, 0);
+    assert.ok(separate.coverage.unplaced > 0);
+  }
+  for (const boundary of [{ from: end, to: '2026-05-14T14:00:00Z' }, { from: '2026-05-14T10:00:00Z', to: start }]) {
+    const outside = await measure([started, ended], [], { project, ...boundary });
+    assert.equal(outside.runCount, 0);
+    assert.equal(outside.discoveryComplete, true);
+  }
+  const otherEnd = { ...ended, locator: 'conflicting-end', runEndedAt: at(0) };
+  for (const refs of [[started, ended, otherEnd], [otherEnd, { ...ended, runStartedAt: start }, started]]) {
+    const contradictory = await measure(refs, []);
+    assert.equal(contradictory.runCount, 0);
+    assert.equal(contradictory.coverage.conflicting, 1);
+    assert.equal(contradictory.discoveryComplete, false);
+  }
+  const inverted = await measure([{ ...started, runStartedAt: at(5) }, otherEnd], []);
+  assert.equal(inverted.runCount, 0);
+  assert.equal(inverted.coverage.invalid, 1);
+});
+
+test('resumed sessions stay at run scope without creating attempts or work', async () => {
+  const associations = [
+    { ref: { ...identity, source: 'handoff', locator: 'before' }, sessions: [first] },
+    { ref: { ...identity, revision: newer, source: 'handoff', locator: 'after' }, sessions: [first, resumed] },
+  ];
+  const actual = await inventoryRuns({ project, refs: [{ task, run }] }, {
+    discover: async () => ({ complete: true, refs: associations.map(({ ref }) => ref) }),
+    read: async ({ locator, ...subject }) => ({ status: 'available', data: { ...subject, receipt: locator,
+      sessions: associations.find(({ ref }) => ref.locator === locator).sessions } }),
+  });
+  assert.equal(actual.discoveryComplete, true);
+  assert.equal(actual.runCount, 1);
+  assert.equal(actual.attemptCount, 0);
+  const [item] = actual.runs;
+  assert.deepEqual(item.revisions, [revision, newer]);
+  assert.deepEqual(item.sessions, [first, resumed].sort());
+  assert.deepEqual(item.attempts, []);
+  assert.ok(Object.values(item.metrics).every(value => value === null));
 });
 
 test('complementary receipt views count once in either source order', async () => {

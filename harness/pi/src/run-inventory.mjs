@@ -46,10 +46,18 @@ function matchesReference({ task, run, revision, attempt }, ref) {
   return task === ref.task && run === ref.run && (!revision || ref.revision === revision) && (!attempt || ref.attempt === attempt);
 }
 
-function matchesWindow(ref, from, to) {
-  const at = time(ref.observedAt), start = time(ref.runStartedAt), end = time(ref.runEndedAt);
-  if (at !== null && at >= from && at < to) return true;
-  if (start !== null && start >= from && start < to) return true;
+function matchesWindow(refs, from, to, coverage) {
+  const inWindow = at => at !== null && at >= from && at < to;
+  const observed = refs.some(ref => inWindow(time(ref.observedAt)));
+  const conflicts = coverage.conflicting;
+  const start = known(refs.map(ref => time(ref.runStartedAt)), coverage);
+  const end = known(refs.map(ref => time(ref.runEndedAt)), coverage);
+  if (coverage.conflicting !== conflicts) return observed ? true : null;
+  if (start !== null && end !== null && start > end) {
+    coverage.invalid++;
+    return observed ? true : null;
+  }
+  if (observed || inWindow(start)) return true;
   if (interval(start, end)) return start < to && end > from;
   if (start !== null && start >= to || end !== null && end <= from) return false;
   return null;
@@ -203,6 +211,7 @@ function describe(rows, coverage) {
 }
 
 const sumObserved = values => values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+const sessionIds = rows => [...new Set(rows.flatMap(row => row.sessions))].sort(compare);
 
 function measurements(rows) {
   return {
@@ -229,26 +238,29 @@ export async function inventoryRuns(input, source) {
   if (discovery.complete !== true) coverage.incompleteIndex++;
   for (const gap of ['absent', 'inaccessible', 'expired']) if (count(discovery.gaps?.[gap])) coverage[gap] += discovery.gaps[gap];
   const refs = new Set(), matched = new Set(), selectedRuns = new Set();
-  const from = time(scope.from), to = time(scope.to);
-  const indexed = [];
+  const indexed = [], byRun = new Map();
   for (const ref of discovery.refs) {
     if (ref?.project !== scope.project) continue;
     if (!validRef(ref)) { coverage.invalid++; continue; }
     const runKey = key(ref.task, ref.run);
-    const windowMatch = scope.refs ? null : matchesWindow(ref, from, to);
-    indexed.push({ ref, runKey, windowMatch });
-    if (windowMatch === true) selectedRuns.add(runKey);
+    indexed.push({ ref, runKey });
+    if (scope.refs) continue;
+    if (!byRun.has(runKey)) byRun.set(runKey, []);
+    byRun.get(runKey).push(ref);
+  }
+  const from = time(scope.from), to = time(scope.to);
+  for (const [runKey, runRefs] of byRun) {
+    const match = matchesWindow(runRefs, from, to, coverage);
+    if (match === true) selectedRuns.add(runKey);
+    if (match === null) coverage.unplaced += runRefs.length;
   }
   let available = 0;
-  for (const { ref, runKey, windowMatch } of indexed) {
+  for (const { ref, runKey } of indexed) {
     if (scope.refs) {
       let selected = false;
       scope.refs.forEach((wanted, index) => { if (matchesReference(wanted, ref)) { matched.add(index); selected = true; } });
       if (!selected) continue;
-    } else if (!selectedRuns.has(runKey)) {
-      if (windowMatch === null) coverage.unplaced++;
-      continue;
-    }
+    } else if (!selectedRuns.has(runKey)) continue;
     const exact = clean(['project', 'task', 'run', 'revision', 'attempt', 'source', 'locator'], ref);
     const refKey = key(exact);
     if (refs.has(refKey)) continue;
@@ -290,7 +302,7 @@ export async function inventoryRuns(input, source) {
       const { metrics, prices } = measurements(unique);
       const item = { revision, attempt, outcome, start, end, elapsedMs, waitMs: observedWaits === null ? null : duration(observedWaits),
         stage: known(unique.map(row => row.stage), coverage) ?? 'unknown',
-        sessions: [...new Set(unique.flatMap(row => row.sessions))].sort(compare),
+        sessions: sessionIds(unique),
         dispositions: [...new Set(unique.flatMap(row => row.disposition ? [row.disposition] : []))].sort(compare),
         receipts: unique.map(row => row.receipt), metrics, costs: costs(prices) };
       allAttempts.push({ ...item, prices });
@@ -298,7 +310,8 @@ export async function inventoryRuns(input, source) {
     });
     return { task, run, revisions: [...revisions].sort(compare), outcome: summary.outcome, start: summary.start, end: summary.end,
       elapsedMs: summary.elapsedMs, observedStageWallMs: stageSpans.length ? duration(stageSpans) : null,
-      receipts: summary.rows.map(row => row.receipt), metrics: runMeasures.metrics, costs: costs(runMeasures.prices),
+      sessions: sessionIds(summary.rows), receipts: summary.rows.map(row => row.receipt),
+      metrics: runMeasures.metrics, costs: costs(runMeasures.prices),
       attemptsWithElapsed: stageSpans.length,
       attemptsWithWait: items.filter(item => item.waitMs !== null).length,
       observedWaitMs: summary.waits === null && items.every(item => item.waitMs === null) ? null : duration([...waits, ...(summary.waits ?? [])]),

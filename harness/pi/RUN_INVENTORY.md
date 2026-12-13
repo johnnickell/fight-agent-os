@@ -12,9 +12,11 @@ It does not open a session, start a worker, call a model, write evidence or make
   other attempts or borrow the run's outcome.
 - For a period use `{ project, from, to }` with an explicit timezone on each timestamp. The interval
   includes `from` and excludes `to`. Include a run that starts in it, has a proven overlap with it,
-  or has a recorded observation within it. An open-ended run that started before the window needs
-  an in-window observation; otherwise it is unplaced, not abandoned. The inventory measures the
-  selected runs, not a clipping of their work to that period.
+  or has a recorded observation within it. Compatible indexed bounds for the same project, TASK and
+  run can establish overlap even when recorded on different revisions. Conflicting or reversed bounds
+  do not establish placement; a separately recorded in-window observation still can. An open-ended
+  run that started before the window needs an in-window observation; otherwise it is unplaced, not
+  abandoned. The inventory measures the selected runs, not a clipping of their work to that period.
 
 The caller supplies its existing authorized source:
 
@@ -100,8 +102,9 @@ Run elapsed time needs both run endpoints. `observedStageWallMs` and `observedWa
 use their denominators to see missing evidence. Worker effort is reported as separately observed
 `workerMs`. Timestamps in the result are epoch milliseconds. `null` means unknown, not zero.
 
-Each run's `metrics` and `costs` come only from receipts without an attempt. Each stage's `runScope`
-summarizes that run-level evidence for the named stage (or `unknown` when no stage is recorded), with
+Each run's `sessions`, `metrics` and `costs` come only from receipts without an attempt. Each attempt
+lists its own evidenced sessions. Neither list implies an attempt, retry or extra work. Each stage's
+`runScope` summarizes run-level measurements for the named stage (or `unknown` when no stage is recorded), with
 `runsWithData` and `runsWithCost` as coverage counts. The stage's attempt sums use only attempt receipts,
 with `attemptsWithData` and `attemptsWithCost` as coverage counts. Do not add the two scopes: a run total
 can already include the work recorded in its attempts. Likewise, the stage breakdown is another view
