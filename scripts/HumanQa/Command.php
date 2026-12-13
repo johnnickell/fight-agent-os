@@ -146,6 +146,21 @@ final class Command
     }
 
     /**
+     * Checks that only one checkout path claims each QA ref
+     *
+     * @phpstan-param array<int,Entry> $entries
+     */
+    private static function checkCompetingPaths(array $entries): void
+    {
+        $paths = [];
+        foreach ($entries as $entry) {
+            $other = $paths[$entry['branch']] ?? null;
+            Native::require($other === null, 'Competing QA paths: '.$other.' and '.$entry['path']);
+            $paths[$entry['branch']] = $entry['path'];
+        }
+    }
+
+    /**
      * Starts one environment or reuses its verified running state
      */
     private function up(string $task, ?string $ref): int
@@ -322,21 +337,6 @@ final class Command
         }
 
         return array_values($entries);
-    }
-
-    /**
-     * Refuses multiple checkout paths claiming the same QA ref
-     *
-     * @phpstan-param array<int,Entry> $entries
-     */
-    private static function checkCompetingPaths(array $entries): void
-    {
-        $paths = [];
-        foreach ($entries as $entry) {
-            $other = $paths[$entry['branch']] ?? null;
-            Native::require($other === null, 'Competing QA paths: '.$other.' and '.$entry['path']);
-            $paths[$entry['branch']] = $entry['path'];
-        }
     }
 
     /**
