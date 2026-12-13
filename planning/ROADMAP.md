@@ -98,6 +98,35 @@ can overlap as dependencies clear. Keep the current improvement work, including 
 Agent OS and the [Symfony starter](tasks/00598-TASK.md) qualified the same packed frontend for sign-in,
 authorized administration and a host-owned page. Select subsequent framework adoptions according to consumer need.
 
+### Continuous engineering improvement
+
+Start the [manual Pi audit loop](epics/00034-EPIC.md) alongside the priorities above. The operator starts each
+audit and selects improvements. Auditors explain what happened and recommend work. They never change the
+instructions they are evaluating.
+
+1. Preserve static assessment as [audit-code](tasks/00735-TASK.md). Give findings a [shared handoff](tasks/00736-TASK.md).
+   Use [existing evidence](tasks/00737-TASK.md) in [audit-runs](tasks/00738-TASK.md) to explain successes,
+   failures and incomplete work, including interventions, repeated checks, time and usage.
+2. [Measure one CI improvement](tasks/00739-TASK.md) before scaling the team. Confirm that a faster result
+   still detects a known failure. Extend [compare](tasks/00740-TASK.md) to identify transferable practices and
+   use [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.
+3. Qualify [bounded explorers](tasks/00742-TASK.md) against a single-auditor baseline. Route only selected
+   recommendations to [batch planning](tasks/00743-TASK.md) in each owning repository. Keep implementation
+   separate. Revisit scheduling after the manual loop proves useful and production identity, memory and
+   access controls are ready for a separate decision.
+
+**Aim for a 10× improvement every year.** Use a [monthly, operator-led retro](tasks/00744-TASK.md) to
+check the previous change, find the next constraint and propose one measurable experiment. Pilot accepted
+user outcomes per active human hour on a fixed mix of work. Count recovery and failed attempts. Compare
+with the prior year and credit gains only within agreed quality, elapsed time and cost limits. Report
+the measured result even when it falls short. Keep scheduling a separate decision.
+
+**Turn settled decisions into software.** Use audit-runs to find expensive or inconsistent decisions
+that recur. Ask the owner to resolve ambiguous cases with examples. Once the rule is clear, give one
+tool responsibility for applying it and explaining its result. Keep judgment for exceptions. For example,
+verification scope can select suites from changed inputs and run the full set when impact is unknown.
+Use retro to check whether the change saved effort and reduced variation without missing defects.
+
 The [synthetic Build audit](tasks/00654-TASK.md) showed that an auditor could explain a retry from retained evidence and leave a missing reason unknown. Before considering live collection, name a separate consumer, qualify [private evidence operations](tickets/00094-TICKET.md), and agree on access, retention and deletion across backups. Keep transcript bodies out of [ordinary phase activity](tasks/00386-TASK.md). The operator selects each task for execution.
 
 ## Current planning handoff
@@ -504,6 +533,7 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00031](epics/00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | herdr-companion-themes | done |
 | [EPIC-00032](epics/00032-EPIC.md) | Make Fight appearance easy to change and keep | coordinated-appearance-defaults | ready-for-agent |
 | [EPIC-00033](epics/00033-EPIC.md) | Finish isolated work without disturbing the main development stack | external-worktree-layout | ready-for-agent |
+| [EPIC-00034](epics/00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | continuous-engineering-improvement | ready-for-agent |
 <!-- /planning:epics -->
 
 ## Planning Frontier
