@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { isDeepStrictEqual } from 'node:util';
 import { inventoryRuns } from '../../src/run-inventory.mjs';
 
 // Hand count: seven outcome examples, eight attempts in the first run, two
@@ -132,4 +136,114 @@ assert.equal(mismatch.coverage.invalid, 1);
 assert.deepEqual(mismatch.runs.find(item => item.run === run).attempts.find(item => item.stage === 'reviewer').dispositions, []);
 await assert.rejects(inventoryRuns({ project, from: '2026-05-14T12:00:00', to: at(30) }, supplier), /timezone/);
 await assert.rejects(inventoryRuns({ project, from: '2026-02-30T12:00:00Z', to: at(30) }, supplier), /timezone/);
+test('the window selects a run, not individual receipts', async () => {
+  const start = '2026-05-14T11:00:00Z';
+  const refs = [
+    { ...identity, source: 'index', locator: 'open-run', runStartedAt: start, observedAt: at(5) },
+    { ...identity, ...reviewer, source: 'usage', locator: 'late-usage', observedAt: at(30) },
+    { ...identity, source: 'handoff', locator: 'late-unknown-time', attempt: 'other-engineer' },
+    { ...identity, source: 'usage', locator: 'other-task', task: 'TASK-00738', runStartedAt: at(30) },
+  ];
+  const data = {
+    'open-run': { outcome: 'active', start },
+    'late-usage': { stage: 'reviewer', metrics: { tokens: 50 } },
+    'late-unknown-time': { stage: 'engineer' },
+  };
+  const checked = [];
+  const actual = await inventoryRuns({ project, from: at(0), to: at(15) }, {
+    discover: async () => ({ refs: [...refs].reverse(), complete: true }),
+    read: async ({ locator, ...subject }) => {
+      checked.push(locator);
+      if (locator === 'late-unknown-time') return { status: 'inaccessible' };
+      return { status: 'available', data: { ...subject, receipt: locator, ...data[locator] } };
+    },
+  });
+  assert.equal(actual.runCount, 1);
+  assert.equal(actual.attemptCount, 1);
+  assert.equal(actual.runs[0].elapsedMs, null);
+  assert.deepEqual(actual.runs[0].revisions, [revision, newer]);
+  assert.deepEqual(actual.stages.reviewer.metrics.tokens, { observed: 50, attemptsWithData: 1 });
+  assert.equal(actual.coverage.unplaced, 0);
+  assert.equal(actual.coverage.inaccessible, 1);
+  assert.deepEqual(checked.sort(), ['late-unknown-time', 'late-usage', 'open-run']);
+});
+
+test('complementary receipt views count once in either source order', async () => {
+  const subject = { ...identity, ...engine };
+  const refs = ['tokens', 'charge'].map(locator => ({ ...subject, source: 'usage', locator }));
+  const charge = { kind: 'measured', currency: 'USD', amount: 1 };
+  const views = {
+    tokens: { sessions: [first], metrics: { tokens: 50, blockedActions: 0 }, outcome: 'unknown' },
+    charge: { sessions: [resumed], metrics: { retries: 1 }, cost: charge, outcome: 'successful' },
+  };
+  const measure = refs => inventoryRuns(explicit, {
+    discover: async () => ({ refs, complete: true }),
+    read: async ({ locator }) => ({ status: 'available', data: { ...subject, receipt: 'usage-1', stage: 'engineer', ...views[locator] } }),
+  });
+  const actual = await measure(refs);
+  assert.equal(actual.coverage.conflicting, 0);
+  assert.deepEqual(actual, await measure([...refs].reverse()));
+  const [attempt] = actual.runs[0].attempts;
+  assert.deepEqual(attempt.receipts, ['usage-1']);
+  assert.deepEqual(attempt.sessions, [first, resumed].sort());
+  assert.equal(attempt.outcome, 'successful');
+  assert.deepEqual(actual.stages.engineer.metrics.tokens, { observed: 50, attemptsWithData: 1 });
+  assert.equal(attempt.metrics.blockedActions, 0);
+  assert.equal(attempt.metrics.retries, 1);
+  assert.deepEqual(actual.stages.engineer.costs, [{ ...charge, receipts: 1 }]);
+});
+
+test('exact Build grants admit native SDK receipts and recheck before opening a file', async t => {
+  const scratch = join('.runs', 'build', 'tmp');
+  mkdirSync(scratch, { recursive: true });
+  const fixture = mkdtempSync(join(scratch, 'inventory-'));
+  t.after(() => rmSync(fixture, { recursive: true }));
+  const evidenceBase = join(process.cwd(), fixture, 'project');
+  const originalRun = join(evidenceBase, '.runs', 'build', task, run);
+  const deniedAttempt = randomUUID();
+  const grants = new Map();
+  for (const [attempt, head, session, repair] of [[engine.attempt, revision, first, false], [deniedAttempt, newer, resumed, true]]) {
+    const directory = join(originalRun, attempt), path = join(directory, 'sdk-outcome.json');
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    writeFileSync(path, JSON.stringify({
+      workflow: 'build', context: join(originalRun, 'context.md'), route: 'upstream-sdk-stage', parent: randomUUID(),
+      task, attempt: directory, role: 'engineer', checkout: join(evidenceBase, '.runs', 'worktrees', 'task-00737'),
+      base: evidenceBase, branch: 'feature/task-00737-example', head, provider: 'fixture-provider', model: 'fixture-model',
+      thinking: 'medium', repair, repairsUsed: Number(repair), repairLimit: 5, requestDigest: 'a'.repeat(64),
+      id: randomUUID(), session, effective: { provider: 'fixture-provider', model: 'fixture-model', thinking: 'medium' },
+      admitted: true, upstreamStatus: 'completed', state: 'completed', reason: null, executionSettled: true,
+      acceptance: false, reportObservation: null,
+    }, null, 2) + '\n', { mode: 0o600 });
+    // The owning Build supplies the path and input revision together, before receipt access.
+    const locator = randomUUID();
+    grants.set(locator, { path, ref: { project, task, run, revision: head, attempt, source: 'sdk', locator } });
+  }
+  const current = new Set(grants.keys()), opened = [];
+  const allowedFields = ['workflow', 'context', 'route', 'task', 'attempt', 'role', 'base', 'head', 'repair',
+    'session', 'admitted', 'state', 'reason', 'executionSettled'];
+  const actual = await inventoryRuns({ project, refs: [{ task, run }] }, {
+    discover: async () => {
+      const refs = [...grants].filter(([locator]) => current.has(locator)).map(([, entry]) => entry.ref);
+      current.delete(refs[1].locator); // Revoke the fixture grant after discovery, before the file opens.
+      return { refs, complete: false }; // The exact grants do not enumerate the whole Build.
+    },
+    read: async ref => {
+      const entry = grants.get(ref.locator);
+      if (!current.has(ref.locator) || !isDeepStrictEqual(ref, entry?.ref)) return { status: 'inaccessible' };
+      opened.push(entry.path);
+      const native = JSON.parse(readFileSync(entry.path, 'utf8'));
+      return { status: 'available', evidenceBase, data: Object.fromEntries(allowedFields.map(field => [field, native[field]])) };
+    },
+  });
+  assert.deepEqual(opened, [join(originalRun, engine.attempt, 'sdk-outcome.json')]);
+  assert.equal(actual.runCount, 1);
+  assert.equal(actual.runs[0].outcome, 'unknown');
+  assert.equal(actual.attemptCount, 1);
+  assert.equal(actual.attemptOutcomes.successful, 1);
+  assert.deepEqual(actual.runs[0].attempts[0].sessions, [first]);
+  assert.equal(actual.coverage.inaccessible, 1);
+  assert.equal(actual.coverage.incompleteIndex, 1);
+  assert.ok([deniedAttempt, resumed, evidenceBase].every(value => !JSON.stringify(actual).includes(value)));
+});
+
 console.log('Scoped run inventory: hand-counted outcomes, overlap, resume, identity, cost and access checks passed.');

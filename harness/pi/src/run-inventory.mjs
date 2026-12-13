@@ -42,10 +42,11 @@ function selector(input) {
   throw new TypeError('Select exact run references or a nonempty interval with a timezone');
 }
 
-function selected(scope, ref) {
-  if (scope.refs) return scope.refs.some(({ task, run, revision, attempt }) => task === ref.task && run === ref.run &&
-    (!revision || ref.revision === revision) && (!attempt || ref.attempt === attempt));
-  const from = time(scope.from), to = time(scope.to);
+function matchesReference({ task, run, revision, attempt }, ref) {
+  return task === ref.task && run === ref.run && (!revision || ref.revision === revision) && (!attempt || ref.attempt === attempt);
+}
+
+function matchesWindow(ref, from, to) {
   const at = time(ref.observedAt), start = time(ref.runStartedAt), end = time(ref.runEndedAt);
   if (at !== null && at >= from && at < to) return true;
   if (start !== null && start >= from && start < to) return true;
@@ -121,7 +122,7 @@ function normalize(ref, result) {
   for (const metric of metrics) if (count(row.metrics?.[metric])) usage[metric] = row.metrics[metric];
   const { cost } = row;
   return { receipt: row.receipt, stage: row.stage ?? null,
-    outcome: outcomes.includes(row.outcome) ? row.outcome : 'unknown', start, end, wait, usage,
+    outcome: row.outcome !== 'unknown' && outcomes.includes(row.outcome) ? row.outcome : null, start, end, wait, usage,
     sessions: [...new Set(Array.isArray(row.sessions) ? row.sessions.filter(id) : [])].sort(compare),
     cost: cost && ['measured', 'estimate'].includes(cost.kind) && /^[A-Z]{3}$/.test(cost.currency) &&
       Number.isFinite(cost.amount) && cost.amount >= 0 && (cost.kind === 'measured' || id(cost.basis)) ?
@@ -147,12 +148,21 @@ function duration(intervals) {
   return total + end - start;
 }
 
+function mergeFacts(target, observed) {
+  for (const [field, value] of Object.entries(observed)) {
+    if (value == null) continue;
+    if (target[field] != null && !isDeepStrictEqual(target[field], value)) return false;
+    target[field] = value;
+  }
+  return true;
+}
+
 function observations(rows, coverage) {
   const receipts = new Map();
   for (const row of rows) {
-    const { sessions, ...facts } = row;
-    const receipt = receipts.get(row.receipt) ?? { facts, sessions: new Set(), conflict: false };
-    if (!isDeepStrictEqual(receipt.facts, facts)) receipt.conflict = true;
+    const { sessions, usage, ...facts } = row;
+    const receipt = receipts.get(row.receipt) ?? { facts: { ...facts, usage: { ...usage } }, sessions: new Set(), conflict: false };
+    receipt.conflict ||= !mergeFacts(receipt.facts, facts) || !mergeFacts(receipt.facts.usage, usage);
     for (const session of sessions) receipt.sessions.add(session);
     receipts.set(row.receipt, receipt);
   }
@@ -178,11 +188,10 @@ function costs(items) {
 function describe(rows, coverage) {
   rows = observations(rows, coverage);
   const start = known(rows.map(row => row.start), coverage), end = known(rows.map(row => row.end), coverage);
-  const states = rows.map(row => row.outcome).filter(state => state !== 'unknown');
   const waits = rows.filter(row => row.wait !== null).map(row => row.wait);
   const span = interval(start, end);
   if (start !== null && end !== null && !span) coverage.invalid++;
-  return { outcome: known(states, coverage) ?? 'unknown', start, end, elapsedMs: span ? duration([span]) : null,
+  return { outcome: known(rows.map(row => row.outcome), coverage) ?? 'unknown', start, end, elapsedMs: span ? duration([span]) : null,
     waits: waits.length ? waits.flat() : null, rows };
 }
 
@@ -202,18 +211,31 @@ export async function inventoryRuns(input, source) {
   if (!Array.isArray(discovery?.refs) || discovery.refs.length > 10_000) throw new TypeError('Expected a bounded authorized evidence index');
   if (discovery.complete !== true) coverage.incompleteIndex++;
   for (const gap of ['absent', 'inaccessible', 'expired']) if (count(discovery.gaps?.[gap])) coverage[gap] += discovery.gaps[gap];
-  const refs = new Set(), matched = new Set();
-  let available = 0;
+  const refs = new Set(), matched = new Set(), selectedRuns = new Set();
+  const from = time(scope.from), to = time(scope.to);
+  const indexed = [];
   for (const ref of discovery.refs) {
     if (ref?.project !== scope.project) continue;
     if (!validRef(ref)) { coverage.invalid++; continue; }
-    const match = selected(scope, ref);
-    if (match !== true) { if (match === null) coverage.unplaced++; continue; }
+    const runKey = key(ref.task, ref.run);
+    const windowMatch = scope.refs ? null : matchesWindow(ref, from, to);
+    indexed.push({ ref, runKey, windowMatch });
+    if (windowMatch === true) selectedRuns.add(runKey);
+  }
+  let available = 0;
+  for (const { ref, runKey, windowMatch } of indexed) {
+    if (scope.refs) {
+      let selected = false;
+      scope.refs.forEach((wanted, index) => { if (matchesReference(wanted, ref)) { matched.add(index); selected = true; } });
+      if (!selected) continue;
+    } else if (!selectedRuns.has(runKey)) {
+      if (windowMatch === null) coverage.unplaced++;
+      continue;
+    }
     const exact = clean(['project', 'task', 'run', 'revision', 'attempt', 'source', 'locator'], ref);
     const refKey = key(exact);
     if (refs.has(refKey)) continue;
     refs.add(refKey);
-    if (scope.refs) scope.refs.forEach((wanted, index) => { if (selected({ refs: [wanted] }, ref)) matched.add(index); });
     let result;
     try { result = await source.read(structuredClone(exact)); }
     catch { coverage.unavailable++; continue; }
@@ -221,7 +243,6 @@ export async function inventoryRuns(input, source) {
     const row = result?.status === 'available' ? normalize(exact, result) : null;
     if (!row) { coverage.invalid++; continue; }
     available++;
-    const runKey = key(ref.task, ref.run);
     const run = runs.get(runKey) ?? { task: ref.task, run: ref.run, revisions: new Set(), rows: [], attempts: new Map() };
     runs.set(runKey, run);
     run.revisions.add(ref.revision);

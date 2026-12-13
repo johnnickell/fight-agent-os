@@ -21,7 +21,7 @@ The caller supplies its existing authorized source:
 | Operation | Contract |
 |---|---|
 | `discover(scope)` | Return `{ refs, complete, gaps }` from existing authorized indexes or exact grants. `complete: true` means all index sources for this selection were checked, not that all work ever performed left records. Report unlisted `absent`, `inaccessible` and `expired` entries as counts, not identifiers. Return at most 10,000 refs; for a larger result narrow the selection or mark a bounded result incomplete. |
-| Index reference | `{ project, task, run, revision, attempt?, source, locator }`. Use the original run and attempt identity, not the current session. `locator` is an opaque key understood only by this source. For a window supply the run's indexed `runStartedAt`/`runEndedAt` or `observedAt` on each eligible locator. This lets intake reject out-of-scope reads before asking for evidence. |
+| Index reference | `{ project, task, run, revision, attempt?, source, locator }`. Use the original run and attempt identity, not the current session. `locator` is an opaque key understood only by this source. For a window use indexed `runStartedAt`/`runEndedAt` or `observedAt` to place each run. Return authorized references for those runs even when individual receipts were observed outside the window or have no recorded time. Intake selects runs using these index facts before reading any receipt. |
 | `read(ref)` | Resolve the exact ref against that source, apply the current grant before fetching any content, and return `{ status: 'available', data }` or one of `absent`, `inaccessible`, `expired`. Check project, scope, identity, revision and retention at read time. A reference or a digest alone is not permission. Deny private material and do not return protected identifiers or exception details. |
 
 Use [canonical ownership](../../docs/engineering/SCRATCH.md): Build/Sync evidence in `.runs/build/<TASK>/<run>/`,
@@ -31,6 +31,31 @@ mapping. Do not recursively walk `.runs`, search home directories, open Pi sessi
 transcripts), or read old and new paths speculatively. A source that cannot enumerate selected evidence
 safely must report incomplete discovery. Intake does not provide a new file server, grant, archive or
 collector. The index and read callback are the access boundary; do not bind them to raw, unchecked paths.
+
+## Manually read exact Build SDK receipts
+
+For one known Build, start with the approved project identity and exact TASK, run, attempt and input
+revision from the owning Build's ledger, dispatch record or a shareable excerpt of it. Ask the owner
+for approved reads of those exact `.runs/build/<TASK>/<run>/<attempt>/sdk-outcome.json` files and the
+original project base. The ledger link or possession of a path is not a grant. Do not use the current
+checkout, an Engineer's output commit, or session history to guess a missing input revision.
+
+1. Call `inventoryRuns({ project, refs: [{ task, run }] }, source)`. Have `discover` supply one `sdk`
+   reference per granted receipt using the subject above and an opaque key into that exact grant.
+   Use `complete: false` if the granted receipts are only a subset of the Build evidence.
+2. On `read(ref)`, check the full reference against the exact grant and use the evidence owner's reader
+   to enforce current access and retention before opening that receipt. Reject path substitutions.
+   Return denied or expired reads without opening the file. On success, return the original `evidenceBase`
+   and only these fields from the JSON as `data`: `workflow`, `context`, `route`, `task`, `attempt`,
+   `role`, `base`, `head`, `repair`, `session` (if shareable), `admitted`, `state`, `reason`, and
+   `executionSettled`. Intake checks the embedded identity against the grant's subject. It does not
+   need the parent session, `sessions/` directory, or a glob of stage files.
+3. Read stage outcomes and recorded retry/session facts in the inventory. An SDK result does not
+   supply the whole Build outcome, elapsed time or cost. Leave those unknown without other authorized evidence.
+
+The [SDK outcome writer](src/build/stages.mjs) supplies the receipt format. The exact-grant probe
+below uses disposable receipts in that format, revokes one grant before file access and reconciles
+what remains. It does not qualify access to any live Build or the completeness of its evidence.
 
 ## Map existing evidence
 
@@ -51,8 +76,9 @@ source. Optional fields are `stage` (`build`, `engineer`, `reviewer`, `qa`, `lan
 - Keep run-level evidence on the run. A successful stage does not prove a successful Build. A run
   can span commits; each attempt is distinct by revision and attempt ID within its run.
 - Use the same accounting receipt ID for copies of the same measurement, including after resume.
-  Within an attempt, admit disjoint increments, not both a total and its components. Distinct readings
-  of the same field with the same receipt ID must agree; conflicting copies are excluded. A session
+  Within an attempt, admit disjoint increments, not both a total and its components. Copies can supply
+  complementary fields. Readings of the same field (including each metric) must agree; discard the
+  receipt on a true conflict. Supply cost as one complete value, not as individual cost fields. A session
   ID alone does not prove a retry, additional work or identity across runs.
 - `metrics` accepts observed nonnegative integer counts: `fresh`, `reused`, `unaffected`, `skipped`,
   `repeated`, `extraPrompts`, `blockedActions`, `retries`, `requiredDecisions`, `avoidableInterventions`,
@@ -74,5 +100,5 @@ coverage counts, not claims that every event within those attempts was captured.
 any denominator, including when no authorized runs are discoverable. Failure to read one receipt does
 not hide an unrelated authorized result.
 
-Qualify the intake without private evidence: `node harness/pi/tests/native/run-inventory.mjs` from the
-repository root runs the hand-counted synthetic case.
+Qualify the intake without private evidence: `node --test harness/pi/tests/native/run-inventory.mjs`
+from the repository root runs the hand-counted case, window and receipt regressions, and exact Build grant probe.
