@@ -55,14 +55,14 @@ final class PlanningInstallationProbeTest extends TestCase
     {
         $bad = CapabilityReason::MALFORMED_RESPONSE;
         $internal = CapabilityReason::INTERNAL_UNAVAILABLE;
-        $pg = Capability::POSTGRESQL;
+        $postgresql = Capability::POSTGRESQL;
         $mailpit = Capability::MAILPIT->value;
         $s3 = Capability::PLANNING_STORAGE->value;
-        yield [$pg, 'postgresql', 0, '17.12', CapabilityReason::AVAILABLE, '17.12'];
-        yield [$pg, 'postgresql', 0, 'available', $bad];
-        yield [$pg, 'postgresql', 0, 'not_configured', CapabilityReason::NOT_CONFIGURED];
-        yield [$pg, 'postgresql', 0, 'unreachable', CapabilityReason::UNREACHABLE];
-        yield [$pg, 'postgresql', 0, '17.12-private-marker', $bad];
+        yield [$postgresql, 'postgresql', 0, '17.12', CapabilityReason::AVAILABLE, '17.12'];
+        yield [$postgresql, 'postgresql', 0, 'available', $bad];
+        yield [$postgresql, 'postgresql', 0, 'not_configured', CapabilityReason::NOT_CONFIGURED];
+        yield [$postgresql, 'postgresql', 0, 'unreachable', CapabilityReason::UNREACHABLE];
+        yield [$postgresql, 'postgresql', 0, '17.12-private-marker', $bad];
         yield [Capability::MIGRATIONS, 'migrations', 0, 'migration_required', CapabilityReason::MIGRATION_REQUIRED];
         yield [Capability::MIGRATIONS, 'migrations', 1, '/private/DATABASE_URL-invented', $internal];
         yield [Capability::MAILPIT, $mailpit, 60, '', CapabilityReason::HTTPS_UNVERIFIED];

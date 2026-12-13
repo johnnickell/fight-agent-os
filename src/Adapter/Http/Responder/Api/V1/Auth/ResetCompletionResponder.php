@@ -30,7 +30,7 @@ final readonly class ResetCompletionResponder
     /**
      * Constructs ResetCompletionResponder
      */
-    public function __construct(private JSendResponseFactory $responses, private BrowserSessionCookies $cookies)
+    public function __construct(private JSendResponseFactory $responseFactory, private BrowserSessionCookies $cookies)
     {
     }
 
@@ -39,7 +39,7 @@ final readonly class ResetCompletionResponder
      */
     public function respond(bool $clearTargetSession): ResponseInterface
     {
-        $response = $this->responses->fromEnvelope(
+        $response = $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new ResetCompletionData()),
             200,
             ['Cache-Control' => 'no-store']

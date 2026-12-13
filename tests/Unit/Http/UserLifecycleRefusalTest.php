@@ -53,8 +53,8 @@ final class UserLifecycleRefusalTest extends TestCase
             ->withAttribute(RouteContext::ROUTE, $route)
             ->withAttribute(RouteContext::ROUTE_PARSER, $this->createStub(RouteParserInterface::class))
             ->withAttribute(RouteContext::ROUTING_RESULTS, $this->createStub(RoutingResults::class));
-        $commands = $this->createMock(CommandBus::class);
-        $execute = $commands->expects(self::once())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $execute = $commandBus->expects(self::once())->method('execute');
         $failure = $message === null ? null : new ResourceNotFound($message);
         if ($failure !== null) {
             $execute->willThrowException($failure);
@@ -62,10 +62,10 @@ final class UserLifecycleRefusalTest extends TestCase
         $lockout = new PreventAdministratorLockout($this->createStub(EffectiveAdministrators::class));
         $responder = new UserLifecycleResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
         $action = match ($operation) {
-            'delete' => new DeleteUserAction($commands, $responder),
-            'disable' => new DisableUserAction($lockout, $commands, $responder),
-            'enable' => new EnableUserAction($lockout, $commands, $responder),
-            'restore' => new RestoreUserAction($commands, $responder),
+            'delete' => new DeleteUserAction($commandBus, $responder),
+            'disable' => new DisableUserAction($lockout, $commandBus, $responder),
+            'enable' => new EnableUserAction($lockout, $commandBus, $responder),
+            'restore' => new RestoreUserAction($commandBus, $responder),
             default => throw new \LogicException('Unknown operation.')
         };
 
@@ -95,12 +95,12 @@ final class UserLifecycleRefusalTest extends TestCase
             ->withAttribute(RouteContext::ROUTE, $route)
             ->withAttribute(RouteContext::ROUTE_PARSER, $this->createStub(RouteParserInterface::class))
             ->withAttribute(RouteContext::ROUTING_RESULTS, $this->createStub(RoutingResults::class));
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $responder = new UserLifecycleResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
 
         $this->expectException(StateConflict::class);
-        new DeleteUserAction($commands, $responder)->handle($request);
+        new DeleteUserAction($commandBus, $responder)->handle($request);
     }
 
     /**

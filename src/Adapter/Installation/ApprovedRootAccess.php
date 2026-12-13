@@ -86,16 +86,16 @@ final readonly class ApprovedRootAccess
      */
     private function mountFingerprint(string $line): ?string
     {
-        $boot = $this->filesystem->read('/proc/sys/kernel/random/boot_id', 64);
-        $init = $this->filesystem->read('/proc/1/stat', 4096);
-        if ($boot === false || $boot === '' || $init === false || !str_ends_with($init, "\n")) {
+        $bootId = $this->filesystem->read('/proc/sys/kernel/random/boot_id', 64);
+        $initStatus = $this->filesystem->read('/proc/1/stat', 4096);
+        if ($bootId === false || $bootId === '' || $initStatus === false || !str_ends_with($initStatus, "\n")) {
             return null;
         }
         // The process name can contain spaces and parentheses; start time is field 22.
-        $nameEnd = strrpos($init, ') ');
-        $started = $nameEnd === false ? '' : (explode(' ', substr($init, $nameEnd + 2))[19] ?? '');
+        $nameEnd = strrpos($initStatus, ') ');
+        $started = $nameEnd === false ? '' : (explode(' ', substr($initStatus, $nameEnd + 2))[19] ?? '');
 
-        return ctype_digit($started) ? hash('sha256', serialize([$boot, $started, $line])) : null;
+        return ctype_digit($started) ? hash('sha256', serialize([$bootId, $started, $line])) : null;
     }
 
     /**

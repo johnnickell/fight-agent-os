@@ -47,14 +47,14 @@ final class ResetRequestRaceWorker
             $container->set(Connection::class, static fn(): Connection => $connection);
             $clock = new AccessClock(new DateTimeImmutable($input['now']));
             $container->set(Clock::class, static fn(): Clock => $clock);
-            $bus = $container->get(CommandBus::class);
+            $commandBus = $container->get(CommandBus::class);
             $command = new RequestPasswordReset(EmailAddress::fromString('reset@example.test'));
             echo 'ready '.$connection->fetchOne('SELECT pg_backend_pid()')."\n";
             flush();
             if (self::readProtocolLine(STDIN, hrtime(true) + 15_000_000_000, 6) !== "start\n") {
                 throw new \RuntimeException('Missing race start.');
             }
-            $bus->execute($command);
+            $commandBus->execute($command);
             echo "committed\n";
         } catch (Throwable) {
             echo "failed\n";

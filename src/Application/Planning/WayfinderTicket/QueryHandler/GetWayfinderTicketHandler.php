@@ -37,8 +37,9 @@ final readonly class GetWayfinderTicketHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): WayfinderTicketView
     {
+        /** @var GetWayfinderTicket $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof GetWayfinderTicket) {
+        if ($queryMessage->payloadType()->toClassName() !== GetWayfinderTicket::class) {
             throw new InvalidArgumentException('Unexpected Wayfinder ticket query.');
         }
 

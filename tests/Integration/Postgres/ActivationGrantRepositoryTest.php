@@ -40,8 +40,8 @@ final class ActivationGrantRepositoryTest extends TestCase
 {
     private Connection $connection;
     private DbalTransactionalUnitOfWork $unitOfWork;
-    private PostgresActivationGrantRepository $grants;
-    private PostgresUserRepository $users;
+    private PostgresActivationGrantRepository $activationGrantRepository;
+    private PostgresUserRepository $userRepository;
     private DateTimeImmutable $issuedAt;
 
     /**
@@ -51,8 +51,8 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $this->connection = $this->connection();
         $this->connection->executeStatement('TRUNCATE activation_grants, users CASCADE');
-        $this->grants = new PostgresActivationGrantRepository($this->connection);
-        $this->users = new PostgresUserRepository(
+        $this->activationGrantRepository = new PostgresActivationGrantRepository($this->connection);
+        $this->userRepository = new PostgresUserRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection),
             new AuthenticationAuthorityFences($this->connection)
@@ -78,22 +78,22 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$grant, $credential] = $this->grant($user->getId());
-        self::assertNull($this->grants->getById($grant->getId()));
-        self::assertNull($this->grants->getByDeliveryId($grant->getDelivery()->getId()));
-        self::assertNull($this->grants->getLatestByUserId($user->getId()));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->addSuccessor($grant)));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($grant)));
+        self::assertNull($this->activationGrantRepository->getById($grant->getId()));
+        self::assertNull($this->activationGrantRepository->getByDeliveryId($grant->getDelivery()->getId()));
+        self::assertNull($this->activationGrantRepository->getLatestByUserId($user->getId()));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($grant)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($grant)));
         foreach (
-            [$this->grants->getById($grant->getId()),
-                  $this->grants->getByDeliveryId($grant->getDelivery()->getId()),
-                  $this->grants->getLatestByUserId($user->getId())] as $stored
+            [$this->activationGrantRepository->getById($grant->getId()),
+                  $this->activationGrantRepository->getByDeliveryId($grant->getDelivery()->getId()),
+                  $this->activationGrantRepository->getLatestByUserId($user->getId())] as $stored
         ) {
             self::assertNotNull($stored);
             self::assertTrue(ActivationGrantRecords::same($grant, $stored));
             self::assertTrue($stored->matchesCredential($credential));
         }
-        self::assertNull($this->grants->getById(ActivationGrantId::generate()));
-        self::assertNull($this->grants->getByDeliveryId(ActivationDeliveryId::generate()));
+        self::assertNull($this->activationGrantRepository->getById(ActivationGrantId::generate()));
+        self::assertNull($this->activationGrantRepository->getByDeliveryId(ActivationDeliveryId::generate()));
         $row = $this->connection->fetchAssociative(
             'SELECT * FROM activation_grants WHERE id = ?',
             [$grant->getId()->toString()]
@@ -111,13 +111,13 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         $other = $this->user('other@example.test');
         [$second] = $this->grant($other->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($second)));
-        self::assertSame([], $this->grants->findDue($this->issuedAt->modify('-1 second'), 10));
-        self::assertSame([], $this->grants->findDue($this->issuedAt, 0));
-        $due = $this->grants->findDue($this->issuedAt, 1);
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($second)));
+        self::assertSame([], $this->activationGrantRepository->findDue($this->issuedAt->modify('-1 second'), 10));
+        self::assertSame([], $this->activationGrantRepository->findDue($this->issuedAt, 0));
+        $due = $this->activationGrantRepository->findDue($this->issuedAt, 1);
         self::assertCount(1, $due);
         self::assertSame('activation', $due[0]->getPurpose());
         self::assertSame(CredentialDeliveryStatus::PENDING, $due[0]->getStatus());
@@ -129,17 +129,17 @@ final class ActivationGrantRepositoryTest extends TestCase
         $terminal = $first->revoke($this->issuedAt->modify('+1 minute'));
         [$successor] = $this->grant($user->getId(), null, $this->issuedAt->modify('+2 minutes'));
         self::assertTrue($this->transaction(
-            fn(): bool => $this->grants->replaceWithSuccessor($first, $terminal, $successor)
+            fn(): bool => $this->activationGrantRepository->replaceWithSuccessor($first, $terminal, $successor)
         ));
         self::assertSame(
             $successor->getId()->toString(),
-            $this->grants->getLatestByUserId($user->getId())?->getId()->toString()
+            $this->activationGrantRepository->getLatestByUserId($user->getId())?->getId()->toString()
         );
         self::assertSame(
             $first->getId()->toString(),
-            $this->grants->getByDeliveryId($first->getDelivery()->getId())?->getId()->toString()
+            $this->activationGrantRepository->getByDeliveryId($first->getDelivery()->getId())?->getId()->toString()
         );
-        $due = $this->grants->findDue($this->issuedAt, 10);
+        $due = $this->activationGrantRepository->findDue($this->issuedAt, 10);
         self::assertCount(1, $due);
         self::assertSame($second->getDelivery()->getId()->toString(), $due[0]->getDeliveryId()->toString());
     }
@@ -151,25 +151,35 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         $claimAt = $this->issuedAt->modify('+1 minute');
         $token = CredentialDeliveryClaimToken::generate();
         $claimed = $first->claimDelivery($token, $claimAt, $claimAt->modify('+5 minutes'));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($first, $claimed)));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->replace($first, $claimed)));
-        self::assertTrue(ActivationGrantRecords::same($claimed, $this->grants->getById($first->getId())));
-        self::assertSame([], $this->grants->findDue($claimAt, 10));
-        self::assertCount(1, $this->grants->findDue($claimAt->modify('+5 minutes'), 10));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $claimed)));
+        self::assertFalse(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $claimed))
+        );
+        self::assertTrue(
+            ActivationGrantRecords::same($claimed, $this->activationGrantRepository->getById($first->getId()))
+        );
+        self::assertSame([], $this->activationGrantRepository->findDue($claimAt, 10));
+        self::assertCount(1, $this->activationGrantRepository->findDue($claimAt->modify('+5 minutes'), 10));
         $failed = $claimed->failDelivery(
             $token,
             $claimAt->modify('+2 minutes'),
             CredentialDeliveryFailure::RETRYABLE_PROVIDER
         );
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($claimed, $failed)));
-        self::assertTrue(ActivationGrantRecords::same($failed, $this->grants->getById($first->getId())));
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($claimed, $failed))
+        );
+        self::assertTrue(
+            ActivationGrantRecords::same($failed, $this->activationGrantRepository->getById($first->getId()))
+        );
         $retried = $failed->requestDeliveryRetry();
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($failed, $retried)));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->replace(
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($failed, $retried))
+        );
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->replace(
             $claimed,
             $claimed->confirmDelivery($token, $claimAt->modify('+1 minute'))
         )));
@@ -178,13 +188,19 @@ final class ActivationGrantRepositoryTest extends TestCase
             $claimAt->modify('+3 minutes'),
             $claimAt->modify('+8 minutes')
         );
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($retried, $reclaimed)));
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($retried, $reclaimed))
+        );
         $delivered = $reclaimed->confirmDelivery(
             $reclaimed->getDelivery()->getClaimToken(),
             $claimAt->modify('+4 minutes')
         );
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($reclaimed, $delivered)));
-        self::assertFalse($this->grants->getById($first->getId())?->getDelivery()->hasRecoverableMaterial());
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($reclaimed, $delivered))
+        );
+        self::assertFalse(
+            $this->activationGrantRepository->getById($first->getId())?->getDelivery()->hasRecoverableMaterial()
+        );
     }
 
     /**
@@ -194,26 +210,38 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         $claimAt = $this->issuedAt->modify('+1 minute');
         $token = CredentialDeliveryClaimToken::generate();
         $claimed = $first->claimDelivery($token, $claimAt, $claimAt->modify('+5 minutes'));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($first, $claimed)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $claimed)));
         $permanent = $claimed->failDeliveryPermanently($token, $claimAt->modify('+1 minute'));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($claimed, $permanent)));
-        self::assertTrue(ActivationGrantRecords::same($permanent, $this->grants->getById($first->getId())));
-        self::assertFalse($this->grants->getById($first->getId())?->getDelivery()->hasRecoverableMaterial());
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($claimed, $permanent))
+        );
+        self::assertTrue(
+            ActivationGrantRecords::same($permanent, $this->activationGrantRepository->getById($first->getId()))
+        );
+        self::assertFalse(
+            $this->activationGrantRepository->getById($first->getId())?->getDelivery()->hasRecoverableMaterial()
+        );
         $consumed = $permanent->consume($claimAt->modify('+2 minutes'));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($permanent, $consumed)));
-        self::assertTrue(ActivationGrantRecords::same($consumed, $this->grants->getById($first->getId())));
-        self::assertSame([], $this->grants->findDue($claimAt->modify('+6 minutes'), 10));
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($permanent, $consumed))
+        );
+        self::assertTrue(
+            ActivationGrantRecords::same($consumed, $this->activationGrantRepository->getById($first->getId()))
+        );
+        self::assertSame([], $this->activationGrantRepository->findDue($claimAt->modify('+6 minutes'), 10));
 
         [$next] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->addSuccessor($next)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($next)));
         $expired = $next->expireDeliveryAt($next->getExpiresAt());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($next, $expired)));
-        self::assertTrue(ActivationGrantRecords::same($expired, $this->grants->getLatestByUserId($user->getId())));
-        self::assertSame([], $this->grants->findDue($next->getExpiresAt(), 10));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->replace($next, $expired)));
+        self::assertTrue(
+            ActivationGrantRecords::same($expired, $this->activationGrantRepository->getLatestByUserId($user->getId()))
+        );
+        self::assertSame([], $this->activationGrantRepository->findDue($next->getExpiresAt(), 10));
     }
 
     /**
@@ -223,33 +251,35 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first, $firstCredential] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         [$other] = $this->grant($user->getId());
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->add($other)));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->addSuccessor($other)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->add($other)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($other)));
         $terminal = $first->revoke($this->issuedAt->modify('+1 minute'));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($first, $terminal)));
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $terminal))
+        );
         self::assertFalse($this->transaction(
-            fn(): bool => $this->grants->replaceWithSuccessor($first, $terminal, $other)
+            fn(): bool => $this->activationGrantRepository->replaceWithSuccessor($first, $terminal, $other)
         ));
         [$reused] = $this->grant($user->getId(), $firstCredential);
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->addSuccessor($reused)));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->addSuccessor($first)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($reused)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($first)));
         $otherUser = $this->user('elsewhere@example.test');
         [$foreign] = $this->grant($otherUser->getId());
         self::assertFalse($this->transaction(
-            fn(): bool => $this->grants->replaceWithSuccessor($terminal, $terminal, $foreign)
+            fn(): bool => $this->activationGrantRepository->replaceWithSuccessor($terminal, $terminal, $foreign)
         ));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->addSuccessor($other)));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->addSuccessor($reused)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($other)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($reused)));
         self::assertSame(2, (int) $this->connection->fetchOne(
             'SELECT COUNT(*) FROM activation_grants WHERE user_id = ?',
             [$user->getId()->toString()]
         ));
         self::assertSame(
             $other->getId()->toString(),
-            $this->grants->getLatestByUserId($user->getId())?->getId()->toString()
+            $this->activationGrantRepository->getLatestByUserId($user->getId())?->getId()->toString()
         );
         self::assertSame($first->getId()->toString(), $this->connection->fetchOne(
             'SELECT predecessor_id FROM activation_grants WHERE id = ?',
@@ -264,30 +294,36 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first, $firstCredential] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         $terminal = $first->revoke($this->issuedAt->modify('+1 minute'));
         [$colliding] = $this->grant($user->getId(), $firstCredential);
         self::assertFalse($this->transaction(
-            fn(): bool => $this->grants->replaceWithSuccessor($first, $terminal, $colliding)
+            fn(): bool => $this->activationGrantRepository->replaceWithSuccessor($first, $terminal, $colliding)
         ));
-        self::assertTrue(ActivationGrantRecords::same($first, $this->grants->getById($first->getId())));
-        self::assertNull($this->grants->getById($colliding->getId()));
+        self::assertTrue(
+            ActivationGrantRecords::same($first, $this->activationGrantRepository->getById($first->getId()))
+        );
+        self::assertNull($this->activationGrantRepository->getById($colliding->getId()));
         [$successor] = $this->grant($user->getId());
         try {
             $this->transaction(function () use ($first, $terminal, $successor): void {
-                self::assertTrue($this->grants->replaceWithSuccessor($first, $terminal, $successor));
+                self::assertTrue($this->activationGrantRepository->replaceWithSuccessor($first, $terminal, $successor));
                 throw new RuntimeException('Injected caller rollback');
             });
             self::fail('A caller rollback must propagate.');
         } catch (RuntimeException $exception) {
             self::assertSame('Injected caller rollback', $exception->getMessage());
         }
-        self::assertTrue(ActivationGrantRecords::same($first, $this->grants->getById($first->getId())));
-        self::assertNull($this->grants->getById($successor->getId()));
+        self::assertTrue(
+            ActivationGrantRecords::same($first, $this->activationGrantRepository->getById($first->getId()))
+        );
+        self::assertNull($this->activationGrantRepository->getById($successor->getId()));
         self::assertTrue($this->transaction(
-            fn(): bool => $this->grants->replaceWithSuccessor($first, $terminal, $successor)
+            fn(): bool => $this->activationGrantRepository->replaceWithSuccessor($first, $terminal, $successor)
         ));
-        self::assertTrue(ActivationGrantRecords::same($terminal, $this->grants->getById($first->getId())));
+        self::assertTrue(
+            ActivationGrantRecords::same($terminal, $this->activationGrantRepository->getById($first->getId()))
+        );
         self::assertSame($first->getId()->toString(), $this->connection->fetchOne(
             'SELECT predecessor_id FROM activation_grants WHERE id = ?',
             [$successor->getId()->toString()]
@@ -301,19 +337,19 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         $winner = $first->revoke($this->issuedAt->modify('+1 minute'));
         $loser = $first->consume($this->issuedAt->modify('+2 minutes'));
         [$successor] = $this->grant($user->getId());
         $competitor = $this->connection();
-        $otherRepo = new PostgresActivationGrantRepository($competitor);
+        $competingRepository = new PostgresActivationGrantRepository($competitor);
         $this->connection->beginTransaction();
         $competitor->beginTransaction();
         $competitor->executeStatement("SET LOCAL lock_timeout = '100ms'");
         try {
-            self::assertTrue($this->grants->replaceWithSuccessor($first, $winner, $successor));
+            self::assertTrue($this->activationGrantRepository->replaceWithSuccessor($first, $winner, $successor));
             try {
-                $otherRepo->replace($first, $loser);
+                $competingRepository->replace($first, $loser);
                 self::fail('Concurrent activation must wait for the grant fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -329,13 +365,13 @@ final class ActivationGrantRepositoryTest extends TestCase
             }
             $competitor->close();
         }
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->replace($first, $loser)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $loser)));
         self::assertFalse($this->transaction(
-            fn(): bool => $this->grants->replaceWithSuccessor($first, $loser, $successor)
+            fn(): bool => $this->activationGrantRepository->replaceWithSuccessor($first, $loser, $successor)
         ));
         self::assertSame(
             $successor->getId()->toString(),
-            $this->grants->getLatestByUserId($user->getId())?->getId()->toString()
+            $this->activationGrantRepository->getLatestByUserId($user->getId())?->getId()->toString()
         );
     }
 
@@ -346,7 +382,7 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         $fabricated = PersistedActivationGrant::reconstitute(
             $first->getOrigin(),
             $first->getId(),
@@ -359,8 +395,12 @@ final class ActivationGrantRepositoryTest extends TestCase
             $first->getRevision()
         );
         $replacement = $first->revoke($this->issuedAt->modify('+1 minute'));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->replace($fabricated, $replacement)));
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->replace($first, $fabricated)));
+        self::assertFalse(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($fabricated, $replacement))
+        );
+        self::assertFalse(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $fabricated))
+        );
         $skipped = PersistedActivationGrant::reconstitute(
             $replacement->getOrigin(),
             $replacement->getId(),
@@ -372,8 +412,12 @@ final class ActivationGrantRepositoryTest extends TestCase
             $replacement->getRevokedAt(),
             2
         );
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->replace($first, $skipped)));
-        self::assertTrue(ActivationGrantRecords::same($first, $this->grants->getById($first->getId())));
+        self::assertFalse(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $skipped))
+        );
+        self::assertTrue(
+            ActivationGrantRecords::same($first, $this->activationGrantRepository->getById($first->getId()))
+        );
     }
 
     /**
@@ -383,7 +427,7 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         $user = $this->user();
         [$first] = $this->grant($user->getId());
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($first)));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($first)));
         $other = $this->user('other@example.test');
         [$fresh] = $this->grant($other->getId());
         $duplicateId = PersistedActivationGrant::reconstitute(
@@ -397,7 +441,7 @@ final class ActivationGrantRepositoryTest extends TestCase
             null,
             0
         );
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->add($duplicateId)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->add($duplicateId)));
         $delivery = $first->getDelivery();
         $copied = PersistedActivationDelivery::reconstitute(
             $delivery->getId(),
@@ -426,9 +470,9 @@ final class ActivationGrantRepositoryTest extends TestCase
             null,
             0
         );
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->add($duplicateDelivery)));
-        self::assertNull($this->grants->getLatestByUserId($other->getId()));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->add($fresh)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->add($duplicateDelivery)));
+        self::assertNull($this->activationGrantRepository->getLatestByUserId($other->getId()));
+        self::assertTrue($this->transaction(fn(): bool => $this->activationGrantRepository->add($fresh)));
     }
 
     /**
@@ -440,21 +484,23 @@ final class ActivationGrantRepositoryTest extends TestCase
         [$first] = $this->grant($user->getId());
         [$loser] = $this->grant($user->getId());
         $this->race(
-            fn(): bool => $this->grants->add($first),
-            fn(PostgresActivationGrantRepository $repo): bool => $repo->add($loser)
+            fn(): bool => $this->activationGrantRepository->add($first),
+            fn(PostgresActivationGrantRepository $repository): bool => $repository->add($loser)
         );
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->add($loser)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->add($loser)));
         $terminal = $first->revoke($this->issuedAt->modify('+1 minute'));
-        self::assertTrue($this->transaction(fn(): bool => $this->grants->replace($first, $terminal)));
+        self::assertTrue(
+            $this->transaction(fn(): bool => $this->activationGrantRepository->replace($first, $terminal))
+        );
         [$winner] = $this->grant($user->getId());
         $this->race(
-            fn(): bool => $this->grants->addSuccessor($winner),
-            fn(PostgresActivationGrantRepository $repo): bool => $repo->addSuccessor($loser)
+            fn(): bool => $this->activationGrantRepository->addSuccessor($winner),
+            fn(PostgresActivationGrantRepository $repository): bool => $repository->addSuccessor($loser)
         );
-        self::assertFalse($this->transaction(fn(): bool => $this->grants->addSuccessor($loser)));
+        self::assertFalse($this->transaction(fn(): bool => $this->activationGrantRepository->addSuccessor($loser)));
         self::assertSame(
             $winner->getId()->toString(),
-            $this->grants->getLatestByUserId($user->getId())?->getId()->toString()
+            $this->activationGrantRepository->getLatestByUserId($user->getId())?->getId()->toString()
         );
     }
 
@@ -477,11 +523,11 @@ final class ActivationGrantRepositoryTest extends TestCase
             0
         );
         self::assertTrue($this->transaction(function () use ($invalid, $grant): bool {
-            self::assertFalse($this->grants->add($invalid));
+            self::assertFalse($this->activationGrantRepository->add($invalid));
 
-            return $this->grants->add($grant);
+            return $this->activationGrantRepository->add($grant);
         }));
-        self::assertNotNull($this->grants->getById($grant->getId()));
+        self::assertNotNull($this->activationGrantRepository->getById($grant->getId()));
     }
 
     /**
@@ -491,7 +537,7 @@ final class ActivationGrantRepositoryTest extends TestCase
     {
         [$grant] = $this->grant(UserId::generate());
         try {
-            $this->grants->add($grant);
+            $this->activationGrantRepository->add($grant);
             self::fail('A repository write must require the caller transaction.');
         } catch (LogicException $exception) {
             self::assertSame(
@@ -501,7 +547,7 @@ final class ActivationGrantRepositoryTest extends TestCase
         }
         $this->expectException(PersistenceConflict::class);
         $this->expectExceptionMessage('owner is unavailable');
-        $this->transaction(fn(): bool => $this->grants->add($grant));
+        $this->transaction(fn(): bool => $this->activationGrantRepository->add($grant));
     }
 
     /**
@@ -513,14 +559,14 @@ final class ActivationGrantRepositoryTest extends TestCase
     private function race(\Closure $winner, \Closure $loser): void
     {
         $competing = $this->connection();
-        $otherRepo = new PostgresActivationGrantRepository($competing);
+        $competingRepository = new PostgresActivationGrantRepository($competing);
         $this->connection->beginTransaction();
         $competing->beginTransaction();
         $competing->executeStatement("SET LOCAL lock_timeout = '100ms'");
         try {
             self::assertTrue($winner());
             try {
-                $loser($otherRepo);
+                $loser($competingRepository);
                 self::fail('A competing writer must wait for the grant fence.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -544,7 +590,7 @@ final class ActivationGrantRepositoryTest extends TestCase
     private function user(string $email = 'first@example.test'): User
     {
         $user = User::invite(UserId::generate(), EmailAddress::fromString($email), $this->issuedAt);
-        $this->transaction(fn() => $this->users->add($user));
+        $this->transaction(fn() => $this->userRepository->add($user));
 
         return $user;
     }

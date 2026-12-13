@@ -44,19 +44,19 @@ final readonly class ApprovedRoots
     /**
      * Processes explicit root status, preview and apply requests
      *
-     * @phpstan-param list<string> $args
+     * @phpstan-param list<string> $arguments
      * @phpstan-param array<string,string|true> $options
      */
-    public static function operate(Installation $installation, array $args, array $options): void
+    public static function operate(Installation $installation, array $arguments, array $options): void
     {
         $self = new self($installation);
-        $operation = array_shift($args);
+        $operation = array_shift($arguments);
         $access = $options['--access'] ?? 'ro';
         Native::require(in_array($access, ['ro', 'rw'], true), 'Root access must be ro or rw');
         Native::require(match ($operation) {
-            'status' => $args === [] && $options === [],
-            'remove' => count($args) === 1 && !isset($options['--access']),
-            'add', 'change' => count($args) === 2,
+            'status' => $arguments === [] && $options === [],
+            'remove' => count($arguments) === 1 && !isset($options['--access']),
+            'add', 'change' => count($arguments) === 2,
             default => false,
         }, 'Use roots status, add NAME PATH, change NAME PATH, or remove NAME');
         if ($operation === 'status') {
@@ -64,7 +64,7 @@ final readonly class ApprovedRoots
 
             return;
         }
-        $name = $args[0];
+        $name = $arguments[0];
         Native::require(preg_match(
             self::NAME,
             $name
@@ -72,9 +72,9 @@ final readonly class ApprovedRoots
         $before = $self->roots[$name] ?? null;
         Native::require(($before === null) === ($operation === 'add'), 'Root name already exists or is not configured');
         $after = $operation === 'remove' ? null : [
-            'path'     => $args[1],
+            'path'     => $arguments[1],
             'access'   => $access,
-            'identity' => HostRoots::qualify($args[1], $access, $self->protected)
+            'identity' => HostRoots::qualify($arguments[1], $access, $self->protected)
         ];
         $proposed = $self->roots;
         if ($after === null) {
@@ -404,9 +404,9 @@ final readonly class ApprovedRoots
                 'Duplicate or overlapping approved roots are not accepted'
             );
             foreach (array_slice(HostRoots::lineage($root['path']), 1) as $parent) {
-                $info = @stat($parent);
-                Native::require($info !== false, 'Approved root ancestry changed during qualification');
-                $key = $info['dev'].':'.$info['ino'];
+                $fileStat = @stat($parent);
+                Native::require($fileStat !== false, 'Approved root ancestry changed during qualification');
+                $key = $fileStat['dev'].':'.$fileStat['ino'];
                 Native::require(!isset($selected[$key]), 'Duplicate or overlapping approved roots are not accepted');
                 $ancestors[$key] = true;
             }
@@ -449,14 +449,15 @@ final readonly class ApprovedRoots
         $stream = @fopen($directory, 'rb');
         Native::require(is_resource($stream), 'Cannot open approved-root configuration directory');
         try {
-            $info = fstat($stream);
-            Native::require($info !== false && ($info['mode'] & 0170000) === 0040000 && flock(
+            $fileStat = fstat($stream);
+            Native::require($fileStat !== false && ($fileStat['mode'] & 0170000) === 0040000 && flock(
                 $stream,
                 LOCK_EX
             ), 'Cannot lock approved-root configuration');
             clearstatcache(true);
             $current = @lstat($directory);
-            Native::require($current !== false && $current['dev'] === $info['dev'] && $current['ino'] === $info['ino']
+            Native::require($current !== false && $current['dev'] === $fileStat['dev']
+                && $current['ino'] === $fileStat['ino']
                 && Native::canonical($directory) === $directory, 'Approved-root configuration directory changed');
             $operation();
         } finally {

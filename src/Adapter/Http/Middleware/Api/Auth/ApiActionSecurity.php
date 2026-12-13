@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Middleware\Api\Auth;
 
+use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Api\Auth\ActionAccess;
 use App\Adapter\Http\Api\Auth\BearerCredential;
 use App\Adapter\Http\Api\Auth\RequestAuthenticationContext;
@@ -36,11 +37,12 @@ final readonly class ApiActionSecurity implements MiddlewareInterface
      * Constructs ApiActionSecurity
      */
     public function __construct(
-        private BearerCredential $credentials,
+        private BearerCredential $bearerCredential,
         private AuthenticateAccessToken $authentication,
-        private AuthoritativePrincipalResolver $principals,
+        private AuthoritativePrincipalResolver $principalResolver,
         private QueryBus $queryBus,
-        private PermissionGuard $guard
+        private PermissionGuard $permissionGuard,
+        private InstallationPermissionAdmission $installationAdmission
     ) {
     }
 
@@ -61,17 +63,20 @@ final readonly class ApiActionSecurity implements MiddlewareInterface
             }
         }
         try {
-            $authentication = $this->authentication->authenticate($this->credentials->extract($request));
+            $authentication = $this->authentication->authenticate($this->bearerCredential->extract($request));
             // Never store this caching provider in the shared container or reuse it between requests.
             $provider = new CurrentPrincipalProvider(
                 new RequestAuthenticationContext($authentication),
-                $this->principals
+                $this->principalResolver
             );
             $context = new SecurityContext($provider->getCurrentPrincipal());
         } catch (Throwable) {
             throw new AuthenticationRequired();
         }
-        $this->guard->assertAllowed($context, $access->permissions());
+        $this->permissionGuard->assertAllowed($context, $access->permissions());
+        foreach ($access->installationPermissions() as $name) {
+            $this->installationAdmission->assertInstallationPermission($authentication->getUserId(), $name);
+        }
 
         return $handler->handle($request
             ->withAttribute(AuthenticationContext::class, $authentication)

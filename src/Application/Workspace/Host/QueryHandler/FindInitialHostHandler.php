@@ -36,7 +36,9 @@ final readonly class FindInitialHostHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ?HostView
     {
-        if (!$queryMessage->payload() instanceof FindInitialHost) {
+        /** @var FindInitialHost $query */
+        $query = $queryMessage->payload();
+        if ($queryMessage->payloadType()->toClassName() !== FindInitialHost::class) {
             throw new InvalidArgumentException('Unexpected Host query.');
         }
         $host = $this->hostRepository->findInitial();

@@ -47,7 +47,7 @@ final class IngressPreview
         Native::require($target->isolated || $binding !== null, 'Enroll the primary domain before preview');
         $host = $binding['host'] ?? $project.'.localhost';
         Ingress::ready($supplier);
-        $certs = Ingress::checkLeaf($supplier, $host);
+        $certificateDirectory = Ingress::checkLeaf($supplier, $host);
         $runtime = $checkout.'/bin/runtime';
         Native::require(is_file($runtime) && !is_link($runtime), 'Selected checkout has no regular runtime wrapper');
         $command = [$runtime, 'docker', ...($target->isolated ? ['--worktree', $checkout] : []), 'compose'];
@@ -189,7 +189,7 @@ final class IngressPreview
                     'networks'    => [self::INGRESS_NETWORK],
                     'volumes'     => [
                         Ingress::mount($config, '/etc/fight-preview'),
-                        Ingress::mount($certs, '/etc/nginx/certs'),
+                        Ingress::mount($certificateDirectory, '/etc/nginx/certs'),
                         Ingress::mount($socket, '/run/fight-preview')
                     ]
                 ],

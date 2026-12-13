@@ -49,7 +49,7 @@ final readonly class SessionRevocationResponder
     /**
      * Constructs SessionRevocationResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -85,6 +85,6 @@ final readonly class SessionRevocationResponder
             throw $failure;
         }
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success(), 200, ['Cache-Control' => 'no-store']);
+        return $this->responseFactory->fromEnvelope(JSendEnvelope::success(), 200, ['Cache-Control' => 'no-store']);
     }
 }

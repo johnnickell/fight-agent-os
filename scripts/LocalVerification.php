@@ -425,17 +425,17 @@ final class LocalVerification
         if (($metadata['topology'] ?? null) === 'private-direct-nginx') {
             $gateway = $this->directBrowserRoute($metadata);
             $cacheable = true;
-            $config = $this->path('var/browser-smoke/direct.conf');
+            $gatewayConfigPath = $this->path('var/browser-smoke/direct.conf');
             $services = ['web', 'postgres_test', 'mailcatcher'];
         } else {
             $ingress = $this->installation->main.'/var/local-ingress';
             [$gateway, $cacheable] = $this->sharedBrowserRoute($metadata, $ingress);
             $state = $this->installation->isolated ? $this->installation->state() : $ingress.'/main';
-            $config = $state.'/gateway/default.conf';
+            $gatewayConfigPath = $state.'/gateway/default.conf';
             $services = ['web', 'postgres_test', 'mailcatcher', 'https'];
         }
         Native::require(
-            hash('sha256', Native::read($config)) === ($metadata['gateway_sha256'] ?? null),
+            hash('sha256', Native::read($gatewayConfigPath)) === ($metadata['gateway_sha256'] ?? null),
             'The selected browser gateway configuration changed; rerun ./bin/browser-smoke setup'
         );
 
@@ -452,7 +452,7 @@ final class LocalVerification
         $root = $this->installation->checkout;
         $project = $this->installation->project;
         $network = $project.'_default';
-        $gateway = $this->singleContainer([
+        $gatewayContainerId = $this->singleContainer([
             'name=^/'.$project.'-browser-https$', 'network='.$network,
             'label=com.docker.compose.project='.$project, 'label=com.docker.compose.service=browser_https'
         ]);
@@ -462,20 +462,20 @@ final class LocalVerification
             '{{println}}{{.Id}} {{.Image}} {{.State.StartedAt}}{{end}}'
         ]);
         $binding = Native::lines(Native::text([
-            './bin/runtime', 'docker', 'inspect', '--format', $format, $gateway
+            './bin/runtime', 'docker', 'inspect', '--format', $format, $gatewayContainerId
         ], $root));
         [$hostname, $address, $identity] = array_pad($binding, 3, '');
-        $ca = $metadata['public_ca'] ?? null;
+        $publicCaContents = $metadata['public_ca'] ?? null;
         $origin = 'https://localhost:18443';
         Native::require(
             ($metadata['origin'] ?? null) === $origin && ($metadata['address'] ?? null) === $address
             && filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
             && preg_match('/\A[0-9a-f]{12}\z/', $hostname) === 1 && $identity !== ''
-            && is_string($ca) && !str_contains($ca, 'PRIVATE KEY')
-            && hash('sha256', $ca) === ($metadata['ca_sha256'] ?? null),
+            && is_string($publicCaContents) && !str_contains($publicCaContents, 'PRIVATE KEY')
+            && hash('sha256', $publicCaContents) === ($metadata['ca_sha256'] ?? null),
             'Cannot qualify the private browser origin, address, CA or gateway; rerun ./bin/browser-smoke setup'
         );
-        $leaf = $this->browserLeaf($origin, 'localhost:18443:'.$address, $hostname, $ca);
+        $leaf = $this->browserLeaf($origin, 'localhost:18443:'.$address, $hostname, $publicCaContents);
 
         return Native::json([$identity, $leaf]);
     }
@@ -498,8 +498,8 @@ final class LocalVerification
             && ($metadata['topology'] ?? null) === $mode.'-front-door/shared-ingress/task-nginx',
             'Cannot qualify the prepared shared HTTPS front door'
         );
-        $docker = ['./bin/runtime', 'docker'];
-        $gateway = $this->singleContainer([
+        $dockerArguments = ['./bin/runtime', 'docker'];
+        $gatewayContainerId = $this->singleContainer([
             'label=com.docker.compose.project='.$this->installation->project,
             'label=com.docker.compose.service=https', 'network=fight-local-ingress'
         ]);
@@ -507,21 +507,23 @@ final class LocalVerification
             '{{.Config.Hostname}}',
             '{{range .Config.Env}}{{if eq (index (split . "=") 0) "VIRTUAL_HOST"}}{{println}}{{.}}{{end}}{{end}}'
         ]);
-        $binding = Native::lines(Native::text([...$docker, 'inspect', '--format', $bindingFormat, $gateway], $root));
+        $binding = Native::lines(Native::text([
+            ...$dockerArguments, 'inspect', '--format', $bindingFormat, $gatewayContainerId
+        ], $root));
         $hostname = $binding[0] ?? '';
         $origin = $metadata['origin'] ?? null;
         $address = $metadata['address'] ?? null;
-        $resolved = Native::text([
-            ...$docker, 'compose', 'exec', '-T', 'web', 'getent', 'ahostsv4', 'host.docker.internal'
+        $hostAddresses = Native::text([
+            ...$dockerArguments, 'compose', 'exec', '-T', 'web', 'getent', 'ahostsv4', 'host.docker.internal'
         ], $root);
-        $ca = $this->path('var/browser-smoke/rootCA.pem');
+        $caPath = $this->path('var/browser-smoke/rootCA.pem');
         Native::require(
             is_string($origin) && preg_match('~\\Ahttps://([a-z0-9][a-z0-9.-]*[a-z0-9])\\z~', $origin, $name) === 1
             && $binding === [$hostname, 'VIRTUAL_HOST='.$name[1]]
             && filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false
-            && $address === explode(' ', $resolved, 2)[0]
+            && $address === explode(' ', $hostAddresses, 2)[0]
             && preg_match('/\\A[0-9a-f]{12}\\z/', $hostname) === 1
-            && hash('sha256', Native::read($ca)) === ($metadata['ca_sha256'] ?? null),
+            && hash('sha256', Native::read($caPath)) === ($metadata['ca_sha256'] ?? null),
             'Cannot qualify the prepared browser origin, address, CA or gateway; rerun ./bin/browser-smoke setup'
         );
         $leaf = $this->browserLeaf($origin, $name[1].':443:'.$address, $hostname);
@@ -548,10 +550,10 @@ final class LocalVerification
     private function sharedSuppliers(string $mode): array
     {
         $root = $this->installation->checkout;
-        $docker = ['./bin/runtime', 'docker'];
-        $supplier = [];
+        $dockerArguments = ['./bin/runtime', 'docker'];
+        $supplierContainerIds = [];
         foreach (['nginx', 'docker-gen'] as $service) {
-            $supplier[] = $this->singleContainer([
+            $supplierContainerIds[] = $this->singleContainer([
                 'label=com.docker.compose.project=fight-local-ingress',
                 'label=io.fight.ingress.owner='.$this->installation->main,
                 'label=com.docker.compose.service='.$service
@@ -559,26 +561,29 @@ final class LocalVerification
         }
         if ($mode === 'external') {
             $frontDoors = Native::lines(Native::run([
-                ...$docker, 'ps', '--filter', 'network=fight-local-ingress', '--format', '{{.ID}} {{.Ports}}'
+                ...$dockerArguments, 'ps', '--filter', 'network=fight-local-ingress', '--format', '{{.ID}} {{.Ports}}'
             ], $root, capture: true, timeout: 20));
-            $front = [];
+            $frontDoorListeners = [];
             foreach ($frontDoors as $candidate) {
                 if (preg_match('/^([0-9a-f]+) .*\\b127\\.0\\.0\\.1:443->\\d+\\/tcp\\b/', $candidate, $match) === 1) {
-                    $front[] = $match[1];
+                    $frontDoorListeners[] = $match[1];
                 }
             }
-            Native::require(count($front) === 1, 'Cannot identify the external HTTPS listener on the ingress network');
-            $supplier[] = $front[0];
+            Native::require(
+                count($frontDoorListeners) === 1,
+                'Cannot identify the external HTTPS listener on the ingress network'
+            );
+            $supplierContainerIds[] = $frontDoorListeners[0];
         }
         $identityFormat = implode('', [
             '{{if and .State.Running (or (not (index .State "Health")) (eq .State.Health.Status "healthy"))}}',
             '{{.Id}} {{.Image}} {{.State.StartedAt}}{{else}}unavailable{{end}}'
         ]);
         $identities = Native::lines(Native::run([
-            ...$docker, 'inspect', '--format', $identityFormat, ...$supplier
+            ...$dockerArguments, 'inspect', '--format', $identityFormat, ...$supplierContainerIds
         ], $root, capture: true, timeout: 20));
         Native::require(
-            count($identities) === count($supplier) && !in_array('unavailable', $identities, true),
+            count($identities) === count($supplierContainerIds) && !in_array('unavailable', $identities, true),
             'The shared HTTPS suppliers are not ready'
         );
 
@@ -588,19 +593,23 @@ final class LocalVerification
     /**
      * Requires live HTTPS with the expected name, pinned address, explicit public CA and selected gateway response
      */
-    private function browserLeaf(string $origin, string $resolve, string $hostname, ?string $publicCa = null): string
-    {
-        $caFile = $publicCa === null ? '/app/var/browser-smoke/rootCA.pem' : '/dev/stdin';
+    private function browserLeaf(
+        string $origin,
+        string $resolve,
+        string $hostname,
+        ?string $publicCaContents = null
+    ): string {
+        $caPath = $publicCaContents === null ? '/app/var/browser-smoke/rootCA.pem' : '/dev/stdin';
         [$exit, $peer] = Native::process([
             './bin/runtime', 'docker', 'compose', 'exec', '-T', 'web', 'curl', '--disable',
             '--silent', '--show-error', '--fail', '--noproxy', '*', '--connect-timeout', '3', '--max-time', '6',
-            '--cacert', $caFile, '--capath', '/dev/null', '--resolve', $resolve,
+            '--cacert', $caPath, '--capath', '/dev/null', '--resolve', $resolve,
             '--write-out', "\n%{http_code}\n%{certs}", $origin.'/__fight_browser_smoke_gateway'
-        ], $this->installation->checkout, capture: true, input: $publicCa, timeout: 20);
+        ], $this->installation->checkout, capture: true, input: $publicCaContents, timeout: 20);
         Native::require($exit === 0, 'Live TLS probe failed (exit '.$exit.'); check the selected smoke gateway');
-        $pem = '~-----BEGIN CERTIFICATE-----\\s*([A-Za-z0-9+/=\\s]+)-----END CERTIFICATE-----~';
+        $certificatePattern = '~-----BEGIN CERTIFICATE-----\\s*([A-Za-z0-9+/=\\s]+)-----END CERTIFICATE-----~';
         Native::require(
-            str_starts_with($peer, $hostname."\n200\n") && preg_match($pem, $peer, $leaf) === 1,
+            str_starts_with($peer, $hostname."\n200\n") && preg_match($certificatePattern, $peer, $leaf) === 1,
             'Cannot verify the live browser route and served leaf for the selected gateway'
         );
 
@@ -614,11 +623,11 @@ final class LocalVerification
      */
     private function singleContainer(array $filters): string
     {
-        $args = ['./bin/runtime', 'docker', 'ps', '-q'];
+        $dockerArguments = ['./bin/runtime', 'docker', 'ps', '-q'];
         foreach ($filters as $filter) {
-            array_push($args, '--filter', $filter);
+            array_push($dockerArguments, '--filter', $filter);
         }
-        $ids = Native::lines(Native::run($args, $this->installation->checkout, capture: true, timeout: 20));
+        $ids = Native::lines(Native::run($dockerArguments, $this->installation->checkout, capture: true, timeout: 20));
         Native::require(count($ids) === 1, 'Cannot identify a unique live HTTPS supplier');
 
         return $ids[0];

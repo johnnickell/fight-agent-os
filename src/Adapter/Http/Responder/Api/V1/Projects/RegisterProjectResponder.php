@@ -17,7 +17,7 @@ final readonly class RegisterProjectResponder
     /**
      * Constructs RegisterProjectResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -26,7 +26,7 @@ final readonly class RegisterProjectResponder
      */
     public function respond(ProjectId $projectId): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new ProjectCreatedData($projectId)),
             201,
             ['Cache-Control' => 'no-store']

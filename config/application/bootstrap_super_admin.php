@@ -10,6 +10,7 @@ use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Bootstrap\BootstrapProgress;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
@@ -25,7 +26,8 @@ return static function (Container $container): void {
             $container->get(BootstrapProgress::class),
             $container->get(ManagedPolicyCatalog::class),
             $container->get(TransactionalUnitOfWork::class),
-            $container->get(MembershipEvidenceRepository::class)
+            $container->get(MembershipEvidenceRepository::class),
+            $container->get(EventDispatcher::class)
         ));
     $container->get('messaging.command.router')->registerHandlers([
         BootstrapSuperAdminHandler::commandRegistration() => BootstrapSuperAdminHandler::class

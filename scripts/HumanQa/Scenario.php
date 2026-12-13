@@ -37,12 +37,12 @@ final class Scenario
     public static function prepare(string $root, Installation $installation): void
     {
         $checkout = $installation->checkout;
-        $env = Installation::environment(true);
-        $tool = static function (array $args, bool $capture = false) use ($checkout, $env): string {
+        $environment = Installation::environment(true);
+        $tool = static function (array $arguments, bool $capture = false) use ($checkout, $environment): string {
             Command::checkInterruption();
-            $command = [$checkout.'/bin/'.$args[0], ...array_values(array_slice($args, 1))];
+            $command = [$checkout.'/bin/'.$arguments[0], ...array_values(array_slice($arguments, 1))];
 
-            return Native::run($command, $checkout, $env, capture: $capture);
+            return Native::run($command, $checkout, $environment, capture: $capture);
         };
         $private = $installation->state().'/task.env';
         $contents = str_replace(
@@ -53,7 +53,7 @@ final class Scenario
         );
         Native::require($changed === 1, 'Unexpected disposable delivery configuration; inspect privately');
         Native::writePrivate($private, $contents);
-        Native::run([$root.'/bin/up', '--worktree', $checkout, '--build-only'], $root, $env);
+        Native::run([$root.'/bin/up', '--worktree', $checkout, '--build-only'], $root, $environment);
         $tool([
             'composer', 'install', '--no-interaction', '--prefer-dist', '--no-progress', '--no-scripts', '--no-plugins'
         ]);
@@ -63,7 +63,7 @@ final class Scenario
         $tool(['database', 'start']);
         $tool(['database', 'migrate']);
         // Do not print the application's URL before scenario readiness is proved.
-        Native::run([$root.'/bin/up', '--worktree', $checkout], $root, $env, capture: true);
+        Native::run([$root.'/bin/up', '--worktree', $checkout], $root, $environment, capture: true);
         $tool(['validations', 'export']);
         $tool(['validations', 'check']);
         $result = json_decode($tool([
@@ -76,13 +76,13 @@ final class Scenario
         );
 
         // The mailbox response contains activation material. Never stream or report it.
-        $mailbox = static function (string $path) use ($installation, $checkout, $env): array {
+        $mailbox = static function (string $path) use ($installation, $checkout, $environment): array {
             Command::checkInterruption();
             $code = 'echo file_get_contents('.Native::json('http://mailcatcher:8025/api/v1/'.$path).');';
 
             return Native::query([
                 ...$installation->compose(), 'exec', '-T', 'web', 'php', '-r', $code
-            ], $checkout, $env);
+            ], $checkout, $environment);
         };
         $messages = $mailbox('messages');
         Native::require(

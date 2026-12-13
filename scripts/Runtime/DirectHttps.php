@@ -28,28 +28,28 @@ final readonly class DirectHttps
      */
     public function operate(string $action): void
     {
-        $compose = [$this->root.'/bin/runtime', 'docker', 'compose', '--profile', 'https'];
+        $composeArguments = [$this->root.'/bin/runtime', 'docker', 'compose', '--profile', 'https'];
         if ($action === 'down') {
-            $this->stop($compose);
+            $this->stop($composeArguments);
 
             return;
         }
         $directory = $this->root.'/var/https/certs';
         Native::require(Native::canonical($directory) === $directory && !is_link($directory), 'Aliased TLS directory');
-        $cert = $directory.'/localhost.pem';
-        $key = $directory.'/localhost-key.pem';
-        foreach ([$cert, $key] as $file) {
-            Native::require(!Native::exists($file) || (is_file($file) && !is_link($file)), 'Invalid TLS file path');
+        $certificatePath = $directory.'/localhost.pem';
+        $privateKeyPath = $directory.'/localhost-key.pem';
+        foreach ([$certificatePath, $privateKeyPath] as $path) {
+            Native::require(!Native::exists($path) || (is_file($path) && !is_link($path)), 'Invalid TLS file path');
         }
         if ($action === 'setup') {
-            $this->settings($compose);
+            $this->settings($composeArguments);
             $override = getenv('APP_BROWSER_ORIGIN');
             Native::require(
                 $override === false || $override === self::ORIGIN,
                 'Unset the shell APP_BROWSER_ORIGIN override before local HTTPS setup'
             );
-            $env = $this->root.'/.env';
-            $before = Native::read($env);
+            $environmentPath = $this->root.'/.env';
+            $before = Native::read($environmentPath);
             $content = self::configured($before);
             Native::require(
                 Native::text(['mkcert', '-version'], $this->root) === 'v1.4.4',
@@ -60,10 +60,19 @@ final readonly class DirectHttps
             Native::run(['mkcert', '-install'], $this->root);
             Native::mkdir($directory);
             Native::require(chmod(dirname($directory), 0700) && chmod($directory, 0700), 'Cannot protect TLS path');
-            Native::run(['mkcert', '-cert-file', $cert, '-key-file', $key, 'localhost'], $this->root);
-            Native::require(chmod($cert, 0600) && chmod($key, 0600), 'Cannot protect direct TLS files');
-            Native::require(!is_link($env) && Native::read($env) === $before, 'TLS leaf created but .env changed');
-            Native::writePrivate($env, $content);
+            Native::run(
+                ['mkcert', '-cert-file', $certificatePath, '-key-file', $privateKeyPath, 'localhost'],
+                $this->root
+            );
+            Native::require(
+                chmod($certificatePath, 0600) && chmod($privateKeyPath, 0600),
+                'Cannot protect direct TLS files'
+            );
+            Native::require(
+                !is_link($environmentPath) && Native::read($environmentPath) === $before,
+                'TLS leaf created but .env changed'
+            );
+            Native::writePrivate($environmentPath, $content);
             echo "Updated only APP_BROWSER_ORIGIN in .env; existing key preserved.\n";
             echo "Ready. Start or refresh the complete stack with ./bin/up\n";
 
@@ -71,19 +80,19 @@ final readonly class DirectHttps
         }
         if ($action === 'status') {
             Native::require(
-                ($this->settings($compose)['APP_BROWSER_ORIGIN'] ?? null) === self::ORIGIN,
+                ($this->settings($composeArguments)['APP_BROWSER_ORIGIN'] ?? null) === self::ORIGIN,
                 'Local HTTPS requires APP_BROWSER_ORIGIN='.self::ORIGIN.'. Run ./bin/https setup or correct the origin.'
             );
-            Native::run(['openssl', 'x509', '-in', $cert, '-noout', '-subject', '-dates'], $this->root);
-            Native::run([...$compose, 'ps', 'https', 'https_php'], $this->root);
+            Native::run(['openssl', 'x509', '-in', $certificatePath, '-noout', '-subject', '-dates'], $this->root);
+            Native::run([...$composeArguments, 'ps', 'https', 'https_php'], $this->root);
             Ingress::probe($this->root, self::ORIGIN, [], false, retry: false);
             echo "HTTPS root and CSRF bootstrap verified with the curl client's trust store: ".self::ORIGIN."\n";
 
             return;
         }
-        $this->stop($compose);
+        $this->stop($composeArguments);
         if ($action === 'remove') {
-            foreach ([$cert, $key] as $path) {
+            foreach ([$certificatePath, $privateKeyPath] as $path) {
                 Native::require(!file_exists($path) || unlink($path), 'Cannot remove direct TLS leaf/key');
             }
             echo "Removed local leaf files. Preserved .env, databases and shared mkcert CA trust.\n";
@@ -131,15 +140,18 @@ REGEX;
     /**
      * Validates the effective settings without printing secrets from Compose or dotenv
      *
-     * @phpstan-param list<string> $compose
+     * @phpstan-param list<string> $composeArguments
      * @return array<string,mixed>
      */
-    private function settings(array $compose): array
+    private function settings(array $composeArguments): array
     {
-        $env = $this->root.'/.env';
-        Native::require(is_file($env) && !is_link($env), 'Create a regular .env file before HTTPS setup');
+        $environmentPath = $this->root.'/.env';
+        Native::require(
+            is_file($environmentPath) && !is_link($environmentPath),
+            'Create a regular .env file before HTTPS setup'
+        );
         Native::text(['git', 'check-ignore', '--quiet', '.env'], $this->root);
-        $model = Native::query([...$compose, 'config', '--format', 'json'], $this->root);
+        $model = Native::query([...$composeArguments, 'config', '--format', 'json'], $this->root);
         $settings = $model['services']['https_php']['environment'] ?? [];
         $secrets = $this->root.'/var/runtime/secrets/application.json';
         if (is_file($secrets)) {
@@ -158,11 +170,11 @@ REGEX;
     /**
      * Removes only the direct TLS services after stopping them
      *
-     * @phpstan-param list<string> $compose
+     * @phpstan-param list<string> $composeArguments
      */
-    private function stop(array $compose): void
+    private function stop(array $composeArguments): void
     {
-        Native::run([...$compose, 'stop', 'https', 'https_php'], $this->root);
-        Native::run([...$compose, 'rm', '--force', 'https', 'https_php'], $this->root);
+        Native::run([...$composeArguments, 'stop', 'https', 'https_php'], $this->root);
+        Native::run([...$composeArguments, 'rm', '--force', 'https', 'https_php'], $this->root);
     }
 }

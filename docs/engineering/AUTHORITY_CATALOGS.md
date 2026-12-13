@@ -10,10 +10,12 @@ The authority catalogs use read-only, JWT-by-default API Actions:
 | `/api/v1/permissions` | `READ_PERMISSIONS` | `permission_id`, `name`, `tier`, `managed` |
 | `/api/v1/permissions/{permissionId}` | `READ_PERMISSIONS` | Same permission fields |
 
-The matched-Action gate authenticates and checks the exact current permission before Action construction.
-The Action checks that permission’s protected installation assignment for the verified actor, then dispatches
-its package query directly. Role names or JWT role claims alone confer no authority. The raw package bus
-remains trusted in-process infrastructure, not an authenticated forwarding API.
+[Matched-Action security](../../src/Adapter/Http/Middleware/Api/Auth/ApiActionSecurity.php) authenticates
+and checks that the actor holds every exact permission listed for the route. It then checks the protected
+installation assignment for each of those permissions, including both permissions on the membership read.
+Both checks run before input validation or Action construction. The admitted Action dispatches its package
+queries through the configured query bus. Role names or JWT role claims alone confer no authority. The raw
+package bus remains trusted in-process infrastructure, not an authenticated forwarding API.
 
 Lists accept `page` (1–1000, default 1), `per_page` (1–100, default 25), `sort` and `order`.
 The API defaults to ascending creation time and supports `ID` and `Created` in either direction.

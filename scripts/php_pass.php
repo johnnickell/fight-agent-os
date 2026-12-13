@@ -27,9 +27,14 @@ try {
     try {
         $before = VerificationWorkspace::snapshot($root);
         try {
-            $exit = PhpPass::run($root, static function (string $name, array $command, string $cwd, array $env): int {
+            $exit = PhpPass::run($root, static function (
+                string $name,
+                array $command,
+                string $workingDirectory,
+                array $environment
+            ): int {
                 fwrite(STDOUT, sprintf("\n==> %s\n", $name));
-                $process = new Process($command, $cwd, $env);
+                $process = new Process($command, $workingDirectory, $environment);
                 $process->setTimeout(null);
 
                 return $process->run(static function (string $type, string $output): void {

@@ -42,8 +42,8 @@ final class CredentialExpiryRunnerTest extends TestCase
         $reset = $this->item('password_reset', $at);
         $email = $this->item('email_change', $at);
         $remaining = [$email, $reset, $activation];
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::exactly(3))->method('fetch')->willReturnCallback(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::exactly(3))->method('fetch')->willReturnCallback(
             static function (FindExpiredCredentialDeliveries $query) use ($at, &$remaining): array {
                 self::assertSame($at, $query->getAt());
                 self::assertSame(2, $query->getLimit());
@@ -51,9 +51,9 @@ final class CredentialExpiryRunnerTest extends TestCase
                 return array_slice($remaining, 0, 2);
             }
         );
-        $commands = $this->createMock(SynchronousCommandBus::class);
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
         $seen = [];
-        $commands->expects(self::exactly(3))->method('execute')->willReturnCallback(
+        $commandBus->expects(self::exactly(3))->method('execute')->willReturnCallback(
             static function (Command $command) use (&$seen, &$remaining): void {
                 $seen[] = $command;
                 array_shift($remaining);
@@ -61,7 +61,7 @@ final class CredentialExpiryRunnerTest extends TestCase
         );
         $clock = $this->createMock(Clock::class);
         $clock->expects(self::once())->method('now')->willReturn($at);
-        $report = (new CredentialExpiryRunner($queries, $commands, $clock))->run(2, 2);
+        $report = (new CredentialExpiryRunner($queryBus, $commandBus, $clock))->run(2, 2);
         self::assertSame(
             ['pages' => 2, 'dispatched' => 3, 'remaining' => 0, 'stalled' => false, 'budget_exhausted' => false],
             $report
@@ -90,13 +90,13 @@ final class CredentialExpiryRunnerTest extends TestCase
     public function testUnchangedWorkStopsWithoutBusySpin(): void
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::exactly(2))->method('fetch')->willReturn([$this->item('activation', $at)]);
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $commands->expects(self::once())->method('execute');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::exactly(2))->method('fetch')->willReturn([$this->item('activation', $at)]);
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $commandBus->expects(self::once())->method('execute');
         self::assertSame(
             ['pages' => 1, 'dispatched' => 1, 'remaining' => 1, 'stalled' => true, 'budget_exhausted' => false],
-            (new CredentialExpiryRunner($queries, $commands, $this->clock($at)))->run()
+            (new CredentialExpiryRunner($queryBus, $commandBus, $this->clock($at)))->run()
         );
     }
 
@@ -106,16 +106,16 @@ final class CredentialExpiryRunnerTest extends TestCase
     public function testBudgetExhaustionIsNotAnEmptyQueue(): void
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::exactly(2))->method('fetch')->willReturnOnConsecutiveCalls(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::exactly(2))->method('fetch')->willReturnOnConsecutiveCalls(
             [$this->item('activation', $at)],
             [$this->item('password_reset', $at)]
         );
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $commands->expects(self::once())->method('execute');
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $commandBus->expects(self::once())->method('execute');
         self::assertSame(
             ['pages' => 1, 'dispatched' => 1, 'remaining' => 1, 'stalled' => false, 'budget_exhausted' => true],
-            (new CredentialExpiryRunner($queries, $commands, $this->clock($at)))->run(1, 1)
+            (new CredentialExpiryRunner($queryBus, $commandBus, $this->clock($at)))->run(1, 1)
         );
     }
 
@@ -124,13 +124,13 @@ final class CredentialExpiryRunnerTest extends TestCase
      */
     public function testEmptyDiscoveryDoesNotDispatch(): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->willReturn([]);
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->willReturn([]);
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $runner = new CredentialExpiryRunner(
-            $queries,
-            $commands,
+            $queryBus,
+            $commandBus,
             $this->clock(new DateTimeImmutable('2026-10-01T12:00:00Z'))
         );
         self::assertSame(0, $runner->run()['dispatched']);
@@ -142,14 +142,14 @@ final class CredentialExpiryRunnerTest extends TestCase
     public function testFailurePropagatesBeforeAnotherDispatch(): void
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->willReturn([
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->willReturn([
             $this->item('activation', $at), $this->item('password_reset', $at)
         ]);
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $commands->expects(self::once())->method('execute')->willThrowException(new RuntimeException('private'));
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $commandBus->expects(self::once())->method('execute')->willThrowException(new RuntimeException('private'));
         $this->expectException(RuntimeException::class);
-        (new CredentialExpiryRunner($queries, $commands, $this->clock($at)))->run();
+        (new CredentialExpiryRunner($queryBus, $commandBus, $this->clock($at)))->run();
     }
 
     /**
@@ -158,14 +158,14 @@ final class CredentialExpiryRunnerTest extends TestCase
     #[DataProvider('invalidBounds')]
     public function testRejectsInvalidBounds(int $size, int $pages): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $this->expectException(InvalidArgumentException::class);
         $runner = new CredentialExpiryRunner(
-            $queries,
-            $commands,
+            $queryBus,
+            $commandBus,
             $this->clock(new DateTimeImmutable('2026-10-01T12:00:00Z'))
         );
         $runner->run($size, $pages);

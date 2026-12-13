@@ -23,7 +23,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
     /**
      * Constructs AuthenticationEvents
      */
-    public function __construct(private EventDispatcher $events)
+    public function __construct(private EventDispatcher $eventDispatcher)
     {
     }
 
@@ -32,7 +32,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
      */
     public function trigger(Event $event): void
     {
-        $this->events->trigger($this->redact($event));
+        $this->eventDispatcher->trigger($this->redact($event));
     }
 
     /**
@@ -42,7 +42,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
     {
         /** @var Event $event */
         $event = $eventMessage->payload();
-        $this->events->dispatch(new EventMessage(
+        $this->eventDispatcher->dispatch(new EventMessage(
             $eventMessage->id(),
             $eventMessage->timestamp(),
             $this->redact($event),
@@ -55,7 +55,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
      */
     public function register(EventSubscriber $subscriber): void
     {
-        $this->events->register($subscriber);
+        $this->eventDispatcher->register($subscriber);
     }
 
     /**
@@ -63,7 +63,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
      */
     public function unregister(EventSubscriber $subscriber): void
     {
-        $this->events->unregister($subscriber);
+        $this->eventDispatcher->unregister($subscriber);
     }
 
     /**
@@ -71,7 +71,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
      */
     public function addHandler(string $eventType, callable $handler, int $priority = 0): void
     {
-        $this->events->addHandler($eventType, $handler, $priority);
+        $this->eventDispatcher->addHandler($eventType, $handler, $priority);
     }
 
     /**
@@ -79,7 +79,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
      */
     public function getHandlers(?string $eventType = null): array
     {
-        return $this->events->getHandlers($eventType);
+        return $this->eventDispatcher->getHandlers($eventType);
     }
 
     /**
@@ -87,7 +87,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
      */
     public function hasHandlers(?string $eventType = null): bool
     {
-        return $this->events->hasHandlers($eventType);
+        return $this->eventDispatcher->hasHandlers($eventType);
     }
 
     /**
@@ -95,7 +95,7 @@ final readonly class AuthenticationEvents implements EventDispatcher
      */
     public function removeHandler(string $eventType, callable $handler): void
     {
-        $this->events->removeHandler($eventType, $handler);
+        $this->eventDispatcher->removeHandler($eventType, $handler);
     }
 
     /**

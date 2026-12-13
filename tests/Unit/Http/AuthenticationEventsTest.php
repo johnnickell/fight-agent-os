@@ -29,8 +29,8 @@ final class AuthenticationEventsTest extends TestCase
     public function testSessionFailure(string $operation): void
     {
         $failure = new RedactedCommandFailed($operation, ['component' => 'private-marker'], 'private diagnostic');
-        $dispatcher = $this->createMock(EventDispatcher::class);
-        $dispatcher->expects(self::once())->method('trigger')->with(self::callback(
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::once())->method('trigger')->with(self::callback(
             static fn(Event $event): bool => $event instanceof RedactedCommandFailed && $event->toArray() === [
                 'command_class' => $operation,
                 'command_data'  => [],
@@ -38,7 +38,7 @@ final class AuthenticationEventsTest extends TestCase
             ]
         ));
 
-        (new AuthenticationEvents($dispatcher))->trigger($failure);
+        (new AuthenticationEvents($eventDispatcher))->trigger($failure);
     }
 
     /**
@@ -50,8 +50,8 @@ final class AuthenticationEventsTest extends TestCase
             new RequestPasswordReset(EmailAddress::fromString('private@example.test')),
             'Private failure details'
         ));
-        $dispatcher = $this->createMock(EventDispatcher::class);
-        $dispatcher->expects(self::once())->method('dispatch')->with(self::callback(
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::once())->method('dispatch')->with(self::callback(
             static function (EventMessage $public) use ($message): bool {
                 self::assertEquals($message->id(), $public->id());
                 self::assertEquals($message->timestamp(), $public->timestamp());
@@ -68,7 +68,7 @@ final class AuthenticationEventsTest extends TestCase
             }
         ));
 
-        new AuthenticationEvents($dispatcher)->dispatch($message);
+        new AuthenticationEvents($eventDispatcher)->dispatch($message);
     }
 
     /**
@@ -78,25 +78,25 @@ final class AuthenticationEventsTest extends TestCase
     {
         $event = $this->createStub(Event::class);
         $subscriber = $this->createStub(EventSubscriber::class);
-        $dispatcher = $this->createMock(EventDispatcher::class);
-        $events = new AuthenticationEvents($dispatcher);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $authenticationEvents = new AuthenticationEvents($eventDispatcher);
         $handler = static fn (): null => null;
-        $dispatcher->expects(self::once())->method('trigger')->with(self::identicalTo($event));
-        $dispatcher->expects(self::once())->method('register')->with($subscriber);
-        $dispatcher->expects(self::once())->method('addHandler')->with(Event::class, $handler, 15);
-        $dispatcher->expects(self::once())->method('hasHandlers')->with(Event::class)->willReturn(true);
+        $eventDispatcher->expects(self::once())->method('trigger')->with(self::identicalTo($event));
+        $eventDispatcher->expects(self::once())->method('register')->with($subscriber);
+        $eventDispatcher->expects(self::once())->method('addHandler')->with(Event::class, $handler, 15);
+        $eventDispatcher->expects(self::once())->method('hasHandlers')->with(Event::class)->willReturn(true);
         $handlers = [Event::class => [$handler]];
-        $dispatcher->expects(self::once())->method('getHandlers')->with(Event::class)->willReturn($handlers);
-        $dispatcher->expects(self::once())->method('removeHandler')->with(Event::class, $handler);
-        $dispatcher->expects(self::once())->method('unregister')->with($subscriber);
+        $eventDispatcher->expects(self::once())->method('getHandlers')->with(Event::class)->willReturn($handlers);
+        $eventDispatcher->expects(self::once())->method('removeHandler')->with(Event::class, $handler);
+        $eventDispatcher->expects(self::once())->method('unregister')->with($subscriber);
 
-        $events->register($subscriber);
-        $events->addHandler(Event::class, $handler, 15);
-        self::assertTrue($events->hasHandlers(Event::class));
-        self::assertSame($handlers, $events->getHandlers(Event::class));
-        $events->trigger($event);
-        $events->removeHandler(Event::class, $handler);
-        $events->unregister($subscriber);
+        $authenticationEvents->register($subscriber);
+        $authenticationEvents->addHandler(Event::class, $handler, 15);
+        self::assertTrue($authenticationEvents->hasHandlers(Event::class));
+        self::assertSame($handlers, $authenticationEvents->getHandlers(Event::class));
+        $authenticationEvents->trigger($event);
+        $authenticationEvents->removeHandler(Event::class, $handler);
+        $authenticationEvents->unregister($subscriber);
     }
 
     /**

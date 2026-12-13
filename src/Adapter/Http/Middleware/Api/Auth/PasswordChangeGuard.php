@@ -23,7 +23,7 @@ final readonly class PasswordChangeGuard implements MiddlewareInterface
     /**
      * Constructs PasswordChangeGuard
      */
-    public function __construct(private HmacCsrfProofs $origins, private AuthAdmission $admission)
+    public function __construct(private HmacCsrfProofs $csrfProofs, private AuthAdmission $admission)
     {
     }
 
@@ -56,10 +56,10 @@ final readonly class PasswordChangeGuard implements MiddlewareInterface
         }
         if (
             $request->getMethod() !== 'POST' || $uri->getScheme() !== 'https'
-            || !$this->origins->acceptsOrigin($origin) || !is_string($rawHost)
-            || !$this->origins->acceptsOrigin('https://'.$rawHost)
+            || !$this->csrfProofs->acceptsOrigin($origin) || !is_string($rawHost)
+            || !$this->csrfProofs->acceptsOrigin('https://'.$rawHost)
             || count($request->getHeader('Host')) !== 1 || count($request->getHeader('Origin')) !== 1
-            || !$this->origins->acceptsOrigin($request->getHeaderLine('Origin'))
+            || !$this->csrfProofs->acceptsOrigin($request->getHeaderLine('Origin'))
             || $uri->getQuery() !== '' || $uri->getUserInfo() !== '' || $uri->getFragment() !== ''
             || count($request->getHeader('Content-Type')) !== 1
             || preg_match(

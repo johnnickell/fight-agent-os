@@ -47,8 +47,9 @@ final readonly class ListDirectoryUsersHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): UserDirectoryPage
     {
+        /** @var ListDirectoryUsers $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof ListDirectoryUsers) {
+        if ($queryMessage->payloadType()->toClassName() !== ListDirectoryUsers::class) {
             throw new InvalidArgumentException('Unexpected directory query.');
         }
 
@@ -85,9 +86,9 @@ final readonly class ListDirectoryUsersHandler implements QueryHandler
                 }
                 $assigned[] = $roles[$key];
             }
-            usort($assigned, static fn(RoleView $a, RoleView $b): int => strcmp(
-                $a->getName()->toString(),
-                $b->getName()->toString()
+            usort($assigned, static fn(RoleView $leftRole, RoleView $rightRole): int => strcmp(
+                $leftRole->getName()->toString(),
+                $rightRole->getName()->toString()
             ));
             $users[$userKey] = new DirectoryUser($user, $assigned);
         }

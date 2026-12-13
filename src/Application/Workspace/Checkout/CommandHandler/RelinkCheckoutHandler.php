@@ -8,27 +8,36 @@ use App\Application\Workspace\Checkout\CheckoutLinkAudit;
 use App\Application\Workspace\Checkout\CheckoutLinkConfirmation;
 use App\Application\Workspace\Checkout\InspectCheckoutLink;
 use App\Application\Workspace\Checkout\View\CheckoutLinkImpact;
+use App\Domain\Messaging\RedactedCommandAttempt;
 use App\Domain\Workspace\Checkout\Checkout;
 use App\Domain\Workspace\Checkout\CheckoutContinuity;
 use App\Domain\Workspace\Checkout\CheckoutEvidence;
+use App\Domain\Workspace\Checkout\CheckoutId;
 use App\Domain\Workspace\Checkout\CheckoutRepository;
 use App\Domain\Workspace\Checkout\CheckoutSourceMatch;
 use App\Domain\Workspace\Checkout\Command\RelinkCheckout;
 use App\Domain\Workspace\Checkout\Event\CheckoutRelinked;
 use App\Domain\Workspace\Host\Host;
+use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Host\HostRepository;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectConflict;
+use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectRepository;
+use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Worktree\Worktree;
+use App\Domain\Workspace\Worktree\WorktreeId;
 use App\Domain\Workspace\Worktree\WorktreeRepository;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Class RelinkCheckoutHandler
@@ -69,34 +78,76 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var RelinkCheckout $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof RelinkCheckout) {
+        if ($commandMessage->payloadType()->toClassName() !== RelinkCheckout::class) {
             throw new InvalidArgumentException('Unexpected Checkout command.');
         }
-        [$project, $replacement, $superseded] = $this->confirm($command);
-        $this->transactionalUnitOfWork->commitTransactional(function () use (
-            $project,
-            $replacement,
-            $command,
-            $superseded
-        ): void {
-            $this->checkoutRepository->advanceProjectRevision($project);
-            $at = $this->clock->now();
-            if ($superseded === null) {
-                $this->checkoutRepository->relink($replacement->getCheckout());
-                $this->worktreeRepository->relink($replacement);
-                $this->checkoutLinkAudit->relinked($replacement, $command->getActorId(), $at);
+        $workspaceId = $command->getWorkspaceId();
+        $projectId = $command->getProjectId();
+        $hostId = $command->getHostId();
+        $rootLocator = $command->getRootLocator();
+        $relativePath = $command->getRelativePath();
+        $expectedRevision = $command->getExpectedRevision();
+        $worktreeId = $command->getWorktreeId();
+        $confirmation = $command->getConfirmation();
+        $actorId = $command->getActorId();
+        $replacementCheckoutId = $command->getReplacementCheckoutId();
+        $replacementWorktreeId = $command->getReplacementWorktreeId();
+        $committed = false;
+        try {
+            [$project, $replacement, $superseded] = $this->confirm(
+                $workspaceId,
+                $projectId,
+                $hostId,
+                $rootLocator,
+                $relativePath,
+                $expectedRevision,
+                $worktreeId,
+                $confirmation,
+                $actorId,
+                $replacementCheckoutId,
+                $replacementWorktreeId
+            );
+            $this->transactionalUnitOfWork->commitTransactional(function () use (
+                $project,
+                $replacement,
+                $actorId,
+                $superseded
+            ): void {
+                $this->checkoutRepository->advanceProjectRevision($project);
+                $timestamp = $this->clock->now();
+                if ($superseded === null) {
+                    $this->checkoutRepository->relink($replacement->getCheckout());
+                    $this->worktreeRepository->relink($replacement);
+                    $this->checkoutLinkAudit->relinked($replacement, $actorId, $timestamp);
 
-                return;
+                    return;
+                }
+                $this->checkoutRepository->supersede($superseded->getCheckout());
+                $this->worktreeRepository->releaseLocations($superseded->getCheckout()->getId());
+                $this->checkoutRepository->add($replacement->getCheckout());
+                $this->worktreeRepository->add($replacement);
+                $this->checkoutLinkAudit->superseded($superseded, $actorId, $timestamp);
+                $this->checkoutLinkAudit->linked($replacement, true, $actorId, $timestamp);
+            });
+            $committed = true;
+            $this->eventDispatcher->trigger(new CheckoutRelinked(
+                $project->getId(),
+                $replacement->getCheckout()->getId()
+            ));
+        } catch (Throwable $failure) {
+            $description = $committed ? 'Checkout relink committed; event delivery failed.' : 'Checkout relink failed.';
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent(
+                    new RedactedCommandAttempt('relink_checkout'),
+                    $description
+                ));
+            } catch (Throwable) {
+                // Do not replace the original failure.
             }
-            $this->checkoutRepository->supersede($superseded->getCheckout());
-            $this->worktreeRepository->releaseLocations($superseded->getCheckout()->getId());
-            $this->checkoutRepository->add($replacement->getCheckout());
-            $this->worktreeRepository->add($replacement);
-            $this->checkoutLinkAudit->superseded($superseded, $command->getActorId(), $at);
-            $this->checkoutLinkAudit->linked($replacement, true, $command->getActorId(), $at);
-        });
-        $this->eventDispatcher->trigger(new CheckoutRelinked($project->getId(), $replacement->getCheckout()->getId()));
+            throw $failure;
+        }
     }
 
     /**
@@ -104,19 +155,27 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
      *
      * @return array{Project, Worktree, ?Worktree}
      */
-    private function confirm(RelinkCheckout $command): array
-    {
-        $project = $this->projectRepository->getById(
-            $command->getWorkspaceId(),
-            $command->getProjectId()
-        ) ?? throw new ResourceNotFound();
+    private function confirm(
+        WorkspaceId $workspaceId,
+        ProjectId $projectId,
+        HostId $hostId,
+        string $rootLocator,
+        string $relativePath,
+        int $expectedRevision,
+        WorktreeId $worktreeId,
+        string $confirmation,
+        UserId $actorId,
+        CheckoutId $replacementCheckoutId,
+        WorktreeId $replacementWorktreeId
+    ): array {
+        $project = $this->projectRepository->getById($workspaceId, $projectId) ?? throw new ResourceNotFound();
         $host = $project->isActive() ? $this->hostRepository->findInitial() : null;
         [$reason, $evidence] = $this->inspectCheckoutLink->observe(
             $project,
             $host,
-            $command->getHostId(),
-            $command->getRootLocator(),
-            $command->getRelativePath()
+            $hostId,
+            $rootLocator,
+            $relativePath
         );
         $reason ??= CheckoutSourceMatch::decide(
             $project,
@@ -129,14 +188,11 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
         $continuity = $evidence?->getContinuity();
         if (
             !CheckoutSourceMatch::allowsLink($reason) || $host === null || $continuity === null
-            || $project->getCheckoutRevision() !== $command->getExpectedRevision()
+            || $project->getCheckoutRevision() !== $expectedRevision
         ) {
             throw new ProjectConflict('checkout_confirmation');
         }
-        $existing = $this->worktreeRepository->get(
-            $project->getId(),
-            $command->getWorktreeId()
-        ) ?? throw new ResourceNotFound();
+        $existing = $this->worktreeRepository->get($project->getId(), $worktreeId) ?? throw new ResourceNotFound();
         $replace = $existing->getCheckout()->getHostId()->equals($host->getId())
             && $existing->canBeReplacedBy($evidence);
         $reconfirmed = null;
@@ -153,8 +209,8 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
             $this->worktreeRepository->forProject($project->getId())
         );
         $this->checkoutLinkConfirmation->require(
-            $command->getConfirmation(),
-            $command->getActorId(),
+            $confirmation,
+            $actorId,
             $project,
             $host,
             $evidence,
@@ -176,7 +232,7 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
             return [$project, $reconfirmed, null];
         }
         $checkout = new Checkout(
-            $command->getReplacementCheckoutId(),
+            $replacementCheckoutId,
             $project->getWorkspaceId(),
             $project->getId(),
             $host->getId(),
@@ -186,7 +242,7 @@ final readonly class RelinkCheckoutHandler implements CommandHandler
         );
 
         return [$project, new Worktree(
-            $command->getReplacementWorktreeId(),
+            $replacementWorktreeId,
             $checkout,
             $evidence->getRootLocator(),
             $evidence->getWorktree(),

@@ -30,9 +30,9 @@ final class DependencyRetirement
     {
         $checkout = $installation->checkout;
         clearstatcache(true);
-        $info = @lstat($checkout);
-        Native::require(is_array($info), 'Cannot identify dependency filesystem');
-        $device = $info['dev'];
+        $fileStat = @lstat($checkout);
+        Native::require(is_array($fileStat), 'Cannot identify dependency filesystem');
+        $device = $fileStat['dev'];
         $selection = self::selection($checkout, $device);
         if ($selection['entries'] === []) {
             return;
@@ -305,23 +305,23 @@ final class DependencyRetirement
     private static function entry(string $path, int $device): string
     {
         clearstatcache(true);
-        $info = @lstat($path);
+        $fileStat = @lstat($path);
         Native::require(
-            is_array($info) && $info['uid'] === posix_getuid() && $info['dev'] === $device
+            is_array($fileStat) && $fileStat['uid'] === posix_getuid() && $fileStat['dev'] === $device
             && realpath(dirname($path)) === dirname($path),
             'Dependency entry changed or has an alias, foreign owner or filesystem: '.$path
         );
-        $kind = $info['mode'] & 0170000;
-        $identity = $kind.':'.$info['ino'].':'.$info['mode'];
+        $kind = $fileStat['mode'] & 0170000;
+        $identity = $kind.':'.$fileStat['ino'].':'.$fileStat['mode'];
         if ($kind === self::DIRECTORY) {
             // Our own unlinks change directory timestamps and link counts.
             return $identity;
         }
         Native::require(
-            in_array($kind, [0100000, 0120000], true) && $info['nlink'] === 1,
+            in_array($kind, [0100000, 0120000], true) && $fileStat['nlink'] === 1,
             'Special or hard-linked dependency entry retained: '.$path
         );
 
-        return $identity.':'.$info['mtime'].':'.$info['ctime'].':'.$info['size'];
+        return $identity.':'.$fileStat['mtime'].':'.$fileStat['ctime'].':'.$fileStat['size'];
     }
 }

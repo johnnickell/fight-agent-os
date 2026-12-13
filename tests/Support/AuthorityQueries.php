@@ -32,26 +32,26 @@ final class AuthorityQueries
      */
     public static function through(QueryHandler ...$handlers): QueryBus
     {
-        $router = new InMemoryQueryRouter();
+        $queryRouter = new InMemoryQueryRouter();
         foreach ($handlers as $handler) {
-            $router->registerHandler($handler::queryRegistration(), $handler);
+            $queryRouter->registerHandler($handler::queryRegistration(), $handler);
         }
 
-        return new QueryPipeline(new RoutingQueryBus($router));
+        return new QueryPipeline(new RoutingQueryBus($queryRouter));
     }
 
     /**
      * Builds installation admission queries against the supplied repository fixtures
      */
     public static function installation(
-        UserRepository $users,
-        RoleRepository $roles,
-        PermissionRepository $permissions
+        UserRepository $userRepository,
+        RoleRepository $roleRepository,
+        PermissionRepository $permissionRepository
     ): QueryBus {
         return self::through(
-            new GetUserByIdHandler($users),
-            new GetRoleByNameHandler($roles),
-            new GetPermissionByNameHandler($permissions)
+            new GetUserByIdHandler($userRepository),
+            new GetRoleByNameHandler($roleRepository),
+            new GetPermissionByNameHandler($permissionRepository)
         );
     }
 

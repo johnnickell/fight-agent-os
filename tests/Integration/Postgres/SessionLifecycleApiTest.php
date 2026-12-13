@@ -83,12 +83,12 @@ final class SessionLifecycleApiTest extends TestCase
         $container = $this->app->getContainer();
         self::assertInstanceOf(Container::class, $container);
         $this->container = $container;
-        $tokens = new AccessTokens();
-        $this->journeySecrets = [$tokens->secret, bin2hex($tokens->secret)];
-        $this->clock = $tokens->clock;
+        $accessTokenFixture = new AccessTokens();
+        $this->journeySecrets = [$accessTokenFixture->secret, bin2hex($accessTokenFixture->secret)];
+        $this->clock = $accessTokenFixture->clock;
         $this->clock->time = new DateTimeImmutable('2026-10-20T00:00:00.654321Z');
         $container->set(Clock::class, fn(): Clock => $this->clock);
-        $container->set(TokenEncoder::class, static fn(): TokenEncoder => $tokens->jwt);
+        $container->set(TokenEncoder::class, static fn(): TokenEncoder => $accessTokenFixture->jwt);
         $this->logs = new TestHandler();
         $container->get('http.failure.logger')->setHandlers([$this->logs]);
         $this->password = 'é'.bin2hex(random_bytes(8));
@@ -137,9 +137,9 @@ final class SessionLifecycleApiTest extends TestCase
         $metadata = $this->connection->fetchAllAssociative('SELECT * FROM session_presentation');
         self::assertCount(1, $metadata);
         $steps = $remember ? 13 : 2;
-        for ($i = 0; $i < $steps; ++$i) {
+        for ($index = 0; $index < $steps; ++$index) {
             $next = $this->clock->now()->modify($remember ? '+29 days' : '+23 hours 30 minutes');
-            $this->clock->time = $i === $steps - 1 ? $absolute->modify('-1 hour') : $next;
+            $this->clock->time = $index === $steps - 1 ? $absolute->modify('-1 hour') : $next;
             $response = $this->request('refresh', $credential);
             $data = $this->check($response, 200, 'refresh')['data'];
             self::assertSame(900, $data['expires_at'] - $data['issued_at']);
@@ -336,8 +336,8 @@ final class SessionLifecycleApiTest extends TestCase
     {
         $bodies = ['', '[]', '{', '{"credential":"private"}', '{"refresh_token":"private"}',
             '{"a":1,"a":2}', str_repeat(' ', 65537)];
-        foreach ($bodies as $i => $raw) {
-            yield 'body '.$i => [$raw, [], 400];
+        foreach ($bodies as $index => $raw) {
+            yield 'body '.$index => [$raw, [], 400];
         }
         foreach (LoginApiTest::invalidHeaders() as $key => [$name, $value]) {
             yield 'header '.$key => ['{}', [$name => $value], $name === 'Content-Type' ? 400 : 403];
@@ -405,7 +405,7 @@ final class SessionLifecycleApiTest extends TestCase
         $credential = $this->login();
         foreach (['refresh', 'logout'] as $operation) {
             $this->connection->executeStatement('TRUNCATE auth_rate_limits');
-            for ($i = 0; $i < 20; ++$i) {
+            for ($index = 0; $index < 20; ++$index) {
                 $status = $operation === 'refresh' ? 401 : 200;
                 $this->assertDeleted($this->request($operation, null), $status, $operation);
             }
@@ -467,7 +467,7 @@ final class SessionLifecycleApiTest extends TestCase
         $this->clock->time = $this->clock->now()->modify('+1 second');
         $children = [];
         try {
-            for ($i = 0; $i < ($winner === 'refresh' ? 2 : 1); ++$i) {
+            for ($index = 0; $index < ($winner === 'refresh' ? 2 : 1); ++$index) {
                 $pipes = [];
                 $process = proc_open(
                     [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\RefreshRaceWorker::run();'],
@@ -490,22 +490,24 @@ final class SessionLifecycleApiTest extends TestCase
             if ($winner === 'logout') {
                 $this->assertDeleted($this->request('logout', $credential), 200, 'logout');
             } elseif ($winner === 'disable' || $winner === 'version') {
-                $users = $this->container->get(UserRepository::class);
+                $userRepository = $this->container->get(UserRepository::class);
                 $id = UserId::fromString($this->connection->fetchOne('SELECT id FROM users'));
-                $this->container->get(Connection::class)->transactional(function () use ($users, $id, $winner): void {
-                    $expected = $users->getById($id);
+                $this->container->get(
+                    Connection::class
+                )->transactional(function () use ($userRepository, $id, $winner): void {
+                    $expected = $userRepository->getById($id);
                     self::assertInstanceOf(User::class, $expected);
                     $replacement = clone $expected;
                     if ($winner === 'disable') {
                         $replacement->disable($this->clock->now());
-                        self::assertTrue($users->replaceLifecycleState($expected, $replacement));
+                        self::assertTrue($userRepository->replaceLifecycleState($expected, $replacement));
                     } else {
                         $replacement->changePassword($expected->getPasswordHash(), $this->clock->now());
-                        self::assertTrue($users->replaceAuthenticationAuthority($expected, $replacement));
+                        self::assertTrue($userRepository->replaceAuthenticationAuthority($expected, $replacement));
                     }
                 });
             }
-            foreach ($children as $i => [$process, $pipes]) {
+            foreach ($children as $index => [$process, $pipes]) {
                 fwrite($pipes[0], "go\n");
                 fflush($pipes[0]);
                 $status = trim((string) fgets($pipes[1]));
@@ -513,7 +515,7 @@ final class SessionLifecycleApiTest extends TestCase
                     stream_set_timeout($pipes[2], 2);
                     self::fail('Contender exited without a safe status.');
                 }
-                self::assertSame($winner === 'refresh' ? ($i === 0 ? '200' : '409') : '401', $status);
+                self::assertSame($winner === 'refresh' ? ($index === 0 ? '200' : '409') : '401', $status);
             }
             self::assertSame(
                 $winner === 'refresh' ? 1 : 0,
@@ -622,9 +624,9 @@ final class SessionLifecycleApiTest extends TestCase
         self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/D', $response->getHeaderLine('X-Correlation-ID'));
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress('/api/v1/auth/'.$operation, 'post'),
             $response
         );

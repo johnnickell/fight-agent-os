@@ -100,16 +100,16 @@ final class UserDirectoryApiTest extends TestCase
         $this->observeJourneyDiagnostics($container);
         $container->set(Clock::class, static fn(): Clock => $tokens->clock);
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
-        $container->set(AuthenticateAccessToken::class, static fn(Container $c) => new AuthenticateAccessToken(
+        $container->set(AuthenticateAccessToken::class, static fn(Container $container) => new AuthenticateAccessToken(
             $tokens->jwt,
-            AuthorityQueries::withClock($c, $tokens->clock)
+            AuthorityQueries::withClock($container, $tokens->clock)
         ));
-        $container->set(AuthoritativePrincipalResolver::class, static fn(Container $c) =>
+        $container->set(AuthoritativePrincipalResolver::class, static fn(Container $container) =>
             new AuthoritativePrincipalResolver(
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $c->get(RoleRepository::class),
-                $c->get(PermissionRepository::class),
+                $container->get(UserRepository::class),
+                $container->get(RefreshSessionRepository::class),
+                $container->get(RoleRepository::class),
+                $container->get(PermissionRepository::class),
                 $tokens->clock
             ));
         AppFactory::setContainer($container);
@@ -398,28 +398,29 @@ final class UserDirectoryApiTest extends TestCase
      */
     public function testRoleResolutionFailure(): void
     {
-        $logs = new TestHandler();
-        $this->container->get('http.failure.logger')->setHandlers([$logs]);
-        $this->container->set(ListDirectoryUsersHandler::class, function (Container $c): ListDirectoryUsersHandler {
-            $bus = $c->get(QueryBus::class);
-            $queries = $this->createStub(QueryBus::class);
-            $queries->method('fetch')->willReturnCallback(static function (Query $query) use ($bus): mixed {
+        $logHandler = new TestHandler();
+        $this->container->get('http.failure.logger')->setHandlers([$logHandler]);
+        $handlerFactory = function (Container $container): ListDirectoryUsersHandler {
+            $realQueryBus = $container->get(QueryBus::class);
+            $queryBus = $this->createStub(QueryBus::class);
+            $queryBus->method('fetch')->willReturnCallback(static function (Query $query) use ($realQueryBus): mixed {
                 if ($query instanceof GetRoleById) {
                     throw new \RuntimeException('private-SQL-provider-marker');
                 }
 
-                return $bus->fetch($query);
+                return $realQueryBus->fetch($query);
             });
 
-            return new ListDirectoryUsersHandler($queries);
-        });
+            return new ListDirectoryUsersHandler($queryBus);
+        };
+        $this->container->set(ListDirectoryUsersHandler::class, $handlerFactory);
         self::assertSame(
             ['status' => 'error', 'message' => 'Internal server error.'],
             $this->check($this->request(), 500)
         );
         self::assertSame(2, $this->probe->count());
-        self::assertCount(1, $logs->getRecords());
-        $record = $logs->getRecords()[0];
+        self::assertCount(1, $logHandler->getRecords());
+        $record = $logHandler->getRecords()[0];
         self::assertSame('HTTP request failed.', $record->message);
         self::assertSame(
             ['http_status', 'exception_type'],
@@ -538,12 +539,12 @@ final class UserDirectoryApiTest extends TestCase
         $this->container->get(Connection::class)->transactional(
             fn() => $this->container->get(UserRepository::class)->add($user)
         );
-        $this->container->set(GetUserAction::class, function (Container $c) use ($user): GetUserAction {
+        $this->container->set(GetUserAction::class, function (Container $container) use ($user): GetUserAction {
             $this->connection->executeStatement('DELETE FROM users WHERE id = ?', [$user->getId()->toString()]);
 
             return new GetUserAction(
-                $c->get(QueryBus::class),
-                $c->get(UserDetailResponder::class)
+                $container->get(QueryBus::class),
+                $container->get(UserDetailResponder::class)
             );
         });
         $this->check($this->request(target: '/'.$user->getId()->toString()), 404, true);
@@ -589,15 +590,15 @@ final class UserDirectoryApiTest extends TestCase
             $this->container->get(RoleRepository::class)->add($role);
             $this->container->get(UserRepository::class)->add($user);
         });
-        $this->container->set(GetUserAction::class, function (Container $c): GetUserAction {
-            $bus = $c->get(QueryBus::class);
-            $queries = $this->createStub(QueryBus::class);
-            $queries->method('fetch')->willReturnCallback(static fn(Query $query): mixed =>
-                $query instanceof GetRoleById ? null : $bus->fetch($query));
+        $this->container->set(GetUserAction::class, function (Container $container): GetUserAction {
+            $realQueryBus = $container->get(QueryBus::class);
+            $queryBus = $this->createStub(QueryBus::class);
+            $queryBus->method('fetch')->willReturnCallback(static fn(Query $query): mixed =>
+                $query instanceof GetRoleById ? null : $realQueryBus->fetch($query));
 
             return new GetUserAction(
-                $queries,
-                $c->get(UserDetailResponder::class)
+                $queryBus,
+                $container->get(UserDetailResponder::class)
             );
         });
         $this->check($this->request(target: '/'.$user->getId()->toString()), 500, true);
@@ -652,9 +653,9 @@ final class UserDirectoryApiTest extends TestCase
         foreach ($privateValues as $private) {
             self::assertStringNotContainsString($private, $body);
         }
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress($detail ? '/api/v1/users/{userId}' : '/api/v1/users', 'get'),
             $response
         );

@@ -11,12 +11,18 @@ use App\Domain\Authorization\MembershipEvidenceRepository;
 use App\Domain\Authorization\MembershipProgress;
 use App\Domain\Authorization\MembershipState;
 use App\Domain\Authorization\OperatorMembershipEvidence;
+use App\Domain\Authorization\TrustedOperator;
 use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\CommandHandler;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
+use Fight\Common\Domain\Value\Identifier\Uuid;
 use InvalidArgumentException;
 use Throwable;
 
@@ -35,7 +41,8 @@ final readonly class AddUserRoleHandler implements CommandHandler
         private InstallationAssignmentPolicy $assignmentPolicy,
         private MembershipProgress $membershipProgress,
         private TransactionalUnitOfWork $transactionalUnitOfWork,
-        private MembershipEvidenceRepository $membershipEvidenceRepository
+        private MembershipEvidenceRepository $membershipEvidenceRepository,
+        private EventDispatcher $eventDispatcher
     ) {
     }
 
@@ -52,18 +59,33 @@ final readonly class AddUserRoleHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var AddUserRole $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof AddUserRole) {
+        if ($commandMessage->payloadType()->toClassName() !== AddUserRole::class) {
             throw new InvalidArgumentException('Unexpected role assignment command.');
         }
         $userId = $command->userId();
         $roleId = $command->roleId();
-        $evidence = OperatorMembershipEvidence::membershipConfirmed(
-            $command->operator(),
-            $userId,
-            $roleId,
-            $command->invocationId()
-        );
+        $operator = $command->operator();
+        $invocationId = $command->invocationId();
+        try {
+            $this->addMembership($userId, $roleId, $operator, $invocationId);
+        } catch (Throwable $failure) {
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent($command, 'Role assignment incomplete.'));
+            } catch (Throwable) {
+                // Failure reporting must not replace the original error.
+            }
+            throw $failure;
+        }
+    }
+
+    /**
+     * Applies the assignment and reconciles acknowledgements without repeating a write
+     */
+    private function addMembership(UserId $userId, RoleId $roleId, TrustedOperator $operator, Uuid $invocationId): void
+    {
+        $evidence = OperatorMembershipEvidence::membershipConfirmed($operator, $userId, $roleId, $invocationId);
         try {
             $before = $this->assignmentPolicy->requireEligibleAssignment($userId, $roleId);
             $this->commandBus->execute(new AssignRoleToUser(SystemId::generate(), $userId, $roleId));

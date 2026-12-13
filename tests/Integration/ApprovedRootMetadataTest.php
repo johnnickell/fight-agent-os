@@ -374,9 +374,9 @@ final class ApprovedRootMetadataTest extends TestCase
      */
     private function registration(string $name, string $path): void
     {
-        $admin = self::COMMON.'/worktrees/'.$name;
-        $this->put($admin.'/gitdir', $path."/.git\n");
-        $this->put($admin.'/commondir', "../..\n");
+        $gitDirectory = self::COMMON.'/worktrees/'.$name;
+        $this->put($gitDirectory.'/gitdir', $path."/.git\n");
+        $this->put($gitDirectory.'/commondir', "../..\n");
     }
 
     /**

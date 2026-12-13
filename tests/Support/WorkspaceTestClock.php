@@ -61,19 +61,19 @@ final class WorkspaceTestClock
             new AccessKeyring((string) getenv('APP_ACCESS_TOKEN_CONFIG'), $clock),
             $clock
         ));
-        $container->set(AuthenticateAccessToken::class, static fn(Container $c): AuthenticateAccessToken =>
+        $container->set(AuthenticateAccessToken::class, static fn(Container $container): AuthenticateAccessToken =>
             new AuthenticateAccessToken(
-                $c->get(AccessJwt::class),
-                AuthorityQueries::withClock($c, $clock)
+                $container->get(AccessJwt::class),
+                AuthorityQueries::withClock($container, $clock)
             ));
         $container->set(AuthoritativePrincipalResolver::class, static fn(
-            Container $c
+            Container $container
         ): AuthoritativePrincipalResolver =>
             new AuthoritativePrincipalResolver(
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $c->get(RoleRepository::class),
-                $c->get(PermissionRepository::class),
+                $container->get(UserRepository::class),
+                $container->get(RefreshSessionRepository::class),
+                $container->get(RoleRepository::class),
+                $container->get(PermissionRepository::class),
                 $clock
             ));
     }

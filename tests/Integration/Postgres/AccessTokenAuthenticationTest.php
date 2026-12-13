@@ -72,8 +72,8 @@ use Tests\Support\AuthorityQueries;
 final class AccessTokenAuthenticationTest extends TestCase
 {
     private Connection $connection;
-    private PostgresUserRepository $users;
-    private PostgresRefreshSessionRepository $sessions;
+    private PostgresUserRepository $userRepository;
+    private PostgresRefreshSessionRepository $refreshSessionRepository;
     private AccessTokens $fixture;
 
     /**
@@ -89,12 +89,12 @@ final class AccessTokenAuthenticationTest extends TestCase
         ])->parse($url));
         $guard->assertConnected($this->connection, $expected);
         $this->connection->executeStatement('TRUNCATE users, refresh_sessions CASCADE');
-        $this->users = new PostgresUserRepository(
+        $this->userRepository = new PostgresUserRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection),
             new AuthenticationAuthorityFences($this->connection)
         );
-        $this->sessions = new PostgresRefreshSessionRepository(
+        $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
             new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
         );
@@ -124,7 +124,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         $hash = PasswordHash::fromString($hasher->hash('private-fixture-password'));
         $user = User::invite(UserId::generate(), EmailAddress::fromString('package-login@example.test'), $now);
         $user->activate($hash, $now);
-        $this->connection->transactional(fn() => $this->users->add($user));
+        $this->connection->transactional(fn() => $this->userRepository->add($user));
         $service = $this->authenticationService($hash);
         $tokens = $service->login('package-login@example.test', 'private-fixture-password');
         $token = $tokens->getAccessToken()->toString();
@@ -142,7 +142,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         self::assertTrue(new DateTimeImmutable('@'.$claims['exp']) <= $tokens->getAccessTokenExpiresAt());
         self::assertSame($claims['exp'], $tokens->getAccessTokenExpiresAt()->getTimestamp());
         self::assertSame($now, $this->fixture->clock->now());
-        $session = $this->sessions->getById($tokens->getRefreshSessionId());
+        $session = $this->refreshSessionRepository->getById($tokens->getRefreshSessionId());
         self::assertNotNull($session);
         self::assertSame($claims['iat'], $session->getCreatedAt()->getTimestamp());
         self::assertEquals($now, $session->getCreatedAt());
@@ -168,7 +168,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         self::assertSame(204, $authentication->process($this->routed($request), $next)->getStatusCode());
         self::assertNull($request->getAttribute(AuthenticationContext::class));
         self::assertTrue($this->connection->transactional(
-            fn() => $this->sessions->replace($session, $session->revoke())
+            fn() => $this->refreshSessionRepository->replace($session, $session->revoke())
         ));
         $this->assertUnauthorized($authentication, $request, $next);
     }
@@ -199,7 +199,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         $hash = PasswordHash::fromString((string) password_hash('fixture-password', PASSWORD_ARGON2ID));
         $user = User::invite(UserId::generate(), EmailAddress::fromString('refresh@example.test'), $created);
         $user->activate($hash, $created);
-        $this->connection->transactional(fn() => $this->users->add($user));
+        $this->connection->transactional(fn() => $this->userRepository->add($user));
         $credential = RefreshCredential::fromString(bin2hex(random_bytes(32)));
         $session = RefreshSession::start(
             RefreshSessionId::generate(),
@@ -223,8 +223,8 @@ final class AccessTokenAuthenticationTest extends TestCase
                 $context = new AuthenticateAccessToken(
                     $this->fixture->jwt,
                     AuthorityQueries::through(new CheckAccessSessionHandler(
-                        $this->users,
-                        $this->sessions,
+                        $this->userRepository,
+                        $this->refreshSessionRepository,
                         $this->fixture->clock
                     ))
                 )->authenticate($tokens->getAccessToken()->toString());
@@ -236,7 +236,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         }
 
         self::assertSame($offset >= 0, $denied, 'No grace at or after an exact persisted session deadline');
-        $persisted = $this->sessions->getById($session->getId());
+        $persisted = $this->refreshSessionRepository->getById($session->getId());
         self::assertNotNull($persisted);
         if ($offset >= 0) {
             self::assertNull($context);
@@ -293,9 +293,11 @@ final class AccessTokenAuthenticationTest extends TestCase
 
         unset($claims['private']);
         $valid = $this->fixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willThrowException(new \RuntimeException('SQL TOKEN KEY STACK PRIVATE MARKER'));
-        $authentication = $this->authentication($users);
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method(
+            'getById'
+        )->willThrowException(new \RuntimeException('SQL TOKEN KEY STACK PRIVATE MARKER'));
+        $authentication = $this->authentication($userRepository);
         $this->assertUnauthorized($authentication, $request->withHeader('Authorization', 'Bearer '.$valid), $next);
     }
 
@@ -330,11 +332,11 @@ final class AccessTokenAuthenticationTest extends TestCase
             );
         }
 
-        $this->connection->transactional(fn() => $this->users->add($user));
+        $this->connection->transactional(fn() => $this->userRepository->add($user));
         $owner = $user->getId();
         if ($case === 'wrong-owner') {
             $other = User::invite(UserId::generate(), EmailAddress::fromString('other@example.test'), $now);
-            $this->connection->transactional(fn() => $this->users->add($other));
+            $this->connection->transactional(fn() => $this->userRepository->add($other));
             $owner = $other->getId();
         }
 
@@ -400,7 +402,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         $throttle->method('allows')->willReturn(true);
 
         return new UserAuthentication(
-            $this->users,
+            $this->userRepository,
             $this->createStub(ActivationGrantRepository::class),
             new DbalTransactionalUnitOfWork($this->connection),
             $this->fixture->clock,
@@ -421,9 +423,9 @@ final class AccessTokenAuthenticationTest extends TestCase
     private function sessionLifecycle(): SessionLifecycle
     {
         return new SessionLifecycle(
-            $this->users,
-            $this->sessions,
-            new SessionRevocationService($this->sessions),
+            $this->userRepository,
+            $this->refreshSessionRepository,
+            new SessionRevocationService($this->refreshSessionRepository),
             new DbalTransactionalUnitOfWork($this->connection),
             $this->fixture->clock,
             $this->refreshCredentialGenerator(),
@@ -463,28 +465,29 @@ final class AccessTokenAuthenticationTest extends TestCase
     /**
      * Creates the production admission middleware with the guarded test repositories
      */
-    private function authentication(?UserRepository $users = null): ApiActionSecurity
+    private function authentication(?UserRepository $userRepository = null): ApiActionSecurity
     {
-        $users ??= $this->users;
-        $permissions = $this->createStub(PermissionRepository::class);
+        $userRepository ??= $this->userRepository;
+        $permissionRepository = $this->createStub(PermissionRepository::class);
 
         $queryBus = AuthorityQueries::through(
-            new CheckAccessSessionHandler($users, $this->sessions, $this->fixture->clock),
-            new GetPermissionByNameHandler($permissions)
+            new CheckAccessSessionHandler($userRepository, $this->refreshSessionRepository, $this->fixture->clock),
+            new GetPermissionByNameHandler($permissionRepository)
         );
 
         return new ApiActionSecurity(
             new BearerCredential(),
             new AuthenticateAccessToken($this->fixture->jwt, $queryBus),
             new AuthoritativePrincipalResolver(
-                $users,
-                $this->sessions,
+                $userRepository,
+                $this->refreshSessionRepository,
                 $this->createStub(RoleRepository::class),
-                $permissions,
+                $permissionRepository,
                 $this->fixture->clock
             ),
             $queryBus,
-            new PermissionGuard()
+            new PermissionGuard(),
+            new \App\Adapter\Authorization\InstallationPermissionAdmission($queryBus)
         );
     }
 
@@ -509,8 +512,8 @@ final class AccessTokenAuthenticationTest extends TestCase
         ServerRequestInterface $request,
         RequestHandlerInterface $next
     ): void {
-        $logs = new TestHandler();
-        $failure = \Tests\Support\ApiErrors::boundary(new Logger('auth-test', [$logs]));
+        $logHandler = new TestHandler();
+        $failure = \Tests\Support\ApiErrors::boundary(new Logger('auth-test', [$logHandler]));
         $pipeline = new class ($authentication, $next) implements RequestHandlerInterface {
             /**
              * Constructs RequestHandler
@@ -537,6 +540,6 @@ final class AccessTokenAuthenticationTest extends TestCase
         );
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $response->getHeaderLine('X-Correlation-ID'));
-        self::assertSame([], $logs->getRecords());
+        self::assertSame([], $logHandler->getRecords());
     }
 }

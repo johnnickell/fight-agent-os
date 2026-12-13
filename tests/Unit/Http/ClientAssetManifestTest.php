@@ -31,17 +31,20 @@ final class ClientAssetManifestTest extends TestCase
      */
     public function testCompleteDeploymentRendersShell(): void
     {
-        $files = $this->createMock(FilesystemReader::class);
-        $files->expects(self::once())->method('read')->with('manifest.json')
+        $filesystemReader = $this->createMock(FilesystemReader::class);
+        $filesystemReader->expects(self::once())->method('read')->with('manifest.json')
             ->willReturn(json_encode(self::ASSETS, JSON_THROW_ON_ERROR));
-        $files->method('fileExists')->willReturnCallback(static fn (string $path): bool => in_array($path, [
+        $filesystemReader->method('fileExists')->willReturnCallback(static fn (string $path): bool => in_array($path, [
             'prepaint-CCCCCCCC.js', 'main-AAAAAAAA.js', 'main-BBBBBBBB.css'
         ], true));
         $renderer = $this->createMock(TemplateEngine::class);
         $renderer->expects(self::once())->method('render')->with(self::anything(), self::callback(
             static fn (array $context): bool => ($context['assets'] ?? null) === self::ASSETS
         ))->willReturn('<main>Client shell</main>');
-        $action = new ClientShellAction(new ClientAssetManifest($files), new ClientShellResponder($renderer));
+        $action = new ClientShellAction(
+            new ClientAssetManifest($filesystemReader),
+            new ClientShellResponder($renderer)
+        );
         $response = $action->handle(
             new ServerRequestFactory()->createServerRequest('GET', '/'),
             new ResponseFactory()->createResponse()
@@ -58,15 +61,15 @@ final class ClientAssetManifestTest extends TestCase
     #[DataProvider('invalidManifests')]
     public function testUnavailableDeployment(?string $manifest): void
     {
-        $files = $this->createStub(FilesystemReader::class);
-        $read = $files->method('read');
+        $filesystemReader = $this->createStub(FilesystemReader::class);
+        $read = $filesystemReader->method('read');
         if ($manifest === null) {
             $read->willThrowException(UnableToReadFile::fromLocation('manifest.json', 'private path'));
         } else {
             $read->willReturn($manifest);
         }
-        $files->method('fileExists')->willReturn(false);
-        self::assertNull(new ClientAssetManifest($files)->read());
+        $filesystemReader->method('fileExists')->willReturn(false);
+        self::assertNull(new ClientAssetManifest($filesystemReader)->read());
     }
 
     /**
@@ -87,11 +90,11 @@ final class ClientAssetManifestTest extends TestCase
      */
     public function testForeignPrepaintNeverReachesStorage(): void
     {
-        $files = $this->createMock(FilesystemReader::class);
-        $files->method('read')->willReturn(json_encode(array_replace(self::ASSETS, [
+        $filesystemReader = $this->createMock(FilesystemReader::class);
+        $filesystemReader->method('read')->willReturn(json_encode(array_replace(self::ASSETS, [
             'prepaint' => 'https://assets.example.test/prepaint-CCCCCCCC.js'
         ]), JSON_THROW_ON_ERROR));
-        $files->expects(self::never())->method('fileExists');
-        self::assertNull(new ClientAssetManifest($files)->read());
+        $filesystemReader->expects(self::never())->method('fileExists');
+        self::assertNull(new ClientAssetManifest($filesystemReader)->read());
     }
 }

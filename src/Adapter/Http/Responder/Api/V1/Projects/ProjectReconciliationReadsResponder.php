@@ -133,7 +133,7 @@ final readonly class ProjectReconciliationReadsResponder
      *
      * Uses the shared private JSend response factory
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -211,6 +211,10 @@ final readonly class ProjectReconciliationReadsResponder
             }
         };
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success($data), 200, ['Cache-Control' => 'no-store']);
+        return $this->responseFactory->fromEnvelope(
+            JSendEnvelope::success($data),
+            200,
+            ['Cache-Control' => 'no-store']
+        );
     }
 }

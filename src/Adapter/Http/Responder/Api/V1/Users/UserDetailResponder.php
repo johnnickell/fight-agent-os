@@ -31,7 +31,7 @@ final readonly class UserDetailResponder
     /**
      * Constructs UserDetailResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -47,7 +47,7 @@ final readonly class UserDetailResponder
     {
         $presentation = UserRoleData::map([$user], $roles);
 
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new UserData($user, $presentation[$user->getUserId()->toString()])),
             200,
             ['Cache-Control' => 'no-store']

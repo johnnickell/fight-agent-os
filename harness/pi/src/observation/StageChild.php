@@ -20,7 +20,7 @@ final class StageChild
     /**
      * Constructs StageChild
      */
-    public function __construct(array $command, array $env, string $receipt)
+    public function __construct(array $command, array $environment, string $receipt)
     {
         // Wait for the monitor to verify the new group before exec. Pi itself sees EOF on stdin.
         $bootstrap = <<<'PHP'
@@ -48,7 +48,7 @@ final class StageChild
             [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
             $pipes,
             null,
-            $env
+            $environment
         );
         if (!is_resource($this->process)) {
             throw new RuntimeException('Pi process unavailable');

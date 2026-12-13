@@ -52,8 +52,8 @@ function stageArguments(array $argv): array
         'harness-package' => null,
         'observe-socket'  => null
     ];
-    for ($i = 1; $i < count($argv); $i++) {
-        $argument = $argv[$i];
+    for ($index = 1; $index < count($argv); $index++) {
+        $argument = $argv[$index];
         if (in_array($argument, ['--help', '-h'], true)) {
             echo "Run one Pi role with visible progress and private evidence.\n",
                 "Usage: php run-stage.php --attempt DIR --task TASK-NNNNN --role ROLE ",
@@ -61,7 +61,7 @@ function stageArguments(array $argv): array
                 "  [--timeout SECONDS] [--heartbeat SECONDS] [--harness-package DIR] [--observe-socket PATH]\n";
             exit(0);
         }
-        if ($argument === '--' && $i === count($argv) - 1) {
+        if ($argument === '--' && $index === count($argv) - 1) {
             break;
         }
         [$key, $value] = array_pad(explode('=', $argument, 2), 2, null);
@@ -69,7 +69,7 @@ function stageArguments(array $argv): array
             throw new InvalidArgumentException('unknown stage option');
         }
         if ($value === null) {
-            $value = $argv[++$i] ?? null;
+            $value = $argv[++$index] ?? null;
             if ($value === null || str_starts_with($value, '--')) {
                 throw new InvalidArgumentException("missing value for --$name");
             }
@@ -167,13 +167,13 @@ function consumeEvents(string &$buffer, string $chunk, StageProgress $progress):
 /**
  * Monitors the admitted stage and records its distinct process and monitor outcomes
  */
-function runStage(array $args, int $observationStarted): int
+function runStage(array $stageOptions, int $observationStarted): int
 {
     umask(0077);
-    if (!preg_match('/\ATASK-[0-9]{5}\z/', $args['task'])) {
+    if (!preg_match('/\ATASK-[0-9]{5}\z/', $stageOptions['task'])) {
         throw new RuntimeException('invalid TASK identity');
     }
-    $attempt = realpath($args['attempt']);
+    $attempt = realpath($stageOptions['attempt']);
     if ($attempt === false || !is_file($attempt.'/request.md') || !@mkdir($attempt.'/dispatch.lock', 0700)) {
         throw new RuntimeException('attempt must be fresh and contain request.md');
     }
@@ -187,7 +187,7 @@ function runStage(array $args, int $observationStarted): int
         }
     }
     $package = dirname(__DIR__, 2);
-    if ($args['harness-package'] !== null && realpath($args['harness-package']) !== $package) {
+    if ($stageOptions['harness-package'] !== null && realpath($stageOptions['harness-package']) !== $package) {
         throw new RuntimeException('selected package must own this monitor');
     }
     $checkout = realpath(getcwd());
@@ -202,7 +202,7 @@ function runStage(array $args, int $observationStarted): int
         'attempt'  => 1024
     ];
     foreach ($identityLimits as $name => $limit) {
-        $identity[$name] = display($args[$name] ?? $checkout, $limit);
+        $identity[$name] = display($stageOptions[$name] ?? $checkout, $limit);
     }
     $identity['attempt'] = display($attempt, 1024);
     [
@@ -213,13 +213,13 @@ function runStage(array $args, int $observationStarted): int
         'thinking'  => $thinking,
         'timeout'   => $timeout,
         'heartbeat' => $heartbeat
-    ] = $args;
+    ] = $stageOptions;
     $command = [
         'pi', '-e', $package, '--mode', 'json', '--session-dir', $attempt.'/sessions',
         '--name', "$task $role", '--provider', $provider, '--model', $model, '--thinking', $thinking,
         '--', '@'.$attempt.'/request.md'
     ];
-    $env = array_replace(getenv(), [
+    $environment = array_replace(getenv(), [
         'PI_PROVIDER'             => $provider,
         'PI_MODEL'                => $model,
         'PI_REASONING_LEVEL'      => $thinking,
@@ -240,8 +240,8 @@ function runStage(array $args, int $observationStarted): int
     $errors = createEvidence($attempt.'/stderr.log');
     $log = createEvidence($attempt.'/progress.log');
     $progress = new StageProgress($role, $log);
-    if ($args['observe-socket'] !== null) {
-        $progress->observeThrough(new SocketStageObservation($args['observe-socket'], $identity, $heartbeat));
+    if ($stageOptions['observe-socket'] !== null) {
+        $progress->observeThrough(new SocketStageObservation($stageOptions['observe-socket'], $identity, $heartbeat));
     }
     $progress->emit("Starting $task — $provider/$model, thinking=$thinking");
     $child = $receipt = null;
@@ -258,8 +258,8 @@ function runStage(array $args, int $observationStarted): int
     };
     try {
         $receipt = @fopen($receiptPath, 'x+be') ?: throw new RuntimeException('Cannot create Pi startup receipt');
-        $child = new StageChild($command, $env, $receiptPath);
-        if ($args['observe-socket'] === null) {
+        $child = new StageChild($command, $environment, $receiptPath);
+        if ($stageOptions['observe-socket'] === null) {
             try {
                 $progress->observeThrough(new PassiveStageObservation($identity, $heartbeat, $observationStarted));
             } catch (Throwable) {

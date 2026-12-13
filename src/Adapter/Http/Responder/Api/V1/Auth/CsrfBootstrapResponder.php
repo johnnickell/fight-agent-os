@@ -52,7 +52,7 @@ final readonly class CsrfBootstrapResponder
     /**
      * Constructs CsrfBootstrapResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -70,6 +70,10 @@ final readonly class CsrfBootstrapResponder
             );
         }
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success(new CsrfBootstrapData($result)), 200, $headers);
+        return $this->responseFactory->fromEnvelope(
+            JSendEnvelope::success(new CsrfBootstrapData($result)),
+            200,
+            $headers
+        );
     }
 }

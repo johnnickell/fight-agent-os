@@ -14,7 +14,9 @@ use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Class RegisterProjectHandler
@@ -48,23 +50,50 @@ final readonly class RegisterProjectHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var RegisterProject $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof RegisterProject) {
+        if ($commandMessage->payloadType()->toClassName() !== RegisterProject::class) {
             throw new InvalidArgumentException('Unexpected Project command.');
         }
-        $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
-            $project = Project::register(
-                $command->getProjectId(),
-                $command->getWorkspaceId(),
-                $command->getMetadata(),
-                $command->getSources(),
-                $command->getActorId(),
-                $this->clock->now()
-            );
-            $this->projectRepository->add($project);
-            $this->projectRegistrationAudit->record($project);
-        });
-        // Failure here is post-commit uncertainty, never proof that creation rolled back.
-        $this->eventDispatcher->trigger(new ProjectRegistered($command->getWorkspaceId(), $command->getProjectId()));
+        $projectId = $command->getProjectId();
+        $workspaceId = $command->getWorkspaceId();
+        $metadata = $command->getMetadata();
+        $sources = $command->getSources();
+        $actorId = $command->getActorId();
+        $committed = false;
+        try {
+            $this->transactionalUnitOfWork->commitTransactional(function () use (
+                $projectId,
+                $workspaceId,
+                $metadata,
+                $sources,
+                $actorId
+            ): void {
+                $project = Project::register(
+                    $projectId,
+                    $workspaceId,
+                    $metadata,
+                    $sources,
+                    $actorId,
+                    $this->clock->now()
+                );
+                $this->projectRepository->add($project);
+                $this->projectRegistrationAudit->record($project);
+            });
+            $committed = true;
+            $this->eventDispatcher->trigger(new ProjectRegistered($workspaceId, $projectId));
+        } catch (Throwable $failure) {
+            $failureMessage = match ($committed) {
+                true => 'Project registration committed; event delivery failed.',
+                false => 'Project registration failed.'
+            };
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent($command, $failureMessage));
+            } catch (Throwable) {
+                // Failure reporting must not replace the original error.
+            }
+
+            throw $failure;
+        }
     }
 }

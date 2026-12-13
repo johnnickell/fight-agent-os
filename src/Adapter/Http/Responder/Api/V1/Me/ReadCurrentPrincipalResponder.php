@@ -42,7 +42,7 @@ final readonly class ReadCurrentPrincipalResponder
     /**
      * Constructs ReadCurrentPrincipalResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -51,7 +51,7 @@ final readonly class ReadCurrentPrincipalResponder
      */
     public function respond(UserView $identity, AuthenticatedUserPrincipal $principal): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new CurrentPrincipalData($identity, $principal)),
             200,
             ['Cache-Control' => 'no-store']

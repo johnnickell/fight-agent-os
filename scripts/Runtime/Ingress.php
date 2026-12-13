@@ -21,21 +21,25 @@ final class Ingress
     /**
      * Verifies a regular certificate/key pair without disclosing key material
      */
-    public static function verifyKey(string $root, string $openssl, string $cert, string $key): void
-    {
-        foreach ([$cert, $key] as $path) {
+    public static function verifyKey(
+        string $root,
+        string $openssl,
+        string $certificatePath,
+        string $privateKeyPath
+    ): void {
+        foreach ([$certificatePath, $privateKeyPath] as $path) {
             Native::require(
                 is_file($path) && !is_link($path) && filesize($path) > 0,
                 'Missing regular TLS leaf/key files; prepare explicitly with ./bin/https setup'
             );
         }
-        Native::text([$openssl, 'x509', '-in', $cert, '-checkend', '86400', '-noout'], $root);
-        $publicKey = Native::text([$openssl, 'x509', '-in', $cert, '-pubkey', '-noout'], $root);
+        Native::text([$openssl, 'x509', '-in', $certificatePath, '-checkend', '86400', '-noout'], $root);
+        $publicKey = Native::text([$openssl, 'x509', '-in', $certificatePath, '-pubkey', '-noout'], $root);
         $privateKeyPublicPart = Native::text([
                 $openssl,
                 'pkey',
                 '-in',
-                $key,
+                $privateKeyPath,
                 '-passin',
                 'pass:',
                 '-pubout'
@@ -72,17 +76,20 @@ final class Ingress
             'Aliased certificate directory refused'
         );
         $zone = DomainBinding::certificateNamespace($host);
-        $cert = $directory.'/localhost.pem';
-        $key = $directory.'/localhost-key.pem';
-        $ca = self::state($main).'/certs/rootCA.pem';
+        $certificatePath = $directory.'/localhost.pem';
+        $privateKeyPath = $directory.'/localhost-key.pem';
+        $caPath = self::state($main).'/certs/rootCA.pem';
         Native::require(
-            is_file($ca) && !is_link($ca) && filesize($ca) > 0,
+            is_file($caPath) && !is_link($caPath) && filesize($caPath) > 0,
             'Missing regular actual-name CA; explicitly run ./bin/https setup --ingress'
         );
         $openssl = self::openssl($main);
-        self::verifyKey($main, $openssl, $cert, $key);
-        $san = Native::lines(Native::text([$openssl, 'x509', '-in', $cert, '-noout', '-ext', 'subjectAltName'], $main));
-        $observed = explode(', ', trim(implode('', array_slice($san, 1))));
+        self::verifyKey($main, $openssl, $certificatePath, $privateKeyPath);
+        $sanLines = Native::lines(Native::text(
+            [$openssl, 'x509', '-in', $certificatePath, '-noout', '-ext', 'subjectAltName'],
+            $main
+        ));
+        $observed = explode(', ', trim(implode('', array_slice($sanLines, 1))));
         $expected = $zone === null ? ['DNS:'.$host] : ['DNS:'.$zone, 'DNS:*.'.$zone];
         sort($observed);
         sort($expected);
@@ -94,12 +101,12 @@ final class Ingress
             $openssl,
             'x509',
             '-in',
-            $cert,
+            $certificatePath,
             '-checkhost',
             $host,
             '-noout'
         ], $main), 'does match certificate'), 'Leaf does not cover the exact canonical hostname');
-        Native::text([$openssl, 'verify', '-CAfile', $ca, '-verify_hostname', $host, $cert], $main);
+        Native::text([$openssl, 'verify', '-CAfile', $caPath, '-verify_hostname', $host, $certificatePath], $main);
 
         return $directory;
     }
@@ -111,9 +118,9 @@ final class Ingress
     {
         $openssl = getenv('FIGHT_INGRESS_OPENSSL') ?: 'openssl';
         foreach (['x509' => '-checkhost', 'verify' => '-verify_hostname'] as $command => $capability) {
-            [, $out, $err] = Native::process([$openssl, $command, '-help'], $main, capture: true);
+            [, $stdout, $stderr] = Native::process([$openssl, $command, '-help'], $main, capture: true);
             Native::require(
-                str_contains($out.$err, $capability),
+                str_contains($stdout.$stderr, $capability),
                 'OpenSSL hostname-verification capability missing; explicitly set FIGHT_INGRESS_OPENSSL'
             );
         }
@@ -131,7 +138,7 @@ final class Ingress
         bool $mailpit = false
     ): void {
         self::ready($installation->main);
-        $certs = self::checkLeaf($installation->main, $host);
+        $certificateDirectory = self::checkLeaf($installation->main, $host);
         $state = $installation->isolated ? $installation->state() : self::state($installation->main).'/main';
         $gateway = $state.'/gateway';
         Native::require(Native::canonical($gateway) === $gateway, 'Aliased application gateway state refused');
@@ -178,7 +185,7 @@ final class Ingress
                 'networks'    => ['default', 'ingress'],
                 'volumes'     => [
                     self::mount($gateway, '/etc/nginx/conf.d'),
-                    self::mount($certs, '/etc/nginx/certs'),
+                    self::mount($certificateDirectory, '/etc/nginx/certs'),
                     self::mount(
                         $installation->outputPath($installation->checkout.'/var/client/build'),
                         '/app/var/client/build'
@@ -207,10 +214,10 @@ final class Ingress
     {
         self::checkLeaf($main, $host);
         $mailpit = DomainBinding::mailNamespace($host) !== null;
-        [$front, $port] = self::listeners(self::model($main));
-        if ($front === 'herd') {
-            $connection = ['--connect-to', $host.':443:127.0.0.1:'.$port];
-            self::probe($main, 'https://'.$host, $connection, true, $preview, $retry, $mailpit);
+        [$frontDoorMode, $port] = self::listeners(self::model($main));
+        if ($frontDoorMode === 'herd') {
+            $connectionArguments = ['--connect-to', $host.':443:127.0.0.1:'.$port];
+            self::probe($main, 'https://'.$host, $connectionArguments, true, $preview, $retry, $mailpit);
         }
         self::probe($main, 'https://'.$host, DomainBinding::certificateNamespace($host) === null ? [
             '--resolve',
@@ -223,12 +230,20 @@ final class Ingress
      */
     public static function checkHost(Installation $installation): void
     {
-        $env = Installation::environment($installation->isolated);
-        unset($env['APP_BROWSER_ORIGIN']);
-        $compose = [...$installation->compose(), '--profile', 'https'];
-        $origin = $installation->isolated ? null : self::mainSharedOrigin($installation->checkout, $compose, $env);
+        $environment = Installation::environment($installation->isolated);
+        unset($environment['APP_BROWSER_ORIGIN']);
+        $composeArguments = [...$installation->compose(), '--profile', 'https'];
+        $origin = $installation->isolated ? null : self::mainSharedOrigin(
+            $installation->checkout,
+            $composeArguments,
+            $environment
+        );
         if ($origin === null) {
-            $model = Native::query([...$compose, 'config', '--format', 'json'], $installation->checkout, $env);
+            $model = Native::query(
+                [...$composeArguments, 'config', '--format', 'json'],
+                $installation->checkout,
+                $environment
+            );
             $origin = $model['services']['https_php']['environment']['APP_BROWSER_ORIGIN'] ?? '';
         }
         Native::require(
@@ -246,12 +261,12 @@ final class Ingress
     /**
      * Checks the root and CSRF endpoints with verification and bounded retries
      *
-     * @phpstan-param list<string> $connection
+     * @phpstan-param list<string> $connectionArguments
      */
     public static function probe(
         string $root,
         string $origin,
-        array $connection,
+        array $connectionArguments,
         bool $noProxy,
         bool $preview = false,
         bool $retry = true,
@@ -272,7 +287,7 @@ final class Ingress
                 '3',
                 '--max-time',
                 '10',
-                ...$connection,
+                ...$connectionArguments,
                 '--output',
                 '/dev/null',
                 $origin.$path
@@ -296,12 +311,13 @@ final class Ingress
      *
      * @return list<string>
      */
-    public static function publishedPorts(mixed $front, mixed $port): array
+    public static function publishedPorts(mixed $frontDoorMode, mixed $port): array
     {
         return match (true) {
-            $front === 'external' && $port === null => [],
-            $front === 'independent' && $port === 443 => ['127.0.0.1:80:80', '127.0.0.1:443:443'],
-            $front === 'herd' && is_int($port) && $port >= 1024 && $port <= 65535 => ['127.0.0.1:'.$port.':443'],
+            $frontDoorMode === 'external' && $port === null => [],
+            $frontDoorMode === 'independent' && $port === 443 => ['127.0.0.1:80:80', '127.0.0.1:443:443'],
+            $frontDoorMode === 'herd' && is_int($port) && $port >= 1024 && $port <= 65535
+                => ['127.0.0.1:'.$port.':443'],
             default => throw new \RuntimeException(
                 'Independent ingress uses 443; Herd requires a high HTTPS port; external mode publishes no ports'
             ),
@@ -329,10 +345,10 @@ final class Ingress
      */
     public static function listeners(array $model): array
     {
-        $front = $model['x-fight-front-door'] ?? 'independent';
+        $frontDoorMode = $model['x-fight-front-door'] ?? 'independent';
         $port = array_key_exists('x-fight-https-port', $model) ? $model['x-fight-https-port'] : 443;
 
-        return [$front, $port, self::publishedPorts($front, $port)];
+        return [$frontDoorMode, $port, self::publishedPorts($frontDoorMode, $port)];
     }
 
     /**
@@ -357,10 +373,10 @@ final class Ingress
      *
      * @return array<string,mixed>
      */
-    public static function configuration(string $main, mixed $front, mixed $port): array
+    public static function configuration(string $main, mixed $frontDoorMode, mixed $port): array
     {
         $state = self::state($main);
-        $published = self::publishedPorts($front, $port);
+        $published = self::publishedPorts($frontDoorMode, $port);
         $socket = self::dockerSocket($main);
         $limits = [
             'read_only'    => true,
@@ -376,7 +392,7 @@ final class Ingress
 
         return [
             'x-fight-owner'      => $main,
-            'x-fight-front-door' => $front,
+            'x-fight-front-door' => $frontDoorMode,
             'x-fight-https-port' => $port,
             'services'           => [
                 'nginx'      => $limits + [
@@ -450,9 +466,9 @@ final class Ingress
     {
         $state = self::state($main);
         $model = self::model($main);
-        [$front, $port] = self::listeners($model);
+        [$frontDoorMode, $port] = self::listeners($model);
         Native::require(
-            self::ordered($model) === self::ordered(self::configuration($main, $front, $port)),
+            self::ordered($model) === self::ordered(self::configuration($main, $frontDoorMode, $port)),
             'Unknown/changed ingress configuration or Docker context; inspect privately, then explicitly setup'
         );
         foreach (['nginx.conf', 'routes.tmpl', 'proxy-headers.conf'] as $name) {
@@ -566,19 +582,26 @@ final class Ingress
     /**
      * Reads main's shared origin from the running gateway, not a retained override
      *
-     * @phpstan-param list<string> $compose
-     * @phpstan-param array<string,string> $env
+     * @phpstan-param list<string> $composeArguments
+     * @phpstan-param array<string,string> $commandEnvironment
      */
-    private static function mainSharedOrigin(string $checkout, array $compose, array $env): ?string
-    {
+    private static function mainSharedOrigin(
+        string $checkout,
+        array $composeArguments,
+        array $commandEnvironment
+    ): ?string {
         $ids = Native::lines(Native::run(
-            [...$compose, 'ps', '--status', 'running', '--quiet', 'https'],
+            [...$composeArguments, 'ps', '--status', 'running', '--quiet', 'https'],
             $checkout,
-            $env,
+            $commandEnvironment,
             capture: true
         ));
         Native::require(count($ids) === 1, 'Start exactly one main HTTPS gateway before checking ingress');
-        $gateway = Native::query(['docker', 'inspect', '--type', 'container', $ids[0]], $checkout, $env)[0] ?? [];
+        $gateway = Native::query(
+            ['docker', 'inspect', '--type', 'container', $ids[0]],
+            $checkout,
+            $commandEnvironment
+        )[0] ?? [];
         $environment = $gateway['Config']['Env'] ?? null;
         Native::require(
             ($gateway['State']['Running'] ?? false) === true

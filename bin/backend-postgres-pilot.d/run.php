@@ -74,25 +74,33 @@ try {
 
     $step = 'reading the selected Compose images, limits and catalogs';
     $model = json_decode(pilotCommand([...$compose, 'config', '--format', 'json']), true, flags: JSON_THROW_ON_ERROR);
-    $web = $model['services']['web'];
-    $db = $model['services']['postgres_test'];
-    $webId = pilotCommand([...$compose, 'ps', '--status', 'running', '--quiet', 'web']);
-    $dbId = pilotCommand([...$compose, 'ps', '--status', 'running', '--quiet', 'postgres_test']);
-    $webImage = pilotCommand([...$docker, 'inspect', '--format', '{{.Image}}', $webId]);
-    $dbImage = pilotCommand([...$docker, 'inspect', '--format', '{{.Image}}', $dbId]);
-    $dbTagImage = pilotCommand([...$docker, 'image', 'inspect', '--format', '{{.Id}}', $db['image']]);
-    if ($dbImage !== $dbTagImage || $db['tmpfs'] !== ['/var/lib/postgresql/data']) {
+    $webService = $model['services']['web'];
+    $testDatabaseService = $model['services']['postgres_test'];
+    $webContainerId = pilotCommand([...$compose, 'ps', '--status', 'running', '--quiet', 'web']);
+    $testDatabaseContainerId = pilotCommand([...$compose, 'ps', '--status', 'running', '--quiet', 'postgres_test']);
+    $webImageId = pilotCommand([...$docker, 'inspect', '--format', '{{.Image}}', $webContainerId]);
+    $runningDatabaseImageId = pilotCommand([...$docker, 'inspect', '--format', '{{.Image}}', $testDatabaseContainerId]);
+    $configuredDatabaseImageId = pilotCommand([
+        ...$docker, 'image', 'inspect', '--format', '{{.Id}}', $testDatabaseService['image']
+    ]);
+    if (
+        $runningDatabaseImageId !== $configuredDatabaseImageId
+        || $testDatabaseService['tmpfs'] !== ['/var/lib/postgresql/data']
+    ) {
         throw new RuntimeException('The running Compose test database must match the current image and tmpfs.');
     }
 
-    $var = array_column($web['volumes'], 'source', 'target')['/app/var'];
+    $runtimeOutputPath = array_column($webService['volumes'], 'source', 'target')['/app/var'];
     foreach (['var', 'reports'] as $directory) {
         if (!mkdir($output.'/'.$directory, 0700, true)) {
             throw new RuntimeException('Cannot create private pilot output.');
         }
     }
     foreach (['openapi/openapi.json', 'validations/catalog.json'] as $relative) {
-        if (!mkdir($output.'/var/'.dirname($relative), 0700) || !copy($var.'/'.$relative, $output.'/var/'.$relative)) {
+        if (
+            !mkdir($output.'/var/'.dirname($relative), 0700)
+            || !copy($runtimeOutputPath.'/'.$relative, $output.'/var/'.$relative)
+        ) {
             throw new RuntimeException('Run ./bin/openapi export and ./bin/validations export first.');
         }
     }
@@ -101,17 +109,17 @@ try {
     $step = 'creating the private network';
     $checkpoint();
     $allocated = true;
-    $network = pilotCommand([...$docker, 'network', 'create', '--internal', '--label', $label, $run]);
-    printf("Network: %s\n", $network);
+    $networkId = pilotCommand([...$docker, 'network', 'create', '--internal', '--label', $label, $run]);
+    printf("Network: %s\n", $networkId);
 
     $step = 'starting PostgreSQL with PHP Testcontainers';
     $checkpoint();
     putenv('DOCKER_HOST='.$host);
     $password = bin2hex(random_bytes(32));
-    $database = (new PilotPostgres($db['image'], $db))
+    $database = (new PilotPostgres($testDatabaseService['image'], $testDatabaseService))
         ->withName($run.'-db')
         ->withLabels([$labelKey => $run])
-        ->withNetwork($network)
+        ->withNetwork($networkId)
         ->withAliases(['postgres_test'])
         ->withTmpfs('/var/lib/postgresql/data', 'rw')
         ->withEnvironment([
@@ -128,29 +136,30 @@ try {
     $url = 'postgresql://agent_os_test:'.$password.'@postgres_test:5432/agent_os_test';
     // The suite checks that configured delivery keys never appear in its observable outputs.
     $deliveryKey = bin2hex(random_bytes(32));
-    $environment = array_replace($web['environment'], [
+    $environment = array_replace($webService['environment'], [
         'APP_CREDENTIAL_DELIVERY_KEY' => $deliveryKey,
         'APP_ENV'                     => 'test',
         'DATABASE_URL'                => $url,
         'TEST_DATABASE_URL'           => $url,
         'TEST_DATABASE_ALLOWED_HOST'  => 'postgres_test'
     ]);
-    $arguments = [
-        ...$docker, 'create', '--name', $run.'-runner', '--label', $label, '--network', $network,
+    $createRunnerArguments = [
+        ...$docker, 'create', '--name', $run.'-runner', '--label', $label, '--network', $networkId,
         '--init', '--read-only', '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges:true',
-        '--user', $web['user'], '--workdir', '/app', '--memory', $web['mem_limit'],
-        '--cpus', (string) $web['cpus'], '--pids-limit', (string) $web['pids_limit'], '--shm-size', $web['shm_size'],
+        '--user', $webService['user'], '--workdir', '/app', '--memory', $webService['mem_limit'],
+        '--cpus', (string) $webService['cpus'], '--pids-limit', (string) $webService['pids_limit'],
+        '--shm-size', $webService['shm_size'],
         '--mount', 'type=bind,source='.$root.',target=/app,readonly',
         '--mount', 'type=bind,source='.$output.'/var,target=/app/var',
         '--mount', 'type=bind,source='.$output.'/reports,target=/app/.runs',
         '--tmpfs', '/tmp:rw,nosuid,size=256m'
     ];
     foreach (array_keys($environment) as $name) {
-        $arguments[] = '--env';
-        $arguments[] = $name;
+        $createRunnerArguments[] = '--env';
+        $createRunnerArguments[] = $name;
     }
-    $runner = pilotCommand([
-        ...$arguments, $webImage, 'sh', '-ec',
+    $runnerContainerId = pilotCommand([
+        ...$createRunnerArguments, $webImageId, 'sh', '-ec',
         <<<'SH'
         php scripts/guarded_test_database.php reset
         php scripts/test_migrations.php migrate --no-interaction
@@ -158,12 +167,12 @@ try {
         exec php vendor/bin/phpunit --testsuite Postgres
         SH
     ], $environment);
-    printf("Runner: %s\n", $runner);
+    printf("Runner: %s\n", $runnerContainerId);
 
     $step = 'running the guarded reset, migrations and Postgres suite';
     $checkpoint();
-    pilotCommand([...$docker, 'start', $runner]);
-    $logs = pilotStart([...$docker, 'logs', '--follow', $runner]);
+    pilotCommand([...$docker, 'start', $runnerContainerId]);
+    $logs = pilotStart([...$docker, 'logs', '--follow', $runnerContainerId]);
     $logs->setTimeout(null);
     $logFile = fopen($output.'/runner.log', 'wb');
     if ($logFile === false) {
@@ -200,7 +209,7 @@ try {
     if ($logs->getExitCode() !== 0) {
         throw new RuntimeException('The runner log stream failed.');
     }
-    $result = pilotCommand([...$docker, 'wait', $runner]);
+    $result = pilotCommand([...$docker, 'wait', $runnerContainerId]);
     if (!ctype_digit($result)) {
         throw new RuntimeException('No runner exit code was reported.');
     }

@@ -48,12 +48,12 @@ final class Document
         $generator->getProcessorPipeline()
             ->remove(DocBlockDescriptions::class)
             ->remove(AugmentProperties::class);
-        $spec = $generator->generate(array_map(static fn (string $file): string => $root.'/'.$file, $files));
-        if ($spec === null) {
+        $specification = $generator->generate(array_map(static fn (string $file): string => $root.'/'.$file, $files));
+        if ($specification === null) {
             throw new \RuntimeException('Attribute generation returned no document.');
         }
 
-        $document = json_decode($spec->toJson(), false, 512, JSON_THROW_ON_ERROR);
+        $document = json_decode($specification->toJson(), false, 512, JSON_THROW_ON_ERROR);
         if (!$document instanceof \stdClass) {
             throw new \RuntimeException('Attribute generation returned an invalid document.');
         }

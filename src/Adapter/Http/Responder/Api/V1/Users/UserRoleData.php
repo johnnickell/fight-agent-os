@@ -66,7 +66,10 @@ final class UserRoleData
             foreach (array_keys($ids) as $id) {
                 $assigned[] = $resolved[$id];
             }
-            usort($assigned, static fn(array $a, array $b): int => strcmp($a['name'], $b['name']));
+            usort($assigned, static fn(array $leftRole, array $rightRole): int => strcmp(
+                $leftRole['name'],
+                $rightRole['name']
+            ));
             $presentation[$key] = $assigned;
         }
 

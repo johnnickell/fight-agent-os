@@ -135,7 +135,7 @@ final readonly class CatalogResponder
     /**
      * Constructs CatalogResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -164,7 +164,7 @@ final readonly class CatalogResponder
      */
     private function respondData(CatalogData|RoleMembershipData $data): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success($data),
             200,
             ['Cache-Control' => 'no-store']

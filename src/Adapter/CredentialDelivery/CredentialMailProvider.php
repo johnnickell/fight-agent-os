@@ -20,8 +20,8 @@ final readonly class CredentialMailProvider implements CredentialDeliveryProvide
      * Constructs CredentialMailProvider
      */
     public function __construct(
-        private InvitationMailProvider $invitations,
-        private PasswordResetMailProvider $passwordResets
+        private InvitationMailProvider $invitationMailProvider,
+        private PasswordResetMailProvider $passwordResetMailProvider
     ) {
     }
 
@@ -31,8 +31,8 @@ final readonly class CredentialMailProvider implements CredentialDeliveryProvide
     public function deliver(#[SensitiveParameter] CredentialDeliveryInvocation $invocation): CredentialDeliveryOutcome
     {
         return match ($invocation->getPurpose()) {
-            'activation' => $this->invitations->deliver($invocation),
-            'password_reset' => $this->passwordResets->deliver($invocation),
+            'activation' => $this->invitationMailProvider->deliver($invocation),
+            'password_reset' => $this->passwordResetMailProvider->deliver($invocation),
             default => CredentialDeliveryOutcome::RETRYABLE_FAILURE
         };
     }

@@ -12,7 +12,14 @@ use App\Application\Workspace\Project\QueryHandler\ListProjectsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectConflictsHandler;
 use App\Application\Workspace\Project\QueryHandler\PreviewProjectSourceChangeHandler;
 use App\Application\Workspace\Project\View\ProjectView;
+use App\Domain\Workspace\Project\Command\ArchiveProject;
+use App\Domain\Workspace\Project\Command\ChangeProjectSource;
 use App\Domain\Workspace\Project\Command\RegisterProject;
+use App\Domain\Workspace\Project\Command\RestoreProject;
+use App\Domain\Workspace\Project\Event\ProjectArchived;
+use App\Domain\Workspace\Project\Event\ProjectRegistered;
+use App\Domain\Workspace\Project\Event\ProjectRestored;
+use App\Domain\Workspace\Project\Event\ProjectSourceChanged;
 use App\Domain\Workspace\Project\Project;
 use App\Domain\Workspace\Project\ProjectId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
@@ -26,6 +33,7 @@ use App\Domain\Workspace\Project\Query\ListProjectHistory;
 use App\Domain\Workspace\Project\Query\ListProjects;
 use App\Domain\Workspace\Project\Query\PreviewProjectConflicts;
 use App\Domain\Workspace\Project\Query\PreviewProjectSourceChange;
+use App\Domain\Workspace\Project\SourceChangeReason;
 use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
@@ -33,6 +41,8 @@ use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryHandler;
+use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -105,14 +115,16 @@ final class ProjectApplicationTest extends TestCase
             $command->getActorId(),
             $now
         )->archive(1, false, $command->getActorId(), $now);
-        $projects = $this->createMock(ProjectRepository::class);
-        $projects->expects(self::once())->method('getById')->with($archived->getWorkspaceId(), $archived->getId())
+        $projectRepository = $this->createMock(ProjectRepository::class);
+        $projectRepository->expects(
+            self::once()
+        )->method('getById')->with($archived->getWorkspaceId(), $archived->getId())
             ->willReturn($archived);
-        $projects->expects(self::once())->method('hasActiveSlug')
+        $projectRepository->expects(self::once())->method('hasActiveSlug')
             ->with($archived->getWorkspaceId(), $archived->getSlug())->willReturn(false);
-        $projects->expects(self::once())->method('countActiveSourceOwners')
+        $projectRepository->expects(self::once())->method('countActiveSourceOwners')
             ->with($archived->getWorkspaceId(), $archived->getSources()->all())->willReturn(1);
-        $view = new GetProjectByIdHandler($projects)->handle(QueryMessage::create(
+        $view = new GetProjectByIdHandler($projectRepository)->handle(QueryMessage::create(
             new GetProjectById($archived->getWorkspaceId(), $archived->getId())
         ));
         self::assertSame($archived->getId(), $view->getProjectId());
@@ -129,15 +141,15 @@ final class ProjectApplicationTest extends TestCase
     public function testReconciliationReadRefusesMissingScope(bool $history, bool $wrongMessage): void
     {
         $command = $this->command();
-        $projects = $this->createMock(ProjectRepository::class);
-        $projects->expects($wrongMessage ? self::never() : self::once())->method('getById')
+        $projectRepository = $this->createMock(ProjectRepository::class);
+        $projectRepository->expects($wrongMessage ? self::never() : self::once())->method('getById')
             ->with($command->getWorkspaceId(), $command->getProjectId())->willReturn(null);
-        $projects->expects(self::never())->method('countActiveSourceOwners');
+        $projectRepository->expects(self::never())->method('countActiveSourceOwners');
         $audit = $this->createMock(ProjectChangeAudit::class);
         $audit->expects(self::never())->method('slice');
         $handler = match ($history) {
-            true    => new ListProjectHistoryHandler($projects, $audit),
-            false   => new PreviewProjectSourceChangeHandler($projects)
+            true    => new ListProjectHistoryHandler($projectRepository, $audit),
+            false   => new PreviewProjectSourceChangeHandler($projectRepository)
         };
         $query = match (true) {
             $wrongMessage => new FindInitialWorkspace(),
@@ -251,44 +263,111 @@ final class ProjectApplicationTest extends TestCase
     }
 
     /**
-     * Preserves query message serialization including absent source descriptors
+     * Preserves the Project message wire fields and typed values
+     *
+     * @param CommandMessage|QueryMessage|EventMessage $message
+     * @param array<string, mixed>                     $expectedPayload
      */
-    public function testReadMessageRoundTrips(): void
-    {
-        $command = $this->command();
-        $get = new GetProjectById($command->getWorkspaceId(), $command->getProjectId());
-        self::assertEquals($get, GetProjectById::fromArray($get->toArray()));
-        $active = new FindActiveProjectById($command->getWorkspaceId(), $command->getProjectId());
-        self::assertEquals($active, FindActiveProjectById::fromArray($active->toArray()));
-        $list = new ListProjects($command->getWorkspaceId(), 2, 1);
-        self::assertEquals($list, ListProjects::fromArray($list->toArray()));
-        $preview = new PreviewProjectConflicts(
-            $command->getWorkspaceId(),
-            $command->getMetadata(),
-            $command->getSources()
-        );
-        self::assertEquals($preview, PreviewProjectConflicts::fromArray($preview->toArray()));
-        $empty = new PreviewProjectConflicts($command->getWorkspaceId(), $command->getMetadata(), new ProjectSources());
-        self::assertEquals($empty, PreviewProjectConflicts::fromArray($empty->toArray()));
+    #[DataProvider('projectMessages')]
+    public function testProjectMessagesAreFullySerializable(
+        CommandMessage|QueryMessage|EventMessage $message,
+        array $expectedPayload
+    ): void {
+        $json = $message->toString();
+        $envelope = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame($expectedPayload, $envelope['payload']);
+        $restored = $message::arrayDeserialize($envelope);
+        self::assertEquals($message->payload(), $restored->payload());
     }
 
     /**
-     * Preserves creation message serialization without source descriptors
+     * Supplies complete expected payloads independently of message serialization
+     *
+     * @return iterable<string, array{CommandMessage|QueryMessage|EventMessage, array<string, mixed>}>
      */
-    public function testCreationMessageRoundTrips(): void
+    public static function projectMessages(): iterable
     {
-        $withSources = $this->command();
-        self::assertEquals($withSources, RegisterProject::fromArray($withSources->toArray()));
-
-        $command = $this->command();
-        $noSources = new RegisterProject(
-            $command->getProjectId(),
-            $command->getWorkspaceId(),
-            $command->getActorId(),
-            $command->getMetadata(),
-            new ProjectSources()
-        );
-        self::assertEquals($noSources, RegisterProject::fromArray($noSources->toArray()));
+        $workspaceId = WorkspaceId::generate();
+        $projectId = ProjectId::generate();
+        $actorId = UserId::generate();
+        $metadata = new ProjectMetadata('Project', 'project');
+        $sources = new ProjectSources(SourceDescriptor::fromInput([
+            'type'    => 'git_network_v1',
+            'locator' => 'https://github.com/team/project'
+        ]), []);
+        $identity = ['workspace_id' => $workspaceId->toString(), 'project_id' => $projectId->toString()];
+        $transition = [...$identity, 'actor_id' => $actorId->toString(), 'expected_revision' => 2];
+        $primarySource = [
+            'type'       => 'github_repository_v1',
+            'authority'  => 'github.com',
+            'owner'      => 'team',
+            'repository' => 'project'
+        ];
+        $sourceFields = ['primary' => $primarySource, 'equivalent' => [], 'upstream' => null];
+        $nameFields = ['display_name' => 'Project', 'slug' => 'project'];
+        foreach ([null, $primarySource] as $primary) {
+            $descriptors = $primary === null ? new ProjectSources() : $sources;
+            $sourceSummary = ['primary_source' => $primary, 'equivalent_sources' => []];
+            $variant = $primary === null ? 'without source' : 'with source';
+            yield 'register '.$variant => [
+                CommandMessage::create(new RegisterProject(
+                    $projectId,
+                    $workspaceId,
+                    $actorId,
+                    $metadata,
+                    $descriptors
+                )),
+                [
+                    'project_id'   => $projectId->toString(),
+                    'workspace_id' => $workspaceId->toString(),
+                    'actor_id'     => $actorId->toString(),
+                    ...$nameFields,
+                    ...$sourceSummary
+                ]
+            ];
+            yield 'preview conflicts '.$variant => [
+                QueryMessage::create(new PreviewProjectConflicts($workspaceId, $metadata, $descriptors)),
+                ['workspace_id' => $workspaceId->toString(), ...$nameFields, ...$sourceSummary]
+            ];
+        }
+        yield 'archive' => [
+            CommandMessage::create(new ArchiveProject($workspaceId, $projectId, $actorId, 2)),
+            $transition
+        ];
+        yield 'restore' => [
+            CommandMessage::create(new RestoreProject($workspaceId, $projectId, $actorId, 2, 3)),
+            [...$transition, 'expected_source_revision' => 3]
+        ];
+        yield 'change source' => [
+            CommandMessage::create(new ChangeProjectSource(
+                $workspaceId,
+                $projectId,
+                $actorId,
+                2,
+                4,
+                $sources,
+                SourceChangeReason::CORRECTION
+            )),
+            [...$transition, 'expected_lifecycle_revision' => 4, 'sources' => $sourceFields, 'reason' => 'correction']
+        ];
+        yield 'detail' => [QueryMessage::create(new GetProjectById($workspaceId, $projectId)), $identity];
+        yield 'active detail' => [QueryMessage::create(new FindActiveProjectById($workspaceId, $projectId)), $identity];
+        yield 'history page defaults' => [
+            QueryMessage::create(new ListProjectHistory($workspaceId, $projectId)),
+            [...$identity, 'offset' => 0, 'limit' => 25]
+        ];
+        yield 'project page' => [
+            QueryMessage::create(new ListProjects($workspaceId, 2, 1)),
+            ['workspace_id' => $workspaceId->toString(), 'offset' => 2, 'limit' => 1]
+        ];
+        yield 'preview source change' => [
+            QueryMessage::create(new PreviewProjectSourceChange($workspaceId, $projectId, $sources)),
+            [...$identity, 'sources' => $sourceFields]
+        ];
+        yield 'registered' => [EventMessage::create(new ProjectRegistered($workspaceId, $projectId)), $identity];
+        yield 'archived' => [EventMessage::create(new ProjectArchived($workspaceId, $projectId)), $identity];
+        yield 'restored' => [EventMessage::create(new ProjectRestored($workspaceId, $projectId)), $identity];
+        yield 'source changed' => [EventMessage::create(new ProjectSourceChanged($workspaceId, $projectId)), $identity];
     }
 
     /**

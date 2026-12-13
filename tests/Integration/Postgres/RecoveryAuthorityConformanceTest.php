@@ -41,7 +41,7 @@ final class RecoveryAuthorityConformanceTest extends RecoveryAuthorityConformanc
         $user->activate(\Fight\AccessControl\Domain\AccessControl\User\PasswordHash::fromString(
             (string) password_hash('fixture', PASSWORD_BCRYPT, ['cost' => 4])
         ), $now);
-        $grants = $this->repository($user);
+        $passwordResetGrantRepository = $this->repository($user);
         $users = $this->users();
         $grant = \Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant::issue(
             $user->getId(),
@@ -53,7 +53,7 @@ final class RecoveryAuthorityConformanceTest extends RecoveryAuthorityConformanc
             $user->getRecoveryAuthority()
         );
         $other = DriverManager::getConnection($this->connection->getParams());
-        $otherUsers = new PostgresUserRepository(
+        $otherUserRepository = new PostgresUserRepository(
             $other,
             new AuthorizationReferenceFences($other),
             new AuthenticationAuthorityFences($other)
@@ -66,26 +66,30 @@ final class RecoveryAuthorityConformanceTest extends RecoveryAuthorityConformanc
             $other->beginTransaction();
             $other->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
-                $otherUsers->replaceLifecycleState($user, $disabled);
+                $otherUserRepository->replaceLifecycleState($user, $disabled);
                 self::fail('Lifecycle mutation overtook admitted recovery.');
             } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
             }
             $other->rollBack();
-            self::assertTrue($grants->add($grant));
+            self::assertTrue($passwordResetGrantRepository->add($grant));
             $this->connection->commit();
-            self::assertTrue($other->transactional(fn() => $otherUsers->replaceLifecycleState($user, $disabled)));
-            $cancelled = $grants->getById($grant->getId());
+            self::assertTrue(
+                $other->transactional(fn() => $otherUserRepository->replaceLifecycleState($user, $disabled))
+            );
+            $cancelled = $passwordResetGrantRepository->getById($grant->getId());
             self::assertTrue($cancelled->isRevoked());
             self::assertFalse($cancelled->getDelivery()->hasRecoverableMaterial());
             $staleUser = clone $user;
             self::assertFalse($this->connection->transactional(fn() => $users->validateRecoveryAuthority($staleUser)));
-            self::assertSame([], $grants->findDue($now, 10));
+            self::assertSame([], $passwordResetGrantRepository->findDue($now, 10));
             $enabled = clone $disabled;
             $enabled->enable($now);
-            self::assertTrue($other->transactional(fn() => $otherUsers->replaceLifecycleState($disabled, $enabled)));
-            self::assertTrue($grants->getById($grant->getId())->isRevoked());
-            self::assertSame([], $grants->findDue($now, 10));
+            self::assertTrue(
+                $other->transactional(fn() => $otherUserRepository->replaceLifecycleState($disabled, $enabled))
+            );
+            self::assertTrue($passwordResetGrantRepository->getById($grant->getId())->isRevoked());
+            self::assertSame([], $passwordResetGrantRepository->findDue($now, 10));
             $stale = \Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant::issue(
                 $user->getId(),
                 PasswordResetCredential::fromString('next'),
@@ -96,7 +100,7 @@ final class RecoveryAuthorityConformanceTest extends RecoveryAuthorityConformanc
                 $user->getRecoveryAuthority()
             );
             self::assertFalse($this->connection->transactional(
-                fn() => $grants->appendAfterTerminal($cancelled, $stale)
+                fn() => $passwordResetGrantRepository->appendAfterTerminal($cancelled, $stale)
             ));
         } finally {
             if ($this->connection->isTransactionActive()) {

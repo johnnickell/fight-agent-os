@@ -36,8 +36,9 @@ final readonly class PreviewProjectConflictsHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ProjectConflicts
     {
+        /** @var PreviewProjectConflicts $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof PreviewProjectConflicts) {
+        if ($queryMessage->payloadType()->toClassName() !== PreviewProjectConflicts::class) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
         $sourceClaimed = false;

@@ -48,10 +48,10 @@ final class ReadCurrentPrincipalActionTest extends TestCase
      */
     public function testMissingProvider(): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
         $this->expectException(AuthenticationRequired::class);
-        $this->action($queries)->handle(new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me'));
+        $this->action($queryBus)->handle(new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me'));
     }
 
     /**
@@ -70,10 +70,12 @@ final class ReadCurrentPrincipalActionTest extends TestCase
         $user->assignRole($writer->getId(), $now);
         $user->assignRole($reader->getId(), $now);
         $provider = $this->provider($user, $clock, [$writer, $reader], [$write, $read]);
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->willReturn(UserView::fromUser($user));
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->willReturn(UserView::fromUser($user));
 
-        $response = $this->action($queries)->handle(new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me')
+        $response = $this->action(
+            $queryBus
+        )->handle(new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me')
             ->withAttribute(CurrentPrincipalProvider::class, $provider));
 
         self::assertSame(200, $response->getStatusCode());
@@ -115,10 +117,10 @@ final class ReadCurrentPrincipalActionTest extends TestCase
             $user->disable($now);
             $result = UserView::fromUser($user);
         }
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->willReturn($result);
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->willReturn($result);
         $this->expectException(AuthenticationRequired::class);
-        $this->action($queries)->handle(new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me')
+        $this->action($queryBus)->handle(new ServerRequestFactory()->createServerRequest('GET', '/api/v1/me')
             ->withAttribute(CurrentPrincipalProvider::class, $provider));
     }
 
@@ -159,28 +161,34 @@ final class ReadCurrentPrincipalActionTest extends TestCase
             $user->getAuthenticationVersion(),
             false
         );
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($user);
-        $sessions = $this->createStub(RefreshSessionRepository::class);
-        $sessions->method('getById')->willReturn($session);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByIds')->willReturn(array_values($roleDefinitions));
-        $permissions = $this->createStub(PermissionRepository::class);
-        $permissions->method('getByIds')->willReturn(array_values($permissionDefinitions));
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturn($user);
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository->method('getById')->willReturn($session);
+        $roleRepository = $this->createStub(RoleRepository::class);
+        $roleRepository->method('getByIds')->willReturn(array_values($roleDefinitions));
+        $permissionRepository = $this->createStub(PermissionRepository::class);
+        $permissionRepository->method('getByIds')->willReturn(array_values($permissionDefinitions));
 
         return new CurrentPrincipalProvider(new RequestAuthenticationContext(new AuthenticationContext(
             $user->getId(),
             $session->getId(),
             $user->getAuthenticationVersion()
-        )), new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $clock));
+        )), new AuthoritativePrincipalResolver(
+            $userRepository,
+            $refreshSessionRepository,
+            $roleRepository,
+            $permissionRepository,
+            $clock
+        ));
     }
 
     /**
      * Creates the real Action without registering a fixture route
      */
-    private function action(QueryBus $queries): ReadCurrentPrincipalAction
+    private function action(QueryBus $queryBus): ReadCurrentPrincipalAction
     {
-        return new ReadCurrentPrincipalAction($queries, new ReadCurrentPrincipalResponder(
+        return new ReadCurrentPrincipalAction($queryBus, new ReadCurrentPrincipalResponder(
             new JSendResponseFactory(new ResponseFactory(), new StreamFactory())
         ));
     }

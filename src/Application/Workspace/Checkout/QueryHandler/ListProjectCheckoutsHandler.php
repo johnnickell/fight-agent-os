@@ -54,8 +54,9 @@ final readonly class ListProjectCheckoutsHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ProjectCheckoutsView
     {
+        /** @var ListProjectCheckouts $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof ListProjectCheckouts) {
+        if ($queryMessage->payloadType()->toClassName() !== ListProjectCheckouts::class) {
             throw new InvalidArgumentException('Unexpected Checkout query.');
         }
         $project = $this->projectRepository->getById($query->getWorkspaceId(), $query->getProjectId());

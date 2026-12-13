@@ -35,7 +35,7 @@ final readonly class ResetRequestResponder
     /**
      * Constructs ResetRequestResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -44,7 +44,7 @@ final readonly class ResetRequestResponder
      */
     public function respond(): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new ResetRequestData()),
             200,
             ['Cache-Control' => 'no-store']

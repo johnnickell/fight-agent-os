@@ -42,8 +42,8 @@ final class CredentialRecoveryRunnerTest extends TestCase
         $at = new DateTimeImmutable('2026-10-02T12:00:00Z');
         $activation = $this->work('activation', $at);
         $reset = $this->work('password_reset', $at);
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->willReturnCallback(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->willReturnCallback(
             static function (FindDueCredentialDeliveries $query) use ($at, $limit, $activation, $reset): array {
                 self::assertSame($at, $query->getAt());
                 self::assertSame($limit, $query->getLimit());
@@ -51,14 +51,14 @@ final class CredentialRecoveryRunnerTest extends TestCase
                 return [$reset, $activation];
             }
         );
-        $commands = $this->createMock(CommandBus::class);
+        $commandBus = $this->createMock(CommandBus::class);
         $seen = [];
-        $commands->expects(self::exactly(2))->method('execute')->willReturnCallback(
+        $commandBus->expects(self::exactly(2))->method('execute')->willReturnCallback(
             static function (Command $command) use (&$seen): void {
                 $seen[] = $command;
             }
         );
-        $runner = new CredentialRecoveryRunner($queries, $commands, $this->clock($at));
+        $runner = new CredentialRecoveryRunner($queryBus, $commandBus, $this->clock($at));
         self::assertSame([
             'discovered'  => 2,
             'offered'     => 2,
@@ -95,13 +95,13 @@ final class CredentialRecoveryRunnerTest extends TestCase
     #[DataProvider('invalidBounds')]
     public function testInvalidBounds(int $pageSize, int $capacity): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $runner = new CredentialRecoveryRunner(
-            $queries,
-            $commands,
+            $queryBus,
+            $commandBus,
             $this->clock(new DateTimeImmutable('2026-10-01T12:00:00Z'))
         );
         $this->expectException(InvalidArgumentException::class);
@@ -127,11 +127,11 @@ final class CredentialRecoveryRunnerTest extends TestCase
     public function testEmptyAndUnsupportedPages(): void
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');
-        $queries = $this->createMock(QueryBus::class);
-        $queries->method('fetch')->willReturnOnConsecutiveCalls([], [$this->work('email_change', $at)]);
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
-        $runner = new CredentialRecoveryRunner($queries, $commands, $this->clock($at));
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->method('fetch')->willReturnOnConsecutiveCalls([], [$this->work('email_change', $at)]);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $runner = new CredentialRecoveryRunner($queryBus, $commandBus, $this->clock($at));
         self::assertSame(0, $runner->run(1, 1)['discovered']);
         self::assertSame([
             'discovered'  => 1,
@@ -149,11 +149,11 @@ final class CredentialRecoveryRunnerTest extends TestCase
     public function testContentionStopsPage(): void
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');
-        $queries = $this->createMock(QueryBus::class);
-        $queries->method('fetch')->willReturn([$this->work('activation', $at), $this->work('password_reset', $at)]);
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')->willThrowException(new StateConflict('Stale work.'));
-        $runner = new CredentialRecoveryRunner($queries, $commands, $this->clock($at));
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->method('fetch')->willReturn([$this->work('activation', $at), $this->work('password_reset', $at)]);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::once())->method('execute')->willThrowException(new StateConflict('Stale work.'));
+        $runner = new CredentialRecoveryRunner($queryBus, $commandBus, $this->clock($at));
         self::assertSame([
             'discovered'  => 2,
             'offered'     => 1,
@@ -170,11 +170,11 @@ final class CredentialRecoveryRunnerTest extends TestCase
     public function testUnexpectedFailureStopsDispatch(): void
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');
-        $queries = $this->createMock(QueryBus::class);
-        $queries->method('fetch')->willReturn([$this->work('activation', $at), $this->work('password_reset', $at)]);
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')->willThrowException(new RuntimeException('private'));
-        $runner = new CredentialRecoveryRunner($queries, $commands, $this->clock($at));
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->method('fetch')->willReturn([$this->work('activation', $at), $this->work('password_reset', $at)]);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::once())->method('execute')->willThrowException(new RuntimeException('private'));
+        $runner = new CredentialRecoveryRunner($queryBus, $commandBus, $this->clock($at));
         $this->expectException(RuntimeException::class);
         $runner->run(2, 2);
     }

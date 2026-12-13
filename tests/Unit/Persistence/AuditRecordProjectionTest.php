@@ -8,7 +8,6 @@ use App\Adapter\Persistence\Repository\PostgresAuditEvidenceRepository;
 use App\Domain\Authorization\OperatorMembershipEvidence;
 use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Bootstrap\BootstrapEvidence;
-use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
 use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use DateTimeImmutable;
@@ -25,7 +24,6 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Value\Identifier\Uuid;
-use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -94,11 +92,7 @@ final class AuditRecordProjectionTest extends TestCase
         $role = RoleId::generate();
         $invocationId = Uuid::comb();
         yield 'bootstrap' => [
-            BootstrapEvidence::completed(new BootstrapSuperAdmin(
-                new TrustedOperator($operator, 'bootstrap:'.$id),
-                EmailAddress::fromString('first@example.test'),
-                $target
-            )),
+            BootstrapEvidence::completed(new TrustedOperator($operator, 'bootstrap:'.$id), $target),
             'bootstrap:'.$id, 'user.bootstrap_completed', $target, new stdClass()
         ];
         yield 'console' => [

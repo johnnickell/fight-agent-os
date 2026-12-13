@@ -30,7 +30,7 @@ final readonly class InvitationMailProvider implements CredentialDeliveryProvide
      */
     public function __construct(
         private CanonicalCredentialLink $link,
-        private TemplateEngine $templates,
+        private TemplateEngine $templateEngine,
         private MailDelivery $mail,
         private QueryBus $queryBus
     ) {
@@ -72,8 +72,8 @@ final readonly class InvitationMailProvider implements CredentialDeliveryProvide
                 $invocation->getIdempotencyId(),
                 $invocation->getEmail(),
                 'Your Fight Agent OS invitation',
-                $this->templates->render('mail/invitation.txt.twig', $context),
-                $this->templates->render('mail/invitation.html.twig', $context)
+                $this->templateEngine->render('mail/invitation.txt.twig', $context),
+                $this->templateEngine->render('mail/invitation.html.twig', $context)
             );
 
             return $this->mail->deliver($message);

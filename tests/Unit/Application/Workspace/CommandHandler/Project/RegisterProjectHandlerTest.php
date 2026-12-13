@@ -21,6 +21,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -79,19 +80,92 @@ final class RegisterProjectHandlerTest extends TestCase
     }
 
     /**
-     * Emits no success fact when required audit refuses creation
+     * Reports required audit failure once without publishing success or replacing the original exception
      */
-    public function testAuditFailureHasNoSuccessEvent(): void
+    public function testAuditFailureReportsOnceAndRethrowsTheOriginalException(): void
     {
+        $command = $this->command();
+        $auditFailure = new RuntimeException('Private audit failure details');
         $projectRepository = $this->createMock(ProjectRepository::class);
         $projectRepository->expects(self::once())->method('add');
-        $audit = $this->createStub(ProjectRegistrationAudit::class);
-        $audit->method('record')->willThrowException(new RuntimeException('unavailable'));
-        $events = $this->createMock(EventDispatcher::class);
-        $events->expects(self::never())->method('trigger');
-        $this->expectException(RuntimeException::class);
-        (new RegisterProjectHandler($projectRepository, $audit, $this->transactions(), $this->clock(), $events))
-            ->handle(CommandMessage::create($this->command()));
+        $projectRegistrationAudit = $this->createStub(ProjectRegistrationAudit::class);
+        $projectRegistrationAudit->method('record')->willThrowException($auditFailure);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $failureNotification = null;
+        $insideTransaction = null;
+        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(function (
+            CommandFailedEvent $event
+        ) use (
+            &$failureNotification,
+            &$insideTransaction
+        ): never {
+            $failureNotification = $event;
+            $insideTransaction = $this->insideTransaction;
+            throw new RuntimeException('Failure reporting is unavailable');
+        });
+        $handler = new RegisterProjectHandler(
+            $projectRepository,
+            $projectRegistrationAudit,
+            $this->transactions(),
+            $this->clock(),
+            $eventDispatcher
+        );
+        try {
+            $handler->handle(CommandMessage::create($command));
+            self::fail('Expected the original audit failure.');
+        } catch (RuntimeException $failure) {
+            self::assertSame($auditFailure, $failure);
+        }
+        self::assertFalse($insideTransaction);
+        self::assertInstanceOf(CommandFailedEvent::class, $failureNotification);
+        self::assertSame($command, $failureNotification->getCommand());
+        self::assertSame('Project registration failed.', $failureNotification->getErrorMessage());
+    }
+
+    /**
+     * Distinguishes failed delivery from a failed write without repeating either effect
+     */
+    public function testPublicationFailureReportsCommittedWriteAndRethrowsTheOriginalException(): void
+    {
+        $publicationFailure = new RuntimeException('Private subscriber failure details');
+        $projectRepository = $this->createMock(ProjectRepository::class);
+        $projectRepository->expects(self::once())->method('add');
+        $projectRegistrationAudit = $this->createMock(ProjectRegistrationAudit::class);
+        $projectRegistrationAudit->expects(self::once())->method('record');
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $notifications = [];
+        $eventDispatcher->expects(self::exactly(2))->method('trigger')->willReturnCallback(static function (
+            ProjectRegistered|CommandFailedEvent $event
+        ) use (
+            &$notifications,
+            $publicationFailure
+        ): void {
+            $notifications[] = $event;
+            if ($event instanceof ProjectRegistered) {
+                throw $publicationFailure;
+            }
+        });
+        $command = $this->command();
+        $handler = new RegisterProjectHandler(
+            $projectRepository,
+            $projectRegistrationAudit,
+            $this->transactions(),
+            $this->clock(),
+            $eventDispatcher
+        );
+        try {
+            $handler->handle(CommandMessage::create($command));
+            self::fail('Expected the original publication failure.');
+        } catch (RuntimeException $failure) {
+            self::assertSame($publicationFailure, $failure);
+        }
+        self::assertInstanceOf(ProjectRegistered::class, $notifications[0]);
+        self::assertInstanceOf(CommandFailedEvent::class, $notifications[1]);
+        self::assertSame($command, $notifications[1]->getCommand());
+        self::assertSame(
+            'Project registration committed; event delivery failed.',
+            $notifications[1]->getErrorMessage()
+        );
     }
 
     /**

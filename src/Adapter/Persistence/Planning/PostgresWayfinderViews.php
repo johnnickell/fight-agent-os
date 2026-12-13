@@ -205,18 +205,20 @@ SQL, [...$scope, $pagination->limit(), $pagination->offset()], [
         $history = [];
         foreach ($this->eventStore->readStream($streamId) as $stored) {
             $message = $stored->message();
-            $meta = $message->meta()->toArray();
+            $eventMetadata = $message->meta()->toArray();
             $history[] = new WayfinderHistoryEntry(
                 $stored->eventName(),
                 $stored->streamVersion(),
                 $stored->schemaVersion(),
                 $message->id(),
-                MessageId::fromString($meta['command_id']),
-                MessageId::fromString($meta['causation_id']),
-                isset($meta['correlation_id']) ? MessageId::fromString($meta['correlation_id']) : null,
+                MessageId::fromString($eventMetadata['command_id']),
+                MessageId::fromString($eventMetadata['causation_id']),
+                isset($eventMetadata['correlation_id']) ? MessageId::fromString(
+                    $eventMetadata['correlation_id']
+                ) : null,
                 $message->timestamp(),
-                PlanningActor::fromArray($meta),
-                $meta['request_correlation_id'] ?? null
+                PlanningActor::fromArray($eventMetadata),
+                $eventMetadata['request_correlation_id'] ?? null
             );
         }
 

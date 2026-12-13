@@ -229,27 +229,27 @@ final class SessionLifecycleFallbackTest extends TestCase
                 return (new StreamFactory())->createStream($content);
             }
         );
-        $sink = $this->createMock(SafeHttpDiagnostics::class);
+        $diagnostics = $this->createMock(SafeHttpDiagnostics::class);
         // A permanent local escape can be caught once by the actual outer Common boundary.
         $exhausted = in_array($broken, ['response-then-stream', 'response-twice', 'response-thrice'], true);
         $offers = ($permanent || $exhausted) && $outer ? 2 : 1;
         if ($operation === 'conflict') {
             $offers = $broken === 'none' ? 0 : 1;
         }
-        $sink->expects(self::exactly($offers))->method('report')->willReturnCallback(
+        $diagnostics->expects(self::exactly($offers))->method('report')->willReturnCallback(
             static function (Throwable $offered) use ($reporter): void {
                 if ($reporter) {
                     throw new RuntimeException('private reporter diagnostic');
                 }
             }
         );
-        $responses = new JSendResponseFactory($responseFactory, $streamFactory);
+        $jsendResponseFactory = new JSendResponseFactory($responseFactory, $streamFactory);
         $policy = new SafeHttpErrorPolicy(true);
         $cookies = new BrowserSessionCookies(new AccessClock(new DateTimeImmutable()));
         $lifecycle = new SessionLifecycleResponder(
-            new SessionResponder($responses, $cookies),
-            $responses,
-            $sink,
+            new SessionResponder($jsendResponseFactory, $cookies),
+            $jsendResponseFactory,
+            $diagnostics,
             $policy
         );
         $failure ??= new RuntimeException('private original diagnostic', 404, new RuntimeException('private cause'));
@@ -265,9 +265,9 @@ final class SessionLifecycleFallbackTest extends TestCase
         $handler = $this->createStub(RequestHandlerInterface::class);
         $handler->method('handle')->willReturnCallback($render);
         $boundary = new ApiResponseBoundary(new SafeJSendErrorMiddleware(
-            $responses,
+            $jsendResponseFactory,
             $policy,
-            $sink,
+            $diagnostics,
             new PublicFailureProjector()
         ));
         try {

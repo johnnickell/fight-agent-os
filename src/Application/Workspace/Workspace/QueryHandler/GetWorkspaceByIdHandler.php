@@ -39,8 +39,9 @@ final readonly class GetWorkspaceByIdHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): WorkspaceView
     {
+        /** @var GetWorkspaceById $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof GetWorkspaceById) {
+        if ($queryMessage->payloadType()->toClassName() !== GetWorkspaceById::class) {
             throw new InvalidArgumentException('Unexpected Workspace query.');
         }
         $workspace = $this->workspaceRepository->getById($query->getWorkspaceId());

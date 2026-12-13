@@ -18,7 +18,7 @@ final readonly class SwaggerBootstrapResponder
     /**
      * Constructs SwaggerBootstrapResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -27,7 +27,7 @@ final readonly class SwaggerBootstrapResponder
      */
     public function respond(): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new SwaggerBootstrapData()),
             200,
             ['Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff']

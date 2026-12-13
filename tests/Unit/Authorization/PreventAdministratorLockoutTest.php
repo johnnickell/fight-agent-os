@@ -20,9 +20,9 @@ final class PreventAdministratorLockoutTest extends TestCase
      */
     public function testOtherTargetCanBeDisabled(): void
     {
-        $administrators = $this->createStub(EffectiveAdministrators::class);
-        $administrators->method('isLast')->willReturn(false);
-        $policy = new PreventAdministratorLockout($administrators);
+        $effectiveAdministrators = $this->createStub(EffectiveAdministrators::class);
+        $effectiveAdministrators->method('isLast')->willReturn(false);
+        $policy = new PreventAdministratorLockout($effectiveAdministrators);
         $policy->assertCanDisable(UserId::generate(), UserId::generate());
         $this->addToAssertionCount(1);
     }
@@ -32,9 +32,9 @@ final class PreventAdministratorLockoutTest extends TestCase
      */
     public function testObservedLastAdministratorRejects(): void
     {
-        $administrators = $this->createStub(EffectiveAdministrators::class);
-        $administrators->method('isLast')->willReturn(true);
-        $policy = new PreventAdministratorLockout($administrators);
+        $effectiveAdministrators = $this->createStub(EffectiveAdministrators::class);
+        $effectiveAdministrators->method('isLast')->willReturn(true);
+        $policy = new PreventAdministratorLockout($effectiveAdministrators);
         $this->expectException(StateConflict::class);
         $policy->assertCanDisable(UserId::generate(), UserId::generate());
     }
@@ -44,10 +44,10 @@ final class PreventAdministratorLockoutTest extends TestCase
      */
     public function testSelfTargetRejectsBeforeQuery(): void
     {
-        $administrators = $this->createMock(EffectiveAdministrators::class);
-        $administrators->expects(self::never())->method('isLast');
+        $effectiveAdministrators = $this->createMock(EffectiveAdministrators::class);
+        $effectiveAdministrators->expects(self::never())->method('isLast');
         $actorId = UserId::generate();
-        $policy = new PreventAdministratorLockout($administrators);
+        $policy = new PreventAdministratorLockout($effectiveAdministrators);
         $this->expectException(StateConflict::class);
         $policy->assertCanDisable($actorId, $actorId);
     }

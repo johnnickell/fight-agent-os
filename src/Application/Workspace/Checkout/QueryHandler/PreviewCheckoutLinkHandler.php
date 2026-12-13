@@ -50,8 +50,9 @@ final readonly class PreviewCheckoutLinkHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): CheckoutLinkPreview
     {
+        /** @var PreviewCheckoutLink $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof PreviewCheckoutLink) {
+        if ($queryMessage->payloadType()->toClassName() !== PreviewCheckoutLink::class) {
             throw new InvalidArgumentException('Unexpected checkout preview query.');
         }
 

@@ -19,7 +19,7 @@ final class WorktreeRemoval
         Installation $installation,
         string $outcome,
         string $oid,
-        string $pr
+        string $pullRequestUrl
     ): int {
         return self::remove($root, $installation, $oid, static function (
             string $main,
@@ -28,7 +28,7 @@ final class WorktreeRemoval
         ) use (
             $outcome,
             $oid,
-            $pr
+            $pullRequestUrl
         ): void {
             $surviving = realpath($outcome);
             Native::require(
@@ -36,7 +36,7 @@ final class WorktreeRemoval
                 'Record final outcome outside disposable source before Git removal'
             );
             Native::require($ref !== null, 'Delivered branch removal requires an exact published ref');
-            self::publication($main, $oid, $ref, $pr);
+            self::publication($main, $oid, $ref, $pullRequestUrl);
         });
     }
 
@@ -86,9 +86,9 @@ final class WorktreeRemoval
 
             return 0;
         }
-        $cwd = getcwd();
+        $workingDirectory = getcwd();
         Native::require(
-            $cwd !== false && $checkout !== $main && $checkout !== realpath($cwd),
+            $workingDirectory !== false && $checkout !== $main && $checkout !== realpath($workingDirectory),
             'Main/current checkout is never disposable; runtime qualification completed'
         );
         $branch = $entry['branch'];
@@ -414,7 +414,7 @@ final class WorktreeRemoval
     /**
      * Verifies the exact delivered PR and source ref without publishing anything
      */
-    private static function publication(string $root, string $oid, string $ref, string $pr): void
+    private static function publication(string $root, string $oid, string $ref, string $pullRequestUrl): void
     {
         $origin = Native::text(['git', 'remote', 'get-url', 'origin'], $root);
         Native::require(
@@ -424,17 +424,17 @@ final class WorktreeRemoval
         Native::require(preg_match('~^https://github\.com/'.preg_quote(
             $match[1],
             '~'
-        ).'/pull/[1-9][0-9]*$~D', $pr) === 1, 'Exact origin-owned PR required');
+        ).'/pull/[1-9][0-9]*$~D', $pullRequestUrl) === 1, 'Exact origin-owned PR required');
         $proof = Native::query([
             'gh',
             'pr',
             'view',
-            $pr,
+            $pullRequestUrl,
             '--json',
             'url,state,isDraft,headRefName,headRefOid,baseRefName,mergedAt,mergeCommit'
         ], $root);
         Native::require(
-            ($proof['url'] ?? null) === $pr && ($proof['headRefOid'] ?? null) === $oid
+            ($proof['url'] ?? null) === $pullRequestUrl && ($proof['headRefOid'] ?? null) === $oid
             && ($proof['headRefName'] ?? null) === substr(
                 $ref,
                 strlen('refs/heads/')

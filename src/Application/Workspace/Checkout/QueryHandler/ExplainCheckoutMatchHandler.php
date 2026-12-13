@@ -55,8 +55,9 @@ final readonly class ExplainCheckoutMatchHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): CheckoutMatchView
     {
+        /** @var ExplainCheckoutMatch $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof ExplainCheckoutMatch) {
+        if ($queryMessage->payloadType()->toClassName() !== ExplainCheckoutMatch::class) {
             throw new InvalidArgumentException('Unexpected checkout preview query.');
         }
 

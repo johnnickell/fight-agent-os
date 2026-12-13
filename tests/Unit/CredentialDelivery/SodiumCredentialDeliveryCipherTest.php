@@ -23,7 +23,7 @@ final class SodiumCredentialDeliveryCipherTest extends TestCase
         $key = bin2hex(random_bytes(32));
         $credential = bin2hex(random_bytes(32));
         $invitation = new SodiumCredentialDeliveryCipher($key, 'activation');
-        $reset = new SodiumCredentialDeliveryCipher($key, 'password_reset');
+        $passwordResetCipher = new SodiumCredentialDeliveryCipher($key, 'password_reset');
         $first = $invitation->encrypt($credential);
         $second = $invitation->encrypt($credential);
         self::assertNotSame($first, $second);
@@ -31,7 +31,7 @@ final class SodiumCredentialDeliveryCipherTest extends TestCase
         self::assertSame($credential, $invitation->decrypt(EncryptedCredentialMaterial::fromString($first)));
         self::assertSame($credential, $invitation->decrypt(EncryptedCredentialMaterial::fromString($second)));
         $this->expectException(InvalidArgumentException::class);
-        $reset->decrypt(EncryptedCredentialMaterial::fromString($first));
+        $passwordResetCipher->decrypt(EncryptedCredentialMaterial::fromString($first));
     }
 
     /**

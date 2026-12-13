@@ -87,7 +87,10 @@ final readonly class CheckoutEvidence
             $remoteFacts[] = [$remote['name'], $remote['kind'], $remote['locator']];
         }
         ksort($sources, SORT_STRING);
-        usort($remoteFacts, static fn(array $a, array $b): int => strcmp(implode("\0", $a), implode("\0", $b)));
+        usort($remoteFacts, static fn(array $leftRemote, array $rightRemote): int => strcmp(
+            implode("\0", $leftRemote),
+            implode("\0", $rightRemote)
+        ));
         sort($linkedPaths, SORT_STRING);
         sort($unavailablePaths, SORT_STRING);
         $this->sources = array_values($sources);

@@ -143,8 +143,8 @@ final class AccessJwtTest extends TestCase
                 yield $claim.'-'.$case => [$claim, $case, null];
             }
 
-            foreach ([null, false, [], new \stdClass()] as $i => $value) {
-                yield $claim.'-type-'.$i => [$claim, 'value', $value];
+            foreach ([null, false, [], new \stdClass()] as $index => $value) {
+                yield $claim.'-type-'.$index => [$claim, 'value', $value];
             }
         }
 
@@ -161,8 +161,8 @@ final class AccessJwtTest extends TestCase
             'exp'          => [0, '1', 1.0, PHP_INT_MAX]
         ];
         foreach ($invalid as $claim => $values) {
-            foreach ($values as $i => $value) {
-                yield $claim.'-invalid-'.$i => [$claim, 'value', $value];
+            foreach ($values as $index => $value) {
+                yield $claim.'-invalid-'.$index => [$claim, 'value', $value];
             }
         }
     }

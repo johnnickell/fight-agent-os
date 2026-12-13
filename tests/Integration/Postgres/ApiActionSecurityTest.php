@@ -72,12 +72,12 @@ final class ApiActionSecurityTest extends TestCase
     use \Tests\Support\SecretObservability;
 
     private Connection $connection;
-    private PostgresUserRepository $users;
-    private PostgresRoleRepository $roles;
-    private PostgresRefreshSessionRepository $sessions;
+    private PostgresUserRepository $userRepository;
+    private PostgresRoleRepository $roleRepository;
+    private PostgresRefreshSessionRepository $refreshSessionRepository;
     private User $user;
     private RefreshSession $session;
-    private AccessTokens $tokens;
+    private AccessTokens $accessTokenFixture;
     private string $token;
     /** @var App<Container> */
     private App $app;
@@ -103,26 +103,26 @@ final class ApiActionSecurityTest extends TestCase
         ])->parse($url));
         $guard->assertConnected($this->connection, $expected);
         $this->connection->executeStatement('TRUNCATE users, refresh_sessions, roles, permissions CASCADE');
-        $fences = new AuthorizationReferenceFences($this->connection);
-        $this->users = new PostgresUserRepository(
+        $referenceFences = new AuthorizationReferenceFences($this->connection);
+        $this->userRepository = new PostgresUserRepository(
             $this->connection,
-            $fences,
+            $referenceFences,
             new AuthenticationAuthorityFences($this->connection)
         );
-        $this->roles = new PostgresRoleRepository($this->connection, $fences);
-        $this->sessions = new PostgresRefreshSessionRepository(
+        $this->roleRepository = new PostgresRoleRepository($this->connection, $referenceFences);
+        $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
             new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
         );
-        $this->tokens = new AccessTokens();
-        $this->tokens->clock->time = new DateTimeImmutable('2026-09-28T12:00:00Z');
-        $now = $this->tokens->clock->now()->modify('-1 minute');
+        $this->accessTokenFixture = new AccessTokens();
+        $this->accessTokenFixture->clock->time = new DateTimeImmutable('2026-09-28T12:00:00Z');
+        $now = $this->accessTokenFixture->clock->now()->modify('-1 minute');
         $this->user = User::invite(UserId::generate(), EmailAddress::fromString('current@example.test'), $now);
         $this->user->activate(
             PasswordHash::fromString((string) password_hash('private-password', PASSWORD_BCRYPT)),
             $now
         );
-        $this->connection->transactional(fn() => $this->users->add($this->user));
+        $this->connection->transactional(fn() => $this->userRepository->add($this->user));
         $this->session = RefreshSession::start(
             RefreshSessionId::generate(),
             $this->user->getId(),
@@ -134,16 +134,16 @@ final class ApiActionSecurityTest extends TestCase
             false
         );
         $this->connection->transactional(fn() => RefreshSessionRecords::insert($this->connection, $this->session));
-        $claims = $this->tokens->claims();
+        $claims = $this->accessTokenFixture->claims();
         $claims['sub'] = $this->user->getId()->toString();
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->user->getAuthenticationVersion();
-        $this->token = $this->tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
-        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($this->tokens->configuration, JSON_THROW_ON_ERROR));
+        $this->token = $this->accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($this->accessTokenFixture->configuration, JSON_THROW_ON_ERROR));
         putenv('DATABASE_URL='.$url);
         // Install deterministic dependencies before the real route table captures its middleware.
         $container = require dirname(__DIR__, 3).'/config/services.php';
-        $container->set(SystemAccessClock::class, fn(): AccessClock => $this->tokens->clock);
+        $container->set(SystemAccessClock::class, fn(): AccessClock => $this->accessTokenFixture->clock);
         AppFactory::setContainer($container);
         AppFactory::setResponseFactory(new ResponseFactory());
         /** @var App<Container> $app */
@@ -151,23 +151,23 @@ final class ApiActionSecurityTest extends TestCase
         $this->app = $app;
         $this->logs = new TestHandler();
         $container->get('http.failure.logger')->setHandlers([$this->logs]);
-        $realQueries = $container->get(QueryBus::class);
-        $spy = $this->createMock(QueryBus::class);
-        $spy->method('fetch')->willReturnCallback(function ($query) use ($realQueries) {
+        $realQueryBus = $container->get(QueryBus::class);
+        $queryBusSpy = $this->createMock(QueryBus::class);
+        $queryBusSpy->method('fetch')->willReturnCallback(function ($query) use ($realQueryBus) {
             if (!$query instanceof CheckAccessSession && !$query instanceof GetPermissionByName) {
                 ++$this->queries;
             }
 
-            return $realQueries->fetch($query);
+            return $realQueryBus->fetch($query);
         });
-        $container->set(QueryBus::class, static fn(): QueryBus => $spy);
+        $container->set(QueryBus::class, static fn(): QueryBus => $queryBusSpy);
         $container->set(ReadCurrentPrincipalAction::class, function () use (
-            $spy,
+            $queryBusSpy,
             $container
         ): ReadCurrentPrincipalAction {
             ++$this->constructions;
 
-            return new ReadCurrentPrincipalAction($spy, $container->get(ReadCurrentPrincipalResponder::class));
+            return new ReadCurrentPrincipalAction($queryBusSpy, $container->get(ReadCurrentPrincipalResponder::class));
         });
     }
 
@@ -217,16 +217,16 @@ final class ApiActionSecurityTest extends TestCase
             $token .= 'x';
         } elseif ($case === 'revoked') {
             $this->connection->transactional(
-                fn() => $this->sessions->replace($this->session, $this->session->revoke())
+                fn() => $this->refreshSessionRepository->replace($this->session, $this->session->revoke())
             );
         } elseif ($case === 'stale') {
             $replacement = clone $this->user;
             $replacement->changePassword(
                 PasswordHash::fromString((string) password_hash('replacement', PASSWORD_BCRYPT)),
-                $this->tokens->clock->now()
+                $this->accessTokenFixture->clock->now()
             );
             self::assertTrue($this->connection->transactional(
-                fn() => $this->users->replaceAuthenticationAuthority($this->user, $replacement)
+                fn() => $this->userRepository->replaceAuthenticationAuthority($this->user, $replacement)
             ));
         } elseif (in_array($case, ['idle expired', 'absolute expired', 'inactive'], true)) {
             if ($case === 'inactive') {
@@ -234,7 +234,7 @@ final class ApiActionSecurityTest extends TestCase
                     $this->user->getId()->toString()
                 ]);
             } else {
-                $deadline = $this->tokens->clock->now();
+                $deadline = $this->accessTokenFixture->clock->now();
                 $absolute = $case === 'absolute expired' ? $deadline : $this->session->getAbsoluteExpiresAt();
                 // Persist an exact boundary without advancing JWT time past its independent expiry.
                 $this->connection->executeStatement(
@@ -244,7 +244,7 @@ final class ApiActionSecurityTest extends TestCase
                 );
             }
         } elseif (in_array($case, ['wrong subject', 'wrong session', 'expired access', 'wrong owner'], true)) {
-            $claims = $this->tokens->claims();
+            $claims = $this->accessTokenFixture->claims();
             $claims['sub'] = $this->user->getId()->toString();
             $claims['sid'] = $this->session->getId()->toString();
             if ($case === 'wrong subject') {
@@ -255,26 +255,26 @@ final class ApiActionSecurityTest extends TestCase
                 $other = User::invite(
                     UserId::generate(),
                     EmailAddress::fromString('other@example.test'),
-                    $this->tokens->clock->now()
+                    $this->accessTokenFixture->clock->now()
                 );
                 $other->activate(
                     PasswordHash::fromString((string) password_hash('private-other', PASSWORD_BCRYPT)),
-                    $this->tokens->clock->now()
+                    $this->accessTokenFixture->clock->now()
                 );
-                $this->connection->transactional(fn() => $this->users->add($other));
+                $this->connection->transactional(fn() => $this->userRepository->add($other));
                 $claims['sub'] = $other->getId()->toString();
             } else {
                 $claims['iat'] -= 900;
                 $claims['nbf'] -= 900;
                 $claims['exp'] -= 900;
             }
-            $token = $this->tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+            $token = $this->accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         } elseif ($case === 'role claim') {
-            $claims = $this->tokens->claims();
+            $claims = $this->accessTokenFixture->claims();
             $claims['sub'] = $this->user->getId()->toString();
             $claims['sid'] = $this->session->getId()->toString();
             $claims['roles'] = ['ROLE_SUPER_ADMIN'];
-            $token = $this->tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+            $token = $this->accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         }
         $response = $this->request($token);
         $this->assertResponse($response, 401);
@@ -309,31 +309,38 @@ final class ApiActionSecurityTest extends TestCase
      */
     public function testAuthorityFreshness(): void
     {
-        $now = $this->tokens->clock->now();
+        $now = $this->accessTokenFixture->clock->now();
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('READ_USERS'), $now);
-        $permissions = new PostgresPermissionRepository(
+        $permissionRepository = new PostgresPermissionRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_READER'), [$permission->getId()], $now);
         $replacement = clone $this->user;
         $replacement->assignRole($role->getId(), $now);
-        $this->connection->transactional(function () use ($permissions, $permission, $role, $replacement): void {
-            $permissions->add($permission);
-            $this->roles->add($role);
-            $this->users->replaceRoleAssignments($this->user, $replacement);
+        $this->connection->transactional(function () use (
+            $permissionRepository,
+            $permission,
+            $role,
+            $replacement
+        ): void {
+            $permissionRepository->add($permission);
+            $this->roleRepository->add($role);
+            $this->userRepository->replaceRoleAssignments($this->user, $replacement);
         });
         $first = $this->request($this->token);
         $this->assertResponse($first, 200);
         self::assertSame(['READ_USERS'], json_decode((string) $first->getBody(), true)['data']['permissions']);
         self::assertSame(['ROLE_READER'], json_decode((string) $first->getBody(), true)['data']['roles']);
         $changed = $role->revokePermissionFromCustom($permission->getId(), $now);
-        $this->connection->transactional(fn() => $this->roles->replace($role, $changed));
+        $this->connection->transactional(fn() => $this->roleRepository->replace($role, $changed));
         $second = $this->request($this->token);
         $this->assertResponse($second, 200);
         self::assertSame([], json_decode((string) $second->getBody(), true)['data']['permissions']);
         self::assertSame(2, $this->queries);
-        $this->connection->transactional(fn() => $this->sessions->replace($this->session, $this->session->revoke()));
+        $this->connection->transactional(
+            fn() => $this->refreshSessionRepository->replace($this->session, $this->session->revoke())
+        );
         $this->assertResponse($this->request($this->token), 401);
         self::assertSame(2, $this->queries);
         self::assertSame(1, $this->constructions);
@@ -355,12 +362,12 @@ final class ApiActionSecurityTest extends TestCase
                 \Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class
             ))
         );
-        $role = $this->roles->getByName(RoleName::fromString($name));
+        $role = $this->roleRepository->getByName(RoleName::fromString($name));
         self::assertNotNull($role);
         $replacement = clone $this->user;
-        $replacement->assignRole($role->getId(), $this->tokens->clock->now());
+        $replacement->assignRole($role->getId(), $this->accessTokenFixture->clock->now());
         self::assertTrue($this->connection->transactional(
-            fn() => $this->users->replaceRoleAssignments($this->user, $replacement)
+            fn() => $this->userRepository->replaceRoleAssignments($this->user, $replacement)
         ));
         $response = $this->request($this->token);
         $this->assertResponse($response, 200);
@@ -401,19 +408,24 @@ final class ApiActionSecurityTest extends TestCase
     #[DataProvider('referenceFailures')]
     public function testReferenceFailures(string $failure): void
     {
-        $now = $this->tokens->clock->now();
+        $now = $this->accessTokenFixture->clock->now();
         $permission = Permission::define(PermissionId::generate(), PermissionName::fromString('VIEW_DASHBOARD'), $now);
-        $permissions = new PostgresPermissionRepository(
+        $permissionRepository = new PostgresPermissionRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
         $role = Role::define(RoleId::generate(), RoleName::fromString('ROLE_READER'), [$permission->getId()], $now);
         $replacement = clone $this->user;
         $replacement->assignRole($role->getId(), $now);
-        $this->connection->transactional(function () use ($permissions, $permission, $role, $replacement): void {
-            $permissions->add($permission);
-            $this->roles->add($role);
-            $this->users->replaceRoleAssignments($this->user, $replacement);
+        $this->connection->transactional(function () use (
+            $permissionRepository,
+            $permission,
+            $role,
+            $replacement
+        ): void {
+            $permissionRepository->add($permission);
+            $this->roleRepository->add($role);
+            $this->userRepository->replaceRoleAssignments($this->user, $replacement);
         });
         $container = $this->app->getContainer();
         self::assertInstanceOf(Container::class, $container);
@@ -458,10 +470,10 @@ final class ApiActionSecurityTest extends TestCase
     {
         $container = $this->app->getContainer();
         self::assertInstanceOf(Container::class, $container);
-        $roles = $this->createMock(RoleRepository::class);
-        $roles->expects(self::once())->method('getByIds')->willReturn([]);
-        $roles->expects(self::once())->method('getByName')->willReturn(null);
-        $container->set(RoleRepository::class, static fn(): RoleRepository => $roles);
+        $roleRepository = $this->createMock(RoleRepository::class);
+        $roleRepository->expects(self::once())->method('getByIds')->willReturn([]);
+        $roleRepository->expects(self::once())->method('getByName')->willReturn(null);
+        $container->set(RoleRepository::class, static fn(): RoleRepository => $roleRepository);
         $this->assertResponse($this->request($this->token), 200);
         self::assertSame(1, $this->queries);
     }
@@ -582,7 +594,7 @@ final class ApiActionSecurityTest extends TestCase
             if ($state === 'absolute expired') {
                 $assignments .= ', absolute_expires_at = ?';
             }
-            $deadline = $this->tokens->clock->now()->format('Y-m-d H:i:s.uP');
+            $deadline = $this->accessTokenFixture->clock->now()->format('Y-m-d H:i:s.uP');
             $this->connection->executeStatement(
                 'UPDATE refresh_sessions SET '.$assignments,
                 $state === 'idle expired' ? [$deadline] : [$deadline, $deadline]
@@ -595,7 +607,7 @@ final class ApiActionSecurityTest extends TestCase
             self::assertInstanceOf(Container::class, $container);
             $container->set(RoleRepository::class, static fn(): RoleRepository => $repository);
         } else {
-            $claims = $this->tokens->claims();
+            $claims = $this->accessTokenFixture->claims();
             $claims['sub'] = $this->user->getId()->toString();
             $claims['sid'] = $this->session->getId()->toString();
             $claims['auth_version'] = $this->user->getAuthenticationVersion();
@@ -607,7 +619,7 @@ final class ApiActionSecurityTest extends TestCase
                 $claims['permissions'] = ['READ_USERS'];
                 $claims['roles'] = ['ROLE_SUPER_ADMIN'];
             }
-            $token = $this->tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+            $token = $this->accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         }
         $before = $this->matrixBusinessSnapshot();
         foreach (self::protectedOperations() as [$method, $path]) {
@@ -696,7 +708,7 @@ final class ApiActionSecurityTest extends TestCase
     {
         $container = $this->app->getContainer();
         self::assertInstanceOf(Container::class, $container);
-        $clock = new class ($this->tokens->clock) implements CsrfClock {
+        $clock = new class ($this->accessTokenFixture->clock) implements CsrfClock {
             /**
              * Constructs a shared fixed security clock
              */
@@ -881,12 +893,12 @@ final class ApiActionSecurityTest extends TestCase
      */
     private function assignMatrixRole(string $name): void
     {
-        $role = $this->roles->getByName(RoleName::fromString($name));
+        $role = $this->roleRepository->getByName(RoleName::fromString($name));
         self::assertNotNull($role);
         $replacement = clone $this->user;
-        $replacement->assignRole($role->getId(), $this->tokens->clock->now());
+        $replacement->assignRole($role->getId(), $this->accessTokenFixture->clock->now());
         self::assertTrue($this->connection->transactional(
-            fn() => $this->users->replaceRoleAssignments($this->user, $replacement)
+            fn() => $this->userRepository->replaceRoleAssignments($this->user, $replacement)
         ));
     }
 

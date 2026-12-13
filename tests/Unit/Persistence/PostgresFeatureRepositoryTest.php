@@ -31,7 +31,7 @@ use PHPUnit\Framework\TestCase;
 final class PostgresFeatureRepositoryTest extends TestCase
 {
     private Connection&MockObject $connection;
-    private PostgresFeatureRepository $features;
+    private PostgresFeatureRepository $featureRepository;
     private Feature $feature;
 
     /**
@@ -45,7 +45,7 @@ final class PostgresFeatureRepositoryTest extends TestCase
         $this->connection->method('createQueryBuilder')->willReturnCallback(
             fn(): QueryBuilder => new QueryBuilder($this->connection)
         );
-        $this->features = new PostgresFeatureRepository(
+        $this->featureRepository = new PostgresFeatureRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection)
         );
@@ -79,13 +79,13 @@ final class PostgresFeatureRepositoryTest extends TestCase
             }
         );
 
-        $found = $this->features->getByName($this->feature->getName());
+        $found = $this->featureRepository->getByName($this->feature->getName());
         self::assertNotNull($found);
         self::assertTrue($this->feature->getId()->equals($found->getId()));
         self::assertTrue($this->feature->getPermissionId()->equals($found->getPermissionId()));
         self::assertSame(FeatureStatus::ON, $found->getStatus());
         self::assertSame(7, $found->getRevision());
-        self::assertNull($this->features->getById(FeatureId::generate()));
+        self::assertNull($this->featureRepository->getById(FeatureId::generate()));
     }
 
     /**
@@ -98,7 +98,7 @@ final class PostgresFeatureRepositoryTest extends TestCase
         $this->connection->method('executeQuery')->willReturn($result);
 
         $this->expectException(FeatureStateException::class);
-        $this->features->getById($this->feature->getId());
+        $this->featureRepository->getById($this->feature->getId());
     }
 
     /**
@@ -118,7 +118,7 @@ final class PostgresFeatureRepositoryTest extends TestCase
             return $result;
         });
 
-        $page = $this->features->getAll(new Pagination(3, 2));
+        $page = $this->featureRepository->getAll(new Pagination(3, 2));
 
         self::assertCount(0, $page->records());
         self::assertSame(3, $page->totalRecords());
@@ -146,7 +146,7 @@ final class PostgresFeatureRepositoryTest extends TestCase
             );
         }
 
-        $this->features->add($this->feature);
+        $this->featureRepository->add($this->feature);
     }
 
     /**
@@ -198,7 +198,7 @@ final class PostgresFeatureRepositoryTest extends TestCase
             $this->expectException(FeatureReferenceException::class);
         }
 
-        self::assertSame($expected, $this->features->replace($this->feature, $replacement));
+        self::assertSame($expected, $this->featureRepository->replace($this->feature, $replacement));
     }
 
     /**
@@ -228,7 +228,7 @@ final class PostgresFeatureRepositoryTest extends TestCase
             $this->row()
         )->willReturn(0);
 
-        self::assertFalse($this->features->remove($this->feature));
+        self::assertFalse($this->featureRepository->remove($this->feature));
     }
 
     /**

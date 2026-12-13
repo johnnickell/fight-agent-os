@@ -41,7 +41,11 @@ final class OperatorProgressTest extends TestCase
         $connection->expects(self::never())->method('fetchFirstColumn');
         $connection->expects(self::never())->method('fetchOne');
 
-        $state = (new PostgresBootstrapProgress($connection))->inspect($command);
+        $state = (new PostgresBootstrapProgress($connection))->inspect(
+            $command->userId(),
+            $command->email(),
+            $command->operator()
+        );
 
         self::assertSame('unknown', $state->admission());
         self::assertSame($invitationAndAssignment, [$state->invitation(), $state->assignment()]);
@@ -82,7 +86,11 @@ final class OperatorProgressTest extends TestCase
             [$command->operator()->auditActorId(), $id, 'user.bootstrap_completed']
         )->willReturn($completed ? 1 : false);
 
-        $state = (new PostgresBootstrapProgress($connection))->inspect($command);
+        $state = (new PostgresBootstrapProgress($connection))->inspect(
+            $command->userId(),
+            $command->email(),
+            $command->operator()
+        );
 
         self::assertSame('confirmed', $state->invitation());
         self::assertSame($extraRole ? 'missing' : 'confirmed', $state->assignment());

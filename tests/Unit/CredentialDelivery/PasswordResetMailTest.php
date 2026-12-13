@@ -84,8 +84,8 @@ final class PasswordResetMailTest extends TestCase
     public function testDispatchesResetWithIsolatedRendering(): void
     {
         $grant = $this->grant();
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturn(CredentialDeliveryStatusView::fromDelivery(
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturn(CredentialDeliveryStatusView::fromDelivery(
             'password_reset',
             $grant->getDelivery(),
             0,
@@ -117,7 +117,7 @@ final class PasswordResetMailTest extends TestCase
             $mail,
             $this->createStub(QueryBus::class)
         );
-        $provider = new CredentialMailProvider($invitation, $this->provider($queries, $mail, $templates));
+        $provider = new CredentialMailProvider($invitation, $this->provider($queryBus, $mail, $templates));
 
         self::assertSame(CredentialDeliveryOutcome::DELIVERED, $provider->deliver($this->invocation($grant)));
     }
@@ -129,9 +129,9 @@ final class PasswordResetMailTest extends TestCase
     public function testRoutingFailureSendsNothing(string $failure): void
     {
         $grant = $this->grant();
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         if ($failure === 'exception') {
-            $queries->method('fetch')->willThrowException(new RuntimeException('private-query-marker'));
+            $queryBus->method('fetch')->willThrowException(new RuntimeException('private-query-marker'));
         } else {
             $result = match ($failure) {
                 'absent' => new CredentialDeliveryAbsent(),
@@ -157,7 +157,7 @@ final class PasswordResetMailTest extends TestCase
                     null
                 )
             };
-            $queries->method('fetch')->willReturn($result);
+            $queryBus->method('fetch')->willReturn($result);
         }
         $templates = $this->createMock(TemplateEngine::class);
         $templates->expects(self::never())->method('render');
@@ -165,7 +165,7 @@ final class PasswordResetMailTest extends TestCase
         $mail->expects(self::never())->method('deliver');
         self::assertSame(
             CredentialDeliveryOutcome::RETRYABLE_FAILURE,
-            $this->provider($queries, $mail, $templates)->deliver($this->invocation($grant))
+            $this->provider($queryBus, $mail, $templates)->deliver($this->invocation($grant))
         );
     }
 
@@ -188,8 +188,8 @@ final class PasswordResetMailTest extends TestCase
     public function testPrivateFailuresAreRetryable(string $failure): void
     {
         $grant = $this->grant();
-        $queries = $this->createMock(QueryBus::class);
-        $queries->method('fetch')->willReturn(CredentialDeliveryStatusView::fromDelivery(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->method('fetch')->willReturn(CredentialDeliveryStatusView::fromDelivery(
             'password_reset',
             $grant->getDelivery(),
             0,
@@ -216,7 +216,7 @@ final class PasswordResetMailTest extends TestCase
         }
         self::assertSame(
             CredentialDeliveryOutcome::RETRYABLE_FAILURE,
-            $this->provider($queries, $mail, $templates)->deliver($this->invocation($grant))
+            $this->provider($queryBus, $mail, $templates)->deliver($this->invocation($grant))
         );
     }
 
@@ -237,8 +237,8 @@ final class PasswordResetMailTest extends TestCase
      */
     public function testFixedPurposeDispatchPreservesInvitationAndRefusesEmailChange(): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
         $at = new DateTimeImmutable('2026-10-02T12:00:00Z');
         $activationGrant = ActivationGrant::issue(
             \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
@@ -249,8 +249,8 @@ final class PasswordResetMailTest extends TestCase
             EmailAddress::fromString('not-routing-authority@example.test'),
             'synthetic-ciphertext'
         );
-        $activationQueries = $this->createMock(QueryBus::class);
-        $activationQueries->expects(self::once())->method('fetch')
+        $activationQueryBus = $this->createMock(QueryBus::class);
+        $activationQueryBus->expects(self::once())->method('fetch')
             ->with(new FindCredentialDeliveryStatus('activation', $activationGrant->getDelivery()->getId()->toString()))
             ->willReturn(CredentialDeliveryStatusView::fromDelivery(
                 'activation',
@@ -273,14 +273,14 @@ final class PasswordResetMailTest extends TestCase
 
             return CredentialDeliveryOutcome::DELIVERED;
         });
-        $invitations = new InvitationMailProvider(
+        $invitationMailProvider = new InvitationMailProvider(
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $this->templates(),
             $mail,
-            $activationQueries
+            $activationQueryBus
         );
-        $resets = $this->provider($queries, $mail);
-        $provider = new CredentialMailProvider($invitations, $resets);
+        $resets = $this->provider($queryBus, $mail);
+        $provider = new CredentialMailProvider($invitationMailProvider, $resets);
         $grant = $this->grant();
         $unsupported = new CredentialDeliveryInvocation(
             'email_change',
@@ -307,10 +307,10 @@ final class PasswordResetMailTest extends TestCase
     public function testDiagnosticsDoNotExposePrivateQueryGraph(): void
     {
         $marker = 'synthetic-private-query-diagnostic-marker';
-        $queries = $this->createMock(QueryBus::class);
-        $queries->method('fetch')->willThrowException(new RuntimeException($marker));
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->method('fetch')->willThrowException(new RuntimeException($marker));
         $mail = $this->createMock(MailDelivery::class);
-        $provider = $this->provider($queries, $mail);
+        $provider = $this->provider($queryBus, $mail);
         self::assertFalse(str_contains(print_r($provider, true), $marker));
     }
 
@@ -350,12 +350,12 @@ final class PasswordResetMailTest extends TestCase
      * Builds the provider with isolated collaborators
      */
     private function provider(
-        QueryBus $queries,
+        QueryBus $queryBus,
         MailDelivery $mail,
         ?TemplateEngine $templates = null
     ): PasswordResetMailProvider {
         return new PasswordResetMailProvider(
-            $queries,
+            $queryBus,
             new CanonicalCredentialLink('https://example.test', '/reset-password'),
             $templates ?? $this->templates(),
             $mail

@@ -134,7 +134,7 @@ final readonly class CheckoutMatchResponder
      *
      * Uses the shared JSend factory
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -191,6 +191,10 @@ final readonly class CheckoutMatchResponder
             }
         };
 
-        return $this->responses->fromEnvelope(JSendEnvelope::success($data), 200, ['Cache-Control' => 'no-store']);
+        return $this->responseFactory->fromEnvelope(
+            JSendEnvelope::success($data),
+            200,
+            ['Cache-Control' => 'no-store']
+        );
     }
 }
