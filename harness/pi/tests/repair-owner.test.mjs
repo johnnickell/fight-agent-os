@@ -734,7 +734,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const review = { ...request, role: 'reviewer', head: candidate };
   const reviewBinding = checkPublicationStage(ctx, review, replacementEntries);
   reviewBinding.check();
-  for (const role of ['reviewer', 'qa']) await t.test(`a refused replacement ${role} resumes on the settled Engineer candidate`, async () => {
+  for (const role of ['reviewer', 'qa']) await t.test(`a refused replacement ${role} resumes on the settled Engineer candidate`, async t => {
     const before = readFileSync(file, 'utf8');
     const engineerAttempt = join(resumed.run, 'replacement-work');
     const attempt = join(resumed.run, 'replacement-review-refusal');
@@ -847,6 +847,42 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         writeFileSync(receiptPath(cancelled), JSON.stringify({ ...cancelled.data, reason: 'launch-failed' }));
         await assert.rejects(resolve, /saved stage outcomes disagree with Pi history/);
         assert.throws(() => checkPublicationStage(ctx, retryRequest, preflightAfterCancellation), /outcome disagrees with Pi history/);
+        rmSync(cancelled.data.attempt, { recursive: true });
+
+        for (const admitted of [false, true]) await t.test(`a settled QA stop ${admitted ? 'after' : 'before'} binding permits retry`, async () => {
+          const dispatch = stageEntry({ ...failedDispatch.data, attempt: cancelled.data.attempt });
+          const stopped = stageEntry({ ...dispatch.data, executionSettled: true, admitted, state: admitted ? 'stopped' : 'error',
+            id: 'fixture-agent', session: admitted ? randomUUID() : null, effective: admitted ? {
+              provider: dispatch.data.provider, model: dispatch.data.model, thinking: dispatch.data.thinking,
+            } : null, upstreamStatus: 'stopped', reason: 'abort', acceptance: false });
+          const history = [...prior.slice(0, 2), dispatch, stopped, ...saved.slice(-2)];
+          mkdirSync(stopped.data.attempt);
+          try {
+            writeFileSync(receiptPath(stopped), JSON.stringify(stopped.data));
+            save(history);
+            const requestHistory = [...entries, ...history];
+            const result = await resolve();
+            assert.deepEqual([result.previous, result.repairsUsed, result.limit], [refused, 1, 5]);
+            const preflight = checkPublicationStage(ctx, retryRequest, requestHistory);
+            preflight.check();
+            assert.throws(() => checkPublicationStage(ctx, { ...retryRequest, role: 'land' }, requestHistory), /retry the refused replacement stage/i);
+            oldBranchOpen = true;
+            await assert.rejects(resolve, conflict);
+            assert.throws(preflight.check, conflict);
+            oldBranchOpen = false;
+            assert.equal(readFileSync(receiptPath(stopped), 'utf8'), JSON.stringify(stopped.data));
+
+            const inconsistent = { ...stopped, data: { ...stopped.data, session: admitted ? null : randomUUID() } };
+            history[3] = inconsistent;
+            writeFileSync(receiptPath(inconsistent), JSON.stringify(inconsistent.data));
+            save(history);
+            await assert.rejects(resolve, /dispatch and reopening checkpoint/);
+            assert.throws(() => checkPublicationStage(ctx, retryRequest, [...entries, ...history]), /dispatch and reopening checkpoint/);
+          } finally {
+            oldBranchOpen = false;
+            rmSync(stopped.data.attempt, { recursive: true });
+          }
+        });
       }
     } finally {
       oldBranchOpen = false;

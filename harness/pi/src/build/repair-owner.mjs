@@ -274,18 +274,22 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   if (!unadmittedPublication(last)) throw mismatch();
   let index = attempts.length - 1;
   // These outcomes did not replace the verified candidate. A pre-dispatch outcome has no paired row.
-  while (index > anchor && ['error', 'not-started'].includes(attempts[index].data.state)) {
+  while (index > anchor && ['error', 'not-started', 'stopped'].includes(attempts[index].data.state)) {
     const entry = attempts[index], outcome = entry.data, dispatch = attempts[index - 1];
     const noDispatch = outcome.state === 'not-started';
     const noPublication = !outcome.publication && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
-    const assessorError = outcome.state === 'error' && ['reviewer', 'qa'].includes(outcome.role) &&
-      outcome.executionSettled === true && outcome.admitted === true && noPublication;
+    const unboundStop = outcome.admitted === false && outcome.state === 'error' && outcome.session === null && outcome.effective === null;
+    const boundStop = outcome.admitted === true && outcome.state === 'stopped' && printable(outcome.session) &&
+      ['provider', 'model', 'thinking'].every(key => outcome.effective?.[key] === outcome[key]);
+    const assessorFailure = ['reviewer', 'qa'].includes(outcome.role) && outcome.executionSettled === true && noPublication &&
+      (outcome.upstreamStatus === 'stopped' ? printable(outcome.id) && outcome.acceptance === false && (unboundStop || boundStop) :
+        outcome.state === 'error' && outcome.admitted === true);
     const notStarted = noDispatch && outcome.executionSettled === true && outcome.admitted === false && outcome.id === null &&
       outcome.acceptance === false && outcome.session === undefined && outcome.effective === undefined && noPublication &&
       !attempts.some(other => other !== entry && other.data.attempt === outcome.attempt);
     const start = noDispatch ? entry : dispatch;
     if (!(noDispatch ? notStarted && replacementIdentity(outcome, reopening) :
-        (unadmittedPublication(outcome) || assessorError) && index - 1 > anchor &&
+        (unadmittedPublication(outcome) || assessorFailure) && index - 1 > anchor &&
         matchesDispatch(dispatch.data, outcome) && replacementIdentity(dispatch.data, reopening)) ||
         outcome.role !== last.role || outcome.head !== last.head || outcome.revisionPublication !== undefined ||
         ['workflow', 'parent', 'task', 'base', 'context'].some(key => outcome[key] !== land[key]) ||
