@@ -158,7 +158,7 @@ precede final stage and browser consumers; real integrated acceptance stays with
 | D | [TASK-00425](../tasks/00425-TASK.md) | TASK-00424, TASK-00405, TASK-00103; new-Project authority initializer unallocated | Existing initial configuration and first verified database-context composition |
 | E | [TASK-00426](../tasks/00426-TASK.md) | TASK-00416, TASK-00107; D transitively through TASK-00414 | Durable receipt, deliberate registered Dashboard handoff and real integrated creation/recovery acceptance |
 
-TASK-00422/00425 start `needs-info`: TASK-00102's migration and TASK-00103's post-cutover guard do not implement
+TASK-00422/00425 start `needs-info`: TASK-00102's switch from file authority and TASK-00103's post-cutover guard do not implement
 initial database authority for a newly generated Project. Map the exact supplier under TICKET-00028's existing
 authority owner; no guessed TASK ID, empty fake rehearsal/cutover, ordinary configuration mode edit or duplicate
 mode engine fills it. Actual initial-mode support is a prerequisite, not a waiver or a new live cutover authorization.

@@ -7,6 +7,10 @@ status: ready-for-agent
 
 # Authenticate and authorize current Agent tool use
 
+## December 13 delivery decision
+
+After the first Project activates, connect scoped hosted operations in slices. Start with Planning, add handoffs and run status, then private memory and verified skill delivery. Qualify each supplier separately. Existing local skills bridge the transition. No file read grants remote authority.
+
 ## Problem statement
 
 A provisioned, delivered key is not permission to run tools or perform work. No Agent-authenticated request
@@ -82,6 +86,9 @@ Tool input to models, child environments, UI or audit.
 | [TASK-00245](../tasks/00245-TASK.md) | Enforce current authority throughout first-party MCP discovery and invocation | needs-info |
 | [TASK-00246](../tasks/00246-TASK.md) | Deliver independently authorized self-profile read and rename Tools | ready-for-agent |
 | [TASK-00247](../tasks/00247-TASK.md) | Connect manual Explorer sessions to authenticated scoped tools | needs-info |
+| [TASK-00731](../tasks/00731-TASK.md) | Expose project and Planning operations to the custom harness | ready-for-agent |
+| [TASK-00732](../tasks/00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent |
+| [TASK-00733](../tasks/00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent |
 <!-- /planning:children -->
 
 ## Decisions and progress
