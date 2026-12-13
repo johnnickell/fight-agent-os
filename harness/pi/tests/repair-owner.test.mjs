@@ -77,7 +77,7 @@ test('holds an uncertain dispatch, a conflicting receipt, and a drifted checkout
   await assert.rejects(resolve, /checkout branch or HEAD differs/);
   git('-C', checkout, 'switch', row.branch);
   appendFileSync(file, JSON.stringify(attemptEntry({ ...row, executionSettled: false })) + '\n');
-  await assert.rejects(resolve, /dispatch has not settled/);
+  await assert.rejects(resolve, /cannot verify.*attempt.*settled.*original Pi session/i);
 });
 
 test('recovers an advanced legacy Engineer only for independent Review at unchanged accounting', async t => {
@@ -148,7 +148,7 @@ test('recovers the native intake without a stage receipt and holds conflicting e
   await assert.rejects(resolve, /prepared ledger or project context is missing/);
   writeFileSync(context, 'Original prepared context.');
   save(intake, attemptEntry({ task, executionSettled: false }));
-  await assert.rejects(resolve, /dispatch has not settled/);
+  await assert.rejects(resolve, /cannot verify.*attempt in this Build.*settled.*original Pi session/i);
   save(intake);
   mkdirSync(join(run, 'first', 'dispatch.lock'), { recursive: true });
   await assert.rejects(resolve, /dispatch has no saved outcome/);
@@ -417,7 +417,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeFileSync(refusalReceipt, JSON.stringify({ ...refusal, admitted: true }));
   await assert.rejects(resolve, /outcomes disagree/);
   for (const [patch, reason] of [
-    [{ executionSettled: false }, /dispatch has not settled/],
+    [{ executionSettled: false }, /cannot verify.*attempt.*settled.*original Pi session/i],
     [{ admitted: true }, /Historical admission conflict/],
     [{ reason: 'timeout' }, /Historical admission conflict/],
     [{ revisionPublication: { ...publication, head: a } }, /original publication/],
@@ -554,6 +554,16 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   assert.throws(() => prepareReopening(recovered, assert.fail), /original Build lock/);
   claimBuild(recovered.taskDir, recovered.parent, recovered.run);
   release = () => releaseBuilds(recovered.parent);
+  await t.test('a conflicting saved Land base holds before replacement intent', async () => {
+    git('branch', 'delivery', row.head);
+    const previous = { ...original, publicationBase: 'delivery' };
+    save(previous);
+    const conflict = /Land.*delivery.*merged PR.*develop/;
+    try {
+      await assert.rejects(resolve, conflict);
+      assert.throws(() => prepareReopening({ ...recovered, previous }, () => assert.fail('Saved replacement intent')), conflict);
+    } finally { save(original); }
+  });
   await t.test('locked preparation holds unmerged or unavailable original remote evidence before saving intent', () => {
     const hold = () => prepareReopening(recovered, () => assert.fail('Saved replacement intent'));
     oldRemote = later;
@@ -572,7 +582,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   });
   const recorded = { ...original, publication: { pr, branch: row.branch, baseBranch: 'develop', head: b } };
   for (const [name, head, data] of [
-    ['legacy Land receipt with the closeout ref', b, original],
+    ['legacy Land receipt with the closeout ref and matching recorded base', b, { ...original, publicationBase: 'develop' }],
     ['recorded Land publication with the merged PR head ref', c, recorded],
   ]) {
     await t.test(name, async () => {
@@ -910,8 +920,11 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               history[3] = inconsistent;
               writeFileSync(receiptPath(inconsistent), JSON.stringify(inconsistent.data));
               save(history);
-              await assert.rejects(resolve, /dispatch and reopening checkpoint/);
-              assert.throws(() => checkPublicationStage(ctx, retryRequest, [...entries, ...history]), /dispatch and reopening checkpoint/);
+              const hold = change.upstreamStatus === 'running'
+                ? /cannot verify.*settled.*SDK status is not terminal.*original Pi session/i
+                : /dispatch and reopening checkpoint/;
+              await assert.rejects(resolve, hold);
+              assert.throws(() => checkPublicationStage(ctx, retryRequest, [...entries, ...history]), hold);
             }
           } finally {
             oldBranchOpen = false;

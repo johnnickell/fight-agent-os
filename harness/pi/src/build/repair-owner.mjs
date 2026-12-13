@@ -149,7 +149,8 @@ export async function resolveBuild({ cwd, task, find, current }) {
   if (!saved) hold(`Pi session ${parent} does not match the repository`);
   const attempts = saved.evidence.filter(attemptEntry), related = attempts.filter(entry => entry.data.task === task);
   const latest = related.at(-1), previous = latest?.data, ledger = join(run, 'ledger.md');
-  if ([attempts.at(-1), latest].some(entry => entry && entry.data.executionSettled !== true)) hold('the last SDK dispatch has not settled');
+  const pending = [attempts.at(-1), latest].find(entry => entry && entry.data.executionSettled !== true);
+  if (pending) hold(unsettledAttempt(pending.data).message);
   if (intake) {
     const entries = saved.evidence.filter(entry => entry.customType === intakeType && entry.data.task === task);
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
@@ -275,7 +276,7 @@ function settledAssessorFailure(row) {
   if (row.upstreamStatus === undefined) {
     return row.state === 'error' && !!row.reason && printable(row.reason) && row.session === undefined && row.effective === undefined;
   }
-  if (!sdkTerminalStatus(row.upstreamStatus)) return false;
+  if (!sdkTerminalStatus(row.upstreamStatus)) throw unsettledAttempt(row, 'The saved SDK status is not terminal. ');
   // Binding records a session and its model before the first prompt is admitted.
   const bound = !!row.session && printable(row.session) && ['provider', 'model', 'thinking'].every(key => row.effective?.[key] === row[key]);
   const unbound = row.session === null && row.effective === null;
@@ -284,7 +285,8 @@ function settledAssessorFailure(row) {
   return row.admitted && row.state !== 'completed' && sdkTerminalStatus(row.state);
 }
 
-const unsettledAttempt = row => Error(`Cannot verify that the ${row.role} attempt at ${row.attempt} settled. ` +
+const unsettledAttempt = (row, detail = '') => Error(
+  `Cannot verify that the ${row.role ?? 'SDK'} attempt ${row.attempt ? `at ${row.attempt}` : 'in this Build'} settled. ${detail}` +
   'Open the original Pi session with /resume and check whether that worker is still running or left unresolved effects. Do not start another attempt until verified.');
 
 function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = () => {}) {
@@ -302,7 +304,7 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     if (outcome.executionSettled !== true || outcome.state === 'uncertain') throw unsettledAttempt(outcome);
     const noDispatch = outcome.state === 'not-started';
     const noPublication = !outcome.publication && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
-    const assessorFailure = noPublication && settledAssessorFailure(outcome);
+    const assessorFailure = !noDispatch && noPublication && settledAssessorFailure(outcome);
     const notStarted = noDispatch && outcome.executionSettled === true && outcome.admitted === false && outcome.id === null &&
       outcome.acceptance === false && outcome.session === undefined && outcome.effective === undefined && noPublication &&
       !attempts.some(other => other !== entry && other.data.attempt === outcome.attempt);

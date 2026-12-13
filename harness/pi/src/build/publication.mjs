@@ -233,10 +233,14 @@ export function observeMerged(row) {
   const pr = rows[0];
   if (!pr || priorPR && pr.state !== 'MERGED') return;
   if (prUrl.exec(pr.url)?.[1] !== repo || priorPR && pr.url !== priorPR || pr.state !== 'MERGED' ||
-      pr.isCrossRepository !== false || pr.baseRefName !== 'develop' || pr.headRefName !== branch ||
+      pr.isCrossRepository !== false || pr.headRefName !== branch ||
       !new RegExp(`\\b${task}\\b`).test(pr.title) || !oid.test(pr.headRefOid) || !oid.test(pr.mergeCommit?.oid)) {
-    throw Error('Merged PR does not match the original TASK, repository, develop or branch');
+    throw Error('Merged PR does not match the original TASK, repository or branch');
   }
+  if (row.publicationBase !== undefined && row.publicationBase !== pr.baseRefName) {
+    throw Error(`Land recorded base ${JSON.stringify(row.publicationBase)}, but the merged PR targeted ${JSON.stringify(pr.baseRefName)}. Verify the original Land and PR before retrying.`);
+  }
+  if (pr.baseRefName !== 'develop') throw Error('Merged PR does not match the required develop base');
   // A historical merge does not rule out another delivery on the same branch.
   const open = observeOpen(row, { repo });
   if (open) competingOpen(open.pr);
