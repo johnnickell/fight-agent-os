@@ -39,23 +39,28 @@ PASS or start runtime probes without an authorized QA scope.
 For each candidate finding, check the strongest counterexample: alternate entry paths, package ownership,
 accepted exceptions, transaction guarantees and existing tests. Use the severity meanings in
 [review standards](../../../docs/engineering/REVIEW.md), without turning this assessment into independent TASK
-acceptance. A finding states:
-
-- The violated local requirement/rule and exact file/symbol/line at the inspected revision.
-- Trigger, affected behavior and practical consequence, with observed or traced evidence.
-- Counterevidence considered, remaining uncertainty, severity and a feasible bounded correction.
+acceptance. Trace the local requirement, trigger, affected behavior and exact file/symbol/line at the inspected
+revision. Report severity, counterevidence and remaining uncertainty.
 
 Keep confirmed defects, unanswered questions and optional improvements distinct. Missing evidence is not proof
 of a defect; style taste is not a failure unless an applicable accepted rule requires it. No findings is valid for
 a small sample, and does not certify the rest of the system.
 
-Deliver scope, findings in impact order, evidence, sampling limits and any useful work group proposals. A proposed
-group names its outcome, affected area, dependency, risk and verification; it is not a created TASK. Keep ordinary
-reports in the response; requested local evidence belongs under ignored `.runs/` subfolders. Sanitize private data.
-No PDF, Desktop output, scanner or repository-wide sweep is required.
+Deliver findings in impact order using the shared [selectable audit findings](references/selectable-findings.md)
+format. When the operator selects findings, use the shared checks to return a copyable draft request or explain
+what blocks it. Never dispatch the writer or write a TASK. Keep ordinary reports in the response; requested
+local evidence belongs under ignored `.runs/` subfolders. No PDF, Desktop output, scanner or repository-wide
+sweep is required.
 
-Stop at the assessment. Do not repair code, create records, publish or approve implementation. Route a selected
-architecture choice to [architecture](../architecture/SKILL.md), a reported bug to [fix](../fix/SKILL.md), or broader
-accepted requirements through [planning conventions](../../../planning/CONVENTIONS.md). An independently requested
-TASK review belongs to [review](../review/SKILL.md), preserving reviewer independence. Source comparison and local
+If there is no proposal to hand off, end with the applicable `Next:` action:
+
+- **No findings:** No change from this sample. Name a useful untested boundary only if it matters.
+- **Insufficient evidence:** Ask for the specific check or shareable evidence needed and name its owner.
+- **Fix already planned:** Point to the existing record and its current next step; do not propose a duplicate.
+
+Stop after the assessment or requested draft handoff. Do not repair code, create records, publish or approve
+implementation. For a separately requested follow-up, route an architecture choice to
+[architecture](../architecture/SKILL.md), a reported bug to [fix](../fix/SKILL.md), or broader accepted requirements
+through [planning conventions](../../../planning/CONVENTIONS.md). An independently requested TASK review
+belongs to [review](../review/SKILL.md), preserving reviewer independence. Source comparison and local
 qualification are recorded in the [skill assessment](../../../docs/engineering/SKILL_GAPS.md).
