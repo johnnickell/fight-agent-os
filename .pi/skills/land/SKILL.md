@@ -42,7 +42,9 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
    including the rendered Mermaid body and linked source when present. Follow the standards'
    upload/partial-publication recovery and the [native attachment method](#github-native-artifact-attachments) below;
    missing required proof keeps delivery incomplete. No approval or merge.
-4. **Retire and inspect.** Follow the one shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
+4. **Retire and inspect.** Follow the target's [layout and teardown contract](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support)
+   for the exact owned checkout and runtime, not the current allocation default. Agent OS uses its
+   [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
    Routine owned cleanup is already authorized. Invoke `bin/down --worktree SELECTOR` FIRST: task DB/storage
    is disposable; native Compose/Docker metadata governs teardown without worker/PID/receipt gates. Preserve
    main data and foreign/shared projects. Follow [scoped ingress retirement](../../../docs/engineering/LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):

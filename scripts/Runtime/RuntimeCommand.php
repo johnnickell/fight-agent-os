@@ -154,6 +154,7 @@ final class RuntimeCommand
                 echo Native::json([
                     'checkout'  => $installation->checkout,
                     'project'   => $installation->project,
+                    'runtime'   => $installation->state(),
                     'resources' => $resources
                 ])."\n";
                 break;

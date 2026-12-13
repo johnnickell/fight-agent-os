@@ -100,7 +100,7 @@ final class IngressPreview
             && ($bridge['Labels']['com.docker.compose.network'] ?? null) === $network,
             'Preview backend requires a checkout-owned Compose bridge and Docker endpoint identity'
         );
-        $state = $root.'/var/worktrees/'.$project;
+        $state = $target->isolated ? $target->state() : $root.'/var/worktrees/'.$project;
         Native::require(is_dir($state) && Native::canonical($state) === $state, 'Missing or aliased consumer state');
         $gateway = $state.'/ingress-preview';
         $config = $gateway.'/config';

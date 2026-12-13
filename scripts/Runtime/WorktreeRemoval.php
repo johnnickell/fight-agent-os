@@ -378,7 +378,7 @@ final class WorktreeRemoval
                 );
             }
         }
-        foreach ([$installation->state(), $main.'/.runs/compose/'.$project] as $path) {
+        foreach ([$installation->state(), $installation->cache()] as $path) {
             Native::require(
                 !Native::exists($path),
                 'Runtime-free fixture has generated runtime state; use its owning teardown'

@@ -250,12 +250,13 @@ It checks every other
 bind separately. Observed use or unavailable visibility holds deletion; parent visibility and references to
 an unrelated sibling that only shares the name prefix do not. This check does not execute shell text to infer
 paths built at runtime. The same check protects configuration retirement. Keep active
-role evidence only while consumed, then retire
-its exact `.runs/compose/<project>/` evidence/cache after outcomes reach the existing TASK/PR. The small
+role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
+TASK/PR. Legacy cache paths stay in `.runs/compose/<project>/`; the
+[sibling layout](LOCAL_TOOLING.md#worktree-layout-support) keeps its cache under the selected runtime. The small
 `locator.json` and secret-free `down.json` survive outside removable source while source remains registered or
 removal is incomplete. They locate Compose configuration, not resource inventories or admission receipts.
 After qualified source/registration/runtime retirement, the shared remover deletes the exact generated
-`var/worktrees/<project>/` directory, including secret settings—even when Worktrunk intentionally retains the
+runtime directory (`var/worktrees/<project>/` or its pinned sibling location), including secret settings—even when Worktrunk intentionally retains the
 exact unchanged unmerged local ref. No configuration is kept merely to wait for human merge.
 No PID/worker/branch/receipt prerequisite governs explicit disposable Docker teardown. Never signal sessions to
 make down succeed. Old `.runs/.../resources.json` remains historical evidence until its consumers finish, not

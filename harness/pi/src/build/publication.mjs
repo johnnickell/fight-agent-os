@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
-import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { dirname, isAbsolute, normalize } from 'node:path';
+import { canonical, git, gitOutput, readCandidate, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -143,10 +144,18 @@ export function verifyPublication(row, expected, allowMissing = false) {
 }
 
 export function checkoutRemoved({ base, checkout }) {
-  if (checkout === base) return false;
+  const roots = worktreeRoots(base);
+  if (roots[0] !== base || !isAbsolute(checkout) || normalize(checkout) !== checkout) throw Error('Original checkout locator changed');
+  if (roots.includes(checkout)) return false;
   try { lstatSync(checkout); return false; }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
-  return !git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`worktree ${checkout}`);
+  // A missing leaf under a replaced or aliased ancestor is not proof of retirement.
+  for (let parent = dirname(checkout); ; parent = dirname(parent)) {
+    try {
+      if (!lstatSync(parent).isDirectory() || !canonical(parent)) throw Error(`Original checkout parent is not canonical: ${parent}`);
+      return true;
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
 }
 
 export function initialPublication(row, baseBranch, recordPath, historicalPR) {

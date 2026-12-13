@@ -9,6 +9,8 @@ namespace Fight\Runtime;
  */
 final readonly class Installation
 {
+    private string $runtime;
+
     /**
      * Constructs Installation
      *
@@ -21,6 +23,7 @@ final readonly class Installation
         public ?array $registration,
         public bool $isolated
     ) {
+        $this->runtime = $isolated ? WorktreeLayout::state($main, $checkout, $project) : $main.'/var/runtime';
     }
 
     /**
@@ -42,8 +45,17 @@ final readonly class Installation
     ): self {
         $entries = Native::registrations($root);
         $main = $entries[0]['path'];
-        if ($selector === null && $implicit && $main !== $root) {
-            $selector = $root;
+        WorktreeLayout::check($main);
+        $common = static fn (string $path): string => Native::text([
+            'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'
+        ], $path);
+        Native::require(
+            $common($root) === $common($main) && Native::text(['git', 'rev-parse', '--show-toplevel'], $main) === $main,
+            'Canonical checkout belongs to a different Git repository'
+        );
+        if ($selector === null && $implicit) {
+            $top = Native::text(['git', 'rev-parse', '--show-toplevel'], $root);
+            $selector = $top === $main ? null : $top;
         }
         if ($selector === null) {
             return new self($main, $main, 'fight-agent-os', null, false);
@@ -52,39 +64,61 @@ final readonly class Installation
             $entry,
             $selector
         )));
-        Native::require(count($matches) <= 1, 'Ambiguous worktree; use its exact registered path or full branch');
-        if ($matches !== []) {
-            $checkout = $matches[0]['path'];
-            Native::require($checkout !== $main, 'Main checkout is not disposable; omit --worktree to select main');
-
-            return new self($main, $checkout, self::project($main, $checkout), $matches[0], true);
-        }
-        Native::require($removed, 'No matching registered worktree: '.$selector);
-        $locators = [];
-        $paths = glob($main.'/var/worktrees/fight-wt-*/locator.json', GLOB_ERR);
-        Native::require($paths !== false, 'Cannot inventory worktree teardown locators');
-        foreach ($paths as $path) {
-            Native::require(!is_link($path) && Native::canonical($path) === $path, 'Runtime locator alias refused');
-            $entry = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
-            if (self::matches($entry, $selector)) {
-                $project = self::project($main, $entry['path']);
-                Native::require(
-                    $entry['path'] !== $main && $entry['project'] === $project && basename(dirname($path)) === $project,
-                    'Invalid teardown locator'
-                );
-                $locators[] = new self($main, $entry['path'], $project, $entry, true);
+        if ($removed && !str_starts_with($selector, '/')) {
+            $registered = array_column($entries, 'path');
+            foreach (self::located($main) as $entry) {
+                if (!in_array($entry['path'], $registered, true) && self::matches($entry, $selector)) {
+                    $matches[] = $entry;
+                }
             }
         }
-        Native::require(count($locators) <= 1, 'Ambiguous removed worktree; use its exact original path');
-        if ($locators !== []) {
-            return $locators[0];
-        }
-        Native::require(str_starts_with(
-            $selector,
-            '/'
-        ), 'No registered worktree/locator; use the exact original absolute path');
+        Native::require(count($matches) <= 1, 'Ambiguous worktree: '.implode(', ', array_column($matches, 'path')));
+        $entry = $matches[0] ?? null;
+        Native::require(
+            $entry !== null || ($removed && str_starts_with($selector, '/')),
+            'No matching worktree; use its exact original absolute path: '.$selector
+        );
+        $checkout = $entry['path'] ?? $selector;
+        Native::require($checkout !== $main, 'Main checkout is not disposable; omit --worktree to select main');
+        WorktreeLayout::check($checkout);
+        $candidate = new self($main, $checkout, self::project($main, $checkout), $entry, true);
+        $locator = $candidate->locator();
+        Native::require(
+            $locator === null || $entry === null || $locator === $entry,
+            'Runtime locator conflicts with Git registration: '.$checkout
+        );
+        if (in_array($entry, $entries, true)) {
+            $candidate->verifyLinkedCheckout();
 
-        return new self($main, $selector, self::project($main, $selector), null, true);
+            return $candidate;
+        }
+        Native::require(
+            $locator === null || !Native::exists($checkout),
+            'Located source is no longer registered: '.$checkout
+        );
+
+        return new self($main, $checkout, $candidate->project, $locator, true);
+    }
+
+    /**
+     * Lists validated, deduplicated state locators for local discovery
+     *
+     * @return list<array{path:string,branch:string}>
+     */
+    public static function located(string $main): array
+    {
+        $result = [];
+        foreach (WorktreeLayout::locators($main) as $path) {
+            $entry = self::readLocator($path);
+            $checkout = $entry['path'];
+            $installation = new self($main, $checkout, self::project($main, $checkout), null, true);
+            Native::require($installation->state().'/locator.json' === $path, 'Invalid teardown locator: '.$path);
+            $locator = $installation->locator();
+            Native::require($locator !== null, 'Runtime locator disappeared: '.$path);
+            $result[] = $locator;
+        }
+
+        return $result;
     }
 
     /**
@@ -155,9 +189,11 @@ final readonly class Installation
         $gitDirectory = Native::text(['git', 'rev-parse', '--absolute-git-dir'], $this->checkout);
         $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->main);
         Native::require(dirname($gitDirectory) === $common.'/worktrees', 'Checkout belongs to a different repository');
+        WorktreeLayout::check($gitDirectory);
         $backlink = rtrim(Native::read($gitDirectory.'/gitdir'), "\n");
         Native::require(
-            realpath(str_starts_with($backlink, '/') ? $backlink : $gitDirectory.'/'.$backlink) === $marker,
+            realpath(str_starts_with($backlink, '/') ? $backlink : $gitDirectory.'/'.$backlink) === $marker
+            && Native::text(['git', 'rev-parse', '--show-toplevel'], $this->checkout) === $this->checkout,
             'Git registration points to a different checkout'
         );
     }
@@ -167,10 +203,27 @@ final readonly class Installation
      */
     public function state(): string
     {
-        $path = $this->main.($this->isolated ? '/var/worktrees/'.$this->project : '/var/runtime');
-        Native::require(Native::canonical($path) === $path && !is_link($path), 'Runtime state alias refused');
+        WorktreeLayout::check($this->runtime);
+        Native::require(
+            !$this->isolated || $this->runtime === WorktreeLayout::state($this->main, $this->checkout, $this->project),
+            'Runtime location changed: '.$this->runtime
+        );
 
-        return $path;
+        return $this->runtime;
+    }
+
+    /**
+     * Returns the Compose cache path, preserving historical mounts
+     */
+    public function cache(): string
+    {
+        $state = $this->state();
+
+        if ($state === $this->main.'/var/worktrees/'.$this->project) {
+            return $this->main.'/.runs/compose/'.$this->project;
+        }
+
+        return $state.'/compose';
     }
 
     /**
@@ -240,13 +293,13 @@ final readonly class Installation
         }
         foreach (
             [
-            '/var'   => '/var/worktrees/'.$this->project.'/output',
-            '/.runs' => '/.runs/compose/'.$this->project
+            '/var'   => $this->state().'/output',
+            '/.runs' => $this->cache()
             ] as $location => $target
         ) {
             $original = $this->checkout.$location;
             if (Native::beneath($path, $original)) {
-                return $this->main.$target.substr($path, strlen($original));
+                return $target.substr($path, strlen($original));
             }
         }
 
@@ -260,6 +313,7 @@ final readonly class Installation
     {
         $state = $this->state();
         Native::mkdir($state);
+        $this->writeLocator();
         $private = $state.'/task.env';
         Native::require(!is_link($private), 'Private environment alias refused');
         if (!file_exists($private)) {
@@ -275,7 +329,7 @@ final readonly class Installation
             Native::mkdir($mount);
         }
         $output = $state.'/output';
-        $evidence = $this->main.'/.runs/compose/'.$this->project;
+        $evidence = $this->cache();
         foreach (
             [
             $output,
@@ -319,7 +373,6 @@ final readonly class Installation
         }
         unset($settings);
         Native::writePrivate($state.'/override.yaml', self::override($services));
-        $this->writeLocator();
         $model = Native::query([
             ...$this->compose(),
             '--profile',
@@ -341,11 +394,43 @@ final readonly class Installation
     public function writeLocator(): void
     {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
+        $existing = $this->locator();
+        Native::require(
+            $existing === null || $existing === $this->registration,
+            'Runtime locator conflicts with Git registration: '.$this->checkout
+        );
+        if ($existing !== null) {
+            return;
+        }
+        Native::mkdir($this->state());
         Native::writePrivate($this->state().'/locator.json', Native::json([
-            'path'    => $this->checkout,
-            'branch'  => $this->registration['branch'],
-            'project' => $this->project
+            'path'     => $this->checkout,
+            'branch'   => $this->registration['branch'],
+            'project'  => $this->project,
+            'main'     => $this->main,
+            'runtime'  => $this->runtime,
+            'identity' => $this->stateIdentity()
         ], JSON_PRETTY_PRINT)."\n");
+    }
+
+    /**
+     * Reads a regular locator without accepting aliases
+     *
+     * @return array{path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed}
+     */
+    private static function readLocator(string $path): array
+    {
+        Native::require(
+            !is_link($path) && is_file($path) && Native::canonical($path) === $path,
+            'Runtime locator alias or non-file refused: '.$path
+        );
+        $data = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+        Native::require(
+            is_string($data['path'] ?? null) && is_string($data['branch'] ?? null),
+            'Invalid teardown locator: '.$path
+        );
+
+        return $data;
     }
 
     /**
@@ -361,5 +446,50 @@ final readonly class Installation
                     $entry['branch'],
                     'feature/'.$selector.'-'
                 )));
+    }
+
+    /**
+     * Validates either the existing legacy locator or a pinned runtime locator
+     *
+     * @return array{path:string,branch:string}|null
+     */
+    private function locator(): ?array
+    {
+        $file = $this->state().'/locator.json';
+        if (!Native::exists($file)) {
+            return null;
+        }
+        $data = self::readLocator($file);
+        Native::require(
+            $data['path'] === $this->checkout && $this->checkout !== $this->main
+            && ($data['project'] ?? null) === $this->project,
+            'Invalid teardown locator: '.$file
+        );
+        if (count($data) !== 3 || $this->runtime !== $this->main.'/var/worktrees/'.$this->project) {
+            Native::require(
+                ($data['main'] ?? null) === $this->main && ($data['runtime'] ?? null) === $this->runtime
+                && ($data['identity'] ?? null) === $this->stateIdentity(),
+                'Replaced or moved runtime state: '.$this->runtime
+            );
+        }
+        Native::require(str_starts_with($this->checkout, '/'), 'Runtime locator requires absolute source: '.$file);
+        WorktreeLayout::check($this->checkout);
+
+        return ['path' => $data['path'], 'branch' => $data['branch']];
+    }
+
+    /**
+     * Identifies the runtime directory independently of its name
+     *
+     * @return array{int,int}
+     */
+    private function stateIdentity(): array
+    {
+        $state = $this->state();
+        clearstatcache(true, $state);
+        $info = lstat($state);
+        Native::require($info !== false && ($info['mode'] & 0170000) === 0040000, 'Missing runtime directory: '.$state);
+
+        return [$info['dev'], $info['ino']];
     }
 }

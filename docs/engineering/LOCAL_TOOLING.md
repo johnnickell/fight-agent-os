@@ -9,9 +9,26 @@ For this repository use [resource lifecycle](RESOURCE_LIFECYCLE.md), [build](BUI
 Laravel, Yii and CodeIgniter implementations expose the same explicit main/worktree command boundary through
 their local `docs/engineering/LOCAL_TOOLING.md`; their actual service sets and gates remain project-owned.
 
-Create new isolated source worktrees at `<repo_path>/.runs/worktrees/<slug>/`, using the target repository's
-canonical base checkout resolved through Git metadata. This applies when shared workflows operate on another
-Fight project too. Preserve existing registered paths and historical receipts; relocation is a separate operation.
+## Worktree layout support
+
+Resolve the target's canonical main checkout through Git common-directory and registration metadata, even from
+inside a linked worktree. Use an existing checkout's exact registered path and the owning target's runtime
+commands. Keep the run ledger, reports and handoffs under the target's canonical `.runs/`. An explicit
+checkout selection does not make that checkout disposable.
+
+Agent OS can read the sibling layout: `<main-parent>/.worktrees/<main-basename>/source/<slug>` and its
+`runtime/<compose-project>` sibling. New allocations still use `<main>/.runs/worktrees/<slug>`. The runtime
+keeps the exact path-derived Compose identity and uses any existing `var/worktrees/<project>` configuration
+and `.runs/compose/<project>` cache in place. A sibling checkout without legacy state uses the sibling runtime
+for both output and Compose cache. Preparation pins the checkout, project and runtime in `locator.json`;
+`bin/runtime inspect --worktree /absolute/checkout` reports the selected runtime. A surviving locator can
+resume teardown after source removal. Competing state or an aliased path is a hold, not a migration request.
+
+Shared workflows use a sibling layout only where the target documents support. Targets without support keep
+their previous allocation and teardown procedures; do not apply Agent OS commands or assume its layout for
+another target. To roll back a future allocation switch, restore the prior allocation default but retain both
+readers until the existing source/runtime pairs retire normally. Do not move a checkout, recalculate its
+identity from a new path, or rewrite historical locators or receipts.
 
 Use `bin/down --worktree /absolute/registered/checkout` before qualifying source removal. Follow the target's
 [resource retirement procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task), including exact
