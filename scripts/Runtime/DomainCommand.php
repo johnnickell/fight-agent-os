@@ -119,8 +119,8 @@ final class DomainCommand
     {
         $data = DomainBinding::inventory($supplier);
         $app = $appRoot === null ? null : IngressClient::target($appRoot);
-        $appId = $app === null ? null : (DomainBinding::native($app)[2] ?? Native::uuid());
-        DomainBinding::withApp($data, $owner, $slug, $app, $appId);
+        $appRepositoryId = $app === null ? null : (DomainBinding::native($app)[2] ?? Native::uuid());
+        DomainBinding::withApp($data, $owner, $slug, $app, $appRepositoryId);
         $zone = $data['projects'][$owner->main]['namespace'];
         $path = self::plans($supplier).'/'.Native::uuid().'.json';
         Native::writePrivate($path, Native::json([
@@ -129,7 +129,7 @@ final class DomainCommand
             'zone_owner' => self::identity($owner),
             'namespace'  => $zone,
             'app'        => $app === null ? null : self::identity($app),
-            'app_id'     => $appId,
+            'app_id'     => $appRepositoryId,
             'slug'       => $slug,
             'previous'   => hash('sha256', DomainBinding::document($data))
         ], JSON_PRETTY_PRINT)."\n");
@@ -171,11 +171,11 @@ final class DomainCommand
                     && hash('sha256', DomainBinding::document($data)) === $proposal['previous'],
                     'Registrations or checkout changed since preview; prepare a fresh plan'
                 );
-                $appId = $proposal['app_id'] ?? null;
-                $next = DomainBinding::withApp($data, $owner, $proposal['slug'], $app, $appId);
-                if ($app !== null && $appId !== null) {
+                $appRepositoryId = $proposal['app_id'] ?? null;
+                $next = DomainBinding::withApp($data, $owner, $proposal['slug'], $app, $appRepositoryId);
+                if ($app !== null && $appRepositoryId !== null) {
                     [, $marker, $previous] = DomainBinding::native($app);
-                    DomainBinding::claim($marker, $previous, $appId);
+                    DomainBinding::claim($marker, $previous, $appRepositoryId);
                 }
                 DomainBinding::write($supplier, $next);
                 Native::require(unlink($path), 'Registration applied but consumed plan could not be removed');

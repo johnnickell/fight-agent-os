@@ -30,21 +30,21 @@ final class PhpSourceInventory
     {
         $paths = [];
         foreach (self::ROOTS as $path) {
-            $full = $root.'/'.$path;
-            if (is_file($full)) {
+            $absolutePath = $root.'/'.$path;
+            if (is_file($absolutePath)) {
                 $paths[] = $path;
                 continue;
             }
-            if (is_link($full)) {
+            if (is_link($absolutePath)) {
                 throw new RuntimeException('Aliased PHP source root '.$path);
             }
-            if (!is_dir($full)) {
-                if ($syntaxOnly || file_exists($full)) {
+            if (!is_dir($absolutePath)) {
+                if ($syntaxOnly || file_exists($absolutePath)) {
                     throw new RuntimeException('Cannot read PHP source root '.$path);
                 }
                 continue;
             }
-            $entries = new RecursiveDirectoryIterator($full, FilesystemIterator::SKIP_DOTS);
+            $entries = new RecursiveDirectoryIterator($absolutePath, FilesystemIterator::SKIP_DOTS);
             $source = new RecursiveCallbackFilterIterator(
                 $entries,
                 static fn (SplFileInfo $entry): bool => $entry->getPathname() !== $root.'/public/build'

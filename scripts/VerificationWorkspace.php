@@ -61,12 +61,12 @@ final class VerificationWorkspace
             if ($path === '') {
                 continue;
             }
-            $full = $root.'/'.$path;
-            if (is_link($full)) {
-                $files[$path] = ['link' => readlink($full)];
-            } elseif (is_file($full)) {
-                $digest = hash_file('sha256', $full);
-                $mode = fileperms($full);
+            $absolutePath = $root.'/'.$path;
+            if (is_link($absolutePath)) {
+                $files[$path] = ['link' => readlink($absolutePath)];
+            } elseif (is_file($absolutePath)) {
+                $digest = hash_file('sha256', $absolutePath);
+                $mode = fileperms($absolutePath);
                 if ($digest === false || $mode === false) {
                     throw new RuntimeException('Cannot snapshot source bytes and mode.');
                 }

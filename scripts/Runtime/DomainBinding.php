@@ -463,7 +463,7 @@ final class DomainBinding
         Installation $owner,
         string $slug,
         ?Installation $app,
-        ?string $appId
+        ?string $appRepositoryId
     ): array {
         $project = $data['projects'][$owner->main] ?? null;
         Native::require($project !== null && !isset($project['app']), 'Select the enrolled zone owner');
@@ -488,15 +488,16 @@ final class DomainBinding
         if ($app === null) {
             $project['reserved'][] = $slug;
         } else {
-            $currentId = self::native($app)[2];
+            $currentRepositoryId = self::native($app)[2];
             Native::require(
-                $appId !== null && self::uuid($appId) && ($currentId === null || $currentId === $appId),
+                $appRepositoryId !== null && self::uuid($appRepositoryId)
+                && ($currentRepositoryId === null || $currentRepositoryId === $appRepositoryId),
                 'Invalid assignee repository identity'
             );
             $data['projects'][$app->main] = [
                 'namespace'       => $zone,
                 'app'             => $slug,
-                'repository_id'   => $appId,
+                'repository_id'   => $appRepositoryId,
                 'primary_project' => $app->project,
                 'bindings'        => []
             ];
