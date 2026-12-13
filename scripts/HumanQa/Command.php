@@ -340,6 +340,9 @@ final class Command
                 'ref_revision' => $actual
             ];
         }
+        if ($slots !== null) {
+            $this->checkSlotState($slots);
+        }
         foreach (Installation::located($this->main, $slots, $claims) as $entry) {
             $checkout = $entry['path'];
             if (preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
@@ -490,6 +493,9 @@ final class Command
     {
         $entries = $this->environments();
         self::checkCompetingPaths($entries);
+        foreach ($entries as $entry) {
+            $this->checkSlotState($this->slots(strtolower($entry['task']), $entry['revision']));
+        }
         $inventory = 'available';
         try {
             Native::text(['docker', 'info', '--format', '{{.ID}}'], $this->main);
@@ -559,6 +565,10 @@ final class Command
             $entries,
             static fn (array $item): bool => $item['branch'] === $branch
         ));
+
+        if ($requested === null) {
+            $this->checkSlotState($this->slots(strtolower($entry['task']), $entry['revision']));
+        }
 
         return $this->dispose($entry);
     }
@@ -709,6 +719,18 @@ final class Command
             dirname($this->main).'/.worktrees/'.$slug,
             WorktreeLayout::external($this->main).'/source/'.$slug
         ];
+    }
+
+    /**
+     * Checks for competing runtime state even when neither root has a locator
+     *
+     * @phpstan-param list<string> $slots
+     */
+    private function checkSlotState(array $slots): void
+    {
+        foreach (array_unique($slots) as $checkout) {
+            WorktreeLayout::state($this->main, $checkout, Installation::project($this->main, $checkout));
+        }
     }
 
     /**

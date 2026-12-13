@@ -109,16 +109,10 @@ final readonly class Installation
      */
     public static function located(string $main, ?array $checkouts = null, ?callable $claims = null): array
     {
-        $projects = null;
-        if ($checkouts !== null) {
-            $projects = [];
-            foreach (array_unique($checkouts) as $checkout) {
-                $project = self::project($main, $checkout);
-                // Competing state can survive even when neither root has a locator.
-                WorktreeLayout::state($main, $checkout, $project);
-                $projects[] = $project;
-            }
-        }
+        $projects = $checkouts === null ? null : array_map(
+            static fn (string $checkout): string => self::project($main, $checkout),
+            array_values(array_unique($checkouts))
+        );
         $paths = array_fill_keys(WorktreeLayout::locators($main, $projects), true);
         if ($claims !== null) {
             $paths += array_fill_keys(WorktreeLayout::locators($main, discover: true), false);
