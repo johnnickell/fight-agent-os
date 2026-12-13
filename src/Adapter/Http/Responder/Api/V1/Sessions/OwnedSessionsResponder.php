@@ -76,7 +76,7 @@ final readonly class OwnedSessionsResponder
     /**
      * Constructs OwnedSessionsResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -85,7 +85,7 @@ final readonly class OwnedSessionsResponder
      */
     public function respond(SessionPage $page): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new OwnedSessionsData($page)),
             200,
             ['Cache-Control' => 'no-store']

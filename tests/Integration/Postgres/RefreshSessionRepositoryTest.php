@@ -34,8 +34,8 @@ final class RefreshSessionRepositoryTest extends TestCase
 {
     private Connection $connection;
     private DbalTransactionalUnitOfWork $unitOfWork;
-    private PostgresRefreshSessionRepository $sessions;
-    private PostgresUserRepository $users;
+    private PostgresRefreshSessionRepository $refreshSessionRepository;
+    private PostgresUserRepository $userRepository;
 
     /**
      * @inheritDoc
@@ -48,11 +48,11 @@ TRUNCATE refresh_session_used_credentials, refresh_sessions, user_role_assignmen
     user_email_claims, users, role_permissions, roles, permissions CASCADE
 SQL
         );
-        $this->sessions = new PostgresRefreshSessionRepository(
+        $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
             new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
         );
-        $this->users = new PostgresUserRepository(
+        $this->userRepository = new PostgresUserRepository(
             $this->connection,
             new AuthorizationReferenceFences($this->connection),
             new AuthenticationAuthorityFences($this->connection)
@@ -78,14 +78,18 @@ SQL
         $base = $this->clock('2026-10-01T13:00:00+00:00');
         [$user, $pairs] = $this->userWithSessions(3, $base);
 
-        self::assertSessionEquals($pairs[0][0], $this->sessions->getById($pairs[0][0]->getId()));
-        self::assertNull($this->sessions->getById(RefreshSessionId::generate()));
+        self::assertSessionEquals($pairs[0][0], $this->refreshSessionRepository->getById($pairs[0][0]->getId()));
+        self::assertNull($this->refreshSessionRepository->getById(RefreshSessionId::generate()));
 
-        $page = $this->sessions->getByUserId($user->getId(), $base->modify('+1 minute'), new Pagination(1, 2));
+        $page = $this->refreshSessionRepository->getByUserId(
+            $user->getId(),
+            $base->modify('+1 minute'),
+            new Pagination(1, 2)
+        );
         self::assertSame(3, $page->totalRecords());
         self::assertCount(2, $page->records());
 
-        $all = $this->sessions->getAllActiveByUserId($user->getId(), $base->modify('+1 minute'));
+        $all = $this->refreshSessionRepository->getAllActiveByUserId($user->getId(), $base->modify('+1 minute'));
         self::assertCount(3, $all);
         self::assertSame($pairs[1][0]->getId()->toString(), $all[1]->getId()->toString());
     }
@@ -103,26 +107,26 @@ SQL
         $replacement = $original->rotate($newCredential, $base->modify('+10 minutes'), $base->modify('+70 minutes'));
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($original, $replacement)
+            fn(): bool => $this->refreshSessionRepository->replace($original, $replacement)
         ));
 
         $currentCredential = $this->credential();
         $rotatedAt = $base->modify('+20 minutes');
         $current = $replacement->rotate($currentCredential, $rotatedAt, $base->modify('+80 minutes'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($replacement, $current)
+            fn(): bool => $this->refreshSessionRepository->replace($replacement, $current)
         ));
 
-        self::assertNull($this->sessions->getByCredential($originalCredential));
-        self::assertNull($this->sessions->getByCredential($newCredential));
-        self::assertNull($this->sessions->getByUsedCredential($currentCredential));
+        self::assertNull($this->refreshSessionRepository->getByCredential($originalCredential));
+        self::assertNull($this->refreshSessionRepository->getByCredential($newCredential));
+        self::assertNull($this->refreshSessionRepository->getByUsedCredential($currentCredential));
 
         $window = new DateInterval('PT5S');
         $sessions = [
-            $this->sessions->getById($original->getId()),
-            $this->sessions->getByCredential($currentCredential),
-            $this->sessions->getByUsedCredential($originalCredential),
-            $this->sessions->getByUsedCredential($newCredential)
+            $this->refreshSessionRepository->getById($original->getId()),
+            $this->refreshSessionRepository->getByCredential($currentCredential),
+            $this->refreshSessionRepository->getByUsedCredential($originalCredential),
+            $this->refreshSessionRepository->getByUsedCredential($newCredential)
         ];
         foreach ($sessions as $rehydrated) {
             self::assertNotNull($rehydrated);
@@ -147,17 +151,17 @@ SQL
         $revoked = $pairs[0][0]->revoke();
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($pairs[0][0], $revoked)
+            fn(): bool => $this->refreshSessionRepository->replace($pairs[0][0], $revoked)
         ));
 
-        self::assertTrue($this->sessions->getById($pairs[0][0]->getId())?->isRevoked());
+        self::assertTrue($this->refreshSessionRepository->getById($pairs[0][0]->getId())?->isRevoked());
         self::assertCount(
             1,
-            $this->sessions->getAllActiveByUserId($user->getId(), $base->modify('+1 minute'))
+            $this->refreshSessionRepository->getAllActiveByUserId($user->getId(), $base->modify('+1 minute'))
         );
         self::assertSame(
             1,
-            $this->sessions->getByUserId($user->getId(), $base->modify('+1 minute'), new Pagination())
+            $this->refreshSessionRepository->getByUserId($user->getId(), $base->modify('+1 minute'), new Pagination())
                 ->totalRecords()
         );
     }
@@ -172,13 +176,13 @@ SQL
 
         self::assertCount(
             1,
-            $this->sessions->getAllActiveByUserId($user->getId(), $base->modify('+30 minutes'))
+            $this->refreshSessionRepository->getAllActiveByUserId($user->getId(), $base->modify('+30 minutes'))
         );
         self::assertCount(
             0,
-            $this->sessions->getAllActiveByUserId($user->getId(), $base->modify('+2 hours'))
+            $this->refreshSessionRepository->getAllActiveByUserId($user->getId(), $base->modify('+2 hours'))
         );
-        self::assertNotNull($this->sessions->getById($pairs[0][0]->getId()));
+        self::assertNotNull($this->refreshSessionRepository->getById($pairs[0][0]->getId()));
     }
 
     /**
@@ -196,10 +200,10 @@ SQL
         );
 
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($original, $replacement)
+            fn(): bool => $this->refreshSessionRepository->replace($original, $replacement)
         ));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($original, $replacement)
+            fn(): bool => $this->refreshSessionRepository->replace($original, $replacement)
         ));
 
         $rotatedAgain = $replacement->rotate(
@@ -208,7 +212,7 @@ SQL
             $base->modify('+80 minutes')
         );
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($replacement, $rotatedAgain)
+            fn(): bool => $this->refreshSessionRepository->replace($replacement, $rotatedAgain)
         ));
         self::assertSame(
             2,
@@ -233,7 +237,7 @@ SQL
             $base->modify('+70 minutes')
         );
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($pairs[0][0], $first)
+            fn(): bool => $this->refreshSessionRepository->replace($pairs[0][0], $first)
         ));
 
         $second = $pairs[1][0]->rotate(
@@ -242,7 +246,7 @@ SQL
             $base->modify('+71 minutes')
         );
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($pairs[1][0], $second)
+            fn(): bool => $this->refreshSessionRepository->replace($pairs[1][0], $second)
         ));
     }
 
@@ -257,10 +261,10 @@ SQL
         [$second] = $pairs[1];
         $rotated = $first->rotate($this->credential(), $base->modify('+10 minutes'), $base->modify('+70 minutes'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($first, $rotated)
+            fn(): bool => $this->refreshSessionRepository->replace($first, $rotated)
         ));
 
-        $expectedUser = $this->users->getById($user->getId());
+        $expectedUser = $this->userRepository->getById($user->getId());
         self::assertNotNull($expectedUser);
         $replacementUser = clone $expectedUser;
         $replacementUser->recordSuccessfulLogin($base->modify('+20 minutes'));
@@ -275,7 +279,7 @@ SQL
             false
         );
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                 $expectedUser,
                 $replacementUser,
                 $newSession
@@ -283,22 +287,22 @@ SQL
         ));
         self::assertSame(
             $expectedUser->getAuthenticationAuthorityRevision(),
-            $this->users->getById($user->getId())?->getAuthenticationAuthorityRevision()
+            $this->userRepository->getById($user->getId())?->getAuthenticationAuthorityRevision()
         );
-        self::assertNull($this->sessions->getById($newSession->getId()));
+        self::assertNull($this->refreshSessionRepository->getById($newSession->getId()));
 
         $otherRotation = $second->rotate($spent, $base->modify('+21 minutes'), $base->modify('+81 minutes'));
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($second, $otherRotation)
+            fn(): bool => $this->refreshSessionRepository->replace($second, $otherRotation)
         ));
         self::assertSame(
             $second->getCredentialDigest(),
-            $this->sessions->getById($second->getId())?->getCredentialDigest()
+            $this->refreshSessionRepository->getById($second->getId())?->getCredentialDigest()
         );
-        self::assertNull($this->sessions->getByCredential($spent));
+        self::assertNull($this->refreshSessionRepository->getByCredential($spent));
         self::assertSame(
             $first->getId()->toString(),
-            $this->sessions->getByUsedCredential($spent)?->getId()->toString()
+            $this->refreshSessionRepository->getByUsedCredential($spent)?->getId()->toString()
         );
     }
 
@@ -312,7 +316,7 @@ SQL
         [$original, $spent] = $pairs[0];
         $rotated = $original->rotate($this->credential(), $base->modify('+10 minutes'), $base->modify('+70 minutes'));
         self::assertTrue($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->sessions->replace($original, $rotated)
+            fn(): bool => $this->refreshSessionRepository->replace($original, $rotated)
         ));
         try {
             $rotated->rotate($spent, $base->modify('+20 minutes'), $base->modify('+80 minutes'));
@@ -320,14 +324,14 @@ SQL
         } catch (InvalidArgumentException $failure) {
             self::assertSame('Refresh-session credential history is invalid.', $failure->getMessage());
         }
-        $stored = $this->sessions->getById($original->getId());
+        $stored = $this->refreshSessionRepository->getById($original->getId());
         self::assertNotNull($stored);
         self::assertSame($rotated->getCredentialDigest(), $stored->getCredentialDigest());
         self::assertSame($rotated->getRevision(), $stored->getRevision());
-        self::assertNull($this->sessions->getByCredential($spent));
+        self::assertNull($this->refreshSessionRepository->getByCredential($spent));
         self::assertSame(
             $original->getId()->toString(),
-            $this->sessions->getByUsedCredential($spent)?->getId()->toString()
+            $this->refreshSessionRepository->getByUsedCredential($spent)?->getId()->toString()
         );
     }
 
@@ -342,7 +346,7 @@ SQL
         $shared = $this->credential();
         $rotated = $original->rotate($shared, $base->modify('+10 minutes'), $base->modify('+70 minutes'));
 
-        $expectedUser = $this->users->getById($user->getId());
+        $expectedUser = $this->userRepository->getById($user->getId());
         self::assertNotNull($expectedUser);
         $replacementUser = clone $expectedUser;
         $replacementUser->recordSuccessfulLogin($base->modify('+11 minutes'));
@@ -357,7 +361,7 @@ SQL
             false
         );
         $competingConnection = $this->connection();
-        $competingUsers = new PostgresUserRepository(
+        $competingUserRepository = new PostgresUserRepository(
             $competingConnection,
             new AuthorizationReferenceFences($competingConnection),
             new AuthenticationAuthorityFences($competingConnection)
@@ -367,9 +371,9 @@ SQL
         $competingConnection->beginTransaction();
         $competingConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
         try {
-            self::assertTrue($this->sessions->replace($original, $rotated));
+            self::assertTrue($this->refreshSessionRepository->replace($original, $rotated));
             try {
-                $competingUsers->replaceAuthenticationAuthorityAndAddRefreshSession(
+                $competingUserRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                     $expectedUser,
                     $replacementUser,
                     $newSession
@@ -391,7 +395,7 @@ SQL
         }
 
         self::assertFalse($this->unitOfWork->commitTransactional(
-            fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+            fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                 $expectedUser,
                 $replacementUser,
                 $newSession
@@ -399,18 +403,18 @@ SQL
         ));
         self::assertSame(
             $expectedUser->getAuthenticationAuthorityRevision(),
-            $this->users->getById($user->getId())?->getAuthenticationAuthorityRevision()
+            $this->userRepository->getById($user->getId())?->getAuthenticationAuthorityRevision()
         );
-        self::assertNull($this->sessions->getById($newSession->getId()));
+        self::assertNull($this->refreshSessionRepository->getById($newSession->getId()));
         self::assertSame(
             $original->getId()->toString(),
-            $this->sessions->getByCredential($shared)?->getId()->toString()
+            $this->refreshSessionRepository->getByCredential($shared)?->getId()->toString()
         );
-        self::assertNull($this->sessions->getByUsedCredential($shared));
-        self::assertNull($this->sessions->getByCredential($oldCredential));
+        self::assertNull($this->refreshSessionRepository->getByUsedCredential($shared));
+        self::assertNull($this->refreshSessionRepository->getByCredential($oldCredential));
         self::assertSame(
             $original->getId()->toString(),
-            $this->sessions->getByUsedCredential($oldCredential)?->getId()->toString()
+            $this->refreshSessionRepository->getByUsedCredential($oldCredential)?->getId()->toString()
         );
     }
 
@@ -427,7 +431,7 @@ SQL
         $loser = $expected->rotate($this->credential(), $base->modify('+11 minutes'), $base->modify('+71 minutes'));
 
         $competingConnection = $this->connection();
-        $competingSessions = new PostgresRefreshSessionRepository(
+        $competingRefreshSessionRepository = new PostgresRefreshSessionRepository(
             $competingConnection,
             new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($competingConnection)
         );
@@ -437,9 +441,9 @@ SQL
         $competingConnection->executeStatement("SET LOCAL lock_timeout = '100ms'");
 
         try {
-            self::assertTrue($this->sessions->replace($expected, $winner));
+            self::assertTrue($this->refreshSessionRepository->replace($expected, $winner));
             try {
-                $competingSessions->replace($expected, $loser);
+                $competingRefreshSessionRepository->replace($expected, $loser);
                 self::fail('A competing rotation must wait on the authoritative session row.');
             } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
@@ -456,7 +460,7 @@ SQL
             $competingConnection->close();
         }
 
-        $stored = $this->sessions->getById($expected->getId());
+        $stored = $this->refreshSessionRepository->getById($expected->getId());
         self::assertNotNull($stored);
         self::assertTrue($stored->matchesCredential($winnerCredential));
         self::assertSame(1, $stored->getRevision());
@@ -471,11 +475,11 @@ SQL
         bool $remembered = false
     ): array {
         $user = $this->activeUser('session-owner@example.test');
-        $this->unitOfWork->commitTransactional(fn() => $this->users->add($user));
+        $this->unitOfWork->commitTransactional(fn() => $this->userRepository->add($user));
         $pairs = [];
 
         for ($index = 0; $index < $count; $index++) {
-            $expected = $this->users->getById($user->getId());
+            $expected = $this->userRepository->getById($user->getId());
             self::assertNotNull($expected);
             $replacement = clone $expected;
             $createdAt = $base->modify(sprintf('+%d minutes', $index));
@@ -492,7 +496,7 @@ SQL
                 $remembered
             );
             self::assertTrue($this->unitOfWork->commitTransactional(
-                fn(): bool => $this->users->replaceAuthenticationAuthorityAndAddRefreshSession(
+                fn(): bool => $this->userRepository->replaceAuthenticationAuthorityAndAddRefreshSession(
                     $expected,
                     $replacement,
                     $session

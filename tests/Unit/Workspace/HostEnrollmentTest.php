@@ -18,11 +18,14 @@ use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Tests\Support\AccessClock;
 
 /**
@@ -37,7 +40,6 @@ final class HostEnrollmentTest extends TestCase
     public function testEnrollmentCoordinatesIdentityAndAudit(): void
     {
         $command = new EnrollInitialHost(HostId::generate(), WorkspaceId::generate(), UserId::generate());
-        self::assertEquals($command, EnrollInitialHost::fromArray($command->toArray()));
         $clock = new AccessClock(new DateTimeImmutable('2026-11-07T12:00:00Z'));
         $expected = new Host($command->getHostId(), $command->getWorkspaceId(), $clock->now());
         $unitOfWork = $this->createMock(TransactionalUnitOfWork::class);
@@ -67,8 +69,13 @@ final class HostEnrollmentTest extends TestCase
             }
         );
         self::assertSame(EnrollInitialHost::class, EnrollInitialHostHandler::commandRegistration());
-        (new EnrollInitialHostHandler($repository, $audit, $unitOfWork, $clock))
-            ->handle(CommandMessage::create($command));
+        (new EnrollInitialHostHandler(
+            $repository,
+            $audit,
+            $unitOfWork,
+            $clock,
+            $this->createStub(EventDispatcher::class)
+        ))->handle(CommandMessage::create($command));
     }
 
     /**
@@ -81,13 +88,64 @@ final class HostEnrollmentTest extends TestCase
         $repository->expects(self::never())->method('addInitial');
         $repository->method('findInitial')->willReturnOnConsecutiveCalls(null, $host);
         $handler = new FindInitialHostHandler($repository);
-        $message = QueryMessage::create(FindInitialHost::fromArray((new FindInitialHost())->toArray()));
+        $message = QueryMessage::create(new FindInitialHost());
         self::assertSame(FindInitialHost::class, FindInitialHostHandler::queryRegistration());
         self::assertNull($handler->handle($message));
         self::assertEquals(
             new HostView($host->getId(), $host->getWorkspaceId(), $host->getEnrolledAt(), 1),
             $handler->handle($message)
         );
+    }
+
+    /**
+     * Reconstructs enrollment and discovery using their exact payload fields
+     */
+    public function testHostMessagesAreFullySerializable(): void
+    {
+        $hostId = HostId::generate();
+        $workspaceId = WorkspaceId::generate();
+        $operatorId = UserId::generate();
+        $command = new EnrollInitialHost($hostId, $workspaceId, $operatorId);
+        $commandEnvelope = json_decode(CommandMessage::create($command)->toString(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([
+            'host_id'      => $hostId->toString(),
+            'workspace_id' => $workspaceId->toString(),
+            'operator_id'  => $operatorId->toString()
+        ], $commandEnvelope['payload']);
+        self::assertEquals($command, CommandMessage::arrayDeserialize($commandEnvelope)->payload());
+
+        $query = new FindInitialHost();
+        $queryEnvelope = json_decode(QueryMessage::create($query)->toString(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame([], $queryEnvelope['payload']);
+        self::assertEquals($query, QueryMessage::arrayDeserialize($queryEnvelope)->payload());
+    }
+
+    /**
+     * Reports the failed enrollment once without changing the original error
+     */
+    public function testEnrollmentReportsAndRethrowsTheOriginalFailure(): void
+    {
+        $command = new EnrollInitialHost(HostId::generate(), WorkspaceId::generate(), UserId::generate());
+        $originalFailure = new RuntimeException('Private transaction error');
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method('commitTransactional')->willThrowException($originalFailure);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::once())->method('trigger')
+            ->with(new CommandFailedEvent($command, 'Host enrollment failed.'))
+            ->willThrowException(new RuntimeException('Report unavailable.'));
+        $handler = new EnrollInitialHostHandler(
+            $this->createStub(HostRepository::class),
+            $this->createStub(HostEnrollmentAudit::class),
+            $transactionalUnitOfWork,
+            new AccessClock(new DateTimeImmutable()),
+            $eventDispatcher
+        );
+        try {
+            $handler->handle(CommandMessage::create($command));
+            self::fail('Expected the original enrollment failure.');
+        } catch (RuntimeException $failure) {
+            self::assertSame($originalFailure, $failure);
+        }
     }
 
     /**
@@ -101,7 +159,8 @@ final class HostEnrollmentTest extends TestCase
             $this->createStub(HostRepository::class),
             $this->createStub(HostEnrollmentAudit::class),
             $unitOfWork,
-            new AccessClock(new DateTimeImmutable())
+            new AccessClock(new DateTimeImmutable()),
+            $this->createStub(EventDispatcher::class)
         );
         $this->expectException(InvalidArgumentException::class);
         $handler->handle(CommandMessage::create(new BootstrapWorkspace(WorkspaceId::generate(), UserId::generate())));

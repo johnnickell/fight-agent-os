@@ -153,7 +153,7 @@ final readonly class WayfinderResponder
     /**
      * Constructs WayfinderResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -274,7 +274,7 @@ final readonly class WayfinderResponder
      */
     private function respond(array $data, int $status = 200): ResponseInterface
     {
-        return $this->responses->fromEnvelope(JSendEnvelope::success(new WayfinderData($data)), $status, [
+        return $this->responseFactory->fromEnvelope(JSendEnvelope::success(new WayfinderData($data)), $status, [
             'Cache-Control' => 'no-store'
         ]);
     }

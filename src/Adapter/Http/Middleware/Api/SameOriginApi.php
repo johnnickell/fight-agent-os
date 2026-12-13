@@ -21,7 +21,7 @@ final readonly class SameOriginApi implements MiddlewareInterface
     /**
      * Constructs SameOriginApi
      */
-    public function __construct(private HmacCsrfProofs $proofs)
+    public function __construct(private HmacCsrfProofs $csrfProofs)
     {
     }
 
@@ -35,7 +35,7 @@ final readonly class SameOriginApi implements MiddlewareInterface
             $origins = $request->getHeader('Origin');
             if (
                 count($origins) > 1
-                || ($origins !== [] && !$this->proofs->acceptsOrigin($origins[0]))
+                || ($origins !== [] && !$this->csrfProofs->acceptsOrigin($origins[0]))
                 || $request->hasHeader('Access-Control-Request-Method')
                 || $request->hasHeader('Access-Control-Request-Headers')
                 || in_array($request->getHeaderLine('Sec-Fetch-Site'), ['cross-site', 'same-site'], true)

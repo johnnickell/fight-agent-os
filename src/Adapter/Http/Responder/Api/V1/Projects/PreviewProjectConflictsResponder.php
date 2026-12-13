@@ -17,7 +17,7 @@ final readonly class PreviewProjectConflictsResponder
     /**
      * Constructs PreviewProjectConflictsResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -26,7 +26,7 @@ final readonly class PreviewProjectConflictsResponder
      */
     public function respond(ProjectConflicts $projectConflicts): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new ConflictPreviewData($projectConflicts)),
             200,
             ['Cache-Control' => 'no-store']

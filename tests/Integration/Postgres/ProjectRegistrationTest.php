@@ -135,21 +135,21 @@ SQL);
         foreach (['DATABASE_URL', 'APP_ACCESS_TOKEN_CONFIG'] as $name) {
             $this->environment[$name] = getenv($name);
         }
-        $tokens = new AccessTokens();
-        $tokens->clock->time = new DateTimeImmutable('2026-11-08T05:00:00Z');
-        $this->time = $tokens->clock->now();
+        $accessTokenFixture = new AccessTokens();
+        $accessTokenFixture->clock->time = new DateTimeImmutable('2026-11-08T05:00:00Z');
+        $this->time = $accessTokenFixture->clock->now();
         $now = $this->time->modify('-1 minute');
         putenv('DATABASE_URL='.$url);
-        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($tokens->configuration, JSON_THROW_ON_ERROR));
+        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($accessTokenFixture->configuration, JSON_THROW_ON_ERROR));
         $this->logs = new TestHandler();
         $this->freshApplication();
-        $c = $this->container;
-        $c->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $c->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+        $container = $this->container;
+        $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
+            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
         ));
         $permissionIds = [];
         foreach (['READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS'] as $name) {
-            $permissionIds[] = $c->get(PermissionRepository::class)
+            $permissionIds[] = $container->get(PermissionRepository::class)
                 ->getByName(PermissionName::fromString($name))->getId();
         }
         $this->operationRole = Role::define(
@@ -158,8 +158,8 @@ SQL);
             $permissionIds,
             $now
         );
-        $c->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn() => $c->get(RoleRepository::class)->add($this->operationRole)
+        $container->get(TransactionalUnitOfWork::class)->commitTransactional(
+            fn() => $container->get(RoleRepository::class)->add($this->operationRole)
         );
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('registrar@example.test'), $now);
         $this->actor->activate(
@@ -168,8 +168,8 @@ SQL);
         );
         $this->actor->assignRole(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID), $now);
         $this->actor->assignRole($this->operationRole->getId(), $now);
-        $c->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn() => $c->get(UserRepository::class)->add($this->actor)
+        $container->get(TransactionalUnitOfWork::class)->commitTransactional(
+            fn() => $container->get(UserRepository::class)->add($this->actor)
         );
         $this->session = RefreshSession::start(
             RefreshSessionId::generate(),
@@ -182,13 +182,13 @@ SQL);
             false
         );
         $this->connection->transactional(fn() => RefreshSessionRecords::insert($this->connection, $this->session));
-        $claims = $tokens->claims();
+        $claims = $accessTokenFixture->claims();
         $claims['sub'] = $this->actor->getId()->toString();
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
-        $this->token = $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+        $this->token = $accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         $this->workspace = WorkspaceId::generate();
-        $c->get(CommandBus::class)->execute(new BootstrapWorkspace($this->workspace, $this->actor->getId()));
+        $container->get(CommandBus::class)->execute(new BootstrapWorkspace($this->workspace, $this->actor->getId()));
     }
 
     /**
@@ -397,9 +397,9 @@ SQL);
         self::assertNull($sourceLess['primary_source']);
         self::assertSame([], $sourceLess['equivalent_sources']);
 
-        $queries = new TestHandler();
+        $queryLogHandler = new TestHandler();
         $configuration = new Configuration();
-        $configuration->setMiddlewares([new Middleware(new Logger('project-page-queries', [$queries]))]);
+        $configuration->setMiddlewares([new Middleware(new Logger('project-page-queries', [$queryLogHandler]))]);
         $connection = DriverManager::getConnection($this->connection->getParams(), $configuration);
         $connection->beginTransaction();
         try {
@@ -428,13 +428,13 @@ SQL);
                 'full with next page' => [0, 2, [$views[0], $views[1]], true]
             ];
             foreach ($cases as $case => [$offset, $limit, $items, $hasMore]) {
-                $queries->clear();
+                $queryLogHandler->clear();
                 $response = $this->request('GET', '?limit='.$limit.'&offset='.$offset, connection: $connection);
                 self::assertSame([
                     'items' => $items, 'has_more' => $hasMore, 'offset' => $offset, 'limit' => $limit
                 ], $this->assertResponse($response, 200, 'list')['data'], $case);
                 $counts[$case] = count(array_filter(
-                    $queries->getRecords(),
+                    $queryLogHandler->getRecords(),
                     static fn($record): bool => preg_match(
                         '/\bFROM\s+(?:projects|project_sources)\b/i',
                         (string) ($record->context['sql'] ?? '')
@@ -1749,9 +1749,9 @@ SQL);
             403,
             'register'
         );
-        $sessions = $this->container->get(RefreshSessionRepository::class);
+        $refreshSessionRepository = $this->container->get(RefreshSessionRepository::class);
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn(): bool => $sessions->replace($this->session, $this->session->revoke())
+            fn(): bool => $refreshSessionRepository->replace($this->session, $this->session->revoke())
         ));
         $this->assertResponse($this->request('GET'), 401, 'list');
         self::assertSame($before, $this->counts());
@@ -1762,13 +1762,13 @@ SQL);
      */
     public function testWorkspaceMembershipAndBootstrapAbsence(): void
     {
-        $users = $this->container->get(UserRepository::class);
-        $expected = $users->getById($this->actor->getId());
+        $userRepository = $this->container->get(UserRepository::class);
+        $expected = $userRepository->getById($this->actor->getId());
         self::assertInstanceOf(User::class, $expected);
         $replacement = clone $expected;
         $replacement->removeRole(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID), $this->time);
         self::assertTrue($this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            fn(): bool => $users->replaceRoleAssignments($expected, $replacement)
+            fn(): bool => $userRepository->replaceRoleAssignments($expected, $replacement)
         ));
         $this->assertResponse($this->request('POST', '', $this->input('denied')), 403, 'register');
         $this->assertResponse($this->request('GET'), 403, 'list');
@@ -2164,7 +2164,7 @@ SQL);
             'slug' => 'another', 'destination' => 'Another list', 'done_condition' => 'Complete traversal'
         ]), 201, 'wayfinder-create-map');
         $detailPath = $path.'/'.$map['id'];
-        for ($i = 0; $i < 2; ++$i) {
+        for ($index = 0; $index < 2; ++$index) {
             $this->assertResponse($this->request('POST', $detailPath.'/tickets', [
                 'question' => 'Which option?', 'boundary' => 'This map'
             ]), 201, 'wayfinder-create-ticket');
@@ -2223,12 +2223,12 @@ SQL);
         $map = $scope + ['slug' => 'competing-map', 'destination' => 'A decision', 'done_condition' => 'One result'];
         $first = WayfinderMapId::generate()->toString();
         $second = WayfinderMapId::generate()->toString();
-        $a = array_replace($this->workerInput([]), [
+        $firstWorker = array_replace($this->workerInput([]), [
             'mode'    => 'wayfinder_map',
             'command' => $map + ['map_id' => $first]
         ]);
-        $b = array_replace($a, ['command' => $map + ['map_id' => $second]]);
-        $statuses = array_column($this->compete([$a, $b]), 'status');
+        $secondWorker = array_replace($firstWorker, ['command' => $map + ['map_id' => $second]]);
+        $statuses = array_column($this->compete([$firstWorker, $secondWorker]), 'status');
         sort($statuses);
         self::assertSame([201, 409], $statuses);
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT count(*) FROM wayfinder_maps'));
@@ -2238,14 +2238,16 @@ SQL);
             'boundary' => 'This map'
         ];
         $id = WayfinderTicketId::generate()->toString();
-        $a = array_replace($a, ['mode' => 'wayfinder_ticket', 'command' => $ticket + ['ticket_id' => $id]]);
-        $statuses = array_column($this->compete([$a, $a]), 'status');
+        $firstWorker = array_replace($firstWorker, [
+            'mode' => 'wayfinder_ticket', 'command' => $ticket + ['ticket_id' => $id]
+        ]);
+        $statuses = array_column($this->compete([$firstWorker, $firstWorker]), 'status');
         sort($statuses);
         self::assertSame([201, 409], $statuses);
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT allocated FROM wayfinder_ticket_counters'));
         $workers = [];
-        for ($i = 0; $i < 2; $i++) {
-            $workers[] = array_replace($a, [
+        for ($index = 0; $index < 2; $index++) {
+            $workers[] = array_replace($firstWorker, [
                 'command' => $ticket + ['ticket_id' => WayfinderTicketId::generate()->toString()]
             ]);
         }
@@ -2490,13 +2492,13 @@ JSON);
     private function revokeOperation(string $name, bool $custom = true): void
     {
         $this->freshApplication();
-        $roles = $this->container->get(RoleRepository::class);
-        $expected = $roles->getById($this->operationRole->getId());
+        $roleRepository = $this->container->get(RoleRepository::class);
+        $expected = $roleRepository->getById($this->operationRole->getId());
         $permission = $this->container->get(PermissionRepository::class)->getByName(PermissionName::fromString($name));
         $replacement = $custom ? $expected->revokePermissionFromCustom($permission->getId(), $this->time) : null;
         // The approved complete-catalog default now grants this through Super Admin too.
         // Revoke every fixture grant to exercise actual operation denial, not just custom-role removal.
-        $super = $roles->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
+        $super = $roleRepository->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
         $superReplacement = $super->reconcileManaged(
             $super->getName(),
             array_values(array_filter(
@@ -2506,11 +2508,11 @@ JSON);
             $this->time
         );
         $this->container->get(TransactionalUnitOfWork::class)->commitTransactional(
-            function () use ($roles, $expected, $replacement, $super, $superReplacement): void {
+            function () use ($roleRepository, $expected, $replacement, $super, $superReplacement): void {
                 if ($replacement !== null) {
-                    self::assertTrue($roles->replace($expected, $replacement));
+                    self::assertTrue($roleRepository->replace($expected, $replacement));
                 }
-                self::assertTrue($roles->replace($super, $superReplacement));
+                self::assertTrue($roleRepository->replace($super, $superReplacement));
             }
         );
     }

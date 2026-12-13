@@ -120,7 +120,7 @@ final class BrowserMutationGuardTest extends TestCase
      */
     private function fixture(string $origin, array $server, int $expires = self::NOW + 60): array
     {
-        $proofs = new HmacCsrfProofs(bin2hex(random_bytes(32)), $origin);
+        $csrfProofs = new HmacCsrfProofs(bin2hex(random_bytes(32)), $origin);
         $clock = $this->createStub(CsrfClock::class);
         $clock->method('now')->willReturn(self::NOW);
         $nonce = str_repeat('a', 64);
@@ -128,10 +128,10 @@ final class BrowserMutationGuardTest extends TestCase
             ->withHeader('Origin', $origin)
             ->withHeader('Content-Type', 'application/json; charset=utf-8')
             ->withHeader('Cookie', CsrfCookie::NAME.'='.$nonce)
-            ->withHeader('X-CSRF-Proof', $proofs->sign($nonce, $expires))
+            ->withHeader('X-CSRF-Proof', $csrfProofs->sign($nonce, $expires))
             ->withHeader('Sec-Fetch-Mode', 'cors')
             ->withHeader('Sec-Fetch-Dest', 'empty');
 
-        return [new BrowserMutationGuard($proofs, $clock), $request];
+        return [new BrowserMutationGuard($csrfProofs, $clock), $request];
     }
 }

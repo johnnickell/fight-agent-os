@@ -44,8 +44,9 @@ final readonly class ListProjectHistoryHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ProjectHistoryPage
     {
+        /** @var ListProjectHistory $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof ListProjectHistory) {
+        if ($queryMessage->payloadType()->toClassName() !== ListProjectHistory::class) {
             throw new InvalidArgumentException('Unexpected Project query.');
         }
         if ($this->projectRepository->getById($query->getWorkspaceId(), $query->getProjectId()) === null) {

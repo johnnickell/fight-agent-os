@@ -67,7 +67,7 @@ final class AuthorityActionsTest extends TestCase
     private User $actor;
     private RoleId $roleId;
     private RoleRevision $revision;
-    private JSendResponseFactory $responses;
+    private JSendResponseFactory $jsendResponseFactory;
     private DateTimeImmutable $at;
 
     /**
@@ -79,7 +79,7 @@ final class AuthorityActionsTest extends TestCase
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('admin@example.test'), $this->at);
         $this->roleId = RoleId::generate();
         $this->revision = RoleRevision::initial();
-        $this->responses = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
+        $this->jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }
 
     /**
@@ -88,10 +88,10 @@ final class AuthorityActionsTest extends TestCase
     #[DataProvider('flags')]
     public function testRenameRejectsMissingOrStaleRole(bool $missing): void
     {
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
-        $queries = $this->createMock(QueryBus::class);
-        $fetch = $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId));
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $queryBus = $this->createMock(QueryBus::class);
+        $fetch = $queryBus->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId));
         if ($missing) {
             $fetch->willThrowException(new ResourceNotFound());
             $this->expectException(ResourceNotFound::class);
@@ -105,7 +105,7 @@ final class AuthorityActionsTest extends TestCase
             ));
             $this->expectException(\Fight\Common\Application\Error\Exception\StateConflict::class);
         }
-        $action = new RenameRoleAction($commands, $queries, new RoleMutationResponder($this->responses));
+        $action = new RenameRoleAction($commandBus, $queryBus, new RoleMutationResponder($this->jsendResponseFactory));
         $action->handle($this->request($this->roleId->toString()));
     }
 
@@ -116,8 +116,8 @@ final class AuthorityActionsTest extends TestCase
     public function testRenameReturnsRequestResult(bool $sameName): void
     {
         $name = RoleName::fromString('ROLE_RENAMED');
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
             new RoleView(
                 $this->roleId,
                 $sameName ? $name : RoleName::fromString('ROLE_ORIGINAL'),
@@ -126,14 +126,14 @@ final class AuthorityActionsTest extends TestCase
                 $this->revision
             )
         );
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::once())->method('execute')->with(new RenameCustomRole(
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::once())->method('execute')->with(new RenameCustomRole(
             $this->actor->getId(),
             $this->roleId,
             $name,
             $this->revision
         ));
-        $action = new RenameRoleAction($commands, $queries, new RoleMutationResponder($this->responses));
+        $action = new RenameRoleAction($commandBus, $queryBus, new RoleMutationResponder($this->jsendResponseFactory));
 
         $response = $action->handle($this->request($this->roleId->toString()));
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
@@ -151,15 +151,15 @@ final class AuthorityActionsTest extends TestCase
      */
     public function testCreateReturnsDispatchedIdentity(): void
     {
-        $commands = $this->createMock(CommandBus::class);
+        $commandBus = $this->createMock(CommandBus::class);
         $createdId = null;
-        $commands->expects(self::once())->method('execute')->willReturnCallback(
+        $commandBus->expects(self::once())->method('execute')->willReturnCallback(
             static function (CreateCustomRole $command) use (&$createdId): void {
                 $createdId = $command->getRoleId()->toString();
             }
         );
-        $action = new CreateRoleAction($commands, new RoleMutationResponder(
-            $this->responses
+        $action = new CreateRoleAction($commandBus, new RoleMutationResponder(
+            $this->jsendResponseFactory
         ));
 
         $response = $action->handle($this->request(''));
@@ -174,19 +174,19 @@ final class AuthorityActionsTest extends TestCase
     #[DataProvider('flags')]
     public function testRemoveRequiresConfirmedRevision(bool $confirmed): void
     {
-        $commands = $this->createMock(CommandBus::class);
+        $commandBus = $this->createMock(CommandBus::class);
         if ($confirmed) {
-            $commands->expects(self::once())->method('execute')->with(new RemoveCustomRole(
+            $commandBus->expects(self::once())->method('execute')->with(new RemoveCustomRole(
                 $this->actor->getId(),
                 $this->roleId,
                 $this->revision
             ));
         } else {
-            $commands->expects(self::never())->method('execute');
+            $commandBus->expects(self::never())->method('execute');
             $this->expectException(ValidationException::class);
         }
-        $action = new RemoveRoleAction($commands, new RoleMutationResponder(
-            $this->responses
+        $action = new RemoveRoleAction($commandBus, new RoleMutationResponder(
+            $this->jsendResponseFactory
         ));
 
         $response = $action->handle($this->request($this->roleId->toString(), $confirmed));
@@ -199,7 +199,7 @@ final class AuthorityActionsTest extends TestCase
     #[DataProvider('flags')]
     public function testCatalogPage(bool $roles): void
     {
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         $permission = $this->permission('READ_PERMISSIONS');
         $role = Role::define($this->roleId, RoleName::fromString('ROLE_READER'), [$permission->getId()], $this->at);
         if ($roles) {
@@ -207,7 +207,7 @@ final class AuthorityActionsTest extends TestCase
         } else {
             $records = ArrayList::of(PermissionView::class)->replace([PermissionView::fromPermission($permission)]);
         }
-        $queries->expects(self::once())->method('fetch')->willReturnCallback(
+        $queryBus->expects(self::once())->method('fetch')->willReturnCallback(
             static function (ListRoles|ListPermissions $query) use ($roles, $records): ResultSet {
                 self::assertInstanceOf($roles ? ListRoles::class : ListPermissions::class, $query);
                 self::assertSame(3, $query->getPagination()->offset());
@@ -217,8 +217,11 @@ final class AuthorityActionsTest extends TestCase
                 return new ResultSet(2, 3, 4, $records);
             }
         );
-        $responder = new CatalogResponder($this->responses);
-        $action = $roles ? new ListRolesAction($queries, $responder) : new ListPermissionsAction($queries, $responder);
+        $responder = new CatalogResponder($this->jsendResponseFactory);
+        $action = $roles ? new ListRolesAction($queryBus, $responder) : new ListPermissionsAction(
+            $queryBus,
+            $responder
+        );
 
         $response = $action->handle($this->request('')->withAttribute(QueryString::class, [
             'page' => '2', 'per_page' => '3', 'sort' => 'Name', 'order' => 'desc'
@@ -244,13 +247,13 @@ final class AuthorityActionsTest extends TestCase
     #[DataProvider('details')]
     public function testCatalogDetail(bool $roles, bool $valid): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $responder = new CatalogResponder($this->responses);
+        $queryBus = $this->createMock(QueryBus::class);
+        $responder = new CatalogResponder($this->jsendResponseFactory);
         $permission = $this->permission('READ_PERMISSIONS');
         $id = $roles ? $this->roleId : $permission->getId();
-        $action = $roles ? new GetRoleAction($queries, $responder) : new GetPermissionAction($queries, $responder);
+        $action = $roles ? new GetRoleAction($queryBus, $responder) : new GetPermissionAction($queryBus, $responder);
         if ($valid) {
-            $queries->expects(self::once())->method('fetch')->with(
+            $queryBus->expects(self::once())->method('fetch')->with(
                 $roles ? new GetRoleById($this->roleId) : new GetPermissionById($permission->getId())
             )->willReturn($roles ? RoleView::fromRole(Role::define(
                 $this->roleId,
@@ -259,7 +262,7 @@ final class AuthorityActionsTest extends TestCase
                 $this->at
             )) : PermissionView::fromPermission($permission));
         } else {
-            $queries->expects(self::never())->method('fetch');
+            $queryBus->expects(self::never())->method('fetch');
             $this->expectException(ValidationException::class);
         }
 
@@ -276,10 +279,10 @@ final class AuthorityActionsTest extends TestCase
     {
         $assigned = $this->permission('READ_USERS');
         $role = Role::define($this->roleId, RoleName::fromString('ROLE_SELECTED'), [$assigned->getId()], $this->at);
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         if ($valid) {
             $requests = [];
-            $queries->expects(self::exactly(2))->method('fetch')->willReturnCallback(
+            $queryBus->expects(self::exactly(2))->method('fetch')->willReturnCallback(
                 static function (GetRoleById|GetPermissionById $query) use (
                     $role,
                     $assigned,
@@ -295,12 +298,12 @@ final class AuthorityActionsTest extends TestCase
                 }
             );
         } else {
-            $queries->expects(self::never())->method('fetch');
+            $queryBus->expects(self::never())->method('fetch');
             $this->expectException(ValidationException::class);
         }
         $action = new GetRoleMembershipAction(
-            $queries,
-            new CatalogResponder($this->responses)
+            $queryBus,
+            new CatalogResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request($valid ? $this->roleId->toString() : 'not-an-id'));
         self::assertEquals(
@@ -327,7 +330,7 @@ final class AuthorityActionsTest extends TestCase
     #[DataProvider('details')]
     public function testPermissionDelegation(bool $grant, bool $confirmed): void
     {
-        $commands = $this->createMock(CommandBus::class);
+        $commandBus = $this->createMock(CommandBus::class);
         $commandClass = \Fight\AccessControl\Domain\AccessControl\Role\Command\RevokePermissionFromCustomRole::class;
         if ($grant) {
             $commandClass = \Fight\AccessControl\Domain\AccessControl\Role\Command\GrantPermissionToCustomRole::class;
@@ -338,15 +341,15 @@ final class AuthorityActionsTest extends TestCase
             PermissionId::fromString($this->roleId->toString()),
             $this->revision
         );
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         if ($confirmed) {
-            $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
+            $queryBus->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
                 new RoleView($this->roleId, RoleName::fromString('ROLE_CUSTOM'), false, [], $this->revision)
             );
-            $commands->expects(self::once())->method('execute')->with($command);
+            $commandBus->expects(self::once())->method('execute')->with($command);
         } else {
-            $queries->expects(self::never())->method('fetch');
-            $commands->expects(self::never())->method('execute');
+            $queryBus->expects(self::never())->method('fetch');
+            $commandBus->expects(self::never())->method('execute');
             $this->expectException(ValidationException::class);
         }
         $class = \App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction::class;
@@ -354,8 +357,8 @@ final class AuthorityActionsTest extends TestCase
             $class = \App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction::class;
         }
         $action = new $class(
-            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queries, $commands),
-            new RoleMutationResponder($this->responses)
+            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queryBus, $commandBus),
+            new RoleMutationResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request($this->roleId->toString(), $confirmed));
         self::assertSame(200, $response->getStatusCode());
@@ -373,23 +376,23 @@ final class AuthorityActionsTest extends TestCase
     #[DataProvider('delegationFailures')]
     public function testDelegationFailure(bool $grant, string $failure): void
     {
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $class = \App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction::class;
         if ($grant) {
             $class = \App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction::class;
         }
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         if ($failure === 'stale') {
-            $queries->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
+            $queryBus->expects(self::once())->method('fetch')->with(new GetRoleById($this->roleId))->willReturn(
                 new RoleView($this->roleId, RoleName::fromString('ROLE_CUSTOM'), false, [], $this->revision->next())
             );
         } else {
-            $queries->expects(self::never())->method('fetch');
+            $queryBus->expects(self::never())->method('fetch');
         }
         $action = new $class(
-            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queries, $commands),
-            new RoleMutationResponder($this->responses)
+            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queryBus, $commandBus),
+            new RoleMutationResponder($this->jsendResponseFactory)
         );
         $request = $this->request($this->roleId->toString());
         if ($failure === 'authentication') {

@@ -52,7 +52,9 @@ final class GetCsrfProofHandlerTest extends TestCase
     {
         $handler = $this->handler(100);
 
-        $view = $handler->handle(QueryMessage::create(new GetCsrfProof(null)));
+        $view = $handler->handle(
+            QueryMessage::create(new GetCsrfProof(null))
+        );
 
         self::assertTrue($view->newNonce);
     }
@@ -64,7 +66,9 @@ final class GetCsrfProofHandlerTest extends TestCase
     {
         $handler = $this->handler(100);
 
-        $view = $handler->handle(QueryMessage::create(new GetCsrfProof(null)));
+        $view = $handler->handle(
+            QueryMessage::create(new GetCsrfProof(null))
+        );
 
         self::assertSame(1000, $view->proof->expiresAt);
     }
@@ -106,12 +110,12 @@ final class GetCsrfProofHandlerTest extends TestCase
         $generator->expects(self::never())->method('generate');
         $clock = $this->createStub(CsrfClock::class);
         $clock->method('now')->willReturn(100);
-        $proofs = $this->createMock(CsrfProofs::class);
-        $proofs->expects(self::once())->method('sign')->with($nonce, 1000)
+        $csrfProofs = $this->createMock(CsrfProofs::class);
+        $csrfProofs->expects(self::once())->method('sign')->with($nonce, 1000)
             ->willThrowException(new \RuntimeException('Signer unavailable.'));
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Signer unavailable.');
-        (new GetCsrfProofHandler($generator, $clock, $proofs))->handle(
+        (new GetCsrfProofHandler($generator, $clock, $csrfProofs))->handle(
             QueryMessage::create(new GetCsrfProof($nonce))
         );
     }
@@ -126,11 +130,13 @@ final class GetCsrfProofHandlerTest extends TestCase
             ->willThrowException(new \RuntimeException('Entropy unavailable.'));
         $clock = $this->createMock(CsrfClock::class);
         $clock->expects(self::never())->method('now');
-        $proofs = $this->createMock(CsrfProofs::class);
-        $proofs->expects(self::never())->method('sign');
+        $csrfProofs = $this->createMock(CsrfProofs::class);
+        $csrfProofs->expects(self::never())->method('sign');
         $this->expectException(\RuntimeException::class);
         $this->expectExceptionMessage('Entropy unavailable.');
-        (new GetCsrfProofHandler($generator, $clock, $proofs))->handle(QueryMessage::create(new GetCsrfProof(null)));
+        (new GetCsrfProofHandler($generator, $clock, $csrfProofs))->handle(
+            QueryMessage::create(new GetCsrfProof(null))
+        );
     }
 
     /**
@@ -143,9 +149,9 @@ final class GetCsrfProofHandlerTest extends TestCase
         $generator->method('generate')->willReturn($nonce);
         $clock = $this->createStub(CsrfClock::class);
         $clock->method('now')->willReturn($now);
-        $proofs = $this->createStub(CsrfProofs::class);
-        $proofs->method('sign')->willReturn('1000.'.str_repeat('a', 64));
+        $csrfProofs = $this->createStub(CsrfProofs::class);
+        $csrfProofs->method('sign')->willReturn('1000.'.str_repeat('a', 64));
 
-        return new GetCsrfProofHandler($generator, $clock, $proofs);
+        return new GetCsrfProofHandler($generator, $clock, $csrfProofs);
     }
 }

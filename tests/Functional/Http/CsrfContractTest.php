@@ -154,9 +154,9 @@ final class CsrfContractTest extends TestCase
     public function test_that_unexpected_failure_matches_the_generic_contract(): void
     {
         $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
-        $records = new TestHandler(Level::Error);
-        $app->getContainer()?->get('http.failure.logger')->setHandlers([$records]);
-        $bus = new class implements QueryBus {
+        $logHandler = new TestHandler(Level::Error);
+        $app->getContainer()?->get('http.failure.logger')->setHandlers([$logHandler]);
+        $queryBus = new class implements QueryBus {
             /**
              * @inheritDoc
              */
@@ -173,7 +173,7 @@ final class CsrfContractTest extends TestCase
                 throw new \LogicException('Unexpected dispatch path');
             }
         };
-        $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $bus);
+        $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $queryBus);
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('X-Correlation-ID', str_repeat('b', 32));
         $response = $app->handle($request);
@@ -185,12 +185,15 @@ final class CsrfContractTest extends TestCase
             ['status' => 'error', 'message' => 'Internal server error.'],
             json_decode((string) $response->getBody(), true, 512, JSON_THROW_ON_ERROR)
         );
-        self::assertCount(1, $records->getRecords());
+        self::assertCount(1, $logHandler->getRecords());
         self::assertSame([
             'http_status'    => 500,
             'exception_type' => \RuntimeException::class
-        ], $records->getRecords()[0]->context);
-        self::assertSame(Level::Error, $records->getRecords()[0]->level);
-        self::assertStringNotContainsString('Synthetic private dependency detail', $records->getRecords()[0]->message);
+        ], $logHandler->getRecords()[0]->context);
+        self::assertSame(Level::Error, $logHandler->getRecords()[0]->level);
+        self::assertStringNotContainsString(
+            'Synthetic private dependency detail',
+            $logHandler->getRecords()[0]->message
+        );
     }
 }

@@ -38,14 +38,14 @@ final class Startup
         if ($isolated) {
             $installation->prepare($host);
         }
-        $args = $installation->compose();
-        $env = Installation::environment($isolated);
+        $composeArguments = $installation->compose();
+        $environment = Installation::environment($isolated);
         if ($build) {
-            return Native::process([...$args, '--profile', 'https', 'build'], $checkout, $env)[0];
+            return Native::process([...$composeArguments, '--profile', 'https', 'build'], $checkout, $environment)[0];
         }
         if ($isolated || $shared) {
             Ingress::prepare($installation, $host, $registration['id'] ?? null, $mailpit);
-            $args = $installation->compose($shared);
+            $composeArguments = $installation->compose($shared);
             $url = 'https://'.$host;
         } else {
             self::directTls($installation);
@@ -68,9 +68,9 @@ final class Startup
         ) {
             Native::mkdir($checkout.'/'.$path);
         }
-        Native::run([...$args, '--profile', 'https', 'build'], $checkout, $env);
+        Native::run([...$composeArguments, '--profile', 'https', 'build'], $checkout, $environment);
         Native::run([
-            ...$args,
+            ...$composeArguments,
             'up',
             '--detach',
             '--no-build',
@@ -81,9 +81,9 @@ final class Startup
             'postgres',
             'postgres_test',
             'seaweedfs'
-        ], $checkout, $env);
+        ], $checkout, $environment);
         Native::run([
-            ...$args,
+            ...$composeArguments,
             'exec',
             '-T',
             'web',
@@ -91,13 +91,20 @@ final class Startup
             'vendor/bin/doctrine-migrations',
             'up-to-date',
             '--no-interaction'
-        ], $checkout, $env);
-        $roots->reconfigure(static function (?string $model, callable $observe) use ($args, $checkout, $env): void {
+        ], $checkout, $environment);
+        $roots->reconfigure(static function (
+            ?string $model,
+            callable $observe
+        ) use (
+            $composeArguments,
+            $checkout,
+            $environment
+        ): void {
             $started = false;
             try {
                 $approved = $model === null ? [] : ['--file', '-'];
                 Native::run([
-                    ...$args,
+                    ...$composeArguments,
                     ...$approved,
                     '--profile',
                     'https',
@@ -109,19 +116,19 @@ final class Startup
                     '--wait',
                     '--wait-timeout',
                     '120'
-                ], $checkout, $env, input: $model);
+                ], $checkout, $environment, input: $model);
                 $started = true;
                 $observe();
             } catch (RuntimeException | \JsonException | \ValueError | \TypeError $error) {
                 if ($started || $model !== null) {
                     try {
                         Native::run([
-                            ...$args,
+                            ...$composeArguments,
                             '--profile',
                             'https',
                             'stop',
                             'https_php'
-                        ], $checkout, $env, capture: true, timeout: 30);
+                        ], $checkout, $environment, capture: true, timeout: 30);
                     } catch (RuntimeException $stop) {
                         $reason = match (true) {
                             $error instanceof RuntimeException => $error->getMessage(),
@@ -136,25 +143,33 @@ final class Startup
                 throw $error;
             }
         });
-        Native::run([...$args, '--profile', 'https', 'exec', '-T', 'https', 'nginx', '-t'], $checkout, $env);
-        Native::run([...$args, '--profile', 'https', 'exec', '-T', 'https', 'nginx', '-s', 'reload'], $checkout, $env);
+        Native::run(
+            [...$composeArguments, '--profile', 'https', 'exec', '-T', 'https', 'nginx', '-t'],
+            $checkout,
+            $environment
+        );
+        Native::run(
+            [...$composeArguments, '--profile', 'https', 'exec', '-T', 'https', 'nginx', '-s', 'reload'],
+            $checkout,
+            $environment
+        );
         if ($isolated || $shared) {
             Ingress::live($installation->main, $host);
         } else {
             $address = Native::run([
-                ...$args,
+                ...$composeArguments,
                 '--profile',
                 'https',
                 'port',
                 'https',
                 '8443'
-            ], $checkout, $env, capture: true);
+            ], $checkout, $environment, capture: true);
             Native::require(preg_match(
                 '/^127\.0\.0\.1:([0-9]+)$/D',
                 $address,
-                $port
+                $portMatch
             ) === 1, 'HTTPS requires a loopback port mapping');
-            Ingress::probe($checkout, $url, ['--connect-to', 'localhost:18443:127.0.0.1:'.$port[1]], false);
+            Ingress::probe($checkout, $url, ['--connect-to', 'localhost:18443:127.0.0.1:'.$portMatch[1]], false);
         }
         echo $url."\n";
         if ($mailpit) {

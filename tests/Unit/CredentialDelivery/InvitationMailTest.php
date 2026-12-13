@@ -212,9 +212,9 @@ final class InvitationMailTest extends TestCase
     #[DataProvider('routingFailures')]
     public function testMissingOrUnavailableRoutingIdentity(string $failure): void
     {
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         $invocation = $this->invocation();
-        $lookup = $queries->expects(self::once())->method('fetch')->with(new FindCredentialDeliveryStatus(
+        $lookup = $queryBus->expects(self::once())->method('fetch')->with(new FindCredentialDeliveryStatus(
             'activation',
             $invocation->getIdempotencyId()
         ));
@@ -231,7 +231,7 @@ final class InvitationMailTest extends TestCase
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $templates,
             $mail,
-            $queries
+            $queryBus
         );
         self::assertSame(CredentialDeliveryOutcome::RETRYABLE_FAILURE, $provider->deliver($invocation));
     }
@@ -253,15 +253,15 @@ final class InvitationMailTest extends TestCase
      */
     private function provider(MailDelivery $mail, ?TemplateEngine $templates = null): InvitationMailProvider
     {
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(fn(FindCredentialDeliveryStatus $query) =>
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(fn(FindCredentialDeliveryStatus $query) =>
             $this->routingView(ActivationDeliveryId::fromString($query->getDeliveryId())));
 
         return new InvitationMailProvider(
             new CanonicalCredentialLink('https://example.test', '/activate'),
             $templates ?? $this->templates(),
             $mail,
-            $queries
+            $queryBus
         );
     }
 

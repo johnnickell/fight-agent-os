@@ -45,10 +45,12 @@ use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Messaging\Command\Sync\CommandPipeline;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Value\Identifier\Uuid;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
@@ -205,17 +207,31 @@ final class OrdinaryInvitationTest extends TestCase
     {
         $inspection = $this->createStub(MembershipProgress::class);
         $inspection->method('inspect')->willThrowException(new RuntimeException('private-state-marker'));
+        $reportedEvents = [];
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::exactly(2))->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event) use (&$reportedEvents): never {
+                $reportedEvents[] = $event;
+                throw new RuntimeException('Report unavailable.');
+            }
+        );
         $operation = $this->operation(static function (): never {
             throw new RuntimeException('private-marker');
-        }, inspection: $inspection);
+        }, inspection: $inspection, eventDispatcher: $eventDispatcher);
         $outcome = $this->failure($operation, $this->invitation());
         self::assertNull($outcome->knownUserId());
         self::assertSame('unknown', $outcome->assignment());
         $target = UserId::generate();
         $this->user = $this->view($target);
-        $outcome = $this->failure($operation, $this->roleAddition($target));
+        $roleAddition = $this->roleAddition($target);
+        $outcome = $this->failure($operation, $roleAddition);
         self::assertNull($outcome->knownUserId());
         self::assertSame('unknown', $outcome->assignment());
+        self::assertSame(['operation' => 'invite_ordinary_user'], $reportedEvents[0]->getCommand()->toArray());
+        self::assertSame($roleAddition, $reportedEvents[1]->getCommand());
+        foreach ($reportedEvents as $event) {
+            self::assertStringNotContainsString('private-', $event->getErrorMessage());
+        }
     }
 
     /**
@@ -223,10 +239,10 @@ final class OrdinaryInvitationTest extends TestCase
      */
     public function testAuditAcknowledgementLost(): void
     {
-        $bus = $this->operation(loseAuditAcknowledgement: true);
+        $commandBus = $this->operation(loseAuditAcknowledgement: true);
         $invitation = $this->invitation();
-        $bus->execute($invitation);
-        $bus->execute($this->roleAddition($invitation->getUserId()));
+        $commandBus->execute($invitation);
+        $commandBus->execute($this->roleAddition($invitation->getUserId()));
         self::assertCount(2, $this->evidence);
     }
 
@@ -239,13 +255,29 @@ final class OrdinaryInvitationTest extends TestCase
             $this->createStub(QueryBus::class),
             new \Tests\Support\InstallationCatalogFixture()
         );
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects(self::never())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
         $inspection = $this->inspection();
-        $transactions = $this->createStub(TransactionalUnitOfWork::class);
-        $audit = $this->createStub(MembershipEvidenceRepository::class);
-        $invite = new InviteOrdinaryUserHandler($commands, $policy, $inspection, $transactions, $audit);
-        $addRole = new AddUserRoleHandler($commands, $policy, $inspection, $transactions, $audit);
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $membershipEvidenceRepository = $this->createStub(MembershipEvidenceRepository::class);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::never())->method('trigger');
+        $invite = new InviteOrdinaryUserHandler(
+            $commandBus,
+            $policy,
+            $inspection,
+            $transactionalUnitOfWork,
+            $membershipEvidenceRepository,
+            $eventDispatcher
+        );
+        $addRole = new AddUserRoleHandler(
+            $commandBus,
+            $policy,
+            $inspection,
+            $transactionalUnitOfWork,
+            $membershipEvidenceRepository,
+            $eventDispatcher
+        );
         $mismatches = [[$invite, $this->roleAddition(UserId::generate())], [$addRole, $this->invitation()]];
         foreach ($mismatches as [$handler, $message]) {
             try {
@@ -356,10 +388,10 @@ final class OrdinaryInvitationTest extends TestCase
             $defect === 'role' ? [] : [RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID)]
         );
         $reads = 0;
-        $bus = $this->operation(null, static function ($query, $normal) use ($view, &$reads) {
+        $commandBus = $this->operation(null, static function ($query, $normal) use ($view, &$reads) {
             return $query instanceof GetUserById && ++$reads === 2 ? $view : $normal;
         });
-        $this->failure($bus, $message);
+        $this->failure($commandBus, $message);
         self::assertCount(2, $this->effects);
         self::assertSame([], $this->evidence);
     }
@@ -488,7 +520,7 @@ final class OrdinaryInvitationTest extends TestCase
     public function testConsoleDispatchOutcome(string $name, string $outcome): void
     {
         $target = UserId::generate();
-        $commands = $this->createStub(CommandBus::class);
+        $commandBus = $this->createStub(CommandBus::class);
         $inspection = $this->createStub(MembershipProgress::class);
         $inspection->method('inspect')->willReturnCallback(static function (OperatorMembershipEvidence $evidence) use (
             $outcome
@@ -505,8 +537,8 @@ final class OrdinaryInvitationTest extends TestCase
         });
         $application = new SafeConsoleApplication();
         $application->setAutoExit(false);
-        $application->addCommand(new InviteUserCommand($commands, $inspection));
-        $application->addCommand(new AddUserRoleCommand($commands, $inspection));
+        $application->addCommand(new InviteUserCommand($commandBus, $inspection));
+        $application->addCommand(new AddUserRoleCommand($commandBus, $inspection));
         $requested = $name === 'user:invite' ? ['--email=user@example.test'] : [
             '--user='.$target->toString(), '--role='.InstallationManagedPolicy::USER_ROLE_ID
         ];
@@ -561,10 +593,11 @@ final class OrdinaryInvitationTest extends TestCase
         ?callable $effect = null,
         ?callable $queryResult = null,
         ?MembershipProgress $inspection = null,
-        bool $loseAuditAcknowledgement = false
+        bool $loseAuditAcknowledgement = false,
+        ?EventDispatcher $eventDispatcher = null
     ): CommandBus {
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(function ($query) use ($queryResult) {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(function ($query) use ($queryResult) {
             $normal = match (true) {
                 $query instanceof GetUserById => $this->user,
                 $query instanceof GetRoleById => new RoleView(
@@ -581,8 +614,8 @@ final class OrdinaryInvitationTest extends TestCase
 
             return $queryResult === null ? $normal : $queryResult($query, $normal);
         });
-        $transactions = $this->createStub(TransactionalUnitOfWork::class);
-        $transactions->method('commitTransactional')->willReturnCallback(
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method('commitTransactional')->willReturnCallback(
             static function (callable $work) use ($loseAuditAcknowledgement): mixed {
                 $result = $work();
                 if ($loseAuditAcknowledgement) {
@@ -592,17 +625,34 @@ final class OrdinaryInvitationTest extends TestCase
                 return $result;
             }
         );
-        $audit = $this->createStub(MembershipEvidenceRepository::class);
-        $audit->method('add')->willReturnCallback(function (OperatorMembershipEvidence $evidence): void {
+        $membershipEvidenceRepository = $this->createStub(MembershipEvidenceRepository::class);
+        $membershipEvidenceRepository->method(
+            'add'
+        )->willReturnCallback(function (OperatorMembershipEvidence $evidence): void {
             $this->evidence[] = $evidence;
         });
-        $policy = new InstallationAssignmentPolicy($queries, new \Tests\Support\InstallationCatalogFixture());
-        $router = $this->createStub(SynchronousCommandBus::class);
-        $bus = new CommandPipeline($router);
+        $policy = new InstallationAssignmentPolicy($queryBus, new \Tests\Support\InstallationCatalogFixture());
+        $synchronousCommandBus = $this->createStub(SynchronousCommandBus::class);
+        $commandBus = new CommandPipeline($synchronousCommandBus);
         $inspection ??= $this->inspection();
-        $invite = new InviteOrdinaryUserHandler($bus, $policy, $inspection, $transactions, $audit);
-        $addRole = new AddUserRoleHandler($bus, $policy, $inspection, $transactions, $audit);
-        $router->method('dispatch')->willReturnCallback(function (CommandMessage $message) use (
+        $eventDispatcher ??= $this->createStub(EventDispatcher::class);
+        $invite = new InviteOrdinaryUserHandler(
+            $commandBus,
+            $policy,
+            $inspection,
+            $transactionalUnitOfWork,
+            $membershipEvidenceRepository,
+            $eventDispatcher
+        );
+        $addRole = new AddUserRoleHandler(
+            $commandBus,
+            $policy,
+            $inspection,
+            $transactionalUnitOfWork,
+            $membershipEvidenceRepository,
+            $eventDispatcher
+        );
+        $synchronousCommandBus->method('dispatch')->willReturnCallback(function (CommandMessage $message) use (
             $effect,
             $invite,
             $addRole
@@ -630,7 +680,7 @@ final class OrdinaryInvitationTest extends TestCase
             }
         });
 
-        return $bus;
+        return $commandBus;
     }
 
     /**
@@ -663,10 +713,10 @@ final class OrdinaryInvitationTest extends TestCase
     /**
      * Requires typed partial facts instead of normal command completion
      */
-    private function failure(CommandBus $bus, Command $command): MembershipState
+    private function failure(CommandBus $commandBus, Command $command): MembershipState
     {
         try {
-            $bus->execute($command);
+            $commandBus->execute($command);
         } catch (IncompleteMembership $failure) {
             return $failure->state();
         }
@@ -680,13 +730,13 @@ final class OrdinaryInvitationTest extends TestCase
      * @phpstan-param list<string> $arguments
      * @return array{int, string}
      */
-    private function console(CommandBus $operation, string $name, array $arguments): array
+    private function console(CommandBus $commandBus, string $name, array $arguments): array
     {
         $application = new SafeConsoleApplication();
         $application->setAutoExit(false);
         $inspection = $this->inspection();
-        $application->addCommand(new InviteUserCommand($operation, $inspection));
-        $application->addCommand(new AddUserRoleCommand($operation, $inspection));
+        $application->addCommand(new InviteUserCommand($commandBus, $inspection));
+        $application->addCommand(new AddUserRoleCommand($commandBus, $inspection));
         $output = new BufferedOutput();
         $exit = $application->run(new ArgvInput(['console', $name, ...$arguments]), $output);
 
@@ -761,11 +811,17 @@ final class OrdinaryInvitationTest extends TestCase
 
         return new ManagedPolicyPlan(
             array_map(
-                static fn($d) => new ManagedPermissionPlanItem($d, ManagedPolicyChangeAction::UNCHANGED),
+                static fn($permissionDefinition) => new ManagedPermissionPlanItem(
+                    $permissionDefinition,
+                    ManagedPolicyChangeAction::UNCHANGED
+                ),
                 $policy->getPermissions()
             ),
             array_map(
-                static fn($d) => new ManagedRolePlanItem($d, ManagedPolicyChangeAction::UNCHANGED),
+                static fn($roleDefinition) => new ManagedRolePlanItem(
+                    $roleDefinition,
+                    ManagedPolicyChangeAction::UNCHANGED
+                ),
                 $policy->getRoles()
             )
         );

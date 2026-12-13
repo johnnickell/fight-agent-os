@@ -128,10 +128,10 @@ final class DomainBinding
                 self::current($installation) === null,
                 'Checkout already has a domain binding; use its registered origin'
             );
-            $env = $installation->state().'/task.env';
-            if (Native::exists($env)) {
-                Native::require(!is_link($env), 'Private environment alias refused');
-                $lines = Native::lines(trim(Native::read($env)));
+            $environmentPath = $installation->state().'/task.env';
+            if (Native::exists($environmentPath)) {
+                Native::require(!is_link($environmentPath), 'Private environment alias refused');
+                $lines = Native::lines(trim(Native::read($environmentPath)));
                 foreach (['APP_BROWSER_ORIGIN', 'APP_ACTIVATION_ORIGIN', 'APP_PASSWORD_RESET_ORIGIN'] as $key) {
                     $matching = array_filter($lines, static fn (string $line): bool => str_starts_with(
                         $line,
@@ -392,10 +392,10 @@ final class DomainBinding
             }
             $reserved = $project['reserved'] ?? [];
             $shared = $app !== null || array_key_exists('reserved', $project);
-            $repoId = $project['repository_id'] ?? null;
+            $repositoryId = $project['repository_id'] ?? null;
             $primaryProject = $project['primary_project'] ?? null;
             if ($shared) {
-                $validOwnership = $data['version'] === 2 && is_string($repoId) && self::uuid($repoId)
+                $validOwnership = $data['version'] === 2 && is_string($repositoryId) && self::uuid($repositoryId)
                     && is_string($primaryProject) && preg_match('/^[a-z0-9][a-z0-9-]*$/D', $primaryProject) === 1;
             } else {
                 $validOwnership = !array_key_exists('repository_id', $project)
@@ -423,7 +423,7 @@ final class DomainBinding
                     && !isset($hosts[$host]) && !isset($ids[$id])
                     && self::administrativeKey((string) $key)
                     && (($key === '.') === ($binding['task'] === null))
-                    && ($key !== '.' || !$shared || $id === $repoId)
+                    && ($key !== '.' || !$shared || $id === $repositoryId)
                     && (!array_key_exists('mailpit', $binding) || $validInbox),
                     'Invalid or conflicting Checkout registration'
                 );
@@ -463,7 +463,7 @@ final class DomainBinding
         Installation $owner,
         string $slug,
         ?Installation $app,
-        ?string $appId
+        ?string $appRepositoryId
     ): array {
         $project = $data['projects'][$owner->main] ?? null;
         Native::require($project !== null && !isset($project['app']), 'Select the enrolled zone owner');
@@ -488,15 +488,16 @@ final class DomainBinding
         if ($app === null) {
             $project['reserved'][] = $slug;
         } else {
-            $currentId = self::native($app)[2];
+            $currentRepositoryId = self::native($app)[2];
             Native::require(
-                $appId !== null && self::uuid($appId) && ($currentId === null || $currentId === $appId),
+                $appRepositoryId !== null && self::uuid($appRepositoryId)
+                && ($currentRepositoryId === null || $currentRepositoryId === $appRepositoryId),
                 'Invalid assignee repository identity'
             );
             $data['projects'][$app->main] = [
                 'namespace'       => $zone,
                 'app'             => $slug,
-                'repository_id'   => $appId,
+                'repository_id'   => $appRepositoryId,
                 'primary_project' => $app->project,
                 'bindings'        => []
             ];
@@ -517,11 +518,14 @@ final class DomainBinding
         $checkout = $installation->checkout;
         $commonPath = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $checkout);
         $common = Native::canonical($commonPath);
-        $admin = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
-        Native::require(Native::beneath($admin, $common), 'Git administrative directory is outside this repository');
-        [$marker, $id] = self::marker($admin);
+        $gitDirectory = Native::canonical(Native::text(['git', 'rev-parse', '--absolute-git-dir'], $checkout));
+        Native::require(
+            Native::beneath($gitDirectory, $common),
+            'Git administrative directory is outside this repository'
+        );
+        [$marker, $id] = self::marker($gitDirectory);
 
-        return [$admin === $common ? '.' : substr($admin, strlen($common) + 1), $marker, $id, $common];
+        return [$gitDirectory === $common ? '.' : substr($gitDirectory, strlen($common) + 1), $marker, $id, $common];
     }
 
     /**
@@ -575,9 +579,9 @@ final class DomainBinding
      *
      * @return array{string,string|null}
      */
-    private static function marker(string $admin): array
+    private static function marker(string $gitDirectory): array
     {
-        $marker = $admin.'/fight-local-checkout-id';
+        $marker = $gitDirectory.'/fight-local-checkout-id';
         Native::require(!is_link($marker), 'Aliased Checkout identity refused');
         $id = file_exists($marker) ? trim(Native::read($marker)) : null;
         Native::require($id === null || self::uuid($id), 'Invalid Checkout UUID');

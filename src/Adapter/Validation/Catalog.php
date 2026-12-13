@@ -199,28 +199,29 @@ final readonly class Catalog
                         ) {
                             throw new RuntimeException('Invalid public rule.');
                         }
-                        $args = $rule->args;
+                        $ruleArguments = $rule->args;
                         $dependencies = $rule->depends_on;
                         if ($rule->type === 'Same') {
                             if (
-                                count($args) !== 1 || count($dependencies) !== 1
-                                || !is_string($args[0]) || !isset($form->fields->{$args[0]})
-                                || $dependencies[0] !== $form->fields->{$args[0]}->client_field
+                                count($ruleArguments) !== 1 || count($dependencies) !== 1
+                                || !is_string($ruleArguments[0]) || !isset($form->fields->{$ruleArguments[0]})
+                                || $dependencies[0] !== $form->fields->{$ruleArguments[0]}->client_field
                             ) {
                                 throw new RuntimeException('Invalid public comparison.');
                             }
                         } elseif ($rule->type === 'Type') {
-                            if ($args !== ['string'] || $dependencies !== []) {
+                            if ($ruleArguments !== ['string'] || $dependencies !== []) {
                                 throw new RuntimeException('Invalid public type.');
                             }
                         } elseif (in_array($rule->type, ['MinLength', 'MaxLength'], true)) {
                             if (
-                                count($args) !== 1 || !is_string($args[0])
-                                || !preg_match('/\A(?:0|[1-9][0-9]{0,3})\z/D', $args[0]) || $dependencies !== []
+                                count($ruleArguments) !== 1 || !is_string($ruleArguments[0])
+                                || !preg_match('/\A(?:0|[1-9][0-9]{0,3})\z/D', $ruleArguments[0])
+                                || $dependencies !== []
                             ) {
                                 throw new RuntimeException('Invalid public length.');
                             }
-                        } elseif ($rule->type !== 'Required' || $args !== [] || $dependencies !== []) {
+                        } elseif ($rule->type !== 'Required' || $ruleArguments !== [] || $dependencies !== []) {
                             throw new RuntimeException('Unsupported public rule.');
                         }
                     }

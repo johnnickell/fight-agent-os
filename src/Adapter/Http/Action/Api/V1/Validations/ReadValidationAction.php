@@ -33,7 +33,7 @@ final readonly class ReadValidationAction
      *
      * @param ServerRequestInterface  $request
      * @param ResponseInterface       $response
-     * @param array<string, string>   $args
+     * @param array<string, string>   $routeArguments
      */
     #[OA\Get(
         path: '/api/v1/validations/{form_name}',
@@ -69,9 +69,9 @@ final readonly class ReadValidationAction
     public function handle(
         ServerRequestInterface $request,
         ResponseInterface $response,
-        array $args
+        array $routeArguments
     ): ResponseInterface {
-        $name = $args['form_name'] ?? '';
+        $name = $routeArguments['form_name'] ?? '';
         if (!Catalog::identifier($name)) {
             throw new HttpBadRequestException($request);
         }

@@ -287,16 +287,16 @@ final class UserRoleActionsTest extends TestCase
         }
         $userView = $invalid === 'missing_user' ? null : $user;
         $roleView = $invalid === 'missing_role' ? null : RoleView::fromRole($resolvedRole);
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(static fn(Query $query) =>
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(static fn(Query $query) =>
             $query instanceof GetRoleById ? $roleView : $userView);
-        $commands = $this->createMock(CommandBus::class);
-        $commands->expects($allowed ? self::once() : self::never())->method('execute');
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects($allowed ? self::once() : self::never())->method('execute');
         $responder = new UserLifecycleResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()));
         if ($remove) {
-            $action = new RemoveUserRoleAction($queries, $commands, $responder);
+            $action = new RemoveUserRoleAction($queryBus, $commandBus, $responder);
         } else {
-            $action = new AssignUserRoleAction($queries, $commands, new PermissionGuard(), $responder);
+            $action = new AssignUserRoleAction($queryBus, $commandBus, new PermissionGuard(), $responder);
         }
         $route = $this->createStub(RouteInterface::class);
         $route->method('getArgument')->willReturnCallback(static fn(string $name) =>

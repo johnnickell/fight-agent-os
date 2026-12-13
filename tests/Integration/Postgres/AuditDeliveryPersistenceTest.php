@@ -57,8 +57,8 @@ use RuntimeException;
 final class AuditDeliveryPersistenceTest extends TestCase
 {
     private Connection $connection;
-    private PostgresEmailChangeGrantRepository $changes;
-    private PostgresAuditEvidenceRepository $audit;
+    private PostgresEmailChangeGrantRepository $emailChangeGrantRepository;
+    private PostgresAuditEvidenceRepository $auditEvidenceRepository;
     private DbalTransactionalUnitOfWork $transactionalUnitOfWork;
     private UserId $userId;
     private DateTimeImmutable $now;
@@ -100,8 +100,8 @@ SQL
             'created_at'                        => $this->date($this->now),
             'updated_at'                        => $this->date($this->now)
         ]);
-        $this->changes = new PostgresEmailChangeGrantRepository($this->connection);
-        $this->audit = new PostgresAuditEvidenceRepository($this->connection);
+        $this->emailChangeGrantRepository = new PostgresEmailChangeGrantRepository($this->connection);
+        $this->auditEvidenceRepository = new PostgresAuditEvidenceRepository($this->connection);
         $this->transactionalUnitOfWork = new DbalTransactionalUnitOfWork($this->connection);
     }
 
@@ -125,8 +125,8 @@ SQL
         $session = $this->sessionRevokedEvidence(RefreshSessionId::generate());
         $before = new DateTimeImmutable($this->connection->fetchOne('SELECT clock_timestamp()'));
         $this->commit(function () use ($role, $session): void {
-            $this->audit->add($role);
-            $this->audit->add($session);
+            $this->auditEvidenceRepository->add($role);
+            $this->auditEvidenceRepository->add($session);
         });
         $rows = $this->connection->fetchAllAssociative(
             'SELECT actor_id, action, subject_type, subject_id, context, recorded_at FROM audit_evidence ORDER BY id'
@@ -153,15 +153,15 @@ SQL
         [$grant] = $this->grant();
         try {
             $this->commit(function () use ($grant): void {
-                self::assertTrue($this->changes->add($grant));
-                $this->audit->add($this->roleCreatedEvidence(RoleId::generate()));
+                self::assertTrue($this->emailChangeGrantRepository->add($grant));
+                $this->auditEvidenceRepository->add($this->roleCreatedEvidence(RoleId::generate()));
                 throw new RuntimeException('caller rollback');
             });
             self::fail('Expected caller rollback.');
         } catch (RuntimeException $exception) {
             self::assertSame('caller rollback', $exception->getMessage());
         }
-        self::assertNull($this->changes->getLatestByUserId($this->userId));
+        self::assertNull($this->emailChangeGrantRepository->getLatestByUserId($this->userId));
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
     }
 
@@ -171,32 +171,32 @@ SQL
     public function testExpiryAfterRetryAndReclaimDestroysMaterialAndRejectsStaleOutcomes(): void
     {
         [$grant] = $this->grant();
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
         $firstToken = CredentialDeliveryClaimToken::generate();
         $claimed = $grant->claimDelivery($firstToken, $this->now, $this->now->modify('+5 minutes'));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($grant, $claimed)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $claimed)));
         $retry = $claimed->failDelivery(
             $firstToken,
             $this->now->modify('+1 minute'),
             CredentialDeliveryFailure::UNEXPECTED_PROVIDER
         );
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($claimed, $retry)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($claimed, $retry)));
         $dueAt = $retry->getDelivery()->getDueAt();
         $nextToken = CredentialDeliveryClaimToken::generate();
         $reclaimed = $retry->claimDelivery($nextToken, $dueAt, $dueAt->modify('+5 minutes'));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($retry, $reclaimed)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($retry, $reclaimed)));
         $expired = $reclaimed->expireDeliveryAt($grant->getExpiresAt());
         self::assertSame(CredentialDeliveryStatus::EXPIRED, $expired->getDelivery()->getStatus());
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($reclaimed, $expired)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($reclaimed, $expired)));
         self::assertTrue($expired->getDelivery()->sameStateAs(
-            $this->changes->getLatestByUserId($this->userId)?->getDelivery()
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)?->getDelivery()
         ));
         self::assertNull($this->connection->fetchOne(
             'SELECT delivery_ciphertext FROM email_change_grants WHERE id = ?',
             [$grant->getId()->toString()]
         ));
-        self::assertSame([], $this->changes->findDue($grant->getExpiresAt(), 10));
-        self::assertFalse($this->commit(fn(): bool => $this->changes->replace(
+        self::assertSame([], $this->emailChangeGrantRepository->findDue($grant->getExpiresAt(), 10));
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace(
             $reclaimed,
             $reclaimed->confirmDelivery($nextToken, $dueAt->modify('+1 minute'))
         )));
@@ -208,20 +208,20 @@ SQL
     public function testRetryBackoffCrossingExpiryPersistsPackageTerminalOutcome(): void
     {
         [$grant] = $this->grant();
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
         $claimedAt = $this->now->modify('+59 minutes');
         $token = CredentialDeliveryClaimToken::generate();
         $claimed = $grant->claimDelivery($token, $claimedAt, $grant->getExpiresAt());
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($grant, $claimed)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $claimed)));
         $failed = $claimed->failDelivery(
             $token,
             $claimedAt->modify('+30 seconds'),
             CredentialDeliveryFailure::UNEXPECTED_PROVIDER
         );
         self::assertSame(CredentialDeliveryStatus::EXPIRED, $failed->getDelivery()->getStatus());
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($claimed, $failed)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($claimed, $failed)));
         self::assertTrue($failed->getDelivery()->sameStateAs(
-            $this->changes->getLatestByUserId($this->userId)?->getDelivery()
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)?->getDelivery()
         ));
         self::assertNull($this->connection->fetchOne(
             'SELECT delivery_ciphertext FROM email_change_grants WHERE id = ?',
@@ -257,14 +257,24 @@ SQL
             'encrypted-reset',
             new \Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority(1, 0)
         );
-        $activations = new PostgresActivationGrantRepository($this->connection);
-        $resets = new PostgresPasswordResetGrantRepository($this->connection);
-        $this->commit(function () use ($change, $activation, $reset, $activations, $resets): void {
-            self::assertTrue($this->changes->add($change));
-            self::assertTrue($activations->add($activation));
-            self::assertTrue($resets->add($reset));
+        $activationGrantRepository = new PostgresActivationGrantRepository($this->connection);
+        $passwordResetGrantRepository = new PostgresPasswordResetGrantRepository($this->connection);
+        $this->commit(function () use (
+            $change,
+            $activation,
+            $reset,
+            $activationGrantRepository,
+            $passwordResetGrantRepository
+        ): void {
+            self::assertTrue($this->emailChangeGrantRepository->add($change));
+            self::assertTrue($activationGrantRepository->add($activation));
+            self::assertTrue($passwordResetGrantRepository->add($reset));
         });
-        $finder = new FindDueCredentialDeliveriesHandler($activations, $resets, $this->changes);
+        $dueDeliveriesHandler = new FindDueCredentialDeliveriesHandler(
+            $activationGrantRepository,
+            $passwordResetGrantRepository,
+            $this->emailChangeGrantRepository
+        );
         // A new repository/connection observes committed work without a post-commit event.
         $other = DriverManager::getConnection($this->connection->getParams());
         try {
@@ -280,7 +290,7 @@ SQL
             self::assertSame(['activation', 'email_change', 'password_reset'], $purposes);
             self::assertCount(
                 1,
-                $finder->handle(QueryMessage::create(new FindDueCredentialDeliveries($this->now, 1)))
+                $dueDeliveriesHandler->handle(QueryMessage::create(new FindDueCredentialDeliveries($this->now, 1)))
             );
             foreach ($due as $item) {
                 self::assertSame($this->userId->toString(), $item->getUserId()->toString());
@@ -290,21 +300,21 @@ SQL
         } finally {
             $other->close();
         }
-        $loaded = $this->changes->getByDeliveryId($change->getDelivery()->getId());
+        $loaded = $this->emailChangeGrantRepository->getByDeliveryId($change->getDelivery()->getId());
         self::assertNotNull($loaded);
         self::assertTrue($loaded->matchesCredential($credential));
         $token = CredentialDeliveryClaimToken::generate();
         $claimed = $loaded->claimDelivery($token, $this->now, $this->now->modify('+5 minutes'));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($loaded, $claimed)));
-        self::assertFalse($this->commit(fn(): bool => $this->changes->replace($loaded, $claimed)));
-        self::assertSame([], $this->changes->findDue($this->now, 3));
-        self::assertCount(1, $this->changes->findDue($this->now->modify('+5 minutes'), 3));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($loaded, $claimed)));
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($loaded, $claimed)));
+        self::assertSame([], $this->emailChangeGrantRepository->findDue($this->now, 3));
+        self::assertCount(1, $this->emailChangeGrantRepository->findDue($this->now->modify('+5 minutes'), 3));
         $retry = $claimed->failDelivery(
             $token,
             $this->now->modify('+1 minute'),
             CredentialDeliveryFailure::UNEXPECTED_PROVIDER
         );
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($claimed, $retry)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($claimed, $retry)));
         self::assertEquals($this->now->modify('+2 minutes'), $retry->getDelivery()->getDueAt());
         $nextToken = CredentialDeliveryClaimToken::generate();
         $next = $retry->claimDelivery(
@@ -312,17 +322,19 @@ SQL
             $retry->getDelivery()->getDueAt(),
             $retry->getDelivery()->getDueAt()->modify('+5 minutes')
         );
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($retry, $next)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($retry, $next)));
         self::assertFalse($this->commit(
-            fn(): bool => $this->changes->replace(
+            fn(): bool => $this->emailChangeGrantRepository->replace(
                 $claimed,
                 $claimed->confirmDelivery($token, $this->now->modify('+1 minute'))
             )
         ));
         $delivered = $next->confirmDelivery($nextToken, $next->getDelivery()->getClaimedAt());
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($next, $delivered)));
-        self::assertNull($this->changes->getLatestByUserId($this->userId)?->getDelivery()->getEncryptedMaterial());
-        self::assertSame([], $this->changes->findDue($this->now->modify('+10 minutes'), 3));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($next, $delivered)));
+        self::assertNull(
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)?->getDelivery()->getEncryptedMaterial()
+        );
+        self::assertSame([], $this->emailChangeGrantRepository->findDue($this->now->modify('+10 minutes'), 3));
         $row = $this->connection->fetchAssociative(
             'SELECT * FROM email_change_grants WHERE id = ?',
             [$change->getId()->toString()]
@@ -338,12 +350,14 @@ SQL
     public function testEmailChangeTerminalAppendAndCompetingClaim(): void
     {
         [$first, $raw] = $this->grant();
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($first)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($first)));
         [$successor] = $this->grant();
-        self::assertFalse($this->commit(fn(): bool => $this->changes->appendAfterTerminal($first, $successor)));
+        self::assertFalse(
+            $this->commit(fn(): bool => $this->emailChangeGrantRepository->appendAfterTerminal($first, $successor))
+        );
         $terminal = $first->expireAt($this->now->modify('+1 hour'));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($first, $terminal)));
-        $stored = $this->changes->getLatestByUserId($this->userId);
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($first, $terminal)));
+        $stored = $this->emailChangeGrantRepository->getLatestByUserId($this->userId);
         self::assertNotNull($stored);
         self::assertTrue($first->getRequestOrigin()->requesterId->equals($stored->getRequestOrigin()->requesterId));
         self::assertSame('original@example.test', $stored->getRequestOrigin()->oldMailbox);
@@ -361,17 +375,21 @@ SQL
             1,
             $first->getRequestOrigin()
         );
-        self::assertFalse($this->commit(fn(): bool => $this->changes->appendAfterTerminal($terminal, $reused)));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->appendAfterTerminal($terminal, $successor)));
+        self::assertFalse(
+            $this->commit(fn(): bool => $this->emailChangeGrantRepository->appendAfterTerminal($terminal, $reused))
+        );
+        self::assertTrue(
+            $this->commit(fn(): bool => $this->emailChangeGrantRepository->appendAfterTerminal($terminal, $successor))
+        );
         self::assertFalse($this->commit(
-            fn(): bool => $this->changes->appendAfterTerminal($terminal, $this->grant()[0])
+            fn(): bool => $this->emailChangeGrantRepository->appendAfterTerminal($terminal, $this->grant()[0])
         ));
         self::assertSame(
             $successor->getId()->toString(),
-            $this->changes->getLatestByUserId($this->userId)?->getId()->toString()
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)?->getId()->toString()
         );
         $other = DriverManager::getConnection($this->connection->getParams());
-        $competing = new PostgresEmailChangeGrantRepository($other);
+        $competingEmailChangeGrantRepository = new PostgresEmailChangeGrantRepository($other);
         $this->connection->beginTransaction();
         $other->beginTransaction();
         $other->executeStatement("SET LOCAL lock_timeout = '100ms'");
@@ -381,9 +399,9 @@ SQL
                 $this->now,
                 $this->now->modify('+5 minutes')
             );
-            self::assertTrue($this->changes->replace($successor, $claimed));
+            self::assertTrue($this->emailChangeGrantRepository->replace($successor, $claimed));
             try {
-                $competing->replace($successor, $successor->claimDelivery(
+                $competingEmailChangeGrantRepository->replace($successor, $successor->claimDelivery(
                     CredentialDeliveryClaimToken::generate(),
                     $this->now,
                     $this->now->modify('+5 minutes')
@@ -403,7 +421,7 @@ SQL
             }
             $other->close();
         }
-        self::assertFalse($this->commit(fn(): bool => $this->changes->replace(
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace(
             $successor,
             $successor->claimDelivery(
                 CredentialDeliveryClaimToken::generate(),
@@ -420,7 +438,7 @@ SQL
     {
         $session = RefreshSessionId::generate();
         $evidence = $this->sessionRevokedEvidence($session);
-        $this->commit(fn() => $this->audit->add($evidence));
+        $this->commit(fn() => $this->auditEvidenceRepository->add($evidence));
         $row = $this->connection->fetchAssociative('SELECT * FROM audit_evidence');
         self::assertIsArray($row);
         self::assertSame($this->userId->toString(), $row['actor_id']);
@@ -450,7 +468,9 @@ SQL
             ]);
         }
         $history = $this->connection->fetchAllAssociative('SELECT * FROM audit_evidence ORDER BY id');
-        $this->commit(fn() => $this->audit->add($this->sessionRevokedEvidence(RefreshSessionId::generate())));
+        $this->commit(
+            fn() => $this->auditEvidenceRepository->add($this->sessionRevokedEvidence(RefreshSessionId::generate()))
+        );
         $rows = $this->connection->fetchAllAssociative('SELECT * FROM audit_evidence ORDER BY id');
         self::assertCount(3, $rows);
         self::assertSame($history, array_slice($rows, 0, 2));
@@ -464,23 +484,25 @@ SQL
     public function testEmailChangeExpectedStateAndTerminalOutcomesArePurposeSeparated(): void
     {
         [$grant, $raw] = $this->grant();
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
-        self::assertFalse($this->commit(fn(): bool => $this->changes->add($grant)));
-        self::assertSame([], $this->changes->findDue($this->now, 0));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
+        self::assertSame([], $this->emailChangeGrantRepository->findDue($this->now, 0));
         [$otherGeneration] = $this->grant();
-        self::assertFalse($this->commit(fn(): bool => $this->changes->replace($grant, $otherGeneration)));
+        self::assertFalse(
+            $this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $otherGeneration))
+        );
         $forged = $grant->claimDelivery(
             CredentialDeliveryClaimToken::generate(),
             $this->now,
             $this->now->modify('+5 minutes')
         );
-        self::assertFalse($this->commit(fn(): bool => $this->changes->replace($forged, $forged->confirmDelivery(
-            $forged->getDelivery()->getClaimToken(),
-            $this->now
-        ))));
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace(
+            $forged,
+            $forged->confirmDelivery($forged->getDelivery()->getClaimToken(), $this->now)
+        )));
         $claimToken = CredentialDeliveryClaimToken::generate();
         $claimed = $grant->claimDelivery($claimToken, $this->now, $this->now->modify('+5 minutes'));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($grant, $claimed)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $claimed)));
         try {
             $claimed->confirmDelivery($claimToken, $this->now->modify('+5 minutes'));
             self::fail('The package must reject an expired claim.');
@@ -493,19 +515,21 @@ SQL
             $this->now->modify('+5 minutes'),
             $this->now->modify('+10 minutes')
         );
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($claimed, $reclaimed)));
-        self::assertFalse($this->commit(fn(): bool => $this->changes->replace(
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($claimed, $reclaimed)));
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace(
             $claimed,
             $claimed->confirmDelivery($claimToken, $this->now->modify('+4 minutes'))
         )));
         $failed = $reclaimed->failDeliveryPermanently($nextToken, $this->now->modify('+6 minutes'));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($reclaimed, $failed)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($reclaimed, $failed)));
         self::assertSame(
             CredentialDeliveryStatus::PERMANENT_FAILURE,
-            $this->changes->getLatestByUserId($this->userId)->getDelivery()->getStatus()
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)->getDelivery()->getStatus()
         );
-        self::assertNull($this->changes->getLatestByUserId($this->userId)?->getDelivery()->getEncryptedMaterial());
-        self::assertSame([], $this->changes->findDue($this->now->modify('+10 minutes'), 5));
+        self::assertNull(
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)?->getDelivery()->getEncryptedMaterial()
+        );
+        self::assertSame([], $this->emailChangeGrantRepository->findDue($this->now->modify('+10 minutes'), 5));
         $row = $this->connection->fetchAssociative(
             'SELECT * FROM email_change_grants WHERE id = ?',
             [$grant->getId()->toString()]
@@ -513,9 +537,11 @@ SQL
         self::assertIsArray($row);
         self::assertNotContains($raw->toString(), array_values($row));
         $consumed = $failed->consume($this->now->modify('+7 minutes'));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($failed, $consumed)));
-        self::assertTrue($this->changes->getLatestByUserId($this->userId)?->isConsumed());
-        self::assertFalse($this->changes->getLatestByUserId($this->userId)->getDelivery()->hasRecoverableMaterial());
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($failed, $consumed)));
+        self::assertTrue($this->emailChangeGrantRepository->getLatestByUserId($this->userId)?->isConsumed());
+        self::assertFalse(
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)->getDelivery()->hasRecoverableMaterial()
+        );
     }
 
     /**
@@ -524,7 +550,7 @@ SQL
     public function testEmailChangeRevocationRoundTripsAndRejectsStalePredecessor(): void
     {
         [$grant] = $this->grant();
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
         self::assertSame('encrypted-email-change', $this->connection->fetchOne(
             'SELECT delivery_ciphertext FROM email_change_grants WHERE id = ?',
             [$grant->getId()->toString()]
@@ -532,8 +558,8 @@ SQL
 
         $revokedAt = $this->now->modify('+2 minutes');
         $revoked = $grant->revoke($revokedAt);
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($grant, $revoked)));
-        $stored = $this->changes->getLatestByUserId($this->userId);
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $revoked)));
+        $stored = $this->emailChangeGrantRepository->getLatestByUserId($this->userId);
         self::assertNotNull($stored);
         self::assertSame($grant->getId()->toString(), $stored->getId()->toString());
         self::assertSame($this->userId->toString(), $stored->getUserId()->toString());
@@ -547,8 +573,8 @@ SQL
         self::assertSame(CredentialDeliveryStatus::INVALIDATED, $stored->getDelivery()->getStatus());
         self::assertFalse($stored->getDelivery()->hasRecoverableMaterial());
         self::assertNull($stored->getDelivery()->getEncryptedMaterial());
-        self::assertSame([], $this->changes->findDue($revokedAt, 10));
-        self::assertSame([], $this->changes->findExpired($grant->getExpiresAt(), 10));
+        self::assertSame([], $this->emailChangeGrantRepository->findDue($revokedAt, 10));
+        self::assertSame([], $this->emailChangeGrantRepository->findExpired($grant->getExpiresAt(), 10));
         $row = $this->connection->fetchAssociative(
             'SELECT * FROM email_change_grants WHERE id = ?',
             [$grant->getId()->toString()]
@@ -561,12 +587,12 @@ SQL
             $revokedAt,
             $revokedAt->modify('+5 minutes')
         );
-        self::assertFalse($this->commit(fn(): bool => $this->changes->replace($grant, $staleClaim)));
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $staleClaim)));
         self::assertSame($row, $this->connection->fetchAssociative(
             'SELECT * FROM email_change_grants WHERE id = ?',
             [$grant->getId()->toString()]
         ));
-        self::assertEquals($stored, $this->changes->getByDeliveryId($grant->getDelivery()->getId()));
+        self::assertEquals($stored, $this->emailChangeGrantRepository->getByDeliveryId($grant->getDelivery()->getId()));
     }
 
     /**
@@ -578,12 +604,12 @@ SQL
         $at = $grant->getExpiresAt()->modify('-1 second');
         $token = CredentialDeliveryClaimToken::generate();
         $claimed = $grant->claimDelivery($token, $at, $grant->getExpiresAt());
-        self::assertFalse($this->commit(fn(): bool => $this->changes->add($claimed)));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($grant, $claimed)));
+        self::assertFalse($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($claimed)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $claimed)));
         $expired = $claimed->failDelivery($token, $at, CredentialDeliveryFailure::RETRYABLE_PROVIDER);
-        self::assertTrue($this->commit(fn(): bool => $this->changes->replace($claimed, $expired)));
-        $stored = $this->changes->getByDeliveryId($grant->getDelivery()->getId());
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($claimed, $expired)));
+        $stored = $this->emailChangeGrantRepository->getByDeliveryId($grant->getDelivery()->getId());
         self::assertNotNull($stored);
         self::assertSame(CredentialDeliveryStatus::EXPIRED, $stored->getDelivery()->getStatus());
         self::assertSame(CredentialDeliveryFailure::RETRYABLE_PROVIDER, $stored->getDelivery()->getLastFailure());
@@ -591,7 +617,7 @@ SQL
         self::assertFalse($stored->getDelivery()->hasRecoverableMaterial());
         self::assertTrue($stored->isIssued());
         $this->expectException(\LogicException::class);
-        $this->changes->replace($claimed, $expired);
+        $this->emailChangeGrantRepository->replace($claimed, $expired);
     }
 
     /**
@@ -602,14 +628,14 @@ SQL
     {
         [$grant] = $this->grant();
         $this->seedReservation($state, 1);
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
         if ($deliveryState !== 'pending') {
             $claim = $grant->claimDelivery(
                 CredentialDeliveryClaimToken::generate(),
                 $this->now,
                 $this->now->modify('+5 minutes')
             );
-            self::assertTrue($this->commit(fn(): bool => $this->changes->replace($grant, $claim)));
+            self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($grant, $claim)));
             $terminal = match ($deliveryState) {
                 'delivered' => $claim->confirmDelivery($claim->getDelivery()->getClaimToken(), $this->now),
                 'permanent_failure' => $claim->failDeliveryPermanently(
@@ -619,11 +645,13 @@ SQL
                 'expired' => $claim->expireDeliveryAt($this->now->modify('+1 hour')),
                 default => throw new InvalidArgumentException('Unsupported fixture state.')
             };
-            self::assertTrue($this->commit(fn(): bool => $this->changes->replace($claim, $terminal)));
+            self::assertTrue(
+                $this->commit(fn(): bool => $this->emailChangeGrantRepository->replace($claim, $terminal))
+            );
         }
         $before = $this->connection->fetchAssociative('SELECT * FROM users WHERE id = ?', [$this->userId->toString()]);
         self::assertIsArray($before);
-        $stored = $this->changes->getLatestByUserId($this->userId);
+        $stored = $this->emailChangeGrantRepository->getLatestByUserId($this->userId);
         self::assertSame(1, $stored->getEmailChangeReservationRevision());
         $container = $this->expiryContainer();
         $at = $this->now->modify('+1 hour');
@@ -645,7 +673,7 @@ SQL
         self::assertSame(0, (int) $this->connection->fetchOne(
             "SELECT count(*) FROM user_email_claims WHERE claim_type = 'reservation'"
         ));
-        $expired = $this->changes->getLatestByUserId($this->userId);
+        $expired = $this->emailChangeGrantRepository->getLatestByUserId($this->userId);
         self::assertTrue($expired->isExpired());
         self::assertNull($expired->getDelivery()->getEncryptedMaterial());
         self::assertSame(
@@ -656,7 +684,10 @@ SQL
         self::assertEquals($stored->getDelivery()->getLastOutcomeAt(), $expired->getDelivery()->getLastOutcomeAt());
         self::assertSame([], $container->get(QueryBus::class)->fetch($query));
         $container->get(CommandBus::class)->execute($command);
-        self::assertSame($expired->getRevision(), $this->changes->getLatestByUserId($this->userId)->getRevision());
+        self::assertSame(
+            $expired->getRevision(),
+            $this->emailChangeGrantRepository->getLatestByUserId($this->userId)->getRevision()
+        );
     }
 
     /**
@@ -679,7 +710,7 @@ SQL
     {
         [$grant] = $this->grant();
         $this->seedReservation('active', 2);
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
         $container = $this->expiryContainer();
         try {
             $container->get(CommandBus::class)->execute(new ExpireEmailChange(
@@ -690,9 +721,9 @@ SQL
             ));
             self::fail('A newer reservation cannot be cleared by the old grant.');
         } catch (\LogicException) {
-            self::assertSame(0, $this->changes->getLatestByUserId($this->userId)->getRevision());
+            self::assertSame(0, $this->emailChangeGrantRepository->getLatestByUserId($this->userId)->getRevision());
             self::assertSame('new@example.test', $this->connection->fetchOne('SELECT pending_email_change FROM users'));
-            self::assertCount(1, $this->changes->findExpired($this->now->modify('+1 hour'), 1));
+            self::assertCount(1, $this->emailChangeGrantRepository->findExpired($this->now->modify('+1 hour'), 1));
         }
     }
 
@@ -703,7 +734,7 @@ SQL
     {
         [$grant] = $this->grant();
         $this->seedReservation('active', 1);
-        self::assertTrue($this->commit(fn(): bool => $this->changes->add($grant)));
+        self::assertTrue($this->commit(fn(): bool => $this->emailChangeGrantRepository->add($grant)));
         $container = $this->expiryContainer();
         $this->connection->executeStatement(<<<'SQL'
 ALTER TABLE email_change_grants ADD CONSTRAINT expiry_test_abort CHECK (expired_at IS NULL) NOT VALID
@@ -722,12 +753,12 @@ SQL);
             self::assertSame(1, (int) $this->connection->fetchOne(
                 "SELECT count(*) FROM user_email_claims WHERE claim_type = 'reservation'"
             ));
-            self::assertSame(0, $this->changes->getLatestByUserId($this->userId)->getRevision());
+            self::assertSame(0, $this->emailChangeGrantRepository->getLatestByUserId($this->userId)->getRevision());
         } finally {
             $this->connection->executeStatement('ALTER TABLE email_change_grants DROP CONSTRAINT expiry_test_abort');
         }
         $this->expiryContainer()->get(CommandBus::class)->execute($command);
-        self::assertTrue($this->changes->getLatestByUserId($this->userId)->isExpired());
+        self::assertTrue($this->emailChangeGrantRepository->getLatestByUserId($this->userId)->isExpired());
         self::assertNull($this->connection->fetchOne('SELECT pending_email_change FROM users'));
     }
 

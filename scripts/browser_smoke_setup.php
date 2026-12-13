@@ -58,10 +58,13 @@ $smokeEnvelope = static function (
     string $address,
     string $fpm,
     string $gateway,
-    ?string $directCa = null
+    ?string $directCaContents = null
 ): void {
-    $ca = $directCa ?? file_get_contents($state.'/rootCA.pem');
-    if ($ca === false || str_contains($ca, 'PRIVATE KEY') || !str_contains($ca, 'BEGIN CERTIFICATE')) {
+    $caContents = $directCaContents ?? file_get_contents($state.'/rootCA.pem');
+    if (
+        $caContents === false || str_contains($caContents, 'PRIVATE KEY')
+        || !str_contains($caContents, 'BEGIN CERTIFICATE')
+    ) {
         throw new RuntimeException('A public CA is required.');
     }
     require_once dirname(__DIR__).'/vendor/autoload.php';
@@ -70,15 +73,15 @@ $smokeEnvelope = static function (
         'address'        => $address,
         'fpm'            => $fpm,
         'gateway_sha256' => hash('sha256', $gateway),
-        'ca_sha256'      => hash('sha256', $ca),
+        'ca_sha256'      => hash('sha256', $caContents),
         'topology'       => $topology
     ];
-    if ($directCa !== null) {
-        if (@openssl_x509_read($directCa) === false) {
+    if ($directCaContents !== null) {
+        if (@openssl_x509_read($directCaContents) === false) {
             throw new RuntimeException('Invalid direct public CA.');
         }
         // Publish direct trust atomically so a failed setup leaves no standalone CA.
-        $metadata['public_ca'] = $directCa;
+        $metadata['public_ca'] = $directCaContents;
     }
     $json = json_encode($metadata, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR);
     (new Filesystem())->dumpFile($state.'/envelope.json', $json."\n");
@@ -141,10 +144,10 @@ $runNativeSmoke = static function (string $root, array $command) use ($smokeGate
             '-CAcreateserial', '-days', '1', '-copy_extensions', 'copy', '-out', 'certs/localhost.pem']);
         $filesystem->remove([$state.'/certs/ca.key', $state.'/certs/leaf.csr', $state.'/rootCA.srl']);
         $smokeEnvelope($state, 'native-nginx', 'https://localhost:18443', '127.0.0.1', 'php-fpm8.5', $gateway);
-        $nginx = ['nginx', '-e', '/dev/null', '-p', $state.'/', '-c', $state.'/nginx.conf'];
-        (new Process([...$nginx, '-t'], timeout: 15))->mustRun();
+        $nginxArguments = ['nginx', '-e', '/dev/null', '-p', $state.'/', '-c', $state.'/nginx.conf'];
+        (new Process([...$nginxArguments, '-t'], timeout: 15))->mustRun();
         $children = [
-            new Process([...$nginx, '-g', 'daemon off;'], timeout: null),
+            new Process([...$nginxArguments, '-g', 'daemon off;'], timeout: null),
             new Process(['mailpit', '--listen', '127.0.0.1:8025', '--smtp', '127.0.0.1:1025', '--database',
                 $state.'/mailpit.db'], env: ['MP_DISABLE_VERSION_CHECK' => 'true'], timeout: null)
         ];
@@ -206,32 +209,32 @@ $runNativeSmoke = static function (string $root, array $command) use ($smokeGate
  */
 $directState = static function (string $root) use ($smokeGateway): string {
     $state = $root.'/var/browser-smoke';
-    $direct = $state.'/direct.conf';
-    $envelope = $state.'/envelope.json';
-    $ca = $state.'/rootCA.pem';
-    if (is_link($state) || is_link($direct)) {
+    $gatewayConfigPath = $state.'/direct.conf';
+    $envelopePath = $state.'/envelope.json';
+    $caPath = $state.'/rootCA.pem';
+    if (is_link($state) || is_link($gatewayConfigPath)) {
         return 'unknown';
     }
-    if (!file_exists($direct)) {
+    if (!file_exists($gatewayConfigPath)) {
         return 'absent';
     }
     $template = file_get_contents($root.'/etc/docker/https/default.conf');
     if (
-        $template === false || !is_file($direct)
-        || file_get_contents($direct) !== rtrim($smokeGateway($template, 'direct', $root), "\n")."\n"
-        || is_link($envelope) || is_link($ca)
+        $template === false || !is_file($gatewayConfigPath)
+        || file_get_contents($gatewayConfigPath) !== rtrim($smokeGateway($template, 'direct', $root), "\n")."\n"
+        || is_link($envelopePath) || is_link($caPath)
     ) {
         return 'unknown';
     }
-    if (!file_exists($envelope) && !file_exists($ca)) {
+    if (!file_exists($envelopePath) && !file_exists($caPath)) {
         return 'config-only';
     }
-    if (!is_file($envelope)) {
+    if (!is_file($envelopePath)) {
         return 'unknown';
     }
-    $json = file_get_contents($envelope);
+    $json = file_get_contents($envelopePath);
     $metadata = json_decode($json === false ? '' : $json, true);
-    $gatewayHash = hash_file('sha256', $direct);
+    $gatewayHash = hash_file('sha256', $gatewayConfigPath);
     if (
         ($metadata['topology'] ?? null) !== 'private-direct-nginx'
         || ($metadata['origin'] ?? null) !== 'https://localhost:18443'
@@ -240,15 +243,15 @@ $directState = static function (string $root) use ($smokeGateway): string {
         return 'unknown';
     }
     if (array_key_exists('public_ca', $metadata)) {
-        $publicCa = $metadata['public_ca'];
+        $publicCaContents = $metadata['public_ca'];
 
-        return !file_exists($ca) && is_string($publicCa) && !str_contains($publicCa, 'PRIVATE KEY')
+        return !file_exists($caPath) && is_string($publicCaContents) && !str_contains($publicCaContents, 'PRIVATE KEY')
             && ($metadata['fpm'] ?? null) === '/usr/local/sbin/php-fpm'
             && filter_var($metadata['address'] ?? null, FILTER_VALIDATE_IP) !== false
-            && @openssl_x509_read($publicCa) !== false
-            && ($metadata['ca_sha256'] ?? null) === hash('sha256', $publicCa) ? 'bundled' : 'unknown';
+            && @openssl_x509_read($publicCaContents) !== false
+            && ($metadata['ca_sha256'] ?? null) === hash('sha256', $publicCaContents) ? 'bundled' : 'unknown';
     }
-    $caHash = is_file($ca) ? hash_file('sha256', $ca) : false;
+    $caHash = is_file($caPath) ? hash_file('sha256', $caPath) : false;
 
     return $caHash !== false && ($metadata['ca_sha256'] ?? null) === $caHash ? 'owned' : 'unknown';
 };
@@ -310,9 +313,9 @@ try {
     }
     if ($operation === 'direct-envelope' && count($arguments) === 3) {
         $state = $root.'/var/browser-smoke';
-        $ca = stream_get_contents(STDIN);
+        $publicCaContents = stream_get_contents(STDIN);
         if (
-            $ca === false || filter_var($arguments[2], FILTER_VALIDATE_IP) === false
+            $publicCaContents === false || filter_var($arguments[2], FILTER_VALIDATE_IP) === false
             || $directState($root) !== 'config-only'
         ) {
             throw new RuntimeException('Direct trust needs an exact gateway, valid IP, and no existing trust files.');
@@ -328,7 +331,7 @@ try {
             $arguments[2],
             '/usr/local/sbin/php-fpm',
             $gateway,
-            $ca
+            $publicCaContents
         );
         exit(0);
     }

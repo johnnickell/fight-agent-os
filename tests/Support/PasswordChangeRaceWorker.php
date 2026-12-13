@@ -63,14 +63,14 @@ final class PasswordChangeRaceWorker
                     $sessionLifecycle->logout($input['refresh'], AnonymousId::generate());
                 } elseif ($input['mode'] === 'authority') {
                     $container->get(Connection::class)->transactional(function () use ($container, $input): void {
-                        $users = $container->get(UserRepository::class);
-                        $user = $users->getById(UserId::fromString($input['user']));
+                        $userRepository = $container->get(UserRepository::class);
+                        $user = $userRepository->getById(UserId::fromString($input['user']));
                         if (!$user instanceof User) {
                             throw new StateConflict();
                         }
                         $replacement = clone $user;
                         $replacement->recordSuccessfulLogin($container->get(Clock::class)->now());
-                        if (!$users->replaceAuthenticationAuthority($user, $replacement)) {
+                        if (!$userRepository->replaceAuthenticationAuthority($user, $replacement)) {
                             throw new StateConflict();
                         }
                     });

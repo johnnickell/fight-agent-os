@@ -88,10 +88,10 @@ $snapshot = static function () use ($root): string {
     $files = [];
     $paths = explode("\0", $git(['ls-files', '-z', '--cached', '--others', '--exclude-standard']));
     foreach (array_unique($paths) as $path) {
-        $full = $root.'/'.$path;
+        $absolutePath = $root.'/'.$path;
         if ($path !== '') {
-            $files[$path] = is_link($full) ? ['link' => readlink($full)] : (
-                is_file($full) ? [hash_file('sha256', $full), fileperms($full)] : ['absent']
+            $files[$path] = is_link($absolutePath) ? ['link' => readlink($absolutePath)] : (
+                is_file($absolutePath) ? [hash_file('sha256', $absolutePath), fileperms($absolutePath)] : ['absent']
             );
         }
     }

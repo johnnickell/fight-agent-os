@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Bootstrap;
 
-use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
+use App\Domain\Authorization\TrustedOperator;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 
 /**
@@ -26,9 +26,9 @@ final readonly class BootstrapEvidence
     /**
      * Records verified bootstrap membership in a separate mandatory completion transaction
      */
-    public static function completed(BootstrapSuperAdmin $command): self
+    public static function completed(TrustedOperator $operator, UserId $userId): self
     {
-        return new self($command->operator()->auditActorId(), $command->userId());
+        return new self($operator->auditActorId(), $userId);
     }
 
     /**

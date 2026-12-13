@@ -18,9 +18,9 @@ final class RuntimeCommand
      */
     public static function run(array $arguments): int
     {
-        $cwd = getcwd();
-        Native::require($cwd !== false, 'Cannot resolve runtime working directory');
-        $root = realpath($cwd);
+        $workingDirectory = getcwd();
+        Native::require($workingDirectory !== false, 'Cannot resolve runtime working directory');
+        $root = realpath($workingDirectory);
         $selector = null;
         $argument = $arguments[0] ?? '';
         if ($argument === '--worktree' || str_starts_with($argument, '--worktree=')) {
@@ -199,7 +199,7 @@ final class RuntimeCommand
             DomainBinding::ensure($installation, null, true);
         }
         $installation->admitStorage();
-        $env = Installation::environment($installation->isolated);
+        $environment = Installation::environment($installation->isolated);
         if ($installation->isolated) {
             $registration = $unregistered ? null : DomainBinding::ensure($installation, null, false);
             $installation->prepare($registration['host'] ?? $installation->project.'.localhost', initialize: true);
@@ -209,7 +209,7 @@ final class RuntimeCommand
             $raw = Native::run(
                 [...$installation->compose(), 'config', '--environment'],
                 $installation->checkout,
-                $env,
+                $environment,
                 capture: true
             );
             $values = [];
@@ -221,7 +221,7 @@ final class RuntimeCommand
             }
             Secrets::provision($installation->state().'/secrets', $values);
         }
-        Native::run([$installation->checkout.'/bin/pi-dependencies', 'setup'], $installation->checkout, $env);
+        Native::run([$installation->checkout.'/bin/pi-dependencies', 'setup'], $installation->checkout, $environment);
         echo "Installation configuration and Pi dependencies prepared; no application service or migration started.\n";
     }
 
@@ -234,7 +234,7 @@ final class RuntimeCommand
     {
         Native::require($arguments !== [], 'Missing Docker command');
         $checkout = $installation->checkout;
-        $env = Installation::environment($installation->isolated);
+        $environment = Installation::environment($installation->isolated);
         if ($arguments[0] === 'compose') {
             $state = $installation->isolated ? $installation->state() : '';
             if ($installation->isolated && (!is_file($state.'/override.yaml') || !is_dir($state.'/output'))) {
@@ -246,26 +246,26 @@ final class RuntimeCommand
             return Native::process(
                 [...$installation->compose(), ...array_slice($arguments, 1)],
                 $checkout,
-                $env,
+                $environment,
                 timeout: null
             )[0];
         }
         if ($installation->isolated && $arguments[0] === 'run') {
-            for ($i = 2, $count = count($arguments); $i < $count; ++$i) {
-                if ($arguments[$i - 1] === '--mount') {
-                    $fields = explode(',', $arguments[$i]);
+            for ($index = 2, $count = count($arguments); $index < $count; ++$index) {
+                if ($arguments[$index - 1] === '--mount') {
+                    $fields = explode(',', $arguments[$index]);
                     foreach ($fields as &$field) {
                         if (str_starts_with($field, 'source=') || str_starts_with($field, 'src=')) {
                             $field = 'source='.$installation->outputPath(explode('=', $field, 2)[1]);
                         }
                     }
                     unset($field);
-                    $arguments[$i] = implode(',', $fields);
+                    $arguments[$index] = implode(',', $fields);
                 }
             }
             array_splice($arguments, 1, 0, ['--label', 'com.docker.compose.project='.$installation->project]);
         }
 
-        return Native::process(['docker', ...$arguments], $checkout, $env, timeout: null)[0];
+        return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
     }
 }

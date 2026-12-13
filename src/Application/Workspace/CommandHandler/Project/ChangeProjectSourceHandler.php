@@ -14,7 +14,9 @@ use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Class ChangeProjectSourceHandler
@@ -50,25 +52,53 @@ final readonly class ChangeProjectSourceHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var ChangeProjectSource $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof ChangeProjectSource) {
+        if ($commandMessage->payloadType()->toClassName() !== ChangeProjectSource::class) {
             throw new InvalidArgumentException('Unexpected Project command.');
         }
-        $this->transactionalUnitOfWork->commitTransactional(function () use ($command): void {
-            $before = $this->projectRepository->lock($command->getWorkspaceId(), $command->getProjectId());
-            if ($before === null) {
-                throw new ResourceNotFound();
+        $workspaceId = $command->getWorkspaceId();
+        $projectId = $command->getProjectId();
+        $actorId = $command->getActorId();
+        $expectedRevision = $command->getExpectedRevision();
+        $expectedLifecycleRevision = $command->getExpectedLifecycleRevision();
+        $sources = $command->getSources();
+        $reason = $command->getReason();
+        $committed = false;
+        try {
+            $this->transactionalUnitOfWork->commitTransactional(function () use (
+                $workspaceId,
+                $projectId,
+                $actorId,
+                $expectedRevision,
+                $expectedLifecycleRevision,
+                $sources,
+                $reason
+            ): void {
+                $before = $this->projectRepository->lock($workspaceId, $projectId);
+                if ($before === null) {
+                    throw new ResourceNotFound();
+                }
+                $after = $before->changeSource(
+                    $sources,
+                    $expectedRevision,
+                    $expectedLifecycleRevision,
+                    $actorId,
+                    $this->clock->now()
+                );
+                $this->projectRepository->saveTransition($before, $after);
+                $this->projectChangeAudit->record($before, $after, $reason);
+            });
+            $committed = true;
+            $this->eventDispatcher->trigger(new ProjectSourceChanged($workspaceId, $projectId));
+        } catch (Throwable $failure) {
+            $failureMessage = $committed ? 'Project committed; event delivery failed.' : 'Project change failed.';
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent($command, $failureMessage));
+            } catch (Throwable) {
+                // Failure reporting must not replace the original error.
             }
-            $after = $before->changeSource(
-                $command->getSources(),
-                $command->getExpectedRevision(),
-                $command->getExpectedLifecycleRevision(),
-                $command->getActorId(),
-                $this->clock->now()
-            );
-            $this->projectRepository->saveTransition($before, $after);
-            $this->projectChangeAudit->record($before, $after, $command->getReason());
-        });
-        $this->eventDispatcher->trigger(new ProjectSourceChanged($command->getWorkspaceId(), $command->getProjectId()));
+            throw $failure;
+        }
     }
 }

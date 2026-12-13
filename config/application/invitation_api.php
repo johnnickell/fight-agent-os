@@ -25,6 +25,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepo
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
@@ -83,7 +84,8 @@ return static function (Container $container): void {
             $container->get(CommandBus::class),
             $container->get(QueryBus::class),
             $container->get(TransactionalUnitOfWork::class),
-            $container->get(MembershipEvidenceRepository::class)
+            $container->get(MembershipEvidenceRepository::class),
+            $container->get(EventDispatcher::class)
         ));
     $container->get('messaging.command.router')->registerHandlers([
         IssueInvitationHandler::commandRegistration() => IssueInvitationHandler::class

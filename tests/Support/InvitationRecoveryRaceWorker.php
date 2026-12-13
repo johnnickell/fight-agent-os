@@ -54,9 +54,12 @@ final class InvitationRecoveryRaceWorker
             $container->set(Connection::class, static fn(): Connection => $connection);
             $clock = new AccessClock(new DateTimeImmutable($input['now']));
             $container->set(Clock::class, static fn(): Clock => $clock);
-            $inner = $container->get(ActivationGrantRepository::class);
+            $activationGrantRepository = $container->get(ActivationGrantRepository::class);
             $waited = false;
-            $barrier = new RecoveryGrantBarrier($inner, static function () use ($connection, &$waited): void {
+            $barrier = new RecoveryGrantBarrier($activationGrantRepository, static function () use (
+                $connection,
+                &$waited
+            ): void {
                 if ($waited || !$connection->isTransactionActive()) {
                     return;
                 }
@@ -69,8 +72,8 @@ final class InvitationRecoveryRaceWorker
             });
             $container->set(ActivationGrantRepository::class, static fn(): ActivationGrantRepository => $barrier);
             // Post-commit coordination is optional; lost dispatch must remain discoverable from durable work.
-            $events = new ServiceAwareEventDispatcher($container);
-            $container->set(EventDispatcher::class, static fn(): EventDispatcher => $events);
+            $eventDispatcher = new ServiceAwareEventDispatcher($container);
+            $container->set(EventDispatcher::class, static fn(): EventDispatcher => $eventDispatcher);
             // These trusted fixtures qualify persistence races; real HTTP admission is tested separately.
             $actor = UserId::fromString($input['actor']);
             $target = UserId::fromString($input['target']);

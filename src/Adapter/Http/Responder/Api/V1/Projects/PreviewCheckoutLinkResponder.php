@@ -17,7 +17,7 @@ final readonly class PreviewCheckoutLinkResponder
     /**
      * Constructs PreviewCheckoutLinkResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -26,7 +26,7 @@ final readonly class PreviewCheckoutLinkResponder
      */
     public function respond(CheckoutLinkPreview $preview): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new CheckoutLinkPreviewData($preview)),
             200,
             ['Cache-Control' => 'no-store']

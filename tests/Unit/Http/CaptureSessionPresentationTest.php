@@ -73,8 +73,8 @@ final class CaptureSessionPresentationTest extends TestCase
             AccessToken::fromString('synthetic.access.only'),
             $now->modify('+15 minutes')
         );
-        $store = $this->createMock(SessionPresentation::class);
-        $store->expects(self::exactly(2))->method('capture')->willReturnCallback(
+        $sessionPresentation = $this->createMock(SessionPresentation::class);
+        $sessionPresentation->expects(self::exactly(2))->method('capture')->willReturnCallback(
             function ($id, $device, $expiry) use ($tokens) {
                 self::assertTrue($id->equals($tokens->getRefreshSessionId()));
                 self::assertSame($tokens->getRefreshExpiresAt(), $expiry);
@@ -82,7 +82,7 @@ final class CaptureSessionPresentationTest extends TestCase
                 throw new RuntimeException('private-metadata-marker');
             }
         );
-        $capture = new CaptureSessionPresentation($store);
+        $capture = new CaptureSessionPresentation($sessionPresentation);
         $request = new ServerRequestFactory()->createServerRequest('POST', '/');
         $capture->capture($tokens, $request);
         $capture->capture($tokens, $request->withHeader('User-Agent', ['Chrome/130', 'Firefox/130']));

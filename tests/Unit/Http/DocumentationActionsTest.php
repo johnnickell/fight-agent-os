@@ -30,7 +30,7 @@ final class DocumentationActionsTest extends TestCase
     {
         $action = new ReadSwaggerBootstrapAction(
             new PublicRuntimeConfiguration(),
-            new SwaggerBootstrapResponder($this->responses())
+            new SwaggerBootstrapResponder($this->jsendResponseFactory())
         );
         $request = (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/documentation/bootstrap');
         $this->expectException(HttpNotFoundException::class);
@@ -45,7 +45,7 @@ final class DocumentationActionsTest extends TestCase
     {
         $action = new ReadSwaggerBootstrapAction(
             new PublicRuntimeConfiguration(swaggerAvailable: true),
-            new SwaggerBootstrapResponder($this->responses())
+            new SwaggerBootstrapResponder($this->jsendResponseFactory())
         );
         $request = (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/documentation/bootstrap');
 
@@ -68,7 +68,7 @@ final class DocumentationActionsTest extends TestCase
         $action = new ReadPrivateOpenApiAction(
             new PublicRuntimeConfiguration(),
             new PrivateOpenApi(''),
-            new PrivateOpenApiResponder($this->responses())
+            new PrivateOpenApiResponder($this->jsendResponseFactory())
         );
         $request = (new ServerRequestFactory())->createServerRequest('GET', '/api/v1/documentation/openapi');
         $this->expectException(HttpNotFoundException::class);
@@ -151,7 +151,7 @@ final class DocumentationActionsTest extends TestCase
         $action = new ReadPrivateOpenApiAction(
             new PublicRuntimeConfiguration(swaggerAvailable: true),
             new PrivateOpenApi(static fn (): string|false => $document),
-            new PrivateOpenApiResponder($this->responses())
+            new PrivateOpenApiResponder($this->jsendResponseFactory())
         );
 
         return $action->handle(
@@ -163,7 +163,7 @@ final class DocumentationActionsTest extends TestCase
     /**
      * Uses the production envelope factory without external dependencies
      */
-    private function responses(): JSendResponseFactory
+    private function jsendResponseFactory(): JSendResponseFactory
     {
         return new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
     }

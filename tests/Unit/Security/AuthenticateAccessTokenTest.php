@@ -39,12 +39,14 @@ final class AuthenticateAccessTokenTest extends TestCase
         $claims['sub'] = $user->getId()->toString();
         $claims['sid'] = $session->getId()->toString();
         $token = $fixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
-        $users = $this->createMock(UserRepository::class);
-        $users->expects(self::exactly(2))->method('getById')->willReturn($user);
-        $sessions = $this->createMock(RefreshSessionRepository::class);
-        $sessions->expects(self::exactly(2))->method('getById')->willReturn($session, $session->revoke());
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->expects(self::exactly(2))->method('getById')->willReturn($user);
+        $refreshSessionRepository = $this->createMock(RefreshSessionRepository::class);
+        $refreshSessionRepository->expects(
+            self::exactly(2)
+        )->method('getById')->willReturn($session, $session->revoke());
         $authentication = new AuthenticateAccessToken($fixture->jwt, AuthorityQueries::through(
-            new CheckAccessSessionHandler($users, $sessions, $fixture->clock)
+            new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $fixture->clock)
         ));
         $context = $authentication->authenticate($token);
         self::assertTrue($context->getUserId()->equals($user->getId()));
@@ -52,10 +54,12 @@ final class AuthenticateAccessTokenTest extends TestCase
         self::assertSame(1, $context->getAuthenticationVersion());
         $this->denied($authentication, $token);
 
-        $sessions = $this->createStub(RefreshSessionRepository::class);
-        $sessions->method('getById')->willThrowException(new RuntimeException('SQL TOKEN KEY PRIVATE MARKER'));
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository->method(
+            'getById'
+        )->willThrowException(new RuntimeException('SQL TOKEN KEY PRIVATE MARKER'));
         $this->denied(new AuthenticateAccessToken($fixture->jwt, AuthorityQueries::through(
-            new CheckAccessSessionHandler($users, $sessions, $fixture->clock)
+            new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $fixture->clock)
         )), $token);
     }
 
@@ -109,12 +113,12 @@ final class AuthenticateAccessTokenTest extends TestCase
             $session = null;
         }
 
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($user);
-        $sessions = $this->createStub(RefreshSessionRepository::class);
-        $sessions->method('getById')->willReturn($session);
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturn($user);
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository->method('getById')->willReturn($session);
         $authentication = new AuthenticateAccessToken($fixture->jwt, AuthorityQueries::through(
-            new CheckAccessSessionHandler($users, $sessions, $fixture->clock)
+            new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $fixture->clock)
         ));
         $this->denied($authentication, $fixture->signed(json_encode($claims, JSON_THROW_ON_ERROR)));
     }

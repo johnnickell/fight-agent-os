@@ -67,10 +67,10 @@ use PHPUnit\Framework\TestCase;
 final class ManagedPolicyTest extends TestCase
 {
     private Connection $connection;
-    private PostgresPermissionRepository $permissions;
-    private PostgresRoleRepository $roles;
-    private PostgresUserRepository $users;
-    private PostgresAgentRepository $agents;
+    private PostgresPermissionRepository $permissionRepository;
+    private PostgresRoleRepository $roleRepository;
+    private PostgresUserRepository $userRepository;
+    private PostgresAgentRepository $agentRepository;
     private DbalTransactionalUnitOfWork $unitOfWork;
     /** @var list<Event> */
     private array $events = [];
@@ -82,15 +82,15 @@ final class ManagedPolicyTest extends TestCase
     {
         $this->connection = $this->connection();
         $this->connection->executeStatement('TRUNCATE users, agents, roles, permissions CASCADE');
-        $fences = new AuthorizationReferenceFences($this->connection);
-        $this->permissions = new PostgresPermissionRepository($this->connection, $fences);
-        $this->roles = new PostgresRoleRepository($this->connection, $fences);
-        $this->users = new PostgresUserRepository(
+        $referenceFences = new AuthorizationReferenceFences($this->connection);
+        $this->permissionRepository = new PostgresPermissionRepository($this->connection, $referenceFences);
+        $this->roleRepository = new PostgresRoleRepository($this->connection, $referenceFences);
+        $this->userRepository = new PostgresUserRepository(
             $this->connection,
-            $fences,
+            $referenceFences,
             new AuthenticationAuthorityFences($this->connection)
         );
-        $this->agents = new PostgresAgentRepository($this->connection, $fences);
+        $this->agentRepository = new PostgresAgentRepository($this->connection, $referenceFences);
         $this->unitOfWork = new DbalTransactionalUnitOfWork($this->connection);
     }
 
@@ -155,11 +155,11 @@ final class ManagedPolicyTest extends TestCase
         $user = User::invite(UserId::generate(), EmailAddress::fromString('ordinary@example.test'), $this->now());
         $user->assignRole(RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID), $this->now());
         $this->unitOfWork->commitTransactional(function () use ($user): void {
-            $this->users->add($user);
+            $this->userRepository->add($user);
         });
         $before = $this->snapshot();
-        $user = $this->users->getById($user->getId());
-        $ordinary = $this->roles->getById(RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID));
+        $user = $this->userRepository->getById($user->getId());
+        $ordinary = $this->roleRepository->getById(RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID));
         $console = $this->console();
         $this->connection->beginTransaction();
         $this->connection->executeStatement('SET TRANSACTION READ ONLY');
@@ -188,7 +188,7 @@ final class ManagedPolicyTest extends TestCase
         ], array_filter($actions, static fn(string $action): bool => $action !== 'UNCHANGED'));
         self::assertSame(['RECONCILE', 'UNCHANGED'], array_column($preview['plan']['roles'], 'action'));
         foreach (array_keys(array_filter($actions, static fn(string $action): bool => $action === 'CREATE')) as $name) {
-            self::assertNull($this->permissions->getByName(PermissionName::fromString($name)));
+            self::assertNull($this->permissionRepository->getByName(PermissionName::fromString($name)));
         }
         $this->runConsole($console, 'apply');
         $this->assertExactPolicy();
@@ -197,8 +197,8 @@ final class ManagedPolicyTest extends TestCase
             $after['permissions'],
             static fn(array $row): bool => isset(array_flip(array_column($before['permissions'], 'id'))[$row['id']])
         )));
-        self::assertEquals($ordinary, $this->roles->getById($ordinary->getId()));
-        self::assertEquals($user, $this->users->getById($user->getId()));
+        self::assertEquals($ordinary, $this->roleRepository->getById($ordinary->getId()));
+        self::assertEquals($user, $this->userRepository->getById($user->getId()));
         $this->runConsole($console, 'apply');
         self::assertSame($after, $this->snapshot());
     }
@@ -230,19 +230,19 @@ final class ManagedPolicyTest extends TestCase
             $this->now()
         );
         $this->unitOfWork->commitTransactional(function () use ($custom, $agent): void {
-            $this->roles->add($custom);
-            $this->agents->add($agent);
+            $this->roleRepository->add($custom);
+            $this->agentRepository->add($agent);
         });
         $console = $this->console(InstallationManagedPolicy::create($permissions, $roles));
         $this->runConsole($console, 'apply');
-        $super = $this->roles->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
+        $super = $this->roleRepository->getById(RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID));
         self::assertCount(43, $super->getPermissionIds());
         self::assertTrue($super->hasPermission($future));
-        self::assertCount(3, $this->roles->getById(RoleId::fromString(
+        self::assertCount(3, $this->roleRepository->getById(RoleId::fromString(
             InstallationManagedPolicy::USER_ROLE_ID
         ))->getPermissionIds());
-        self::assertEquals($custom, $this->roles->getById($custom->getId()));
-        self::assertEquals($agent, $this->agents->getById($agent->getId()));
+        self::assertEquals($custom, $this->roleRepository->getById($custom->getId()));
+        self::assertEquals($agent, $this->agentRepository->getById($agent->getId()));
         $state = $this->snapshot();
         $this->runConsole($console, 'apply');
         self::assertSame($state, $this->snapshot());
@@ -275,18 +275,18 @@ final class ManagedPolicyTest extends TestCase
             $this->now()
         );
         $this->unitOfWork->commitTransactional(function () use ($custom, $customRole, $obsolete, $old, $name): void {
-            $this->permissions->add($custom);
-            $this->permissions->add($obsolete);
-            $this->roles->add($customRole);
-            $this->roles->add($old);
-            $protected = $this->permissions->getByName(PermissionName::fromString($name));
-            self::assertTrue($this->permissions->replace($protected, $protected->reconcileManaged(
+            $this->permissionRepository->add($custom);
+            $this->permissionRepository->add($obsolete);
+            $this->roleRepository->add($customRole);
+            $this->roleRepository->add($old);
+            $protected = $this->permissionRepository->getByName(PermissionName::fromString($name));
+            self::assertTrue($this->permissionRepository->replace($protected, $protected->reconcileManaged(
                 PermissionName::fromString('OLD_PROTECTED'),
                 PermissionTier::ADMIN_SAFE,
                 $this->now()->modify('+1 second')
             )));
-            $user = $this->roles->getById(RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID));
-            self::assertTrue($this->roles->replace($user, $user->reconcileManaged(
+            $user = $this->roleRepository->getById(RoleId::fromString(InstallationManagedPolicy::USER_ROLE_ID));
+            self::assertTrue($this->roleRepository->replace($user, $user->reconcileManaged(
                 RoleName::fromString('ROLE_OLD_USER'),
                 [],
                 $this->now()->modify('+1 second')
@@ -299,10 +299,10 @@ final class ManagedPolicyTest extends TestCase
         self::assertSame('REMOVE', array_column($plan['roles'], 'action', 'name')['ROLE_OLD']);
         $this->runConsole($console, 'apply');
         $this->assertExactPolicy();
-        self::assertNull($this->permissions->getById($obsolete->getId()));
-        self::assertNull($this->roles->getById($old->getId()));
-        self::assertEquals($custom, $this->permissions->getById($custom->getId()));
-        $preserved = $this->roles->getById($customRole->getId());
+        self::assertNull($this->permissionRepository->getById($obsolete->getId()));
+        self::assertNull($this->roleRepository->getById($old->getId()));
+        self::assertEquals($custom, $this->permissionRepository->getById($custom->getId()));
+        $preserved = $this->roleRepository->getById($customRole->getId());
         self::assertFalse($preserved->isManaged());
         self::assertTrue($preserved->getName()->equals($customRole->getName()));
         self::assertEquals($customRole->getUpdatedAt(), $preserved->getUpdatedAt());
@@ -317,7 +317,7 @@ final class ManagedPolicyTest extends TestCase
     {
         $policy = (new JsonManagedPolicy())->load();
         $definition = $policy->getPermissions()[0];
-        $this->permissions->add(Permission::define(
+        $this->permissionRepository->add(Permission::define(
             $collision === 'identity' ? $definition->getId() : PermissionId::generate(),
             PermissionName::fromString($collision === 'identity' ? 'CUSTOM_READ' : 'VIEW_DASHBOARD'),
             $this->now()
@@ -340,9 +340,9 @@ final class ManagedPolicyTest extends TestCase
         $policy = (new JsonManagedPolicy())->load();
         $role = Role::defineManaged(RoleId::generate(), RoleName::fromString('ROLE_OLD'), [], $this->now());
         $this->unitOfWork->commitTransactional(function () use ($reference, $permission, $role): void {
-            $this->permissions->add($permission);
+            $this->permissionRepository->add($permission);
             if ($reference === 'role') {
-                $this->roles->add(Role::define(
+                $this->roleRepository->add(Role::define(
                     RoleId::generate(),
                     RoleName::fromString('ROLE_CUSTOM'),
                     [$permission->getId()],
@@ -365,21 +365,21 @@ final class ManagedPolicyTest extends TestCase
                     'synthetic-envelope',
                     $this->now()
                 );
-                $this->agents->add($agent);
-                self::assertTrue($this->agents->replacePermissionAssignments(
+                $this->agentRepository->add($agent);
+                self::assertTrue($this->agentRepository->replacePermissionAssignments(
                     $agent,
                     $agent->grantPermission($permission->getId(), $this->now()->modify('+1 second'))
                 ));
             }
             if ($reference === 'user') {
-                $this->roles->add($role);
+                $this->roleRepository->add($role);
                 $user = User::invite(
                     UserId::generate(),
                     EmailAddress::fromString('fixture@example.test'),
                     $this->now()
                 );
                 $user->assignRole($role->getId(), $this->now());
-                $this->users->add($user);
+                $this->userRepository->add($user);
             }
         });
         if ($reference === 'code') {
@@ -425,8 +425,11 @@ final class ManagedPolicyTest extends TestCase
         $other = $this->connection();
         try {
             $competitor = $this->console(null, function () use ($other): void {
-                $permissions = new PostgresPermissionRepository($other, new AuthorizationReferenceFences($other));
-                $permissions->add(Permission::define(
+                $permissionRepository = new PostgresPermissionRepository(
+                    $other,
+                    new AuthorizationReferenceFences($other)
+                );
+                $permissionRepository->add(Permission::define(
                     PermissionId::generate(),
                     PermissionName::fromString('VIEW_DASHBOARD'),
                     $this->now()
@@ -450,10 +453,10 @@ final class ManagedPolicyTest extends TestCase
     {
         $other = $this->connection();
         $definition = (new JsonManagedPolicy())->load()->getPermissions()[0];
-        $otherPermissions = new PostgresPermissionRepository($other, new AuthorizationReferenceFences($other));
+        $otherPermissionRepository = new PostgresPermissionRepository($other, new AuthorizationReferenceFences($other));
         try {
             $other->beginTransaction();
-            $otherPermissions->add(Permission::defineManaged(
+            $otherPermissionRepository->add(Permission::defineManaged(
                 $definition->getId(),
                 $definition->getName(),
                 $definition->getTier(),
@@ -492,7 +495,7 @@ final class ManagedPolicyTest extends TestCase
     public function testProtectedPermissionCannotBeDelegated(string $name): void
     {
         $this->runConsole($this->console(), 'apply');
-        $protected = $this->permissions->getByName(PermissionName::fromString($name));
+        $protected = $this->permissionRepository->getByName(PermissionName::fromString($name));
         $agent = Agent::provision(
             AgentId::generate(),
             AgentName::fromString('protected-log-fixture'),
@@ -501,33 +504,33 @@ final class ManagedPolicyTest extends TestCase
             $this->now()
         );
         $this->unitOfWork->commitTransactional(function () use ($agent): void {
-            $this->agents->add($agent);
+            $this->agentRepository->add($agent);
         });
-        $agent = $this->agents->getById($agent->getId());
+        $agent = $this->agentRepository->getById($agent->getId());
         $this->unitOfWork->commitTransactional(function () use ($agent, $protected): void {
-            self::assertFalse($this->agents->replacePermissionAssignments(
+            self::assertFalse($this->agentRepository->replacePermissionAssignments(
                 $agent,
                 $agent->grantPermission($protected->getId(), $this->now()->modify('+1 second'))
             ));
         });
-        self::assertEquals($agent, $this->agents->getById($agent->getId()));
+        self::assertEquals($agent, $this->agentRepository->getById($agent->getId()));
         $custom = Role::define(RoleId::generate(), RoleName::fromString('ROLE_EMPTY_CUSTOM'), [], $this->now());
         $this->unitOfWork->commitTransactional(function () use ($custom): void {
-            $this->roles->add($custom);
+            $this->roleRepository->add($custom);
         });
         $state = $this->snapshot();
         $clock = $this->createStub(Clock::class);
         $clock->method('now')->willReturn($this->now()->modify('+1 second'));
-        $router = new InMemoryCommandRouter();
-        $router->registerHandler(GrantPermissionToCustomRole::class, new GrantPermissionToCustomRoleHandler(
-            $this->roles,
-            $this->permissions,
+        $commandRouter = new InMemoryCommandRouter();
+        $commandRouter->registerHandler(GrantPermissionToCustomRole::class, new GrantPermissionToCustomRoleHandler(
+            $this->roleRepository,
+            $this->permissionRepository,
             $clock,
             $this->unitOfWork,
             $this->createStub(EventDispatcher::class)
         ));
         try {
-            (new RoutingCommandBus($router))->execute(new GrantPermissionToCustomRole(
+            (new RoutingCommandBus($commandRouter))->execute(new GrantPermissionToCustomRole(
                 UserId::generate(),
                 $custom->getId(),
                 $protected->getId(),
@@ -539,8 +542,8 @@ final class ManagedPolicyTest extends TestCase
         }
         $this->connection->beginTransaction();
         try {
-            self::assertFalse($this->agents->validatePermissionAssignments([$protected]));
-            $this->roles->add(Role::define(
+            self::assertFalse($this->agentRepository->validatePermissionAssignments([$protected]));
+            $this->roleRepository->add(Role::define(
                 RoleId::generate(),
                 RoleName::fromString('ROLE_CUSTOM'),
                 [$protected->getId()],
@@ -625,14 +628,18 @@ final class ManagedPolicyTest extends TestCase
         ?Connection $connection = null
     ): ManagedPolicyConsole {
         $connection ??= $this->connection;
-        $fences = new AuthorizationReferenceFences($connection);
-        $permissions = new PostgresPermissionRepository($connection, $fences);
-        $roles = new PostgresRoleRepository($connection, $fences);
-        $users = new PostgresUserRepository($connection, $fences, new AuthenticationAuthorityFences($connection));
-        $agents = new PostgresAgentRepository($connection, $fences);
-        $planner = new ManagedPolicyPlanner($permissions, $roles, $users, $agents);
-        $events = $this->createStub(EventDispatcher::class);
-        $events->method('trigger')->willReturnCallback(function (Event $event) use ($connection): void {
+        $referenceFences = new AuthorizationReferenceFences($connection);
+        $permissionRepository = new PostgresPermissionRepository($connection, $referenceFences);
+        $roleRepository = new PostgresRoleRepository($connection, $referenceFences);
+        $userRepository = new PostgresUserRepository(
+            $connection,
+            $referenceFences,
+            new AuthenticationAuthorityFences($connection)
+        );
+        $agentRepository = new PostgresAgentRepository($connection, $referenceFences);
+        $planner = new ManagedPolicyPlanner($permissionRepository, $roleRepository, $userRepository, $agentRepository);
+        $eventDispatcher = $this->createStub(EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willReturnCallback(function (Event $event) use ($connection): void {
             self::assertFalse($connection->isTransactionActive(), 'Events follow commit or rollback.');
             $this->events[] = $event;
         });
@@ -643,22 +650,22 @@ final class ManagedPolicyTest extends TestCase
             return $this->now();
         });
         $transactionalUnitOfWork = new DbalTransactionalUnitOfWork($connection);
-        $commands = new InMemoryCommandRouter();
-        $commands->registerHandler(ReconcileManagedPolicy::class, new ReconcileManagedPolicyHandler(
-            $permissions,
-            $roles,
+        $commandRouter = new InMemoryCommandRouter();
+        $commandRouter->registerHandler(ReconcileManagedPolicy::class, new ReconcileManagedPolicyHandler(
+            $permissionRepository,
+            $roleRepository,
             $planner,
             new PostgresManagedPolicyUnitOfWork($connection, $transactionalUnitOfWork),
-            $events,
+            $eventDispatcher,
             $clock
         ));
-        $queries = new InMemoryQueryRouter();
-        $queries->registerHandler(PreviewManagedPolicy::class, new PreviewManagedPolicyHandler($planner));
+        $queryRouter = new InMemoryQueryRouter();
+        $queryRouter->registerHandler(PreviewManagedPolicy::class, new PreviewManagedPolicyHandler($planner));
 
         return new ManagedPolicyConsole(
             $policy ?? (new JsonManagedPolicy())->load(),
-            new RoutingQueryBus($queries),
-            new RoutingCommandBus($commands)
+            new RoutingQueryBus($queryRouter),
+            new RoutingCommandBus($commandRouter)
         );
     }
 
@@ -694,16 +701,16 @@ final class ManagedPolicyTest extends TestCase
     private function assertExactPolicy(): void
     {
         $policy = (new JsonManagedPolicy())->load();
-        self::assertCount(42, $this->permissions->getManaged());
-        self::assertCount(2, $this->roles->getManaged());
+        self::assertCount(42, $this->permissionRepository->getManaged());
+        self::assertCount(2, $this->roleRepository->getManaged());
         foreach ($policy->getPermissions() as $definition) {
-            $actual = $this->permissions->getById($definition->getId());
+            $actual = $this->permissionRepository->getById($definition->getId());
             self::assertTrue($actual->isManaged());
             self::assertTrue($actual->getName()->equals($definition->getName()));
             self::assertSame($definition->getTier(), $actual->getTier());
         }
         foreach ($policy->getRoles() as $definition) {
-            $actual = $this->roles->getById($definition->getId());
+            $actual = $this->roleRepository->getById($definition->getId());
             self::assertTrue($actual->isManaged());
             self::assertTrue($actual->getName()->equals($definition->getName()));
             self::assertEqualsCanonicalizing($definition->getPermissionIds(), $actual->getPermissionIds());

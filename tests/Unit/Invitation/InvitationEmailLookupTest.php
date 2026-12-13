@@ -31,15 +31,18 @@ final class InvitationEmailLookupTest extends TestCase
         $data = ['email' => 'invitee@example.test'];
         $query = IsInvitationEmailInUse::fromArray($data);
         self::assertSame($data, $query->toArray());
-        $users = $this->createMock(UserRepository::class);
-        $users->expects(self::once())->method('getByEmail')->with(EmailAddress::fromString($data['email']))
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->expects(self::once())->method('getByEmail')->with(EmailAddress::fromString($data['email']))
             ->willReturn($occupied ? User::invite(
                 UserId::generate(),
                 $query->getEmail(),
                 new DateTimeImmutable()
             ) : null);
 
-        self::assertSame($occupied, (new IsInvitationEmailInUseHandler($users))->handle(QueryMessage::create($query)));
+        self::assertSame(
+            $occupied,
+            (new IsInvitationEmailInUseHandler($userRepository))->handle(QueryMessage::create($query))
+        );
     }
 
     /**
@@ -58,10 +61,12 @@ final class InvitationEmailLookupTest extends TestCase
      */
     public function testRejectsOtherQueries(): void
     {
-        $users = $this->createMock(UserRepository::class);
-        $users->expects(self::never())->method('getByEmail');
+        $userRepository = $this->createMock(UserRepository::class);
+        $userRepository->expects(self::never())->method('getByEmail');
         $this->expectException(InvalidArgumentException::class);
-        (new IsInvitationEmailInUseHandler($users))->handle(QueryMessage::create(new GetUserById(UserId::generate())));
+        (new IsInvitationEmailInUseHandler(
+            $userRepository
+        ))->handle(QueryMessage::create(new GetUserById(UserId::generate())));
     }
 
     /**

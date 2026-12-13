@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 /* Container-only configuration: never print private values or override invocation-specific test settings. */
-$runtimeSecrets = '/run/secrets/application';
-if (is_file($runtimeSecrets)) {
+$runtimeSecretsPath = '/run/secrets/application';
+if (is_file($runtimeSecretsPath)) {
     try {
-        $runtimeValues = json_decode(file_get_contents($runtimeSecrets), true, 16, JSON_THROW_ON_ERROR);
+        $runtimeValues = json_decode(file_get_contents($runtimeSecretsPath), true, 16, JSON_THROW_ON_ERROR);
         if (!is_array($runtimeValues)) {
             throw new RuntimeException();
         }
@@ -26,4 +26,4 @@ if (is_file($runtimeSecrets)) {
         throw new RuntimeException('Invalid installation secret configuration.');
     }
 }
-unset($runtimeSecrets, $runtimeValues, $runtimeName, $runtimeValue);
+unset($runtimeSecretsPath, $runtimeValues, $runtimeName, $runtimeValue);

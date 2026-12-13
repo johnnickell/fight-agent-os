@@ -161,8 +161,8 @@ final class ApiActionSecurityTest extends TestCase
      */
     private function fixture(string $case, string $permissionName = 'READ_USERS'): array
     {
-        $tokens = new AccessTokens();
-        $now = $tokens->clock->now();
+        $accessTokenFixture = new AccessTokens();
+        $now = $accessTokenFixture->clock->now();
         $user = User::invite(UserId::generate(), EmailAddress::fromString('owner@example.test'), $now);
         $user->activate(PasswordHash::fromString(password_hash('test-only', PASSWORD_BCRYPT, ['cost' => 4])), $now);
         $installation = $permissionName === 'READ_ROLES';
@@ -200,34 +200,42 @@ final class ApiActionSecurityTest extends TestCase
             'auth_version' => $user->getAuthenticationVersion(),
             'iat'          => $now->getTimestamp()
         ];
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturn($user);
-        $sessions = $this->createStub(RefreshSessionRepository::class);
-        $sessions->method('getById')->willReturn($session);
-        $permissions = $this->createMock(PermissionRepository::class);
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturn($user);
+        $refreshSessionRepository = $this->createStub(RefreshSessionRepository::class);
+        $refreshSessionRepository->method('getById')->willReturn($session);
+        $permissionRepository = $this->createMock(PermissionRepository::class);
         $catalogLookups = $case === 'public' ? 0 : ($installation && $allowed ? 2 : 1);
-        $permissions->expects(self::exactly($catalogLookups))->method('getByName')->with($name)
+        $permissionRepository->expects(self::exactly($catalogLookups))->method('getByName')->with($name)
             ->willReturn($case === 'undeclared' ? null : $permission);
-        $permissions->method('getByIds')->willReturn($allowed ? [$permission] : []);
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByName')->willReturn($installation ? $role : null);
-        $roles->method('getByIds')->willReturn($allowed ? [$role] : []);
+        $permissionRepository->method('getByIds')->willReturn($allowed ? [$permission] : []);
+        $roleRepository = $this->createStub(RoleRepository::class);
+        $roleRepository->method('getByName')->willReturn($installation ? $role : null);
+        $roleRepository->method('getByIds')->willReturn($allowed ? [$role] : []);
 
         $queryBus = AuthorityQueries::through(
-            new CheckAccessSessionHandler($users, $sessions, $tokens->clock),
-            new GetPermissionByNameHandler($permissions)
+            new CheckAccessSessionHandler($userRepository, $refreshSessionRepository, $accessTokenFixture->clock),
+            new GetPermissionByNameHandler($permissionRepository)
         );
 
         return [
             new ApiActionSecurity(
                 new BearerCredential(),
-                new AuthenticateAccessToken($tokens->jwt, $queryBus),
-                new AuthoritativePrincipalResolver($users, $sessions, $roles, $permissions, $tokens->clock),
+                new AuthenticateAccessToken($accessTokenFixture->jwt, $queryBus),
+                new AuthoritativePrincipalResolver(
+                    $userRepository,
+                    $refreshSessionRepository,
+                    $roleRepository,
+                    $permissionRepository,
+                    $accessTokenFixture->clock
+                ),
                 $queryBus,
                 new PermissionGuard(),
-                new InstallationPermissionAdmission(AuthorityQueries::installation($users, $roles, $permissions))
+                new InstallationPermissionAdmission(
+                    AuthorityQueries::installation($userRepository, $roleRepository, $permissionRepository)
+                )
             ),
-            $tokens->jwt->encode($claims, $now->modify('+900 seconds')),
+            $accessTokenFixture->jwt->encode($claims, $now->modify('+900 seconds')),
             $user->getId()
         ];
     }

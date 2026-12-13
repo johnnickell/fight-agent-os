@@ -241,8 +241,11 @@ final class StageProgress
                 return $blocked;
             }
         } elseif (PHP_OS_FAMILY === 'Linux') {
-            $info = @file_get_contents('/proc/self/fdinfo/1');
-            if ($info !== false && preg_match('/^flags:\s+([0-7]+)$/m', $info, $flags)) {
+            $descriptorInformation = @file_get_contents('/proc/self/fdinfo/1');
+            if (
+                $descriptorInformation !== false
+                && preg_match('/^flags:\s+([0-7]+)$/m', $descriptorInformation, $flags)
+            ) {
                 return (octdec($flags[1]) & 04000) === 0; // Linux O_NONBLOCK on the supported hosts.
             }
         }

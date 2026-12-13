@@ -94,7 +94,7 @@ final readonly class IssueInvitationResponder
     /**
      * Constructs IssueInvitationResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -103,7 +103,7 @@ final readonly class IssueInvitationResponder
      */
     public function respond(InvitationIssuanceView $outcome): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new InvitationIssuanceData($outcome)),
             201,
             ['Cache-Control' => 'no-store']

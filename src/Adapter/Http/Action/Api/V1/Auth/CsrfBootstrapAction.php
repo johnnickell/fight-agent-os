@@ -27,7 +27,7 @@ final readonly class CsrfBootstrapAction
     /**
      * Constructs CsrfBootstrapAction
      */
-    public function __construct(private QueryBus $queries, private CsrfBootstrapResponder $responder)
+    public function __construct(private QueryBus $queryBus, private CsrfBootstrapResponder $responder)
     {
     }
 
@@ -140,7 +140,7 @@ final readonly class CsrfBootstrapAction
         }
 
         /** @var CsrfProofView $result */
-        $result = $this->queries->fetch(new GetCsrfProof($nonce));
+        $result = $this->queryBus->fetch(new GetCsrfProof($nonce));
 
         return $this->responder->respond($result);
     }

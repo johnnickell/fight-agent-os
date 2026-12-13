@@ -35,7 +35,7 @@ final readonly class SessionRevocationRaceWorker implements RefreshSessionReposi
     /**
      * Constructs SessionRevocationRaceWorker
      */
-    public function __construct(private RefreshSessionRepository $delegate)
+    public function __construct(private RefreshSessionRepository $refreshSessionRepository)
     {
     }
 
@@ -95,7 +95,7 @@ final readonly class SessionRevocationRaceWorker implements RefreshSessionReposi
      */
     public function getById(RefreshSessionId $id): ?RefreshSession
     {
-        $snapshot = $this->delegate->getById($id);
+        $snapshot = $this->refreshSessionRepository->getById($id);
         echo "ready\n";
         flush();
         if (trim((string) fgets(STDIN)) !== 'go') {
@@ -110,7 +110,7 @@ final readonly class SessionRevocationRaceWorker implements RefreshSessionReposi
      */
     public function getByUserId(UserId $userId, DateTimeImmutable $at, Pagination $pagination): ResultSet
     {
-        return $this->delegate->getByUserId($userId, $at, $pagination);
+        return $this->refreshSessionRepository->getByUserId($userId, $at, $pagination);
     }
 
     /**
@@ -118,7 +118,7 @@ final readonly class SessionRevocationRaceWorker implements RefreshSessionReposi
      */
     public function getAllActiveByUserId(UserId $userId, DateTimeImmutable $at): array
     {
-        return $this->delegate->getAllActiveByUserId($userId, $at);
+        return $this->refreshSessionRepository->getAllActiveByUserId($userId, $at);
     }
 
     /**
@@ -126,7 +126,7 @@ final readonly class SessionRevocationRaceWorker implements RefreshSessionReposi
      */
     public function getByCredential(RefreshCredential $refreshCredential): ?RefreshSession
     {
-        return $this->delegate->getByCredential($refreshCredential);
+        return $this->refreshSessionRepository->getByCredential($refreshCredential);
     }
 
     /**
@@ -134,7 +134,7 @@ final readonly class SessionRevocationRaceWorker implements RefreshSessionReposi
      */
     public function getByUsedCredential(RefreshCredential $refreshCredential): ?RefreshSession
     {
-        return $this->delegate->getByUsedCredential($refreshCredential);
+        return $this->refreshSessionRepository->getByUsedCredential($refreshCredential);
     }
 
     /**
@@ -142,6 +142,6 @@ final readonly class SessionRevocationRaceWorker implements RefreshSessionReposi
      */
     public function replace(RefreshSession $expected, RefreshSession $replacement): bool
     {
-        return $this->delegate->replace($expected, $replacement);
+        return $this->refreshSessionRepository->replace($expected, $replacement);
     }
 }

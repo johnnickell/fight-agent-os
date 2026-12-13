@@ -154,19 +154,19 @@ final class BearerCredentialTest extends TestCase
             ['Basic abc.def.ghi'], ['bearer abc.def.ghi'], [' Bearer abc.def.ghi'], ['Bearer abc.def.ghi '],
             ['Bearer  abc.def.ghi'], ["Bearer\tabc.def.ghi"], ["Bearer abc.def.ghi\n"],
             ['Bearer abc.def.ghi extra'], ['Bearer abc.def.ghi='], ['Bearer '.str_repeat('a', 2049).'.b.c']
-            ] as $i => $headers
+            ] as $index => $headers
         ) {
-            yield 'header-'.$i => [$headers, '', '', '', []];
+            yield 'header-'.$index => [$headers, '', '', '', []];
         }
 
         $queries = ['?access_token=secret', '?authorization=secret', '?token=secret', '?access%5Ftoken=secret'];
-        foreach ($queries as $i => $query) {
-            yield 'query-'.$i => [['Bearer abc.def.ghi'], $query, '', '', []];
+        foreach ($queries as $index => $query) {
+            yield 'query-'.$index => [['Bearer abc.def.ghi'], $query, '', '', []];
         }
 
         $bodies = ['access_token=secret', '{"access_token":"secret"}', '{"Authorization":"secret"}', 'token=secret'];
-        foreach ($bodies as $i => $body) {
-            yield 'body-'.$i => [['Bearer abc.def.ghi'], '', $body, '', []];
+        foreach ($bodies as $index => $body) {
+            yield 'body-'.$index => [['Bearer abc.def.ghi'], '', $body, '', []];
         }
 
         yield 'cookie' => [['Bearer abc.def.ghi'], '', '', 'access_token=secret', []];

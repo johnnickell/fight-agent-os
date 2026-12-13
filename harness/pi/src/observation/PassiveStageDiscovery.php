@@ -281,7 +281,7 @@ final class PassiveStageDiscovery
                 }
             }
             if ($routes !== []) {
-                usort($routes, static fn ($a, $b) => $a[0] <=> $b[0]);
+                usort($routes, static fn ($leftRoute, $rightRoute) => $leftRoute[0] <=> $rightRoute[0]);
                 if (($routes[1][0] ?? null) === $routes[0][0]) {
                     $this->status = 'ambiguous-native-route';
 
@@ -336,10 +336,10 @@ final class PassiveStageDiscovery
         $this->status = 'monitor-endpoint-unavailable';
         $socketName = substr(str_replace('-', '', $route['generation']), 0, 24);
         $endpoint = $route['primary'].'/var/terminal/s/'.$socketName.'.sock';
-        $info = self::privatePath($endpoint, 0140000);
+        $endpointMetadata = self::privatePath($endpoint, 0140000);
         if (
-            $info['dev'] !== ($route['endpoint']['dev'] ?? null)
-            || $info['ino'] !== ($route['endpoint']['ino'] ?? null)
+            $endpointMetadata['dev'] !== ($route['endpoint']['dev'] ?? null)
+            || $endpointMetadata['ino'] !== ($route['endpoint']['ino'] ?? null)
         ) {
             return false;
         }

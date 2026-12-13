@@ -62,9 +62,9 @@ final class InvitationStatusActionTest extends TestCase
             ActivationDeliveryId::generate(),
             $kind === 'registration' ? ActivationOrigin::REGISTRATION : ActivationOrigin::PRIVATE_INVITATION
         );
-        $queries = $this->createMock(QueryBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
         $queryCount = in_array($kind, ['missing-target', 'unavailable-target'], true) ? 1 : 2;
-        $queries->expects(self::exactly($queryCount))->method('fetch')->willReturnCallback(
+        $queryBus->expects(self::exactly($queryCount))->method('fetch')->willReturnCallback(
             static function ($query) use ($kind, $target, $view) {
                 self::assertTrue($query->getUserId()->equals($target->getId()));
                 if ($query instanceof GetUserById) {
@@ -84,7 +84,7 @@ final class InvitationStatusActionTest extends TestCase
         );
         $limiter = $this->createMock(InvitationRateLimiter::class);
         $limiter->expects(self::once())->method('consume')->with($actor, InvitationOperation::STATUS);
-        $action = new ReadInvitationStatusAction($queries, $limiter, new ReadInvitationStatusResponder(
+        $action = new ReadInvitationStatusAction($queryBus, $limiter, new ReadInvitationStatusResponder(
             new JSendResponseFactory(new ResponseFactory(), new StreamFactory())
         ));
         $request = $this->request($target->getId()->toString())->withAttribute(
@@ -120,11 +120,11 @@ final class InvitationStatusActionTest extends TestCase
     #[DataProvider('invalidRequests')]
     public function testRejectsInvalidRequest(bool $authenticated): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::never())->method('fetch');
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::never())->method('fetch');
         $limiter = $this->createMock(InvitationRateLimiter::class);
         $limiter->expects(self::never())->method('consume');
-        $action = new ReadInvitationStatusAction($queries, $limiter, new ReadInvitationStatusResponder(
+        $action = new ReadInvitationStatusAction($queryBus, $limiter, new ReadInvitationStatusResponder(
             new JSendResponseFactory(new ResponseFactory(), new StreamFactory())
         ));
         $request = $this->request($authenticated ? 'not-a-user-id' : UserId::generate()->toString());

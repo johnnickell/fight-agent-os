@@ -17,8 +17,10 @@ use App\Domain\Workspace\Workspace\WorkspaceRepository;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -37,7 +39,6 @@ final class WorkspaceApplicationTest extends TestCase
     public function testBootstrapCoordinatesStateAndAudit(): void
     {
         $command = new BootstrapWorkspace(WorkspaceId::generate(), UserId::generate());
-        self::assertEquals($command, BootstrapWorkspace::fromArray($command->toArray()));
         $clock = new AccessClock(new DateTimeImmutable('2026-11-07T12:00:00Z'));
         $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
         $transactionalUnitOfWork->method('commitTransactional')->willReturnCallback(
@@ -68,8 +69,13 @@ final class WorkspaceApplicationTest extends TestCase
                 self::assertTrue($command->getOperatorId()->equals($operator));
             }
         );
-        (new BootstrapWorkspaceHandler($workspaceRepository, $audit, $transactionalUnitOfWork, $clock))
-            ->handle(CommandMessage::create($command));
+        (new BootstrapWorkspaceHandler(
+            $workspaceRepository,
+            $audit,
+            $transactionalUnitOfWork,
+            $clock,
+            $this->createStub(EventDispatcher::class)
+        ))->handle(CommandMessage::create($command));
         self::assertFalse($this->insideTransaction);
     }
 
@@ -83,7 +89,7 @@ final class WorkspaceApplicationTest extends TestCase
         $workspaceRepository->expects(self::never())->method('add');
         $workspaceRepository->method('findInitial')->willReturnOnConsecutiveCalls(null, $workspace);
         $workspaceRepository->method('getById')->with($workspace->getId())->willReturn($workspace);
-        $find = FindInitialWorkspace::fromArray((new FindInitialWorkspace())->toArray());
+        $find = new FindInitialWorkspace();
         $optional = new FindInitialWorkspaceHandler($workspaceRepository);
         self::assertNull($optional->handle(QueryMessage::create($find)));
         $current = $optional->handle(QueryMessage::create($find));
@@ -91,10 +97,60 @@ final class WorkspaceApplicationTest extends TestCase
         self::assertTrue($workspace->getId()->equals($current->getId()));
         self::assertSame($workspace->getCreatedAt(), $current->getCreatedAt());
         $get = new GetWorkspaceById($workspace->getId());
-        self::assertEquals($get, GetWorkspaceById::fromArray($get->toArray()));
         self::assertEquals($current, (new GetWorkspaceByIdHandler($workspaceRepository))->handle(
             QueryMessage::create($get)
         ));
+    }
+
+    /**
+     * Reconstructs each Workspace command and query without changing its payload fields
+     */
+    public function testWorkspaceMessagesAreFullySerializable(): void
+    {
+        $workspaceId = WorkspaceId::generate();
+        $operatorId = UserId::generate();
+        $identity = ['workspace_id' => $workspaceId->toString()];
+        $messages = [
+            [CommandMessage::create(new BootstrapWorkspace($workspaceId, $operatorId)), [
+                ...$identity,
+                'operator_id' => $operatorId->toString()
+            ]],
+            [QueryMessage::create(new FindInitialWorkspace()), []],
+            [QueryMessage::create(new GetWorkspaceById($workspaceId)), $identity]
+        ];
+        foreach ($messages as [$message, $expectedPayload]) {
+            $envelope = json_decode($message->toString(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame($expectedPayload, $envelope['payload']);
+            self::assertEquals($message->payload(), $message::arrayDeserialize($envelope)->payload());
+        }
+    }
+
+    /**
+     * Reports failed bootstrap once and preserves the original exception
+     */
+    public function testBootstrapReportsAndRethrowsTheOriginalFailure(): void
+    {
+        $command = new BootstrapWorkspace(WorkspaceId::generate(), UserId::generate());
+        $originalFailure = new RuntimeException('Private transaction error');
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method('commitTransactional')->willThrowException($originalFailure);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $eventDispatcher->expects(self::once())->method('trigger')
+            ->with(new CommandFailedEvent($command, 'Workspace bootstrap failed.'))
+            ->willThrowException(new RuntimeException('Report unavailable.'));
+        $handler = new BootstrapWorkspaceHandler(
+            $this->createStub(WorkspaceRepository::class),
+            $this->createStub(WorkspaceBootstrapAudit::class),
+            $transactionalUnitOfWork,
+            new AccessClock(new DateTimeImmutable()),
+            $eventDispatcher
+        );
+        try {
+            $handler->handle(CommandMessage::create($command));
+            self::fail('Expected the original bootstrap failure.');
+        } catch (RuntimeException $failure) {
+            self::assertSame($originalFailure, $failure);
+        }
     }
 
     /**
@@ -134,7 +190,8 @@ final class WorkspaceApplicationTest extends TestCase
             $workspaceRepository,
             $this->createStub(WorkspaceBootstrapAudit::class),
             $this->createStub(TransactionalUnitOfWork::class),
-            new AccessClock(new DateTimeImmutable('2026-11-07T12:00:00Z'))
+            new AccessClock(new DateTimeImmutable('2026-11-07T12:00:00Z')),
+            $this->createStub(EventDispatcher::class)
         );
         $this->expectException(\InvalidArgumentException::class);
         $bootstrap->handle(CommandMessage::create(

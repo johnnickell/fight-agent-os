@@ -39,16 +39,16 @@ final readonly class PostgresWayfinderCreationAudit implements WayfinderCreation
             $fact instanceof WayfinderTicketCreated => ['wayfinder_ticket_created', $fact->getTicketId()],
             default => throw new LogicException('Unsupported Wayfinder audit action.')
         };
-        $meta = $creation->meta()->toArray();
+        $eventMetadata = $creation->meta()->toArray();
         $this->connection->insert('wayfinder_creation_audit', [
             'event_id'     => $creation->id()->toString(),
             'workspace_id' => $workspaceId->toString(),
             'project_id'   => $projectId->toString(),
             'action'       => $action,
             'aggregate_id' => $aggregateId->toString(),
-            'command_id'   => $meta['command_id'],
-            'actor_type'   => $meta['actor_kind'],
-            'actor_id'     => $meta['actor_id'],
+            'command_id'   => $eventMetadata['command_id'],
+            'actor_type'   => $eventMetadata['actor_kind'],
+            'actor_id'     => $eventMetadata['actor_id'],
             'created_at'   => $creation->timestamp()->format('Y-m-d H:i:s.uP')
         ]);
     }

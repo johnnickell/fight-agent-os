@@ -36,13 +36,13 @@ final class CredentialDeliveryConfigurationTest extends TestCase
     public function testRunRejectsAnInvalidResetLink(array $overrides): void
     {
         $queryCount = 0;
-        $queries = $this->createStub(QueryBus::class);
-        $queries->method('fetch')->willReturnCallback(static function () use (&$queryCount): array {
+        $queryBus = $this->createStub(QueryBus::class);
+        $queryBus->method('fetch')->willReturnCallback(static function () use (&$queryCount): array {
             ++$queryCount;
 
             return [];
         });
-        [$exit, $output] = $this->execute(['operation' => 'run'], $queries, $overrides);
+        [$exit, $output] = $this->execute(['operation' => 'run'], $queryBus, $overrides);
 
         self::assertSame(1, $exit);
         self::assertSame(0, $queryCount);
@@ -68,11 +68,11 @@ final class CredentialDeliveryConfigurationTest extends TestCase
      */
     public function testRunAdmitsTheCanonicalResetLink(): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::exactly(2))->method('fetch')->willReturnCallback(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::exactly(2))->method('fetch')->willReturnCallback(
             static fn(FindExpiredCredentialDeliveries|FindDueCredentialDeliveries $query): array => []
         );
-        [$exit, $output] = $this->execute(['operation' => 'run'], $queries);
+        [$exit, $output] = $this->execute(['operation' => 'run'], $queryBus);
 
         self::assertSame(0, $exit);
         self::assertStringContainsString('"delivery":', $output);
@@ -90,8 +90,8 @@ final class CredentialDeliveryConfigurationTest extends TestCase
             'APP_PASSWORD_RESET_ORIGIN'   => false,
             'APP_PASSWORD_RESET_PATH'     => false
         ];
-        $queries = $this->createMock(QueryBus::class);
-        $queries->expects(self::exactly(2))->method('fetch')->willReturnCallback(
+        $queryBus = $this->createMock(QueryBus::class);
+        $queryBus->expects(self::exactly(2))->method('fetch')->willReturnCallback(
             static function (
                 FindCredentialDeliveryStatus|FindExpiredCredentialDeliveries $query
             ): array|CredentialDeliveryAbsent {
@@ -102,8 +102,8 @@ final class CredentialDeliveryConfigurationTest extends TestCase
             'operation'   => 'status',
             'purpose'     => 'password_reset',
             'delivery-id' => PasswordResetDeliveryId::generate()->toString()
-        ], $queries, $overrides);
-        [$expiry, $expiryOutput] = $this->execute(['operation' => 'expire'], $queries, $overrides);
+        ], $queryBus, $overrides);
+        [$expiry, $expiryOutput] = $this->execute(['operation' => 'expire'], $queryBus, $overrides);
 
         self::assertSame(3, $status);
         self::assertSame('{"found":false,"delivery":null}', trim($statusOutput));
@@ -116,12 +116,12 @@ final class CredentialDeliveryConfigurationTest extends TestCase
      * Runs the registered command with synthetic configuration and no real transport or persistence
      *
      * @param array<string, string>       $arguments
-     * @param QueryBus                   $queries
+     * @param QueryBus                   $queryBus
      * @param array<string, string|false> $overrides
      *
      * @return array{int, string}
      */
-    private function execute(array $arguments, QueryBus $queries, array $overrides = []): array
+    private function execute(array $arguments, QueryBus $queryBus, array $overrides = []): array
     {
         $environment = $overrides + [
             'APP_ENV'                         => 'test',
@@ -142,11 +142,11 @@ final class CredentialDeliveryConfigurationTest extends TestCase
             $container = new Container();
             $configure = require dirname(__DIR__, 3).'/config/application/credential_delivery.php';
             $configure($container);
-            $container->set(QueryBus::class, static fn(): QueryBus => $queries);
-            $commands = $this->createMock(SynchronousCommandBus::class);
-            $commands->expects(self::never())->method('execute');
-            $container->set(CommandBus::class, static fn(): CommandBus => $commands);
-            $container->set(SynchronousCommandBus::class, static fn(): SynchronousCommandBus => $commands);
+            $container->set(QueryBus::class, static fn(): QueryBus => $queryBus);
+            $commandBus = $this->createMock(SynchronousCommandBus::class);
+            $commandBus->expects(self::never())->method('execute');
+            $container->set(CommandBus::class, static fn(): CommandBus => $commandBus);
+            $container->set(SynchronousCommandBus::class, static fn(): SynchronousCommandBus => $commandBus);
             $mail = $this->createMock(MailDelivery::class);
             $mail->expects(self::never())->method('deliver');
             $container->set(MailDelivery::class, static fn(): MailDelivery => $mail);

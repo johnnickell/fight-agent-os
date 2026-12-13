@@ -18,7 +18,7 @@ final readonly class PrivateOpenApiResponder
     /**
      * Constructs PrivateOpenApiResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -27,7 +27,7 @@ final readonly class PrivateOpenApiResponder
      */
     public function unavailable(): ResponseInterface
     {
-        return $this->responses->fromEnvelope(JSendEnvelope::error('Service unavailable.'), 503, [
+        return $this->responseFactory->fromEnvelope(JSendEnvelope::error('Service unavailable.'), 503, [
             'Cache-Control' => 'no-store', 'X-Content-Type-Options' => 'nosniff'
         ]);
     }

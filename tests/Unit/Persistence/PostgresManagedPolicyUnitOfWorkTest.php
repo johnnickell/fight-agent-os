@@ -22,18 +22,18 @@ final class PostgresManagedPolicyUnitOfWorkTest extends TestCase
     #[DataProvider('availability')]
     public function testFencesPolicyApply(bool $available): void
     {
-        $transaction = $this->createMock(TransactionalUnitOfWork::class);
-        $transaction->expects(self::once())->method('commitTransactional')->willReturnCallback(
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects(self::once())->method('commitTransactional')->willReturnCallback(
             static fn(callable $operation): mixed => $operation()
         );
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchOne')->willReturn($available);
-        $unit = new PostgresManagedPolicyUnitOfWork($connection, $transaction);
+        $unitOfWork = new PostgresManagedPolicyUnitOfWork($connection, $transactionalUnitOfWork);
         $result = new \stdClass();
         if (!$available) {
             $this->expectException(StateConflict::class);
         }
-        $outcome = $unit->commitManagedPolicy(static function () use ($available, $result): object {
+        $outcome = $unitOfWork->commitManagedPolicy(static function () use ($available, $result): object {
             self::assertTrue($available);
 
             return $result;

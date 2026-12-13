@@ -96,16 +96,16 @@ final class UserLifecycleApiTest extends TestCase
         $this->observeJourneyDiagnostics($container);
         $container->set(Clock::class, static fn(): Clock => $tokens->clock);
         $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
-        $container->set(AuthenticateAccessToken::class, static fn(Container $c) => new AuthenticateAccessToken(
+        $container->set(AuthenticateAccessToken::class, static fn(Container $container) => new AuthenticateAccessToken(
             $tokens->jwt,
-            AuthorityQueries::withClock($c, $tokens->clock)
+            AuthorityQueries::withClock($container, $tokens->clock)
         ));
-        $container->set(AuthoritativePrincipalResolver::class, static fn(Container $c) =>
+        $container->set(AuthoritativePrincipalResolver::class, static fn(Container $container) =>
             new AuthoritativePrincipalResolver(
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $c->get(RoleRepository::class),
-                $c->get(PermissionRepository::class),
+                $container->get(UserRepository::class),
+                $container->get(RefreshSessionRepository::class),
+                $container->get(RoleRepository::class),
+                $container->get(PermissionRepository::class),
                 $tokens->clock
             ));
         AppFactory::setContainer($container);
@@ -151,14 +151,20 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT count(*) FROM refresh_sessions WHERE user_id = ? AND revoked = FALSE',
             [$target->getId()->toString()]
         ));
-        $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
-        self::assertSame(401, $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode());
+        $principalRequest = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
+        self::assertSame(
+            401,
+            $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+        );
         $this->check($this->request($target->getId(), 'enable'), 200, 'enable');
         $enabled = $this->container->get(UserRepository::class)->getById($target->getId());
         self::assertNotNull($enabled);
         self::assertSame('active', $enabled->getState()->value);
         self::assertSame($stored->getAuthenticationVersion(), $enabled->getAuthenticationVersion());
-        self::assertSame(401, $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode());
+        self::assertSame(
+            401,
+            $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+        );
         $audit = $this->connection->fetchAllAssociative(
             "SELECT * FROM audit_evidence WHERE action IN ('user.disabled', 'user.enabled') ORDER BY action"
         );
@@ -274,10 +280,13 @@ final class UserLifecycleApiTest extends TestCase
                 'SELECT count(*) FROM refresh_sessions WHERE user_id = ? AND revoked = FALSE',
                 [$target->getId()->toString()]
             ));
-            $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
+            $principalRequest = new ServerRequestFactory()->createServerRequest(
+                'GET',
+                'https://agent-os.test/api/v1/me'
+            );
             self::assertSame(
                 401,
-                $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+                $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
             );
             $audit = $this->connection->fetchAllAssociative(
                 'SELECT action, actor_id, subject_type, subject_id, context FROM audit_evidence ORDER BY id'
@@ -339,9 +348,9 @@ final class UserLifecycleApiTest extends TestCase
     {
         $target = $this->user(false);
         $this->tokenFor($target);
-        $audit = $this->createStub(AuditEvidenceRepository::class);
-        $audit->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
-        $this->container->set(AuditEvidenceRepository::class, static fn() => $audit);
+        $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
+        $auditEvidenceRepository->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
+        $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $this->check($this->request($target->getId(), 'disable'), 500, 'disable');
         $stored = $this->container->get(UserRepository::class)->getById($target->getId());
         self::assertNotNull($stored);
@@ -511,8 +520,11 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT count(*) FROM refresh_sessions WHERE user_id = ? AND revoked = FALSE',
             [$target->getId()->toString()]
         ));
-        $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
-        self::assertSame(401, $this->app->handle($me->withHeader('Authorization', 'Bearer '.$token))->getStatusCode());
+        $principalRequest = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me');
+        self::assertSame(
+            401,
+            $this->app->handle($principalRequest->withHeader('Authorization', 'Bearer '.$token))->getStatusCode()
+        );
         $audit = $this->connection->fetchAllAssociative(
             <<<'SQL'
                 SELECT actor_id, subject_type, subject_id, action, context FROM audit_evidence
@@ -662,9 +674,9 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT * FROM users WHERE id = ?',
             [$target->getId()->toString()]
         );
-        $audit = $this->createStub(AuditEvidenceRepository::class);
-        $audit->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
-        $this->container->set(AuditEvidenceRepository::class, static fn() => $audit);
+        $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
+        $auditEvidenceRepository->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
+        $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $body = $operation === 'restore' ? '{"confirm":true,"restoration_state":"pending_activation"}' : null;
         $this->check($this->request($target->getId(), $operation, $body), 500, $operation);
         self::assertSame($before, $this->connection->fetchAssociative(
@@ -688,9 +700,9 @@ final class UserLifecycleApiTest extends TestCase
         if ($operation === 'restore') {
             $this->check($this->request($target->getId(), 'delete'), 200, 'delete');
         }
-        $events = $this->createStub(EventDispatcher::class);
-        $events->method('trigger')->willThrowException(new \RuntimeException('private-event-failure'));
-        $this->container->set(EventDispatcher::class, static fn() => $events);
+        $eventDispatcher = $this->createStub(EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willThrowException(new \RuntimeException('private-event-failure'));
+        $this->container->set(EventDispatcher::class, static fn() => $eventDispatcher);
         $this->check($this->request($target->getId(), $operation), 500, $operation);
         self::assertSame($operation === 'delete' ? 'deleted' : 'active', $this->connection->fetchOne(
             'SELECT state FROM users WHERE id = ?',
@@ -861,9 +873,9 @@ final class UserLifecycleApiTest extends TestCase
     {
         $target = $this->user(false);
         $targetToken = $this->tokenFor($target);
-        $me = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me')
+        $principalRequest = new ServerRequestFactory()->createServerRequest('GET', 'https://agent-os.test/api/v1/me')
             ->withHeader('Authorization', 'Bearer '.$targetToken);
-        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($me)->getBody());
+        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($principalRequest)->getBody());
         $role = InstallationManagedPolicy::USER_ROLE_ID;
         $this->connection->executeStatement(
             'DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE name <> ?)',
@@ -875,9 +887,9 @@ final class UserLifecycleApiTest extends TestCase
             'SELECT count(*) FROM user_role_assignments WHERE user_id = ? AND role_id = ?',
             [$target->getId()->toString(), $role]
         ));
-        self::assertStringNotContainsString('ROLE_USER', (string) $this->app->handle($me)->getBody());
+        self::assertStringNotContainsString('ROLE_USER', (string) $this->app->handle($principalRequest)->getBody());
         self::assertSame(200, $this->roleRequest($target, $role, 'PUT')->getStatusCode());
-        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($me)->getBody());
+        self::assertStringContainsString('ROLE_USER', (string) $this->app->handle($principalRequest)->getBody());
         self::assertSame(1, (int) $this->connection->fetchOne(
             'SELECT count(*) FROM user_role_assignments WHERE user_id = ? AND role_id = ?',
             [$target->getId()->toString(), $role]
@@ -908,9 +920,9 @@ final class UserLifecycleApiTest extends TestCase
             'DELETE FROM role_permissions WHERE permission_id IN (SELECT id FROM permissions WHERE name = ?)',
             ['MANAGE_USER_ROLES']
         );
-        $bus = $this->createMock(CommandBus::class);
-        $bus->expects(self::never())->method('execute');
-        $this->container->set(CommandBus::class, static fn() => $bus);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $this->container->set(CommandBus::class, static fn() => $commandBus);
         foreach (['PUT', 'DELETE'] as $method) {
             self::assertSame(403, $this->roleRequest(
                 $target,
@@ -927,9 +939,9 @@ final class UserLifecycleApiTest extends TestCase
     public function testRoleAuthenticationAndProtectedRemovalNeverDispatch(): void
     {
         $target = $this->user(true);
-        $bus = $this->createMock(CommandBus::class);
-        $bus->expects(self::never())->method('execute');
-        $this->container->set(CommandBus::class, static fn() => $bus);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $this->container->set(CommandBus::class, static fn() => $commandBus);
         foreach (['PUT', 'DELETE'] as $method) {
             self::assertSame(401, $this->roleRequest(
                 $target,
@@ -960,9 +972,9 @@ final class UserLifecycleApiTest extends TestCase
                 [$state, $state, $target->getId()->toString()]
             );
         }
-        $bus = $this->createMock(CommandBus::class);
-        $bus->expects(self::never())->method('execute');
-        $this->container->set(CommandBus::class, static fn() => $bus);
+        $commandBus = $this->createMock(CommandBus::class);
+        $commandBus->expects(self::never())->method('execute');
+        $this->container->set(CommandBus::class, static fn() => $commandBus);
         self::assertSame(409, $this->roleRequest(
             $target,
             InstallationManagedPolicy::USER_ROLE_ID,
@@ -996,9 +1008,11 @@ final class UserLifecycleApiTest extends TestCase
             self::assertSame(200, $this->roleRequest($target, $role, 'DELETE')->getStatusCode());
         }
         $this->connection->executeStatement('TRUNCATE audit_evidence');
-        $audit = $this->createStub(AuditEvidenceRepository::class);
-        $audit->method('add')->willThrowException(new \RuntimeException('private-role-audit-failure'));
-        $this->container->set(AuditEvidenceRepository::class, static fn() => $audit);
+        $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
+        $auditEvidenceRepository->method(
+            'add'
+        )->willThrowException(new \RuntimeException('private-role-audit-failure'));
+        $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $response = $this->roleRequest($target, $role, $method);
         self::assertSame(500, $response->getStatusCode());
         self::assertStringNotContainsString('private-role-audit-failure', (string) $response->getBody());
@@ -1103,9 +1117,9 @@ final class UserLifecycleApiTest extends TestCase
         if ($status === 200) {
             self::assertSame(['status' => 'success', 'data' => null], json_decode((string) $response->getBody(), true));
         }
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress(
                 '/api/v1/users/{userId}'.($operation === 'delete' ? '' : '/'.$operation),
                 $operation === 'delete' ? 'delete' : 'post'

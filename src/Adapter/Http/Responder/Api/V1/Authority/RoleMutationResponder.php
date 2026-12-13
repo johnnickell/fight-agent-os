@@ -36,7 +36,7 @@ final readonly class RoleMutationResponder
     /**
      * Constructs RoleMutationResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -59,7 +59,7 @@ final readonly class RoleMutationResponder
             throw new StateConflict(previous: $failure);
         }
 
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(match (true) {
                 $view instanceof RoleId => new RoleCreatedData($view),
                 $view instanceof RoleRevision => new RolePermissionData($view),

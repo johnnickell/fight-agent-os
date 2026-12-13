@@ -465,14 +465,17 @@ final class BootstrapTest extends TestCase
     public function testSafeInspection(): void
     {
         $command = $this->command();
-        $progress = $this->container->get(BootstrapProgress::class);
-        self::assertSame('missing', $progress->inspect($command)->invitation());
+        $bootstrapProgress = $this->container->get(BootstrapProgress::class);
+        $userId = $command->userId();
+        $email = $command->email();
+        $operator = $command->operator();
+        self::assertSame('missing', $bootstrapProgress->inspect($userId, $email, $operator)->invitation());
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT count(*) FROM audit_evidence'));
         self::assertTrue($this->bootstrap($command)->isComplete());
         $this->connection->executeStatement("UPDATE users SET email = 'changed@example.test' WHERE id = ?", [
             (string) $command->userId()
         ]);
-        self::assertSame('unknown', $progress->inspect($command)->invitation());
+        self::assertSame('unknown', $bootstrapProgress->inspect($userId, $email, $operator)->invitation());
     }
 
     /**
@@ -486,7 +489,11 @@ final class BootstrapTest extends TestCase
             return $failure->state();
         }
 
-        return $this->container->get(BootstrapProgress::class)->inspect($command);
+        return $this->container->get(BootstrapProgress::class)->inspect(
+            $command->userId(),
+            $command->email(),
+            $command->operator()
+        );
     }
 
     /**

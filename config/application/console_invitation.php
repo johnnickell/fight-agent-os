@@ -61,7 +61,8 @@ return static function (Container $container): void {
             $container->get(InstallationAssignmentPolicy::class),
             $container->get(MembershipProgress::class),
             $container->get(TransactionalUnitOfWork::class),
-            $container->get(MembershipEvidenceRepository::class)
+            $container->get(MembershipEvidenceRepository::class),
+            $container->get(EventDispatcher::class)
         ));
     $container->set(AddUserRoleHandler::class, static fn(Container $container): AddUserRoleHandler =>
         new AddUserRoleHandler(
@@ -69,7 +70,8 @@ return static function (Container $container): void {
             $container->get(InstallationAssignmentPolicy::class),
             $container->get(MembershipProgress::class),
             $container->get(TransactionalUnitOfWork::class),
-            $container->get(MembershipEvidenceRepository::class)
+            $container->get(MembershipEvidenceRepository::class),
+            $container->get(EventDispatcher::class)
         ));
     $container->set(
         InstallationAssignmentPolicy::class,

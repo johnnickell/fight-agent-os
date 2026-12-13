@@ -27,19 +27,19 @@ final class ManagedPolicyConsoleTest extends TestCase
     public function testOperation(string $operation): void
     {
         $policy = (new InstallationCatalogFixture())->load();
-        $queries = $this->createMock(QueryBus::class);
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $queries->expects($operation === 'preview' ? self::once() : self::never())
+        $queryBus = $this->createMock(QueryBus::class);
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $queryBus->expects($operation === 'preview' ? self::once() : self::never())
             ->method('fetch')->with(self::callback(
                 static fn(PreviewManagedPolicy $query): bool => $query->getPolicy() === $policy
             ))->willReturn(new ManagedPolicyPlan([], []));
-        $commands->expects($operation === 'apply' ? self::once() : self::never())
+        $commandBus->expects($operation === 'apply' ? self::once() : self::never())
             ->method('execute')->with(self::callback(
                 static fn(ReconcileManagedPolicy $command): bool => $command->getPolicy() === $policy
             ));
         $output = '';
         $error = '';
-        $exit = (new ManagedPolicyConsole($policy, $queries, $commands))->run(
+        $exit = (new ManagedPolicyConsole($policy, $queryBus, $commandBus))->run(
             [$operation, '--internal'],
             static function (string $text) use (&$output): void {
                 $output .= $text;
@@ -68,13 +68,13 @@ final class ManagedPolicyConsoleTest extends TestCase
     #[DataProvider('operations')]
     public function testFailureIsSanitized(string $operation): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $commands = $this->createMock(SynchronousCommandBus::class);
+        $queryBus = $this->createMock(QueryBus::class);
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
         $failure = new RuntimeException('SQL password=private-token postgresql://private-host stack trace');
-        $queries->method('fetch')->willThrowException($failure);
-        $commands->method('execute')->willThrowException($failure);
+        $queryBus->method('fetch')->willThrowException($failure);
+        $commandBus->method('execute')->willThrowException($failure);
         $policy = (new InstallationCatalogFixture())->load();
-        $exit = (new ManagedPolicyConsole($policy, $queries, $commands))->run(
+        $exit = (new ManagedPolicyConsole($policy, $queryBus, $commandBus))->run(
             [$operation, '--internal'],
             static function (): void {
                 self::fail('Failure must not emit a success or partial plan.');
@@ -94,12 +94,12 @@ final class ManagedPolicyConsoleTest extends TestCase
     #[DataProvider('invalidArguments')]
     public function testInvalidArguments(array $arguments): void
     {
-        $queries = $this->createMock(QueryBus::class);
-        $commands = $this->createMock(SynchronousCommandBus::class);
-        $queries->expects(self::never())->method('fetch');
-        $commands->expects(self::never())->method('execute');
+        $queryBus = $this->createMock(QueryBus::class);
+        $commandBus = $this->createMock(SynchronousCommandBus::class);
+        $queryBus->expects(self::never())->method('fetch');
+        $commandBus->expects(self::never())->method('execute');
         $policy = (new InstallationCatalogFixture())->load();
-        self::assertSame(2, (new ManagedPolicyConsole($policy, $queries, $commands))->run(
+        self::assertSame(2, (new ManagedPolicyConsole($policy, $queryBus, $commandBus))->run(
             $arguments,
             static function (): void {
                 self::fail('Invalid input must not emit a result.');

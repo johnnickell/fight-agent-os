@@ -49,10 +49,10 @@ final class RefreshRaceWorker
             $connection = $container->get(Connection::class);
             $connection->executeStatement("SET statement_timeout = '10s'");
             $connection->executeStatement("SET lock_timeout = '5s'");
-            $tokens = new AccessTokens();
-            $tokens->clock->time = new DateTimeImmutable($input['time']);
-            $container->set(Clock::class, static fn(): Clock => $tokens->clock);
-            $container->set(TokenEncoder::class, static fn(): TokenEncoder => $tokens->jwt);
+            $accessTokenFixture = new AccessTokens();
+            $accessTokenFixture->clock->time = new DateTimeImmutable($input['time']);
+            $container->set(Clock::class, static fn(): Clock => $accessTokenFixture->clock);
+            $container->set(TokenEncoder::class, static fn(): TokenEncoder => $accessTokenFixture->jwt);
             $generator = new class implements RefreshCredentialGenerator {
                 /**
                  * @inheritDoc

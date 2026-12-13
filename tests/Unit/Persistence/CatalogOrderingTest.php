@@ -28,10 +28,10 @@ final class CatalogOrderingTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
-        $query = new QueryBuilder($connection);
-        $query->select('id')->from('users');
-        CatalogOrdering::apply($query, Pagination::strict(1, 25, $orderings));
-        self::assertSame('SELECT id FROM users ORDER BY '.$expected, $query->getSQL());
+        $queryBuilder = new QueryBuilder($connection);
+        $queryBuilder->select('id')->from('users');
+        CatalogOrdering::apply($queryBuilder, Pagination::strict(1, 25, $orderings));
+        self::assertSame('SELECT id FROM users ORDER BY '.$expected, $queryBuilder->getSQL());
     }
 
     /**
@@ -54,10 +54,10 @@ final class CatalogOrderingTest extends TestCase
     {
         $connection = $this->createStub(Connection::class);
         $connection->method('getDatabasePlatform')->willReturn(new PostgreSQLPlatform());
-        $query = new QueryBuilder($connection);
-        $query->select('name')->from('permissions');
-        CatalogOrdering::apply($query, Pagination::strict(1, 25, ['name' => 'desc']), allowName: true);
-        self::assertSame('SELECT name FROM permissions ORDER BY name COLLATE "C" DESC, id', $query->getSQL());
+        $queryBuilder = new QueryBuilder($connection);
+        $queryBuilder->select('name')->from('permissions');
+        CatalogOrdering::apply($queryBuilder, Pagination::strict(1, 25, ['name' => 'desc']), allowName: true);
+        self::assertSame('SELECT name FROM permissions ORDER BY name COLLATE "C" DESC, id', $queryBuilder->getSQL());
     }
 
     /**
@@ -65,8 +65,8 @@ final class CatalogOrderingTest extends TestCase
      */
     public function testUnsupportedField(): void
     {
-        $query = new QueryBuilder($this->createMock(Connection::class));
+        $queryBuilder = new QueryBuilder($this->createMock(Connection::class));
         $this->expectException(InvalidArgumentException::class);
-        CatalogOrdering::apply($query, Pagination::strict(1, 25, ['name' => 'asc']));
+        CatalogOrdering::apply($queryBuilder, Pagination::strict(1, 25, ['name' => 'asc']));
     }
 }

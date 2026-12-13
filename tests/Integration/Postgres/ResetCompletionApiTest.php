@@ -138,9 +138,9 @@ final class ResetCompletionApiTest extends TestCase
      */
     public function testSuccessRevokesEverySessionAndAdvancesAuthority(): void
     {
-        $auth = $this->container->get(UserAuthentication::class);
-        $first = $auth->login('reset@example.test', $this->oldPassword, false);
-        $second = $auth->login('reset@example.test', $this->oldPassword, true);
+        $authentication = $this->container->get(UserAuthentication::class);
+        $first = $authentication->login('reset@example.test', $this->oldPassword, false);
+        $second = $authentication->login('reset@example.test', $this->oldPassword, true);
         $before = $this->connection->fetchAssociative('SELECT * FROM users');
         self::assertIsArray($before);
         $observed = [];
@@ -255,13 +255,13 @@ final class ResetCompletionApiTest extends TestCase
                 $this->connection->executeStatement("UPDATE users SET state = '".$kind."'");
             }
         } else {
-            $repo = $this->container->get(PasswordResetGrantRepository::class);
-            $grant = $repo->getLatestByUserId($this->target);
+            $grantRepository = $this->container->get(PasswordResetGrantRepository::class);
+            $grant = $grantRepository->getLatestByUserId($this->target);
             self::assertNotNull($grant);
             $now = $this->clock->now();
             $replacement = $kind === 'used' ? $grant->consume($now) : $grant->revoke($now);
             self::assertTrue($this->container->get(Connection::class)->transactional(
-                fn(): bool => $repo->replace($grant, $replacement)
+                fn(): bool => $grantRepository->replace($grant, $replacement)
             ));
         }
         $body = $this->check($this->request($changes), 409);
@@ -602,9 +602,9 @@ final class ResetCompletionApiTest extends TestCase
     {
         self::assertSame($status, $response->getStatusCode());
         self::assertSame('no-store', $response->getHeaderLine('Cache-Control'));
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress('/api/v1/auth/password-reset/complete', 'post'),
             $response
         );

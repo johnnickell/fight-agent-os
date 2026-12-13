@@ -195,8 +195,8 @@ final class ActivationApiTest extends TestCase
         $invitationCredential = $this->credential;
         $resetUser = UserId::generate();
         $resetEmail = EmailAddress::fromString('purpose-reset@example.test');
-        $bus = $this->container->get(CommandBus::class);
-        $bus->execute(new InvitePendingUser(UserId::generate(), $resetUser, $resetEmail));
+        $commandBus = $this->container->get(CommandBus::class);
+        $commandBus->execute(new InvitePendingUser(UserId::generate(), $resetUser, $resetEmail));
         $this->assertResponse($this->request(['user_id' => $resetUser->toString()]), 200);
         $this->credential = $invitationCredential;
 
@@ -207,7 +207,7 @@ final class ActivationApiTest extends TestCase
             PasswordResetCredentialGenerator::class,
             static fn(): PasswordResetCredentialGenerator => $generator
         );
-        $bus->execute(new RequestPasswordReset($resetEmail));
+        $commandBus->execute(new RequestPasswordReset($resetEmail));
         $grant = $this->container->get(PasswordResetGrantRepository::class)->getLatestByUserId($resetUser);
         self::assertNotNull($grant);
         self::assertTrue($grant->matchesCredential($resetCredential));
@@ -542,7 +542,7 @@ final class ActivationApiTest extends TestCase
         }
         $children = [];
         try {
-            for ($i = 0; $i < 2; ++$i) {
+            for ($index = 0; $index < 2; ++$index) {
                 $pipes = [];
                 $process = proc_open(
                     [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\ActivationRaceWorker::run();'],
@@ -563,11 +563,11 @@ final class ActivationApiTest extends TestCase
                 fflush($pipes[0]);
                 self::assertSame('ready', trim((string) fgets($pipes[1])));
             }
-            foreach ($children as $i => [$process, $pipes]) {
+            foreach ($children as $index => [$process, $pipes]) {
                 fwrite($pipes[0], "go\n");
                 fflush($pipes[0]);
                 if (!$admission) {
-                    self::assertSame($i === 0 ? 'committed' : 'conflict', trim((string) fgets($pipes[1])));
+                    self::assertSame($index === 0 ? 'committed' : 'conflict', trim((string) fgets($pipes[1])));
                 }
             }
             if ($admission) {
@@ -649,7 +649,7 @@ SQL
         $this->assertResponse($this->request(['credential' => 'invalid']), 409);
         // Keep the real counters from expiring at a wall-clock boundary during this test.
         $this->connection->executeStatement('UPDATE activation_rate_limits SET window_end = ?', [PHP_INT_MAX]);
-        for ($i = 1; $i < 10; ++$i) {
+        for ($index = 1; $index < 10; ++$index) {
             $this->assertResponse($this->request(['credential' => 'invalid']), 409);
         }
         $response = $this->request();
@@ -772,9 +772,9 @@ SQL
         if ($status !== 200) {
             self::assertSame([], $response->getHeader('Set-Cookie'));
         }
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress('/api/v1/auth/activate', 'post'),
             $response
         );

@@ -57,6 +57,7 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -168,11 +169,11 @@ final class CheckoutLinkInspectionTest extends TestCase
     {
         $observer = $this->createMock(CheckoutObserver::class);
         $observer->expects(self::never())->method('observe');
-        $projects = $this->createMock(ProjectRepository::class);
+        $projectRepository = $this->createMock(ProjectRepository::class);
         $wrongScope = WorkspaceId::generate();
-        $projects->expects(self::once())->method('getById')->with($wrongScope, $this->project->getId())
+        $projectRepository->expects(self::once())->method('getById')->with($wrongScope, $this->project->getId())
             ->willReturn(null);
-        $previewHandler = $this->previewHandler($observer, $projects);
+        $previewHandler = $this->previewHandler($observer, $projectRepository);
 
         $this->expectException(ResourceNotFound::class);
         $previewHandler->handle(QueryMessage::create(new PreviewCheckoutLink(
@@ -265,8 +266,8 @@ final class CheckoutLinkInspectionTest extends TestCase
         foreach ($cases as [$evidence, $foreignClaim, $reason]) {
             $observer = $this->createStub(CheckoutObserver::class);
             $observer->method('observe')->willReturn($evidence);
-            $projects = $this->projectRepository($foreignClaim);
-            $previewHandler = $this->previewHandler($observer, $projects);
+            $projectRepository = $this->projectRepository($foreignClaim);
+            $previewHandler = $this->previewHandler($observer, $projectRepository);
             $view = $previewHandler->handle(QueryMessage::create(new PreviewCheckoutLink(
                 $this->host->getWorkspaceId(),
                 $this->project->getId(),
@@ -332,7 +333,7 @@ final class CheckoutLinkInspectionTest extends TestCase
     {
         $clock = new AccessClock();
         $clock->time = $this->now;
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
         $continuity = self::continuity();
         $original = self::evidence([self::REMOTE], continuity: $continuity);
         $after = match ($change) {
@@ -349,7 +350,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         };
         $observer = $this->createStub(CheckoutObserver::class);
         $observer->method('observe')->willReturnOnConsecutiveCalls($original, $after, $after);
-        $checkouts = $this->createStub(CheckoutRepository::class);
+        $checkoutRepository = $this->createStub(CheckoutRepository::class);
         if ($change === 'common-claim') {
             $claim = new Checkout(
                 CheckoutId::generate(),
@@ -359,7 +360,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $continuity->getCommonPath(),
                 str_repeat('e', 64)
             );
-            $checkouts->method('at')->willReturn(null, $claim, $claim);
+            $checkoutRepository->method('at')->willReturn(null, $claim, $claim);
         } elseif ($change === 'common-observation') {
             $claim = new Checkout(
                 CheckoutId::generate(),
@@ -369,12 +370,12 @@ final class CheckoutLinkInspectionTest extends TestCase
                 '/host/another/.git',
                 $continuity->getCommonIdentity()
             );
-            $checkouts->method('observed')->willReturn(null, $claim, $claim);
+            $checkoutRepository->method('observed')->willReturn(null, $claim, $claim);
         }
-        $worktrees = $this->createStub(WorktreeRepository::class);
+        $worktreeRepository = $this->createStub(WorktreeRepository::class);
         if ($change === 'worktree-claim') {
             $claimant = WorktreeId::generate();
-            $worktrees->method('locationClaimant')->willReturn(null, $claimant, $claimant);
+            $worktreeRepository->method('locationClaimant')->willReturn(null, $claimant, $claimant);
         } elseif ($change === 'worktree-observation') {
             $shared = new Checkout(
                 CheckoutId::generate(),
@@ -384,13 +385,19 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $continuity->getCommonPath(),
                 $continuity->getCommonIdentity()
             );
-            $checkouts->method('at')->willReturn($shared);
+            $checkoutRepository->method('at')->willReturn($shared);
             $observed = WorktreeId::generate();
-            $worktrees->method('observed')->willReturn(null, $observed, $observed);
+            $worktreeRepository->method('observed')->willReturn(null, $observed, $observed);
         }
         $reader = new InspectCheckoutLink($observer);
-        $projects = $this->projectRepository();
-        $previewHandler = $this->previewHandler($observer, $projects, $proofs, $checkouts, $worktrees);
+        $projectRepository = $this->projectRepository();
+        $previewHandler = $this->previewHandler(
+            $observer,
+            $projectRepository,
+            $linkConfirmation,
+            $checkoutRepository,
+            $worktreeRepository
+        );
         $proposal = $previewHandler->handle(QueryMessage::create(new PreviewCheckoutLink(
             $this->host->getWorkspaceId(),
             $this->project->getId(),
@@ -416,20 +423,21 @@ final class CheckoutLinkInspectionTest extends TestCase
             $proposal->getConfirmation()
         );
         self::assertEquals($command, LinkCheckout::fromArray($command->toArray()));
-        $uow = $this->createMock(TransactionalUnitOfWork::class);
-        $uow->expects($change === 'same' ? self::once() : self::never())->method('commitTransactional')
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects($change === 'same' ? self::once() : self::never())
+            ->method('commitTransactional')
             ->willReturnCallback(static fn(callable $write): mixed => $write());
         $audit = $this->createMock(CheckoutLinkAudit::class);
         $audit->expects($change === 'same' ? self::once() : self::never())->method('linked');
         $handler = new LinkCheckoutHandler(
             $reader,
-            $projects,
+            $projectRepository,
             $this->hostRepository(),
-            $proofs,
-            $checkouts,
-            $worktrees,
+            $linkConfirmation,
+            $checkoutRepository,
+            $worktreeRepository,
             $audit,
-            $uow,
+            $transactionalUnitOfWork,
             $this->createStub(EventDispatcher::class),
             $clock
         );
@@ -520,17 +528,17 @@ final class CheckoutLinkInspectionTest extends TestCase
      * Links and designates with audit inside the transaction and notification only afterwards
      */
     #[DataProvider('existingCheckoutCases')]
-    public function testLinkThenDesignate(bool $existing): void
+    public function testLinkThenDesignate(bool $existing, bool $publicationFails = false): void
     {
         $clock = new AccessClock();
         $clock->time = $this->now;
         $facts = self::continuity();
         $evidence = self::evidence([self::REMOTE], continuity: $facts);
-        $projects = $this->projectRepository();
+        $projectRepository = $this->projectRepository();
         $observer = $this->createStub(CheckoutObserver::class);
         $observer->method('observe')->willReturn($evidence, $evidence, $evidence, $evidence, null);
         $reader = new InspectCheckoutLink($observer);
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
         $workspaceId = $this->host->getWorkspaceId();
         $projectId = $this->project->getId();
         $hostId = $this->host->getId();
@@ -562,19 +570,19 @@ final class CheckoutLinkInspectionTest extends TestCase
             $evidence->getApprovalIdentity(),
             directoryIdentity: $facts->getDirectoryIdentity()
         );
-        $checkouts = $this->createMock(CheckoutRepository::class);
-        $checkouts->expects(self::exactly(2))->method('advanceProjectRevision')->with($this->project);
-        $checkouts->expects(self::exactly(3))->method('at')->with($hostId, $facts->getCommonPath())
+        $checkoutRepository = $this->createMock(CheckoutRepository::class);
+        $checkoutRepository->expects(self::exactly(2))->method('advanceProjectRevision')->with($this->project);
+        $checkoutRepository->expects(self::exactly(3))->method('at')->with($hostId, $facts->getCommonPath())
             ->willReturn($existing ? $checkout : null);
-        $checkouts->expects($existing ? self::never() : self::once())->method('add')->with($saved);
-        $worktrees = $this->createMock(WorktreeRepository::class);
-        $worktrees->expects(self::once())->method('add')->with($worktree);
-        $worktrees->expects(self::once())->method('get')->with($projectId, $worktreeId)->willReturn($worktree);
-        $worktrees->expects(self::once())->method('designate')->with($worktree);
-        $worktrees->method('forProject')->with($projectId)->willReturn([$worktree]);
+        $checkoutRepository->expects($existing ? self::never() : self::once())->method('add')->with($saved);
+        $worktreeRepository = $this->createMock(WorktreeRepository::class);
+        $worktreeRepository->expects(self::once())->method('add')->with($worktree);
+        $worktreeRepository->expects(self::once())->method('get')->with($projectId, $worktreeId)->willReturn($worktree);
+        $worktreeRepository->expects(self::once())->method('designate')->with($worktree);
+        $worktreeRepository->method('forProject')->with($projectId)->willReturn([$worktree]);
         $order = new ArrayObject();
-        $uow = $this->createMock(TransactionalUnitOfWork::class);
-        $uow->expects(self::exactly(2))->method('commitTransactional')->willReturnCallback(
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects(self::exactly(2))->method('commitTransactional')->willReturnCallback(
             static function (callable $operation) use ($order): mixed {
                 $order->append('begin');
                 $result = $operation();
@@ -592,7 +600,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             ->willReturnCallback(static function () use ($order): void {
                 $order->append('designation audit');
             });
-        $events = $this->createMock(EventDispatcher::class);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
         $expected = [
             new WorktreeLinked($checkout->getId(), $worktreeId),
             new WorktreeDesignated($projectId, $worktreeId)
@@ -600,15 +608,39 @@ final class CheckoutLinkInspectionTest extends TestCase
         if (!$existing) {
             array_unshift($expected, new CheckoutLinked($projectId, $checkoutId));
         }
-        $events->expects(self::exactly(count($expected)))->method('trigger')->willReturnCallback(
-            static function (CheckoutLinked|WorktreeLinked|WorktreeDesignated $event) use (&$expected, $order): void {
-                $order->append($event::class);
-                self::assertEquals(array_shift($expected), $event);
-                self::assertEquals($event, $event::fromArray($event->toArray()));
+        $publicationFailure = new \RuntimeException('Private delivery failure.');
+        $failures = [];
+        $expectedCount = count($expected) + ($publicationFails ? 2 : 0);
+        $eventDispatcher->expects(
+            self::exactly($expectedCount)
+        )->method('trigger')->willReturnCallback(static function (
+            CheckoutLinked|WorktreeLinked|WorktreeDesignated|CommandFailedEvent $event
+        ) use (
+            &$expected,
+            &$failures,
+            $order,
+            $publicationFails,
+            $publicationFailure
+        ): void {
+            $order->append($event::class);
+            if ($event instanceof CommandFailedEvent) {
+                $failures[] = $event;
+                throw new \RuntimeException('Report unavailable.');
             }
-        );
+            self::assertEquals(array_shift($expected), $event);
+            self::assertEquals($event, $event::fromArray($event->toArray()));
+            if ($publicationFails && !$event instanceof CheckoutLinked) {
+                throw $publicationFailure;
+            }
+        });
 
-        $previewHandler = $this->previewHandler($observer, $projects, $proofs, $checkouts, $worktrees);
+        $previewHandler = $this->previewHandler(
+            $observer,
+            $projectRepository,
+            $linkConfirmation,
+            $checkoutRepository,
+            $worktreeRepository
+        );
         $preview = $previewHandler->handle(QueryMessage::create(new PreviewCheckoutLink(
             $workspaceId,
             $projectId,
@@ -630,23 +662,35 @@ final class CheckoutLinkInspectionTest extends TestCase
             $preview->getConfirmation()
         );
         self::assertSame(LinkCheckout::class, LinkCheckoutHandler::commandRegistration());
-        new LinkCheckoutHandler(
+        $linkHandler = new LinkCheckoutHandler(
             $reader,
-            $projects,
+            $projectRepository,
             $this->hostRepository(),
-            $proofs,
-            $checkouts,
-            $worktrees,
+            $linkConfirmation,
+            $checkoutRepository,
+            $worktreeRepository,
             $audit,
-            $uow,
-            $events,
+            $transactionalUnitOfWork,
+            $eventDispatcher,
             $clock
-        )
-            ->handle(CommandMessage::create($link));
+        );
+        try {
+            $linkHandler->handle(CommandMessage::create($link));
+            self::assertFalse($publicationFails);
+        } catch (\RuntimeException $failure) {
+            self::assertTrue($publicationFails);
+            self::assertSame($publicationFailure, $failure);
+        }
         $query = new ListProjectCheckouts($workspaceId, $projectId);
         self::assertEquals($query, ListProjectCheckouts::fromArray($query->toArray()));
         self::assertSame(ListProjectCheckouts::class, ListProjectCheckoutsHandler::queryRegistration());
-        $handler = new ListProjectCheckoutsHandler($projects, $worktrees, $reader, $this->hostRepository(), $audit);
+        $handler = new ListProjectCheckoutsHandler(
+            $projectRepository,
+            $worktreeRepository,
+            $reader,
+            $this->hostRepository(),
+            $audit
+        );
         $view = $handler->handle(QueryMessage::create($query));
         self::assertSame($checkout->getId(), $view->getWorktrees()[0]->getCheckoutId());
         self::assertTrue($view->getWorktrees()[0]->isAvailable());
@@ -655,36 +699,50 @@ final class CheckoutLinkInspectionTest extends TestCase
         $designate = new DesignateWorktree($workspaceId, $projectId, $worktreeId, $this->actorId, $view->getRevision());
         self::assertEquals($designate, DesignateWorktree::fromArray($designate->toArray()));
         self::assertSame(DesignateWorktree::class, DesignateWorktreeHandler::commandRegistration());
-        new DesignateWorktreeHandler(
-            $projects,
+        $designationHandler = new DesignateWorktreeHandler(
+            $projectRepository,
             $reader,
             $this->hostRepository(),
-            $checkouts,
-            $worktrees,
+            $checkoutRepository,
+            $worktreeRepository,
             $audit,
-            $uow,
-            $events,
+            $transactionalUnitOfWork,
+            $eventDispatcher,
             $clock
-        )
-            ->handle(CommandMessage::create($designate));
+        );
+        try {
+            $designationHandler->handle(CommandMessage::create($designate));
+            self::assertFalse($publicationFails);
+        } catch (\RuntimeException $failure) {
+            self::assertTrue($publicationFails);
+            self::assertSame($publicationFailure, $failure);
+        }
+        $failureEvents = $publicationFails ? [CommandFailedEvent::class] : [];
         self::assertSame([
             'begin', 'link audit', 'commit', ...($existing ? [] : [CheckoutLinked::class]), WorktreeLinked::class,
-            'begin', 'designation audit', 'commit', WorktreeDesignated::class
+            ...$failureEvents, 'begin', 'designation audit', 'commit', WorktreeDesignated::class, ...$failureEvents
         ], $order->getArrayCopy());
+        if ($publicationFails) {
+            self::assertSame(['operation' => 'link_checkout'], $failures[0]->getCommand()->toArray());
+            self::assertSame('Checkout link committed; event delivery failed.', $failures[0]->getErrorMessage());
+            self::assertSame($designate, $failures[1]->getCommand());
+            self::assertSame('Worktree designation committed; event delivery failed.', $failures[1]->getErrorMessage());
+        }
         $unavailable = $handler->handle(QueryMessage::create($query))->getWorktrees()[0];
         self::assertSame($worktreeId, $unavailable->getWorktreeId());
         self::assertFalse($unavailable->isAvailable());
     }
 
     /**
-     * Exercises both a new Checkout and adding a distinct linked Worktree
+     * Exercises new and existing Checkouts, including committed writes with unavailable event delivery
      *
-     * @return iterable<array{bool}>
+     * @return iterable<array{bool, 1?: bool}>
      */
     public static function existingCheckoutCases(): iterable
     {
         yield 'new' => [false];
         yield 'same common directory' => [true];
+        yield 'committed writes with delivery failures' => [false, true];
     }
 
     /**
@@ -700,16 +758,16 @@ final class CheckoutLinkInspectionTest extends TestCase
         $workspaceId = $this->project->getWorkspaceId();
         $projectId = $this->project->getId();
         $worktreeId = WorktreeId::generate();
-        $projects = $this->createStub(ProjectRepository::class);
-        $projects->method('getById')->willReturnOnConsecutiveCalls(
+        $projectRepository = $this->createStub(ProjectRepository::class);
+        $projectRepository->method('getById')->willReturnOnConsecutiveCalls(
             $reason === 'missing project' ? null : $this->project,
             $reason === 'unavailable' ? $this->project : null
         );
         $observer = $this->createStub(CheckoutObserver::class);
         $reader = new InspectCheckoutLink($observer);
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
-        $checkouts = $this->createStub(CheckoutRepository::class);
-        $worktrees = $this->createStub(WorktreeRepository::class);
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('a', 32));
+        $checkoutRepository = $this->createStub(CheckoutRepository::class);
+        $worktreeRepository = $this->createStub(WorktreeRepository::class);
         if (in_array($reason, ['unavailable', 'superseded', 'project disappeared'], true)) {
             $facts = self::continuity();
             $checkout = new Checkout(
@@ -721,7 +779,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $facts->getCommonIdentity(),
                 superseded: $reason === 'superseded'
             );
-            $worktrees->method('get')->willReturn(new Worktree(
+            $worktreeRepository->method('get')->willReturn(new Worktree(
                 $worktreeId,
                 $checkout,
                 self::ROOT,
@@ -731,11 +789,12 @@ final class CheckoutLinkInspectionTest extends TestCase
                 str_repeat('a', 64)
             ));
         }
-        $uow = $this->createMock(TransactionalUnitOfWork::class);
-        $uow->expects(self::never())->method('commitTransactional');
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects(self::never())->method('commitTransactional');
         $audit = $this->createStub(CheckoutLinkAudit::class);
-        $events = $this->createMock(EventDispatcher::class);
-        $events->expects(self::never())->method('trigger');
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $reportsFailure = $operation === 'designate' && $reason !== 'wrong message';
+        $eventDispatcher->expects($reportsFailure ? self::once() : self::never())->method('trigger');
         $link = new LinkCheckout(
             $workspaceId,
             $projectId,
@@ -760,55 +819,61 @@ final class CheckoutLinkInspectionTest extends TestCase
         }
         $this->expectException($exception);
         if ($operation === 'list') {
-            $handler = new ListProjectCheckoutsHandler($projects, $worktrees, $reader, $this->hostRepository(), $audit);
+            $handler = new ListProjectCheckoutsHandler(
+                $projectRepository,
+                $worktreeRepository,
+                $reader,
+                $this->hostRepository(),
+                $audit
+            );
             $handler->handle(QueryMessage::create($query));
         } elseif ($operation === 'explain') {
             new ExplainCheckoutMatchHandler(
                 $reader,
-                $projects,
+                $projectRepository,
                 $this->hostRepository(),
-                $proofs,
-                $checkouts,
-                $worktrees
+                $linkConfirmation,
+                $checkoutRepository,
+                $worktreeRepository
             )->handle(QueryMessage::create($query));
         } elseif ($operation === 'relink') {
             new RelinkCheckoutHandler(
                 $reader,
-                $projects,
+                $projectRepository,
                 $this->hostRepository(),
-                $proofs,
-                $checkouts,
-                $worktrees,
+                $linkConfirmation,
+                $checkoutRepository,
+                $worktreeRepository,
                 $audit,
-                $uow,
-                $events,
+                $transactionalUnitOfWork,
+                $eventDispatcher,
                 $clock
             )
                 ->handle(CommandMessage::create($designate));
         } elseif ($operation === 'link') {
             new LinkCheckoutHandler(
                 $reader,
-                $projects,
+                $projectRepository,
                 $this->hostRepository(),
-                $proofs,
-                $checkouts,
-                $worktrees,
+                $linkConfirmation,
+                $checkoutRepository,
+                $worktreeRepository,
                 $audit,
-                $uow,
-                $events,
+                $transactionalUnitOfWork,
+                $eventDispatcher,
                 $clock
             )
                 ->handle(CommandMessage::create($designate));
         } else {
             new DesignateWorktreeHandler(
-                $projects,
+                $projectRepository,
                 $reader,
                 $this->hostRepository(),
-                $checkouts,
-                $worktrees,
+                $checkoutRepository,
+                $worktreeRepository,
                 $audit,
-                $uow,
-                $events,
+                $transactionalUnitOfWork,
+                $eventDispatcher,
                 $clock
             )
                 ->handle(CommandMessage::create($reason === 'wrong message' ? $link : $designate));
@@ -835,8 +900,8 @@ final class CheckoutLinkInspectionTest extends TestCase
         $workspaceId = $project->getWorkspaceId();
         $projectId = $project->getId();
         $current = $project;
-        $projects = $this->createStub(ProjectRepository::class);
-        $projects->method('getById')->willReturnCallback(static function () use (&$current): Project {
+        $projectRepository = $this->createStub(ProjectRepository::class);
+        $projectRepository->method('getById')->willReturnCallback(static function () use (&$current): Project {
             return $current;
         });
         $facts = self::continuity();
@@ -858,18 +923,18 @@ final class CheckoutLinkInspectionTest extends TestCase
             $facts->getWorktreeIdentity(),
             $evidence->getApprovalIdentity()
         );
-        $worktrees = $this->createMock(WorktreeRepository::class);
-        $worktrees->expects(self::once())->method('get')->with($projectId, $worktree->getId())
+        $worktreeRepository = $this->createMock(WorktreeRepository::class);
+        $worktreeRepository->expects(self::once())->method('get')->with($projectId, $worktree->getId())
             ->willReturnCallback(static function () use (&$current, $updated, $worktree): Worktree {
                 $current = $updated;
 
                 return $worktree;
             });
-        $worktrees->expects(self::never())->method('designate');
+        $worktreeRepository->expects(self::never())->method('designate');
         $observer = $this->createStub(CheckoutObserver::class);
         $observer->method('observe')->willReturn($evidence);
-        $checkouts = $this->createStub(CheckoutRepository::class);
-        $checkouts->method('advanceProjectRevision')->willReturnCallback(
+        $checkoutRepository = $this->createStub(CheckoutRepository::class);
+        $checkoutRepository->method('advanceProjectRevision')->willReturnCallback(
             static function (Project $expected) use (&$current): void {
                 if ($expected->getSourceRevision() !== $current->getSourceRevision()) {
                     throw new ProjectConflict('checkout_revision');
@@ -877,8 +942,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             }
         );
         $transactions = 0;
-        $uow = $this->createStub(TransactionalUnitOfWork::class);
-        $uow->method('commitTransactional')->willReturnCallback(
+        $transactionalUnitOfWork = $this->createStub(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->method('commitTransactional')->willReturnCallback(
             static function (callable $write) use (&$transactions): mixed {
                 ++$transactions;
 
@@ -887,19 +952,24 @@ final class CheckoutLinkInspectionTest extends TestCase
         );
         $audit = $this->createMock(CheckoutLinkAudit::class);
         $audit->expects(self::never())->method('designated');
-        $events = $this->createMock(EventDispatcher::class);
-        $events->expects(self::never())->method('trigger');
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
+        $reported = null;
+        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
+            static function (CommandFailedEvent $event) use (&$reported): void {
+                $reported = $event;
+            }
+        );
         $clock = new AccessClock();
         $clock->time = $this->now;
         $handler = new DesignateWorktreeHandler(
-            $projects,
+            $projectRepository,
             new InspectCheckoutLink($observer),
             $this->hostRepository(),
-            $checkouts,
-            $worktrees,
+            $checkoutRepository,
+            $worktreeRepository,
             $audit,
-            $uow,
-            $events,
+            $transactionalUnitOfWork,
+            $eventDispatcher,
             $clock
         );
 
@@ -916,6 +986,8 @@ final class CheckoutLinkInspectionTest extends TestCase
             self::assertSame($reason, $conflict->getReason());
             self::assertSame($stillSelected ? 1 : 0, $transactions);
         }
+        self::assertInstanceOf(CommandFailedEvent::class, $reported);
+        self::assertSame('Worktree designation failed.', $reported->getErrorMessage());
     }
 
     /**
@@ -1001,14 +1073,14 @@ final class CheckoutLinkInspectionTest extends TestCase
             $worktreeIdentity,
             str_repeat('a', 64)
         );
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('d', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('d', 32));
         self::assertSame(
             '1796130600.be06ddd97bf505f8dc96eb027a973ce198e679ac3ad5284fc2b322500a49c15c',
-            $proofs->issue($actor, $project, $host, $evidence)
+            $linkConfirmation->issue($actor, $project, $host, $evidence)
         );
         self::assertSame(
             '1796130600.f1f3437a5eb713ab06b5355890f70db672bc819e1217223419d49820b1bc0947',
-            $proofs->issue($actor, $project, $host, $evidence, $worktree)
+            $linkConfirmation->issue($actor, $project, $host, $evidence, $worktree)
         );
     }
 
@@ -1266,7 +1338,7 @@ final class CheckoutLinkInspectionTest extends TestCase
                 $remotes[] = ['name' => 'upstream', 'kind' => 'url', 'locator' => 'https://example.test/upstream.git'];
             }
         }
-        $projects = $this->projectRepository($case === 'ambiguous');
+        $projectRepository = $this->projectRepository($case === 'ambiguous');
         $mount = str_starts_with($case, 'remount') ? 'new approved activation' : 'approved mount revision 1, readonly';
         $evidence = $case === 'unavailable' ? null : self::evidence(
             $remotes,
@@ -1299,14 +1371,16 @@ final class CheckoutLinkInspectionTest extends TestCase
 
                 return $location === $path ? $evidence : ($case === 'old-still-visible' ? $oldEvidence : null);
             });
-        $checkouts = $this->createStub(CheckoutRepository::class);
+        $checkoutRepository = $this->createStub(CheckoutRepository::class);
         if ($case === 'common-claim-after-preview') {
-            $checkouts->method('at')->willReturn(null, $claim);
+            $checkoutRepository->method('at')->willReturn(null, $claim);
         } else {
-            $checkouts->method('at')->willReturn($claim);
+            $checkoutRepository->method('at')->willReturn($claim);
         }
         if (in_array($case, ['move-unselected', 'superseded', 'foreign-observation'], true)) {
-            $checkouts->method('observed')->willReturn($case !== 'foreign-observation' ? $checkout : new Checkout(
+            $checkoutRepository->method(
+                'observed'
+            )->willReturn($case !== 'foreign-observation' ? $checkout : new Checkout(
                 CheckoutId::generate(),
                 $this->host->getWorkspaceId(),
                 ProjectId::generate(),
@@ -1328,25 +1402,25 @@ final class CheckoutLinkInspectionTest extends TestCase
                 '/host/separate/.git',
                 $candidate->getCommonIdentity()
             );
-            $checkouts->method('observed')->willReturn(
+            $checkoutRepository->method('observed')->willReturn(
                 str_ends_with($case, 'after-preview') ? null : $other,
                 $other
             );
         } elseif (in_array($case, ['move', 'remount'], true)) {
-            $checkouts->method('observed')->willReturn($checkout);
+            $checkoutRepository->method('observed')->willReturn($checkout);
         }
-        $trees = $this->createStub(WorktreeRepository::class);
+        $worktreeRepository = $this->createStub(WorktreeRepository::class);
         if ($case === 'move-worktree-observation-conflict') {
-            $trees->method('observed')->willReturn(WorktreeId::generate());
+            $worktreeRepository->method('observed')->willReturn(WorktreeId::generate());
         } elseif (in_array($case, ['remount', 'remount-verified-common'], true)) {
-            $trees->method('observed')->willReturn($old->getId());
+            $worktreeRepository->method('observed')->willReturn($old->getId());
         }
         if ($case === 'worktree-claim-after-preview') {
-            $trees->method('locationClaimant')->willReturn(null, WorktreeId::generate());
+            $worktreeRepository->method('locationClaimant')->willReturn(null, WorktreeId::generate());
         } elseif ($case === 'sibling-worktree-claim') {
-            $trees->method('locationClaimant')->willReturn(WorktreeId::generate());
+            $worktreeRepository->method('locationClaimant')->willReturn(WorktreeId::generate());
         } elseif (in_array($case, ['remount', 'remount-unselected'], true)) {
-            $trees->method('locationClaimant')->willReturn($old->getId());
+            $worktreeRepository->method('locationClaimant')->willReturn($old->getId());
         }
         if (in_array($case, ['move', 'changed-impact', 'changed-move-impact'], true)) {
             $sibling = new Worktree(
@@ -1379,15 +1453,17 @@ final class CheckoutLinkInspectionTest extends TestCase
                     $oldEvidence->getApprovalIdentity()
                 );
             }
-            $trees->method('forProject')->willReturn($case === 'move' ? $withSibling : $worktrees, $withSibling);
+            $worktreeRepository->method(
+                'forProject'
+            )->willReturn($case === 'move' ? $withSibling : $worktrees, $withSibling);
         } else {
-            $trees->method('forProject')->willReturn($worktrees);
+            $worktreeRepository->method('forProject')->willReturn($worktrees);
         }
-        $trees->method('get')->willReturn($old);
+        $worktreeRepository->method('get')->willReturn($old);
         $clock = new AccessClock();
         $clock->time = $this->now;
         $reader = new InspectCheckoutLink($observer);
-        $proofs = new CheckoutLinkConfirmation($clock, str_repeat('k', 32));
+        $linkConfirmation = new CheckoutLinkConfirmation($clock, str_repeat('k', 32));
         $query = new ExplainCheckoutMatch(
             $this->host->getWorkspaceId(),
             $this->project->getId(),
@@ -1409,11 +1485,11 @@ final class CheckoutLinkInspectionTest extends TestCase
             ExplainCheckoutMatchHandler::queryRegistration(),
             new ExplainCheckoutMatchHandler(
                 $reader,
-                $projects,
+                $projectRepository,
                 $this->hostRepository(),
-                $proofs,
-                $checkouts,
-                $trees
+                $linkConfirmation,
+                $checkoutRepository,
+                $worktreeRepository
             )
         );
         $view = new RoutingQueryBus($queryRouter)->fetch($query);
@@ -1484,38 +1560,48 @@ final class CheckoutLinkInspectionTest extends TestCase
         $observations = [];
         $stale = $claimChanged || $archiveOnCandidate
             || in_array($case, ['stale-relink', 'changed-impact', 'changed-move-impact'], true);
-        $uow = $this->createMock(TransactionalUnitOfWork::class);
-        $uow->expects($stale ? self::never() : self::once())->method('commitTransactional')->willReturnCallback(
-            static function (callable $effect) use ($order): void {
-                $effect();
-                $order->append('commit');
-            }
-        );
-        $events = $this->createMock(EventDispatcher::class);
+        $transactionalUnitOfWork = $this->createMock(TransactionalUnitOfWork::class);
+        $transactionalUnitOfWork->expects($stale ? self::never() : self::once())
+            ->method('commitTransactional')->willReturnCallback(
+                static function (callable $effect) use ($order): void {
+                    $effect();
+                    $order->append('commit');
+                }
+            );
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
         $expected = new CheckoutRelinked(
             $this->project->getId(),
             $case === 'replacement' ? $command->getReplacementCheckoutId() : $old->getCheckout()->getId()
         );
-        $events->expects($stale ? self::never() : self::once())->method('trigger')->willReturnCallback(
-            static function (CheckoutRelinked $event) use ($order, $expected): void {
-                self::assertEquals($expected, $event);
-                self::assertEquals($expected, CheckoutRelinked::fromArray($event->toArray()));
-                self::assertSame(['commit'], $order->getArrayCopy());
+        $reported = null;
+        $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(static function (
+            CheckoutRelinked|CommandFailedEvent $event
+        ) use (
+            &$reported,
+            $order,
+            $expected
+        ): void {
+            $reported = $event;
+            if ($event instanceof CommandFailedEvent) {
+                throw new \RuntimeException('Report unavailable.');
             }
-        );
+            self::assertEquals($expected, $event);
+            self::assertEquals($expected, CheckoutRelinked::fromArray($event->toArray()));
+            self::assertSame(['commit'], $order->getArrayCopy());
+        });
         if ($stale) {
             $this->expectException(ProjectConflict::class);
         }
         $handler = new RelinkCheckoutHandler(
             $reader,
-            $projects,
+            $projectRepository,
             $this->hostRepository(),
-            $proofs,
-            $checkouts,
-            $trees,
+            $linkConfirmation,
+            $checkoutRepository,
+            $worktreeRepository,
             $this->createStub(CheckoutLinkAudit::class),
-            $uow,
-            $events,
+            $transactionalUnitOfWork,
+            $eventDispatcher,
             $clock
         );
         $commandRouter = new InMemoryCommandRouter();
@@ -1530,8 +1616,15 @@ final class CheckoutLinkInspectionTest extends TestCase
             if ($claimChanged) {
                 self::assertSame('physical_claim_conflict', $conflict->getReason());
             }
+            self::assertInstanceOf(CommandFailedEvent::class, $reported);
+            self::assertSame('Checkout relink failed.', $reported->getErrorMessage());
+            $attempt = $reported->getCommand();
+            $envelope = json_decode(CommandMessage::create($attempt)->toString(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertSame(['operation' => 'relink_checkout'], $envelope['payload']);
+            self::assertEquals($attempt, CommandMessage::arrayDeserialize($envelope)->payload());
             throw $conflict;
         }
+        self::assertInstanceOf(CheckoutRelinked::class, $reported);
     }
 
     /**
@@ -1641,21 +1734,21 @@ final class CheckoutLinkInspectionTest extends TestCase
      */
     private function previewHandler(
         CheckoutObserver $observer,
-        ?ProjectRepository $projects = null,
-        ?CheckoutLinkConfirmation $proofs = null,
-        ?CheckoutRepository $checkouts = null,
-        ?WorktreeRepository $worktrees = null
+        ?ProjectRepository $projectRepository = null,
+        ?CheckoutLinkConfirmation $linkConfirmation = null,
+        ?CheckoutRepository $checkoutRepository = null,
+        ?WorktreeRepository $worktreeRepository = null
     ): PreviewCheckoutLinkHandler {
         $clock = new AccessClock();
         $clock->time = $this->now;
 
         return new PreviewCheckoutLinkHandler(
             new InspectCheckoutLink($observer),
-            $projects ?? $this->projectRepository(),
+            $projectRepository ?? $this->projectRepository(),
             $this->hostRepository(),
-            $proofs ?? new CheckoutLinkConfirmation($clock, str_repeat('a', 32)),
-            $checkouts ?? $this->createStub(CheckoutRepository::class),
-            $worktrees ?? $this->createStub(WorktreeRepository::class)
+            $linkConfirmation ?? new CheckoutLinkConfirmation($clock, str_repeat('a', 32)),
+            $checkoutRepository ?? $this->createStub(CheckoutRepository::class),
+            $worktreeRepository ?? $this->createStub(WorktreeRepository::class)
         );
     }
 

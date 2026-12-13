@@ -16,7 +16,7 @@ final readonly class GenerateExceptionalReferenceResponder
     /**
      * Constructs GenerateExceptionalReferenceResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -25,7 +25,7 @@ final readonly class GenerateExceptionalReferenceResponder
      */
     public function respond(string $reference): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new ExceptionalReferenceData($reference)),
             200,
             ['Cache-Control' => 'no-store']

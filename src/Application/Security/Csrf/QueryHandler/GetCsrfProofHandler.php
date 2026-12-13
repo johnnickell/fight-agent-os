@@ -25,9 +25,9 @@ final readonly class GetCsrfProofHandler implements QueryHandler
      * Constructs GetCsrfProofHandler
      */
     public function __construct(
-        private CsrfNonceGenerator $nonces,
+        private CsrfNonceGenerator $nonceGenerator,
         private CsrfClock $clock,
-        private CsrfProofs $proofs
+        private CsrfProofs $csrfProofs
     ) {
     }
 
@@ -44,18 +44,19 @@ final readonly class GetCsrfProofHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): CsrfProofView
     {
+        /** @var GetCsrfProof $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof GetCsrfProof) {
+        if ($queryMessage->payloadType()->toClassName() !== GetCsrfProof::class) {
             throw new InvalidArgumentException('Unexpected CSRF query.');
         }
 
         $newNonce = $query->nonce === null;
-        $nonce = $query->nonce ?? $this->nonces->generate();
+        $nonce = $query->nonce ?? $this->nonceGenerator->generate();
         $expiresAt = $this->clock->now() + 900;
 
         return new CsrfProofView(
             $nonce,
-            new CsrfProof($this->proofs->sign($nonce, $expiresAt), $expiresAt),
+            new CsrfProof($this->csrfProofs->sign($nonce, $expiresAt), $expiresAt),
             $newNonce
         );
     }

@@ -37,8 +37,9 @@ final readonly class PreviewWayfinderTicketCreationHandler implements QueryHandl
      */
     public function handle(QueryMessage $queryMessage): WayfinderCreationPreview
     {
+        /** @var PreviewWayfinderTicketCreation $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof PreviewWayfinderTicketCreation) {
+        if ($queryMessage->payloadType()->toClassName() !== PreviewWayfinderTicketCreation::class) {
             throw new InvalidArgumentException('Unexpected Wayfinder ticket preview query.');
         }
 

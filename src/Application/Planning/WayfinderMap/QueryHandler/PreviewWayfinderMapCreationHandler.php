@@ -37,8 +37,9 @@ final readonly class PreviewWayfinderMapCreationHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): WayfinderCreationPreview
     {
+        /** @var PreviewWayfinderMapCreation $query */
         $query = $queryMessage->payload();
-        if (!$query instanceof PreviewWayfinderMapCreation) {
+        if ($queryMessage->payloadType()->toClassName() !== PreviewWayfinderMapCreation::class) {
             throw new InvalidArgumentException('Unexpected Wayfinder map preview query.');
         }
 

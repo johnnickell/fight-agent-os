@@ -22,7 +22,7 @@ final class Teardown
         $main = $installation->main;
         $checkout = $installation->checkout;
         $project = $installation->project;
-        $env = Installation::environment();
+        $environment = Installation::environment();
         if (!$installation->isolated) {
             return Native::process([
                 ...$installation->compose(),
@@ -30,7 +30,7 @@ final class Teardown
                 '*',
                 'down',
                 '--remove-orphans'
-            ], $main, $env)[0];
+            ], $main, $environment)[0];
         }
         $state = $locator = null;
         $model = self::EMPTY_MODEL;
@@ -56,9 +56,9 @@ final class Teardown
         }
         // Refused metadata holds output and source retirement, not the native project sweep.
         $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0, 'builders' => 0];
-        $effect = static function (array $argv, ?string $input = null) use ($main, $env, &$failures): bool {
+        $effect = static function (array $argv, ?string $input = null) use ($main, $environment, &$failures): bool {
             try {
-                Native::run(array_values($argv), $main, $env, input: $input);
+                Native::run(array_values($argv), $main, $environment, input: $input);
 
                 return true;
             } catch (RuntimeException $error) {

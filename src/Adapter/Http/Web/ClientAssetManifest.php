@@ -18,7 +18,7 @@ final class ClientAssetManifest
     /**
      * Constructs ClientAssetManifest
      */
-    public function __construct(private readonly FilesystemReader $buildAssets)
+    public function __construct(private readonly FilesystemReader $filesystemReader)
     {
     }
 
@@ -30,7 +30,7 @@ final class ClientAssetManifest
     public function read(): ?array
     {
         try {
-            $manifest = json_decode($this->buildAssets->read('manifest.json'), true, 16, JSON_THROW_ON_ERROR);
+            $manifest = json_decode($this->filesystemReader->read('manifest.json'), true, 16, JSON_THROW_ON_ERROR);
             if (!is_array($manifest) || count($manifest) !== 3) {
                 return null;
             }
@@ -41,7 +41,7 @@ final class ClientAssetManifest
                 if (
                     !is_string($asset)
                     || preg_match('~\A/build/'.$prefix.'-[A-Z0-9]{8}\.'.$extension.'\z~', $asset) !== 1
-                    || !$this->buildAssets->fileExists(basename($asset))
+                    || !$this->filesystemReader->fileExists(basename($asset))
                 ) {
                     return null;
                 }

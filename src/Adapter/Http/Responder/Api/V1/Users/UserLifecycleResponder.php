@@ -29,7 +29,7 @@ final readonly class UserLifecycleResponder
     /**
      * Constructs UserLifecycleResponder
      */
-    public function __construct(private JSendResponseFactory $responses)
+    public function __construct(private JSendResponseFactory $responseFactory)
     {
     }
 
@@ -38,6 +38,6 @@ final readonly class UserLifecycleResponder
      */
     public function respond(): ResponseInterface
     {
-        return $this->responses->fromEnvelope(JSendEnvelope::success(null), 200, ['Cache-Control' => 'no-store']);
+        return $this->responseFactory->fromEnvelope(JSendEnvelope::success(null), 200, ['Cache-Control' => 'no-store']);
     }
 }

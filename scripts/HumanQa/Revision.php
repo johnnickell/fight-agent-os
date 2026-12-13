@@ -36,19 +36,22 @@ final class Revision
             && preg_match('/^id: '.$task.'$/m', $metadata[1]) === 1, 'Invalid TASK identity');
         if ($ref === null) {
             preg_match('/^pr:([^\n]*)$/m', $metadata[1], $field);
-            $pr = trim($field[1] ?? '');
+            $pullRequestNumber = trim($field[1] ?? '');
             $origin = Native::text(['git', 'remote', 'get-url', 'origin'], $main);
             $originPattern = '~^(?:git@github\.com:|https://github\.com/)([^/]+/[^/]+?)(?:\.git)?$~D';
             Native::require(
-                preg_match($originPattern, $origin, $repo) === 1
-                && preg_match('~^https://github\.com/'.preg_quote($repo[1], '~').'/pull/[1-9][0-9]*$~D', $pr) === 1,
+                preg_match($originPattern, $origin, $repositoryMatch) === 1
+                && preg_match(
+                    '~^https://github\.com/'.preg_quote($repositoryMatch[1], '~').'/pull/[1-9][0-9]*$~D',
+                    $pullRequestNumber
+                ) === 1,
                 'No unambiguous TASK-owned publication; use --ref REVISION'
             );
             $proof = Native::query([
-                'gh', 'pr', 'view', $pr, '--json', 'url,title,state,headRefName,headRefOid,baseRefName'
+                'gh', 'pr', 'view', $pullRequestNumber, '--json', 'url,title,state,headRefName,headRefOid,baseRefName'
             ], $main);
             Native::require(
-                ($proof['url'] ?? null) === $pr && str_starts_with($proof['title'] ?? '', $task.' — ')
+                ($proof['url'] ?? null) === $pullRequestNumber && str_starts_with($proof['title'] ?? '', $task.' — ')
                 && preg_match('~^feature/'.strtolower($task).'(?:-[a-z0-9-]+)?$~D', $proof['headRefName'] ?? '') === 1
                 && ($proof['baseRefName'] ?? null) === 'develop'
                 && in_array($proof['state'] ?? null, ['OPEN', 'MERGED'], true)
@@ -56,7 +59,7 @@ final class Revision
                 'Publication identity/state ambiguous; use --ref REVISION'
             );
             $ref = $proof['headRefOid'];
-            $source = $pr;
+            $source = $pullRequestNumber;
         } else {
             Native::require(
                 $ref !== '' && !str_starts_with($ref, '-') && preg_match('/\s/u', $ref) === 0,

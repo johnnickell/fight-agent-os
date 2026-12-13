@@ -38,7 +38,7 @@ final readonly class SessionResponder
     /**
      * Constructs SessionResponder
      */
-    public function __construct(private JSendResponseFactory $responses, private BrowserSessionCookies $cookies)
+    public function __construct(private JSendResponseFactory $responseFactory, private BrowserSessionCookies $cookies)
     {
     }
 
@@ -55,7 +55,7 @@ final readonly class SessionResponder
      */
     public function refreshed(#[SensitiveParameter] TokenSet $tokens): ResponseInterface
     {
-        return $this->responses->fromEnvelope(
+        return $this->responseFactory->fromEnvelope(
             JSendEnvelope::success(new SessionAccessData($tokens)),
             200,
             ['Cache-Control' => 'no-store']

@@ -110,32 +110,34 @@ final class IngressCertificate
         Ingress::openssl($supplier);
         Native::text(['mkcert', '-version'], $supplier);
         $caRoot = Native::text(['mkcert', '-CAROOT'], $supplier);
-        $ca = $caRoot.'/rootCA.pem';
-        $caKey = $caRoot.'/rootCA-key.pem';
+        $caPath = $caRoot.'/rootCA.pem';
+        $caKeyPath = $caRoot.'/rootCA-key.pem';
         Native::require(
-            str_starts_with($caRoot, '/') && is_file($ca) && !is_link($ca) && filesize($ca) > 0
-            && is_file($caKey) && !is_link($caKey) && filesize($caKey) > 0,
+            str_starts_with($caRoot, '/') && is_file($caPath) && !is_link($caPath) && filesize($caPath) > 0
+            && is_file($caKeyPath) && !is_link($caKeyPath) && filesize($caKeyPath) > 0,
             'Enroll mkcert CA trust explicitly in your terminal first'
         );
-        $shared = Ingress::state($supplier).'/certs/rootCA.pem';
-        $public = Native::read($ca);
+        $sharedCaPath = Ingress::state($supplier).'/certs/rootCA.pem';
+        $publicCa = Native::read($caPath);
         Native::require(
-            !Native::exists($shared) || (is_file($shared) && !is_link($shared) && Native::read($shared) === $public),
+            !Native::exists($sharedCaPath) || (
+                is_file($sharedCaPath) && !is_link($sharedCaPath) && Native::read($sharedCaPath) === $publicCa
+            ),
             'Shared CA differs; coordinate all consumers before rotation'
         );
         self::pairPaths($directory);
         self::pairPaths($directory.'/previous');
         Native::mkdir($directory);
-        if (!file_exists($shared)) {
-            Native::writePrivate($shared, $public);
+        if (!file_exists($sharedCaPath)) {
+            Native::writePrivate($sharedCaPath, $publicCa);
         }
         $zone = DomainBinding::namespace($host);
         $candidate = $directory.'/.issue-'.Native::uuid();
         Native::require(mkdir($candidate, 0700), 'Cannot stage an isolated certificate pair');
         try {
-            [$cert, $key] = self::pairPaths($candidate);
-            $command = ['mkcert', '-cert-file', $cert, '-key-file', $key];
-            Native::run([...$command,
+            [$certificatePath, $privateKeyPath] = self::pairPaths($candidate);
+            $mkcertArguments = ['mkcert', '-cert-file', $certificatePath, '-key-file', $privateKeyPath];
+            Native::run([...$mkcertArguments,
                 ...($zone === null ? [$host] : [$zone, '*.'.$zone])], $supplier);
             Ingress::checkLeaf($supplier, $host, $candidate);
             self::install($directory, $candidate);

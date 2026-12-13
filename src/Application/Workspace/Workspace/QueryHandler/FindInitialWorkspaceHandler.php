@@ -38,7 +38,9 @@ final readonly class FindInitialWorkspaceHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): ?WorkspaceView
     {
-        if (!$queryMessage->payload() instanceof FindInitialWorkspace) {
+        /** @var FindInitialWorkspace $query */
+        $query = $queryMessage->payload();
+        if ($queryMessage->payloadType()->toClassName() !== FindInitialWorkspace::class) {
             throw new InvalidArgumentException('Unexpected Workspace query.');
         }
         $workspace = $this->workspaceRepository->findInitial();

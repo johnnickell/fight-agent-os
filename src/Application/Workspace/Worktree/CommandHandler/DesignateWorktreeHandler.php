@@ -23,7 +23,9 @@ use Fight\Common\Application\Messaging\Command\CommandHandler;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * Class DesignateWorktreeHandler
@@ -63,39 +65,54 @@ final readonly class DesignateWorktreeHandler implements CommandHandler
      */
     public function handle(CommandMessage $commandMessage): void
     {
+        /** @var DesignateWorktree $command */
         $command = $commandMessage->payload();
-        if (!$command instanceof DesignateWorktree) {
+        if ($commandMessage->payloadType()->toClassName() !== DesignateWorktree::class) {
             throw new InvalidArgumentException('Unexpected Worktree command.');
         }
-        $project = $this->projectRepository->getById($command->getWorkspaceId(), $command->getProjectId());
-        if ($project === null) {
-            throw new ResourceNotFound();
+        $workspaceId = $command->getWorkspaceId();
+        $projectId = $command->getProjectId();
+        $worktreeId = $command->getWorktreeId();
+        $actorId = $command->getActorId();
+        $expectedRevision = $command->getExpectedRevision();
+        $committed = false;
+        try {
+            $project = $this->projectRepository->getById($workspaceId, $projectId) ?? throw new ResourceNotFound();
+            if ($project->getCheckoutRevision() !== $expectedRevision) {
+                throw new ProjectConflict('checkout_revision');
+            }
+            $worktree = $this->worktreeRepository->get($project->getId(), $worktreeId) ?? throw new ResourceNotFound();
+            $checkout = $worktree->getCheckout();
+            if ($checkout->isSuperseded()) {
+                throw new ProjectConflict('worktree_unavailable');
+            }
+            // Read current availability without refreshing the expected state for the write.
+            $currentProject = $this->projectRepository->getById(
+                $checkout->getWorkspaceId(),
+                $checkout->getProjectId()
+            ) ?? throw new ResourceNotFound();
+            if (!$worktree->matches($this->eligibleEvidence($currentProject, $worktree))) {
+                throw new ProjectConflict('worktree_unavailable');
+            }
+            $this->transactionalUnitOfWork->commitTransactional(function () use ($project, $worktree, $actorId): void {
+                $this->checkoutRepository->advanceProjectRevision($project);
+                $this->worktreeRepository->designate($worktree);
+                $this->checkoutLinkAudit->designated($worktree, $actorId, $this->clock->now());
+            });
+            $committed = true;
+            $this->eventDispatcher->trigger(new WorktreeDesignated($project->getId(), $worktree->getId()));
+        } catch (Throwable $failure) {
+            $description = match ($committed) {
+                true => 'Worktree designation committed; event delivery failed.',
+                false => 'Worktree designation failed.'
+            };
+            try {
+                $this->eventDispatcher->trigger(new CommandFailedEvent($command, $description));
+            } catch (Throwable) {
+                // Do not replace the original failure.
+            }
+            throw $failure;
         }
-        if ($project->getCheckoutRevision() !== $command->getExpectedRevision()) {
-            throw new ProjectConflict('checkout_revision');
-        }
-        $worktree = $this->worktreeRepository->get(
-            $project->getId(),
-            $command->getWorktreeId()
-        ) ?? throw new ResourceNotFound();
-        $checkout = $worktree->getCheckout();
-        if ($checkout->isSuperseded()) {
-            throw new ProjectConflict('worktree_unavailable');
-        }
-        // Read current availability without refreshing the expected state for the write.
-        $currentProject = $this->projectRepository->getById(
-            $checkout->getWorkspaceId(),
-            $checkout->getProjectId()
-        ) ?? throw new ResourceNotFound();
-        if (!$worktree->matches($this->eligibleEvidence($currentProject, $worktree))) {
-            throw new ProjectConflict('worktree_unavailable');
-        }
-        $this->transactionalUnitOfWork->commitTransactional(function () use ($project, $worktree, $command): void {
-            $this->checkoutRepository->advanceProjectRevision($project);
-            $this->worktreeRepository->designate($worktree);
-            $this->checkoutLinkAudit->designated($worktree, $command->getActorId(), $this->clock->now());
-        });
-        $this->eventDispatcher->trigger(new WorktreeDesignated($project->getId(), $worktree->getId()));
     }
 
     /**

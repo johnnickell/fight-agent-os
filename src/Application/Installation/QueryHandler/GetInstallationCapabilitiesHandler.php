@@ -46,7 +46,9 @@ final readonly class GetInstallationCapabilitiesHandler implements QueryHandler
      */
     public function handle(QueryMessage $queryMessage): InstallationCapabilitiesView
     {
-        if (!$queryMessage->payload() instanceof GetInstallationCapabilities) {
+        /** @var GetInstallationCapabilities $query */
+        $query = $queryMessage->payload();
+        if ($queryMessage->payloadType()->toClassName() !== GetInstallationCapabilities::class) {
             throw new InvalidArgumentException('Unexpected installation query.');
         }
 

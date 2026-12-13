@@ -51,25 +51,25 @@ final class Command
     /**
      * Parses the existing QA commands and reports safe errors
      *
-     * @phpstan-param list<string> $args
+     * @phpstan-param list<string> $arguments
      */
-    public static function run(string $root, array $args): int
+    public static function run(string $root, array $arguments): int
     {
         $usage = "Usage: bin/qa {up TASK-NNNNN [--ref REVISION]|list|down SELECTOR}\n";
         if (
-            $args === ['--help'] || $args === ['-h'] || (count($args) === 2
-            && in_array($args[0], ['up', 'list', 'down'], true) && in_array($args[1], ['--help', '-h'], true))
+            $arguments === ['--help'] || $arguments === ['-h'] || (count($arguments) === 2
+            && in_array($arguments[0], ['up', 'list', 'down'], true) && in_array($arguments[1], ['--help', '-h'], true))
         ) {
             echo $usage;
 
             return 0;
         }
-        $action = array_shift($args);
+        $action = array_shift($arguments);
         $task = $ref = null;
         if ($action === 'up') {
-            while (($argument = array_shift($args)) !== null) {
+            while (($argument = array_shift($arguments)) !== null) {
                 if ($ref === null && ($argument === '--ref' || str_starts_with($argument, '--ref='))) {
-                    $ref = $argument === '--ref' ? (array_shift($args) ?? '') : substr($argument, 6);
+                    $ref = $argument === '--ref' ? (array_shift($arguments) ?? '') : substr($argument, 6);
                 } elseif ($task === null && !str_starts_with($argument, '-')) {
                     $task = $argument;
                 } else {
@@ -80,8 +80,8 @@ final class Command
         }
         $valid = match ($action) {
             'up' => $task !== null && $ref !== '',
-            'list' => $args === [],
-            'down' => count($args) === 1 && !str_starts_with($args[0], '-'),
+            'list' => $arguments === [],
+            'down' => count($arguments) === 1 && !str_starts_with($arguments[0], '-'),
             default => false,
         };
         if (!$valid) {
@@ -100,7 +100,7 @@ final class Command
             $qa = new self($root);
             $exit = match ($action) {
                 'up' => $qa->up((string) $task, $ref),
-                'down' => $qa->serialize(fn (): int => $qa->down($args[0])),
+                'down' => $qa->serialize(fn (): int => $qa->down($arguments[0])),
                 'list' => $qa->inventory(),
             };
             self::checkInterruption();
@@ -650,10 +650,10 @@ final class Command
     /**
      * Formats an operator command for display only
      *
-     * @phpstan-param list<string> $args
+     * @phpstan-param list<string> $arguments
      */
-    private function shellCommand(string $command, array $args): string
+    private function shellCommand(string $command, array $arguments): string
     {
-        return implode(' ', array_map(escapeshellarg(...), [$this->root.'/bin/'.$command, ...$args]));
+        return implode(' ', array_map(escapeshellarg(...), [$this->root.'/bin/'.$command, ...$arguments]));
     }
 }

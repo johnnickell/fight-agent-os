@@ -27,8 +27,8 @@ final readonly class ManagedPolicyConsole
      */
     public function __construct(
         private ManagedPolicy $policy,
-        private QueryBus $queries,
-        private SynchronousCommandBus $commands
+        private QueryBus $queryBus,
+        private SynchronousCommandBus $commandBus
     ) {
     }
 
@@ -53,9 +53,9 @@ final readonly class ManagedPolicyConsole
                 'policy_sha256' => hash('sha256', json_encode($this->policy->toArray(), JSON_THROW_ON_ERROR))
             ];
             if ($arguments[0] === 'preview') {
-                $result['plan'] = $this->queries->fetch(new PreviewManagedPolicy($this->policy))->toArray();
+                $result['plan'] = $this->queryBus->fetch(new PreviewManagedPolicy($this->policy))->toArray();
             } else {
-                $this->commands->execute(new ReconcileManagedPolicy($this->policy));
+                $this->commandBus->execute(new ReconcileManagedPolicy($this->policy));
                 $result['status'] = 'applied';
             }
             $output(json_encode($result, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES)."\n");

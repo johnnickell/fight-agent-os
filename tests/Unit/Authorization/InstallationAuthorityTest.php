@@ -168,21 +168,23 @@ final class InstallationAuthorityTest extends TestCase
         $usersById = [$actor->getId()->toString() => $actor, $target->getId()->toString() => $target];
         $designated = new ArrayObject([$role]);
 
-        $users = $this->createStub(UserRepository::class);
-        $users->method('getById')->willReturnCallback(
+        $userRepository = $this->createStub(UserRepository::class);
+        $userRepository->method('getById')->willReturnCallback(
             static fn(UserId $id): ?User => $usersById[$id->toString()] ?? null
         );
-        $roles = $this->createStub(RoleRepository::class);
-        $roles->method('getByName')->willReturnCallback(
+        $roleRepository = $this->createStub(RoleRepository::class);
+        $roleRepository->method('getByName')->willReturnCallback(
             static function (RoleName $name) use ($designated): ?Role {
                 return $name->toString() === Role::SUPER_ADMIN_NAME ? ($designated[0] ?? null) : null;
             }
         );
-        $permissions = $this->createStub(PermissionRepository::class);
-        $permissions->method('getByName')->willReturn($permission);
+        $permissionRepository = $this->createStub(PermissionRepository::class);
+        $permissionRepository->method('getByName')->willReturn($permission);
 
         return [
-            new InstallationPermissionAdmission(AuthorityQueries::installation($users, $roles, $permissions)),
+            new InstallationPermissionAdmission(
+                AuthorityQueries::installation($userRepository, $roleRepository, $permissionRepository)
+            ),
             $actor, $target, $permission, $role, $designated
         ];
     }

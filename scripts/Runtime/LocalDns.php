@@ -231,15 +231,15 @@ final readonly class LocalDns
     /**
      * Runs Compose against the existing DNS project only
      *
-     * @phpstan-param list<string> $args
+     * @phpstan-param list<string> $arguments
      */
-    private function compose(array $args): void
+    private function compose(array $arguments): void
     {
         $command = [
             'docker', 'compose', '--project-directory', $this->state, '--project-name', self::PROJECT,
             '--env-file', '/dev/null', '--file', $this->state.'/compose.json'
         ];
-        Native::run([...$command, ...$args], $this->supplier, Installation::environment());
+        Native::run([...$command, ...$arguments], $this->supplier, Installation::environment());
     }
 
     /**

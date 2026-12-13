@@ -23,7 +23,7 @@ final readonly class ResetCompletionGuard implements MiddlewareInterface
     /**
      * Constructs ResetCompletionGuard
      */
-    public function __construct(private BrowserMutationGuard $browser, private AuthAdmission $admission)
+    public function __construct(private BrowserMutationGuard $browserMutationGuard, private AuthAdmission $admission)
     {
     }
 
@@ -32,7 +32,7 @@ final readonly class ResetCompletionGuard implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $this->browser->assertRequest($request);
+        $this->browserMutationGuard->assertRequest($request);
         $input = $request->getAttribute(JsonBody::class);
         if (!is_array($input)) {
             throw new PermissionDenied();

@@ -12,15 +12,15 @@ require_once __DIR__.'/PhpSourceInventory.php';
 require_once __DIR__.'/VerificationScope.php';
 require_once __DIR__.'/LocalVerification.php';
 
-$args = array_slice($argv ?? [], 1);
+$arguments = array_slice($argv ?? [], 1);
 $usage = "Usage: ./bin/verify (--base REF | --full) [--force[=planning|php|frontend|pi_harness]]\n";
-if ($args === ['--help'] || $args === ['-h']) {
+if ($arguments === ['--help'] || $arguments === ['-h']) {
     echo $usage;
     exit(0);
 }
-$mode = array_shift($args);
-$base = $mode === '--base' ? array_shift($args) : null;
-$force = match ($args) {
+$mode = array_shift($arguments);
+$base = $mode === '--base' ? array_shift($arguments) : null;
+$force = match ($arguments) {
     [] => null,
     ['--force'] => 'all',
     ['--force=planning'] => 'planning',

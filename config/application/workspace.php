@@ -16,6 +16,7 @@ use App\Domain\Workspace\Workspace\WorkspaceRepository;
 use Doctrine\DBAL\Connection;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Application\Service\Container;
@@ -30,7 +31,8 @@ return static function (Container $container): void {
             $container->get(WorkspaceRepository::class),
             $container->get(WorkspaceBootstrapAudit::class),
             $container->get(TransactionalUnitOfWork::class),
-            $container->get(Clock::class)
+            $container->get(Clock::class),
+            $container->get(EventDispatcher::class)
         ));
     $container->set(FindInitialWorkspaceHandler::class, static fn(Container $container): FindInitialWorkspaceHandler =>
         new FindInitialWorkspaceHandler($container->get(WorkspaceRepository::class)));

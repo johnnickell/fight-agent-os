@@ -50,9 +50,9 @@ use Tests\Support\AccessTokens;
 final class SwaggerApiTest extends TestCase
 {
     private Connection $connection;
-    private PostgresUserRepository $users;
-    private PostgresRoleRepository $roles;
-    private PostgresRefreshSessionRepository $sessions;
+    private PostgresUserRepository $userRepository;
+    private PostgresRoleRepository $roleRepository;
+    private PostgresRefreshSessionRepository $refreshSessionRepository;
     private User $user;
     private RefreshSession $session;
     private AccessTokens $tokens;
@@ -80,14 +80,14 @@ final class SwaggerApiTest extends TestCase
         $this->connection = DriverManager::getConnection(new DsnParser(['postgresql' => 'pdo_pgsql'])->parse($url));
         $guard->assertConnected($this->connection, $expected);
         $this->connection->executeStatement('TRUNCATE users, refresh_sessions, roles, permissions CASCADE');
-        $fences = new AuthorizationReferenceFences($this->connection);
-        $this->users = new PostgresUserRepository(
+        $referenceFences = new AuthorizationReferenceFences($this->connection);
+        $this->userRepository = new PostgresUserRepository(
             $this->connection,
-            $fences,
+            $referenceFences,
             new AuthenticationAuthorityFences($this->connection)
         );
-        $this->roles = new PostgresRoleRepository($this->connection, $fences);
-        $this->sessions = new PostgresRefreshSessionRepository(
+        $this->roleRepository = new PostgresRoleRepository($this->connection, $referenceFences);
+        $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
             new AuthenticationAuthorityFences($this->connection)
         );
@@ -99,7 +99,7 @@ final class SwaggerApiTest extends TestCase
             PasswordHash::fromString((string) password_hash('private-fixture', PASSWORD_BCRYPT)),
             $now
         );
-        $this->connection->transactional(fn() => $this->users->add($this->user));
+        $this->connection->transactional(fn() => $this->userRepository->add($this->user));
         $this->session = RefreshSession::start(
             RefreshSessionId::generate(),
             $this->user->getId(),
@@ -216,24 +216,26 @@ final class SwaggerApiTest extends TestCase
     #[DataProvider('authorityCases')]
     public function testCurrentAuthority(string $case, int $status): void
     {
-        $logs = new TestHandler(Level::Error);
-        $logs->setFormatter(new JsonFormatter());
+        $logHandler = new TestHandler(Level::Error);
+        $logHandler->setFormatter(new JsonFormatter());
         // Only the deliberate unavailable-repository case replaces stderr; unexpected failures stay visible.
         if ($case === 'unavailable') {
-            $this->container->get('http.failure.logger')->setHandlers([$logs]);
+            $this->container->get('http.failure.logger')->setHandlers([$logHandler]);
         }
         if ($case !== 'insufficient') {
             $this->grantSuperAdmin();
         }
         if ($case === 'revoked permission') {
-            $role = $this->roles->getByName(RoleName::fromString('ROLE_SUPER_ADMIN'));
+            $role = $this->roleRepository->getByName(RoleName::fromString('ROLE_SUPER_ADMIN'));
             self::assertNotNull($role);
             $replacement = clone $this->user;
             $replacement->removeRole($role->getId(), $this->tokens->clock->now());
-            $this->connection->transactional(fn() => $this->users->replaceRoleAssignments($this->user, $replacement));
+            $this->connection->transactional(
+                fn() => $this->userRepository->replaceRoleAssignments($this->user, $replacement)
+            );
         } elseif ($case === 'revoked session') {
             $this->connection->transactional(
-                fn() => $this->sessions->replace($this->session, $this->session->revoke())
+                fn() => $this->refreshSessionRepository->replace($this->session, $this->session->revoke())
             );
         } elseif ($case === 'expired') {
             $this->tokens->clock->time = $this->tokens->clock->now()->modify('+16 minutes');
@@ -250,8 +252,8 @@ final class SwaggerApiTest extends TestCase
             self::assertStringNotContainsString('Private contract', (string) $response->getBody());
             self::assertStringNotContainsString('private-repository-detail', (string) $response->getBody());
             if ($case === 'unavailable') {
-                self::assertCount(1, $logs->getRecords());
-                $record = $logs->getRecords()[0];
+                self::assertCount(1, $logHandler->getRecords());
+                $record = $logHandler->getRecords()[0];
                 self::assertSame(Level::Error, $record->level);
                 self::assertSame('http-failure', $record->channel);
                 self::assertSame('HTTP request failed.', $record->message);
@@ -269,7 +271,7 @@ final class SwaggerApiTest extends TestCase
                 foreach ($secrets as $secret) {
                     self::assertStringNotContainsString($secret, $record->formatted);
                 }
-                $logs->clear();
+                $logHandler->clear();
             }
         }
     }
@@ -282,11 +284,13 @@ final class SwaggerApiTest extends TestCase
         $this->grantSuperAdmin();
         $this->boot(new PublicRuntimeConfiguration(false, true));
         $this->assertSafe($this->request('bootstrap', $this->token), 200);
-        $role = $this->roles->getByName(RoleName::fromString('ROLE_SUPER_ADMIN'));
+        $role = $this->roleRepository->getByName(RoleName::fromString('ROLE_SUPER_ADMIN'));
         self::assertNotNull($role);
         $replacement = clone $this->user;
         $replacement->removeRole($role->getId(), $this->tokens->clock->now());
-        $this->connection->transactional(fn() => $this->users->replaceRoleAssignments($this->user, $replacement));
+        $this->connection->transactional(
+            fn() => $this->userRepository->replaceRoleAssignments($this->user, $replacement)
+        );
         $this->assertSafe($this->request('openapi', $this->token), 403);
         $this->assertSafe($this->request('bootstrap', $this->token), 403);
     }
@@ -365,12 +369,12 @@ final class SwaggerApiTest extends TestCase
      */
     private function grantSuperAdmin(): void
     {
-        $role = $this->roles->getByName(RoleName::fromString('ROLE_SUPER_ADMIN'));
+        $role = $this->roleRepository->getByName(RoleName::fromString('ROLE_SUPER_ADMIN'));
         self::assertNotNull($role);
         $replacement = clone $this->user;
         $replacement->assignRole($role->getId(), $this->tokens->clock->now());
         self::assertTrue($this->connection->transactional(
-            fn() => $this->users->replaceRoleAssignments($this->user, $replacement)
+            fn() => $this->userRepository->replaceRoleAssignments($this->user, $replacement)
         ));
         $this->user = $replacement;
     }

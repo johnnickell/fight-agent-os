@@ -115,8 +115,8 @@ final readonly class InstallationCapabilitiesResponder
      * Constructs InstallationCapabilitiesResponder
      */
     public function __construct(
-        private JSendResponseFactory $jsonResponses,
-        private ResponseFactoryInterface $responses
+        private JSendResponseFactory $jsonResponseFactory,
+        private ResponseFactoryInterface $plainTextResponseFactory
     ) {
     }
 
@@ -127,7 +127,7 @@ final readonly class InstallationCapabilitiesResponder
     {
         $data = new InstallationCapabilitiesData($view);
         if (!$plainText) {
-            return $this->jsonResponses->fromEnvelope(JSendEnvelope::success($data), 200, [
+            return $this->jsonResponseFactory->fromEnvelope(JSendEnvelope::success($data), 200, [
                 'Cache-Control' => 'no-store',
                 'Vary'          => 'Accept'
             ]);
@@ -159,7 +159,7 @@ final readonly class InstallationCapabilitiesResponder
                 );
             }
         }
-        $response = $this->responses->createResponse(200)
+        $response = $this->plainTextResponseFactory->createResponse(200)
             ->withHeader('Content-Type', 'text/plain; charset=utf-8')
             ->withHeader('Cache-Control', 'no-store')
             ->withHeader('Vary', 'Accept');

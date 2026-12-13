@@ -107,12 +107,12 @@ final class InvitationApiTest extends TestCase
         $this->connection->executeStatement(
             'TRUNCATE users, roles, permissions, audit_evidence, invitation_rate_limits CASCADE'
         );
-        $tokens = new AccessTokens();
-        $this->clock = $tokens->clock;
+        $accessTokenFixture = new AccessTokens();
+        $this->clock = $accessTokenFixture->clock;
         $this->clock->time = new DateTimeImmutable('2026-10-20T12:00:00Z');
-        $now = $tokens->clock->now()->modify('-1 minute');
+        $now = $accessTokenFixture->clock->now()->modify('-1 minute');
         putenv('DATABASE_URL='.$url);
-        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($tokens->configuration, JSON_THROW_ON_ERROR));
+        putenv('APP_ACCESS_TOKEN_CONFIG='.json_encode($accessTokenFixture->configuration, JSON_THROW_ON_ERROR));
         putenv('APP_CREDENTIAL_DELIVERY_KEY='.bin2hex(random_bytes(32)));
         $container = require dirname(__DIR__, 3).'/config/services.php';
         self::assertInstanceOf(Container::class, $container);
@@ -142,20 +142,23 @@ final class InvitationApiTest extends TestCase
         $container->set(Connection::class, static fn(): Connection => $writeConnection);
         // Keep JWT, current authority, admission and delivery on one clock before services resolve.
         $container->set(Clock::class, fn(): Clock => $this->clock);
-        $container->set(AccessJwt::class, static fn(): AccessJwt => $tokens->jwt);
-        $container->set(AuthenticateAccessToken::class, fn(Container $c): AuthenticateAccessToken =>
+        $container->set(AccessJwt::class, static fn(): AccessJwt => $accessTokenFixture->jwt);
+        $container->set(AuthenticateAccessToken::class, fn(Container $container): AuthenticateAccessToken =>
             new AuthenticateAccessToken(
-                $tokens->jwt,
-                AuthorityQueries::withClock($c, $this->clock)
+                $accessTokenFixture->jwt,
+                AuthorityQueries::withClock($container, $this->clock)
             ));
-        $container->set(AuthoritativePrincipalResolver::class, fn(Container $c): AuthoritativePrincipalResolver =>
+        $container->set(
+            AuthoritativePrincipalResolver::class,
+            fn(Container $container): AuthoritativePrincipalResolver =>
             new AuthoritativePrincipalResolver(
-                $c->get(UserRepository::class),
-                $c->get(RefreshSessionRepository::class),
-                $c->get(RoleRepository::class),
-                $c->get(PermissionRepository::class),
+                $container->get(UserRepository::class),
+                $container->get(RefreshSessionRepository::class),
+                $container->get(RoleRepository::class),
+                $container->get(PermissionRepository::class),
                 $this->clock
-            ));
+            )
+        );
         AppFactory::setContainer($container);
         AppFactory::setResponseFactory(new ResponseFactory());
         /** @var App<Container> $app */
@@ -187,11 +190,11 @@ final class InvitationApiTest extends TestCase
             false
         );
         $this->connection->transactional(fn() => RefreshSessionRecords::insert($this->connection, $this->session));
-        $claims = $tokens->claims();
+        $claims = $accessTokenFixture->claims();
         $claims['sub'] = $this->actor->getId()->toString();
         $claims['sid'] = $this->session->getId()->toString();
         $claims['auth_version'] = $this->actor->getAuthenticationVersion();
-        $this->token = $tokens->signed(json_encode($claims, JSON_THROW_ON_ERROR));
+        $this->token = $accessTokenFixture->signed(json_encode($claims, JSON_THROW_ON_ERROR));
         $this->logs = new TestHandler();
         $container->get('http.failure.logger')->setHandlers([$this->logs]);
         $provider = $this->createStub(CredentialDeliveryProvider::class);
@@ -940,9 +943,9 @@ final class InvitationApiTest extends TestCase
         self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $response->getHeaderLine('X-Correlation-ID'));
         self::assertFalse($response->hasHeader('Access-Control-Allow-Origin'));
         self::assertFalse($response->hasHeader('Set-Cookie'));
-        static $spec = null;
-        $spec ??= Document::generate();
-        (new ValidatorBuilder())->fromJson($spec)->getResponseValidator()->validate(
+        static $openApiJson = null;
+        $openApiJson ??= Document::generate();
+        (new ValidatorBuilder())->fromJson($openApiJson)->getResponseValidator()->validate(
             new OperationAddress(
                 $issue ? '/api/v1/invitations' : '/api/v1/invitations/{user_id}',
                 $issue ? 'post' : 'get'

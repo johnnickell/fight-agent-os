@@ -52,9 +52,9 @@ final class HostSetting
      */
     private static function invokingRoot(): string
     {
-        $cwd = getcwd();
-        Native::require($cwd !== false, 'invoking checkout unavailable');
-        $env = array_filter(
+        $workingDirectory = getcwd();
+        Native::require($workingDirectory !== false, 'invoking checkout unavailable');
+        $environment = array_filter(
             getenv(),
             static fn (string $key): bool => !str_starts_with($key, 'GIT_'),
             ARRAY_FILTER_USE_KEY
@@ -62,8 +62,8 @@ final class HostSetting
         try {
             [$exit, $stdout] = Native::process(
                 ['git', '--no-optional-locks', 'rev-parse', '--show-toplevel'],
-                $cwd,
-                $env,
+                $workingDirectory,
+                $environment,
                 capture: true
             );
         } catch (RuntimeException) {

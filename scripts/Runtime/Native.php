@@ -28,14 +28,14 @@ final class Native
     /**
      * Runs a native command without shell expansion or disclosing captured diagnostics
      *
-     * @phpstan-param list<string> $args
-     * @phpstan-param array<string,string>|null $env
+     * @phpstan-param list<string> $arguments
+     * @phpstan-param array<string,string>|null $environment
      * @return array{int, string, string}
      */
     public static function process(
-        array $args,
-        string $cwd,
-        ?array $env = null,
+        array $arguments,
+        string $workingDirectory,
+        ?array $environment = null,
         bool $capture = false,
         ?string $input = null,
         ?int $timeout = 1800
@@ -59,8 +59,8 @@ final class Native
             );
         }
         try {
-            $process = @proc_open($args, $descriptors, $pipes, $cwd, $env);
-            self::require(is_resource($process), 'Cannot start native command: '.$args[0]);
+            $process = @proc_open($arguments, $descriptors, $pipes, $workingDirectory, $environment);
+            self::require(is_resource($process), 'Cannot start native command: '.$arguments[0]);
             $deadline = $timeout === null ? null : hrtime(true) + $timeout * 1_000_000_000;
             do {
                 $status = proc_get_status($process);
@@ -70,7 +70,9 @@ final class Native
                 if ($deadline !== null && hrtime(true) >= $deadline) {
                     proc_terminate($process, 9);
                     proc_close($process);
-                    throw new RuntimeException('Native command timed out: '.implode(' ', array_slice($args, 0, 3)));
+                    throw new RuntimeException(
+                        'Native command timed out: '.implode(' ', array_slice($arguments, 0, 3))
+                    );
                 }
                 usleep(10_000);
             } while (true);
@@ -103,19 +105,19 @@ final class Native
     /**
      * Runs a required command and returns its captured output
      *
-     * @phpstan-param list<string> $args
-     * @phpstan-param array<string,string>|null $env
+     * @phpstan-param list<string> $arguments
+     * @phpstan-param array<string,string>|null $environment
      */
     public static function run(
-        array $args,
-        string $cwd,
-        ?array $env = null,
+        array $arguments,
+        string $workingDirectory,
+        ?array $environment = null,
         bool $capture = false,
         ?string $input = null,
         int $timeout = 1800
     ): string {
-        [$exit, $stdout] = self::process($args, $cwd, $env, $capture, $input, $timeout);
-        self::require($exit === 0, 'Command failed (exit '.$exit.'): '.implode(' ', array_slice($args, 0, 3)));
+        [$exit, $stdout] = self::process($arguments, $workingDirectory, $environment, $capture, $input, $timeout);
+        self::require($exit === 0, 'Command failed (exit '.$exit.'): '.implode(' ', array_slice($arguments, 0, 3)));
 
         return trim($stdout);
     }
@@ -123,11 +125,11 @@ final class Native
     /**
      * Reads the output of a required command
      *
-     * @phpstan-param list<string> $args
+     * @phpstan-param list<string> $arguments
      */
-    public static function text(array $args, string $cwd): string
+    public static function text(array $arguments, string $workingDirectory): string
     {
-        return self::run($args, $cwd, capture: true);
+        return self::run($arguments, $workingDirectory, capture: true);
     }
 
     /**
@@ -152,14 +154,18 @@ final class Native
     /**
      * Decodes JSON from a required command
      *
-     * @phpstan-param list<string> $args
-     * @phpstan-param array<string,string>|null $env
+     * @phpstan-param list<string> $arguments
+     * @phpstan-param array<string,string>|null $environment
      * @return array<mixed>
      */
-    public static function query(array $args, string $cwd, ?array $env = null): array
+    public static function query(array $arguments, string $workingDirectory, ?array $environment = null): array
     {
-        $result = json_decode(self::run($args, $cwd, $env, capture: true), true, flags: JSON_THROW_ON_ERROR);
-        self::require(is_array($result), 'Expected structured output from '.$args[0]);
+        $result = json_decode(
+            self::run($arguments, $workingDirectory, $environment, capture: true),
+            true,
+            flags: JSON_THROW_ON_ERROR
+        );
+        self::require(is_array($result), 'Expected structured output from '.$arguments[0]);
 
         return $result;
     }
@@ -219,22 +225,25 @@ final class Native
         self::require(!is_link($path), 'Refusing aliased runtime configuration: '.$path);
         self::mkdir(dirname($path));
         // Leave interrupted writes untouched; each attempt owns a different sibling file.
-        $tmp = $path.'.tmp.'.bin2hex(random_bytes(16));
-        $stream = @fopen($tmp, 'xb');
-        self::require(is_resource($stream), 'Cannot exclusively create runtime configuration: '.$tmp);
+        $temporaryPath = $path.'.tmp.'.bin2hex(random_bytes(16));
+        $stream = @fopen($temporaryPath, 'xb');
+        self::require(is_resource($stream), 'Cannot exclusively create runtime configuration: '.$temporaryPath);
         try {
             self::require(chmod(
-                $tmp,
+                $temporaryPath,
                 0600
             ) && fwrite(
                 $stream,
                 $content
             ) === strlen($content) && fflush($stream), 'Cannot write runtime configuration: '.$path);
-            self::require(!is_link($path) && rename($tmp, $path), 'Cannot install runtime configuration: '.$path);
+            self::require(
+                !is_link($path) && rename($temporaryPath, $path),
+                'Cannot install runtime configuration: '.$path
+            );
         } finally {
             fclose($stream);
-            if (file_exists($tmp)) {
-                unlink($tmp);
+            if (file_exists($temporaryPath)) {
+                unlink($temporaryPath);
             }
         }
     }
@@ -341,7 +350,7 @@ final class Native
      */
     public static function ids(string $root, string $kind, string $project): array
     {
-        $args = match ($kind) {
+        $arguments = match ($kind) {
             'containers' => ['ps', '-aq'],
             'networks' => ['network', 'ls', '-q'],
             'volumes' => ['volume', 'ls', '-q'],
@@ -349,7 +358,7 @@ final class Native
 
         return self::lines(self::text([
             'docker',
-            ...$args,
+            ...$arguments,
             '--filter',
             'label=com.docker.compose.project='.$project
         ], $root));

@@ -26,7 +26,7 @@ final class PasswordSettingTest extends TestCase
      */
     public function test_real_password_setting(): void
     {
-        $passwords = new Argon2idPasswords();
+        $passwordHasher = new Argon2idPasswords();
         $setting = new PasswordSetting(
             new PasswordStructure(),
             new LocalCompromisedPasswords(dirname(__DIR__, 4).'/resources/passwords/common.sha256')
@@ -39,10 +39,10 @@ final class PasswordSettingTest extends TestCase
         }
         $candidate = " Distinct-Ωé42!e\u{0301} ";
         $setting->requireAccepted($candidate);
-        $hash = $passwords->hash($candidate);
-        self::assertTrue($passwords->validate($candidate, $hash));
-        self::assertFalse($passwords->validate(trim($candidate), $hash));
-        self::assertFalse($passwords->needsRehash($hash));
+        $hash = $passwordHasher->hash($candidate);
+        self::assertTrue($passwordHasher->validate($candidate, $hash));
+        self::assertFalse($passwordHasher->validate(trim($candidate), $hash));
+        self::assertFalse($passwordHasher->needsRehash($hash));
         ob_start();
         var_dump($setting);
         $diagnostics = (string) ob_get_clean().print_r($setting, true).var_export($setting, true);

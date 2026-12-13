@@ -16,7 +16,7 @@ require __DIR__.'/stage-monitor-functions.php';
 $started = hrtime(true);
 $observationStarted = is_int($started) ? intdiv($started, 1_000_000) : 0;
 try {
-    $args = stageArguments($argv);
+    $stageOptions = stageArguments($argv);
 } catch (InvalidArgumentException $error) {
     fwrite(STDERR, $error->getMessage()."\n");
     exit(2);
@@ -32,7 +32,7 @@ if (
     exit(1);
 }
 try {
-    exit(runStage($args, $observationStarted));
+    exit(runStage($stageOptions, $observationStarted));
 } catch (Throwable $error) {
     fwrite(STDERR, 'Cannot start stage ('.get_class($error)."); verify PHP CLI, fresh attempt and request.md\n");
     exit(1);
