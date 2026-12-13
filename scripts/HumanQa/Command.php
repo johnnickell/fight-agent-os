@@ -580,7 +580,7 @@ final class Command
      */
     private function dispose(array $entry): int
     {
-        $installation = $this->installation($entry);
+        $installation = $this->installation($entry, teardown: true);
         $checkout = $installation->checkout;
         $cache = $installation->cache();
         if ($installation->registration === null) {
@@ -639,14 +639,14 @@ final class Command
      *
      * @phpstan-param Entry $entry
      */
-    private function installation(array $entry): Installation
+    private function installation(array $entry, bool $teardown = false): Installation
     {
         $checkout = $entry['path'];
         Native::require(
             $this->known($checkout, strtolower($entry['task']), $entry['revision']),
             'QA checkout alias refused'
         );
-        $installation = Installation::resolve($this->main, $checkout, removed: true);
+        $installation = Installation::resolve($this->main, $checkout, removed: true, teardown: $teardown);
         Native::require(
             $installation->checkout === $checkout
             && ($installation->registration === null || $installation->registration['branch'] === $entry['branch']),

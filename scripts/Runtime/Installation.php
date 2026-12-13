@@ -24,7 +24,8 @@ final readonly class Installation
         public string $checkout,
         public string $project,
         public ?array $registration,
-        public bool $isolated
+        public bool $isolated,
+        public bool $teardownOnly = false
     ) {
         $this->runtime = $isolated ? WorktreeLayout::state($main, $checkout, $project) : $main.'/var/runtime';
     }
@@ -44,7 +45,8 @@ final readonly class Installation
         string $root,
         ?string $selector = null,
         bool $implicit = false,
-        bool $removed = false
+        bool $removed = false,
+        bool $teardown = false
     ): self {
         $entries = Native::registrations($root);
         $main = $entries[0]['path'];
@@ -67,7 +69,7 @@ final readonly class Installation
             $entry,
             $selector
         )));
-        if ($removed && !str_starts_with($selector, '/')) {
+        if (($removed || $teardown) && !str_starts_with($selector, '/')) {
             $registered = array_column($entries, 'path');
             foreach (self::located($main) as $entry) {
                 if (!in_array($entry['path'], $registered, true) && self::matches($entry, $selector)) {
@@ -78,7 +80,7 @@ final readonly class Installation
         Native::require(count($matches) <= 1, 'Ambiguous worktree: '.implode(', ', array_column($matches, 'path')));
         $entry = $matches[0] ?? null;
         Native::require(
-            $entry !== null || ($removed && str_starts_with($selector, '/')),
+            $entry !== null || (($removed || $teardown) && str_starts_with($selector, '/')),
             'No matching worktree; use its exact original absolute path: '.$selector
         );
         $checkout = $entry['path'] ?? $selector;
@@ -87,13 +89,30 @@ final readonly class Installation
         $candidate = new self($main, $checkout, self::project($main, $checkout), $entry, true);
         // The locator pins runtime identity, not the branch of a live registration.
         $locator = $candidate->locator();
-        if (in_array($entry, $entries, true)) {
+        $isRegistered = in_array($entry, $entries, true);
+        $sourceExists = Native::exists($checkout);
+        if ($teardown && $selector === $checkout && $locator !== null && $isRegistered !== $sourceExists) {
+            Native::require(
+                !$sourceExists || !Native::exists($checkout.'/.git'),
+                'Recreated source has a Git marker; refusing teardown: '.$checkout
+            );
+
+            return new self(
+                $main,
+                $checkout,
+                $candidate->project,
+                $isRegistered ? $entry : $locator,
+                isolated: true,
+                teardownOnly: true
+            );
+        }
+        if ($isRegistered) {
             $candidate->verifyLinkedCheckout();
 
             return $candidate;
         }
         Native::require(
-            $locator === null || !Native::exists($checkout),
+            $locator === null || !$sourceExists,
             'Located source is no longer registered: '.$checkout
         );
 

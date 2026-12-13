@@ -339,8 +339,11 @@ with `--force-delete` while its ordinary clean-worktree and approved-hook checks
 The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
 Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
 
-If source is already gone but configuration remains, repeat through the exact original path. Down still uses
-`locator.json`. Just before invoking Worktrunk, guarded removal writes `finish.json` beside the locator, with
+If source is already gone but configuration remains, repeat through the exact original path. With a valid
+`locator.json`, down can stop the exact Docker project even if Git still lists a missing checkout, or if
+an ordinary directory reappeared after Git removed its entry. Down reports the mismatch and retains source,
+ref and configuration. Startup and source removal still require their own checks.
+Just before invoking Worktrunk, guarded removal writes `finish.json` beside the locator, with
 its qualified branch, expected revision and removal mode. The original locator is not rewritten after a rename.
 On retry, Worktrunk can handle that exact surviving branch under the usual delivery, QA or fixture checks.
 Without exact finish proof, retain ref and config rather than guessing from the preparation branch. Older QA

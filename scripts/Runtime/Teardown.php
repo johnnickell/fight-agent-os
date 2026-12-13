@@ -34,17 +34,21 @@ final class Teardown
         }
         $state = $locator = null;
         $model = self::EMPTY_MODEL;
-        $failures = [];
+        $failures = $installation->teardownOnly
+            ? ['Source path/registration mismatch: '.$checkout.'; source, ref and configuration retained']
+            : [];
         try {
             $state = $installation->state();
             if ($installation->registration !== null) {
                 $locator = $state.'/locator.json';
                 $cleanup = $state.'/down.json';
-                if (!Native::exists($locator)) {
-                    $installation->writeLocator();
-                }
-                if (!Native::exists($cleanup)) {
-                    Native::writePrivate($cleanup, self::EMPTY_MODEL);
+                if (!$installation->teardownOnly) {
+                    if (!Native::exists($locator)) {
+                        $installation->writeLocator();
+                    }
+                    if (!Native::exists($cleanup)) {
+                        Native::writePrivate($cleanup, self::EMPTY_MODEL);
+                    }
                 }
                 Native::require(!is_link($cleanup) && is_file($cleanup), 'Runtime teardown model alias refused');
                 $model = self::validatedModel($cleanup, $project);
