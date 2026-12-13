@@ -104,7 +104,7 @@ Start the [manual Pi audit loop](epics/00034-EPIC.md) alongside the priorities a
 audit and selects improvements. Auditors explain what happened and recommend work. They never change the
 instructions they are evaluating.
 
-1. Preserve static assessment as [audit-code](tasks/00735-TASK.md). Give findings a [shared handoff](tasks/00736-TASK.md).
+1. Build on the static [audit-code](tasks/00735-TASK.md) assessment. Give findings a [shared handoff](tasks/00736-TASK.md).
    Use [existing evidence](tasks/00737-TASK.md) in [audit-runs](tasks/00738-TASK.md) to explain successes,
    failures and incomplete work, including interventions, repeated checks, time and usage.
 2. [Measure one CI improvement](tasks/00739-TASK.md) before scaling the team. Confirm that a faster result
