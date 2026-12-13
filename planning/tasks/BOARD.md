@@ -50,6 +50,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | — (standalone chore) | ready-for-agent | — | — |
+| — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
