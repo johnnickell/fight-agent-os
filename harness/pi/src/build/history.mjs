@@ -3,6 +3,7 @@ import { readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { completedLand, recoverPublication } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
+export const sdkTerminalStatus = status => ['completed', 'steered', 'aborted', 'stopped', 'error'].includes(status);
 const allowanceType = 'fight-build-repair-allowance-v1';
 export const startingRepairMaximum = 10;
 export const approvalAfter = (entries, task, attempt) => entries.findLast(entry => entry.type === 'custom' &&

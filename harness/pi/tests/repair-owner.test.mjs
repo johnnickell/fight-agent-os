@@ -751,7 +751,8 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const reviewed = { ...dispatched, role: 'reviewer', attempt: join(resumed.run, 'replacement-review'),
         executionSettled: true, admitted: true, state: 'completed' };
       const qaDispatch = { ...dispatched, attempt: join(resumed.run, 'replacement-qa-error') };
-      const qaError = { ...qaDispatch, executionSettled: true, admitted: true, state: 'error' };
+      const qaError = { ...qaDispatch, id: 'fixture-agent', executionSettled: true, admitted: true,
+        state: 'error', reason: 'stage-finalization-failed', acceptance: false };
       prior.push(stageEntry(reviewed), stageEntry(qaDispatch), stageEntry(qaError));
     }
     const saved = [...prior, stageEntry(dispatched), stageEntry(refused)];
@@ -849,12 +850,19 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         assert.throws(() => checkPublicationStage(ctx, retryRequest, preflightAfterCancellation), /outcome disagrees with Pi history/);
         rmSync(cancelled.data.attempt, { recursive: true });
 
-        for (const admitted of [false, true]) await t.test(`a settled QA stop ${admitted ? 'after' : 'before'} binding permits retry`, async () => {
+        for (const [label, bound, admitted, upstreamStatus] of [
+          ['stop before binding', false, false, 'stopped'],
+          ['stop before prompt admission', true, false, 'stopped'],
+          ['stop after prompt admission', true, true, 'stopped'],
+          ['turn-limit steer', true, true, 'steered'],
+          ['turn-limit abort', true, true, 'aborted'],
+          ['upstream error', true, true, 'error'],
+        ]) await t.test(`a settled QA ${label} permits retry`, async () => {
           const dispatch = stageEntry({ ...failedDispatch.data, attempt: cancelled.data.attempt });
-          const stopped = stageEntry({ ...dispatch.data, executionSettled: true, admitted, state: admitted ? 'stopped' : 'error',
-            id: 'fixture-agent', session: admitted ? randomUUID() : null, effective: admitted ? {
+          const stopped = stageEntry({ ...dispatch.data, executionSettled: true, admitted, state: admitted ? upstreamStatus : 'error',
+            id: 'fixture-agent', session: bound ? randomUUID() : null, effective: bound ? {
               provider: dispatch.data.provider, model: dispatch.data.model, thinking: dispatch.data.thinking,
-            } : null, upstreamStatus: 'stopped', reason: 'abort', acceptance: false });
+            } : null, upstreamStatus, reason: upstreamStatus === 'stopped' ? 'abort' : null, acceptance: false });
           const history = [...prior.slice(0, 2), dispatch, stopped, ...saved.slice(-2)];
           mkdirSync(stopped.data.attempt);
           try {
@@ -872,12 +880,18 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             oldBranchOpen = false;
             assert.equal(readFileSync(receiptPath(stopped), 'utf8'), JSON.stringify(stopped.data));
 
-            const inconsistent = { ...stopped, data: { ...stopped.data, session: admitted ? null : randomUUID() } };
-            history[3] = inconsistent;
-            writeFileSync(receiptPath(inconsistent), JSON.stringify(inconsistent.data));
-            save(history);
-            await assert.rejects(resolve, /dispatch and reopening checkpoint/);
-            assert.throws(() => checkPublicationStage(ctx, retryRequest, [...entries, ...history]), /dispatch and reopening checkpoint/);
+            const contradictions = upstreamStatus === 'error' ? [
+              { upstreamStatus: 'running' }, { acceptance: true }, { upstreamStatus: 'completed' },
+              { effective: { ...stopped.data.effective, model: 'other-model' } },
+            ] : [{ session: bound ? null : randomUUID() }];
+            for (const change of contradictions) {
+              const inconsistent = { ...stopped, data: { ...stopped.data, ...change } };
+              history[3] = inconsistent;
+              writeFileSync(receiptPath(inconsistent), JSON.stringify(inconsistent.data));
+              save(history);
+              await assert.rejects(resolve, /dispatch and reopening checkpoint/);
+              assert.throws(() => checkPublicationStage(ctx, retryRequest, [...entries, ...history]), /dispatch and reopening checkpoint/);
+            }
           } finally {
             oldBranchOpen = false;
             rmSync(stopped.data.attempt, { recursive: true });

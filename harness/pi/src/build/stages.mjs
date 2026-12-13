@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
-import { attemptEntry, stageHistory } from './history.mjs';
+import { attemptEntry, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, reopeningEntry } from './repair-owner.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireRegisteredCheckout } from './target.mjs';
@@ -14,7 +14,6 @@ import { stageRole } from '../stage-roles.mjs';
 import { syncInstructions, syncScope } from './sync.mjs';
 
 const harness = fileURLToPath(new URL('../..', import.meta.url));
-const terminal = new Set(['completed', 'steered', 'aborted', 'stopped', 'error']);
 const fail = code => { throw new Error(code); };
 const inside = (path, root) => path.startsWith(root + sep);
 const documentBytes = path => {
@@ -171,14 +170,14 @@ export async function runStage(pi, ctx, request, options) {
     // Queued startup may install its first promise later. A resume is never a fresh stage.
     run ??= { startedAt: record.startedAt, abortController: record.abortController, promise: record.promise };
     if (record.startedAt !== run.startedAt || record.abortController !== run.abortController ||
-        run.promise && record.promise !== run.promise || terminalSeen && !terminal.has(record.status)) return false;
+        run.promise && record.promise !== run.promise || terminalSeen && !sdkTerminalStatus(record.status)) return false;
     run.promise ??= record.promise;
     if (run.promise && !watchedPromise) {
       watchedPromise = run.promise;
       const settle = () => { if (currentRun(registry.getRecord(id))) settled = true; };
       watchedPromise.then(settle, settle);
     }
-    terminalSeen ||= terminal.has(record.status);
+    terminalSeen ||= sdkTerminalStatus(record.status);
     return true;
   };
   const aborted = () => cancel('abort');
@@ -232,7 +231,7 @@ export async function runStage(pi, ctx, request, options) {
         if ((record.promise || session) && !watchRun(record)) {
           unknown = true; cancel('stage-run-changed'); break;
         }
-        if (terminal.has(record.status) && settled && !session?.isStreaming) break;
+        if (sdkTerminalStatus(record.status) && settled && !session?.isStreaming) break;
         if (abortAt !== undefined && performance.now() - abortAt > 10000) { unknown = true; break; }
         if (performance.now() >= nextProgress) {
           options.progress?.({ id, task: request.task, role: prepared.role, state: record.status, reason, admitted: binding?.admitted === true });

@@ -7,7 +7,7 @@ import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './targ
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
-  matchesRepairApproval, stageHistory, startingRepairMaximum } from './history.mjs';
+  matchesRepairApproval, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -264,6 +264,22 @@ function replacementCandidate(stages, request, reopening) {
   return [engineer, review];
 }
 
+function settledAssessorFailure(row) {
+  if (!['reviewer', 'qa'].includes(row.role) || row.executionSettled !== true || row.acceptance !== false ||
+      !row.id || !printable(row.id) || typeof row.admitted !== 'boolean') return false;
+  // The finalization catch saves a settled error without the SDK status or session fields.
+  if (row.upstreamStatus === undefined) {
+    return row.state === 'error' && !!row.reason && printable(row.reason) && row.session === undefined && row.effective === undefined;
+  }
+  if (!sdkTerminalStatus(row.upstreamStatus)) return false;
+  // Binding records a session and its model before the first prompt is admitted.
+  const bound = !!row.session && printable(row.session) && ['provider', 'model', 'thinking'].every(key => row.effective?.[key] === row[key]);
+  const unbound = row.session === null && row.effective === null;
+  if (!(bound || !row.admitted && unbound)) return false;
+  if (row.state === 'error') return !row.admitted || row.upstreamStatus === 'error' || !!row.reason && printable(row.reason);
+  return row.admitted && row.state !== 'completed' && row.state === row.upstreamStatus;
+}
+
 function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = () => {}) {
   const anchor = attempts.findIndex(entry => entry.id === reopening.afterEntry);
   const land = attempts[anchor]?.data, last = attempts.at(-1).data;
@@ -274,16 +290,11 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   if (!unadmittedPublication(last)) throw mismatch();
   let index = attempts.length - 1;
   // These outcomes did not replace the verified candidate. A pre-dispatch outcome has no paired row.
-  while (index > anchor && ['error', 'not-started', 'stopped'].includes(attempts[index].data.state)) {
+  while (index > anchor && attempts[index].data.state !== 'completed') {
     const entry = attempts[index], outcome = entry.data, dispatch = attempts[index - 1];
     const noDispatch = outcome.state === 'not-started';
     const noPublication = !outcome.publication && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
-    const unboundStop = outcome.admitted === false && outcome.state === 'error' && outcome.session === null && outcome.effective === null;
-    const boundStop = outcome.admitted === true && outcome.state === 'stopped' && printable(outcome.session) &&
-      ['provider', 'model', 'thinking'].every(key => outcome.effective?.[key] === outcome[key]);
-    const assessorFailure = ['reviewer', 'qa'].includes(outcome.role) && outcome.executionSettled === true && noPublication &&
-      (outcome.upstreamStatus === 'stopped' ? printable(outcome.id) && outcome.acceptance === false && (unboundStop || boundStop) :
-        outcome.state === 'error' && outcome.admitted === true);
+    const assessorFailure = noPublication && settledAssessorFailure(outcome);
     const notStarted = noDispatch && outcome.executionSettled === true && outcome.admitted === false && outcome.id === null &&
       outcome.acceptance === false && outcome.session === undefined && outcome.effective === undefined && noPublication &&
       !attempts.some(other => other !== entry && other.data.attempt === outcome.attempt);
