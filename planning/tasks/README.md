@@ -736,4 +736,5 @@
 | [TASK-00731](00731-TASK.md) | Expose project and Planning operations to the custom harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00733](00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
+| [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | ready-for-agent | — |
 <!-- /planning:records -->
