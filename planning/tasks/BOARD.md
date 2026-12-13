@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
-| 12 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | — (standalone chore) | ready-for-agent | — | — |
 | 13 | [TASK-00699](00699-TASK.md) | Prove the Pi LOGS selection expiry without sleeping | — (standalone chore) | ready-for-agent | — | — |
 | 14 | [TASK-00700](00700-TASK.md) | Correct the documented Deptrac rule for PSR interfaces | — (standalone chore) | ready-for-agent | — | — |
 | 16 | [TASK-00600](00600-TASK.md) | Adopt the shared React frontend in the Slim skeleton | [TICKET-00144 — Release the shared frontend and adopt it in independent framework skeletons](../tickets/00144-TICKET.md) | ready-for-agent | — | — |
@@ -550,6 +549,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 12 | [TASK-00127](00127-TASK.md) | Guard custom-role permission delegation at every entry path | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #318](https://github.com/johnnickell/fight-agent-os/pull/318) |
 | 12 | [TASK-00575](00575-TASK.md) | Cut registration and inspection over to Project-owned CQRS | [TICKET-00134 — Register and inspect Projects through aggregate-owned CQRS](../tickets/00134-TICKET.md) | done | — | [PR #243](https://github.com/johnnickell/fight-agent-os/pull/243) |
 | 12 | [TASK-00646](00646-TASK.md) | Load Project pages without a query per row | [TICKET-00158 — Load Project pages without a query per row](../tickets/00158-TICKET.md) | done | — | [PR #373](https://github.com/johnnickell/fight-agent-os/pull/373) |
+| 12 | [TASK-00698](00698-TASK.md) | Move user administration service tests to React Foundation | — (standalone chore) | done | — | [PR #475](https://github.com/johnnickell/fight-agent-os/pull/475) |
 | 13 | [TASK-00013](00013-TASK.md) | Persist identities and refresh sessions atomically | [TICKET-00009 — Establish authoritative PostgreSQL persistence](../tickets/00009-TICKET.md) | done | — | [PR #20](https://github.com/johnnickell/fight-agent-os/pull/20) |
 | 13 | [TASK-00128](00128-TASK.md) | Operate custom roles and the read-only permission catalog | [TICKET-00031 — Read authority catalogs and administer custom roles](../tickets/00031-TICKET.md) | done | — | [PR #323](https://github.com/johnnickell/fight-agent-os/pull/323) |
 | 13 | [TASK-00642](00642-TASK.md) | Use the first available PHP runtime for planning checks | — (standalone chore) | done | — | [PR #344](https://github.com/johnnickell/fight-agent-os/pull/344) |
