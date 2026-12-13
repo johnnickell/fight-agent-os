@@ -204,16 +204,46 @@ test('window placement joins only compatible bounds for the same project, TASK a
     assert.equal(outside.runCount, 0);
     assert.equal(outside.discoveryComplete, true);
   }
-  const otherEnd = { ...ended, locator: 'conflicting-end', runEndedAt: at(0) };
+  const otherEnd = { ...ended, locator: 'conflicting-end', runEndedAt: at(5) };
   for (const refs of [[started, ended, otherEnd], [otherEnd, { ...ended, runStartedAt: start }, started]]) {
     const contradictory = await measure(refs, []);
     assert.equal(contradictory.runCount, 0);
     assert.equal(contradictory.coverage.conflicting, 1);
     assert.equal(contradictory.discoveryComplete, false);
   }
-  const inverted = await measure([{ ...started, runStartedAt: at(5) }, otherEnd], []);
+  const inverted = await measure([{ ...started, runStartedAt: at(10) }, otherEnd], []);
   assert.equal(inverted.runCount, 0);
   assert.equal(inverted.coverage.invalid, 1);
+});
+
+test('a completion strictly inside the window places a run without a known start', async () => {
+  const ended = { ...identity, source: 'index', locator: 'end-only', runEndedAt: at(15) };
+  const denied = randomUUID();
+  const reads = [];
+  const actual = await inventoryRuns(scope, {
+    discover: async () => ({ complete: true, refs: [ended,
+      { ...ended, run: denied, locator: denied },
+      { ...ended, run: 'at-open', locator: 'at-open', runEndedAt: at(0) },
+      { ...ended, run: 'at-close', locator: 'at-close', runEndedAt: at(30) },
+      { ...ended, run: 'after-close', locator: 'after-close', runEndedAt: at(31) },
+      { ...ended, run: 'before-open', locator: 'before-open', runEndedAt: '2026-05-14T11:59:00Z' },
+    ] }),
+    read: async ({ locator, ...subject }) => {
+      reads.push(locator);
+      if (locator === denied) return { status: 'inaccessible' };
+      return { status: 'available', data: { ...subject, receipt: locator, outcome: 'successful', end: at(15) } };
+    },
+  });
+  assert.equal(actual.runCount, 1);
+  assert.equal(actual.runOutcomes.successful, 1);
+  assert.equal(actual.runs[0].run, run);
+  assert.equal(actual.runs[0].end, Date.parse(at(15)));
+  assert.equal(actual.runs[0].start, null);
+  assert.equal(actual.runs[0].elapsedMs, null);
+  assert.equal(actual.coverage.unplaced, 2); // At or after closing, overlap is still uncertain without a start.
+  assert.equal(actual.coverage.inaccessible, 1);
+  assert.ok(!JSON.stringify(actual).includes(denied));
+  assert.deepEqual(reads.sort(), [ended.locator, denied].sort());
 });
 
 test('resumed sessions stay at run scope without creating attempts or work', async () => {

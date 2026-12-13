@@ -13,10 +13,12 @@ It does not open a session, start a worker, call a model, write evidence or make
 - For a period use `{ project, from, to }` with an explicit timezone on each timestamp. The interval
   includes `from` and excludes `to`. Include a run that starts in it, has a proven overlap with it,
   or has a recorded observation within it. Compatible indexed bounds for the same project, TASK and
-  run can establish overlap even when recorded on different revisions. Conflicting or reversed bounds
-  do not establish placement; a separately recorded in-window observation still can. An open-ended
-  run that started before the window needs an in-window observation; otherwise it is unplaced, not
-  abandoned. The inventory measures the selected runs, not a clipping of their work to that period.
+  run can establish overlap even when recorded on different revisions. With no known start, an indexed
+  end strictly between `from` and `to` proves overlap but does not establish elapsed time. Conflicting
+  or reversed bounds do not establish placement; a separately recorded in-window observation still
+  can. An open-ended run that started before the window needs an in-window observation; otherwise it
+  is unplaced, not abandoned. The inventory measures the selected runs, not a clipping of their work
+  to that period.
 
 The caller supplies its existing authorized source:
 

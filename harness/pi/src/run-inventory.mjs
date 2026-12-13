@@ -59,6 +59,7 @@ function matchesWindow(refs, from, to, coverage) {
   }
   if (observed || inWindow(start)) return true;
   if (interval(start, end)) return start < to && end > from;
+  if (end !== null && end > from && end < to) return true;
   if (start !== null && start >= to || end !== null && end <= from) return false;
   return null;
 }
