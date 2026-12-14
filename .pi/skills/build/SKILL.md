@@ -38,14 +38,16 @@ Resolve the canonical base through Git; canonical Review/QA reports there remain
 existing reports and ledger before choosing a stage. Resume current evidence without resetting repair usage or
 rebuilding an accepted unchanged candidate.
 
-If the operator names a checkout after Pi reserved a run but before initial preparation, follow the
+If Pi reports a reservation before first preparation, recheck the prerequisite and look for existing TASK
+work. Continue initial preparation in that exact run with its original scope and allowance. Stop on partial
+or conflicting evidence. To resume or name a first checkout, follow the
 [initial selection and recovery rules](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 Use the original run directory Pi supplies for the first ledger and context. A null checkout in a consumer
 project delegates isolated selection to Build. It does not require the operator to choose main.
 
 To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
-its TASK ID. Pi opens the owning session in its original working directory and shows the saved repair total.
-The same command works after a read-only selection such as `/skill:ask` in the original session. Use an
+its TASK ID. Pi opens the owning session and shows the saved repair total or an untouched reservation.
+Questions through `/skill:ask` and `/skill:what` leave the Build selected. Use an
 ordinary, unforked terminal without a trusted launcher. After unscoped Writing or Land, Pi may ask the operator
 to confirm a return to the verified Build. Conflicting TASK assignments still hold recovery. Keep the
 original scope, checkout and run. Read its ledger, latest outcome and current canonical reports before
