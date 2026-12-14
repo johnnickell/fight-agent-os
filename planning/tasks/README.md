@@ -748,5 +748,5 @@
 | [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
 | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | done | — |
-| [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | ready-for-agent | — |
+| [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | done | — |
 <!-- /planning:records -->
