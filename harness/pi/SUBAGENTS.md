@@ -212,6 +212,17 @@ wall-clock jumps. Missing/replaced records, unsettled execution or possibly-star
 old terminal status alone is not quiescence. Reload restores the unresolved-attempt hold. Inspect the original
 execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or
 switch execution routes to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
+
+When a Build stage was refused because extensions or the prior report could not be verified, resume with
+`/skill:build TASK-NNNNN`. Pi matches the original refusal to the saved run and candidate before checking the
+failed prerequisite. The Pi operator owns extension loading: the current process must load the required Fight
+extensions for that role without errors. Use [safe-boundary adoption](WORKFLOW.md#safe-boundary-adoption) if
+needed. For a prior report, its original independent owner must reconcile the original bytes and their
+candidate and session identity; the coordinator must not rewrite a verdict. A restart, repeated approval or
+second dispatch request proves nothing by itself. Pi holds without dispatch while proof is missing. Once
+verified, use a fresh attempt at the same stage and candidate under normal admission, with the original repair
+flag and no extra debit. Do not replay an attempt that might have started; reconcile it with the owning Pi session.
+
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
 head in the settled outcome. First Land checks the independently resolved base and any recorded or already
 open PR before binding the child, then again at settlement. The head may equal Land's input or follow it.

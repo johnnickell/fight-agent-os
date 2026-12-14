@@ -54,7 +54,10 @@ original scope, checkout and run. Read its ledger, latest outcome and current ca
 choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
 an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
-never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+never start a replacement Build. For a settled extension or prior-report refusal, follow
+[recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
+the correction; then request only the refused stage on the original candidate, with the original `repair` flag
+and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
 
 To revise an open PR after Land, stay in the **owning Pi terminal** and enter
 `/skill:build TASK-NNNNN --revise <request>` with the substantive change you want. Pi shows the exact PR,

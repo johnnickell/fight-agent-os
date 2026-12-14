@@ -4,8 +4,8 @@ import { dirname, join, relative, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
-import { attemptEntry, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
+import { admissionPrerequisite, attemptEntry, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, reopeningEntry } from './repair-owner.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -14,6 +14,13 @@ import { stageRole } from '../stage-roles.mjs';
 import { syncInstructions, syncScope } from './sync.mjs';
 
 const harness = fileURLToPath(new URL('../..', import.meta.url));
+const requiredExtensions = ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => join(harness, 'src', path));
+const reportPath = ({ base, task, role }) => role === 'reviewer' ? join(base, '.runs/reviews', task, 'review.md') :
+  role === 'qa' ? join(base, '.runs/qa', task, 'qa.md') : null;
+const priorReportEvidence = (entries, subject, parent, report) => entries.findLast(entry => attemptEntry(entry) &&
+  entry.data.task === subject.task && entry.data.parent === parent && entry.data.context === subject.context &&
+  entry.data.admitted === true && entry.data.executionSettled === true && entry.data.role === subject.role &&
+  entry.data.reportObservation?.changed === true && entry.data.reportObservation.path === report)?.data;
 const fail = code => { throw new Error(code); };
 const inside = (path, root) => path.startsWith(root + sep);
 const documentBytes = path => {
@@ -87,25 +94,31 @@ export function prepareStage(ctx, request, { registry }) {
   if (!governing) fail('stage-governing-context-missing');
   const instructions = [...governing.matchAll(/<project_context>\n([\s\S]*?)\n<\/project_context>/g)]
     .map(match => match[1].trim()).filter(Boolean);
-  const report = role === 'reviewer' ? join(base, '.runs/reviews', request.task, 'review.md') :
-    role === 'qa' ? join(base, '.runs/qa', request.task, 'qa.md') : null;
+  const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
+  const refusal = workflow === 'build' && refusedStage(entries, request.task);
   const original = publication?.publication, reopening = publication?.reopening;
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const initial = workflow === 'build' && role === 'land' && !original ?
     () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr) : null;
   const expectedPublication = original ?? initial?.();
-  const reportEvidence = (original || reopening) && report ? entries.findLast(entry => attemptEntry(entry) && entry.data.task === request.task &&
-    entry.data.parent === ctx.sessionManager.getSessionId() && entry.data.context === request.context &&
-    entry.data.admitted === true && entry.data.executionSettled === true && entry.data.role === role &&
-    entry.data.reportObservation?.changed === true && entry.data.reportObservation.path === report)?.data.reportObservation : undefined;
+  const reportEvidence = (original || reopening) && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
-  const requiredExtensions = ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => join(harness, 'src', path));
   const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
-  priorReportBytes(prepared);
+  try {
+    if (admissionPrerequisite(refusal) === 'report' &&
+        reportBefore?.digest !== (refusal.priorReportExpected ?? reportEvidence)?.digest) fail('stage-prior-report-changed');
+    priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, !!(original || reopening));
+  } catch (error) {
+    if (refusal) throw new Error(refusalHold(refusal, 'report'));
+    if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
+      throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
+    }
+    return { ...prepared, reportPreflightError: error.message };
+  }
   // Claim before calling the one engine. Uncertainty never releases it for replay.
   mkdirSync(join(request.attempt, 'dispatch.lock'), { mode: 0o700 });
   return prepared;
@@ -119,24 +132,24 @@ function reportSnapshot(path) {
   catch { return { path, digest: null }; }
 }
 
-function priorReportBytes(prepared) {
-  if (!prepared.report || !(prepared.publication?.publication || prepared.publication?.reopening)) return;
-  const expected = prepared.reportEvidence;
+function priorReportBytes(report, before, expected, retain = true) {
+  if (!report || !retain) return;
   let bytes;
-  try { bytes = documentBytes(prepared.report); }
+  try { bytes = documentBytes(report); }
   catch (error) {
-    if (error.code === 'ENOENT' && !expected && !prepared.reportBefore.digest) return;
+    if (error.code === 'ENOENT' && !expected && !before.digest) return;
     throw new Error('Cannot read the prior canonical report; recover the original bytes before replacing it');
   }
   const hash = digest(bytes);
-  if (hash !== prepared.reportBefore.digest || expected && hash !== expected.digest) {
+  if (hash !== before.digest || expected && hash !== expected.digest) {
     throw new Error('Prior canonical report disagrees with original Build evidence; reconcile it before replacement');
   }
   return bytes;
 }
 
 function preserveReport(prepared, attempt) {
-  const bytes = priorReportBytes(prepared);
+  const bytes = priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence,
+    !!(prepared.publication?.publication || prepared.publication?.reopening));
   if (!bytes) return;
   const path = join(attempt, 'prior-report.md'), hash = digest(bytes), expected = prepared.reportEvidence;
   writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
@@ -144,9 +157,54 @@ function preserveReport(prepared, attempt) {
   return { path, digest: hash, canonical: prepared.report, ...(expected && { ownerSession: expected.ownerSession, candidate: expected.candidate }) };
 }
 
+function refusalHold(row, prerequisite) {
+  const subject = `Hold ${row.role} on ${row.head} (${row.attempt})`;
+  if (prerequisite === 'extensions') {
+    return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. The Pi operator must correct extension loading; use safe-boundary adoption if needed. Pi must observe both required extensions loaded without load errors. Do not dispatch again while this is unverified.`;
+  }
+  return `${subject}: cannot verify the prior canonical report at ${row.report ?? reportPath(row)}. Its original ${row.role} report owner must reconcile the original bytes and their candidate and session identity against the saved evidence. Do not dispatch again while this is unverified.`;
+}
+
+/** Verify recovery without opening a worker session, reserving an attempt or changing a report */
+export async function checkAdmissionRecovery(ctx, task, registry) {
+  const entries = ctx.sessionManager.getEntries(), parent = ctx.sessionManager.getSessionId();
+  const row = refusedStage(entries, task);
+  if (!row) return;
+  try {
+    const run = dirname(row.context);
+    if (row.parent !== parent || dirname(row.attempt) !== run || dirname(run) !== join(row.base, '.runs/build', row.task) ||
+        !isDeepStrictEqual(JSON.parse(document(join(row.attempt, 'sdk-outcome.json'))), row)) fail('stage-outcome-unverified');
+  } catch { throw reconcileStage(row); }
+  requireRegisteredCheckout(ctx.cwd, row);
+  candidate(row);
+  const prerequisite = admissionPrerequisite(row);
+  try {
+    if (prerequisite === 'extensions') {
+      await registry.checkExtensions(ctx, stageDefinition('build', row.role).agent, row.checkout,
+        loaded => checkStageExtensions(loaded, requiredExtensions));
+    } else {
+      const report = reportPath(row), owner = priorReportEvidence(entries, row, parent, report);
+      const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
+      if (!report || before?.path !== report || (before.digest !== null && !/^[a-f0-9]{64}$/.test(before.digest)) ||
+          expected && (!owner.session || expected.ownerSession !== owner.session || expected.candidate !== owner.head) ||
+          before.ownerSession && (!expected || before.ownerSession !== expected.ownerSession || before.candidate !== expected.candidate)) {
+        fail('stage-prior-report-identity-unverified');
+      }
+      priorReportBytes(report, before, expected);
+    }
+  } catch { throw new Error(refusalHold(row, prerequisite)); }
+  if (ctx.sessionManager.getSessionId() !== parent || !isDeepStrictEqual(refusedStage(ctx.sessionManager.getEntries(), task), row)) throw reconcileStage(row);
+  candidate(row);
+  return row;
+}
+
 /** Execute one independently bound stage through the bundled upstream manager */
 export async function runStage(pi, ctx, request, options) {
-  const prepared = prepareStage(ctx, request, options), registry = options.registry;
+  const registry = options.registry;
+  if (authorized(ctx, request) === 'build' && refusedStage(ctx.sessionManager.getEntries(), request.task)) {
+    await checkAdmissionRecovery(ctx, request.task, registry);
+  }
+  const prepared = prepareStage(ctx, request, options);
   request = { ...request, role: prepared.role };
   const controller = new AbortController(), parent = ctx.sessionManager.getSessionId();
   const assignment = { parent, workflow: prepared.workflow, sync: prepared.sync, task: request.task, checkout: request.checkout, attempt: request.attempt,
@@ -161,10 +219,19 @@ export async function runStage(pi, ctx, request, options) {
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest,
     ...(prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
     ...(prepared.expectedPublication && { publicationBase: prepared.expectedPublication.baseBranch }) };
+  const file = join(request.attempt, 'sdk-outcome.json');
+  const save = (value, flag = 'w') => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag });
+  if (prepared.reportPreflightError) {
+    const outcome = { ...identity, id: null, session: null, effective: null, upstreamStatus: null,
+      state: 'not-started', reason: 'stage-prior-report-unverified', executionSettled: true, admitted: false, acceptance: false,
+      reportRetentionError: prepared.reportPreflightError, priorReportExpected: prepared.reportEvidence ?? null,
+      next: refusalHold(request, 'report') };
+    save(outcome, 'wx');
+    return outcome;
+  }
   let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
-  let executionSettled = false, publicationAdmissionError, priorReport, reportRetentionError;
+  let executionSettled = false, publicationAdmissionError, priorReport, reportRetentionError, extensionRefusal = false;
   let reason = null, settled = false, unknown = false, spawnCalled = false;
-  const save = value => writeFileSync(join(request.attempt, 'sdk-outcome.json'), JSON.stringify(value, null, 2) + '\n', { mode: 0o600 });
   const cancel = code => { reason ??= code; controller.abort(); };
   const currentRun = record => record === observedRecord && !!run && record?.startedAt === run.startedAt &&
     record?.abortController === run.abortController && record?.promise === run.promise;
@@ -213,7 +280,8 @@ export async function runStage(pi, ctx, request, options) {
           if (prepared.sync && !isDeepStrictEqual(syncScope(request, prepared.evidenceDir), prepared.sync)) fail('sync-pr-subject-changed');
           observedRecord = record;
           if (!watchRun(record)) fail('stage-run-changed');
-          binding = bindStageSession(child, assignment); session = child;
+          try { binding = bindStageSession(child, assignment); session = child; }
+          catch (error) { extensionRefusal = error.message === 'stage-fight-extensions-unavailable'; throw error; }
         },
       });
     save({ ...identity, id, state: 'dispatched', acceptance: false });
@@ -266,18 +334,23 @@ export async function runStage(pi, ctx, request, options) {
     const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
       ...(publicationAdmissionError && { publicationAdmissionError }), ...(priorReport && { priorReport }),
-      ...(reportRetentionError && { reportRetentionError }),
+      ...(reportRetentionError && { reportRetentionError, priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore }),
       id, session: session?.sessionManager.getSessionId() ?? null,
       effective: session ? { provider: session.model?.provider ?? null, model: session.model?.id ?? null, thinking: session.thinkingLevel ?? null } : null,
       admitted: binding?.admitted === true, upstreamStatus: record?.status ?? null,
       state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure || publicationError ? 'error' : record?.status ?? 'uncertain',
       reason: binding?.failure ?? reason ?? (publicationError ? 'stage-publication-unverified' : null) ??
-        (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (reportRetentionError ? 'stage-prior-report-unverified' : null) ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
+        (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (reportRetentionError ? 'stage-prior-report-unverified' : null) ??
+        (extensionRefusal ? 'stage-fight-extensions-unavailable' : null) ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
       executionSettled, acceptance: false,
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
       next: unknown ? 'Reconcile this exact SDK attempt and external effects before replacement. No executor fallback.' :
         'Read canonical evidence and verify candidate, report owner, verdict and limits. SDK completion is never acceptance.' };
+    const prerequisite = admissionPrerequisite(outcome);
+    if (prerequisite && executionSettled && !binding && record?.status === 'error') {
+      outcome.next = `${refusalHold(outcome, prerequisite)} After correction, resume the original Build.`;
+    }
     save(outcome); return outcome;
   } catch (error) {
     const outcome = { ...identity, id: id ?? null, state: executionSettled ? 'error' : spawnCalled ? 'uncertain' : 'not-started',

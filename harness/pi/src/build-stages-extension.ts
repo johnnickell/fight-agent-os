@@ -43,6 +43,9 @@ export default function installBuildStages(pi: ExtensionAPI) {
         if (message === 'build-repair-candidate-changed') {
           message = 'No new approval recorded. The checkout must be on the Build’s recorded branch and commit before increasing this total.';
         }
+        if (message === 'build-repair-admission-held') {
+          message = `No new approval recorded. Use /skill:build ${match?.[1]} to check the refused stage's prerequisite. A different stage or a higher limit does not resolve the refusal.`;
+        }
         if (message === 'build-repair-review-required' || message === 'build-repair-review-retry') {
           const action = message === 'build-repair-review-retry' ? 'Retry' : 'Run';
           message = `No new approval recorded. ${action} independent Review of the current candidate on the Build branch, using the last stage’s repair total and unchanged usage. Once Review binds and settles, enter /fight-repair-limit again.`;
@@ -78,7 +81,7 @@ export default function installBuildStages(pi: ExtensionAPI) {
     executionMode: 'sequential',
     async execute(_id, request, signal, update, ctx) {
       if (running) throw new Error('A Build or Sync stage is still running.');
-      if (unresolved) throw new Error('Reconcile the existing SDK stage attempt before any replacement. For Land after verified cleanup, follow the original host exit procedure in harness/pi/SUBAGENTS.md.');
+      if (unresolved) throw new Error('Reconcile the existing SDK stage attempt with its owning Pi session before any replacement. For Land after verified cleanup, follow the original host exit procedure in harness/pi/SUBAGENTS.md.');
       const selected = sessionWorkflow(ctx.sessionManager);
       if (ctx.mode === 'tui' && selected?.skill === 'build' && selected.launcher === null && !isSdkSession(ctx.sessionManager) &&
           /^TASK-\d{5}$/.test(request.task)) {

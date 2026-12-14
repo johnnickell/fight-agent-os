@@ -7,7 +7,7 @@ import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requ
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
-  matchesRepairApproval, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
+  matchesDispatch, matchesRepairApproval, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -248,19 +248,21 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     if (previous.publication) hold('The original PR is no longer the open PR and no verified merge was found');
   }
 
-  let candidate;
+  let candidate, refusal;
+  try { refusal = refusedStage(saved.evidence, task); }
+  catch (error) { hold(error.message); }
   try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
   const expected = revisionReady ? publication : historyCandidate(previous), branch = expected.branch ?? approval?.branch;
-  const legacyEngineer = !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
+  const legacyEngineer = !refusal && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
   if (!branch || candidate.branch !== branch || candidate.head !== expected.head && !legacyEngineer ||
       approval?.branch && approval.branch !== branch) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
-  const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
+  const reviewHead = !refusal && (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed,
-    limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
+    limit: refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }),
     ...(retryWarning && { retryWarning }),
@@ -271,9 +273,6 @@ const unadmittedPublication = row => row.executionSettled === true && row.admitt
   row.session === null && row.effective === null && row.state === 'error' && row.reason === 'stage-publication-changed' &&
   row.acceptance === false && row.publicationAdmissionError && !row.publicationError && !row.settledCandidate &&
   row.repair === false;
-
-const matchesDispatch = (dispatch, outcome) => dispatch?.executionSettled === false && dispatch.attempt === outcome.attempt &&
-  Object.keys(dispatch).every(key => key === 'executionSettled' || isDeepStrictEqual(dispatch[key], outcome[key]));
 
 const replacementIdentity = (row, reopening) =>
   ['workflow', 'context', 'route', 'parent', 'task', 'attempt', 'role', 'checkout', 'base', 'branch', 'head',
@@ -619,7 +618,8 @@ export function checkPublicationStage(ctx, request, entries) {
       }
     } else if (observed) {
       if (previous.role === 'engineer' && previous.head === observed.head && !request.repair && request.role === 'engineer') {
-        hold('A fresh revision Engineer has already been dispatched');
+        if (!refusedStage(entries, request.task)) hold('A fresh revision Engineer has already been dispatched');
+        if (revisionEdits(request.checkout)) hold('Pending local edits appeared; set them aside before retrying the revision');
       }
       if (request.head !== historyCandidate(previous).head) hold('The checkout differs from the last settled revision candidate');
       try { git(request.base, 'merge-base', '--is-ancestor', observed.head, request.head); }

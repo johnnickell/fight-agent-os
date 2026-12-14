@@ -792,12 +792,14 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     assert.equal(engineer.isError, false, text(engineer));
     const revised = JSON.parse(text(engineer)).settledCandidate.head;
     for (const [role, path] of reports) {
-      const request = revision(role, revised), original = Buffer.from(reportText(role, a)), next = reportText(role, revised);
+      const original = Buffer.from(reportText(role, a)), next = reportText(role, revised);
       if (role === 'reviewer') {
         writeFileSync(path, next);
-        await refused(owner, request, /canonical report disagrees/, 'changed prior report bytes block replacement');
+        await refused(owner, revision(role, revised, 'revision-reviewer-refused'), /canonical report disagrees/, 'changed prior report bytes block replacement');
+        if (!candidateScope) await refused(owner, revision(role, revised, 'revision-reviewer-held'), /original reviewer report owner/, 'unchanged prior report holds without dispatch');
         writeFileSync(path, original);
       }
+      const request = revision(role, revised);
       faux.setResponses([
         () => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' }),
         () => ai.fauxAssistantMessage('Controlled fresh report; not acceptance.'),
