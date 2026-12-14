@@ -6,6 +6,11 @@ export const gitOutput = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...ar
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, maxBuffer: 1024 * 1024,
 });
 export const git = (...args) => gitOutput(...args).trim();
+export const record = (base, head, path) => /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(gitOutput(base, 'show', `${head}:${path}`));
+export const field = (record, key) => {
+  const rows = [...(record?.[1] ?? '').matchAll(new RegExp(`^${key}:[ \\t]*(.*)$`, 'gm'))];
+  return rows.length === 1 ? rows[0][1].trim() : undefined;
+};
 export const canonical = path => typeof path === 'string' && isAbsolute(path) && realpathSync(path) === path;
 
 const common = path => realpathSync(git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
@@ -37,6 +42,14 @@ export function allocationRoot(base) {
     }
   } catch (error) { if (error.code === 'ENOENT') return legacyWorktreeRoot(base); throw error; }
   return siblingWorktreeRoot(base);
+}
+
+export function requireCanonicalWorktreeParents(root) {
+  for (let parent = root; parent !== dirname(parent); parent = dirname(parent)) {
+    try {
+      if (!lstatSync(parent).isDirectory() || !canonical(parent)) throw Error(`Worktree parent is not canonical: ${parent}`);
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
 }
 
 export function requireRegisteredCheckout(cwd, { checkout, base }) {

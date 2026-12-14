@@ -50,7 +50,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | — (standalone bug) | ready-for-agent | — | — |
 | — | [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | — (standalone chore) | ready-for-agent | — | — |
 | — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
@@ -809,4 +808,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #484](https://github.com/johnnickell/fight-agent-os/pull/484) |
 | — | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #485](https://github.com/johnnickell/fight-agent-os/pull/485) |
 | — | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #487](https://github.com/johnnickell/fight-agent-os/pull/487) |
+| — | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-agent-os/pull/488) |
 <!-- /planning:board -->

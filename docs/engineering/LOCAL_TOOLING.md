@@ -22,8 +22,9 @@ The target opts in to new sibling allocations with a regular `.config/fight-work
 Compose cache under the adjacent `runtime/<compose-project>`. Do not mount their shared parent or link
 through main. Keep shared ingress and its certificates under the existing supplier owner.
 
-For a fresh Agent OS branch, after qualifying the canonical `main`, the vacant unaliased `checkout` calculated
-from that layout, and the approved `branch`, use:
+Native Agent OS Build and Work use this declaration when they need a new isolated checkout. If you are
+allocating manually, first verify the canonical `main`, the vacant unaliased `checkout` calculated from that
+layout, and the approved `branch`, then use:
 
 ```sh
 wt -C "$main" switch --create "$branch" --base develop --path "$checkout" --no-cd

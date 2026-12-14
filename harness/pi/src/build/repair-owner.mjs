@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, 
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot, worktreeRoots } from './target.mjs';
+import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalWorktreeParents, requireRegisteredCheckout, siblingWorktreeRoot, worktreeRoots } from './target.mjs';
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
@@ -466,11 +466,7 @@ export function prepareReopening(run, append, entries = [], selectedCheckout) {
   if (!run.reopening && (exists(target.checkout) || local)) throw Error(`Replacement ${target.branch} or ${target.checkout} already exists without this Build's checkpoint`);
   verifyReplacementRemote(previous, data, proof.onto);
   const root = dirname(target.checkout);
-  for (let parent = root; parent !== dirname(parent); parent = dirname(parent)) {
-    if (exists(parent) && (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)) {
-      throw Error(`Replacement worktree parent is not canonical: ${parent}`);
-    }
-  }
+  requireCanonicalWorktreeParents(root);
   if (!run.reopening) append(reopeningType, data); // Save the exact intent before Git can create anything.
   git(base, 'merge-base', '--is-ancestor', data.onto, proof.onto);
   mkdirSync(root, { recursive: true, mode: 0o700 });

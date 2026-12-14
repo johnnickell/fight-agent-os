@@ -152,6 +152,8 @@ test('Build reads the TASK and mode outside the checkout path', () => {
     assert.deepEqual({ taskId: access.taskId, checkout: access.checkout, mode: access.mode }, { taskId, checkout, mode });
   }
   assert.throws(() => invoke('TASK-00586 --checkout relative/status'), { code: 'workflow-checkout-required' });
+  assert.throws(() => invoke('TASK-00586 --checkout'), { code: 'workflow-checkout-required' });
+  assert.throws(() => invoke('TASK-00586 --checkout /project/main --checkout /project/other'), { code: 'workflow-checkout-required' });
 });
 
 test('writing-for-agents selects only an explicit TASK and plain approval does not change the selection', () => {
@@ -236,5 +238,5 @@ test('Sync defaults to isolated checkout resolution and preserves explicit check
   assert.equal(resumed.checkout, null);
   assert.equal(restore('/other/project').skill, 'review');
   resumed.input('/skill:work TASK-00139', 'interactive', hasWorkflowSkill);
-  assert.equal(resumed.checkout, checkout);
+  assert.equal(resumed.checkout, null);
 });

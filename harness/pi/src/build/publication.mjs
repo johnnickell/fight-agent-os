@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
 import { dirname, isAbsolute, normalize } from 'node:path';
-import { canonical, git, gitOutput, readCandidate, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
+import { canonical, field, git, gitOutput, readCandidate, record, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -50,11 +50,6 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false) {
   return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid };
 }
 
-const record = (base, head, path) => /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(gitOutput(base, 'show', `${head}:${path}`));
-const field = (record, key) => {
-  const rows = [...(record?.[1] ?? '').matchAll(new RegExp(`^${key}:[ \\t]*(.*)$`, 'gm'))];
-  return rows.length === 1 ? rows[0][1].trim() : undefined;
-};
 const taskRecord = (base, head, path) => {
   try { return record(base, head, path); } catch { return null; }
 };
