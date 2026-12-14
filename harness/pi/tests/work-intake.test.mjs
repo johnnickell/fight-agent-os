@@ -65,7 +65,7 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     getSessionDir: () => directory, getSessionFile: () => file };
   const ctx = { cwd, mode: 'tui', isIdle: () => true, getContextUsage: () => undefined, sessionManager: manager,
     ui: { notify: message => notices.push(message), setStatus() {}, setFooter() {} } };
-  runtime.getCommands = () => ['ask', 'work', 'build', 'writing-for-agents', 'land'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
+  runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
   runtime.appendEntry = (customType, data) => {
     entries.push({ type: 'custom', customType, data, id: randomUUID(), timestamp: new Date().toISOString() });
     const header = { type: 'session', version: 3, id: sessionId, cwd, timestamp: new Date().toISOString() };
@@ -78,7 +78,8 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     }
   };
   await invoke('session_start', { reason: 'startup' });
-  return { input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
+  const status = async () => (await extension.tools.get('fight_workflow_status').definition.execute('test', {}, undefined, undefined, ctx)).details;
+  return { invoke, status, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
 }
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
@@ -139,6 +140,49 @@ for (const kind of ['explicit', 'default']) {
   });
 }
 
+test('Ask and What inspect one turn without replacing the selected workflow or its checkpoint', async t => {
+  const cwd = gitFixture(t, false), pi = await adapter(cwd);
+  await pi.input('/skill:build ' + task);
+  const before = [...pi.entries], selected = await pi.status();
+  for (const name of ['ask', 'what']) {
+    await pi.input('/skill:' + name + ' what about TASK-99123 --checkout /other?');
+    assert.deepEqual(pi.entries, before);
+    await pi.invoke('message_start', { message: { role: 'user', content: [
+      { type: 'text', text: '<skill name="' + name + '" location="/skills">question</skill>' },
+    ] } });
+    const during = await pi.status();
+    assert.equal(during.workflow.effect, 'inspect');
+    assert.equal(during.workflow.taskId, task);
+    await pi.invoke('agent_settled', { aborted: name === 'what' });
+    assert.deepEqual(await pi.status(), selected);
+    assert.deepEqual(pi.entries, before);
+  }
+  await pi.close();
+});
+
+test('TASK-only recovery continues an untouched reservation after shell inspection and a legacy What', async t => {
+  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  const initial = await adapter(cwd);
+  await initial.input(command);
+  const { run } = initial.entries.at(-1).data;
+  initial.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash' }] } });
+  initial.append('fight-workflow-role-v3', { ...initial.entries[0].data, role: 'reviewer', skill: 'what', taskId: 'what' });
+  await initial.close();
+  const pi = await adapter(cwd, initial.entries, initial.sessionId);
+  const result = await pi.input(command);
+  assert.equal(result.action, 'transform', pi.notices.at(-1));
+  assert.ok(result.text.includes(run));
+  assert.match(result.text, /initial preparation/i);
+  assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
+  assert.equal(pi.entries.at(-1).data.skill, 'build');
+  assert.equal(pi.entries.at(-1).data.checkout, null);
+  assert.equal(existsSync(join(run, 'ledger.md')), false);
+  writeFileSync(join(run, 'context.md'), 'Partial preparation');
+  assert.deepEqual(await pi.input(command), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /ledger or project context/);
+  await pi.close();
+});
+
 test('Build binds main once in the original unprepared consumer session and resumes the prepared checkout', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const initial = await adapter(cwd);
@@ -151,7 +195,7 @@ test('Build binds main once in the original unprepared consumer session and resu
   const pi = await adapter(cwd, initial.entries, initial.sessionId);
   const bind = command + ' --checkout "' + cwd + '"';
   const before = [...pi.entries];
-  for (const invalid of [command, command + ' --checkout ' + join(cwd, 'planning'), command + ' extra --checkout ' + cwd]) {
+  for (const invalid of [command + ' --checkout ' + join(cwd, 'planning'), command + ' extra --checkout ' + cwd]) {
     assert.deepEqual(await pi.input(invalid), { action: 'handled' });
     assert.deepEqual(pi.entries, before);
   }
@@ -162,6 +206,9 @@ test('Build binds main once in the original unprepared consumer session and resu
   assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain').split('worktree ').length, 2);
   assert.deepEqual(await pi.input(bind), { action: 'handled' });
+  const reserved = await pi.input(command);
+  assert.equal(reserved.action, 'transform', pi.notices.at(-1));
+  assert.ok(reserved.text.includes('original registered checkout ' + cwd));
   git(cwd, 'switch', '-c', branch);
   const facts = { checkout: cwd, branch, head: git(cwd, 'rev-parse', 'HEAD'), repairLimit: 7, repairsUsed: 0 };
   writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
@@ -179,6 +226,7 @@ test('A preparation tool call prevents binding even when the run directory looks
   await pi.input(command);
   pi.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'write' }] } });
   const before = [...pi.entries];
+  assert.deepEqual(await pi.input(command), { action: 'handled' });
   assert.deepEqual(await pi.input(command + ' --checkout ' + cwd), { action: 'handled' });
   assert.deepEqual(pi.entries, before);
   await pi.close();

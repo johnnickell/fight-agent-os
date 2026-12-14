@@ -44,8 +44,9 @@ test('Build re-entry preserves the original checkout and refuses conflicting ass
   const evidence = [roleEntry(original), { id: checkpoint }];
   const restore = (entries, phase) => WorkflowAccess.restore({ phase, checkout: cwd, entries, sessionId });
   const resume = (access, entries, persist) => access.resumeBuild({ entries, sessionId, checkpoint, task, target, cwd }, hasSkill, persist);
-  const inspect = restore(evidence);
-  inspect.input('/skill:ask', 'interactive', hasSkill);
+  // Emulate an old session that recorded the question's first word as its TASK.
+  const inspect = new WorkflowAccess('local', { checkout: cwd, taskId: 'why' });
+  inspect.select('ask');
   const readOnly = [...evidence, roleEntry(inspect)];
   const reopened = restore(readOnly);
   let saved;
@@ -103,6 +104,23 @@ test('loaded standalone skills never select or persist workflow authority', () =
   assert.equal(invoke('/skill:review TASK-00586 --checkout /project/selected'), true);
   assert.equal(count, 1);
   unchanged();
+});
+
+test('questions preserve the current role, TASK, mode and checkout across restart', () => {
+  const sessionId = randomUUID(), checkout = '/project';
+  for (const selection of ['work TASK-00586', 'review TASK-00586', 'qa TASK-00586', 'land TASK-00586',
+    'sync TASK-00586', 'build TASK-00586', 'writing-for-agents', 'research EPIC-00006 query', 'release v0.4.0 status']) {
+    const access = new WorkflowAccess('local', { checkout });
+    access.input('/skill:' + selection, 'interactive', () => true);
+    const data = access.checkpoint(sessionId), revision = access.revision;
+    for (const question of ['ask TASK-10000 --checkout relative', 'what what pilot?']) {
+      access.input('/skill:' + question, 'interactive', () => true, () => assert.fail('Unexpected question checkpoint'));
+      assert.equal(access.revision, revision);
+      assert.deepEqual(access.checkpoint(sessionId), data);
+    }
+    const entries = [{ type: 'custom', customType: 'fight-workflow-role-v3', data }];
+    assert.deepEqual(WorkflowAccess.restore({ sessionId, checkout, entries }).checkpoint(sessionId), data);
+  }
 });
 
 test('skill availability and reserved input are validated before persisting', () => {

@@ -165,6 +165,12 @@ through the native intake or saved SDK outcomes and reopens the original Pi sess
 can restore Build after an inspection such as `/skill:ask` without changing the original scope. A fork, trusted
 launcher or conflicting assignment cannot use this route to acquire Build authority.
 
+If Pi reserved a single run and paused on a prerequisite before preparing it, use the same TASK-only
+command. Pi checks the original session, intake and untouched directory. Shell history alone does not
+prevent continuing in the original scope. Check for existing TASK work before creating anything. Keep
+the selected checkout or follow the project's isolated checkout rules if none was selected. Partial
+preparation, conflicting assignments or missing evidence require reconciliation.
+
 If the coordinator stopped before choosing a checkout in a consumer project, the original Pi session may
 still name one with `/skill:build TASK-NNNNN --checkout /absolute/registered/checkout`. Pi verifies that the
 original selection was unbound, that the reservation directory is empty and unchanged since creation and

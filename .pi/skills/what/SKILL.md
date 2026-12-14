@@ -5,6 +5,8 @@ description: Re-explain the previous answer or a named passage in plain language
 
 # What
 
+Answer this question only. Leave the current workflow, TASK and checkout in place for the next turn.
+
 Re-read the answer and the user's current objective. With no argument, explain the last assistant answer;
 with a named passage, focus on that passage. If neither is available, ask for the text.
 
