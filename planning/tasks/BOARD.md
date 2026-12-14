@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 4 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
-| 5 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -49,7 +48,10 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | — | — |
+| — | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
@@ -308,11 +310,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
-| — | [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
-| — | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
-| — | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
-| — | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md) | — |
-| — | [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | [TASK-00738](00738-TASK.md), [TASK-00740](00740-TASK.md), [TASK-00741](00741-TASK.md) | — |
+| — | [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | [TASK-00740](00740-TASK.md), [TASK-00741](00741-TASK.md) | — |
 | — | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | [TASK-00741](00741-TASK.md) | — |
 
 ## Owner decision needed
@@ -521,6 +519,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 5 | [TASK-00638](00638-TASK.md) | Keep Markdown records intact when a planning refresh is interrupted | [TICKET-00154 — Preserve planning records when refresh is interrupted](../tickets/00154-TICKET.md) | done | — | [PR #365](https://github.com/johnnickell/fight-agent-os/pull/365) |
 | 5 | [TASK-00665](00665-TASK.md) | Preserve a known invitation user ID after activation | — (standalone bug) | done | — | [PR #406](https://github.com/johnnickell/fight-agent-os/pull/406) |
 | 5 | [TASK-00705](00705-TASK.md) | Route account and session authority reads through registered queries | — (standalone chore) | done | — | [PR #461](https://github.com/johnnickell/fight-agent-os/pull/461) |
+| 5 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | done | — | [PR #493](https://github.com/johnnickell/fight-agent-os/pull/493) |
 | 6 | [TASK-00006](00006-TASK.md) | Establish and prove independent design review | [TICKET-00006 — Establish independent design review](../tickets/00006-TICKET.md) | done | — | [PR #10](https://github.com/johnnickell/fight-agent-os/pull/10) |
 | 6 | [TASK-00134](00134-TASK.md) | Design the project-alignment adopt skill | — (standalone chore) | done | — | — |
 | 6 | [TASK-00569](00569-TASK.md) | Reconcile Harness, proposal and memory plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #226](https://github.com/johnnickell/fight-agent-os/pull/226) |
@@ -808,5 +807,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #484](https://github.com/johnnickell/fight-agent-os/pull/484) |
 | — | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #485](https://github.com/johnnickell/fight-agent-os/pull/485) |
 | — | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #487](https://github.com/johnnickell/fight-agent-os/pull/487) |
+| — | [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #494](https://github.com/johnnickell/fight-agent-os/pull/494) |
 | — | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-agent-os/pull/488) |
+| — | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | — (standalone bug) | done | — | [PR #492](https://github.com/johnnickell/fight-agent-os/pull/492) |
 <!-- /planning:board -->

@@ -3,7 +3,8 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession, sessionWorkflow } from './build/authority.mjs';
-import { attemptEntry, repairAllowance } from './build/history.mjs';
+import { attemptEntry, repairAllowance, settledRepairCounts } from './build/history.mjs';
+import { completedLand } from './build/publication.mjs';
 import { buildTaskDir, claimBuild, ownsBuild } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 
@@ -105,10 +106,27 @@ export default function installBuildStages(pi: ExtensionAPI) {
       } finally { running = false; }
     },
   });
-  pi.on('before_agent_start', (_event, ctx) => {
-    const workflow = sessionWorkflow(ctx.sessionManager);
+  pi.on('before_agent_start', (event, ctx) => {
+    const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
     const active = pi.getActiveTools().filter(name => name !== 'fight_build_stage');
-    if (!isSdkSession(ctx.sessionManager) && (workflow?.skill === 'build' || workflow?.skill === 'sync') && workflow.mode === 'default') active.push('fight_build_stage');
+    if (!isSdkSession(manager) && (workflow?.skill === 'build' || workflow?.skill === 'sync') && workflow.mode === 'default') active.push('fight_build_stage');
     pi.setActiveTools(active);
+
+    const sections = event.systemPromptOptions.sections;
+    delete sections.fight_build_repairs;
+    const task = workflow?.taskId;
+    if (ctx.mode !== 'tui' || isSdkSession(manager) || workflow?.skill !== 'build' || workflow.mode !== 'default' ||
+        workflow.launcher !== null || !task || !/^TASK-\d{5}$/.test(task)) return;
+    const latest = manager.getEntries().findLast(entry => entry.type === 'custom' && attemptEntry(entry) && entry.data?.task === task);
+    if (latest?.type !== 'custom' || completedLand(latest.data)) return; // Published recovery keeps its own handoff.
+    try {
+      const header = manager.getHeader(), parent = manager.getSessionId();
+      if (running || unresolved || !manager.getSessionFile() || header?.id !== parent || header.parentSession ||
+          !ownsBuild(buildTaskDir(ctx.cwd, task), parent, dirname(latest.data.context))) throw new Error('unverified Build owner');
+      const { repairsUsed, limit } = settledRepairCounts(ctx, task);
+      sections.fight_build_repairs = `${task}: Verified Build repair allowance at turn start: ${repairsUsed} used, ${limit} approved, ${limit - repairsUsed} available. Use these counts instead of stale Markdown or chat. Use any later verified stage result for updated counts. This does not admit a stage or replace independent Review or QA.`;
+    } catch {
+      sections.fight_build_repairs = `${task}: Repair held. Pi could not verify the current Build repair allowance. Do not infer approval from Markdown or chat or dispatch a repair. Reconcile the owning Build run and candidate first.`;
+    }
   });
 }

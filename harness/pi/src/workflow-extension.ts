@@ -52,8 +52,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
         parent: binding.parent, candidate: binding.head, evidenceBase: binding.base, evidenceDir: binding.evidenceDir, canonicalReport: binding.report,
         coordinator: binding.workflow, sync: binding.sync, effects: binding.effects, live: binding.live } } : {}) };
   };
-  const persistRole = (role: string) => {
-    try { pi.appendEntry('fight-workflow-role-v3', workflow.checkpoint(sessionId, role)); }
+  const persistRole = (role: string, boundBuild?: string) => {
+    try { pi.appendEntry('fight-workflow-role-v3', { ...workflow.checkpoint(sessionId, role), ...(boundBuild && { boundBuild }) }); }
     catch (error) {
       failure = 'workflow-role-persistence-failed';
       try { pi.appendEntry('fight-workflow-role-v3', workflow.checkpoint(sessionId, 'reviewer')); } catch { /* Remain held */ }
@@ -81,7 +81,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
   const workOwner = (taskDir: string) => join(taskDir, 'active', 'work');
   const selectedCheckout = ({ checkout, branch, head }: { checkout: string; branch: string; head: string }) =>
     `Native Pi selected ${checkout} on ${branch} at ${head}. Use only this checkout for source and Git work; Pi’s working directory has not changed.`;
-  pi.on('session_start', (event, ctx) => {
+  pi.on('session_start', async (event, ctx) => {
     sessionId = ctx.sessionManager.getSessionId(); failure = undefined;
     try {
       const handoff = buildResumeHandoffs.get(sessionId);
@@ -112,7 +112,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       publishWorkflow(ctx.sessionManager, workflow);
       if (recovering) {
         buildResumeHandoffs.delete(sessionId);
-        try { handoff.continueBuild = selectRecovered(ctx, handoff.run, handoff.requestedCheckout); }
+        try { handoff.continueBuild = await selectRecovered(ctx, handoff.run, handoff.requestedCheckout); }
         catch (error) {
           handoff.error = error;
           if (failure) hold(ctx, error);
@@ -151,20 +151,46 @@ export default function installWorkflow(pi: ExtensionAPI) {
         : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
     return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${published} ${next} Never replay a settled stage or infer acceptance.${revision ? `\n\nOperator's requested revision:\n${revision}` : ''}`;
   };
-  const selectRecovered = (ctx: ExtensionContext, run: RecoveredBuild, requestedCheckout?: string, revision = false) => {
+  const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string) => {
+    const directory = ctx.sessionManager.getSessionDir();
+    return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout,
+      find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
+  };
+  const selectRecovered = async (ctx: ExtensionContext, run: RecoveredBuild, requestedCheckout?: string,
+    revision = false, confirmed = false): Promise<boolean> => {
     const manager = ctx.sessionManager, entries = manager.getEntries();
     if (ctx.mode !== 'tui' || isSdkSession(manager) || stageBinding(manager) || failure === 'workflow-role-persistence-failed' ||
         manager.getHeader()?.parentSession || manager.getSessionId() !== run.parent ||
         entries.findLast(buildCheckpoint)?.id !== run.checkpoint || !ownsBuild(run.taskDir, run.parent, run.run) || !hasSkill('build')) {
       throw new Error(`${run.task}: Pi could not verify the original Build session and checkpoint. Check the loaded Build skill and reconcile the original evidence before retrying.`);
     }
+    const canReturn = run.prepared && run.previous?.executionSettled === true && run.previous.role !== 'land' &&
+      !run.publication && !run.merged && !run.reopening && !run.reviewHead && !revision;
     const proceed = workflow.resumeBuild({ entries, sessionId, checkpoint: run.reopening?.afterEntry && run.merged ? run.reopening.afterEntry : run.checkpoint,
       task: run.task, target: run.previous?.checkout ?? run.checkout, cwd: ctx.cwd, originalCwd: run.originalCwd ?? ctx.cwd,
+      initialCheckout: run.initialCheckout, returnToBuild: canReturn ? (confirmed ? 'confirmed' : 'prompt') : undefined,
       ...(run.merged ? { recordedCheckout: run.reopening?.checkout, requestedCheckout,
         prepare: (authorize: (checkout: string) => void) => {
           run.reopening = prepareReopening(run, (type: string, data: unknown) => pi.appendEntry(type, data), entries, authorize);
           return run.reopening?.checkout;
-        } } : {}) }, hasSkill, persistRole);
+        } } : {}) }, hasSkill, (role: string) => persistRole(role, run.initialCheckout || confirmed ? run.checkpoint : undefined));
+    if (proceed === 'confirm') {
+      const checkout = run.previous.checkout;
+      const evidence = () => [instruction(run.ledger), instruction(run.context)];
+      const before = evidence(), last = entries.at(-1)?.id;
+      if (revisionEdits(checkout)) throw Error('Pending edits in the original checkout. Reconcile them before returning to Build.');
+      const details = `${run.task} at ${checkout}\n${counts(run)}.\nReturn to the settled Build after unscoped Writing or Land? Keep its history and original scope.`;
+      if (!await ctx.ui.confirm('Return to the original Build?', details)) {
+        ctx.ui.notify('Build return declined. No stage started or assignment changed.', 'info');
+        return false;
+      }
+      const current = await locateBuild(ctx, run.task);
+      if (manager.getEntries().at(-1)?.id !== last || !isDeepStrictEqual(run, current) ||
+          !isDeepStrictEqual(before, evidence()) || revisionEdits(checkout)) {
+        throw Error('Build evidence changed during confirmation. Reconcile the original Build before retrying.');
+      }
+      return selectRecovered(ctx, current, undefined, false, true);
+    }
     if (!proceed) {
       ctx.ui.notify(`${run.task}: ${run.merged.pr} is merged, and this TASK is still done on origin/develop. ${counts(run)}. No replacement checkout or stage.`, 'info');
       return false;
@@ -281,9 +307,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if (!ctx.sessionManager.getSessionFile()) throw new Error('Build needs a saved Pi session. Restart Pi without --no-session.');
             if (workflow.launcher !== null) throw new Error('A trusted launcher controls this session. Open an ordinary Pi terminal in the same repository to select Build by TASK ID.');
             if (ctx.sessionManager.getHeader()?.parentSession) throw new Error('Open an ordinary, unforked Pi session in the same repository to select Build by TASK ID.');
-            const task = requested.taskId!, manager = ctx.sessionManager, directory = manager.getSessionDir();
-            const locate = () => resolveBuild({ cwd: ctx.cwd, task, current: sessionId,
-              find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
+            const task = requested.taskId!, manager = ctx.sessionManager;
+            const command = `/skill:build ${task}`, text = selection.trim(), path = requested.checkout;
+            const explicit = path && [path, `"${path}"`, `'${path}'`].some(value => text === `${command} --checkout ${value}`) ? path : undefined;
+            const locate = () => locateBuild(ctx, task, explicit);
             checkBuildOwner(buildTaskDir(ctx.cwd, task), sessionId);
             const run = await locate();
             const merged = run.merged ?? (!run.revisionReady && run.reopening?.merged);
@@ -295,10 +322,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               throw new Error(`Revision needs a request and the original Pi session with a settled open PR and retained checkout. Recover with /skill:build ${task}, then enter ${revisionCommand(task)} there.`);
             }
             if (run.file) {
-              const command = `/skill:build ${task}`, text = selection.trim();
-              const path = requested.checkout;
-              const requestedCheckout = run.merged && path &&
-                [path, `"${path}"`, `'${path}'`].some(value => text === `${command} --checkout ${value}`) ? path : undefined;
+              const requestedCheckout = run.merged || run.initialCheckout ? explicit : undefined;
               if (text !== command && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
               if (workflow.taskId !== null && workflow.taskId !== task) {
                 throw new Error(`This terminal is assigned to ${workflow.taskId}. Open an unassigned Pi terminal in the same repository and enter /skill:build ${task}.`);
@@ -312,11 +336,18 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 claimBuild(run.taskDir, sessionId, run.run);
                 let current = run;
                 try {
+                  if (run.initialCheckout) {
+                    if (run.file !== manager.getSessionFile() || failure) throw Error('Return to the original active Build session.');
+                    await selectRecovered(ctx, run);
+                    return { action: 'transform' as const, text: `${selection}\n\nContinue initial preparation of the original Build. ` +
+                      `Preserve its scope and starting repair allowance. Use ${run.initialCheckout} for source and Git. ` +
+                      `Verify the project and branch rules. Write ledger.md (including Prepared start), context.md and attempts only under ${run.run}. No stage has started.` };
+                  }
                   if (run.revisionReady) {
                     const edits = revisionEdits(run.previous.checkout);
                     const details = publicationDetails(run, edits);
                     if (!revision) {
-                      selectRecovered(ctx, run); showRecovered(ctx, run);
+                      await selectRecovered(ctx, run); showRecovered(ctx, run);
                       ctx.ui.notify(`${details}\nTo revise, enter ${revisionCommand(task)} here.`, 'info');
                       return { action: 'handled' as const };
                     }
@@ -338,8 +369,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
                     if (revisionEdits(run.previous.checkout)) throw new Error('Pending local edits remain. Pi left them in place; set them aside before requesting a revision again.');
                     ctx.ui.notify(publicationDetails(current, ''), 'info');
                   }
-                  if (!selectRecovered(ctx, current, requestedCheckout, !!revision)) {
-                    releaseBuilds(sessionId, run.taskDir);
+                  if (!await selectRecovered(ctx, current, requestedCheckout, !!revision)) {
+                    if (!owned || current.merged) releaseBuilds(sessionId, run.taskDir);
                     return { action: 'handled' as const };
                   }
                   showRecovered(ctx, current);

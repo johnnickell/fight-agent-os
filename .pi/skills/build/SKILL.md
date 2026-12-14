@@ -38,13 +38,18 @@ Resolve the canonical base through Git; canonical Review/QA reports there remain
 existing reports and ledger before choosing a stage. Resume current evidence without resetting repair usage or
 rebuilding an accepted unchanged candidate.
 
+If the operator names a checkout after Pi reserved a run but before initial preparation, follow the
+[initial selection and recovery rules](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+Use the original run directory Pi supplies for the first ledger and context. A null checkout in a consumer
+project delegates isolated selection to Build. It does not require the operator to choose main.
+
 To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
 its TASK ID. Pi opens the owning session in its original working directory and shows the saved repair total.
 The same command works after a read-only selection such as `/skill:ask` in the original session. Use an
-ordinary, unforked terminal without a trusted launcher. A conflicting assignment in the owning history holds
-recovery instead of replacing that assignment. Keep the original scope, checkout and run. Read its ledger,
-latest outcome and current canonical reports before
-choosing the next unfinished step. Recovery spends no repair and needs no new approval. If Pi shows
+ordinary, unforked terminal without a trusted launcher. After unscoped Writing or Land, Pi may ask the operator
+to confirm a return to the verified Build. Conflicting TASK assignments still hold recovery. Keep the
+original scope, checkout and run. Read its ledger, latest outcome and current canonical reports before
+choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
 an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
 never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
@@ -167,8 +172,11 @@ before dispatch, including when adapting an earlier or compressed handoff.
 For SDK dispatch, pass the current target base/branch/record/context, exact checkout/head/attempt, canonical role,
 that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For first
 GitHub-backed Land, pass `publicationBase`: the target's intended PR base from its own delivery rules, with a
-verified local branch of that name. Do not select it from the PR being checked. Carry `repairLimit` and
-`repairsUsed` from the existing ledger. Set `repair: true` only for Engineer repair and consume its cycle
+verified local branch of that name. Do not select it from the PR being checked. In the owning Pi terminal,
+use Pi's verified repair allowance for `repairLimit` and `repairsUsed` when shown, even if Markdown has older
+counts. Carry forward any later verified stage result. If Pi reports a repair hold, reconcile the owning run
+and candidate before trying a repair. Otherwise use the original ledger and verified recovery evidence.
+Set `repair: true` only for Engineer repair and consume its cycle
 **before** dispatch; all other stages carry unchanged usage with `repair: false`. The host refuses reset/drift
 and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced

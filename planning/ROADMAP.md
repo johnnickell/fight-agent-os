@@ -71,9 +71,9 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
 codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
 can overlap as dependencies clear. Keep the current improvement work, including [Pi LOGS](tasks/00699-TASK.md),
-[Deptrac guidance](tasks/00700-TASK.md), [repair continuation](tasks/00722-TASK.md) and
-[PHP imports](tasks/00723-TASK.md). Measure fresh local builds against ten minutes separately from
-[hosted verification](tasks/00620-TASK.md). Preserve independent Review, QA and human merge.
+[Deptrac guidance](tasks/00700-TASK.md) and [PHP imports](tasks/00723-TASK.md). Measure fresh local builds
+against ten minutes separately from [hosted verification](tasks/00620-TASK.md). Preserve independent Review,
+QA and human merge.
 
 1. **Separate workspaces.** [Both layout readers are accepted](tasks/00720-TASK.md), as is
    [fresh sibling allocation for opted-in targets](tasks/00721-TASK.md). Preserve existing paths. Before wider
@@ -105,9 +105,9 @@ Start the [manual Pi audit loop](epics/00034-EPIC.md) alongside the priorities a
 audit and selects improvements. Auditors explain what happened and recommend work. They never change the
 instructions they are evaluating.
 
-1. Build on the static [audit-code](tasks/00735-TASK.md) assessment. Give findings a [shared handoff](tasks/00736-TASK.md).
-   Build the [audit-runs report](tasks/00738-TASK.md) on the [scoped run inventory](tasks/00737-TASK.md)
-   to explain successes, failures and incomplete work, including interventions, repeated checks, time and usage.
+1. Use [audit-code](tasks/00735-TASK.md) for static assessment and the [audit-runs report](tasks/00738-TASK.md)
+   to explain successes, failures and incomplete work. Audit Runs uses the [scoped run inventory](tasks/00737-TASK.md)
+   to account for interventions, repeated checks, time and usage. Both use the [shared findings handoff](tasks/00736-TASK.md).
 2. [Measure one CI improvement](tasks/00739-TASK.md) before scaling the team. Confirm that a faster result
    still detects a known failure. Extend [compare](tasks/00740-TASK.md) to identify transferable practices and
    use [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.

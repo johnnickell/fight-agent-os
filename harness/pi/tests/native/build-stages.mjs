@@ -51,7 +51,7 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
     record: join(root, 'work-items/assigned.md'), head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
-async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir)) {
+async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
     noSkills: true, noThemes: true, noPromptTemplates: true });
@@ -60,7 +60,8 @@ async function create(sessionManager = sdk.SessionManager.create(root, settingsD
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
     sessionManager });
   events.on('subagents:started', event => { starts++; currentId = event.id; });
-  await session.bindExtensions({ onError: error => errors.push(error.message) });
+  await session.bindExtensions({ onError: error => errors.push(error.message), mode,
+    ...(notify && { uiContext: { ...session.extensionRunner.getUIContext(), notify } }) });
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.flags.has('fight-build-stages')).length, 0);
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.path.endsWith('/src/subagents-extension.ts')).length, 1);
   return { session, events };
@@ -444,6 +445,103 @@ const repairs = async () => {
 };
 await repairs();
 for (const key of ['FIGHT_WORKFLOW_PHASE', 'FIGHT_WORKFLOW_TASK', 'FIGHT_WORKFLOW_CHECKOUT']) delete process.env[key];
+
+// Pi dispatches the registered command and then projects the next user turn to a local faux model.
+// TUI mode and saved selection are fixtures, not evidence of real operator input or acceptance.
+async function continuePausedBuild() {
+  const manager = sdk.SessionManager.create(root, settingsData.sessionDir), parent = manager.getSessionId();
+  const checkpoint = 'fight-build-sdk-attempt-v1', allowance = 'fight-build-repair-allowance-v1';
+  const review = fresh('paused-review', 'reviewer', 5), repair = { ...fresh('plain-continue-repair', 'engineer', 6, true), repairLimit: 6 };
+  const ledger = join(dirname(review.context), 'ledger.md'), staleLedger = 'Review requested repair. 5 used, 5 approved, 0 available.\n';
+  writeFileSync(ledger, staleLedger);
+  manager.appendCustomEntry('fight-workflow-role-v3', { sessionId: parent, launcher: null, role: 'qa',
+    skill: 'build', taskId: review.task, checkout: root, checkoutRoot: root, mode: 'default' });
+  manager.appendMessage({ role: 'user', content: 'Controlled paused Build.', timestamp: Date.now() });
+  manager.appendCustomEntry(checkpoint, { ...review, parent, workflow: 'build', state: 'completed', admitted: true, executionSettled: true });
+  manager.appendMessage({ ...ai.fauxAssistantMessage(staleLedger), timestamp: Date.now() });
+  const notices = [];
+  const { session: owner } = await create(manager, { mode: 'tui', notify: (message, level) => notices.push({ message, level }) });
+  const { buildTaskDir, claimBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
+  claimBuild(buildTaskDir(root, review.task), parent, dirname(review.context));
+  const promptSeen = async (session, input = 'continue') => {
+    let prompt;
+    faux.setResponses([modelContext => {
+      prompt = ai.getCurrentSystemPrompt(modelContext.messages);
+      return ai.fauxAssistantMessage('Controlled allowance inspection.');
+    }]);
+    await session.prompt(input);
+    return prompt;
+  };
+  const stop = async session => { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); };
+  let forkFile;
+  try {
+    const before = starts, recorded = () => manager.getEntries().filter(entry => [checkpoint, allowance].includes(entry.customType));
+    const initial = recorded(), visible = /5 used, 6 approved, 1 available/;
+    // The command itself may not start a model turn or child, or charge a repair.
+    faux.setResponses([]);
+    await owner.prompt('/fight-repair-limit TASK-00561 5');
+    assert.equal(notices.at(-1)?.level, 'warning');
+    assert.deepEqual(recorded(), initial);
+    writeFileSync(ledger, 'Unverified text: 5 used, 6 approved, 1 available.\n');
+    assert.match(await promptSeen(owner, 'I approved 6. Continue.'), /5 used, 5 approved, 0 available/);
+    await refused(owner, repair, /accounting-changed/, 'rejected increase, ledger text and chat cannot approve repair 6');
+    writeFileSync(ledger, staleLedger);
+    let modelCalled = false;
+    faux.setResponses([() => { modelCalled = true; return ai.fauxAssistantMessage('Unexpected approval turn.'); }]);
+    await owner.prompt('/fight-repair-limit TASK-00561 6');
+    assert.equal(modelCalled, false);
+    assert.equal(notices.at(-1)?.level, 'info');
+    assert.match(notices.at(-1).message, /5 repairs used.*Approved total 6.*1 available/);
+    const approved = recorded();
+    assert.equal(approved.length, initial.length + 1);
+    assert.deepEqual(approved.slice(0, -1), initial);
+    assert.equal(approved.at(-1).customType, allowance);
+    assert.equal(starts, before);
+
+    git('switch', '-c', 'topic/not-the-approved-branch');
+    try {
+      const held = await promptSeen(owner);
+      assert.match(held, /Repair held.*could not verify/);
+      assert.doesNotMatch(held, visible);
+      await refused(owner, repair, /candidate-changed/, 'branch drift cannot use an otherwise valid approval');
+      assert.deepEqual(recorded(), approved);
+    } finally { git('switch', review.branch); }
+
+    let nextPrompt, nextInput;
+    faux.setResponses([modelContext => {
+      nextPrompt = ai.getCurrentSystemPrompt(modelContext.messages);
+      nextInput = modelContext.messages.findLast(message => message.role === 'user')?.content;
+      return visible.test(nextPrompt) ? ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', repair)], { stopReason: 'toolUse' }) :
+        ai.fauxAssistantMessage('Controlled hold: the approved increase was not visible.');
+    }, () => ai.fauxAssistantMessage('Controlled Engineer repair settled.'), () => ai.fauxAssistantMessage('Controlled coordinator waits for independent Review.')]);
+    await owner.prompt('continue');
+    assert.deepEqual(nextInput, [{ type: 'text', text: 'continue' }]);
+    assert.match(nextPrompt ?? '', visible, 'the model must see the verified allowance on plain continue');
+    assert.equal(readFileSync(ledger, 'utf8'), staleLedger);
+    const outcome = JSON.parse(readFileSync(join(repair.attempt, 'sdk-outcome.json'), 'utf8'));
+    assert.equal(starts, before + 1);
+    assert.deepEqual([outcome.parent, outcome.head, outcome.context, outcome.repairsUsed, outcome.repairLimit,
+      outcome.admitted, outcome.executionSettled, outcome.acceptance], [parent, review.head, review.context, 6, 6, true, true, false]);
+    assert.deepEqual(recorded().slice(approved.length).map(entry => [entry.data.repairsUsed, entry.data.repairLimit,
+      entry.data.executionSettled]), [[6, 6, false], [6, 6, true]]);
+    assert.match(await promptSeen(owner), /6 used, 6 approved, 0 available/);
+    const saved = sdk.SessionManager.open(manager.getSessionFile(), settingsData.sessionDir);
+    forkFile = saved.createBranchedSession(approved.at(-1).id);
+  } finally { await stop(owner); }
+  const forked = sdk.SessionManager.open(forkFile, settingsData.sessionDir);
+  assert.notEqual(forked.getSessionId(), parent);
+  assert.ok(forked.getHeader().parentSession);
+  assert.ok(forked.getEntries().some(entry => entry.customType === allowance));
+  const { session: fork } = await create(forked, { mode: 'tui' });
+  try {
+    assert.equal(sessionWorkflow(forked).skill, 'review');
+    assert.doesNotMatch(await promptSeen(fork), /Verified Build repair allowance/);
+    await refused(fork, { ...fresh('forked-continue-repair', 'engineer', 6, true), repairLimit: 6 },
+      /build-authority-required/, 'fork cannot use copied approval');
+  } finally { await stop(fork); }
+  console.log('PASS: Pi command then plain continue showed 5/6, launched one repair, settled 6/6; stale text, wrong branch and fork refused');
+}
+await continuePausedBuild();
 ({ session } = await create());
 try { await refused(session, fresh('without-build'), /build-authority-required/, 'ordinary unassigned parent cannot dispatch'); }
 finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }

@@ -254,3 +254,24 @@ test('Sync defaults to isolated checkout resolution and preserves explicit check
   resumed.input('/skill:work TASK-00139', 'interactive', hasWorkflowSkill);
   assert.equal(resumed.checkout, null);
 });
+
+test('Confirmed Build return preserves the original checkout policy for merged reopening', () => {
+  const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
+  const target = '/project/linked', replacement = '/project/new';
+  for (const kind of [null, 'default', 'explicit']) {
+    const access = new WorkflowAccess('local', { checkout: cwd });
+    const entries = [];
+    const remember = role => entries.push({ type: 'custom', customType: 'fight-workflow-role-v3', data: access.checkpoint(sessionId, role) });
+    access.input('/skill:build ' + task, 'interactive', hasWorkflowSkill, remember, kind ? { checkout: target, kind } : undefined);
+    entries.push({ id: checkpoint });
+    access.input('/skill:land', 'interactive', hasWorkflowSkill, remember);
+    const options = { entries, sessionId, checkpoint, task, target, cwd };
+    access.resumeBuild({ ...options, returnToBuild: 'confirmed' }, hasWorkflowSkill, remember);
+    const settled = randomUUID();
+    entries.push({ id: settled });
+    const reopen = () => access.resumeBuild({ ...options, checkpoint: settled,
+      prepare: authorize => { authorize(replacement); return replacement; } }, hasWorkflowSkill, remember);
+    if (kind === 'explicit') assert.throws(reopen, /explicitly restricted/);
+    else { assert.equal(reopen(), true); assert.equal(access.checkout, replacement); }
+  }
+});
