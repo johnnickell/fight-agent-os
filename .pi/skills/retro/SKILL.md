@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Check whether work solved a past problem by revisiting an earlier finding or report, a TASK, a release, or a date range with later evidence.
+description: Revisit a finding, TASK, release or period with later evidence, or compare delivery progress in a manual monthly or annual retro.
 ---
 
 # Retro
@@ -9,6 +9,10 @@ Use the [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md). Return the
 Read only authorized evidence. Do not write records, close work, change independent verdicts, dispatch a
 writer or start delivery. Use [Audit Runs](../audit-runs/SKILL.md) to explain execution friction rather than
 whether the work achieved its outcome.
+
+For a delivery baseline, monthly progress review or year-over-year comparison, follow the
+[delivery benchmark](references/delivery-benchmark.md) as well as the evidence and reporting rules below.
+Ordinary retrospectives do not require a benchmark.
 
 ## Identify what to revisit
 
