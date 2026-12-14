@@ -55,14 +55,18 @@ Original migration/schema/guard requirements still apply; qualify migrations and
 owning tools, not product tests of architecture, wiring or tooling. Historical release prerequisites and source
 snapshots below describe their recorded subjects, not today's lock or an assertion of newly available APIs.
 
-## Proposed Agent persistence and restoration supplement — TASK-00227
+## Agent persistence and restoration supplement — TASK-00227
 
-**Status: Proposed, not accepted or qualified.** This supplement is for
-[TICKET-00059](../tickets/00059-TICKET.md). It does not change the accepted foundation decision below, complete
-[TASK-00227](../tasks/00227-TASK.md), or enable Agent operations. The maintainer must accept the actual design
-separately. ADR 0002's v0.2.0 baseline and Agent deferral, [TASK-00126](../tasks/00126-TASK.md)'s storage-only
-receipt, and [WF-033](../wayfinder/tickets/WF-033-define-agent-operation-adoption-boundary.md)'s v0.5.0
-observations describe their original subjects, not the present lock or live operation readiness.
+**Status: Accepted for implementation; live qualification remains open.** The maintainer explicitly accepted
+proposal `3487b1f1df60f1735bae82d16c9cf36473d6f813` for [TICKET-00059](../tickets/00059-TICKET.md), including
+the in-place rename to `agent_permissions`. The maintainer directed:
+
+> Use the existing controls for fresh admission if they can prove a late delivery or restarted old process can’t act on stale authority. If they fall short, show me the specific gap and propose the smallest fix. Keep any hold scoped to the affected operation. This accepts the design for implementation. Live qualification is still open.
+
+This decision does not complete [TASK-00227](../tasks/00227-TASK.md) or permit a migration, switch, restore or
+Agent runtime admission. ADR 0002's v0.2.0 baseline and Agent deferral, [TASK-00126](../tasks/00126-TASK.md)'s
+storage-only receipt, and [WF-033](../wayfinder/tickets/WF-033-define-agent-operation-adoption-boundary.md)'s
+v0.5.0 observations describe their original subjects, not the present lock or live operation readiness.
 
 ### Use the locked current contract
 
@@ -233,6 +237,43 @@ call or a credential already at the sink. Fence late arrivals, account for accep
 use before changing storage or readmitting authority. If a needed boundary cannot enforce this, keep the
 operation unavailable rather than relying on a process label.
 
+#### What the existing controls prove
+
+At the accepted proposal revision, [`PostgresAgentRepository`](../../src/Adapter/Persistence/AccessControl/Agent/PostgresAgentRepository.php)
+returns `UNAVAILABLE` for operation-contract lookup, but its direct writes do not consult that lookup.
+The [reference locks](../../src/Adapter/Persistence/Locking/AuthorizationReferenceFences.php) and
+[policy apply lock](../../src/Adapter/Persistence/PostgresManagedPolicyUnitOfWork.php) coordinate participating
+transactions; neither verifies fresh admission for the live attachment. The shared [DBAL binding](../../config/common/persistence.php)
+uses the configured database URL. The [Compose definition](../../compose.yaml) configures an initialization
+role, not a binary-bound admission decision. This is a source-level gap, not evidence that an old process has
+write access on any deployed target.
+
+- **Protected database operations and cohort switch:** Reuse the existing deployment and PostgreSQL controls
+  if they can separate the qualified binaries' non-owner connection route from retired binaries' routes.
+  If they share write access, the smallest correction is to separate those roles/routes and remove the old
+  sessions and effective write access at the database or trusted connection boundary. A new-code check alone
+  cannot exclude old code. [TASK-00228](../tasks/00228-TASK.md) supplies the missing per-operation witness
+  check at the shared repository boundary; [TASK-00231](../tasks/00231-TASK.md) brings every relevant writer
+  under the fence. The affected switch and readmission wait for [TASK-00232](../tasks/00232-TASK.md) and
+  deployment/DB owners to prove, on the authorized target, that retired binaries cannot recover write
+  authority on restart, existing sessions and transactions are resolved, and qualified callers obtain fresh
+  revocable admission bound to the actual attachment.
+- **Late external effects and current use:** The local [delivery wiring](../../config/application/credential_delivery.php)
+  is for human invitation and password-reset mail. No Agent sink, receipt lookup or cleanup binding was found
+  in the inspected configuration. A fresh DB check cannot fence a call that has already left the app. Reuse
+  the existing sink's controls if they suffice; otherwise enforce current generation and applicable
+  binding/order at the sink's atomic stage or cleanup boundary. An old arrival may only be inert or resolve
+  its original outcome; it cannot select current material, recreate a tombstoned entry or acknowledge stale
+  authority in the app. Delivery/cleanup waits for the sink and worker owners in [TICKET-00060](../tickets/00060-TICKET.md)
+  to prove that behavior and preserve exact original outcomes through delay and restart. Materialization,
+  activation and use that depend on unverified authority wait for the key and protected-entry owners to
+  prove the current key and use checks where each effect occurs, including [TICKET-00061](../tickets/00061-TICKET.md)'s
+  independent activation and current-use controls. No separate admission service is assumed.
+
+These holds do not stop independent foundation operations or component implementation. Restore remains a
+separate hold: custody, database/storage and boundary owners must supply complete independent history and
+reconcile it against the actual isolated target and live external authorities in TASK-00233 before readmission.
+
 With affected entries closed, the operator uses the durable custody record and the exclusive cohort fence.
 Each custody update must atomically compare the expected prior record and append the transition, so two operators
 cannot reserve the same generation or publish against a superseded closure.
@@ -304,10 +345,10 @@ final composition follows restoration work. [TICKET-00061](../tickets/00061-TICK
 request/replay protection, exact activation, current broker use and protected MCP entries; successful
 cryptographic authentication alone grants no continuing use. Keep the runtime `UNAVAILABLE` until both sets,
 all writers and the actual restore composition have independent evidence. No primitive depends on the final
-composition to implement its own contract. The maintainer must resolve design acceptance, the database/platform
-owner must provide the safe live inventory and qualify exclusion/witness/backup mechanics on an explicitly
-approved target, and sink/key and protected-entry owners must supply independent history and current-use proof.
-None of those approvals or results follows from this proposal or a green repository check.
+composition to implement its own contract. The database/platform owners must provide the safe live inventory
+and qualify exclusion, witness and backup mechanics on an explicitly approved target. Sink, key and
+protected-entry owners must supply independent history and current-use proof. Neither design acceptance nor
+a green repository check supplies those results.
 
 ## Context
 
