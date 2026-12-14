@@ -746,7 +746,7 @@
 | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
 | [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
-| [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | done | — |
 | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | done | — |
 | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | done | — |
