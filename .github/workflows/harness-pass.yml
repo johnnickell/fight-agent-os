@@ -31,9 +31,19 @@ jobs:
       - name: Prepare native Linux PHP CLI with FFI
         if: steps.scope.outputs.selected == 'true'
         run: |
-          sudo apt-get update --error-on=any
-          sudo apt-get install --no-install-recommends --yes php8.3-cli
-          sudo update-alternatives --set php /usr/bin/php8.3
+          php83=/usr/bin/php8.3
+          if probe=$("$php83" -r 'if (PHP_SAPI === "cli" && PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 3 && FFI::cdef("int getpid(void);")->getpid() > 0) { echo "ready"; }' 2>/dev/null) && [ "$probe" = ready ]; then
+            echo 'PHP 8.3 CLI with working FFI is available; skipping APT.'
+          else
+            echo 'PHP 8.3 CLI with working FFI was not confirmed; running APT setup.'
+            sudo apt-get update --error-on=any
+            sudo apt-get install --no-install-recommends --yes php8.3-cli
+          fi
+          sudo update-alternatives --set php "$php83"
+          if ! [ "$(command -v php)" -ef "$php83" ]; then
+            echo 'php does not resolve to the selected PHP 8.3 CLI.' >&2
+            exit 1
+          fi
       - name: Prepare locked Harness and engine dependencies
         if: steps.scope.outputs.selected == 'true'
         run: node harness/pi/scripts/dependencies.mjs setup
