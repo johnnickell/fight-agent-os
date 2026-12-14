@@ -47,13 +47,17 @@ final class IngressClient
     /**
      * Resolves an exact project root and selects a registered checkout
      */
-    public static function target(string $root, ?string $selector = null, bool $preview = false): Installation
-    {
+    public static function target(
+        string $root,
+        ?string $selector = null,
+        bool $preview = false,
+        bool $bindingRemoval = false
+    ): Installation {
         Native::require(
             str_starts_with($root, '/') && realpath($root) === $root && is_dir($root),
             'Select an exact canonical project root'
         );
-        $installation = Installation::resolve($root, $selector);
+        $installation = Installation::resolve($root, $selector, bindingRemoval: $bindingRemoval);
         Native::require($installation->main === $root, 'Project root must be the canonical checkout');
         if ($installation->isolated) {
             if ($preview || str_starts_with($selector ?? '', '/')) {

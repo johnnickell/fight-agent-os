@@ -148,6 +148,12 @@ removal holds source only until a successful inventory confirms absence. Keep th
 inventory error is not absence. This removes the app binding and any saved inbox and browser tool opt-ins for that
 checkout. It does not remove the project enrollment, DNS, trust or shared project leaf.
 
+A registered consumer may keep a legacy `var/worktrees/<project>/locator.json` containing exactly
+`path`, `branch`, `project` and `enrolled: true`. Use the full registered path for removal. The live branch,
+path-derived project and checkout UUID must match. Apply rechecks the locator and runtime directory identity
+under the registry lock. Stop the selected gateway first. Keep the locator in place for the consumer's own
+cleanup after confirming absence. This compatibility applies only to binding removal.
+
 ### Plan safety
 
 Plans bind registry digest, native Git identity and HEAD. Apply refuses stale plans,
