@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 
 export const gitOutput = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, maxBuffer: 1024 * 1024,
@@ -24,6 +24,32 @@ export function worktreeRoots(cwd) {
     throw new Error('stage-base-mismatch');
   }
   return roots;
+}
+
+export const legacyWorktreeRoot = base => join(base, '.runs/worktrees');
+export const siblingWorktreeRoot = base => join(dirname(base), '.worktrees', basename(base), 'source');
+
+export function allocationRoot(base) {
+  const directory = join(base, '.config');
+  const declaration = join(directory, 'fight-worktree-layout');
+  const layout = 'sibling-v1\n';
+  const invalid = () => Error(`Invalid worktree layout declaration: ${declaration}`);
+  try {
+    if (!lstatSync(directory).isDirectory()) throw invalid();
+    const info = lstatSync(declaration);
+    if (!info.isFile() || info.size !== layout.length || !canonical(declaration) || readFileSync(declaration, 'utf8') !== layout) {
+      throw invalid();
+    }
+  } catch (error) { if (error.code === 'ENOENT') return legacyWorktreeRoot(base); throw error; }
+  return siblingWorktreeRoot(base);
+}
+
+export function requireCanonicalWorktreeParents(root) {
+  for (let parent = root; parent !== dirname(parent); parent = dirname(parent)) {
+    try {
+      if (!lstatSync(parent).isDirectory() || !canonical(parent)) throw Error(`Worktree parent is not canonical: ${parent}`);
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  }
 }
 
 export function requireRegisteredCheckout(cwd, { checkout, base }) {

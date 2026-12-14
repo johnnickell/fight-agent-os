@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { field, git, readCandidate, record, requireRegisteredCheckout } from '../build/target.mjs';
+import { allocationRoot, field, git, legacyWorktreeRoot, readCandidate, record, requireCanonicalWorktreeParents, requireRegisteredCheckout } from '../build/target.mjs';
 
 const registrationRows = cwd => git(cwd, 'worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(row => row.split('\0'));
 const present = path => {
@@ -54,7 +54,6 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
   const slug = (field(approved, 'title') ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 70).replace(/-$/, '') || 'work';
   const branches = git(base, 'for-each-ref', '--format=%(refname:short)', `refs/heads/feature/${prefix}-*`).split('\n').filter(Boolean);
   const rows = registrationRows(base);
-  const root = join(base, '.runs/worktrees'), destination = join(root, prefix);
   if (branches.length > 1) throw Error(`${task}: multiple local TASK branches. Reconcile ownership before starting.`);
   const branch = branches[0] ?? `feature/${prefix}-${slug}`;
   const ref = `branch refs/heads/${branch}`;
@@ -63,7 +62,8 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
   if (selected && registeredPath && selected !== registeredPath || !selected && registeredPath === base) {
     throw Error(`${task}: its branch is already registered at ${registeredPath}. Use that exact checkout explicitly or reconcile it first.`);
   }
-  const checkout = selected ?? registeredPath ?? destination;
+  const root = selected || registered ? null : allocationRoot(base);
+  const checkout = selected ?? registeredPath ?? join(root, prefix);
   const verify = (requireClean, canStartMain = false) => {
     try { requireRegisteredCheckout(base, { base, checkout }); }
     catch { throw Error(`${task}: ${checkout} is not an exact registered checkout of this repository.`); }
@@ -98,12 +98,13 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
     catch (error) { throw Error(`${task}: could not select main. ${error.stderr?.trim() || error.message}`); }
     return verify(true);
   }
-  if (present(destination)) throw Error(`${task}: worktree destination already exists: ${destination}. Nothing was reused or replaced.`);
+  if (present(checkout)) throw Error(`${task}: worktree destination already exists: ${checkout}. Nothing was reused or replaced.`);
   try {
-    git(base, 'check-ignore', '--no-index', '--', `${destination}/`);
+    requireCanonicalWorktreeParents(root);
+    if (root === legacyWorktreeRoot(base)) git(base, 'check-ignore', '--no-index', '--', `${checkout}/`);
+    verifyExistingBranch();
     mkdirSync(root, { recursive: true, mode: 0o700 });
     if (realpathSync(root) !== root) throw Error('worktree directory is not canonical');
-    verifyExistingBranch();
     git(base, '-c', 'core.hooksPath=/dev/null', 'worktree', 'add', ...(branches.length ? [checkout, branch] : ['-b', branch, checkout, onto]));
     return verify(true);
   } catch (error) {

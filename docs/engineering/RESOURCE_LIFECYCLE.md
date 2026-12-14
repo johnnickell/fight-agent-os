@@ -58,7 +58,9 @@ with the existing public CA. Teardown uses the same scoped `bin/down --worktree`
 
 ### Build and browse an isolated Agent OS checkout
 
-Work prepares the selected checkout and hands the same URL and project to Review and QA. Run the following
+Work prepares the selected checkout and hands the same URL and project to Review and QA. Fresh isolated
+Agent OS source and private runtime go in the [sibling layout](LOCAL_TOOLING.md#worktree-layout-support);
+keep existing registrations and runtime locators in place. Run the following
 from the linked checkout. For an enrolled project, use the existing binding or a branch named for the actual TASK.
 For other branch names, [bind the checkout to its TASK](LOCAL_DOMAINS.md#repository-startup-and-worktree-environments) before setup. If the work has no TASK, apply
 `--unregistered-worktree` to setup and both up commands as described above. Check the existing supplier with
@@ -233,6 +235,12 @@ Ordinary builds use Docker's shared builder/cache; downloaded base images and sh
 task-exclusive. Separate operator maintenance can inspect `docker system df -v` and `docker buildx du`, then use
 an explicitly selected builder's `docker buildx prune --builder NAME` after reviewing shared consumers and cache
 policy. This is never invoked by task down/Land. Do not run machine-wide prune/reset or prune foreign projects.
+
+Docker inspection compares canonical bind sources with the exact source, output or configuration before
+requesting process details. A proven disjoint mount needs no container process probe. A direct or child
+bind, unresolved bind source, or overlapping parent without a qualified live process view still holds the
+affected deletion, including stopped containers that retain an overlapping mount. Host references are
+checked before retiring source or private runtime files.
 
 From a separate checkout, `./bin/runtime check-consumers --worktree "$checkout"` checks the selected
 registered source against Docker and host consumers. It is read-only and works with ignored output still

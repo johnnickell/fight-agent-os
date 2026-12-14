@@ -9,6 +9,7 @@ use Fight\Runtime\DomainBinding;
 use Fight\Runtime\Ingress;
 use Fight\Runtime\Installation;
 use Fight\Runtime\Native;
+use Fight\Runtime\SourceProtection;
 use Fight\Runtime\Teardown;
 use Fight\Runtime\WorktreeLayout;
 use Fight\Runtime\WorktreeRemoval;
@@ -20,7 +21,7 @@ use Throwable;
  *
  * Manages one fixed-revision human QA environment without changing role authority
  *
- * @phpstan-type Entry array{path: string, branch: string, task: string, revision: string, ref_revision?: string}
+ * @phpstan-type Entry array{path: string|null, branch: string, task: string, revision: string, ref_revision?: string}
  */
 final class Command
 {
@@ -154,6 +155,9 @@ final class Command
     {
         $paths = [];
         foreach ($entries as $entry) {
+            if ($entry['path'] === null) {
+                continue;
+            }
             $other = $paths[$entry['branch']] ?? null;
             Native::require($other === null, 'Competing QA paths: '.$other.' and '.$entry['path']);
             $paths[$entry['branch']] = $entry['path'];
@@ -176,7 +180,9 @@ final class Command
                 count($active) <= 1,
                 'Ambiguous QA sessions: '.implode(', ', array_column($active, 'path'))
             );
-            $checkout = $active[0]['path'] ?? $this->location($slug, $oid);
+            $entry = $active[0] ?? null;
+            Native::require($entry === null || $entry['path'] !== null, 'QA ref changed; unique work retained');
+            $checkout = $entry['path'] ?? $this->location($slug, $oid);
             $project = Installation::project($this->main, $checkout);
             self::output([
                 'selected_revision' => $oid,
@@ -184,13 +190,11 @@ final class Command
                 'planned_checkout'  => $checkout,
                 'project'           => $project
             ]);
-            if ($active !== []) {
-                $entry = $active[0];
+            if ($entry !== null) {
                 Native::require(
                     $entry['revision'] === $oid,
                     'A different QA revision exists; down its exact checkout before up'
                 );
-                Native::require(($entry['ref_revision'] ?? $oid) === $oid, 'QA ref changed; unique work retained');
                 $state = $this->state($entry);
                 Native::require(
                     $state['status'] === 'running',
@@ -236,6 +240,7 @@ final class Command
     private function create(array $entry, string $project): array
     {
         ['path' => $checkout, 'branch' => $branch, 'revision' => $oid, 'task' => $task] = $entry;
+        Native::require($checkout !== null, 'Missing QA allocation path');
         $registration = ['path' => $checkout, 'branch' => $branch];
         $installation = new Installation($this->main, $checkout, $project, $registration, true);
         $hold = $this->vacancyHold(strtolower($task), $oid);
@@ -322,7 +327,7 @@ final class Command
                 $slots = [...($slots ?? []), ...$this->slots($match[1], $match[2])];
             }
             $refs[$ref] = [
-                'path'         => $this->location($match[1], $match[2]),
+                'path'         => null,
                 'branch'       => $ref,
                 'task'         => strtoupper($match[1]),
                 'revision'     => $match[2],
@@ -346,11 +351,8 @@ final class Command
             }
         }
         $branches = array_column($entries, 'branch', 'branch');
-        foreach (array_diff_key($refs, $branches) as $entry) {
-            $entries[$entry['path']] ??= $entry;
-        }
 
-        return array_values($entries);
+        return [...array_values($entries), ...array_values(array_diff_key($refs, $branches))];
     }
 
     /**
@@ -441,19 +443,21 @@ final class Command
      */
     private function state(array $entry): array
     {
-        if (($entry['ref_revision'] ?? null) === $entry['revision']) {
-            $checkout = $entry['path'];
-            $hold = $this->vacancyHold(strtolower($entry['task']), $entry['revision']);
+        if ($entry['path'] === null) {
+            $hold = 'QA ref changed; unique work retained';
+            if (($entry['ref_revision'] ?? null) === $entry['revision']) {
+                $hold = $this->vacancyHold(strtolower($entry['task']), $entry['revision']);
+            }
 
             return [
                 'task'            => $entry['task'],
                 'revision'        => $entry['revision'],
-                'actual_revision' => $entry['ref_revision'],
-                'checkout'        => $checkout,
-                'project'         => Installation::project($this->main, $checkout),
+                'actual_revision' => $entry['ref_revision'] ?? null,
+                'checkout'        => null,
+                'project'         => null,
                 'status'          => $hold === null ? 'stopped (retained ref only)' : 'partial',
                 'url'             => null,
-                'down'            => $hold === null ? $this->downCommand($checkout) : null,
+                'down'            => null,
                 'hold'            => $hold
             ];
         }
@@ -497,10 +501,6 @@ final class Command
             }
             $status = 'running';
             $url = 'https://'.$host;
-        }
-        if (isset($entry['ref_revision'])) {
-            $actual ??= $entry['ref_revision'];
-            $status = 'partial';
         }
 
         return [
@@ -548,7 +548,7 @@ final class Command
                 'checkout' => $entry['path'],
                 'status'   => 'unavailable',
                 'url'      => null,
-                'down'     => $this->downCommand($entry['path'])
+                'down'     => $entry['path'] === null ? null : $this->downCommand($entry['path'])
             ];
         }
         self::output(['inventory' => $inventory, 'environments' => $rows]);
@@ -581,15 +581,22 @@ final class Command
         }
         $matches = array_values(array_filter($entries, static fn (array $entry): bool => in_array(
             $selector,
-            [$entry['path'], $entry['branch'], $entry['task'], $entry['revision'], basename($entry['path'])],
+            [$entry['path'], $entry['branch'], $entry['task'], $entry['revision'],
+                $entry['path'] === null ? null : basename($entry['path'])],
             true
         )));
         Native::require(
             count($matches) <= 1,
-            'Ambiguous QA selector; matching paths: '.implode(', ', array_column($matches, 'path'))
+            'Ambiguous QA selector; matches: '.implode(', ', array_map(
+                static fn (array $entry): string => $entry['path'] ?? $entry['branch'],
+                $matches
+            ))
         );
         $entry = $matches[0] ?? $requested;
-        Native::require($entry !== null, 'No matching QA environment; use the exact original QA checkout path');
+        Native::require(
+            $entry !== null && $entry['path'] !== null,
+            'No matching QA checkout; use the exact original QA checkout path'
+        );
         $branch = $entry['branch'];
         self::checkCompetingPaths(array_filter(
             $entries,
@@ -648,6 +655,7 @@ final class Command
         // Retire the cache before removal discards its ownership and retry locator.
         if (Native::exists($cache)) {
             Native::require(!Teardown::hasBindConsumer($this->main, $cache), 'QA execution cache still has a consumer');
+            SourceProtection::checkHostConsumers($this->main, $cache);
             Native::removeDirectory($cache);
         }
 
@@ -662,6 +670,7 @@ final class Command
     private function checkSource(array $entry): void
     {
         $checkout = $entry['path'];
+        Native::require($checkout !== null, 'Missing QA source path');
         $registration = ['path' => $checkout, 'branch' => $entry['branch']];
         Native::require(
             in_array($registration, Native::registrations($this->main), true)
@@ -680,7 +689,7 @@ final class Command
     {
         $checkout = $entry['path'];
         Native::require(
-            $this->known($checkout, strtolower($entry['task']), $entry['revision']),
+            $checkout !== null && $this->known($checkout, strtolower($entry['task']), $entry['revision']),
             'QA checkout alias refused'
         );
         $installation = Installation::resolve($this->main, $checkout, removed: true, teardown: $teardown);
@@ -721,11 +730,11 @@ final class Command
     }
 
     /**
-     * Builds the current QA checkout path
+     * Builds a fresh QA checkout path
      */
     private function location(string $task, string $oid): string
     {
-        return $this->main.'/.runs/worktrees/qa-'.$task.'-'.$oid;
+        return WorktreeLayout::allocationRoot($this->main, $this->root).'/qa-'.$task.'-'.$oid;
     }
 
     /**
@@ -748,11 +757,10 @@ final class Command
      */
     private function slots(string $task, string $oid): array
     {
-        $current = $this->location($task, $oid);
-        $slug = basename($current);
+        $slug = 'qa-'.$task.'-'.$oid;
 
         return [
-            $current,
+            $this->main.'/.runs/worktrees/'.$slug,
             dirname($this->main).'/.worktrees/'.$slug,
             WorktreeLayout::external($this->main).'/source/'.$slug
         ];

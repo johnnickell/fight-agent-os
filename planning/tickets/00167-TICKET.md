@@ -40,7 +40,7 @@ Show mixed-layout resume, HTTPS access and cleanup with main and a second task s
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00720](../tasks/00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | done |
-| [TASK-00721](../tasks/00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | ready-for-agent |
+| [TASK-00721](../tasks/00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | done |
 | [TASK-00724](../tasks/00724-TASK.md) | Keep new run evidence under its canonical owner | ready-for-agent |
 | [TASK-00725](../tasks/00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | ready-for-agent |
 <!-- /planning:children -->

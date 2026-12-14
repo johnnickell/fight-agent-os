@@ -25,9 +25,10 @@ feature branch and develop base, and an open or merged PR. Missing/ambiguous pub
 there is no fallback to develop, a similarly named branch, or the original task checkout. A remote advance
 cannot change the allocated revision. An unsupported revision fails rather than running changed host setup code.
 
-The QA-purpose native branch is `qa/task-NNNNN/FULL_OID`; its registered checkout is under the canonical
-base repository at `<repo_path>/.runs/worktrees/qa-task-NNNNN-FULL_OID`. It never adopts an engineering/main
-checkout. The existing path-derived Compose project/hostname and isolated settings, database and output are reused without a second inventory.
+The QA-purpose native branch is `qa/task-NNNNN/FULL_OID`. New Agent OS QA checkouts use the target's
+[sibling source root](LOCAL_TOOLING.md#worktree-layout-support) and slug `qa-task-NNNNN-FULL_OID`.
+QA never adopts an engineering or main checkout. A repeat reuses its registered path, Compose project,
+hostname, isolated settings, database and output without a second inventory.
 An OS advisory lock serializes QA up/down, without saved PIDs or a daemon. A healthy repeat reuses the SAME
 stack and data. A different live/partial revision, ambiguous sessions or stopped/interrupted setup requires
 explicit exact down/up; no reset or silent source switch. After completed down, unchanged retained refs are
@@ -94,20 +95,20 @@ prove a browser journey.
 ## Inspect and finish explicitly
 
 List is read-only. It combines native QA refs/registration with existing interrupted teardown locators and
-queries Docker. Each row has TASK, full requested/actual OID, checkout, status and exact down selector; it prints
-a URL only after live HTTPS verification. Missing/failed inventory is nonzero/unavailable, never an empty success.
-`partial` includes interrupted allocation/setup; `stopped` includes prepared but stopped services. Worktrunk's
-intentionally retained unmerged ref is labeled separately, not reported as a running stack.
+queries Docker. It reports TASK, full requested/actual OID, status and, for an owned checkout, its path and exact
+down selector. It prints a URL only after live HTTPS verification. Missing/failed inventory is nonzero/unavailable,
+never an empty success. `partial` includes interrupted allocation/setup; `stopped` includes prepared but stopped
+services. A retained ref without a registration or locator has no checkout or down selector.
 
-Existing QA registrations and teardown locators keep their exact path. List and reuse recognize
+Existing QA registrations and teardown locators keep their exact path. The layout declaration applies only to new
+allocations; an invalid declaration does not block inventory, reuse or exact down. List and reuse recognize
 `<main>/.runs/worktrees/`, the [repository-scoped sibling layout](LOCAL_TOOLING.md#worktree-layout-support),
 and the former flat `<main-parent>/.worktrees/`. Each uses the matching `qa-task-NNNNN-FULL_OID` slug.
 List folds a registration and its locator into one row. If a full OID matches independent QA refs, use the
 exact checkout to select one. If two paths claim the same QA ref, both are held even when selected by exact
 path. Reconcile which registration or locator owns that ref before retrying; do not discard either to force
 a match. An unrelated exact-path down can still proceed. Exact-path down remains repeatable after locator retirement.
-New allocations still use `<main>/.runs/worktrees/`. An alias or an arbitrary moved path does not gain
-ownership from its ref name.
+An alias or an arbitrary moved path does not gain ownership from its ref name.
 
 Closing a terminal/browser does **not** stop QA. Run the printed `bin/qa down /absolute/qa/checkout` at the end
 of the session. It uses the same PHP teardown as `bin/down --worktree` first, removing that project's disposable data,

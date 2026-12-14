@@ -276,8 +276,9 @@ It never loads the shared override, even if one exists. Returning from shared to
 reconfigures main's gateway and removes its shared route; it is not an additional main project. Main down
 retains database storage. There is one native project per registered checkout, reused across roles.
 
-Main's explicit override is `var/local-ingress/main/ingress.yaml`; task overrides, settings and outputs remain
-in `var/worktrees/<project>/`. Each shared gateway mounts only its dedicated `gateway/` configuration directory,
+Main's explicit override is `var/local-ingress/main/ingress.yaml`. Task overrides, settings and outputs stay
+in the [selected runtime](LOCAL_TOOLING.md#worktree-layout-support); certificates used by the shared supplier
+remain supplier-owned. Each shared gateway mounts only its dedicated `gateway/` configuration directory,
 exact-name certificates and compiled assets read-only. Directory mounting keeps atomic config refreshes visible;
 the parent state directory (including private task settings) is never mounted into the gateway. Only the gateway receives opt-in metadata `FIGHT_LOCAL_INGRESS=1`, one exact
 `VIRTUAL_HOST`, `VIRTUAL_PROTO=https` and `VIRTUAL_PORT=8443`. docker-gen renders only running matching gateways

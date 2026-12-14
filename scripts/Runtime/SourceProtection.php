@@ -23,7 +23,6 @@ final class SourceProtection
         self::checkConsumers($installation);
         $main = $installation->main;
         $targets = [];
-        DependencyRetirement::checkMounts($installation->checkout);
         $parent = stat(dirname($installation->checkout));
         Native::require(is_array($parent), 'Cannot inspect checkout parent');
         $batch = [];
@@ -90,7 +89,7 @@ final class SourceProtection
                 if ($mount['Type'] !== 'bind') {
                     continue;
                 }
-                $source = Native::canonical($mount['Source']);
+                $source = self::bindSource($mount['Source'] ?? null);
                 Native::require(!Native::beneath(
                     $source,
                     $checkout
@@ -100,6 +99,27 @@ final class SourceProtection
                 }
             }
         }
+        self::checkHostConsumers($main, $checkout);
+    }
+
+    /**
+     * Resolves the host bind before allowing a disjoint-path decision
+     */
+    public static function bindSource(mixed $source): string
+    {
+        clearstatcache(true);
+        $resolved = is_string($source) && str_starts_with($source, '/') ? realpath($source) : false;
+        Native::require($resolved !== false, 'Docker bind source cannot be resolved; consumer visibility unavailable');
+
+        return $resolved;
+    }
+
+    /**
+     * Checks for unqualified native host references before directory removal
+     */
+    public static function checkHostConsumers(string $main, string $directory): void
+    {
+        DependencyRetirement::checkMounts($directory);
         [
             $status,
             $output,
@@ -109,7 +129,7 @@ final class SourceProtection
             '-nP',
             '-Fpuaftn',
             '+D',
-            $checkout
+            $directory
         ], $main, capture: true, timeout: 60);
         Native::require(in_array($status, [
             0,

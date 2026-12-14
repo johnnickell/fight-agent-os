@@ -27,7 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
+| 3 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
 | 5 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
@@ -56,7 +56,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 3 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00721](00721-TASK.md) | — |
 | 4 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00724](00724-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
@@ -499,6 +498,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00635](00635-TASK.md) | Let sign-in finish and prevent refresh after its browser deadline | [TICKET-00151 — Keep browser sign-in and refresh consistent](../tickets/00151-TICKET.md) | done | — | [PR #362](https://github.com/johnnickell/fight-agent-os/pull/362) |
 | 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | done | — | [PR #403](https://github.com/johnnickell/fight-agent-os/pull/403) |
 | 2 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | — (standalone chore) | done | — | [PR #443](https://github.com/johnnickell/fight-agent-os/pull/443) |
+| 2 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #490](https://github.com/johnnickell/fight-agent-os/pull/490) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |

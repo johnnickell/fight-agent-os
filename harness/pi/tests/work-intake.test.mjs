@@ -3,10 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { DefaultResourceLoader } from '../vendor/pi-subagents/node_modules/@earendil-works/pi-coding-agent/dist/index.js';
+import { agentOsBase, selectTaskCheckout } from '../src/workflow/task-checkout.mjs';
 
 const extensionPath = fileURLToPath(new URL('../src/workflow-extension.ts', import.meta.url));
 const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hooksPath=/dev/null',
@@ -14,8 +15,8 @@ const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hook
 const task = 'TASK-79111', branch = 'feature/task-79111-test';
 const work = `/skill:work ${task}`;
 const gitFixture = t => {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'fight-work-intake-')));
-  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'fight-work-intake-'))), cwd = join(root, 'target');
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(cwd, 'harness/pi'), { recursive: true });
   mkdirSync(join(cwd, 'planning/tasks'), { recursive: true });
   writeFileSync(join(cwd, '.gitignore'), '/.runs/\n');
@@ -28,6 +29,25 @@ const gitFixture = t => {
   git(cwd, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
   return cwd;
 };
+
+test('New isolated intake uses sibling placement without relocating a registered checkout', t => {
+  const cwd = gitFixture(t), declaration = join(cwd, '.config', 'fight-worktree-layout');
+  const linked = join(dirname(cwd), 'linked');
+  git(cwd, 'worktree', 'add', '--detach', linked);
+  mkdirSync(dirname(declaration));
+  writeFileSync(declaration, 'sibling-v1\n');
+  const base = agentOsBase(join(linked, 'planning'));
+  const target = selectTaskCheckout(base, task);
+  assert.equal(target.checkout, join(dirname(cwd), '.worktrees/target/source/task-79111'));
+  const registrations = git(cwd, 'worktree', 'list', '--porcelain');
+  writeFileSync(declaration, 'invalid\n');
+  assert.deepEqual(selectTaskCheckout(base, task, target.checkout, true), target);
+  assert.deepEqual(selectTaskCheckout(base, task), target);
+  assert.throws(() => selectTaskCheckout(base, task, cwd), /already registered/);
+  rmSync(declaration);
+  assert.deepEqual(selectTaskCheckout(base, task), target);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+});
 
 // Call the adapter in isolation; no native terminal, provider, or stage authority is created.
 async function adapter(cwd, entries = [], sessionId = randomUUID()) {

@@ -18,7 +18,8 @@ Ordinary new implementation and repairs retain the complete sequence below.
 1. Verify origin, TASK approval and blockers, branch, base, status and active ownership. Apply the
    [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). Keep a trusted stage or
    saved Work checkout. On a fresh `/skill:work TASK-NNNNN`, use the native selection when present;
-   otherwise reuse an eligible isolated TASK checkout or create one under the target's rules. Use main only
+   otherwise reuse an eligible isolated TASK checkout or use the target's
+   [layout support](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support) for a fresh allocation. Use main only
    with explicit `--checkout /absolute/registered/checkout`. Pi's starting directory need not be the selected
    checkout: use absolute tool paths and run shell commands from the selected checkout. If it is unsafe or
    allocation fails, stop without falling back to main. Preserve unrelated work. Keep scratch in
