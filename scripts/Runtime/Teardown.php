@@ -133,7 +133,12 @@ final class Teardown
             if (self::hasBindConsumer($main, $output)) {
                 $failures[] = 'Task output still has a native bind consumer; output retained';
             } else {
-                Native::removeDirectory($output);
+                try {
+                    SourceProtection::checkHostConsumers($main, $output);
+                    Native::removeDirectory($output);
+                } catch (RuntimeException $error) {
+                    $failures[] = 'Task output retained: '.$error->getMessage();
+                }
             }
         }
         if (
@@ -164,7 +169,11 @@ final class Teardown
                 if ($mount['Type'] !== 'bind') {
                     continue;
                 }
-                $source = Native::canonical($mount['Source']);
+                try {
+                    $source = SourceProtection::bindSource($mount['Source'] ?? null);
+                } catch (RuntimeException) {
+                    return true;
+                }
                 if (Native::beneath($source, $directory)) {
                     return true;
                 }

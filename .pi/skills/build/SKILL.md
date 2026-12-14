@@ -30,8 +30,8 @@ an explicit operator invocation selected that exact TASK in the trusted Build wo
 Verify cwd/origin/branch/base/status, blockers, existing PR and unrelated changes. Reuse the operator's selected
 checkout; ask main versus worktree only when missing. If the native checkout is null, resolve or create the
 chosen registered checkout and pass it directly to the stage tool. Use the target's documented
-[layout support](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support); do not change an existing
-checkout or runtime path to match an allocation default. Keep source in the selected checkout and resolve the
+[layout declaration and allocation command](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support)
+for fresh isolation; do not change an existing checkout or runtime path to match an allocation default. Keep source in the selected checkout and resolve the
 canonical base through Git; canonical Review/QA reports there remain authoritative. Read existing reports/ledger before
 choosing a stage; resume current evidence, never reset repair usage or rebuild an accepted unchanged candidate.
 

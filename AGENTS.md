@@ -78,8 +78,8 @@ Use [planning/tasks/BOARD.md](planning/tasks/BOARD.md) for executable work and
   independent effects. The shared guarded Worktrunk remover handles the exact reviewed repository down hook
   unattended; do not request routine user approval or persist trust. Unknown/user/changed hooks hold source only
 - Preserve source projects and unrelated local work. Commit and publish only within the authorized scope
-- Keep application-generated files and local runtime state under ignored `var/`; application runtime must never depend on `.runs/`
-- Keep execution scratch under ignored `.runs/` subfolders. Create isolated source worktrees at `<repo_path>/.runs/worktrees/<slug>/`, where `repo_path` is the canonical base checkout resolved through Git metadata; see [scratch layout](docs/engineering/SCRATCH.md).
+- Keep main application-generated files and runtime state under ignored `var/`; use the isolated checkout's selected runtime for task output. Application runtime must never depend on `.runs/`.
+- Keep execution scratch and surviving evidence in canonical `.runs/`. For new isolated source use the target's [worktree allocation rule](docs/engineering/LOCAL_TOOLING.md#worktree-layout-support); never move a registered checkout to apply the default.
 - Keep Markdown authoritative until an approved, verified database cutover; no automatic removal or archiving
 
 ## Learnings

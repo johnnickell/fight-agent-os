@@ -63,8 +63,8 @@ independent results, limits and recovery rather than promising zero blast radius
 
 ## Working material and authority
 
-Keep scratch and local verification under ignored `.runs/` subfolders. Use approved dedicated worktree roots
-(such as `.runs/worktrees/`, never directly in `.runs/`); never repurpose human checkouts. Planning uses EPIC → TICKET → TASK, with small standalone
+Keep scratch and local verification under ignored `.runs/` subfolders. Use the target's declared
+[worktree layout](../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support); never repurpose human checkouts. Planning uses EPIC → TICKET → TASK, with small standalone
 chores/bugs allowed. Preserve Markdown until an explicitly approved and verified database cutover. No automatic
 archive, project import, release or deployment follows from writing these plans.
 

@@ -16,19 +16,32 @@ inside a linked worktree. Use an existing checkout's exact registered path and t
 commands. Keep the run ledger, reports and handoffs under the target's canonical `.runs/`. An explicit
 checkout selection does not make that checkout disposable.
 
-Agent OS can read the sibling layout: `<main-parent>/.worktrees/<main-basename>/source/<slug>` and its
-`runtime/<compose-project>` sibling. New allocations still use `<main>/.runs/worktrees/<slug>`. The runtime
-keeps the exact path-derived Compose identity and uses any existing `var/worktrees/<project>` configuration
-and `.runs/compose/<project>` cache in place. A sibling checkout without legacy state uses the sibling runtime
-for both output and Compose cache. Preparation pins the checkout, project and runtime in `locator.json`;
-`bin/runtime inspect --worktree /absolute/checkout` reports the selected runtime. A surviving locator can
-resume teardown after source removal. Competing state or an aliased path is a hold, not a migration request.
+The target opts in to new sibling allocations with a regular `.config/fight-worktree-layout` containing
+`sibling-v1` on its own line. Agent OS opts in. Allocate source at
+`<main-parent>/.worktrees/<main-basename>/source/<slug>`; the target places its settings, locator, output and
+Compose cache under the adjacent `runtime/<compose-project>`. Do not mount their shared parent or link
+through main. Keep shared ingress and its certificates under the existing supplier owner.
 
-Shared workflows use a sibling layout only where the target documents support. Targets without support keep
-their previous allocation and teardown procedures; do not apply Agent OS commands or assume its layout for
-another target. To roll back a future allocation switch, restore the prior allocation default but retain both
-readers until the existing source/runtime pairs retire normally. Do not move a checkout, recalculate its
-identity from a new path, or rewrite historical locators or receipts.
+For a fresh Agent OS branch, after qualifying the canonical `main`, the vacant unaliased `checkout` calculated
+from that layout, and the approved `branch`, use:
+
+```sh
+wt -C "$main" switch --create "$branch" --base develop --path "$checkout" --no-cd
+```
+
+Run with the explicit path rather than overriding Worktrunk's global template or moving a registration.
+Qualify effective startup hooks and check the returned registration, branch and head. Do not clobber an
+occupied path. Explicit user selections and existing run bindings take precedence. Sync recreating a removed
+checkout uses the current allocation rule for that new native registration, on the same verified PR branch;
+a retry uses the recorded recreation path. Human QA selects an existing checkout first and uses the layout
+advertised by its operator checkout only for a fresh allocation.
+
+Preparation pins the exact path-derived Compose identity and runtime in `locator.json`. Inspect it with
+`bin/runtime inspect --worktree /absolute/checkout`; a surviving locator can resume teardown after source
+removal. Legacy registrations keep their `var/worktrees/<project>` configuration and `.runs/compose/<project>`
+cache. Competing state or an alias is a hold, not a migration request. To roll back new allocations, remove
+the declaration but retain both readers and leave existing paths and locators alone. Targets without the
+declaration keep their own previous allocation and teardown procedures. Do not adopt Agent OS commands for them.
 
 Use `bin/down --worktree /absolute/registered/checkout` before qualifying source removal. Follow the target's
 [resource retirement procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task), including exact

@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, 
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { git, gitOutput, readCandidate, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
+import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot, worktreeRoots } from './target.mjs';
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
@@ -387,9 +387,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     legacyInput: publication && land.publication === undefined ? land.head : undefined };
 }
 
-function replacement(row, merged) {
-  const slug = `${row.task.toLowerCase()}-after-pr-${merged.pr.split('/').at(-1)}`;
-  return { checkout: join(row.base, '.runs/worktrees', slug), branch: `feature/${slug}` };
+function replacementSlug(row, merged) {
+  return `${row.task.toLowerCase()}-after-pr-${merged.pr.split('/').at(-1)}`;
 }
 
 function validReopening(row, data) {
@@ -397,12 +396,16 @@ function validReopening(row, data) {
   return /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*$/.test(merged?.pr) &&
     data.task === row.task && data.context === row.context && data.previousCheckout === row.checkout &&
     data.checkout !== row.checkout && typeof data.prepared === 'boolean' &&
-    Object.entries(replacement(row, merged)).every(([key, value]) => data[key] === value) &&
+    data.branch === `feature/${replacementSlug(row, merged)}` &&
+    [legacyWorktreeRoot(row.base), siblingWorktreeRoot(row.base)]
+      .some(root => data.checkout === join(root, replacementSlug(row, merged))) &&
     ['onto', 'published', 'revision'].every(key => /^[\da-f]{40}$/.test(data[key])) &&
     data.record === `planning/tasks/${row.task.slice(5)}-TASK.md`;
 }
 
-export function replacementCheckout(run) { return replacement(run.previous, run.merged).checkout; }
+export function replacementCheckout(run) {
+  return run.reopening?.checkout ?? join(allocationRoot(run.previous.base), replacementSlug(run.previous, run.merged));
+}
 
 function verifyReplacementRemote(row, data, onto) {
   const baseRef = 'refs/heads/develop', branchRef = `refs/heads/${data.branch}`, originalRef = `refs/heads/${row.branch}`;
@@ -433,9 +436,11 @@ function verifyReplacement(land, reopening) {
   git(land.base, 'merge-base', '--is-ancestor', reopening.onto, proof.onto);
 }
 
-export function prepareReopening(run, append, entries = []) {
+export function prepareReopening(run, append, entries = [], selectedCheckout) {
   const { previous, parent, taskDir, merged } = run;
   if (!ownsBuild(taskDir, parent, run.run)) throw Error('The original Build lock is required to prepare the reopened TASK');
+  const checkout = replacementCheckout(run);
+  if (selectedCheckout !== undefined && checkout !== selectedCheckout) throw Error('The replacement layout changed; verify and retry the same Build');
   const base = previous.base;
   checkPriorLand(run.run, previous, entries, run.reopening?.prepared ?? run.prepared);
   if (!checkoutRemoved(previous) || !isDeepStrictEqual(observeMerged(previous), merged)) throw Error('The retired checkout or merged PR changed');
@@ -445,7 +450,8 @@ export function prepareReopening(run, append, entries = []) {
   } catch { throw Error('Could not fetch origin/develop; verify that remote and retry the same Build'); }
   const proof = reopenedTask(previous, merged);
   if (proof.closed && !run.reopening) return;
-  const target = replacement(previous, merged), branchRef = `refs/heads/${target.branch}`;
+  const target = { checkout, branch: `feature/${replacementSlug(previous, merged)}` };
+  const branchRef = `refs/heads/${target.branch}`;
   if (run.reopening && (proof.closed || proof.revision !== run.reopening.revision || proof.published !== run.reopening.published)) {
     throw Error('The reopened TASK revision changed since preparation; reconcile the original Build');
   }
@@ -459,9 +465,14 @@ export function prepareReopening(run, append, entries = []) {
     .find(line => line.startsWith(`${branchRef} `))?.split(' ')[1];
   if (!run.reopening && (exists(target.checkout) || local)) throw Error(`Replacement ${target.branch} or ${target.checkout} already exists without this Build's checkpoint`);
   verifyReplacementRemote(previous, data, proof.onto);
+  const root = dirname(target.checkout);
+  for (let parent = root; parent !== dirname(parent); parent = dirname(parent)) {
+    if (exists(parent) && (!lstatSync(parent).isDirectory() || realpathSync(parent) !== parent)) {
+      throw Error(`Replacement worktree parent is not canonical: ${parent}`);
+    }
+  }
   if (!run.reopening) append(reopeningType, data); // Save the exact intent before Git can create anything.
   git(base, 'merge-base', '--is-ancestor', data.onto, proof.onto);
-  const root = dirname(target.checkout);
   mkdirSync(root, { recursive: true, mode: 0o700 });
   if (realpathSync(root) !== root) throw Error(`Replacement worktree parent is not canonical: ${root}`);
   if (!exists(target.checkout)) {

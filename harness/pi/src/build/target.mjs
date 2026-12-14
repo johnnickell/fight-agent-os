@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { isAbsolute } from 'node:path';
+import { lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join } from 'node:path';
 
 export const gitOutput = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, maxBuffer: 1024 * 1024,
@@ -19,6 +19,20 @@ export function worktreeRoots(cwd) {
     throw new Error('stage-base-mismatch');
   }
   return roots;
+}
+
+export const legacyWorktreeRoot = base => join(base, '.runs/worktrees');
+export const siblingWorktreeRoot = base => join(dirname(base), '.worktrees', basename(base), 'source');
+
+export function allocationRoot(base) {
+  const declaration = join(base, '.config/fight-worktree-layout');
+  let info;
+  try { info = lstatSync(declaration); }
+  catch (error) { if (error.code === 'ENOENT') return legacyWorktreeRoot(base); throw error; }
+  if (!info.isFile() || info.size !== 11 || !canonical(declaration) || readFileSync(declaration, 'utf8') !== 'sibling-v1\n') {
+    throw Error(`Invalid worktree layout declaration: ${declaration}`);
+  }
+  return siblingWorktreeRoot(base);
 }
 
 export function requireRegisteredCheckout(cwd, { checkout, base }) {

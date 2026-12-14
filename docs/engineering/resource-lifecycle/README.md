@@ -36,8 +36,8 @@ an earlier implementation. This view traces only how the host chooses the paths 
 This is a source trace, not a runtime observation. It omits main startup, QA selector handling, certificate
 planning, actual consumer checks, detailed finish-ref recovery and the supplier's HTTPS routing. Step 5 still
 applies to [finish-ref recovery](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task): a surviving
-locator can identify the runtime without proving which ref was qualified for removal. New allocation still uses
-the legacy default.
+locator can identify the runtime without proving which ref was qualified for removal. The allocation shown
+is historical; see the [current default](../LOCAL_TOOLING.md#worktree-layout-support).
 
 ## Automatic retirement of delivered task dependencies
 

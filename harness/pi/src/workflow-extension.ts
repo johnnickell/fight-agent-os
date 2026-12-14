@@ -134,10 +134,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
         entries.findLast(buildCheckpoint)?.id !== run.checkpoint || !ownsBuild(run.taskDir, run.parent, run.run) || !hasSkill('build')) {
       throw new Error(`${run.task}: Pi could not verify the original Build session and checkpoint. Check the loaded Build skill and reconcile the original evidence before retrying.`);
     }
+    const replacement = run.merged ? replacementCheckout(run) : undefined;
     const proceed = workflow.resumeBuild({ entries, sessionId, checkpoint: run.reopening?.afterEntry && run.merged ? run.reopening.afterEntry : run.checkpoint,
       task: run.task, target: run.previous?.checkout ?? run.checkout, cwd: ctx.cwd, originalCwd: run.originalCwd ?? ctx.cwd,
-      ...(run.merged ? { replacement: replacementCheckout(run), confirmed, recorded: !!run.reopening,
-        prepare: () => !!(run.reopening = prepareReopening(run, (type: string, data: unknown) => pi.appendEntry(type, data), entries)) } : {}) },
+      ...(replacement ? { replacement, confirmed, recorded: !!run.reopening,
+        prepare: () => !!(run.reopening = prepareReopening(run, (type: string, data: unknown) => pi.appendEntry(type, data), entries, replacement)) } : {}) },
     hasSkill, persistRole);
     if (!proceed) {
       ctx.ui.notify(`${run.task}: ${run.merged.pr} is merged, and this TASK is still done on origin/develop. ${counts(run)}. No replacement checkout or stage.`, 'info');

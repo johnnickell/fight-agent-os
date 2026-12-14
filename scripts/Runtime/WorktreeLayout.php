@@ -12,11 +12,30 @@ namespace Fight\Runtime;
 final class WorktreeLayout
 {
     /**
-     * Derives the sibling workspace without changing the allocation default
+     * Derives the repository-scoped sibling workspace
      */
     public static function external(string $main): string
     {
         return dirname($main).'/.worktrees/'.basename($main);
+    }
+
+    /**
+     * Selects the source root for a fresh allocation using the target's declared layout
+     */
+    public static function allocationRoot(string $main, string $target): string
+    {
+        $marker = $target.'/.config/fight-worktree-layout';
+        self::check(dirname($marker));
+        if (!Native::exists($marker)) {
+            return $main.'/.runs/worktrees';
+        }
+        Native::require(
+            !is_link($marker) && is_file($marker) && filesize($marker) === strlen("sibling-v1\n")
+            && Native::read($marker) === "sibling-v1\n",
+            'Invalid worktree layout declaration: '.$marker
+        );
+
+        return self::external($main).'/source';
     }
 
     /**

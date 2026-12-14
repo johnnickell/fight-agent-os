@@ -17,7 +17,9 @@ Ordinary new implementation and repairs retain the complete sequence below.
 
 1. Verify cwd/origin/branch/base/status and accepted scope. Preserve unrelated work. Ask main checkout versus
    worktree only if not already selected; apply the target's branch/base policy (Agent OS uses
-   `feature/task-NNNNN-<slug>` from `develop`). Keep scratch in
+   `feature/task-NNNNN-<slug>` from `develop`). For fresh isolation use the target's
+   [declared allocation layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
+   Reuse a pinned checkout rather than applying a new default to it. Keep scratch in
    canonical `.runs/tasks/<TASK-ID>/runs/`, outside disposable checkouts.
 2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
    finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset

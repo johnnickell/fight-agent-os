@@ -54,9 +54,10 @@ head. Unexplained local commits, divergence or an unsafe checkout hold integrati
 
 - With an explicit path, use only that checkout after validation.
 - Otherwise reuse the registered isolated checkout for the bound PR branch if it qualifies. Prefer the
-  previous Build checkout when its ledger and current registration agree. If Land removed it, recreate
-  an isolated checkout on the same PR branch, using the prior task-owned location if free and consistent
-  with the target's documented [layout support](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
+  recorded Sync checkout on retry, or the previous Build checkout when its ledger and registration agree.
+  If Land removed the source and there is no pinned Sync recreation, allocate an isolated checkout on the
+  same PR branch using the target's [current layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
+  On older targets retain the prior qualified location when their tooling calls for it.
   Use the target's native Git worktree workflow; selection does not grant source disposal authority. If the local
   branch is missing, create the same feature branch at the verified published OID. If the local branch
   exists, verify it and preserve its ref. Hold if the branch is checked out in main, the intended path is

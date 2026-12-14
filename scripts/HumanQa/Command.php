@@ -9,6 +9,7 @@ use Fight\Runtime\DomainBinding;
 use Fight\Runtime\Ingress;
 use Fight\Runtime\Installation;
 use Fight\Runtime\Native;
+use Fight\Runtime\SourceProtection;
 use Fight\Runtime\Teardown;
 use Fight\Runtime\WorktreeLayout;
 use Fight\Runtime\WorktreeRemoval;
@@ -648,6 +649,7 @@ final class Command
         // Retire the cache before removal discards its ownership and retry locator.
         if (Native::exists($cache)) {
             Native::require(!Teardown::hasBindConsumer($this->main, $cache), 'QA execution cache still has a consumer');
+            SourceProtection::checkHostConsumers($this->main, $cache);
             Native::removeDirectory($cache);
         }
 
@@ -725,7 +727,7 @@ final class Command
      */
     private function location(string $task, string $oid): string
     {
-        return $this->main.'/.runs/worktrees/qa-'.$task.'-'.$oid;
+        return WorktreeLayout::allocationRoot($this->main, $this->root).'/qa-'.$task.'-'.$oid;
     }
 
     /**
@@ -748,11 +750,10 @@ final class Command
      */
     private function slots(string $task, string $oid): array
     {
-        $current = $this->location($task, $oid);
-        $slug = basename($current);
+        $slug = 'qa-'.$task.'-'.$oid;
 
         return [
-            $current,
+            $this->main.'/.runs/worktrees/'.$slug,
             dirname($this->main).'/.worktrees/'.$slug,
             WorktreeLayout::external($this->main).'/source/'.$slug
         ];

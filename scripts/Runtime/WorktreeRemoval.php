@@ -160,6 +160,7 @@ final class WorktreeRemoval
                     $installation->main,
                     $state
                 ), 'Retired runtime configuration still has a native bind consumer; config retained');
+                SourceProtection::checkHostConsumers($installation->main, $state);
                 Native::removeDirectory($state);
             }
             self::report($installation->project, $result, [

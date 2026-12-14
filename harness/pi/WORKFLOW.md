@@ -93,6 +93,11 @@ Follow the [fresh-host default runbook](SUBAGENTS.md#all-role-build-default). Ac
 loaded implementation until deliberate safe-boundary adoption; never update/reload a live journey implicitly.
 Sync uses the same engine with its own admission rules. Missing capabilities and display loss cannot select a Build fallback.
 
+To use the new [sibling allocation default](../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support),
+update the installed provider and its packaged skills at the same safe boundary. Older installed providers can
+still choose the legacy path, including when reopening a merged Build. Take up the new default only for fresh
+allocations. Do not restart or migrate a live journey, or change its saved checkout, reports or runtime locator.
+
 ## Direct qualification
 
 Use a fresh ignored TASK evidence directory and the installed runtime's `node_modules` as `PI_SDK_MODULES`.
