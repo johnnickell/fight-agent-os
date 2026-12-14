@@ -69,13 +69,14 @@ function validRef(ref) {
     (ref.attempt === undefined || id(ref.attempt));
 }
 
-function sdk(ref, data, base) {
+export function sdkObservation(ref, data, base, { legacy = false } = {}) {
   // Embedded paths bind a native receipt to its original owner, not to today's checkout.
   const root = typeof base === 'string' && base.startsWith('/') && join(base) === base && base !== '/' ? base : null;
   const run = root && join(root, '.runs', 'build', ref.task, ref.run);
+  const historical = legacy && data.workflow === undefined && data.context === undefined;
   if (!run || ref.attempt === undefined || data.task !== ref.task || data.head !== ref.revision || data.base !== root ||
       data.attempt !== join(run, ref.attempt) || data.route !== 'upstream-sdk-stage' ||
-      !['build', 'sync'].includes(data.workflow) || data.workflow === 'build' && data.context !== join(run, 'context.md') ||
+      (!historical && !['build', 'sync'].includes(data.workflow)) || data.workflow === 'build' && data.context !== join(run, 'context.md') ||
       !['engineer', 'reviewer', 'qa', 'land'].includes(data.role) || typeof data.executionSettled !== 'boolean' && data.state !== 'dispatched') return null;
   let outcome = 'unknown';
   if (data.executionSettled === true) {
@@ -122,7 +123,7 @@ function normalize(ref, result) {
     return row && ref.attempt ? normalize(ref, { data: { ...ref, ...row } }) : null;
   }
   if (!data || typeof data !== 'object') return null;
-  const row = ref.source === 'sdk' ? sdk(ref, data, result.evidenceBase) : ref.source === 'ci' ? ci(ref, data) :
+  const row = ref.source === 'sdk' ? sdkObservation(ref, data, result.evidenceBase) : ref.source === 'ci' ? ci(ref, data) :
     ['project', 'task', 'run', 'revision', 'attempt'].every(field => ref[field] === data[field]) ? data : null;
   if (!row || !id(row.receipt) || row.stage !== undefined && !stages.includes(row.stage) ||
       ['review', 'qa'].includes(ref.source) && (!ref.attempt || row.stage !== (ref.source === 'review' ? 'reviewer' : 'qa'))) return null;
