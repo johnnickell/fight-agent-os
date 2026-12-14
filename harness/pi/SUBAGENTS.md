@@ -225,6 +225,7 @@ digest. Preserve existing evidence. A restart, repeated approval or second dispa
 itself. Pi holds without dispatch while proof is missing. Once
 verified, use a fresh attempt at the same stage and candidate under normal admission, with the original repair
 flag and no extra debit. Do not replay an attempt that might have started; reconcile it with the owning Pi session.
+See the [recovery flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
 head in the settled outcome. First Land checks the independently resolved base and any recorded or already
