@@ -20,7 +20,7 @@ final class WorktreeLayout
     }
 
     /**
-     * Selects the source root for a fresh allocation using the target's declared layout
+     * Resolves the source root for a fresh allocation using the target's declared layout
      */
     public static function allocationRoot(string $main, string $target): string
     {

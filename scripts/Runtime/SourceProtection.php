@@ -115,7 +115,7 @@ final class SourceProtection
     }
 
     /**
-     * Holds removal if there are unqualified native host references to the directory
+     * Checks for unqualified native host references before directory removal
      */
     public static function checkHostConsumers(string $main, string $directory): void
     {
