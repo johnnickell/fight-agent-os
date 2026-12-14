@@ -39,6 +39,21 @@ applies to [finish-ref recovery](../RESOURCE_LIFECYCLE.md#retire-runtime-then-fi
 locator can identify the runtime without proving which ref was qualified for removal. The allocation shown
 is historical; see the [current default](../LOCAL_TOOLING.md#worktree-layout-support).
 
+## Fresh isolated allocation
+
+![Fresh allocation reads the target declaration and keeps coordination in canonical main](worktree-allocation.png)
+
+**Existing implementation at `15f83ccd822069c0a6c96e145ccc8e4e1b1172de`.**
+[Editable Python](worktree-allocation.py) · [Layout contract and command](../LOCAL_TOOLING.md#worktree-layout-support).
+
+| Step | Source or instruction trace |
+|---|---|
+| 1 | The [Build skill](../../../.pi/skills/build/SKILL.md) keeps explicit choices, registered checkouts and saved run context. [Sync](../../../.pi/skills/sync/SKILL.md) uses the same rule for a fresh recreation, not for a retry. [`Command::up`](../../../scripts/HumanQa/Command.php) checks for an existing QA owner before allocating. |
+| 2–3 | The [target declaration](../../../.config/fight-worktree-layout) selects the sibling source root for a new registration. [`WorktreeLayout::allocationRoot`](../../../scripts/Runtime/WorktreeLayout.php) reads it for QA. [`replacementCheckout`](../../../harness/pi/src/build/repair-owner.mjs) selects a fresh reopened Build path, but retains a path already in its checkpoint. |
+| 4 | [`Installation::prepare`](../../../scripts/Runtime/Installation.php) keeps the path-derived Compose identity and pins the matching runtime. The path selection trace above explains how older state remains usable. |
+
+This shows allocation and ownership, not ingress, container startup order, process visibility or proof of retirement.
+
 ## Automatic retirement of delivered task dependencies
 
 ![Checks before and during automatic dependency retirement](empty-dependency-retirement.png)
