@@ -377,6 +377,12 @@ The workflow extension installs the TUI-only grouped footer through public Pi AP
 model/thinking, directory/branch and extension statuses. It changes presentation, not accounting or Codex polling;
 last installed footer wins and shutdown restores Pi's footer. API-unavailable native decorations are not recreated.
 
+## Scoped run inventory
+
+The [read-only inventory](RUN_INVENTORY.md) joins approved run, stage, review, QA, CI and usage evidence.
+It reports observed work and gaps without loading Pi transcripts or requiring a model. The Pi report
+and recommendations that use this inventory are separate.
+
 ## Verification and packaging
 
 Run the standalone pass from the checkout you want to verify:
