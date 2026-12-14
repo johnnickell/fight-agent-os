@@ -741,7 +741,7 @@
 | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | done | [TICKET-00168](../tickets/00168-TICKET.md) |
-| [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
@@ -750,4 +750,5 @@
 | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | done | — |
 | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | done | — |
 | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | done | — |
+| [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 <!-- /planning:records -->
