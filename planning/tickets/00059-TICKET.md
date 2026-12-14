@@ -62,8 +62,9 @@ Admin UI access is not admission. Actor/target/delegation checks remain mandator
   cannot advertise readiness, mutate authority or disclose material; a newer reconciled cohort is observable.
 - Exact tagged package/source/lock and real adapters, shared connection, source/tool observations and residual
   unsupported scenarios are recorded; package fixture or TASK-00126 storage evidence is labeled historical.
-- Focused owned repository/behavior tests and directly run PostgreSQL/restoration tools plus `./bin/build` pass;
-  do not add product tests for migrations, wiring, tooling, generated files or seeded tool failures.
+- The implementation TASKs must pass applicable owned repository/behavior tests, direct PostgreSQL/restoration
+  tool checks and `./bin/build`. The design-only TASK-00227 uses Planning and diff checks instead; it does not
+  qualify a deployment. Do not add product tests for migrations, wiring, tooling, generated files or seeded tool failures.
 
 ## TASKs
 
