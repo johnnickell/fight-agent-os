@@ -74,9 +74,10 @@ of the stale declaration and selection of the new reviewed path. Running session
 does not select a model/workflow, alter credentials/trust, install skills or authorize publication. Normal Pi
 package/project trust still applies. The package is private; no npm publication is needed.
 
-The Harness routes loaded audit skills to inspection. Use `/skill:audit-code` for source conformance and
-`/skill:audit-runs` to explain a run or period from [authorized run evidence](RUN_INVENTORY.md). Neither
-skill changes records or starts a writer. The old `audit` route has no alias.
+The Harness routes loaded audit and retrospective skills to inspection. Use `/skill:audit-code` for source
+conformance and `/skill:audit-runs` to explain execution from [authorized run evidence](RUN_INVENTORY.md).
+Use `/skill:retro` to check whether work solved a problem, or revisit a TASK, release or date range.
+These skills do not change records or start a writer. The old `audit` route has no alias.
 
 Remove only the intended declaration with `pi remove /absolute/path/to/harness/pi`. Preserve sessions, transcripts,
 account settings, shared OpenRouter configuration and all historical evaluator receipts/accounting liabilities.

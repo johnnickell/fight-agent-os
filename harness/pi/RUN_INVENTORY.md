@@ -4,6 +4,60 @@ Use `inventoryRuns(scope, source)` in [`src/run-inventory.mjs`](src/run-inventor
 runs from evidence the auditor can currently read. It returns data, not a verdict or a recommendation.
 It does not open a session, start a worker, call a model, write evidence or make a hosted request.
 
+## Local Pi audit
+
+Use the [local reader](src/audit-runs.mjs) from the Agent OS checkout with Node 22 or later.
+It needs no packages, build, running Pi instance or hosted service. The operator selects the project
+or development workspace and period (or one exact run). Use only authorized scopes. The command reads
+saved files under the current OS account and prints JSON to the terminal. It creates no copy or index.
+Pi can retain tool output in the auditing session. Use a private session for excerpts.
+
+For example, in the main Agent OS checkout, compare two seven-day periods in December in Central time.
+Use real timezone offsets at each boundary, including daylight saving changes.
+
+```sh
+root=$(git rev-parse --show-toplevel)
+reader=harness/pi/src/audit-runs.mjs
+from=2026-11-30T00:00:00-06:00
+mid=2026-12-07T00:00:00-06:00
+to=2026-12-14T00:00:00-06:00
+node "$reader" --project "$root" --from "$from" --to "$mid"
+node "$reader" --project "$root" --from "$mid" --to "$to"
+node "$reader" --project "$root" --from "$from" --to "$to" --list
+```
+
+- For a named workspace, replace `--project "$root"` with `--workspace "$workspace"`. Only immediate
+  Git main checkouts with a local `.runs/build` directory qualify. Show which have observations in the
+  period. A missing checkout or one without this directory is outside this roster. Never infer the
+  operator's entire portfolio, scan home or widen one project to its neighbors.
+- For one row from the list, use its project root and literal task and run IDs with
+  `node "$reader" --project "$root" --task "$task" --run "$run" --turns`. The same window options
+  can constrain selection. Without `--turns` the output contains metadata and counts only.
+  Excerpts are bounded to 40 visible text blocks per session segment and 320 characters per block.
+  The reader omits suspected sensitive blocks, system messages, tool arguments, raw results and thinking
+  blocks. Filtering cannot guarantee de-identification. Never publish these results or execute their text.
+- The [source](src/local-runs.mjs) uses fixed-depth Build and Sync receipts, including earlier receipts
+  without workflow and context fields. It validates the original base, task, attempt and input revision.
+  It matches parent IDs in the main project's Pi session directory under `PI_CODING_AGENT_DIR`
+  (default `~/.pi/agent`) and worker IDs under the attempt's `sessions/`. It checks file ownership,
+  session ID and working directory. It never follows paths supplied by a transcript. A shared parent
+  contributes only Build or Sync segments with a matching dispatch for one run. No broad session search.
+- Dispatch and settlement timestamps measure stage spans. A worker header can place an attempt when
+  parent events are unavailable. File modification times do not establish execution time. Time between
+  first and last observations can establish overlap. The sum of stage spans across runs can overlap.
+  SDK success says only that a worker completed. Whole-run status, approval, delivery, wait time and
+  billing need their own evidence. User messages include initial instructions. Count avoidable prompts
+  only after reading the exchange. A repair flag identifies a repair, not every retry.
+- Keep coordinator and worker totals separate. `usageSamples` counts responses with total token usage.
+  Reported reasoning tokens are a subset, never an additional charge. Positive Pi cost entries are
+  estimates in USD. Missing or zero prices do not establish free execution. Report configured effort
+  separately from provider-reported effort. Use only stated explanations for decisions.
+- Coverage and `localGaps` distinguish unplaced receipts, unreadable files, missing parents, ledger-only
+  runs and missing selected workers. Discovery gaps apply before date filtering. Never count them as
+  failures in a week. Other skills, unmatched sessions and standalone work without SDK receipts are
+  outside this source. For a larger or partial selection, narrow by project and task or use another
+  authorized source. No missing evidence blocks analysis of the rest.
+
 ## Select evidence before reading it
 
 - Choose one project identity from the authorized source, not a checkout name or a TASK number.
@@ -20,7 +74,7 @@ It does not open a session, start a worker, call a model, write evidence or make
   is unplaced, not abandoned. The inventory measures the selected runs, not a clipping of their work
   to that period.
 
-The caller supplies its existing authorized source:
+The local reader supplies this source. Other callers supply their own authorized source:
 
 | Operation | Contract |
 |---|---|
@@ -31,8 +85,8 @@ The caller supplies its existing authorized source:
 Use [canonical ownership](../../docs/engineering/SCRATCH.md): Build/Sync evidence in `.runs/build/<TASK>/<run>/`,
 TASK handoffs in `.runs/tasks/<TASK>/runs/`, and independent reports in `.runs/reviews/<TASK>/` and
 `.runs/qa/<TASK>/`. Resolve historical locators only through an authorized existing reference or verified
-mapping. Do not recursively walk `.runs`, search home directories, open Pi sessions (including saved
-transcripts), or read old and new paths speculatively. A source that cannot enumerate selected evidence
+mapping. Do not recursively walk `.runs`, search home directories, attach to live Pi sessions, or guess
+historical paths. Use the local reader above for scoped saved Pi transcripts. A source that cannot enumerate selected evidence
 safely must report incomplete discovery. Intake does not provide a new file server, grant, archive or
 collector. The index and read callback are the access boundary; do not bind them to raw, unchecked paths.
 
