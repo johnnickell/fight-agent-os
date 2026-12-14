@@ -27,6 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
+| 1 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
