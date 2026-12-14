@@ -1,9 +1,9 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalWorktreeParents, requireRegisteredCheckout, siblingWorktreeRoot, worktreeRoots } from './target.mjs';
+import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
@@ -93,7 +93,27 @@ async function savedHistory(file, parent, roots) {
 export const buildTaskDir = (cwd, task) => join(worktreeRoots(cwd)[0], '.runs/build', task);
 export const intakeRun = (taskDir, parent) => join(taskDir, `${parent}-build`);
 
-export async function resolveBuild({ cwd, task, find, current }) {
+function recoverTaskEvidence(base, task, run) {
+  const evidenceDir = taskEvidenceDir(base, task, run);
+  try {
+    requireCanonicalDirectories(evidenceDir, 'TASK evidence folder');
+    if (lstatSync(evidenceDir).isDirectory()) return { evidenceDir };
+  } catch (error) {
+    if (missing(error)) return { evidenceIssue: 'The canonical TASK evidence directory is absent.' };
+  }
+  return { evidenceIssue: 'TASK evidence is on hold: the directory could not be verified as canonical.' };
+}
+
+// Empty alone is ambiguous: a prepared run may have lost both documents.
+// A native reservation is created just before its intake and has never had a directory entry.
+function untouchedReservation(run, intake) {
+  const info = lstatSync(run, { bigint: true });
+  return info.isDirectory() && realpathSync(run) === run && info.birthtimeNs > 0n &&
+    info.birthtimeNs === info.mtimeNs && Number(info.birthtimeNs / 1000000n) <= Date.parse(intake.timestamp) &&
+    readdirSync(run).length === 0;
+}
+
+export async function resolveBuild({ cwd, task, find, current, initialCheckout }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
@@ -151,6 +171,12 @@ export async function resolveBuild({ cwd, task, find, current }) {
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
     if (!receipts.length && !previous) {
       if (saved.evidence.at(-1) !== entries[0]) hold('the native intake is not the current Build checkpoint');
+      if (initialCheckout && current === parent && saved.cwd === cwd && runs.length === 1 &&
+          untouchedReservation(run, entries[0])) {
+        try { requireRegisteredCheckout(cwd, { checkout: initialCheckout, base }); }
+        catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
+        return { taskDir, run, task, file: saved.file, parent, checkpoint: entries[0].id, initialCheckout };
+      }
       let prepared;
       try { prepared = preparedStart(run); }
       catch (error) { hold(error.message); }
@@ -160,7 +186,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
       if (candidate.branch !== prepared.branch || candidate.head !== prepared.head) {
         hold(`prepared checkout branch or HEAD differs from ${prepared.branch} at ${prepared.head}`);
       }
-      return { taskDir, run, task, file: saved.file, parent, ledger, context: prepared.context, checkout: prepared.checkout,
+      return { taskDir, run, task, ...recoverTaskEvidence(base, task, run), file: saved.file, parent, ledger, context: prepared.context, checkout: prepared.checkout,
         repairsUsed: prepared.repairsUsed, limit: prepared.repairLimit, checkpoint: entries[0].id };
     }
   }
@@ -199,7 +225,8 @@ export async function resolveBuild({ cwd, task, find, current }) {
       prior = entry;
     }
   }
-  const recovery = { taskDir, run, task, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
+  const evidence = recoverTaskEvidence(base, task, run);
+  const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: saved.evidence.at(-1).id };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
   let publication, revisionReady, legacyInput, retryWarning;
@@ -228,9 +255,11 @@ export async function resolveBuild({ cwd, task, find, current }) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
   const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
-  return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
+  return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
+    context: previous.context, repairsUsed,
     limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
-    ...(publication && { publication, prepared, revisionReady, legacyInput }), ...(active && { reopening: active.data, originalCwd: saved.cwd }),
+    ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput }),
+    ...(active && { reopening: active.data, originalCwd: saved.cwd }),
     ...(retryWarning && { retryWarning }),
     checkpoint: saved.evidence.at(-1).id };
 }
@@ -463,7 +492,7 @@ export function prepareReopening(run, append, entries = [], authorizeCheckout) {
   if (!run.reopening && (exists(target.checkout) || local)) throw Error(`Replacement ${target.branch} or ${target.checkout} already exists without this Build's checkpoint`);
   verifyReplacementRemote(previous, data, proof.onto);
   const root = dirname(target.checkout);
-  requireCanonicalWorktreeParents(root);
+  requireCanonicalDirectories(root);
   if (!run.reopening) append(reopeningType, data); // Save the exact intent before Git can create anything.
   git(base, 'merge-base', '--is-ancestor', data.onto, proof.onto);
   mkdirSync(root, { recursive: true, mode: 0o700 });

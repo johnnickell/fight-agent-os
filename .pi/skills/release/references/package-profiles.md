@@ -28,9 +28,11 @@ Read `AGENTS.md`, `docs/engineering/standards/Delivery.md`, testing/review stand
 
 - The inspected `./bin/release certify <version>` requires a clean checkout and a dated changelog heading.
   It performs planning, full package quality and OpenAPI consumer-composition checks, binding the result to `HEAD`.
-- Output lives under `.runs/release-<version>-<full-commit>/`; an existing directory causes refusal. Inspect it as
-  possible partial evidence. Preserve it; use the target's supported retry procedure or a fresh approved worktree,
-  never delete it simply to force a rerun.
+- The inspected older certifier wrote `.runs/release-<version>-<full-commit>/`. Read an existing receipt at its
+  recorded location; do not move it. For fresh certification, check the current target writer and keep the shared
+  release handoff under `.runs/handoffs/`. If that target still writes to the older path, report the target-owned
+  migration gap, not a new Agent OS output convention. An existing directory may be partial evidence; use the
+  target's supported retry procedure, never delete it just to force a rerun.
 - Its inspected JSON has top-level `version`, `commit`, `changelog_heading`, `clean_checkout` and `checks` log paths.
   It is not Fight Common's digest-bearing certification schema. Check the owning command's successful direct exit,
   logs, candidate identity and actual outputs; hash the handoff evidence without pretending the package emitted

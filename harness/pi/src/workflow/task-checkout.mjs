@@ -1,6 +1,6 @@
 import { lstatSync, mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { allocationRoot, field, git, legacyWorktreeRoot, readCandidate, record, requireCanonicalWorktreeParents, requireRegisteredCheckout } from '../build/target.mjs';
+import { allocationRoot, field, git, legacyWorktreeRoot, readCandidate, record, requireCanonicalDirectories, requireRegisteredCheckout } from '../build/target.mjs';
 
 const registrationRows = cwd => git(cwd, 'worktree', 'list', '--porcelain', '-z').split('\0\0').filter(Boolean).map(row => row.split('\0'));
 const present = path => {
@@ -100,7 +100,7 @@ export function selectTaskCheckout(base, task, selected = null, continuing = fal
   }
   if (present(checkout)) throw Error(`${task}: worktree destination already exists: ${checkout}. Nothing was reused or replaced.`);
   try {
-    requireCanonicalWorktreeParents(root);
+    requireCanonicalDirectories(root);
     if (root === legacyWorktreeRoot(base)) git(base, 'check-ignore', '--no-index', '--', `${checkout}/`);
     verifyExistingBranch();
     mkdirSync(root, { recursive: true, mode: 0o700 });

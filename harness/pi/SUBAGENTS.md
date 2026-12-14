@@ -116,8 +116,9 @@ Call `fight_build_stage` with:
 - for first GitHub-backed Build Land, `publicationBase`: the intended PR base branch resolved from the target's
   delivery rules, not from the PR lookup. The branch must exist locally; a revision uses the original PR binding;
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
-- `repairLimit` and `repairsUsed` from the **existing** shared ledger; `repair: true` only for an Engineer repair,
-  with that cycle already consumed. Initial Work is not a repair. Assessors/Land carry unchanged usage and false.
+- `repairLimit` and `repairsUsed` from Pi's verified Build counts when shown, otherwise from the existing ledger
+  and verified recovery evidence. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
+  assessors and Land carry unchanged usage and `repair: false`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.
@@ -126,8 +127,10 @@ that Pi can store exactly. The starting maximum of ten does not cap operator-app
 checks the registered checkout against the latest settled attempt before recording approval. The commit and any
 recorded branch must match. Older entries without a branch can still qualify on the recorded commit; the approval
 then pins the current branch. The command shows the used, approved and available counts and starts no worker.
-The next stage carries the amended total for the same candidate and context. Only an Engineer repair
-charges one cycle. The approval belongs to the original saved Build session, not to another run or a fork.
+Enter `continue` in the same terminal. Pi gives the coordinator verified counts from the saved session even if
+Markdown still shows the old total. If Pi reports a repair hold, reconcile the owning run and candidate rather
+than using a Markdown total or chat claim. The next eligible stage carries the amended total for the same
+candidate and context. The approval belongs to the original saved Build session, not another run or a fork.
 A rejected preflight launches no worker.
 
 If an older Engineer attempt did not record its output commit and the checkout no longer matches its input,
@@ -160,8 +163,21 @@ existing session checkpoints; changed pins/target, allowance reset or unresolved
 From a new interactive Pi terminal in the same repository, `/skill:build TASK-NNNNN` finds the task’s run
 through the native intake or saved SDK outcomes and reopens the original Pi session. This explicit selection
 can restore Build after an inspection such as `/skill:ask` without changing the original scope. A fork, trusted
-launcher or conflicting assignment cannot use this route to acquire Build authority. A run without any SDK
-outcomes needs its saved intake, context and the original [prepared start facts](../../.pi/skills/build/SKILL.md#bound-one-delivery)
+launcher or conflicting assignment cannot use this route to acquire Build authority.
+
+If the coordinator stopped before choosing a checkout in a consumer project, the original Pi session may
+still name one with `/skill:build TASK-NNNNN --checkout /absolute/registered/checkout`. Pi verifies that the
+original selection was unbound, that the reservation directory is empty and unchanged since creation and
+that the session shows no tool that could have started preparation. Finish initial preparation under the
+same reservation with the original scope and allowance. Missing history, prior preparation or an existing
+binding prevents this first selection. Never remove evidence to make a run look empty.
+
+After unscoped Writing or Land in the owning session, the ordinary TASK-only command can offer to return
+to a settled Build. Check the TASK, checkout and repair totals before confirming. Pi rechecks the original
+evidence and clean candidate after confirmation. Declining leaves the assignment unchanged. A different
+TASK, changed checkout, unsettled worker or publication cannot use this confirmation.
+
+A prepared run without SDK outcomes needs its saved intake, context and the original [prepared start facts](../../.pi/skills/build/SKILL.md#bound-one-delivery)
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
 recorded candidate matches the registered checkout, except for the legacy Review-only path above. Pi shows

@@ -724,9 +724,9 @@
 | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | done | — |
 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | done | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | done | [TICKET-00167](../tickets/00167-TICKET.md) |
-| [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | ready-for-agent | — |
+| [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | done | — |
 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | ready-for-agent | — |
-| [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
+| [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | done | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00726](00726-TASK.md) | Choose a unique project prefix in web setup | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00727](00727-TASK.md) | Allocate project task keys and resolve them across the harness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
@@ -740,7 +740,7 @@
 | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | done | [TICKET-00168](../tickets/00168-TICKET.md) |
-| [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | ready-for-agent | [TICKET-00168](../tickets/00168-TICKET.md) |
+| [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
@@ -749,4 +749,5 @@
 | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | done | — |
 | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | done | — |
+| [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | done | — |
 <!-- /planning:records -->

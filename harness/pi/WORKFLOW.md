@@ -99,6 +99,14 @@ update the installed provider and its packaged skills at the same safe boundary.
 still choose the legacy path, including when reopening a merged Build. Take up the new default only for fresh
 allocations. Do not restart or migrate a live journey, or change its saved checkout, reports or runtime locator.
 
+For [canonical TASK run evidence](../../docs/engineering/SCRATCH.md#execution-categories-runs), install the
+matching Harness and shared skills together: the SDK supplies the TASK run directory and binds the exact Sync
+handoff path. Older copies do not read the new Sync layout; let their active runs finish on the original copy.
+The new Harness can read a legacy handoff only when an old Engineer verified the exact integrated commit in
+that same run. If the old attempt only recorded the pre-integration commit, finish with the original compatible
+copy or verify the candidate before asking the new Harness to admit Land. Never mirror, move, or rewrite past
+receipts, locks, or independent reports.
+
 ## Direct qualification
 
 Use a fresh ignored TASK evidence directory and the installed runtime's `node_modules` as `PI_SDK_MODULES`.
@@ -112,6 +120,8 @@ node harness/pi/tests/native/read-policy.mjs "$PI_SDK_MODULES" "$task_evidence/p
 node harness/pi/tests/native/native-session.mjs "$PI_SDK_MODULES" "$task_evidence/session"
 node harness/pi/tests/native/native-executor.mjs "$PI_SDK_MODULES" "$task_evidence/executor"
 node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/stages" "$candidate_harness"
+# For a layout change, use a second private copy from before the change, then exercise both readers:
+node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/older-stages" "$older_harness" "$candidate_harness"
 ```
 
 The retirement probe covers clean and previously enrolled fixtures through the actual Pi CLI and provider Build

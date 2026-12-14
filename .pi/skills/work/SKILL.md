@@ -23,7 +23,8 @@ Ordinary new implementation and repairs retain the complete sequence below.
    with explicit `--checkout /absolute/registered/checkout`. Pi's starting directory need not be the selected
    checkout: use absolute tool paths and run shell commands from the selected checkout. If it is unsafe or
    allocation fails, stop without falling back to main. Preserve unrelated work. Keep scratch in
-   canonical `.runs/tasks/<TASK-ID>/runs/`, outside disposable checkouts.
+   canonical `.runs/tasks/<TASK-ID>/runs/<run>/`, outside disposable checkouts. Use the assigned run for a
+   delegated stage; a standalone Work allocates a unique run and reuses it on continuation.
 2. On revision read canonical base `.runs/reviews/<TASK-ID>/review.md` and current QA report. Trace each current
    finding against the exact subject. Missing evidence routes to its owner, not speculative repairs. Never reset
    consumed repair allowance. An unchanged accepted implementation routes to QA/Land, not another Work attempt.

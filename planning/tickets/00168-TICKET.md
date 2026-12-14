@@ -2,7 +2,7 @@
 id: TICKET-00168
 epic: EPIC-00034
 title: Explain execution and hand selected improvements to Planning
-status: ready-for-agent
+status: done
 ---
 
 # Explain execution and hand selected improvements to Planning
@@ -38,7 +38,7 @@ Show the difference between a necessary retry and duplicated work, including on 
 | [TASK-00735](../tasks/00735-TASK.md) | Rename the static Pi audit to audit-code | done |
 | [TASK-00736](../tasks/00736-TASK.md) | Hand off selectable audit findings without authorizing changes | done |
 | [TASK-00737](../tasks/00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | done |
-| [TASK-00738](../tasks/00738-TASK.md) | Explain successes and friction in one audit-runs report | ready-for-agent |
+| [TASK-00738](../tasks/00738-TASK.md) | Explain successes and friction in one audit-runs report | done |
 <!-- /planning:children -->
 
 ## Decisions and progress

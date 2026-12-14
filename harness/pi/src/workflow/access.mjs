@@ -6,7 +6,7 @@ class Unavailable extends Error {
 }
 export const skillEffects = Object.freeze({
   work: 'source', review: 'review-report', qa: 'qa-report', land: 'delivery', build: 'coordination', sync: 'coordination',
-  next: 'inspect', fix: 'bug-planning', 'audit-code': 'inspect', architecture: 'inspect', 'security-audit': 'inspect',
+  next: 'inspect', fix: 'bug-planning', 'audit-code': 'inspect', 'audit-runs': 'inspect', architecture: 'inspect', 'security-audit': 'inspect',
   adopt: 'inspect', compare: 'scratch', 'design-review': 'inspect', grill: 'epic-planning', 'to-tickets': 'ticket-planning',
   'to-tasks': 'task-planning', wayfinder: 'map-planning', research: 'research', design: 'scratch',
   prototype: 'scratch', 'writing-for-agents': 'instructions', graphify: 'graph', release: 'release',
@@ -30,6 +30,15 @@ const scopedSubject = (skill, value) => skill === 'sync' || skill === 'writing-f
   (releaseAssessor(skill) && typeof value === 'string' && value.startsWith('release ') && releaseSubject(value.slice(8))) ||
   subject(value) || (!['work', 'review', 'qa', 'land', 'build'].includes(skill) &&
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(value));
+// A missing ledger cannot prove an unused reservation. Inspect tool names only, never arguments or output.
+function mayHavePrepared({ type, message }) {
+  if (type !== 'message') return false;
+  const inspect = name => ['fight_workflow_status', 'read', 'ls', 'grep', 'find'].includes(name);
+  if (message.role === 'toolResult') return !inspect(message.toolName);
+  if (message.role === 'assistant') return message.content.some(part => part.type === 'toolCall' && !inspect(part.name));
+  return message.role === 'bashExecution';
+}
+
 /** Bind workflow responsibilities to a launcher or explicit operator, never model-authored input */
 export class WorkflowAccess {
   constructor(phase = 'local', scope = {}) {
@@ -93,14 +102,14 @@ export class WorkflowAccess {
   }
   /** Re-select an exact Build from a verified native operator re-entry, not from session startup alone. */
   resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, originalCwd = cwd,
-    recordedCheckout = undefined, requestedCheckout = undefined, prepare = undefined }, hasSkill, persist) {
+    initialCheckout = undefined, returnToBuild = undefined, recordedCheckout = undefined, requestedCheckout = undefined, prepare = undefined }, hasSkill, persist) {
     const index = entries.findIndex(entry => entry.id === checkpoint);
     const anchor = index < 0 ? -1 : entries.slice(0, index).findLastIndex(roleCheckpoint);
     const fail = () => { throw new Error(`${task}: the owning session's Build selection is missing or conflicts with a later assignment. Reconcile its original scope before retrying.`); };
     if (this.launcher !== null || anchor < 0) fail();
     const restore = entry => entry.customType === 'fight-workflow-role-v3' && entry.data?.sessionId === sessionId && entry.data.launcher === null
       ? WorkflowAccess.restore({ sessionId, checkout: entry.data.checkoutRoot === cwd ? cwd : originalCwd, entries: [entry] }) : null;
-    const original = restore(entries[anchor]);
+    let original = restore(entries[anchor]);
     const sameBuild = selection => selection?.skill === 'build' && selection.taskId === task && selection.mode === 'default' &&
       (selection.checkout === null || selection.checkout === target) && selection.checkout === original?.checkout;
     if (!sameBuild(original)) fail();
@@ -108,7 +117,39 @@ export class WorkflowAccess {
       selection.taskId === task && selection.mode === 'default' && selection.checkout === recordedCheckout ||
       selection && skillEffects[selection.skill] === 'inspect' && (selection.taskId === null || selection.taskId === task) &&
       [cwd, originalCwd, target, recordedCheckout].includes(selection.checkout);
-    if (!safeSelection(this) || entries.slice(anchor + 1).filter(roleCheckpoint).some(entry => !safeSelection(restore(entry)))) fail();
+    const unscoped = selection => returnToBuild && selection?.taskId === null && selection.mode === 'default' &&
+      ['writing-for-agents', 'land'].includes(selection.skill) && [cwd, originalCwd, target].includes(selection.checkout);
+    const returnKind = () => original.nativeCheckout ?? (original.checkout === null ? 'default' : 'explicit');
+    let needsConfirmation = false;
+    for (const entry of entries.slice(index + 1).filter(roleCheckpoint)) {
+      const selection = restore(entry);
+      if (unscoped(selection)) {
+        needsConfirmation = true;
+        continue;
+      }
+      // A confirmed return or first explicit selection pins this checkpoint to the verified checkout.
+      if (entry.data?.boundBuild === checkpoint) {
+        const kind = needsConfirmation ? returnKind() : 'explicit';
+        if (!selection || selection.checkout !== target || selection.nativeCheckout !== kind) fail();
+        original = selection;
+        if (!sameBuild(selection)) fail();
+        needsConfirmation = false;
+      }
+      if (!safeSelection(selection)) fail();
+    }
+    if (!safeSelection(this) && !(needsConfirmation && unscoped(this))) fail();
+    if (initialCheckout) {
+      if (original.checkout !== null) fail();
+      if (entries.slice(index + 1).some(mayHavePrepared)) {
+        throw Error(`${task}: preparation may already have started. Reconcile the original ledger and context before selecting a checkout.`);
+      }
+    }
+    if (needsConfirmation && returnToBuild !== 'confirmed') return 'confirm';
+    if (initialCheckout || needsConfirmation) {
+      this.input(`/skill:build ${task}`, 'interactive', hasSkill, persist,
+        { checkout: initialCheckout ?? target, kind: initialCheckout ? 'explicit' : returnKind() });
+      return true;
+    }
     let selected = original.checkout;
     if (prepare) {
       const replacement = prepare(checkout => {
