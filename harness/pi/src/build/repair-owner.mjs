@@ -272,6 +272,11 @@ const unadmittedPublication = row => row.executionSettled === true && row.admitt
   row.acceptance === false && row.publicationAdmissionError && !row.publicationError && !row.settledCandidate &&
   row.repair === false;
 
+const unchangedRevision = row => row.executionSettled === true && row.admitted === true &&
+  row.state === 'completed' && row.reason === null && row.acceptance === false && row.repair === false &&
+  !row.publicationError && !row.publicationAdmissionError && row.outputHead == null &&
+  row.settledCandidate?.head === row.head && row.settledCandidate?.branch === row.branch;
+
 const matchesDispatch = (dispatch, outcome) => dispatch?.executionSettled === false && dispatch.attempt === outcome.attempt &&
   Object.keys(dispatch).every(key => key === 'executionSettled' || isDeepStrictEqual(dispatch[key], outcome[key]));
 
@@ -372,28 +377,31 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false } = {}) {
   const previous = attempts.at(-1).data;
   if (previous.publicationError) throw new Error(previous.publicationError);
-  const refusals = [];
+  const retries = [];
   let land = previous;
-  if (previous.publicationAdmissionError) {
-    // Only pre-bind refusals can leave the completed Land publication as the revision starting point.
+  const canRetry = row => row.role === 'engineer' && row.revisionPublication &&
+    (unadmittedPublication(row) || unchangedRevision(row));
+  if (previous.publicationAdmissionError || canRetry(previous)) {
     let index = attempts.length - 1;
-    while (index >= 0 && attempts[index].data.role === 'engineer' && unadmittedPublication(attempts[index].data) && attempts[index].data.revisionPublication) {
+    while (index >= 0 && canRetry(attempts[index].data)) {
       const { data: row } = attempts[index--];
       if (!matchesDispatch(attempts[index--]?.data, row)) {
-        throw new Error('The unadmitted revision outcome disagrees with its original dispatch');
+        throw new Error('The revision outcome disagrees with its original dispatch');
       }
-      refusals.push(row);
+      retries.push(row);
     }
     const anchor = attempts[index];
-    if (!refusals.length || !completedLand(anchor?.data)) throw new Error(previous.publicationAdmissionError);
+    if (!retries.length || !completedLand(anchor?.data)) {
+      throw new Error(previous.publicationAdmissionError ?? 'The revision has no matching completed Land');
+    }
     land = anchor.data;
     const approval = approvalAfter(entries, land.task, anchor);
     if (land.publicationError || land.publicationAdmissionError || approval && !matchesRepairApproval(approval, land) ||
-        refusals.some(row => ['workflow', 'parent', 'base', 'checkout', 'branch', 'context', 'repairsUsed'].some(key => row[key] !== land[key]) ||
+        retries.some(row => ['workflow', 'parent', 'base', 'checkout', 'branch', 'context', 'repairsUsed'].some(key => row[key] !== land[key]) ||
           dirname(row.attempt) !== dirname(land.attempt) || row.repairLimit !== (approval?.limit ?? land.repairLimit))) {
-      throw new Error('The unadmitted revision attempt disagrees with the original Land subject or repair accounting');
+      throw new Error('The revision attempt disagrees with the original Land subject or repair accounting');
     }
-    for (const row of [land, ...refusals.slice(1)]) checkReceipt(row);
+    for (const row of [land, ...retries.slice(1)]) checkReceipt(row);
   }
   if (land.role === 'land' && land.admitted === true && !completedLand(land)) {
     throw new Error('Land did not complete; its publication or cleanup effects may need verification');
@@ -404,7 +412,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   const removed = checkoutRemoved(land);
   let candidate;
   if (removed) {
-    if (refusals.length) throw new Error('The original revision checkout is unavailable');
+    if (retries.length) throw new Error('The original revision checkout is unavailable');
     if (!land.publication) return {};
   } else {
     requireRegisteredCheckout(cwd, land);
@@ -412,8 +420,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (candidate.branch !== land.branch) throw new Error(`the original checkout branch changed from ${land.branch}`);
   }
   const publication = recoverPublication(land, candidate, removed, removed && allowMissing);
-  if (refusals.some(row => !publication || row.head !== publication.head || !isDeepStrictEqual(row.revisionPublication, publication))) {
-    throw new Error('The unadmitted revision attempt disagrees with the original publication');
+  if (retries.some(row => !publication || row.head !== publication.head || !isDeepStrictEqual(row.revisionPublication, publication))) {
+    throw new Error('The revision attempt disagrees with the original publication');
   }
   return { publication: publication && { ...publication, removed }, revisionReady: !!publication,
     legacyInput: publication && land.publication === undefined ? land.head : undefined };
