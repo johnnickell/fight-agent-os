@@ -88,6 +88,8 @@ final readonly class LocalIntegration
     public function run(): void
     {
         $root = $this->installation->checkout;
+        $scriptHash = hash_file('sha256', __FILE__);
+        Native::require($scriptHash !== false, 'Runtime prerequisites: failed. Cannot read the integration script');
         try {
             $branch = $this->branch();
             printf("Checkout: %s\nBranch: %s\nCompose project: %s\n", $root, $branch, $this->installation->project);
@@ -129,18 +131,18 @@ final readonly class LocalIntegration
             throw new RuntimeException('Git integration: failed. '.$error->getMessage(), previous: $error);
         }
 
-        $this->refresh();
+        $this->refresh($scriptHash);
     }
 
     /**
      * Refreshes the selected stack using the local lifecycle and API service
      */
-    private function refresh(): void
+    private function refresh(string $scriptHash): void
     {
         $root = $this->installation->checkout;
         $script = $root.'/scripts/integrate.php';
         Native::require(
-            is_file($script) && hash_file('sha256', $script) === hash_file('sha256', __FILE__),
+            is_file($script) && hash_file('sha256', $script) === $scriptHash,
             'Runtime prerequisites: failed. Rerun with bin/integrate from the updated selected checkout'
         );
         try {
@@ -149,7 +151,14 @@ final readonly class LocalIntegration
                 Native::require(Native::canonical($target) === $target, 'Aliased local output refused: '.$path);
             }
             Native::require(
-                Startup::up($this->installation, [], $this->prepareOutputs(...), $this->maintainApi(...)) === 0,
+                Startup::up(
+                    $this->installation,
+                    [],
+                    $this->prepareOutputs(...),
+                    function (array $compose, callable $remountApi) use ($scriptHash): void {
+                        $this->maintainApi($compose, $scriptHash, $remountApi);
+                    }
+                ) === 0,
                 'Check the selected project services before retrying'
             );
         } catch (RuntimeException $error) {
@@ -256,8 +265,8 @@ final readonly class LocalIntegration
         }
 
         $client = $this->fingerprint([
-            'bin/client', 'client/package.json', 'client/package-lock.json', 'client/scripts',
-            'client/assets', 'client/src', 'packages/react'
+            'bin/client', 'client/package.json', 'client/package-lock.json', 'client/tsconfig.json',
+            'client/scripts', 'client/assets', 'client/src', 'packages/react'
         ]);
         $build = $this->installation->outputPath($root.'/var/client/build');
         $artifactReceipt = $state.'/client.json';
@@ -375,11 +384,37 @@ final readonly class LocalIntegration
      * Runs the refresh script through the selected running API CLI
      *
      * @phpstan-param list<string> $compose
+     * @phpstan-param callable():void $remountApi
      */
-    private function maintainApi(array $compose): void
+    private function maintainApi(array $compose, string $scriptHash, callable $remountApi): void
     {
         $root = $this->installation->checkout;
         $env = Installation::environment($this->installation->isolated);
+        $cli = [...$compose, '--profile', 'https', 'exec', '-T', 'https_php', 'php'];
+        $files = ['scripts/integrate.php', 'cli-config.php', 'migrations.php'];
+        $hashes = [
+            $scriptHash, hash_file('sha256', $root.'/cli-config.php'), hash_file('sha256', $root.'/migrations.php')
+        ];
+        Native::require(!in_array(false, $hashes, true), 'API script mounts: failed. Check selected checkout files');
+        // Git may replace a single-file bind's inode without changing the Compose model.
+        $probe = <<<'PHP'
+            foreach (array_slice($argv, 1) as $file) {
+                echo (@hash_file('sha256', '/app/'.$file) ?: '-')."\n";
+            }
+            PHP;
+        $command = [...$cli, '-r', $probe, ...$files];
+        $expected = implode("\n", $hashes);
+        $mounted = static fn (): string => Native::run($command, $root, $env, capture: true);
+        if ($mounted() === $expected) {
+            echo "API script mounts: skipped (selected files are current)\n";
+        } else {
+            $remountApi();
+            Native::require(
+                $mounted() === $expected,
+                'API script mounts: failed. Check selected https_php binds before retrying'
+            );
+            echo "API script mounts: run (recreated selected https_php to refresh stale files)\n";
+        }
         $model = Native::query([...$compose, '--profile', 'https', 'config', '--format', 'json'], $root, $env);
         $database = $model['services']['postgres']['environment']['POSTGRES_DB'] ?? null;
         Native::require(
@@ -387,15 +422,17 @@ final readonly class LocalIntegration
             'API prerequisites: failed. No selected development database'
         );
         [$exit, $output, $error] = Native::process([
-            ...$compose, '--profile', 'https', 'exec', '-T', 'https_php',
-            'php', '/app/scripts/integrate.php', '--api', $database
+            ...$cli, '/app/scripts/integrate.php', '--api', $database, $scriptHash
         ], $root, $env, capture: true);
         foreach (Native::lines(trim($output.$error)) as $line) {
             if (preg_match('/\A(API prerequisites|Schema|Seed data|Cache): (run|skipped|failed)[ .(]/', $line) === 1) {
                 echo $line."\n";
             }
         }
-        Native::require($exit === 0, 'API maintenance: failed. Check selected https_php CLI and database status');
+        Native::require(
+            $exit === 0,
+            'API maintenance: failed. Check selected https_php CLI, script mount and database status'
+        );
     }
 
     /**
@@ -415,7 +452,11 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
     return;
 }
 $arguments = $_SERVER['argv'] ?? [];
-if (($arguments[1] ?? '') === '--api' && count($arguments) === 3) {
+if (($arguments[1] ?? '') === '--api') {
+    if (count($arguments) !== 4 || hash_file('sha256', __FILE__) !== $arguments[3]) {
+        fwrite(STDERR, "API prerequisites: failed. Check the selected https_php script mount before retrying.\n");
+        exit(1);
+    }
     exit(integrateDatabase($arguments[2]));
 }
 

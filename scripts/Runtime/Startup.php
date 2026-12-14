@@ -21,7 +21,7 @@ final class Startup
      *
      * @phpstan-param array<string,string|true> $options
      * @phpstan-param (callable():void)|null $prepareOutputs
-     * @phpstan-param (callable(list<string>):void)|null $maintainApi
+     * @phpstan-param (callable(list<string>, callable():void):void)|null $maintainApi
      */
     public static function up(
         Installation $installation,
@@ -139,22 +139,35 @@ final class Startup
             try {
                 $approved = $model === null ? [] : ['--file', '-'];
                 if ($maintainApi !== null) {
-                    Native::run([
-                        ...$composeArguments,
-                        ...$approved,
-                        '--profile',
-                        'https',
-                        'up',
-                        '--detach',
-                        '--no-build',
-                        '--wait',
-                        '--wait-timeout',
-                        '120',
-                        'https_php'
-                    ], $checkout, $environment, input: $model);
+                    $startApi = static function (bool $recreate = false) use (
+                        $composeArguments,
+                        $approved,
+                        $checkout,
+                        $environment,
+                        $model,
+                        $observe
+                    ): void {
+                        Native::run([
+                            ...$composeArguments,
+                            ...$approved,
+                            '--profile',
+                            'https',
+                            'up',
+                            '--detach',
+                            '--no-build',
+                            ...($recreate ? ['--no-deps', '--force-recreate'] : []),
+                            '--wait',
+                            '--wait-timeout',
+                            '120',
+                            'https_php'
+                        ], $checkout, $environment, input: $model);
+                        $observe();
+                    };
+                    $startApi();
                     $started = true;
-                    $observe();
-                    $maintainApi($composeArguments);
+                    $maintainApi($composeArguments, static function () use ($startApi): void {
+                        $startApi(true);
+                    });
                 }
                 Native::run([
                     ...$composeArguments,
