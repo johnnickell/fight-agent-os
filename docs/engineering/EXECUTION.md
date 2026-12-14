@@ -10,7 +10,14 @@ Treat pre-existing modifications as unrelated until ownership is proved. Preserv
 
 ## Branches and commits
 
-For a new TASK use `feature/task-NNNNN-<slug>` from `develop` in the user-selected main checkout or isolated worktree; preserve an already established branch even if named under the prior `feature/*` convention. Establish branch ancestry and a status baseline before implementation. Never use cleanup, reset, checkout, or force operations against uncertain work.
+Fresh `/skill:build TASK-NNNNN` and `/skill:work TASK-NNNNN` use an isolated registered TASK worktree by
+default. Reuse an eligible one or create one in the target's documented location. A terminal opened in main
+does not select it; to use main or name an existing worktree, pass `--checkout /absolute/registered/checkout`.
+Native Agent OS intake uses the fetched `origin/develop` and `feature/task-NNNNN-<slug>`. Verify the TASK,
+Git registration, branch, base, status and active ownership before implementation. Stop on conflict or failed
+allocation; never fall back to main. Resume through the owning session or trusted binding without selecting a
+new checkout or resetting evidence. Preserve established branches in those bindings and respect other targets'
+documented rules. Never use cleanup, reset, checkout, or force operations against uncertain work.
 
 One TASK normally produces one independently reviewable PR outcome. Stage explicit TASK-owned paths, inspect the staged diff, and keep the implementation commit bounded. A commit grants no push, publication, review, landing, merge, archive, release, or deployment authority.
 

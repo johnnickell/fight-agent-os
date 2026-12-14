@@ -53,9 +53,10 @@ Interactive `/skill:work`, `/skill:review`, `/skill:qa`, `/skill:land`, `/skill:
 skills select responsibilities when Pi has loaded them and the request is valid. Pi expands loaded standalone
 skills with non-reserved names without changing Fight's selection, checkpoint history or holds. A skill's text
 cannot grant authority or authorize unrelated changes. See [standalone skill setup](WORKFLOW.md#standalone-project-skills).
-Pass `--checkout /absolute/selected/checkout` when specifying an exact path
-at invocation. Honor a checkout choice already given in the current request, including a choice to create an
-isolated worktree. Apply the owning skill's checkout rules and continue in the same run.
+Fresh Build and Work for an approved TASK default to an isolated registered checkout. Pass
+`--checkout /absolute/registered/checkout` to select main or an exact existing worktree. A terminal's working
+directory is not consent to work in main. Use the selected path for source and Git commands, and retain it on
+resume or trusted stage admission. If selection fails, stop rather than falling back to main.
 A trusted process launcher supplies role, task and checkout. A launcher takes precedence on every startup/reload.
 Otherwise the latest session-wide selection survives tree navigation and restart only with matching session and
 launcher provenance. Forked, legacy or unverifiable history defaults to Reviewer; fresh unassigned sessions
@@ -66,8 +67,9 @@ Inspect `fight_workflow_status.workflow` or `/fight-workflow`: `skill`, `effect`
 a QA-worker mismatch. Sync also has phase `qa`, skill `sync` and effect `coordination`: it coordinates one
 previously accepted TASK through fresh Engineer then Land, not routine Review/QA or new implementation.
 Use `/skill:sync TASK-NNNNN [--checkout /absolute/selected/checkout]`; current acceptance and the same existing
-OPEN PR remain required by its owning skill. With no explicit path, Build and Sync report a null checkout
-and resolve it within the invoking repository under their owning skills. Only interactive operator input or a
+OPEN PR remain required by its owning skill. Sync's null checkout still delegates resolution to Sync. If
+Build or Work reports a null checkout on another target, follow its target-specific isolated checkout rules
+before implementation or dispatch. Only interactive operator input or a
 trusted host binding changes
 authority. RPC, model prompts, stage labels, fixtures and profiles cannot promote a role. `/fight-workflow role engineer|reviewer|qa|land`
 is an explicit native-TUI alternative. SDK subordinates remain Reviewer unless the trusted host binds the actual

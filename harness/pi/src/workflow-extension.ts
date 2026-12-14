@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { closeSync, constants, fstatSync, mkdirSync, openSync, readSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
@@ -8,6 +8,7 @@ import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, cl
 import { attemptEntry } from './build/history.mjs';
 import { publicationDiff } from './build/publication.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
+import { agentOsBase, requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 import { closeWorkflow, stageIdentity, isSdkSession, publishWorkflow, rememberSdkSession, sessionWorkflow, stageBinding } from './build/authority.mjs';
 import { installStatusFooter } from './status-footer.ts';
@@ -77,6 +78,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
     } });
   const hasSkill = (name: string) => pi.getCommands().some(command =>
     command.source === 'skill' && command.name === `skill:${name}`);
+  const workOwner = (taskDir: string) => join(taskDir, 'active', 'work');
+  const selectedCheckout = ({ checkout, branch, head }: { checkout: string; branch: string; head: string }) =>
+    `Native Pi selected ${checkout} on ${branch} at ${head}. Use only this checkout for source and Git work; Pi’s working directory has not changed.`;
   pi.on('session_start', (event, ctx) => {
     sessionId = ctx.sessionManager.getSessionId(); failure = undefined;
     try {
@@ -91,6 +95,19 @@ export default function installWorkflow(pi: ExtensionAPI) {
           checkout: sdk ? ctx.cwd : process.env.FIGHT_WORKFLOW_CHECKOUT ??
             (recovering ? handoff.run.originalCwd ?? ctx.cwd : ctx.cwd),
           entries: ctx.sessionManager.getEntries(), parentSession: ctx.sessionManager.getHeader()?.parentSession });
+      if (ctx.mode === 'tui' && workflow.skill === 'work' && workflow.nativeCheckout && workflow.taskId && workflow.checkout) {
+        if (!ctx.sessionManager.getSessionFile() || ctx.sessionManager.getHeader()?.parentSession) {
+          throw Error('Resume the saved Work session in an ordinary, unforked Pi terminal.');
+        }
+        const base = agentOsBase(ctx.cwd);
+        if (!base) throw Error('The saved Work session no longer matches its Agent OS repository.');
+        requireCanonicalRunRoot(base);
+        const taskDir = buildTaskDir(base, workflow.taskId);
+        const owned = ownsBuild(taskDir, sessionId, workOwner(taskDir));
+        claimBuild(taskDir, sessionId, workOwner(taskDir));
+        try { selectTaskCheckout(base, workflow.taskId, workflow.checkout, true); }
+        catch (error) { if (!owned) releaseBuilds(sessionId, taskDir); throw error; }
+      }
       persistRole(workflow.role);
       publishWorkflow(ctx.sessionManager, workflow);
       if (recovering) {
@@ -101,7 +118,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
           if (failure) hold(ctx, error);
         }
       }
-    } catch (error) { workflow = new WorkflowAccess('review', { checkout: ctx.cwd }); hold(ctx, error); }
+    } catch (error) {
+      if (!workflow.nativeCheckout) workflow = new WorkflowAccess('review', { checkout: ctx.cwd });
+      hold(ctx, error);
+      if (ctx.mode === 'tui' && error instanceof Error) ctx.ui.notify(error.message, 'warning');
+    }
   });
   type RecoveredBuild = Awaited<ReturnType<typeof resolveBuild>>;
   let pendingBuild: { run: RecoveredBuild; confirmed: boolean } | undefined;
@@ -204,6 +225,45 @@ export default function installWorkflow(pi: ExtensionAPI) {
     // SDK input may report "interactive" but is not an operator selection.
     if (isSdkSession(ctx.sessionManager) || failure === 'workflow-role-persistence-failed') return;
     try {
+      if (ctx.mode === 'tui' && event.source === 'interactive' && event.text.startsWith('/skill:work ')) {
+        const requested = new WorkflowAccess('local', { checkout: ctx.cwd });
+        requested.input(event.text, event.source, hasSkill);
+        const { taskId: task } = requested;
+        if (requested.mode === 'default' && /^TASK-\d{5}$/.test(task ?? '')) {
+          try {
+            if (workflow.launcher !== null) {
+              if (workflow.skill !== 'work' || task !== workflow.taskId || requested.checkout && requested.checkout !== workflow.checkout) {
+                throw Error('The trusted launcher controls this Work assignment. Use its original TASK and checkout.');
+              }
+              return;
+            }
+            const base = agentOsBase(ctx.cwd);
+            if (base) {
+              if (!ctx.isIdle() || !ctx.sessionManager.getSessionFile() || ctx.sessionManager.getHeader()?.parentSession) {
+                throw Error('Select Work in an idle, saved, unforked Pi terminal.');
+              }
+              const saved = workflow.savedWork({ entries: ctx.sessionManager.getEntries(), sessionId, task,
+                checkout: requested.checkout });
+              if (!saved && workflow.taskId && (workflow.taskId !== task || !['work', 'ask', 'what', 'ci', 'simplify'].includes(workflow.skill))) {
+                throw Error('This terminal already has a different assignment. Resume it or start Work in an unassigned terminal.');
+              }
+              requireCanonicalRunRoot(base);
+              const taskDir = buildTaskDir(base, task!), owner = workOwner(taskDir), owned = ownsBuild(taskDir, sessionId, owner);
+              claimBuild(taskDir, sessionId, owner);
+              try {
+                const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, !!saved);
+                workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout,
+                  kind: saved?.kind ?? (requested.checkout ? 'explicit' : 'default') });
+                failure = undefined; publishWorkflow(ctx.sessionManager, workflow);
+                return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(target)}` };
+              } catch (error) { if (!owned) releaseBuilds(sessionId, taskDir); throw error; }
+            }
+          } catch (error) {
+            ctx.ui.notify(error instanceof Error ? error.message : 'Work checkout unavailable.', 'warning');
+            return { action: 'handled' as const };
+          }
+        }
+      }
       if (ctx.mode === 'tui' && event.source === 'interactive' && event.text.startsWith('/skill:build ')) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(event.text.trim());
         const revision = revise?.[2]?.trim();
@@ -293,16 +353,24 @@ export default function installWorkflow(pi: ExtensionAPI) {
               });
               return { action: 'handled' as const };
             }
+            if (workflow.taskId !== null && (workflow.taskId !== task || skillEffects[workflow.skill] !== 'inspect')) {
+              throw Error('This terminal already has a workflow assignment. Select fresh Build in an unassigned terminal.');
+            }
+            const base = agentOsBase(ctx.cwd);
+            if (base) requireCanonicalRunRoot(base);
             const preparedRun = intakeRun(run.taskDir, sessionId);
             claimBuild(run.taskDir, sessionId, preparedRun);
+            let target;
             try {
               if ((await locate()).file) throw new Error(`Build evidence appeared for ${task}. Enter /skill:build ${task} again to recover it.`);
-              workflow.input(event.text, event.source, hasSkill, persistRole);
+              if (base) target = selectTaskCheckout(base, task, requested.checkout);
+              workflow.input(event.text, event.source, hasSkill, persistRole, target ? { checkout: target.checkout,
+                kind: requested.checkout ? 'explicit' : 'default' } : undefined);
               mkdirSync(preparedRun, { mode: 0o700 });
               pi.appendEntry(intakeType, { task, run: preparedRun });
               failure = undefined; publishWorkflow(manager, workflow);
             } catch (error) { releaseBuilds(sessionId, run.taskDir); throw error; }
-            return { action: 'transform' as const, text: `${event.text}\n\nNative Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
+            return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(target)}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
           } catch (error) {
             ctx.ui.notify(error instanceof Error ? error.message : 'Build recovery unavailable.', 'warning');
             return { action: 'handled' as const };
@@ -312,7 +380,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
       if (workflow.input(event.text, event.source, hasSkill, persistRole)) {
         failure = undefined; publishWorkflow(ctx.sessionManager, workflow);
       }
-    } catch (error) { hold(ctx, error); }
+    } catch (error) {
+      hold(ctx, error);
+      if (ctx.mode === 'tui' && event.source === 'interactive' && /^\/skill:(work|build)( |$)/.test(event.text)) {
+        return { action: 'handled' as const };
+      }
+    }
   });
   pi.registerCommand('fight-workflow', { description: 'Inspect workflow or explicitly select role engineer|reviewer|qa|land in native TUI',
     handler: async (args, ctx) => {

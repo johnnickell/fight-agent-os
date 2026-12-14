@@ -6,6 +6,11 @@ export const gitOutput = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...ar
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5000, maxBuffer: 1024 * 1024,
 });
 export const git = (...args) => gitOutput(...args).trim();
+export const record = (base, head, path) => /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(gitOutput(base, 'show', `${head}:${path}`));
+export const field = (record, key) => {
+  const rows = [...(record?.[1] ?? '').matchAll(new RegExp(`^${key}:[ \\t]*(.*)$`, 'gm'))];
+  return rows.length === 1 ? rows[0][1].trim() : undefined;
+};
 export const canonical = path => typeof path === 'string' && isAbsolute(path) && realpathSync(path) === path;
 
 const common = path => realpathSync(git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir'));

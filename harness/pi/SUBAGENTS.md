@@ -88,8 +88,8 @@ PI_CODING_AGENT_DIR="$private_agent_dir" pi \
 ```
 
 The **operator** must genuinely select `/skill:build TASK-NNNNN` with the actual TASK. Inspect
-`fight_workflow_status` for Build/coordination, the same TASK and default mode. A null checkout delegates
-checkout resolution to Build within the invoking repository. Package/tool
+`fight_workflow_status` for Build/coordination, the same TASK and default mode. Fresh Agent OS Build selects a registered isolated checkout by
+default; a null checkout on another target delegates isolated checkout resolution to Build. Package/tool
 availability does not select Build authority. An Engineer, profile, RPC prompt or programmatic
 interactive-input fixture cannot promote itself. No automatic active-host `/reload`, user-input synthesis or
 shared installation update is allowed. If this session cannot express that genuine selection, commit the
