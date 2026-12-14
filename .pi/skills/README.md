@@ -65,6 +65,11 @@ This replaces the old `audit` name without an alias. It does not explain slow ru
 Update explicit invocations and skill path filters, and see [safe-boundary adoption](../../harness/pi/WORKFLOW.md#safe-boundary-adoption)
 if you use a separately installed Harness.
 
+Use [`/skill:retro`](retro/SKILL.md) to check whether work solved an earlier problem, or to revisit a TASK,
+release or timezone-qualified date range. [Audit Runs](audit-runs/SKILL.md) explains execution and effort;
+Retro checks the outcome against the original expectation. Both use authorized evidence and can offer
+proposals without editing records or starting a writer.
+
 Other read-only engineering skills include [architecture](architecture/SKILL.md) for design options, [security-audit](security-audit/SKILL.md) for trust
 boundaries, and [adopt](adopt/SKILL.md) for Agent OS alignment choices. [Fix](fix/SKILL.md) diagnoses bugs and prepares
 a tracking handoff; `work` owns repair. None substitutes for independent `review`.
