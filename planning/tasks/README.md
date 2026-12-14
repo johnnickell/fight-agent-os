@@ -727,7 +727,7 @@
 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | done | — |
 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | ready-for-agent | — |
 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | done | [TICKET-00167](../tickets/00167-TICKET.md) |
-| [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
+| [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | done | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00726](00726-TASK.md) | Choose a unique project prefix in web setup | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00727](00727-TASK.md) | Allocate project task keys and resolve them across the harness | ready-for-agent | [TICKET-00026](../tickets/00026-TICKET.md) |
 | [TASK-00728](00728-TASK.md) | Prove empty activation and recovery on staging | ready-for-agent | [TICKET-00028](../tickets/00028-TICKET.md) |
