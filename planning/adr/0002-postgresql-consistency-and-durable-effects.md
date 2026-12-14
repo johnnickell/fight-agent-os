@@ -64,8 +64,10 @@ the in-place rename to `agent_permissions`. The maintainer directed:
 > Use the existing controls for fresh admission if they can prove a late delivery or restarted old process can’t act on stale authority. If they fall short, show me the specific gap and propose the smallest fix. Keep any hold scoped to the affected operation. This accepts the design for implementation. Live qualification is still open.
 
 This decision does not complete [TASK-00227](../tasks/00227-TASK.md) or permit a migration, switch, restore or
-Agent runtime admission. ADR 0002's v0.2.0 baseline and Agent deferral, [TASK-00126](../tasks/00126-TASK.md)'s
-storage-only receipt, and [WF-033](../wayfinder/tickets/WF-033-define-agent-operation-adoption-boundary.md)'s
+Agent runtime admission. The maintainer later amended only the rule that a recovery history gap blocks all
+restored Agent traffic; see [resuming existing HMAC authentication](#resume-existing-hmac-authentication).
+The original acceptance, including `agent_permissions`, stands. ADR 0002's v0.2.0 baseline and Agent deferral,
+[TASK-00126](../tasks/00126-TASK.md)'s storage-only receipt, and [WF-033](../wayfinder/tickets/WF-033-define-agent-operation-adoption-boundary.md)'s
 v0.5.0 observations describe their original subjects, not the present lock or live operation readiness.
 
 ### Use the locked current contract
@@ -211,8 +213,8 @@ establishes the end boundary (for example, a safe switch marker committed in the
 exclusion). Custody must observe that exact marker and the continuous stream through it, not guess from the
 latest position it received. Link any new baseline to the reconciled old one under exclusion. An empty table,
 lagging capture, a lost slot/WAL interval, mismatched duplicates or missing sink coverage cannot prove
-completeness. If the source is lost with an unprovable tail, stay closed. This capture is evidence, not another
-business store or work queue; the capture tooling still needs qualification.
+completeness. If the source is lost with an unprovable tail, keep protected effects closed. This capture is
+evidence, not another business store or work queue; the capture tooling still needs qualification.
 
 ### Enforce admission and switch with native controls
 
@@ -271,18 +273,21 @@ write access on any deployed target.
   independent activation and current-use controls. No separate admission service is assumed.
 
 These holds do not stop independent foundation operations or component implementation. Restore remains a
-separate hold: custody, database/storage and boundary owners must supply complete independent history and
-reconcile it against the actual isolated target and live external authorities in TASK-00233 before readmission.
+separate hold for protected effects: custody, database/storage and boundary owners must supply complete
+independent history and reconcile it against the actual isolated target and live external authorities in
+TASK-00233 before protected readmission.
 
 With affected entries closed, the operator uses the durable custody record and the exclusive cohort fence.
 Each custody update must atomically compare the expected prior record and append the transition, so two operators
 cannot reserve the same generation or publish against a superseded closure.
 
-1. Confirm independent closure, verify DB/session and external exclusion, and establish complete history through
-   the closed-source boundary. Only then proceed with the switch or quarantined restore.
-2. Reserve a generation above every independent allocation, including abandoned ones, for this exact switch and
-   attachment. While closed, reconcile, write and verify the matching local tuple. Publish the matching
-   independent attestation with verified history and participants before permitting fresh admission.
+1. Confirm independent closure and verify DB/session and external exclusion. Establish complete history through
+   the closed-source boundary before switching or readmitting protected effects. A supported restore can proceed
+   in quarantine while that history is incomplete; this does not permit protected readmission.
+2. For a protected switch or readmission, reserve a generation above every independent allocation, including
+   abandoned ones, for this exact switch and attachment. While closed, reconcile, write and verify the matching
+   local tuple. Publish the matching independent attestation with verified history and participants before
+   permitting fresh protected admission.
 3. After interruption, reread custody, attachment, DB tuple, catalog/ledger where applicable, and actual fences
    under exclusion. Compare with the recorded switch and expected predecessor. Resume only a proven missing
    step. If a reservation can no longer serve that exact switch, leave it spent; allocate a higher one only
@@ -291,8 +296,8 @@ cannot reserve the same generation or publish against a superseded closure.
 
 | Hold | What waits and what clears it |
 |---|---|
-| Unverified restore | Restored-target traffic stays quarantined. Storage/DB owners verify attachment, recovery and schema; reconcile exact app, custody and live sink/key/use facts before independently attesting a newer incarnation/generation. |
-| Incomplete independent history or unknown maximum | No generation publication, protected admission or claim of absence. Custody, source and external owners prove complete baseline-to-end coverage and a non-rolled-back allocation maximum, or remain closed. |
+| Unverified restore | Restored-target traffic stays quarantined until storage/DB and deployment owners verify integrity, attachment, recovery, schema and safe routing. Protected effects also need exact app, custody and live sink/key/use reconciliation and independent attestation of the newer incarnation/generation. |
+| Incomplete independent history or unknown maximum | No generation publication, protected admission or claim of absence. Custody, source and external owners must prove complete baseline-to-end coverage and a non-rolled-back allocation maximum for protected admission. The history gap alone does not block the existing HMAC path described below. |
 | Failed exclusion | No affected DDL, reassignment or reopening of either cohort. Deployment and affected boundary owners remove the bypass, confirm grants/routes and restart denial, and prove session/transaction and external-effect drain or fencing. |
 | Uncertain switch or rename | No affected reads/writes against ambiguous schema and no protected readmission against an ambiguous cohort. Reconcile both durable records and the actual attachment, catalog/migration state, binaries and fences before the next step. |
 | Unknown current authority for a protected effect | No delivery/materialization, key operation, activation or current use that depends on it. The owning boundary verifies exact current authority and accepted/outstanding outcome from authoritative evidence; do not retry under a new identity. |
@@ -305,12 +310,14 @@ same-major boot/recovery into a separate quarantined volume. The pinned local Co
 binaries and advertises those backup/verification options. No server or dataset was probed. Qualify actual
 replication access, WAL retention and coverage, tablespaces, storage mounts, permissions and isolated boot with
 the storage owner before use. A backup file or successful manifest check is not restore or business proof.
-Preserve the original data and keep the old endpoint fenced throughout. Abort for missing WAL, wrong image or
-attachment, gaps/ambiguity, missing keys, incomplete audit or sink/receipt/tombstone history, or a live writer
-that cannot be drained. Compare the actual restored authority to the independent records and live sink, including
-late effects. Prefer exact forward recovery; preserve original facts/deadlines and maximum orders/epochs without
-inventing data, reconstructing secrets, or issuing again. Do not reopen even a technically bootable target unless
-reconciliation is complete and a newer matching witness is confirmed.
+Preserve the original data and keep the old endpoint fenced throughout. Stop recovery if required WAL is missing
+for a consistent recovery point, the image or attachment is wrong or uncertain, or a relevant writer cannot be
+excluded. A bootable target alone is not safe to route traffic to. For protected readmission, compare actual
+restored authority to independent records and the live sink, including late effects. Missing keys, incomplete
+app/audit or sink/receipt/tombstone history, or ambiguous authority hold the affected protected effects. Recover
+forward exactly; preserve original facts/deadlines and maximum orders/epochs without inventing data,
+reconstructing secrets, or issuing again. Protected readmission requires complete reconciliation and a newer
+matching witness.
 
 Before any cutover, obtain a safe inventory from the installation, database, sink and key owners: exact deployed
 binaries and roles/connections/jobs, migration and cluster/volume identities, aggregate row and correlation
@@ -325,8 +332,28 @@ Agent writers at cutover, never run both versions. Authorized read-only inspecti
 interfere with the fence. Unrelated writes and services may continue only if they do not share affected roles,
 tables, authority or conflicting locks; drain shared paths where they cannot actually be separated. No blanket
 shutdown. Unknown or incompatible Agent rows, schema, key state or external history require an explicit owner
-decision on preservation and supported resolution. No discard, reset, synthesized backfill, lossy opening or
-permissive legacy reader.
+decision on preservation and supported resolution. No discard, reset, synthesized backfill, permissive legacy
+reader or lossy protected readmission.
+
+### Resume existing HMAC authentication
+
+After supported recovery of an already qualified deployment, resume its existing ordinary stateless Agent HMAC
+authentication by default. Replay available database recovery logs, document the remaining loss window, and
+reconcile known credential changes. Before reopening affected traffic, ensure keys known to be revoked or
+compromised cannot authenticate. If a known key cannot be blocked individually, hold the affected path or cohort
+as narrowly as the deployed controls allow. Unrelated service can continue.
+
+The maintainer accepts that an unknown revocation lost in that window can leave a key valid. The loss window
+alone is not a global hold and does not require mass reissue. Each ordinary stateless HMAC request still looks
+up the authoritative recovered credential; do not add a second recovery check per request or fall back to
+stale binaries or attachments. Verify restore integrity, exact attachment identity, schema, matching qualified
+binaries and safe routing first. Use qualified existing controls; do not introduce a service for this exception.
+
+This exception does not enable a feature for the first time or authorize any restore or reopening. It does not
+permit activation, protected current use, credential writes, delayed delivery/cleanup or replay. These keep their
+existing checks and require exact reconciliation before protected readmission, including authoritative replay
+state where required. If a route cannot separate ordinary HMAC verification from a held protected effect,
+keep that route held rather than weakening the protected boundary.
 
 ### Implementation and evidence gates
 
@@ -337,7 +364,7 @@ permissive legacy reader.
 | [TASK-00230](../tasks/00230-TASK.md) | Exact delivery/maintenance snapshots and safe bounded reads, full-key reference accounting and permanent tombstones; prove races with stale claims and closed keys. |
 | [TASK-00231](../tasks/00231-TASK.md) | Complete actual writer and participant inventory and fence adoption; prove direct/no-op/regrant races through real entries and independent connections. Incorporate the recorded Team and protected-use dependencies. |
 | [TASK-00232](../tasks/00232-TASK.md) | Operate the protected stop/switch protocol, including the schema/binary boundary: prove old-binary restart exclusion, session/worker/effect drain, independent capture and crash-safe generation publication on the exact installed boundary. |
-| [TASK-00233](../tasks/00233-TASK.md) | Authorized separate-target PostgreSQL backup/restore drill behind real sink history; witness, delayed effects, receipt/cleanup, activation and current-use denial, plus exact lossless reconciliation and failure stops. |
+| [TASK-00233](../tasks/00233-TASK.md) | Authorized separate-target PostgreSQL backup/restore drill behind real sink history; witness, delayed effects, receipt/cleanup, activation and current-use denial, plus exact protected reconciliation and failure stops. Prove the separate existing-HMAC recovery rule above. |
 
 [TICKET-00060](../tickets/00060-TICKET.md) supplies real enrolled holder/destination/key and ordered sink,
 worker delivery, receipt recovery and maintenance/cleanup controls; its [TASK-00241](../tasks/00241-TASK.md)

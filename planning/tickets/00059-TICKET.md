@@ -24,7 +24,9 @@ generation and an **independent** admission/restoration witness bound to the liv
 all Agent, operation, Permission/Role/User/managed-policy, destination/key and direct CLI/worker writers before
 subordinate locks, for the transaction's duration. Prevent incompatible restarted binaries and other bypass
 paths from writing, not just new-code callers. Reconcile controlled restoration with the real tools before
-readmitting effects. Keep `getOperationContract()` sanitized `UNAVAILABLE` until the **complete** key/sink,
+readmitting protected effects. [ADR 0002's existing-HMAC recovery rule](../adr/0002-postgresql-consistency-and-durable-effects.md#resume-existing-hmac-authentication)
+resumes only previously qualified stateless authentication; it does not admit a cohort or protected effect.
+Keep `getOperationContract()` sanitized `UNAVAILABLE` until the **complete** key/sink,
 recovery, authentication/activation/use and writer composition supplied by the adjacent requirements is
 qualified; this TICKET alone cannot declare operations live.
 
@@ -39,7 +41,7 @@ selected, actually locked package; do not rewrite older receipts.
 |---|---|---|---|---|
 | Record an Agent operation | Package-owned provision/rotation/lifecycle and repository writes in their owning transactions | Read authoritative Agent, original request, operation and cohort | Package facts after confirmed commit; no duplicate owned event | Exact operation/authority/audit state commits or rolls back together |
 | Refuse incompatible or bypassing writers | Rejected direct, bus, CLI and worker write attempts; protected cohort switch only under operator authority | Inspect both repositories, participating writer versions and independent witness | Safe operational refusal, not a false completion fact | No partial Agent, key, slot or audit mutation, and no materialization |
-| Reconcile controlled restoration | Protected quiesce, switch and readmission intent, not ordinary user command | Compare live storage incarnation to independent history, receipts, orders and policy | Secret-free generation/admission observations | Prior admission is invalidated; only fully reconciled newer generation is admitted |
+| Reconcile controlled restoration | Protected quiesce, switch and readmission intent, not ordinary user command | Compare live storage incarnation to independent history, receipts, orders and policy | Secret-free generation/admission observations | Prior protected admission is invalidated; only a fully reconciled newer generation admits protected effects |
 
 ## Validation and permissions
 
