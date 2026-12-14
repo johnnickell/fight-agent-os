@@ -75,6 +75,10 @@ its receipt; if an observed digest disagrees, recover the original report before
 covers only the original work. While the PR is open, do not switch branches or PRs or replay Land. If the
 checkout is gone, an exact open PR can only be reported.
 
+If an Engineer revision settles at the published commit without producing a new commit, enter a new
+`--revise <request>` in the recovered owning terminal to retry against the same clean checkout and open PR.
+The new Engineer attempt keeps the original run and repair count.
+
 For a **merged PR**, `--revise` shows the next command without starting work. Use the TASK-only Build command
 to check `origin/develop`: a TASK still marked done is report-only, and only an approved reopened TASK can
 continue. If Pi asks
