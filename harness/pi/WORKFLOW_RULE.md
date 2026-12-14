@@ -8,8 +8,11 @@ evaluator credential or provider preflight is required. Keep credentials and pri
 Write human-facing replies, plans, reports and PR descriptions in plain language: state the answer first,
 use familiar words, explain necessary technical terms and remove repetition. Preserve facts, uncertainty,
 requirements and exact commands. Check the wording before sending; no separate rewriting agent is required.
-`what`, `ask`, `ci` and `simplify` select inspection; `handoff` and `learn` select scratch work. None selects
-source repair or independent acceptance. An authorized cleanup uses the target's normal Work selection.
+Use `/skill:ask` or `/skill:what` for a question in any workflow. Answer only the question. During the
+answer, `fight_workflow_status` shows the underlying assignment with `question` and an `inspect` effect.
+The question cannot dispatch a stage and leaves the role, mode, TASK and checkout intact even on abort.
+`ci` and `simplify` select inspection. `handoff` and `learn` select scratch work. None authorizes source
+repair or independent acceptance. An authorized cleanup uses the target's normal Work selection.
 
 ## Graph-guided source discovery
 

@@ -5,6 +5,8 @@ description: Answer a question about a project from current evidence, with a con
 
 # Ask
 
+Answer this question only. Leave the current workflow, TASK and checkout in place for the next turn.
+
 Resolve the named repository or current checkout. Read its applicable instructions and inspect the smallest
 source boundary that can answer the question. Use an existing graph for navigation when useful, verifying
 important claims in current source. Do not build a graph, install tools or scan the whole project for a narrow question.
