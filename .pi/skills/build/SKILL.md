@@ -164,8 +164,11 @@ before dispatch, including when adapting an earlier or compressed handoff.
 For SDK dispatch, pass the current target base/branch/record/context, exact checkout/head/attempt, canonical role,
 that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For first
 GitHub-backed Land, pass `publicationBase`: the target's intended PR base from its own delivery rules, with a
-verified local branch of that name. Do not select it from the PR being checked. Carry `repairLimit` and
-`repairsUsed` from the existing ledger. Set `repair: true` only for Engineer repair and consume its cycle
+verified local branch of that name. Do not select it from the PR being checked. In the owning Pi terminal,
+use Pi's verified repair allowance for `repairLimit` and `repairsUsed` when shown, even if Markdown has older
+counts. Carry forward any later verified stage result. If Pi reports a repair hold, reconcile the owning run
+and candidate before trying a repair. Otherwise use the original ledger and verified recovery evidence.
+Set `repair: true` only for Engineer repair and consume its cycle
 **before** dispatch; all other stages carry unchanged usage with `repair: false`. The host refuses reset/drift
 and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
