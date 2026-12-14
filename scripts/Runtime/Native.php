@@ -314,7 +314,7 @@ final class Native
             if (isset($entry['worktree'])) {
                 $branch = $entry['branch'] ?? '';
                 $result[] = [
-                    'path'   => self::canonical($entry['worktree']),
+                    'path'   => $entry['worktree'],
                     'branch' => str_starts_with($branch, 'refs/heads/') ? substr($branch, 11) : $branch
                 ];
             }

@@ -38,18 +38,16 @@ final class IngressCertificate
                     'Unknown/aliased certificate checkout path'
                 );
                 if (!file_exists($target->checkout)) {
-                    $current = $supplier.'/.runs/worktrees/';
-                    $previous = dirname($supplier).'/.worktrees/';
                     Native::require(
                         $planned && $selector === $target->checkout && ($target->registration !== null
-                            || str_starts_with($selector, $current) || str_starts_with($selector, $previous)),
-                        'Absent checkout requires an owned native locator or exact planned worktree path'
+                            || self::planned($target)),
+                        'Absent checkout requires an owned native locator or exact planned worktree path in '.$supplier
                     );
                     $enrolled = DomainBinding::inventory($supplier)['projects'][$supplier] ?? null;
 
                     return $enrolled['namespace'] ?? $target->project.'.localhost';
                 }
-                $target->verifyLinkedCheckout();
+                Native::require($target->registration !== null, 'Certificate checkout is not Git-registered');
             }
         }
 
@@ -100,6 +98,33 @@ final class IngressCertificate
             default:
                 throw new \RuntimeException('Select setup, renew, restore, status or remove');
         }
+    }
+
+    /**
+     * Checks an unused slot in this repository and resolves exact QA commit IDs locally
+     */
+    private static function planned(Installation $target): bool
+    {
+        $main = $target->main;
+        $checkout = $target->checkout;
+        $slug = basename($checkout);
+        if (
+            !(WorktreeLayout::slot($checkout, $main.'/.runs/worktrees')
+                || WorktreeLayout::slot($checkout, WorktreeLayout::external($main).'/source'))
+            || preg_match('/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/D', $slug) !== 1
+            || Native::exists($target->state()) || Native::exists($target->cache())
+        ) {
+            return false;
+        }
+        if (!str_starts_with($slug, 'qa-')) {
+            return true;
+        }
+        if (preg_match('/^qa-task-[0-9]{5}-([a-f0-9]{40})$/D', $slug, $match) !== 1) {
+            return false;
+        }
+        [$exit, $type] = Native::process(['git', 'cat-file', '-t', $match[1]], $main, capture: true);
+
+        return $exit === 0 && trim($type) === 'commit';
     }
 
     /**

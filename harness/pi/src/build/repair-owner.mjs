@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, 
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { git, gitOutput, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { git, gitOutput, readCandidate, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
@@ -19,11 +19,6 @@ const readDocument = file => {
   if (!info.isFile() || info.size < 1 || info.size > 128 * 1024) throw new Error('not a bounded document');
   return readFileSync(file, 'utf8');
 };
-
-export function worktreeRoots(cwd) {
-  return execFileSync('git', ['-C', cwd, 'worktree', 'list', '--porcelain', '-z'],
-    { encoding: 'utf8', timeout: 3000 }).split('\0').filter(row => row.startsWith('worktree ')).map(row => row.slice(9));
-}
 
 export const intakeType = 'fight-build-intake-v1';
 export const reopeningType = 'fight-build-reopening-v1';

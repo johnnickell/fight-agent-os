@@ -116,10 +116,13 @@ the shell takes precedence. No per-terminal export is needed for ordinary startu
 
 Compose files, project and env files are selected explicitly, independent of ambient `COMPOSE_FILE`, project
 names or auto-loaded overrides. Ordinary main uses only `compose.yaml` and its explicit `.env`; it never loads
-`var/main-ingress.yaml` or generated task overrides. Worktree overrides/settings live in canonical ignored
-`var/worktrees/<project>/`. Source mounts/build contexts point to the registered checkout; output is separate
-per project and execution evidence stays under
-`.runs/compose/<project>/`. Tooling mounts the native Git common directory read-only at its actual absolute
+`var/main-ingress.yaml` or generated task overrides. For a worktree, use
+`bin/runtime --worktree /absolute/checkout inspect` to see its selected runtime. Overrides and private settings
+live there; Compose mounts its `output/` at `/app/var`. Legacy runtimes use `<main>/var/worktrees/<project>`
+and `<main>/.runs/compose/<project>` for the cache. A sibling runtime uses `compose/` within its selected runtime
+as the cache. See [how paths are selected](resource-lifecycle/README.md#worktree-path-and-runtime-selection)
+and the [layout contract](LOCAL_TOOLING.md#worktree-layout-support). Source mounts and build contexts point to
+the registered checkout. Tooling mounts the native Git common directory read-only at its actual absolute
 path so registered-worktree `.git` locators work inside the container; no metadata copy or write mount is added.
 Application boot never depends on execution evidence under `.runs/`.
 
@@ -250,12 +253,13 @@ It checks every other
 bind separately. Observed use or unavailable visibility holds deletion; parent visibility and references to
 an unrelated sibling that only shares the name prefix do not. This check does not execute shell text to infer
 paths built at runtime. The same check protects configuration retirement. Keep active
-role evidence only while consumed, then retire
-its exact `.runs/compose/<project>/` evidence/cache after outcomes reach the existing TASK/PR. The small
+role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
+TASK/PR. Legacy cache paths stay in `.runs/compose/<project>/`; the
+[sibling layout](LOCAL_TOOLING.md#worktree-layout-support) keeps its cache under the selected runtime. The small
 `locator.json` and secret-free `down.json` survive outside removable source while source remains registered or
 removal is incomplete. They locate Compose configuration, not resource inventories or admission receipts.
 After qualified source/registration/runtime retirement, the shared remover deletes the exact generated
-`var/worktrees/<project>/` directory, including secret settings—even when Worktrunk intentionally retains the
+runtime directory (`var/worktrees/<project>/` or its pinned sibling location), including secret settings—even when Worktrunk intentionally retains the
 exact unchanged unmerged local ref. No configuration is kept merely to wait for human merge.
 No PID/worker/branch/receipt prerequisite governs explicit disposable Docker teardown. Never signal sessions to
 make down succeed. Old `.runs/.../resources.json` remains historical evidence until its consumers finish, not
@@ -335,12 +339,17 @@ with `--force-delete` while its ordinary clean-worktree and approved-hook checks
 The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
 Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
 
-If source is already gone but configuration remains, repeat down through its locator, then let Worktrunk handle
-the exact surviving branch under Land's source/delivery qualification. An explicitly owned fixture with absent source/registration can
-instead resume with its exact unchanged expected ref OID and canonical HEAD ancestry proof, just like a present
-fixture; no fabricated delivery callback is needed. Effective hooks and native non-force policy still apply.
-If source, ref and registration are all absent, the same guarded
-callable completes public down and retires the remaining locator/config without requiring publication again.
+If source is already gone but configuration remains, repeat through the exact original path. With a valid
+`locator.json`, down can stop the exact Docker project even if Git still lists a missing checkout, or if
+an ordinary directory reappeared after Git removed its entry. Down reports the mismatch and retains source,
+ref and configuration. Startup and source removal still require their own checks.
+Just before invoking Worktrunk, guarded removal writes `finish.json` beside the locator, with
+its qualified branch, expected revision and removal mode. The original locator is not rewritten after a rename.
+On retry, Worktrunk can handle that exact surviving branch under the usual delivery, QA or fixture checks.
+Without exact finish proof, retain ref and config rather than guessing from the preparation branch. Older QA
+sessions can still use the validated, fixed QA-purpose ref and full OID. If the proven source, ref and
+registration are all absent, the guard completes public down and retires the remaining config without requiring
+publication again.
 After configuration retirement, repeat public down/finish with the **exact original absolute path**. Successful
 native inventory still checks/disposes that path's deterministic Docker project without writing replacement
 configuration. Only an absent original path/registration is already completed; no branch discovery/deletion or
