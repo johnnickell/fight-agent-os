@@ -143,6 +143,10 @@ readiness at **https://localhost:18443** before printing that URL. It does not c
 generate certificates, migrate data or select a proxy based on stale configuration. Main down retains persistent
 data. The earlier TASK-00543 main-up failure was a regression, not an acceptable supplier prerequisite.
 
+`bin/integrate` is the explicit post-pull refresh, not a change to ordinary `bin/up`. It updates the selected
+branch, prepares stale outputs and runs pending migrations in the selected API before reporting any ready URLs.
+See the [local integration flow and source trace](resource-lifecycle/README.md#local-integration-flow).
+
 [TASK-00543](../../planning/tasks/00543-TASK.md#accepted-implementation-checkpoint--2026-11-02) has independent
 Review and QA acceptance on its integrated candidate; publication and final delivery checks remain separate.
 [TASK-00553](../../planning/tasks/00553-TASK.md)'s shared supplier also has independent Review and QA acceptance
