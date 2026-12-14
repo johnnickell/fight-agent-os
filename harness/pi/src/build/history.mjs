@@ -21,7 +21,7 @@ export const matchesRepairApproval = (approval, previous) => approval.previousLi
 export const approvalRequiresReview = (previous, head) => previous.admitted === false ||
   (missingEngineerOutput(previous) && previous.head !== head);
 
-export function repairAllowance(ctx, task, limit) {
+function repairOwner(ctx, task) {
   const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
   if (ctx.mode !== 'tui' || isSdkSession(manager) || workflow?.skill !== 'build' || workflow.mode !== 'default' ||
       workflow.role !== 'qa' || workflow.taskId !== task) throw new Error('build-repair-operator-required');
@@ -37,6 +37,11 @@ export function repairAllowance(ctx, task, limit) {
     requireRegisteredCheckout(ctx.cwd, previous);
     current = readCandidate(previous.checkout);
   } catch { throw new Error('build-repair-checkout-required'); }
+  return { entries, entry, previous, current };
+}
+
+export function repairAllowance(ctx, task, limit) {
+  const { entries, entry, previous, current } = repairOwner(ctx, task);
   if (previous.admitted === false) throw new Error('build-repair-review-retry');
   const candidate = completedLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
   const approval = approvalAfter(entries, task, entry);
@@ -48,6 +53,21 @@ export function repairAllowance(ctx, task, limit) {
   }
   if (!Number.isSafeInteger(limit) || limit <= (approval?.limit ?? previous.repairLimit)) throw new Error('build-repair-limit-invalid');
   return { task, afterEntry: entry.id, previousLimit: previous.repairLimit, repairsUsed: previous.repairsUsed, limit, branch: current.branch };
+}
+
+// Read-only projection; never claims a run, changes an approval or admits work.
+export function settledRepairCounts(ctx, task) {
+  const { entries, entry, previous, current } = repairOwner(ctx, task);
+  const approval = approvalAfter(entries, task, entry);
+  const { head, branch } = historyCandidate(previous);
+  const { repairsUsed, repairLimit } = previous;
+  if (approvalRequiresReview(previous, current.head) || head !== current.head || !current.branch ||
+      (branch ?? approval?.branch ?? current.branch) !== current.branch ||
+      (approval?.branch !== undefined && approval.branch !== current.branch) ||
+      !Number.isSafeInteger(repairsUsed) || !Number.isSafeInteger(repairLimit) ||
+      repairLimit < 1 || repairsUsed < 0 || repairsUsed > repairLimit ||
+      (approval && !matchesRepairApproval(approval, previous))) throw new Error('build-repair-history-unverified');
+  return { repairsUsed, limit: approval?.limit ?? repairLimit };
 }
 
 // Admission guards over Build's existing append-only session evidence. This is

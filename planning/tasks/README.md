@@ -724,7 +724,7 @@
 | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | done | — |
 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | done | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | done | [TICKET-00167](../tickets/00167-TICKET.md) |
-| [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | ready-for-agent | — |
+| [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | done | — |
 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | ready-for-agent | — |
 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | ready-for-agent | [TICKET-00167](../tickets/00167-TICKET.md) |
