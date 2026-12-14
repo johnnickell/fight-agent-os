@@ -25,13 +25,17 @@ export const legacyWorktreeRoot = base => join(base, '.runs/worktrees');
 export const siblingWorktreeRoot = base => join(dirname(base), '.worktrees', basename(base), 'source');
 
 export function allocationRoot(base) {
-  const declaration = join(base, '.config/fight-worktree-layout');
-  let info;
-  try { info = lstatSync(declaration); }
-  catch (error) { if (error.code === 'ENOENT') return legacyWorktreeRoot(base); throw error; }
-  if (!info.isFile() || info.size !== 11 || !canonical(declaration) || readFileSync(declaration, 'utf8') !== 'sibling-v1\n') {
-    throw Error(`Invalid worktree layout declaration: ${declaration}`);
-  }
+  const directory = join(base, '.config');
+  const declaration = join(directory, 'fight-worktree-layout');
+  const layout = 'sibling-v1\n';
+  const invalid = () => Error(`Invalid worktree layout declaration: ${declaration}`);
+  try {
+    if (!lstatSync(directory).isDirectory()) throw invalid();
+    const info = lstatSync(declaration);
+    if (!info.isFile() || info.size !== layout.length || !canonical(declaration) || readFileSync(declaration, 'utf8') !== layout) {
+      throw invalid();
+    }
+  } catch (error) { if (error.code === 'ENOENT') return legacyWorktreeRoot(base); throw error; }
   return siblingWorktreeRoot(base);
 }
 
