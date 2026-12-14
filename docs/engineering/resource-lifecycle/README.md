@@ -1,5 +1,24 @@
 # Linked-worktree host runtime
 
+## Local integration flow
+
+![Git admission, API maintenance and readiness for the selected local checkout](integration-flow.png)
+
+**Existing implementation at `1a75e1e14b58277c1407563aee1c40ab071ea29a`.**
+[Editable Python](integration-flow.py) · [Resource procedure](../RESOURCE_LIFECYCLE.md).
+
+| Step | Source trace at that revision |
+|---|---|
+| 1 | [`bin/integrate`](../../../bin/integrate) launches [`LocalIntegration::run`](../../../scripts/integrate.php) on the host. It checks the selected Git branch and ownership, fetches and integrates `origin/develop`, and compares the launcher's `bin/` and `scripts/` trees with the updated checkout. A mismatch stops before runtime startup and asks the operator to rerun from the updated checkout. |
+| 2 | [`Startup::up`](../../../scripts/Runtime/Startup.php) prepares the selected stack. `LocalIntegration::prepareOutputs` checks that Composer can load a migration dependency using one-off, read-only `web` tooling. It uses the existing [Composer](../../../bin/composer) wrapper for a locked repair and the [client](../../../bin/client) wrapper for missing or stale client outputs, including shared React package files and the browser bundle. Failed preparation stops before API maintenance or ready URLs. Before maintenance, `Startup::up` applies and observes the approved API mount model. |
+| 3 | `LocalIntegration::maintainApi` compares the selected API's three mounted files with the host. On mismatch, startup recreates only `https_php` with the same approved model and rechecks. The PHP command-line interface checks the script hash and `integrateDatabase` applies only pending migrations in the selected development database. [`compose.yaml`](../../../compose.yaml) mounts the maintenance files read-only. On maintenance failure startup attempts to stop the API; it never prints ready URLs for that run. |
+| 4 | `Startup::up` completes gateway startup and checks the configured routes through [`Ingress`](../../../scripts/Runtime/Ingress.php) before printing ready URLs. A failed probe prevents that summary; it does not imply all services stopped. |
+
+The arrows show ordered effects, not necessarily direct calls. This is a source trace, not live readiness
+proof. It omits checkout registration details, the shared HTTPS supplier, and the application request path.
+
+## Ordinary startup and retirement
+
 ![Host settings, startup, teardown and source retirement](host-runtime.png)
 
 **Existing implementation at `d8da0f8b269c22a69305e753420de2a1ec401bdb`.**

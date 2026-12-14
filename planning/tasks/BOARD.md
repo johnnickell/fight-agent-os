@@ -52,7 +52,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -809,5 +808,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #487](https://github.com/johnnickell/fight-agent-os/pull/487) |
 | — | [TASK-00738](00738-TASK.md) | Explain successes and friction in one audit-runs report | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #494](https://github.com/johnnickell/fight-agent-os/pull/494) |
 | — | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-agent-os/pull/488) |
+| — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | done | — | [PR #496](https://github.com/johnnickell/fight-agent-os/pull/496) |
 | — | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | — (standalone bug) | done | — | [PR #492](https://github.com/johnnickell/fight-agent-os/pull/492) |
 <!-- /planning:board -->

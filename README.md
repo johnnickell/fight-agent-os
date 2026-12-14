@@ -45,6 +45,13 @@ See the [capability inventory](planning/FOUNDATION.md), [roadmap](planning/ROADM
 Use Git and Docker with Compose. Application tooling runs through the repository's `bin/` wrappers.
 Local HTTPS also requires [mkcert and explicit trust enrollment](docs/engineering/LOCAL_HTTPS.md).
 
+After first-time setup, run `/skill:integrate` in Pi to bring the selected checkout up to date with
+`origin/develop` and refresh its development stack. From a terminal, use `./bin/integrate` for main
+or `./bin/integrate --worktree /absolute/registered/checkout` for one linked checkout. The command
+needs a clean `develop` or `feature/*` branch and existing runtime and ingress settings. It stops on
+conflicts or active Build/Sync ownership and prints browser URLs only after readiness checks. It does
+not enroll infrastructure or publish changes.
+
 Before preparing a local Planning installation, run `./bin/planning-preflight` from the checkout.
 It does not start the application or change settings. Add `--check-github` to allow one anonymous
 HTTPS request to `github.com`. After sign-in, users with `READ_INSTALLATION_INFORMATION` can

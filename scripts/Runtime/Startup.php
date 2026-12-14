@@ -14,10 +14,21 @@ final class Startup
     /**
      * Starts the selected application after configuration and schema checks
      *
+     * @param Installation $installation Selected runtime
+     * @param array $options Startup options
+     * @param callable|null $prepareOutputs Explicit dependency and asset maintenance
+     * @param callable|null $maintainApi Explicit API-container maintenance before gateway startup
+     *
      * @phpstan-param array<string,string|true> $options
+     * @phpstan-param (callable():void)|null $prepareOutputs
+     * @phpstan-param (callable(list<string>, callable():void):void)|null $maintainApi
      */
-    public static function up(Installation $installation, array $options): int
-    {
+    public static function up(
+        Installation $installation,
+        array $options,
+        ?callable $prepareOutputs = null,
+        ?callable $maintainApi = null
+    ): int {
         $checkout = $installation->checkout;
         $build = isset($options['--build-only']);
         $isolated = $installation->isolated;
@@ -26,7 +37,23 @@ final class Startup
         // Validate the saved approval model before preparing or starting anything.
         $roots = $build ? null : new ApprovedRoots($installation);
         $task = isset($options['--task']) ? (string) $options['--task'] : null;
-        $registration = DomainBinding::ensure($installation, $task, isset($options['--unregistered-worktree']));
+        if ($maintainApi === null) {
+            $registration = DomainBinding::ensure($installation, $task, isset($options['--unregistered-worktree']));
+        } else {
+            $registration = DomainBinding::current($installation);
+            $enrolled = isset(DomainBinding::inventory($installation->main)['projects'][$installation->main]);
+            Native::require(
+                !$enrolled || $registration !== null,
+                'Prepare the selected checkout’s local-domain binding explicitly before integration'
+            );
+            if ($isolated) {
+                Native::require(
+                    is_file($installation->state().'/task.env') && !is_link($installation->state().'/task.env'),
+                    'Run bin/runtime setup explicitly for the selected checkout before integration'
+                );
+            }
+            $mailpit = ($registration['mailpit'] ?? false) === $installation->project;
+        }
         Native::require(
             !$mailpit || ($registration['mailpit'] ?? false) === $installation->project,
             'Authorize this inbox with local-domain plan --mailpit on and apply first'
@@ -51,10 +78,12 @@ final class Startup
             self::directTls($installation);
             $url = 'https://localhost:18443';
         }
-        Native::require(
-            is_file($checkout.'/vendor/autoload.php'),
-            'Install locked dependencies explicitly before startup'
-        );
+        if ($prepareOutputs === null) {
+            Native::require(
+                is_file($checkout.'/vendor/autoload.php'),
+                'Install locked dependencies explicitly before startup'
+            );
+        }
         foreach (
             [
             'var',
@@ -69,6 +98,9 @@ final class Startup
             Native::mkdir($checkout.'/'.$path);
         }
         Native::run([...$composeArguments, '--profile', 'https', 'build'], $checkout, $environment);
+        if ($prepareOutputs !== null) {
+            $prepareOutputs();
+        }
         Native::run([
             ...$composeArguments,
             'up',
@@ -82,27 +114,61 @@ final class Startup
             'postgres_test',
             'seaweedfs'
         ], $checkout, $environment);
-        Native::run([
-            ...$composeArguments,
-            'exec',
-            '-T',
-            'web',
-            'php',
-            'vendor/bin/doctrine-migrations',
-            'up-to-date',
-            '--no-interaction'
-        ], $checkout, $environment);
+        if ($maintainApi === null) {
+            Native::run([
+                ...$composeArguments,
+                'exec',
+                '-T',
+                'web',
+                'php',
+                'vendor/bin/doctrine-migrations',
+                'up-to-date',
+                '--no-interaction'
+            ], $checkout, $environment);
+        }
         $roots->reconfigure(static function (
             ?string $model,
             callable $observe
         ) use (
             $composeArguments,
             $checkout,
-            $environment
+            $environment,
+            $maintainApi
         ): void {
             $started = false;
             try {
                 $approved = $model === null ? [] : ['--file', '-'];
+                if ($maintainApi !== null) {
+                    $startApi = static function (bool $recreate = false) use (
+                        $composeArguments,
+                        $approved,
+                        $checkout,
+                        $environment,
+                        $model,
+                        $observe
+                    ): void {
+                        Native::run([
+                            ...$composeArguments,
+                            ...$approved,
+                            '--profile',
+                            'https',
+                            'up',
+                            '--detach',
+                            '--no-build',
+                            ...($recreate ? ['--no-deps', '--force-recreate'] : []),
+                            '--wait',
+                            '--wait-timeout',
+                            '120',
+                            'https_php'
+                        ], $checkout, $environment, input: $model);
+                        $observe();
+                    };
+                    $startApi();
+                    $started = true;
+                    $maintainApi($composeArguments, static function () use ($startApi): void {
+                        $startApi(true);
+                    });
+                }
                 Native::run([
                     ...$composeArguments,
                     ...$approved,
@@ -120,7 +186,7 @@ final class Startup
                 $started = true;
                 $observe();
             } catch (RuntimeException | \JsonException | \ValueError | \TypeError $error) {
-                if ($started || $model !== null) {
+                if ($started || $model !== null || $maintainApi !== null) {
                     try {
                         Native::run([
                             ...$composeArguments,
@@ -171,12 +237,20 @@ final class Startup
             ) === 1, 'HTTPS requires a loopback port mapping');
             Ingress::probe($checkout, $url, ['--connect-to', 'localhost:18443:127.0.0.1:'.$portMatch[1]], false);
         }
-        echo $url."\n";
+        $inbox = null;
         if ($mailpit) {
             $inbox = DomainBinding::mailHost($host);
             Native::require($inbox !== null, 'Invalid derived Mailpit inbox name');
             Ingress::live($installation->main, $inbox);
+        }
+        echo ($maintainApi === null ? '' : 'Dashboard ready: ').$url."\n";
+        if ($inbox !== null) {
             echo 'Mailpit inbox ready: https://'.$inbox."\n";
+        } elseif ($maintainApi !== null) {
+            echo "Mailpit inbox unavailable: HTTPS inbox is not configured for this checkout.\n";
+        }
+        if ($maintainApi !== null) {
+            echo "Horizon unavailable: Agent OS declares no Horizon service or browser route.\n";
         }
 
         return 0;
