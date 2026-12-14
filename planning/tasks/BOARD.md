@@ -475,7 +475,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | — (standalone chore) | done | — | [PR #439](https://github.com/johnnickell/fight-agent-os/pull/439) |
 | 1 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | — (standalone bug) | done | — | [PR #470](https://github.com/johnnickell/fight-agent-os/pull/470) |
 | 1 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #489](https://github.com/johnnickell/fight-agent-os/pull/489) |
-| 1 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | — (standalone chore) | done | — | — |
+| 1 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | — (standalone chore) | done | — | [PR #510](https://github.com/johnnickell/fight-agent-os/pull/510) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |
