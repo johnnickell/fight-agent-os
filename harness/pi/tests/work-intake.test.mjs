@@ -14,13 +14,13 @@ const git = (path, ...args) => execFileSync('git', ['-C', path, '-c', 'core.hook
   '-c', 'commit.gpgSign=false', ...args], { encoding: 'utf8' }).trim();
 const task = 'TASK-79111', branch = 'feature/task-79111-test';
 const work = `/skill:work ${task}`;
-const gitFixture = t => {
+const gitFixture = (t, agentOs = true) => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'fight-work-intake-'))), cwd = join(root, 'target');
   t.after(() => rmSync(root, { recursive: true, force: true }));
   mkdirSync(join(cwd, 'harness/pi'), { recursive: true });
   mkdirSync(join(cwd, 'planning/tasks'), { recursive: true });
   writeFileSync(join(cwd, '.gitignore'), '/.runs/\n');
-  writeFileSync(join(cwd, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}\n');
+  if (agentOs) writeFileSync(join(cwd, 'harness/pi/package.json'), '{"name":"@fight/agent-os-pi"}\n');
   writeFileSync(join(cwd, 'planning/tasks/79111-TASK.md'), `---\nid: ${task}\ntitle: Test\nstatus: ready-for-agent\nblocked_by:\n---\n`);
   git(cwd, 'init', '-b', 'develop');
   git(cwd, 'remote', 'add', 'origin', 'https://example.invalid/disposable.git');
@@ -58,12 +58,19 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
   assert.deepEqual(errors, []);
   const [extension] = extensions;
   const notices = [];
+  const directory = join(cwd, '.runs', 'sessions');
+  mkdirSync(directory, { recursive: true });
+  const file = join(directory, sessionId + '.jsonl');
   const manager = { getSessionId: () => sessionId, getEntries: () => entries, getBranch: () => entries, getLeafId: () => null, getHeader: () => ({}),
-    getSessionFile: () => join(cwd, 'fixture.jsonl') };
+    getSessionDir: () => directory, getSessionFile: () => file };
   const ctx = { cwd, mode: 'tui', isIdle: () => true, getContextUsage: () => undefined, sessionManager: manager,
     ui: { notify: message => notices.push(message), setStatus() {}, setFooter() {} } };
-  runtime.getCommands = () => ['ask', 'work'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
-  runtime.appendEntry = (customType, data) => entries.push({ type: 'custom', customType, data });
+  runtime.getCommands = () => ['ask', 'work', 'build', 'writing-for-agents', 'land'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
+  runtime.appendEntry = (customType, data) => {
+    entries.push({ type: 'custom', customType, data, id: randomUUID(), timestamp: new Date().toISOString() });
+    const header = { type: 'session', version: 3, id: sessionId, cwd, timestamp: new Date().toISOString() };
+    writeFileSync(file, [header, ...entries].map(row => JSON.stringify(row)).join('\n') + '\n');
+  };
   const invoke = async (name, event) => {
     for (const handler of extension.handlers.get(name)) {
       const result = await handler(event, ctx);
@@ -71,7 +78,7 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     }
   };
   await invoke('session_start', { reason: 'startup' });
-  return { input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId };
+  return { input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
 }
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
@@ -131,3 +138,94 @@ for (const kind of ['explicit', 'default']) {
     assert.deepEqual(state(cwd), main);
   });
 }
+
+test('Build binds main once in the original unprepared consumer session and resumes the prepared checkout', async t => {
+  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  const initial = await adapter(cwd);
+  assert.equal((await initial.input(command)).action, 'transform');
+  const { run } = initial.entries.at(-1).data;
+  assert.equal(initial.entries.at(-2).data.checkout, null);
+  initial.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'fight_workflow_status' }] } });
+  await initial.input('/skill:ask');
+  await initial.close();
+  const pi = await adapter(cwd, initial.entries, initial.sessionId);
+  const bind = command + ' --checkout "' + cwd + '"';
+  const before = [...pi.entries];
+  for (const invalid of [command, command + ' --checkout ' + join(cwd, 'planning'), command + ' extra --checkout ' + cwd]) {
+    assert.deepEqual(await pi.input(invalid), { action: 'handled' });
+    assert.deepEqual(pi.entries, before);
+  }
+  const result = await pi.input(bind);
+  assert.equal(result.action, 'transform', pi.notices.at(-1));
+  assert.ok(result.text.includes(run));
+  assert.equal(pi.entries.at(-1).data.checkout, cwd);
+  assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain').split('worktree ').length, 2);
+  assert.deepEqual(await pi.input(bind), { action: 'handled' });
+  git(cwd, 'switch', '-c', branch);
+  const facts = { checkout: cwd, branch, head: git(cwd, 'rev-parse', 'HEAD'), repairLimit: 7, repairsUsed: 0 };
+  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
+  writeFileSync(join(run, 'context.md'), 'Consumer project');
+  assert.deepEqual(await pi.input(bind), { action: 'handled' });
+  const resumed = await pi.input(command);
+  assert.equal(resumed.action, 'transform', pi.notices.at(-1));
+  assert.match(resumed.text, /7 approved/);
+  assert.equal(pi.entries.at(-1).data.checkout, cwd);
+  await pi.close();
+});
+
+test('A preparation tool call prevents binding even when the run directory looks untouched', async t => {
+  const cwd = gitFixture(t, false), pi = await adapter(cwd), command = '/skill:build ' + task;
+  await pi.input(command);
+  pi.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'write' }] } });
+  const before = [...pi.entries];
+  assert.deepEqual(await pi.input(command + ' --checkout ' + cwd), { action: 'handled' });
+  assert.deepEqual(pi.entries, before);
+  await pi.close();
+});
+
+test('Return from unscoped Writing and Land requires confirmation of the settled Build', async t => {
+  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  const pi = await adapter(cwd);
+  await pi.input(command);
+  const { run } = pi.entries.at(-1).data;
+  const checkout = join(cwd, '.runs/worktrees/linked');
+  git(cwd, 'worktree', 'add', '-b', branch, checkout);
+  const facts = { checkout, branch, head: git(checkout, 'rev-parse', 'HEAD'), repairsUsed: 0, repairLimit: 7 };
+  const context = join(run, 'context.md'), attempt = join(run, 'first');
+  mkdirSync(attempt);
+  writeFileSync(context, 'Original context');
+  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
+  const outcome = { ...facts, workflow: 'build', task, parent: pi.sessionId, context, attempt, base: cwd,
+    role: 'engineer', state: 'completed', executionSettled: true, admitted: true, settledCandidate: { branch, head: facts.head } };
+  writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+  pi.append('fight-build-sdk-attempt-v1', outcome);
+  await pi.input('/skill:writing-for-agents');
+  await pi.input('/skill:land');
+  const before = [...pi.entries];
+  let prompt;
+  pi.ui.confirm = async (_title, message) => { prompt = message; return false; };
+  assert.deepEqual(await pi.input(command), { action: 'handled' });
+  assert.ok(prompt?.includes(task) && prompt.includes(checkout) && prompt.includes('7 approved'), pi.notices.at(-1));
+  assert.deepEqual(pi.entries, before);
+  pi.ui.confirm = async () => {
+    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify({ ...outcome, repairLimit: 9 }));
+    return true;
+  };
+  assert.deepEqual(await pi.input(command), { action: 'handled' });
+  assert.deepEqual(pi.entries, before);
+  writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+  pi.ui.confirm = async () => true;
+  const returned = await pi.input(command);
+  assert.equal(returned.action, 'transform', pi.notices.at(-1));
+  assert.equal(pi.entries.at(-1).data.checkout, checkout);
+  assert.equal(pi.entries.at(-1).data.skill, 'build');
+  assert.deepEqual(pi.entries.slice(0, before.length), before);
+  pi.ui.confirm = () => assert.fail('The same return was already confirmed');
+  assert.equal((await pi.input(command)).action, 'transform');
+  await pi.input('/skill:land TASK-79112');
+  await pi.input('/skill:land');
+  assert.deepEqual(await pi.input(command), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /conflicts/);
+  await pi.close();
+});

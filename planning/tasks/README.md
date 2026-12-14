@@ -749,4 +749,5 @@
 | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | done | — |
 | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | ready-for-agent | — |
+| [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | done | — |
 <!-- /planning:records -->
