@@ -128,15 +128,18 @@ export default function installWorkflow(pi: ExtensionAPI) {
   let pendingBuild: { run: RecoveredBuild; requestedCheckout?: string } | undefined;
   const counts = (run: RecoveredBuild) => `${run.repairsUsed} used, ${run.limit} approved, ${run.limit - run.repairsUsed} available`;
   const revisionCommand = (task: string) => `/skill:build ${task} --revise <request>`;
+  const taskEvidenceDetails = (run: RecoveredBuild) => run.evidenceDir
+    ? `Canonical TASK evidence: ${run.evidenceDir}. Follow the handoff links recorded in the ledger.`
+    : run.evidenceIssue;
   const publicationDetails = (run: RecoveredBuild, edits: string) => {
     const { pr, baseBranch, branch, head } = run.publication;
     const rows = edits.split('\n');
     const legacy = run.legacyInput ? `\nThe original Land receipt did not record a publication.\nChanges since Land input ${run.legacyInput}:\n${publicationDiff(run.previous.base, run.legacyInput, head)}\n` : '';
-    return `${run.task}: verified open ${pr}\n${branch} into ${baseBranch} at ${head}\nCheckout: ${run.previous.checkout}\nTask evidence: ${run.evidenceDir}\n${counts(run)}.\n${legacy}` +
+    return `${run.task}: verified open ${pr}\n${branch} into ${baseBranch} at ${head}\nCheckout: ${run.previous.checkout}\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\n${counts(run)}.\n${legacy}` +
       (edits ? `Pending local edits:\n${rows.slice(0, 12).join('\n')}${rows.length > 12 ? '\n… Use git status for the rest.' : ''}` : 'No pending local edits.');
   };
   const continuation = (run: RecoveredBuild, revision?: string) => {
-    const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. The canonical TASK run is ${run.evidenceDir}; follow any earlier evidence paths already recorded in the ledger.`;
+    const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
     if (run.reopening && !run.publication) return `${start} ${run.reopening.merged.pr} merged into develop. The old PR and retired checkout are historical, and prior acceptance does not cover the reopened TASK. Use ${run.reopening.checkout} on ${run.reopening.branch}, prepared from origin/develop at ${run.reopening.onto}. Repair accounting: ${counts(run)}; recovery debits nothing. The replacement branch is for one new PR to develop. If a separate operator restriction still prohibits a new PR, stop and get that exact decision before dispatch. ${run.merged ? 'Start with fresh Engineer (not a repair), then obtain fresh independent Review, applicable QA and authorized Land.' : run.previous?.publicationAdmissionError ? `Request a fresh ${run.previous.role} attempt only, on the same candidate with no repair charge. Do not replay the earlier attempt.` : 'Read the last settled replacement attempt and continue from verified progress without replaying it.'} Keep the old reports and role pins.`;
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
@@ -301,7 +304,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 throw new Error(`This terminal is assigned to ${workflow.taskId}. Open an unassigned Pi terminal in the same repository and enter /skill:build ${task}.`);
               }
               if (run.publication?.removed) {
-                ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected. Reconcile the original checkout with its owner before requesting a revision.`, 'info');
+                ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nReconcile the original checkout with its owner before requesting a revision.`, 'info');
                 return { action: 'handled' as const };
               }
               if (run.parent === sessionId) {

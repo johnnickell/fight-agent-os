@@ -3,7 +3,7 @@ import test from 'node:test';
 import childProcess, { execFileSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
-import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
@@ -62,8 +62,17 @@ test('resolves a pre-existing run without transferring its approved repair total
   assert.deepEqual(await resolve(), { taskDir });
   const { parent, file, ledger, row, run, approval } = build('original');
   const evidenceDir = join(row.base, '.runs/tasks', task, 'runs/original');
-  assert.deepEqual(await resolve(), { taskDir, run, evidenceDir, task, parent, file, ledger, context: row.context,
-    previous: row, repairsUsed: 10, limit: 15, checkpoint: approval.id });
+  const recovery = { taskDir, run, task, parent, file, ledger, context: row.context,
+    previous: row, repairsUsed: 10, limit: 15, checkpoint: approval.id };
+  assert.deepEqual(await resolve(), { ...recovery, evidenceIssue: 'The canonical TASK evidence directory is absent.' });
+  mkdirSync(join(evidenceDir, '..'), { recursive: true });
+  const inert = join(row.base, 'empty-evidence');
+  mkdirSync(inert);
+  symlinkSync(inert, evidenceDir, 'dir');
+  assert.deepEqual(await resolve(), { ...recovery, evidenceIssue: 'TASK evidence is on hold: the directory could not be verified as canonical.' });
+  rmSync(evidenceDir);
+  mkdirSync(evidenceDir);
+  assert.deepEqual(await resolve(), { ...recovery, evidenceDir });
   build('second');
   await assert.rejects(resolve, /Multiple Build runs.*original.*second/);
 });
