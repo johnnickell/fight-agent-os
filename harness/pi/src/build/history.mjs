@@ -7,19 +7,27 @@ export const attemptEntry = entry => entry.type === 'custom' && entry.customType
 export const sdkTerminalStatus = status => ['completed', 'steered', 'aborted', 'stopped', 'error'].includes(status);
 export const matchesDispatch = (dispatch, outcome) => dispatch?.executionSettled === false && dispatch.attempt === outcome.attempt &&
   Object.keys(dispatch).every(key => key === 'executionSettled' || isDeepStrictEqual(dispatch[key], outcome[key]));
+export const priorReportReadError = 'Cannot read the prior canonical report; recover the original bytes before replacing it';
+export const priorReportChangedError = 'Prior canonical report disagrees with original Build evidence; reconcile it before replacement';
 export function admissionPrerequisite(row) {
   if (row?.workflow !== 'build') return;
   if (row.reason === 'stage-fight-extensions-unavailable') return 'extensions';
-  if (row.reason === 'stage-prior-report-unverified') return 'report';
+  if (row.reason === 'stage-report-retention-unverified') return 'retention';
+  if (row.reason === 'stage-prior-report-unverified') {
+    // Older receipts used one reason and field for canonical reads and retention writes.
+    if (row.reportRetentionError && ![priorReportReadError, priorReportChangedError].includes(row.reportRetentionError)) return 'retention';
+    return 'report';
+  }
 }
 export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK attempt at ${row.attempt} with its owning Pi session ${row.parent}. Verify whether it started and settle its effects before any replacement.`);
 
 export function refusedStage(entries, task) {
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task);
   const row = attempts.at(-1)?.data;
-  if (!admissionPrerequisite(row)) return;
+  const prerequisite = admissionPrerequisite(row);
+  if (!prerequisite) return;
   const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && matchesDispatch(attempts.at(-2)?.data, row);
-  const preflight = admissionPrerequisite(row) === 'report' && row.id === null && row.state === 'not-started' &&
+  const preflight = prerequisite !== 'extensions' && row.id === null && row.state === 'not-started' &&
     row.upstreamStatus === null && !attempts.slice(0, -1).some(entry => entry.data.attempt === row.attempt);
   if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
       row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||

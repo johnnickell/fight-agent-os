@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
-import { admissionPrerequisite, attemptEntry, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, reopeningEntry } from './repair-owner.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -22,6 +22,12 @@ const priorReportEvidence = (entries, subject, parent, report) => entries.findLa
   entry.data.admitted === true && entry.data.executionSettled === true && entry.data.role === subject.role &&
   entry.data.reportObservation?.changed === true && entry.data.reportObservation.path === report)?.data;
 const fail = code => { throw new Error(code); };
+const retainedReportPath = attempt => join(attempt, 'prior-report.md');
+function requireVacantRetention(attempt) {
+  if (lstatSync(retainedReportPath(attempt), { throwIfNoEntry: false })) {
+    throw Object.assign(new Error('The retained report destination is already occupied'), { code: 'EEXIST' });
+  }
+}
 const inside = (path, root) => path.startsWith(root + sep);
 const documentBytes = path => {
   const stat = lstatSync(path);
@@ -109,15 +115,22 @@ export function prepareStage(ctx, request, { registry }) {
   const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
   try {
-    if (admissionPrerequisite(refusal) === 'report' &&
-        reportBefore?.digest !== (refusal.priorReportExpected ?? reportEvidence)?.digest) fail('stage-prior-report-changed');
+    if (report && ['report', 'retention'].includes(admissionPrerequisite(refusal)) &&
+        reportBefore.digest !== (refusal.priorReportExpected ?? reportEvidence)?.digest) fail('stage-prior-report-changed');
     priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, !!(original || reopening));
   } catch (error) {
     if (refusal) throw new Error(refusalHold(refusal, 'report'));
     if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
       throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
     }
-    return { ...prepared, reportPreflightError: error.message };
+    return { ...prepared, priorReportError: error.message };
+  }
+  try { requireVacantRetention(request.attempt); }
+  catch (error) {
+    if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
+      throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
+    }
+    return { ...prepared, retentionError: error };
   }
   // Claim before calling the one engine. Uncertainty never releases it for replay.
   mkdirSync(join(request.attempt, 'dispatch.lock'), { mode: 0o700 });
@@ -138,20 +151,18 @@ function priorReportBytes(report, before, expected, retain = true) {
   try { bytes = documentBytes(report); }
   catch (error) {
     if (error.code === 'ENOENT' && !expected && !before.digest) return;
-    throw new Error('Cannot read the prior canonical report; recover the original bytes before replacing it');
+    fail(priorReportReadError);
   }
   const hash = digest(bytes);
   if (hash !== before.digest || expected && hash !== expected.digest) {
-    throw new Error('Prior canonical report disagrees with original Build evidence; reconcile it before replacement');
+    fail(priorReportChangedError);
   }
   return bytes;
 }
 
-function preserveReport(prepared, attempt) {
-  const bytes = priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence,
-    !!(prepared.publication?.publication || prepared.publication?.reopening));
+function preserveReport(prepared, attempt, bytes) {
   if (!bytes) return;
-  const path = join(attempt, 'prior-report.md'), hash = digest(bytes), expected = prepared.reportEvidence;
+  const path = retainedReportPath(attempt), hash = digest(bytes), expected = prepared.reportEvidence;
   writeFileSync(path, bytes, { flag: 'wx', mode: 0o600 });
   if (digest(documentBytes(path)) !== hash) throw new Error('Could not verify the retained prior report bytes');
   return { path, digest: hash, canonical: prepared.report, ...(expected && { ownerSession: expected.ownerSession, candidate: expected.candidate }) };
@@ -162,8 +173,19 @@ function refusalHold(row, prerequisite) {
   if (prerequisite === 'extensions') {
     return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. The Pi operator must correct extension loading; use safe-boundary adoption if needed. Pi must observe both required extensions loaded without load errors. Do not dispatch again while this is unverified.`;
   }
+  if (prerequisite === 'retention') {
+    const path = retainedReportPath(row.attempt);
+    const collision = retentionCollision(row);
+    const failure = collision ? 'the prior report backup path is occupied' : 'could not save or verify the prior report backup';
+    const proof = row.state === 'not-started' || collision ? 'verify that the recorded destination is unoccupied without discarding existing evidence' :
+      'verify that the retained copy at the recorded destination matches the saved report digest';
+    return `${subject}: ${failure} at ${path}. The operator of the owning Build Pi session must reconcile the attempt storage and ${proof}. Do not dispatch again while this is unverified.`;
+  }
   return `${subject}: cannot verify the prior canonical report at ${row.report ?? reportPath(row)}. Its original ${row.role} report owner must reconcile the original bytes and their candidate and session identity against the saved evidence. Do not dispatch again while this is unverified.`;
 }
+
+const retentionCollision = row => row.reportRetentionCode === 'EEXIST' ||
+  !row.reportRetentionCode && /^EEXIST:/.test(row.reportRetentionError);
 
 /** Verify recovery without opening a worker session, reserving an attempt or changing a report */
 export async function checkAdmissionRecovery(ctx, task, registry) {
@@ -177,20 +199,30 @@ export async function checkAdmissionRecovery(ctx, task, registry) {
   } catch { throw reconcileStage(row); }
   requireRegisteredCheckout(ctx.cwd, row);
   candidate(row);
-  const prerequisite = admissionPrerequisite(row);
+  let prerequisite = admissionPrerequisite(row);
   try {
     if (prerequisite === 'extensions') {
       await registry.checkExtensions(ctx, stageDefinition('build', row.role).agent, row.checkout,
         loaded => checkStageExtensions(loaded, requiredExtensions));
     } else {
-      const report = reportPath(row), owner = priorReportEvidence(entries, row, parent, report);
-      const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
-      if (!report || before?.path !== report || (before.digest !== null && !/^[a-f0-9]{64}$/.test(before.digest)) ||
-          expected && (!owner.session || expected.ownerSession !== owner.session || expected.candidate !== owner.head) ||
-          before.ownerSession && (!expected || before.ownerSession !== expected.ownerSession || before.candidate !== expected.candidate)) {
-        fail('stage-prior-report-identity-unverified');
+      const report = reportPath(row);
+      if (prerequisite === 'retention') {
+        if (row.state === 'not-started' || retentionCollision(row)) requireVacantRetention(row.attempt);
+        else if (digest(documentBytes(retainedReportPath(row.attempt))) !== row.priorReportExpected?.digest) {
+          fail('stage-report-retention-unverified');
+        }
+        prerequisite = 'report';
       }
-      priorReportBytes(report, before, expected);
+      const owner = priorReportEvidence(entries, row, parent, report);
+      const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
+      if (report) {
+        if (before?.path !== report || (before.digest !== null && !/^[a-f0-9]{64}$/.test(before.digest)) ||
+            expected && (!owner.session || expected.ownerSession !== owner.session || expected.candidate !== owner.head) ||
+            before.ownerSession && (!expected || before.ownerSession !== expected.ownerSession || before.candidate !== expected.candidate)) {
+          fail('stage-prior-report-identity-unverified');
+        }
+        priorReportBytes(report, before, expected);
+      } else if (admissionPrerequisite(row) === 'report') fail('stage-prior-report-identity-unverified');
     }
   } catch { throw new Error(refusalHold(row, prerequisite)); }
   if (ctx.sessionManager.getSessionId() !== parent || !isDeepStrictEqual(refusedStage(ctx.sessionManager.getEntries(), task), row)) throw reconcileStage(row);
@@ -221,16 +253,20 @@ export async function runStage(pi, ctx, request, options) {
     ...(prepared.expectedPublication && { publicationBase: prepared.expectedPublication.baseBranch }) };
   const file = join(request.attempt, 'sdk-outcome.json');
   const save = (value, flag = 'w') => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag });
-  if (prepared.reportPreflightError) {
+  const retentionEvidence = error => ({ reportRetentionError: error.message, ...(error.code && { reportRetentionCode: error.code }),
+    priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore });
+  if (prepared.priorReportError || prepared.retentionError) {
     const outcome = { ...identity, id: null, session: null, effective: null, upstreamStatus: null,
-      state: 'not-started', reason: 'stage-prior-report-unverified', executionSettled: true, admitted: false, acceptance: false,
-      reportRetentionError: prepared.reportPreflightError, priorReportExpected: prepared.reportEvidence ?? null,
-      next: refusalHold(request, 'report') };
+      state: 'not-started', reason: prepared.retentionError ? 'stage-report-retention-unverified' : 'stage-prior-report-unverified',
+      executionSettled: true, admitted: false, acceptance: false,
+      ...(prepared.retentionError ? retentionEvidence(prepared.retentionError) :
+        { priorReportError: prepared.priorReportError, priorReportExpected: prepared.reportEvidence ?? null }) };
+    outcome.next = refusalHold(outcome, prepared.retentionError ? 'retention' : 'report');
     save(outcome, 'wx');
     return outcome;
   }
   let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
-  let executionSettled = false, publicationAdmissionError, priorReport, reportRetentionError, extensionRefusal = false;
+  let executionSettled = false, publicationAdmissionError, priorReport, priorReportError, retentionError, extensionRefusal = false;
   let reason = null, settled = false, unknown = false, spawnCalled = false;
   const cancel = code => { reason ??= code; controller.abort(); };
   const currentRun = record => record === observedRecord && !!run && record?.startedAt === run.startedAt &&
@@ -275,8 +311,13 @@ export async function runStage(pi, ctx, request, options) {
           } catch (error) { publicationAdmissionError = error.message; fail('stage-publication-changed'); }
           candidate(request);
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
-          try { priorReport = preserveReport(prepared, request.attempt); }
-          catch (error) { reportRetentionError = error.message; fail('stage-prior-report-unverified'); }
+          let bytes;
+          try {
+            bytes = priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence,
+              !!(prepared.publication?.publication || prepared.publication?.reopening));
+          } catch (error) { priorReportError = error.message; fail('stage-prior-report-unverified'); }
+          try { priorReport = preserveReport(prepared, request.attempt, bytes); }
+          catch (error) { retentionError = error; fail('stage-report-retention-unverified'); }
           if (prepared.sync && !isDeepStrictEqual(syncScope(request, prepared.evidenceDir), prepared.sync)) fail('sync-pr-subject-changed');
           observedRecord = record;
           if (!watchRun(record)) fail('stage-run-changed');
@@ -334,13 +375,15 @@ export async function runStage(pi, ctx, request, options) {
     const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
       ...(publicationAdmissionError && { publicationAdmissionError }), ...(priorReport && { priorReport }),
-      ...(reportRetentionError && { reportRetentionError, priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore }),
+      ...(priorReportError && { priorReportError, priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore }),
+      ...(retentionError && retentionEvidence(retentionError)),
       id, session: session?.sessionManager.getSessionId() ?? null,
       effective: session ? { provider: session.model?.provider ?? null, model: session.model?.id ?? null, thinking: session.thinkingLevel ?? null } : null,
       admitted: binding?.admitted === true, upstreamStatus: record?.status ?? null,
       state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure || publicationError ? 'error' : record?.status ?? 'uncertain',
       reason: binding?.failure ?? reason ?? (publicationError ? 'stage-publication-unverified' : null) ??
-        (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (reportRetentionError ? 'stage-prior-report-unverified' : null) ??
+        (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (priorReportError ? 'stage-prior-report-unverified' : null) ??
+        (retentionError ? 'stage-report-retention-unverified' : null) ??
         (extensionRefusal ? 'stage-fight-extensions-unavailable' : null) ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
       executionSettled, acceptance: false,
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
