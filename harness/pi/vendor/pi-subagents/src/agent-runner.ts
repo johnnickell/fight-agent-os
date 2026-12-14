@@ -29,6 +29,7 @@ import { DEFAULT_AGENTS } from "./default-agents.js";
 import { detectEnv } from "./env.js";
 import { buildMemoryBlock, buildReadOnlyMemoryBlock } from "./memory.js";
 import { createNestedSubagentTools, getMaxSubagentDepth, type NestedAgentManager } from "./nested-tools.js";
+import { sessionPackages } from "./package-resources.js";
 import { buildAgentPrompt, inheritableParentPrompt, type PromptExtras } from "./prompts.js";
 import { preloadSkills } from "./skill-loader.js";
 import { createStructuredCapture, createStructuredOutputTool, structuredRetryPrompt } from "./structured-output.js";
@@ -953,7 +954,7 @@ export async function runAgent(
   // to trust would load its `.pi` extensions and settings, and pi's built-in MCP
   // would start the stdio servers in its `.pi/mcp.json`.
   const projectTrusted = ctx.isProjectTrusted();
-  const settingsManager = SettingsManager.create(configCwd, agentDir, { projectTrusted });
+  const settingsManager = sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted }));
   // That trust covers the parent's project (`configCwd`), not a directory a spawn
   // was sent into. The session answers `ctx.isProjectTrusted()` for its own cwd,
   // which pi's MCP uses to read `<cwd>/.pi/mcp.json` — so a cross-directory session
@@ -962,7 +963,7 @@ export async function runAgent(
   const sessionSettingsManager =
     resolve(effectiveCwd) === resolve(configCwd)
       ? settingsManager
-      : Object.assign(SettingsManager.create(configCwd, agentDir, { projectTrusted }), {
+      : Object.assign(sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted })), {
           isProjectTrusted: () => false,
         });
   const nestedCallGate: NestedCallGate = {};

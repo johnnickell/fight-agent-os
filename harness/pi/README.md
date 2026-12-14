@@ -60,16 +60,15 @@ semantic maintenance stays an explicit scoped Graphify skill operation. No graph
 
 ## Install
 
-Prepare runtime dependencies explicitly. Follow the [supported bundled-agent profile and standalone-companion
-migration](SUBAGENTS.md#select-the-supported-profile) **before launching** the updated package. Never load two engines.
-From the repository root:
+From the reviewed repository root, run `./bin/install-harness` and then
+`./bin/install-harness --check`. This [personal installation](#install-the-global-workspace-command)
+lets other Pi sessions finish on their original Harness while new processes load the selected copy.
+Follow the [bundled-agent profile and standalone-companion migration](SUBAGENTS.md#select-the-supported-profile)
+before launching. Never load two engines.
 
-```sh
-npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-fund
-pi install ./harness/pi
-```
-
-Pi stores a personal package declaration. Use `pi install --local ./harness/pi` for repository-only use.
+For development from a mutable checkout, use a separate Pi profile with no installed Fight package.
+Run `npm --prefix harness/pi ci --ignore-scripts --legacy-peer-deps --no-audit --no-fund`, then
+`pi install ./harness/pi`. For repository-only use, choose `pi install --local ./harness/pi` instead.
 A local install loads this directory without copying it; removing/moving the checkout requires explicit removal
 of the stale declaration and selection of the new reviewed path. Running sessions remain unchanged. Installation
 does not select a model/workflow, alter credentials/trust, install skills or authorize publication. Normal Pi
@@ -305,27 +304,29 @@ loads agnoster in `.zshrc`; remove that line to undo it for future shells. Do no
 
 ### Install the global workspace command
 
-A Pi package install does **not** put `fight-workspace` on PATH. Only an explicit operator action installs the
-executable. Inspect the actual user-owned prefix, both command names and package directory. An unrelated file,
-symlink, dangling link or package is a collision, not replacement authority. Never use Pi's own prefix, `sudo`,
-`--force` or shell-profile edits.
+Run these commands as your normal user with Node 22+, npm, Git and Pi. Use the same
+`PI_CODING_AGENT_DIR` as your terminal if you have a custom profile. The default is `~/.pi/agent`.
+The two commands on your PATH belong to one profile. The installer refuses other package sources,
+duplicate registrations and unrelated launchers. Inspect `pi list` before reconciling a conflict.
 
 ```sh
-source="/absolute/reviewed/fight-agent-os/harness/pi"
-prefix="$HOME/.local" # inspect the actual user-owned prefix
-ls -ld "$prefix/bin/fight-workspace" "$prefix/bin/fight-terminal" "$prefix/lib/node_modules/@fight/agent-os-pi"
-# Continue only with absent destinations or a verified owned prior installation:
-npm install --global --prefix "$prefix" --install-links --ignore-scripts --legacy-peer-deps --no-audit --no-fund "$source"
-export PATH="$prefix/bin:$PATH" # current shell only
-hash -r
+./bin/install-harness
+./bin/install-harness --check
+export PATH="$HOME/.local/bin:$PATH" # current shell if needed
 fight-workspace --help
-pi install "$prefix/lib/node_modules/@fight/agent-os-pi"
 ```
 
-`--install-links` creates a copied package and owned executable link. Keep **one complete Harness identity** in
-Pi settings, matching this executable; inspect `pi list` and explicitly remove only a replaced source declaration.
-Do not load the copy beside a source checkout. Fully exit/restart only intended owned clients at a safe boundary.
-Active sessions/shared installations are never updated by repository implementation or qualification.
+Each release lives under the selected agent directory in `fight-harness/releases/<sha256>/`.
+The digest covers the npm package files, executable bits and dependency lock. The installer stages
+a copy with locked dependencies, checks it and selects the exact directory in personal Pi settings.
+It preserves package filters and unrelated settings, and points `fight-workspace` and `fight-local`
+in `~/.local/bin` to the same copy. The previous npm installation stays in place for existing users.
+Avoid running the old global npm installation command over these links.
+
+`--check` compares the checkout, installed bytes, launchers and registration without changing them.
+Exit 0 means they match. Exit 1 means the selected installation differs. Exit 2 means inspection
+or installation failed. On a reported lock, check for a concurrent installer or Pi settings writer
+before retrying. If interrupted, inspect the exact reported path before clearing an abandoned lock.
 
 The launcher forwards separate argv values, preserving spaces and literal punctuation. `--session`, `--continue`,
 `--resume`, `--no-session` are mutually exclusive. Exact-file `--session` requires an absolute existing JSONL file
@@ -337,18 +338,26 @@ native Pi running with a warning, not a second process. This is not malicious-lo
 
 ### Update, remove and recover the launcher
 
-Copied installations keep old code until explicitly updated or removed. Inspect all three destinations above,
-fully exit only owned intended clients, then run the same reviewed npm installation command for an authorized
-update. Verify the obsolete owned `fight-terminal` link is absent. Do not delete an unrelated command elsewhere
-on PATH. To remove just that inspected npm copy:
+Run the same installer from a reviewed checkout to switch versions. Running Pi processes retain
+their loaded code and physical resource paths. Workers started from a versioned Harness keep
+the parent process's release even if you install an update before launching the worker.
+For the first migration, finish any legacy workflows that might still launch workers. The old
+engine can read the updated settings when it starts a worker.
 
-```sh
-npm uninstall --global --prefix "$prefix" --ignore-scripts --no-audit --no-fund @fight/agent-os-pi
-hash -r
-```
+Start a new Pi process for the new release.
+An explicit resource reload or reopening a saved conversation can select the new version.
+Let active work finish before either action. Follow [workflow adoption](WORKFLOW.md#safe-boundary-adoption)
+for separately managed skills and in-flight work. The installer does not change the Pi CLI or project skills.
 
-This preserves saved history, account/provider settings and the separate Pi declaration. Remove a stale declaration
-explicitly only when appropriate. `pi update` without a target updates Pi, not this copied package.
+To roll back, run the installer from the earlier reviewed checkout. Matching retained copies are
+reused. A failed dependency install leaves the old selection intact. If verification reports a modified
+copy, preserve it for inspection. The installer never repairs an installed release in place.
+
+Run `./bin/install-harness --prune` separately when Pi clients and other consumers of old copies
+have exited. Only this optional cleanup checks for running Pi clients. It retains the selected release,
+changed or unrecognized copies and the legacy npm package. Keep copies needed for offline rollback.
+For removal, inspect `pi list` and use `pi remove` with the exact personal source. Remove only the two
+confirmed owned links and unused copies. Preserve sessions and personal settings.
 
 | Failure | Recovery |
 |---|---|

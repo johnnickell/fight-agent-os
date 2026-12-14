@@ -12,6 +12,7 @@ import {
   readSubagentManifest,
   resetPackageState,
   resolveDeclaredPaths,
+  selectSessionSource,
   setPackageAgentsGate,
   setPackageWorkflowsGate,
   setProjectTrusted,
@@ -259,6 +260,20 @@ describe("discovery through pi's configured packages", () => {
 
     expect(listPiPackages(projectDir).map(p => p.root)).toEqual([root]);
     expect(packageAgentDirs(projectDir)).toEqual([join(root, "agents")]);
+  });
+
+  it("keeps the host package for late discovery while following unrelated package changes", () => {
+    const declaration = { pi: { subagents: ["./agents"] } };
+    const first = makePackage("first", declaration);
+    const next = makePackage("next", declaration);
+    const other = makePackage("other", declaration);
+    installGlobally(first);
+    selectSessionSource(source => source === next ? first : source);
+    installGlobally(next, other);
+
+    expect(listPiPackages(projectDir).map(pkg => pkg.root)).toEqual([first, other]);
+    resetPackageState();
+    expect(listPiPackages(projectDir).map(pkg => pkg.root)).toEqual([next, other]);
   });
 
   it("skips a package that declares nothing we understand", () => {
