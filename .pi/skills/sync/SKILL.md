@@ -77,7 +77,9 @@ unsupported installed engine holds dispatch. Inspect the original attempt before
 
 Use the SAME canonical `.runs/build/<TASK-ID>/active` exclusive lock and private
 `.runs/build/<TASK-ID>/<run>/` ledger/context convention as Build, recording workflow `sync`. Check current
-ownership before acquiring/resuming. Keep task execution scratch under `.runs/tasks/<TASK-ID>/runs/`.
+ownership before acquiring/resuming. Keep task execution scratch in the matching canonical
+`.runs/tasks/<TASK-ID>/runs/<run>/`. Give both stages the same run context; a retry creates a new attempt inside
+that run, not a new run or task-wide handoff.
 
 1. Use `fight_build_stage` with `role: engineer` owning [Work](../work/SKILL.md), with the absolute
    [integration assignment](references/integration.md), resolved context and intake evidence. The assignment
@@ -123,8 +125,9 @@ Read the exact SDK outcome and handoff before advancing. Keep the exclusive TASK
 For a stale Land hold after verified cleanup, follow the
 [original host exit and ledger recovery procedure](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 An unknown worker lifetime holds replacement. Resuming a settled previous process attempt uses the original
-ledger, reports, candidate and repair count. An older handoff without the candidate-bound verification line
-needs Engineer verification before Land.
+ledger, reports, candidate and repair count. Read the integration handoff at the bound `stage.sync.handoff`
+path. The installed Harness can read an older task-wide handoff only for a matching settled old Engineer attempt;
+missing or unverified evidence needs Engineer verification before Land. Never populate the old path for a new run.
 
 ## Reconcile and finish
 

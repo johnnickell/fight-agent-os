@@ -8,7 +8,7 @@ import { bindStageSession, isSdkSession, stageDefinition, stageIdentity, session
 import { attemptEntry, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, reopeningEntry } from './repair-owner.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
-import { canonical, git, readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
 import { syncInstructions, syncScope } from './sync.mjs';
@@ -60,13 +60,15 @@ export function prepareStage(ctx, request, { registry }) {
   if (!canonical(request.attempt) || !inside(request.attempt, join(base, '.runs/build', request.task))) fail('stage-attempt-outside-build');
   if (typeof request.branch !== 'string' || !request.branch || !/^[a-f0-9]{40}$/.test(request.head)) fail('stage-candidate-changed');
   candidate(request);
-  const sync = workflow === 'sync' ? syncScope(request) : undefined;
-  const definition = stageDefinition(workflow, role, sync?.action);
-  if (!definition) fail('stage-assignment-invalid');
   if (typeof request.context !== 'string' || !inside(request.context, join(base, '.runs/build', request.task)) ||
       typeof request.record !== 'string' || !inside(request.record, request.checkout)) fail('stage-target-context-mismatch');
-  if (workflow === 'build' && (dirname(request.attempt) !== dirname(request.context) ||
-      dirname(dirname(request.context)) !== join(base, '.runs/build', request.task))) fail('stage-build-run-changed');
+  const run = dirname(request.context);
+  if (dirname(request.attempt) !== run || dirname(run) !== join(base, '.runs/build', request.task)) fail('stage-build-run-changed');
+  const evidenceDir = taskEvidenceDir(base, request.task, run);
+  requireCanonicalDirectories(evidenceDir, 'Task evidence directory');
+  const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
+  const definition = stageDefinition(workflow, role, sync?.action);
+  if (!definition) fail('stage-assignment-invalid');
   checkPreparedStage(entries, request);
   checkPublication();
   const context = document(request.context), task = document(request.record);
@@ -99,9 +101,9 @@ export function prepareStage(ctx, request, { registry }) {
     entry.data.reportObservation?.changed === true && entry.data.reportObservation.path === report)?.data.reportObservation : undefined;
   const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
-  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
+  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const requiredExtensions = ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => join(harness, 'src', path));
-  const prepared = { workflow, sync, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
+  const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
   priorReportBytes(prepared);
   // Claim before calling the one engine. Uncertainty never releases it for replay.
@@ -148,7 +150,7 @@ export async function runStage(pi, ctx, request, options) {
   request = { ...request, role: prepared.role };
   const controller = new AbortController(), parent = ctx.sessionManager.getSessionId();
   const assignment = { parent, workflow: prepared.workflow, sync: prepared.sync, task: request.task, checkout: request.checkout, attempt: request.attempt,
-    head: request.head, base: prepared.base, report: prepared.report, role: prepared.role,
+    head: request.head, base: prepared.base, evidenceDir: prepared.evidenceDir, report: prepared.report, role: prepared.role,
     skill: prepared.definition.skill, effects: prepared.definition.effects, provider: request.provider, model: request.model,
     thinking: request.thinking, instructions: prepared.instructions, requiredExtensions: prepared.requiredExtensions,
     sessionDir: join(request.attempt, 'sessions') };
@@ -205,9 +207,10 @@ export async function runStage(pi, ctx, request, options) {
             if (prepared.initial && !isDeepStrictEqual(prepared.initial(), prepared.expectedPublication)) fail('Initial Land publication changed since preflight');
           } catch (error) { publicationAdmissionError = error.message; fail('stage-publication-changed'); }
           candidate(request);
+          requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
           try { priorReport = preserveReport(prepared, request.attempt); }
           catch (error) { reportRetentionError = error.message; fail('stage-prior-report-unverified'); }
-          if (prepared.sync && syncScope(request).action !== prepared.sync.action) fail('sync-pr-subject-changed');
+          if (prepared.sync && !isDeepStrictEqual(syncScope(request, prepared.evidenceDir), prepared.sync)) fail('sync-pr-subject-changed');
           observedRecord = record;
           if (!watchRun(record)) fail('stage-run-changed');
           binding = bindStageSession(child, assignment); session = child;

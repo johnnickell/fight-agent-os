@@ -80,7 +80,11 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
    use the already-authorized coordinator cleanup path when available, without changing stage identity or
    requesting another cleanup prompt. That source hold cannot block explicit Docker teardown.
    No second cleanup helper or resource ledger.
-5. **Report and stop.** Return actual publication state separately from removed/absent/held/failed resource counts,
+5. **Report and stop.** Write TASK delivery and cleanup evidence under the assigned canonical
+   `.runs/tasks/<TASK-ID>/runs/<run>/`, not a separate Land tree. On retry follow the exact receipt from the
+   original handoff or ledger; do not move old evidence or derive a disposal target from a receipt path.
+   For standalone Land, allocate a unique run only for a new TASK handoff; cross-task handoffs belong under
+   `.runs/handoffs/<scope>/`. Return actual publication state separately from removed/absent/held/failed resource counts,
    exact remaining identities/reasons, fresh/reused evidence and finite next action. Preserve scoped dependency
    warnings: distinguish temporary minimum-lane advisories from ordinary dependency results using actual evidence;
    neither a disclosure nor cleanup implies an advisory was fixed. Verify postconditions yourself;

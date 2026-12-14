@@ -27,7 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 3 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
+| 4 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
 | 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -58,7 +58,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 4 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00724](00724-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
@@ -73,7 +72,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 30 | [TASK-00103](00103-TASK.md) | Enforce database-only Planning consumers after activation | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00102](00102-TASK.md) | — |
 | 31 | [TASK-00112](00112-TASK.md) | Preview and confirm hosted Planning activation in the dashboard | [TICKET-00029 — Deliver the registered Planning Dashboard](../tickets/00029-TICKET.md) | ready-for-agent | [TASK-00107](00107-TASK.md), [TASK-00103](00103-TASK.md), [TASK-00726](00726-TASK.md) | — |
 | 32 | [TASK-00730](00730-TASK.md) | Bridge file-based skills to hosted Planning | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00103](00103-TASK.md), [TASK-00727](00727-TASK.md) | — |
-| 33 | [TASK-00729](00729-TASK.md) | Prepare the retirement of tracked planning documents | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00103](00103-TASK.md), [TASK-00724](00724-TASK.md) | — |
+| 33 | [TASK-00729](00729-TASK.md) | Prepare the retirement of tracked planning documents | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00103](00103-TASK.md) | — |
 | 34 | [TASK-00728](00728-TASK.md) | Prove empty activation and recovery on staging | [TICKET-00028 — Activate an empty hosted Planning workspace](../tickets/00028-TICKET.md) | ready-for-agent | [TASK-00112](00112-TASK.md), [TASK-00529](00529-TASK.md), [TASK-00730](00730-TASK.md), [TASK-00729](00729-TASK.md) | — |
 | 37 | [TASK-00731](00731-TASK.md) | Expose project and Planning operations to the custom harness | [TICKET-00061 — Authenticate and authorize current Agent tool use](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00104](00104-TASK.md), [TASK-00245](00245-TASK.md), [TASK-00730](00730-TASK.md) | — |
 | 38 | [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | [TICKET-00061 — Authenticate and authorize current Agent tool use](../tickets/00061-TICKET.md) | ready-for-agent | [TASK-00731](00731-TASK.md), [TASK-00142](00142-TASK.md), [TASK-00188](00188-TASK.md) | — |
@@ -504,6 +503,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00636](00636-TASK.md) | Prevent a second invitation change while the first is unresolved | [TICKET-00152 — Prevent overlapping invitation changes during recovery](../tickets/00152-TICKET.md) | done | — | [PR #361](https://github.com/johnnickell/fight-agent-os/pull/361) |
 | 3 | [TASK-00663](00663-TASK.md) | Check host HTTPS ingress without an in-app callback | — (standalone bug) | done | — | [PR #407](https://github.com/johnnickell/fight-agent-os/pull/407) |
 | 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | done | — | [PR #452](https://github.com/johnnickell/fight-agent-os/pull/452) |
+| 3 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #495](https://github.com/johnnickell/fight-agent-os/pull/495) |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |
 | 4 | [TASK-00132](00132-TASK.md) | Design the diagnosis-to-bug-TASK fix skill | — (standalone chore) | done | — | — |

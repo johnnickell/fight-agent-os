@@ -78,8 +78,8 @@ QA and human merge.
 1. **Separate workspaces.** [Both layout readers are accepted](tasks/00720-TASK.md), as is
    [fresh sibling allocation for opted-in targets](tasks/00721-TASK.md). Preserve existing paths. Before wider
    rollout, pilot with Slim, compare cleanup and concurrent startup, then qualify each consumer.
-   Keep canonical `.runs` for coordination, independent results and recovery. [Fix writers](tasks/00724-TASK.md)
-   before [reviewing historical paths](tasks/00725-TASK.md). Never bulk move active state.
+   Keep canonical `.runs` for coordination, independent results and recovery. [New writes follow that layout](tasks/00724-TASK.md)
+   in the accepted implementation. [Review historical paths separately](tasks/00725-TASK.md). Never bulk move active state.
 2. **Build Planning and staging in parallel.** Qualify [access](tasks/00498-TASK.md), [artifact and queue semantics](tickets/00026-TICKET.md)
    and [work selection](tickets/00027-TICKET.md). Choose the [Project prefix](tasks/00726-TASK.md) in production web setup.
    Start each Project at 00001 with [project-qualified TASK keys](tasks/00727-TASK.md) and Project context on EPICs

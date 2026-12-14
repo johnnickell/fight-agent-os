@@ -1,11 +1,11 @@
 // Real private copied engine/SDK initialization with controlled faux responses.
 // NOT genuine Build authority, independent acceptance, publication or Herdr evidence.
-// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS
+// Usage: node build-stages.mjs PI_NODE_MODULES TASK_EVIDENCE INSTALLED_HARNESS [NEW_HARNESS_FOR_LEGACY_READ]
 import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -19,6 +19,7 @@ delete process.env.PI_CODING_AGENT_SESSION_DIR;
 process.env.FIGHT_WORKFLOW_PHASE = 'build'; process.env.FIGHT_WORKFLOW_TASK = 'TASK-00561'; process.env.FIGHT_WORKFLOW_CHECKOUT = root;
 for (const key of Object.keys(process.env).filter(key => /^(HERDR_|FIGHT_WORKSPACE)/.test(key))) delete process.env[key];
 const load = path => import(pathToFileURL(path));
+const candidateScope = process.argv[5] && (await load(join(resolve(process.argv[5]), 'src/build/sync.mjs'))).syncScope;
 const sdk = await load(join(modules, '@earendil-works/pi-coding-agent/dist/index.js'));
 const ai = await load(join(modules, '@earendil-works/pi-ai/dist/index.js'));
 const { runToolCall } = await load(join(modules, '@earendil-works/pi-agent-core/dist/index.js'));
@@ -115,6 +116,7 @@ try {
       requests++;
       const child = registry.getRecord(currentId).session, binding = stageBinding(child.sessionManager);
       assert.equal(dirname(child.sessionManager.getSessionFile()), join(request.attempt, 'sessions'));
+      assert.equal(binding.evidenceDir, candidateScope ? undefined : join(root, '.runs/tasks/TASK-00561/runs/run'));
       assert.equal(binding.role, role); assert.equal(binding.skill, skills[role]);
       assert.equal(sessionWorkflow(child.sessionManager).skill, skills[role]); assert.equal(binding.head, request.head);
       assert.equal(child.model.id, role); assert.equal(child.thinkingLevel, 'high');
@@ -175,8 +177,10 @@ try {
       if (options.signal.aborted) finish(); else options.signal.addEventListener('abort', finish, { once: true });
     });
   };
+  const rootsBeforeAbort = readdirSync(join(root, '.runs')).sort();
   faux.setResponses([pending]); const timed = await call(session, 'fight_build_stage', fresh('timeout', 'engineer', 1, false, 1));
   assert.equal(timed.isError, true); const timeoutOutcome = JSON.parse(text(timed)); assert.equal(timeoutOutcome.reason, 'timeout');
+  assert.deepEqual(readdirSync(join(root, '.runs')).sort(), rootsBeforeAbort);
   await session.reload(); // Supported actual runtime replacement, not a fake handler call.
   await refused(session, fresh('reload-reset', 'engineer'), /accounting-changed/, 'reload preserves repairs');
   let entered;
@@ -658,9 +662,11 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     const reports = [['reviewer', join(root, '.runs/reviews', task, 'review.md')], ['qa', join(root, '.runs/qa', task, 'qa.md')]];
     const reportText = (role, candidate) => role === 'reviewer' ? `---\nreview_handoff_version: 3\ntask: ${task}\nhead_commit: ${candidate}\nverdict: revise\n---\nControlled Review, not acceptance.\n` :
       `# QA report: ${task}\n- QA disposition: INCOMPLETE\n- Candidate: ${candidate}\nControlled QA, not acceptance.\n`;
-    if (retained) for (const [role, path] of reports) {
+    for (const [role, path] of reports) {
       const oldAttempt = join(run, `original-${role}`), ownerSession = randomUUID(), content = reportText(role, a);
-      mkdirSync(oldAttempt); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, content);
+      mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, content);
+      if (!retained) continue;
+      mkdirSync(oldAttempt);
       const row = { ...stage, role, model: role, attempt: oldAttempt, workflow: 'build', parent, session: ownerSession,
         state: 'completed', admitted: true, executionSettled: true, acceptance: false,
         reportObservation: { path, digest: createHash('sha256').update(content).digest('hex'), changed: true, ownerSession, candidate: a } };
@@ -672,9 +678,30 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       await refused(owner, stage, /Publication PR.*base/, 'first Land refuses an unexpected PR base');
       unlinkSync(wrongBase);
     }
-    const retire = retained ? '' : ` && git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}' && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
+    const { claimBuild, ownsBuild, resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
+    const taskDir = dirname(run), ledger = join(run, 'ledger.md');
+    const evidenceDir = join(root, '.runs/tasks', task, 'runs', `land-run-${retained}`);
+    const dispatchLock = join(attempt, 'dispatch.lock'), ownerFile = join(taskDir, 'active/owner.json');
+    const identity = path => { const { dev, ino } = statSync(path); return { dev, ino }; };
+    const links = markdown => [...markdown.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map(row => row[1]);
+    let before;
+    if (!retained) claimBuild(taskDir, parent, run);
+    const shell = command => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command })], { stopReason: 'toolUse' });
     faux.setResponses([
-      () => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command: `git add work-items/land-task.md && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Controlled Land closeout'${retire}` })], { stopReason: 'toolUse' }),
+      () => shell(`git add work-items/land-task.md && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Controlled Land closeout'`),
+      ...retained ? [] : [() => {
+        assert.equal(existsSync(checkout), true);
+        assert.equal(ownsBuild(taskDir, parent, run), true);
+        const head = execFileSync('git', ['-C', checkout, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+        const handoff = join(evidenceDir, 'land.md');
+        mkdirSync(evidenceDir, { recursive: true });
+        writeFileSync(handoff, `Candidate: ${head}\n${reports.map(([role, path]) => `[${role}](${path})`).join('\n')}\n`);
+        writeFileSync(ledger, `Controlled original scope and publication.\n[Land handoff](${handoff})\n`);
+        before = { head, ledger: readFileSync(ledger), handoff: readFileSync(handoff),
+          reports: reports.map(([, path]) => readFileSync(path)), dispatch: identity(dispatchLock),
+          owner: readFileSync(ownerFile), ownerIdentity: identity(ownerFile) };
+        return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}' && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`);
+      }],
       () => ai.fauxAssistantMessage('Controlled Land settled; no real publication.'),
     ]);
     const result = await call(owner, 'fight_build_stage', stage);
@@ -685,9 +712,13 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     assert.deepEqual(outcome.publication, { pr, baseBranch, branch, head });
     const receipt = join(attempt, 'sdk-outcome.json'), original = readFileSync(receipt, 'utf8');
     assert.deepEqual(JSON.parse(original), outcome);
-    const { resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
-    const recover = () => resolveBuild({ cwd: root, task, find: (cwd, id) => sdk.SessionManager.findById(cwd, id, settingsData.sessionDir) });
+    const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
+      find: (cwd, id) => sdk.SessionManager.findById(cwd, id, session.sessionManager.getSessionDir()) });
     if (!retained) {
+      assert.equal(head, before.head);
+      assert.equal(ownsBuild(taskDir, parent, run), true);
+      assert.deepEqual(readFileSync(ownerFile), before.owner);
+      assert.deepEqual(identity(ownerFile), before.ownerIdentity);
       assert.equal(git('branch', '--list', branch), '');
       assert.equal(git('rev-parse', `refs/remotes/origin/${branch}`), head);
       const { publicationBase: _publicationBase, ...subject } = stage;
@@ -695,19 +726,53 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       await refused(owner, { ...subject, role: 'engineer', model: 'engineer', head, attempt: next },
         /ENOENT|Only a fresh Engineer/, 'retired Land refuses revision dispatch');
       await stop(owner); ownerStopped = true;
+      assert.equal(ownsBuild(taskDir, parent, run), false);
+      assert.equal(existsSync(ownerFile), false);
       const { session: restarted } = await create();
       try {
         assert.notEqual(restarted.sessionId, parent);
         // Settlement already verified the origin-tracking ref. Restart must not depend on it staying around.
         git('update-ref', '-d', `refs/remotes/origin/${branch}`);
-        const recovered = await recover();
+        const recovered = await recover(restarted);
         assert.deepEqual([recovered.parent, recovered.checkout, recovered.publication.removed, recovered.publication.head,
           recovered.repairsUsed, recovered.limit], [parent, undefined, true, head, 1, 5]);
         assert.equal(readFileSync(receipt, 'utf8'), original);
+        const ledgerBytes = readFileSync(recovered.ledger);
+        assert.deepEqual(ledgerBytes, before.ledger);
+        const [handoff] = links(ledgerBytes.toString());
+        if (!candidateScope) assert.equal(dirname(handoff), recovered.evidenceDir);
+        const handoffBytes = readFileSync(handoff);
+        assert.deepEqual(handoffBytes, before.handoff);
+        assert.match(handoffBytes.toString(), new RegExp(`^Candidate: ${recovered.publication.head}\\n`));
+        assert.deepEqual(links(handoffBytes.toString()), reports.map(([, path]) => path));
+        assert.deepEqual(links(handoffBytes.toString()).map(path => readFileSync(path)), before.reports);
+        assert.deepEqual(identity(dispatchLock), before.dispatch);
+        assert.equal(existsSync(ownerFile), false);
+        if (!candidateScope) {
+          const saved = join(fixture, 'held-task-evidence'), inert = join(fixture, 'empty-task-evidence');
+          renameSync(evidenceDir, saved);
+          const absent = await recover(restarted);
+          assert.equal(absent.evidenceDir, undefined);
+          assert.match(absent.evidenceIssue, /absent/);
+          assert.deepEqual(absent.publication, recovered.publication);
+          mkdirSync(inert);
+          symlinkSync(inert, evidenceDir, 'dir');
+          const held = await recover(restarted);
+          assert.equal(held.evidenceDir, undefined);
+          assert.match(held.evidenceIssue, /on hold/);
+          assert.deepEqual(held.publication, recovered.publication);
+          unlinkSync(evidenceDir);
+          renameSync(saved, evidenceDir);
+          console.log('PASS: retired Land still verifies publication when TASK evidence is absent or held');
+        }
+        const other = join(fixture, 'equal-task-project');
+        execFileSync('git', ['init', '-q', other]);
+        const unrelated = await resolveBuild({ cwd: other, task, find: () => { throw new Error('foreign report lookup'); } });
+        assert.deepEqual(unrelated, { taskDir: join(other, '.runs/build', task) });
         writeFileSync(join(bin, 'published-head'), a);
-        await assert.rejects(recover, /exact open PR head changed/);
+        await assert.rejects(() => recover(restarted), /exact open PR head changed/);
       } finally { await stop(restarted); }
-      console.log(`PASS: SDK Land settled ${a} -> ${head}; fresh Pi reported without ${checkout} or ${branch}; no child, 1/5, changed PR held`);
+      console.log(`PASS: SDK Land settled ${a} -> ${head}; second Pi followed the original ledger, handoff and report links without the source or branch; dispatch lock retained, TASK lock released at shutdown, 1/5, changed PR held`);
       return;
     }
     const recovered = await recover();
@@ -755,7 +820,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
 await verifyPublishedLand();
 await verifyPublishedLand(true);
 await exerciseSync({
-  fixture, root, git, fresh, refuse: refused,
+  fixture, root, git, fresh, refuse: refused, candidateScope,
   async start() {
     const { session } = await create();
     publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: 'TASK-00561', checkout: root }));

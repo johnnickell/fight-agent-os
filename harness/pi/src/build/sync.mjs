@@ -1,16 +1,42 @@
 import { execFileSync } from 'node:child_process';
 
-import { readFileSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 const oid = /^[0-9a-f]{40}$/;
 const run = (command, args, cwd) => execFileSync(command, args, {
   cwd, encoding: 'utf8', timeout: 15000, maxBuffer: 16384, stdio: ['ignore', 'pipe', 'pipe'],
 }).trim();
 
+function readEvidence(path) {
+  const info = lstatSync(path);
+  if (realpathSync(path) !== path || !info.isFile() || info.size < 1 || info.size > 128 * 1024) throw new Error();
+  return readFileSync(path, 'utf8');
+}
+
+function legacyHandoff(request) {
+  // The old task-wide filename can only be read for a settled old Engineer in this run.
+  const { base, task, context, branch, head, sync } = request;
+  const run = dirname(context);
+  const attempts = readdirSync(run, { withFileTypes: true }).flatMap(entry => {
+    if (!entry.isDirectory()) return [];
+    const attempt = join(run, entry.name);
+    try {
+      const row = JSON.parse(readEvidence(join(attempt, 'sdk-outcome.json')));
+      return row.workflow === 'sync' && row.role === 'engineer' && row.base === base && row.task === task &&
+        row.context === context && row.attempt === attempt && row.branch === branch &&
+        ['pr', 'baseHead', 'baseBranch', 'publishedHead'].every(key => row.sync?.[key] === sync[key]) ? [row] : [];
+    } catch { return []; }
+  });
+  // Old Sync recorded the input HEAD, not the result of an integration commit.
+  if (attempts.some(row => 'handoff' in row.sync) || !attempts.some(row => row.sync.action === 'verify-integration' &&
+    row.head === head && row.state === 'completed' && row.admitted === true && row.executionSettled === true)) throw new Error();
+  return join(base, '.runs/tasks', task, 'runs/sync-integration.md');
+}
+
 // The coordinator owns acceptance and the integration handoff. Bind its request
 // to the current PR before the SDK gives either worker an assignment.
-export function syncScope(request) {
+export function syncScope(request, evidenceDir) {
   const { sync, checkout, branch, head, task, role } = request;
   const repo = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/.exec(sync?.pr);
   if (!repo || !oid.test(sync.publishedHead) || !oid.test(sync.baseHead) || !sync.baseBranch ||
@@ -37,17 +63,24 @@ export function syncScope(request) {
     git('merge-base', '--is-ancestor', sync.publishedHead, head);
     if (role === 'land' || head !== sync.publishedHead) git('merge-base', '--is-ancestor', sync.baseHead, head);
   } catch { throw new Error('sync-integration-unverified'); }
+  let handoff = join(evidenceDir, 'sync-integration.md');
   if (role === 'engineer') {
     if (head !== sync.publishedHead && pr.headRefOid === head) throw new Error('sync-candidate-already-published');
-    return { ...sync, action: head === sync.publishedHead ? 'integrate' : 'verify-integration' };
+    return { ...sync, handoff, action: head === sync.publishedHead ? 'integrate' : 'verify-integration' };
   }
-  const handoff = join(request.base, '.runs/tasks', task, 'runs/sync-integration.md');
   const receipt = `Sync verified: ${head} ${sync.baseHead} ${sync.pr}`;
   try {
-    if (realpathSync(handoff) !== handoff || readFileSync(handoff, 'utf8').trimEnd().split('\n').at(-1) !== receipt) throw new Error();
+    let text;
+    try { text = readEvidence(handoff); }
+    catch (error) {
+      if (error.code !== 'ENOENT') throw error;
+      handoff = legacyHandoff(request);
+      text = readEvidence(handoff);
+    }
+    if (text.trimEnd().split('\n').at(-1) !== receipt) throw new Error();
   } catch { throw new Error('sync-verified-handoff-required'); }
   const action = pr.headRefOid === head ? 'verify-published' : 'update-pr';
-  return { ...sync, action };
+  return { ...sync, handoff, action };
 }
 
 export const syncInstructions = {

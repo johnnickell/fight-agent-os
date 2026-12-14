@@ -25,7 +25,7 @@ on `.runs/`; runtime export directories reject symlinks.
 | Directory | Owner and contents |
 |---|---|
 | `archive/<batch>/` | Historical explicitly requested archives; not an automatic task-completion destination |
-| `build/` | Gate runs, task build coordination, `reports/backend/`, `reports/client/` and temporary test fixtures under `tmp/` |
+| `build/` | Gate runs and reports, temporary gate fixtures, and TASK Build/Sync ledgers, locks and stage outcomes |
 | `cache/<tool>/` | Disposable Composer/npm/Vite/Storybook caches and local tool state; not application runtime input |
 | `handoffs/<scope>/` | Cross-task/package handoffs plus necessary attachments; bulk retained build output belongs with its run/archive |
 | `notes/<scope>/` | Non-executable working notes; task-owned run evidence belongs under `tasks/` |
@@ -45,6 +45,14 @@ Allocate unique run IDs rather than overwriting another run. Do not create loose
 folders, a separate `land/` category, or a new tool-named top-level directory. A directory need not exist until
 it has a real consumer. The base worktree owns canonical Review/QA locations; Engineer may read its TASK's
 reports but only their independent owners publish them.
+
+Resolve the base from the registered Git worktrees, not from a TASK number alone. For Build or Sync use the
+ledger directory's `<run>` for the matching TASK handoffs. Give each attempt its own entry or file in that run;
+retain the exact commit and Review/QA references in the ledger. Resume with those recorded paths, even after
+source retirement. A surviving link grants read access only within existing authority, not disposal rights.
+Maintenance follows the same rule: task-specific delivery/cleanup evidence in its TASK run, and genuinely
+cross-task handoffs in `handoffs/<scope>/`. Keep private Compose configuration and application output at the
+pinned runtime location, not alongside these receipts. Retain older paths for reading, not for new writes.
 
 Retain active build runs/locks and evidence still required by current independent roles or an active issue.
 After necessary outcomes reach the existing TASK/PR, retire task-owned temporary logs, sessions, fixtures, generated

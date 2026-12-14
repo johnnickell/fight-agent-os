@@ -39,7 +39,9 @@ No new independent report, proof framework, requirement changes, unrelated repai
 
 ## Return to Sync
 
-Write `<canonical-base>/.runs/tasks/<TASK-ID>/runs/sync-integration.md`: repository/checkout/branch,
+Write to `fight_workflow_status.stage.sync.handoff`, the absolute path for `sync-integration.md` inside
+[this run's canonical TASK evidence directory](../../../../docs/engineering/SCRATCH.md#execution-categories-runs).
+Record repository/checkout/branch,
 accepted and old/new base/head, exact PR/published OID, original report identities and byte-preservation result,
 intervening-change applicability, incoming interactions, concise nontrivial resolutions, commands/results/counts,
 normal gate receipt and fresh/reused provenance/warnings, clean/merge state and native runtime/cleanup locators.
@@ -52,8 +54,8 @@ On a verified candidate, end the canonical handoff with one line, substituting f
 Sync verified: <candidate> <baseHead> <pr>
 ```
 
-Replace the previous handoff when recording a later result. A blocked or incomplete handoff must end with its
-concrete hold, so Land cannot mistake an earlier pass for verification of this attempt.
+Append later results to this run's handoff, without changing another run's evidence. A blocked or incomplete
+result must end with its concrete hold, so Land cannot mistake an earlier pass for verification of this attempt.
 
 Stop with integration VERIFIED or the concrete BLOCKED/INCOMPLETE owner/action. On success return to the owning
 Sync coordinator for automatic fresh Land, not a routine Review/QA recommendation. This is acceptance reuse of

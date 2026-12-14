@@ -26,6 +26,7 @@ export function worktreeRoots(cwd) {
   return roots;
 }
 
+export const taskEvidenceDir = (base, task, run) => join(base, '.runs/tasks', task, 'runs', basename(run));
 export const legacyWorktreeRoot = base => join(base, '.runs/worktrees');
 export const siblingWorktreeRoot = base => join(dirname(base), '.worktrees', basename(base), 'source');
 
@@ -44,10 +45,10 @@ export function allocationRoot(base) {
   return siblingWorktreeRoot(base);
 }
 
-export function requireCanonicalWorktreeParents(root) {
+export function requireCanonicalDirectories(root, kind = 'Worktree parent') {
   for (let parent = root; parent !== dirname(parent); parent = dirname(parent)) {
     try {
-      if (!lstatSync(parent).isDirectory() || !canonical(parent)) throw Error(`Worktree parent is not canonical: ${parent}`);
+      if (!lstatSync(parent).isDirectory() || !canonical(parent)) throw Error(`${kind} is not canonical: ${parent}`);
     } catch (error) { if (error.code !== 'ENOENT') throw error; }
   }
 }
