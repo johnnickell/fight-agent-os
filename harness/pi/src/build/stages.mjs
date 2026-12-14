@@ -206,15 +206,27 @@ export async function checkAdmissionRecovery(ctx, task, registry) {
         loaded => checkStageExtensions(loaded, requiredExtensions));
     } else {
       const report = reportPath(row);
+      const owner = priorReportEvidence(entries, row, parent, report);
+      const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
       if (prerequisite === 'retention') {
         if (row.state === 'not-started' || retentionCollision(row)) requireVacantRetention(row.attempt);
-        else if (digest(documentBytes(retainedReportPath(row.attempt))) !== row.priorReportExpected?.digest) {
-          fail('stage-report-retention-unverified');
+        else {
+          let backupDigest = row.priorReportExpected?.digest;
+          // Only older write failures omitted the expected snapshot. Use the original bound owner's evidence, not the refusal's observation.
+          if (row.reason === 'stage-prior-report-unverified' && !Object.hasOwn(row, 'priorReportExpected')) {
+            prerequisite = 'report';
+            if (!report || !owner || owner.workflow !== row.workflow || owner.base !== row.base || owner.route !== row.route ||
+                typeof owner.session !== 'string' || !owner.session || expected.ownerSession !== owner.session ||
+                !/^[a-f0-9]{40}$/.test(owner.head) || expected.candidate !== owner.head || !/^[a-f0-9]{64}$/.test(expected.digest)) {
+              fail('stage-prior-report-identity-unverified');
+            }
+            backupDigest = expected.digest;
+            prerequisite = 'retention';
+          }
+          if (digest(documentBytes(retainedReportPath(row.attempt))) !== backupDigest) fail('stage-report-retention-unverified');
         }
         prerequisite = 'report';
       }
-      const owner = priorReportEvidence(entries, row, parent, report);
-      const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
       if (report) {
         if (before?.path !== report || (before.digest !== null && !/^[a-f0-9]{64}$/.test(before.digest)) ||
             expected && (!owner.session || expected.ownerSession !== owner.session || expected.candidate !== owner.head) ||
