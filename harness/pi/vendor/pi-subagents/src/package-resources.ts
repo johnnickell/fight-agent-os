@@ -207,6 +207,7 @@ export function setProjectTrusted(trusted: boolean): void {
 
 /** Reset every session-scoped value. Tests only — the extension never un-loads. */
 export function resetPackageState(): void {
+  sessionSource = undefined;
   agentsGate = undefined;
   workflowsGate = undefined;
   projectTrustedState = false;
@@ -391,6 +392,33 @@ export function resolveDeclaredPaths(
 
 // ---- Package enumeration ----
 
+// A host with side-by-side installations can keep its own package source
+// stable across fresh settings reads. Standalone installations have no resolver.
+let sessionSource: ((source: string) => string) | undefined;
+
+export function selectSessionSource(resolveSource: (source: string) => string): void {
+  sessionSource = resolveSource;
+  invalidatePackageCache();
+}
+
+export function sessionPackages(manager: SettingsManager): SettingsManager {
+  const select = sessionSource;
+  if (!select) return manager;
+  const current = manager.getGlobalSettings.bind(manager);
+  // The SDK reloads settings during discovery. Project trust, filters and all
+  // other settings still come from Pi. Never write this view to user settings.
+  manager.getGlobalSettings = () => {
+    const settings = current();
+    return {
+      ...settings,
+      packages: settings.packages?.map(item => typeof item === "string"
+        ? select(item)
+        : { ...item, source: select(item.source) }),
+    };
+  };
+  return manager;
+}
+
 interface ConfiguredPackageRow {
   source: string;
   scope: "user" | "project";
@@ -408,7 +436,7 @@ function configuredPackages(cwd: string, projectTrusted: boolean): ConfiguredPac
   try {
     if (typeof DefaultPackageManager !== "function") return [];
     const agentDir = getAgentDir();
-    const settingsManager = SettingsManager.create(cwd, agentDir, { projectTrusted });
+    const settingsManager = sessionPackages(SettingsManager.create(cwd, agentDir, { projectTrusted }));
     const manager = new DefaultPackageManager({ cwd, agentDir, settingsManager });
     if (typeof manager.listConfiguredPackages !== "function") return [];
     return manager.listConfiguredPackages();
