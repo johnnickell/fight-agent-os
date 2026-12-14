@@ -139,20 +139,59 @@ compatible Fight supplier checkout while the selected worktree is still register
 ```
 
 For a different project add `--project-root /absolute/canonical/app` to `plan`. Confirm the exact `checkout`,
-`previous_host`, `mailpit_url` and `previous_tool_urls`, and check that `next_host` is null and `next_tool_urls` is empty. Run
-`./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. Then use
-`./bin/local-domain status` from the same supplier to confirm that the selected binding is absent and peer
-bindings remain before removing source. On resume, check status first: a confirmed absent binding needs no
-new removal. If the plan is stale and the exact binding remains, preview it again. A failed or uncertain
-removal holds source only until a successful inventory confirms absence. Keep the checkout registered; an
-inventory error is not absence. This removes the app binding and any saved inbox and browser tool opt-ins for that
-checkout. It does not remove the project enrollment, DNS, trust or shared project leaf.
+`previous_host`, `mailpit_url` and `previous_tool_urls`, and check that `next_host` is null and `next_tool_urls`
+is empty. **Before applying**, save the preview's complete `retirement` JSON object in private consumer state
+outside disposable source. Keep it with the original supplier, repository, checkout, binding and runtime
+locator evidence. Do not reconstruct it from a hostname, Checkout UUID, plan filename or a later inventory.
+Run `./bin/local-domain apply /absolute/path/printed/by/plan.json` with the exact plan just reviewed. One
+atomic registry replacement removes only that binding and its saved inbox/tool choices and records the
+retirement. It does not remove the enrollment, DNS, trust or shared project leaf.
+
+Use the same supplier and pass the saved JSON object as a single argument:
+
+```sh
+./bin/local-domain status --expect-registry "$registry_uuid"
+./bin/local-domain retirement "$proof_json"
+./bin/local-domain with-retirement "$proof_json" registered -- /absolute/consumer-source-guard args
+./bin/local-domain with-retirement "$proof_json" removed -- /absolute/consumer-state-guard args
+```
+
+- `status` returns `availability`, `registry_id`, `version` and `projects`. `available` with `{}` projects means
+  an initialized empty registry. `legacy` is readable but has no retirement identity. `missing`, `unreadable`,
+  `invalid` and `replaced` exit nonzero with no inventory. `--expect-registry` compares the original UUID,
+  not the registry content. Inspection never initializes anything.
+- `retirement` returns `state` and `cleanup`. `retired` means the exact result committed, even if the apply
+  acknowledgment or plan is gone. `cleanup` is `registered`, `removed` (both the original source and native
+  registration are gone), or `hold`. The read is a snapshot, not permission to act. `uncommitted` means no
+  matching operation is recorded; it does not prove that a binding is absent. For an interrupted apply, retry
+  the exact pending plan only if it still matches. If stale but the exact original binding remains, preview
+  again. Otherwise preserve source, registration and saved state and reconcile with the original supplier.
+- `with-retirement` verifies the proof and requested phase under the registry lock, then starts the named
+  consumer command without shell expansion. Nonzero means held or the child did not confirm success; reconcile
+  its actual effects before retrying. Supply a **synchronous, independently guarded** command that compares its
+  intended effect against the saved consumer evidence, enforces all its ordinary source/runtime guards and
+  completes before exiting. Leave inherited file descriptor 3 open throughout the effect, including in any
+  process that continues if the parent is interrupted. Do not detach cleanup, recursively call a registry
+  writer, or use a successful child as authorization for a later operation outside the lock.
+
+A replacement binding can permanently hold old cleanup even after it is itself removed. Historical retirement
+is still queryable; primary and explicitly stale registrations never authorize worktree cleanup. Results live
+in the original `hosts.json` for that registry's lifetime. Losing, resetting or replacing the registry does not
+turn an old result into proof against a new registry. Keep the original data until all dependent cleanup is
+reconciled. The lock coordinates maintained local-domain writers; it does not cover manual file replacement,
+restoring old snapshots, old tools that don't preserve retirement metadata, or independent Git/runtime changes.
+Do not mix writer versions. Consumer guards still own those independent changes and their effects.
+
+Ordinary writes add an identity to existing v1/v2 registries without changing enrollment or inventing receipts
+for prior removals. To prepare an existing legacy registry before its first retirement, inspect it and run
+`./bin/local-domain initialize` explicitly; the same command can create a new empty registry for a new
+installation. Never initialize a missing original registry as a retry or infer prior retirement from the result.
 
 A registered consumer may keep a legacy `var/worktrees/<project>/locator.json` containing exactly
 `path`, `branch`, `project` and `enrolled: true`. Use the full registered path for removal. The live branch,
 path-derived project and checkout UUID must match. Apply rechecks the locator and runtime directory identity
 under the registry lock. Stop the selected gateway first. Keep the locator in place for the consumer's own
-cleanup after confirming absence. This compatibility applies only to binding removal.
+cleanup after verifying the retirement. This compatibility applies to retirement planning and verification.
 
 ### Plan safety
 
@@ -163,8 +202,9 @@ TASK labels include ten SHA-256 hexadecimal characters of that canonical UUID.
 If Git reuses a linked worktree's administrative directory, startup refuses the previous binding.
 Run `bin/local-domain plan --remove --worktree /exact/path`. Verify the previous host and apply that exact
 plan to retire only the recorded row. The replacement checkout, its Git marker, commits and peer bindings
-are preserved. Then use normal TASK enrollment to obtain its own hostname. If you prepared a plan before
-switching from the Python tools to PHP, preview it again; the registry itself keeps the existing format.
+are preserved. That retirement is historical only and never authorizes deletion of the replacement checkout.
+Then use normal TASK enrollment to obtain its own hostname. Preview pre-upgrade removal plans again; they
+lack a saved retirement proof.
 
 ## Repository startup and worktree environments
 

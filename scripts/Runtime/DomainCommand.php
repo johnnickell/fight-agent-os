@@ -69,6 +69,13 @@ final class DomainCommand
             DomainTool::inventory($projects);
         }
         $willBeEnabled = (bool) ($desired['mailpit'] ?? false);
+        $operation = Native::uuid();
+        $retirement = null;
+        if ($remove) {
+            Native::require(isset($data['registry_id']) && $current !== null,
+                'Initialize the original registry before planning retirement');
+            $retirement = DomainRetirement::proof($supplier, $data['registry_id'], $operation, $target, $current);
+        }
         $proposal = [
             'version'   => 1,
             'owner'     => $supplier,
@@ -86,7 +93,10 @@ final class DomainCommand
         if ($target->enrolledLocatorPin !== null) {
             $proposal['enrolled_locator'] = $target->enrolledLocatorPin;
         }
-        $path = self::plans($supplier).'/'.Native::uuid().'.json';
+        if ($retirement !== null) {
+            $proposal['retirement'] = $retirement;
+        }
+        $path = self::plans($supplier).'/'.$operation.'.json';
         Native::writePrivate($path, Native::json($proposal, JSON_PRETTY_PRINT)."\n");
         $effects = [$remove ? 'Remove selected hostname binding' : 'Register project namespace and Checkout UUID'];
         if ($wasEnabled !== $willBeEnabled) {
@@ -112,7 +122,7 @@ final class DomainCommand
             'next_tool_urls'             => self::toolUrls($desired),
             'effects'                    => $effects,
             'separate_operations'        => ['DNS enrollment', 'Project leaf preparation', 'Supplier and app startup']
-        ], JSON_PRETTY_PRINT)."\n";
+        ] + ($retirement === null ? [] : ['retirement' => $retirement]), JSON_PRETTY_PRINT)."\n";
     }
 
     /**
@@ -226,7 +236,16 @@ final class DomainCommand
                     'Invalid planned binding'
                 );
             }
-            DomainBinding::persist($supplier, $data, $target, $zone, $desired);
+            $retirement = $proposal['retirement'] ?? null;
+            if ($desired === null) {
+                $current = DomainBinding::current($target, $supplier, remove: true);
+                Native::require(isset($data['registry_id']) && $current !== null && DomainRetirement::valid($retirement)
+                    && basename($path) === $retirement['operation'].'.json'
+                    && $retirement === DomainRetirement::proof(
+                        $supplier, $data['registry_id'], $retirement['operation'], $target, $current
+                    ), 'Retirement identity changed; prepare a fresh plan');
+            }
+            DomainBinding::persist($supplier, $data, $target, $zone, $desired, $retirement);
             Native::require(unlink($path), 'Registration applied but consumed plan could not be removed');
         });
         echo "Local registration applied; DNS, trust, proxy and application state were not changed.\n";
