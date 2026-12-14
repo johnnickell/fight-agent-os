@@ -60,9 +60,12 @@ Use observed frequency, measured or estimated model cost, correction effort and 
 of projecting an unsupported saving. Consider removing redundant work or reusing an existing tool before
 proposing code. Keep practices to preserve and open questions separate from selectable changes.
 
-Use the [shared selectable findings format](../audit-code/references/selectable-findings.md) for report versions,
-finding IDs and selection checks. For each proposal, name the responsible repository and a concrete verification
-case with its expected result, not just the rule being proposed. Default to unselected. End with `Next:` asking for this report name, version
-and exact IDs if there are proposals. For a valid selection return only the shared chat-only draft request for
-Writing for Agents; do not invoke it. With no actionable proposal, use `Next:` to say no change from this sample,
-point to existing work, or ask its owner for the exact shareable evidence needed. Stop there.
+Read and apply the [shared selectable findings format](../audit-code/references/selectable-findings.md) before
+issuing a selectable report or turning a selection into a draft. If you cannot read the format, name the missing
+reference and stop before offering a selection or draft.
+
+With no actionable proposal, use `Next:` to say no change from this sample, point to existing work, or ask its
+owner for the exact shareable evidence needed. For a valid selection, return only the copyable, chat-only draft
+request for Writing for Agents; do not invoke it. Before replying, check the draft itself against the shared
+format. Carry over the report's selected scope and exact inspected revision. The draft must make sense without
+this chat or the underlying run evidence.
