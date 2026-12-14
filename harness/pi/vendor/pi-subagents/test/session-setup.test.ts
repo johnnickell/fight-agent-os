@@ -81,7 +81,7 @@ describe("trusted host setup for programmatic spawns", () => {
   }
 
   it("advertises the setup and bound-root capabilities without relying on a version", () => {
-    expect(registry().capabilities).toEqual({ beforeSessionStart: true, boundRootSession: true });
+    expect(registry().capabilities).toMatchObject({ beforeSessionStart: true, boundRootSession: true });
   });
 
   it("awaits setup before real session_start and prompting, using only the bound parent", async () => {

@@ -46,6 +46,62 @@ All profiles use the engine's unscoped extension selector `agent-os-pi`, append 
 contexts and disable raw transcript output. The deterministic tool policy, if separately selected, refuses
 Agent delegation at its tool boundary; SDK/extension OS calls are not sandboxed by that policy.
 
+## Bounded Audit Runs
+
+Use the ordinary single auditor for private saved runs and small questions. The team is an opt-in experiment
+for **approved shareable excerpts**, not permission to copy private transcripts or follow new source paths.
+In a native Pi terminal with the Fight package loaded, select `/skill:audit-runs` and say you are preparing a
+team packet and that Pi should wait. Then enter one of these commands yourself:
+
+```text
+/fight-audit-runs team /absolute/packet.json
+/fight-audit-runs single /absolute/packet.json
+/fight-audit-runs cancel
+```
+
+`single` is the matched comparison on the same packet, not a replacement for the full single-auditor skill.
+A stage-bound or deterministic-policy session cannot use this command. There is no model-callable dispatcher.
+A new parent turn, settings change or shutdown also stops the audit. Do not retry unsettled workers.
+
+Supply one regular JSON file of at most 16 KiB. Choose one to four distinct questions or run partitions.
+Give each up to 12 uniquely labeled excerpts. Include revisions and selection limits in the scope. Only the
+operator reads or selects the packet; source labels are not opened by workers. Example:
+
+```json
+{
+  "scope": "Synthetic Build run with a wrong-revision retry and a repeated check",
+  "budget": {"seconds": 90, "calls": 4, "outputTokens": 16384},
+  "assignments": [
+    {"question": "Why did the retry happen?", "evidence": [{"ref": "run A, event 2", "excerpt": "Wrong revision. Retried on the correct revision and passed."}]},
+    {"question": "What was repeated?", "evidence": [{"ref": "run A, event 7", "excerpt": "Repeated the same passing gate for three minutes after a comment-only change."}]}
+  ]
+}
+```
+
+The engine uses the shipped `fight-explorer` definition in fresh evidence-only sessions. Explorers receive
+only their assignment. The citation reviewer and coordinator receive the packet and relevant handoffs to
+check duplicates, conflicting claims and missing coverage. No child gets parent prompts or history, tools,
+workflow authority, or a saved child conversation. Reports and the engine's ordinary result records stay in
+the owning Pi session. This is not an OS sandbox.
+
+The exact pins are `openai-codex/gpt-6.2-sol` at high for synthesis and citation review and
+`openai-codex/gpt-6.1-terra` at medium for exploration. If an exact model, the shipped profile or required
+engine hooks are unavailable, the command does not substitute anything. One provider request per child, no
+request retries, at most four concurrent explorers, and a shared 1–600 second deadline. A team needs one call
+per assignment plus two for reconciliation and synthesis, all reserved up front; single needs one. Divide the
+chosen output budget (up to 24,576 tokens) evenly over those calls, at least 512 each. Input is bounded by
+packet and per-request serialized context size (64 KiB), not by a provider tokenizer. The report shows actual
+Pi usage, including input and cache tokens where recorded, across explorers, review and synthesis. Count only
+observed samples and keep estimated cost separate from charges. A cancelled or missing worker may have unknown
+usage. Observed routing is Pi's assistant-message identity, not independent backend attestation.
+
+The [private installed SDK exercise](tests/native/audit-team.mjs) intercepts the transport and checks request
+routing, cancellation, citations, coverage and accounting on the same synthetic inputs. It cannot qualify live
+model accuracy, elapsed time or charges. Before recommending a team, use both modes on the same approved
+cases with live routing, score cited facts and omissions against the evidence, and compare elapsed time and total
+usage including coordination. Keep single-auditor operation if the team does not improve the result enough to
+justify its overhead.
+
 <a id="all-role-build-bootstrap"></a>
 
 ## All-role Build default

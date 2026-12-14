@@ -565,6 +565,7 @@ export interface RunOptions {
   onSessionCreated?: (session: AgentSession) => void;
   /** Session directory supplied by the host for a fresh persistent child. */
   sessionDir?: string;
+  evidenceOnly?: boolean;
   /**
    * Trusted host setup, awaited before binding extensions or prompting. Factories
    * have already loaded; session_start has not fired. Rejection or cancellation
@@ -822,11 +823,10 @@ export async function runAgent(
   // They differ only for SpawnOptions.cwd spawns (config stays with the parent).
   const configCwd = options.configCwd ?? effectiveCwd;
 
-  const env = await detectEnv(options.pi, effectiveCwd);
+  const env = options.evidenceOnly ? undefined : await detectEnv(options.pi, effectiveCwd);
 
-  // Get parent system prompt for append-mode agents, without the sections the
-  // child session renders itself (skills, cwd, extension sections).
-  const parentSystemPrompt = inheritableParentPrompt(ctx.getSystemPrompt(), ctx.cwd);
+  // Do not include the parent's effective system prompt in an evidence-only worker.
+  const parentSystemPrompt = env && inheritableParentPrompt(ctx.getSystemPrompt(), ctx.cwd);
 
   // Build prompt extras (memory, skill preloading)
   const extras: PromptExtras = {};
@@ -835,7 +835,7 @@ export async function runAgent(
 
   // Resolved here, not by each caller: mention and RPC spawns pass no `isolated`,
   // and the agent file's value must hold on every path.
-  const isolated = agentConfig?.isolated ?? options.isolated;
+  const isolated = options.evidenceOnly || (agentConfig?.isolated ?? options.isolated);
   // Resolve extensions/skills: isolated overrides to false
   const extensions = isolated ? false : config.extensions;
   // Nulling excludes under isolated also suppresses the orphaned-exclude warning —
@@ -851,11 +851,11 @@ export async function runAgent(
     }
   }
 
-  let toolNames = getToolNamesForType(type);
+  let toolNames = options.evidenceOnly ? [] : getToolNamesForType(type);
 
   // Persistent memory: detect write capability and branch accordingly.
   // Account for disallowedTools — a tool in the base set but on the denylist is not truly available.
-  if (agentConfig?.memory) {
+  if (!options.evidenceOnly && agentConfig?.memory) {
     const existingNames = new Set(toolNames);
     const denied = agentConfig.disallowedTools ? new Set(agentConfig.disallowedTools) : undefined;
     const effectivelyHas = (name: string) => existingNames.has(name) && !denied?.has(name);
@@ -876,7 +876,9 @@ export async function runAgent(
 
   // Build system prompt from agent config
   let systemPrompt: string;
-  if (agentConfig) {
+  if (!env) {
+    systemPrompt = agentConfig?.systemPrompt ?? '';
+  } else if (agentConfig) {
     systemPrompt = buildAgentPrompt(agentConfig, effectiveCwd, env, parentSystemPrompt, extras);
   } else {
     // Unknown type fallback: spread the canonical general-purpose config (defensive —
@@ -954,14 +956,16 @@ export async function runAgent(
   // to trust would load its `.pi` extensions and settings, and pi's built-in MCP
   // would start the stdio servers in its `.pi/mcp.json`.
   const projectTrusted = ctx.isProjectTrusted();
-  const settingsManager = sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted }));
+  const settingsManager = options.evidenceOnly
+    ? SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } })
+    : sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted }));
   // That trust covers the parent's project (`configCwd`), not a directory a spawn
   // was sent into. The session answers `ctx.isProjectTrusted()` for its own cwd,
   // which pi's MCP uses to read `<cwd>/.pi/mcp.json` — so a cross-directory session
   // keeps the parent project's settings but reports its cwd as untrusted. The
   // loader keeps the trusted manager: it loads the parent project's extensions.
   const sessionSettingsManager =
-    resolve(effectiveCwd) === resolve(configCwd)
+    options.evidenceOnly || resolve(effectiveCwd) === resolve(configCwd)
       ? settingsManager
       : Object.assign(sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted })), {
           isProjectTrusted: () => false,
@@ -1242,9 +1246,9 @@ export async function runAgent(
   // Frontmatter wins when it says anything; otherwise the project default,
   // which `rememberAgents` supplies for top-level agents only. Same precedence
   // as `outputTranscript`.
-  const persistSession = options.sessionDir !== undefined || (agentConfig?.persistSession ?? (!options.nested && rememberAgents));
+  const persistSession = !options.evidenceOnly && (options.sessionDir !== undefined || (agentConfig?.persistSession ?? (!options.nested && rememberAgents)));
   const parentSessionFile = ctx.sessionManager?.getSessionFile?.();
-  const sessionManager = options.resumeSessionFile
+  const sessionManager = !options.evidenceOnly && options.resumeSessionFile
     // Reopening an existing conversation: the file already carries its own
     // header (cwd, parent) and history, so none of the create-time options
     // apply. `sessionDir` still matters for a later /new or /branch off it.
@@ -1356,7 +1360,7 @@ export async function runAgent(
   // fresh conversation — a reopened one already holds its history, and a live
   // resume never re-sends the parent's either.
   let effectivePrompt = prompt;
-  if (options.inheritContext && !options.resumeSessionFile) {
+  if (!options.evidenceOnly && options.inheritContext && !options.resumeSessionFile) {
     const parentContext = buildParentContext(ctx);
     if (parentContext) {
       effectivePrompt = parentContext + prompt;

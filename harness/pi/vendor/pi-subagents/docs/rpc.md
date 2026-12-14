@@ -96,6 +96,13 @@ or registry `ctx` argument. Setup checks the same parent before and after awaiti
 setup cannot attach to a replacement session. Parent metadata alone grants no application/workflow authority;
 that remains the host's responsibility.
 
+The bundled Fight engine also advertises `requiredAgentFile` and `evidenceOnly`. A host can require the exact
+loaded agent definition (no fallback or shadowing) and request a fresh evidence-only child. That child uses
+its role text without the parent's system prompt, history or memory. It starts no tools, extensions or skills,
+does not create a worktree, and uses in-memory settings and sessions with retries and compaction disabled.
+These options do not grant a stage, sandbox local code or enforce a provider budget; the caller owns routing,
+request limits and settlement.
+
 ### Names that look right and are not
 
 One of these already shipped as a bug in this project's own README example, so it is worth reading the table even if you are sure.
