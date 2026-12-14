@@ -171,7 +171,7 @@ final class Command
             $slug = strtolower($task);
             $entries = $this->environments(slots: $this->slots($slug, $oid), task: $slug);
             self::checkCompetingPaths($entries);
-            $active = array_values(array_filter($entries, fn (array $entry): bool => !$this->retired($entry)));
+            $active = array_values(array_filter($entries, fn (array $entry): bool => !$this->checkRetired($entry)));
             Native::require(
                 count($active) <= 1,
                 'Ambiguous QA sessions: '.implode(', ', array_column($active, 'path'))
@@ -238,19 +238,8 @@ final class Command
         ['path' => $checkout, 'branch' => $branch, 'revision' => $oid, 'task' => $task] = $entry;
         $registration = ['path' => $checkout, 'branch' => $branch];
         $installation = new Installation($this->main, $checkout, $project, $registration, true);
-        Native::require(
-            !Native::exists($checkout) && Native::canonical($checkout) === $checkout,
-            'QA path occupied/aliased; never adopt/reuse unknown source'
-        );
-        Native::require(
-            !Native::exists($installation->state()) && !Native::exists($installation->cache()),
-            'QA state/cache already exists; never adopt unknown output'
-        );
-        Native::require($this->runtimeAbsent($installation), 'QA native resources exist; never adopt unknown output');
-        Native::require(
-            !in_array($branch, array_column(Native::registrations($this->main), 'branch'), true),
-            'QA ref already has a registered owner'
-        );
+        $hold = $this->vacancyHold(strtolower($task), $oid);
+        Native::require($hold === null, $hold ?? '');
         $ref = Native::text([
             'git', 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads/'.$branch
         ], $this->main);
@@ -375,29 +364,53 @@ final class Command
     }
 
     /**
-     * Checks whether an unchanged retained ref is the only remaining resource
+     * Recognizes an unchanged retained ref and refuses any unowned residue
      *
      * @phpstan-param Entry $entry
      */
-    private function retired(array $entry): bool
+    private function checkRetired(array $entry): bool
     {
         if (($entry['ref_revision'] ?? null) !== $entry['revision']) {
             return false;
         }
-        $installation = $this->installation($entry);
-        if (
-            Native::exists($entry['path']) || Native::exists($installation->state())
-            || Native::exists($installation->cache())
-        ) {
-            return false;
-        }
+        $hold = $this->vacancyHold(strtolower($entry['task']), $entry['revision']);
+        Native::require($hold === null, $hold ?? '');
+
+        return true;
+    }
+
+    /**
+     * Finds the first evidence that a fixed QA slot is not vacant without claiming it
+     */
+    private function vacancyHold(string $task, string $oid): ?string
+    {
+        $slots = $this->slots($task, $oid);
+        $branch = 'qa/'.$task.'/'.$oid;
         foreach (Native::registrations($this->main) as $native) {
-            if ($native['path'] === $entry['path'] || $native['branch'] === $entry['branch']) {
-                return false;
+            if ($native['branch'] === $branch || in_array($native['path'], $slots, true)) {
+                return 'QA slot or ref already has a registered owner: '.$native['path'];
+            }
+        }
+        foreach ($slots as $checkout) {
+            WorktreeLayout::check($checkout);
+            $installation = new Installation(
+                $this->main,
+                $checkout,
+                Installation::project($this->main, $checkout),
+                null,
+                true
+            );
+            foreach ([$checkout, $installation->state(), $installation->cache()] as $path) {
+                if (Native::exists($path)) {
+                    return 'Unowned QA path retained: '.$path;
+                }
+            }
+            if (!$this->runtimeAbsent($installation)) {
+                return 'Unowned QA native resources retained: '.$installation->project.' ('.$checkout.')';
             }
         }
 
-        return $this->runtimeAbsent($installation);
+        return null;
     }
 
     /**
@@ -428,6 +441,22 @@ final class Command
      */
     private function state(array $entry): array
     {
+        if (($entry['ref_revision'] ?? null) === $entry['revision']) {
+            $checkout = $entry['path'];
+            $hold = $this->vacancyHold(strtolower($entry['task']), $entry['revision']);
+
+            return [
+                'task'            => $entry['task'],
+                'revision'        => $entry['revision'],
+                'actual_revision' => $entry['ref_revision'],
+                'checkout'        => $checkout,
+                'project'         => Installation::project($this->main, $checkout),
+                'status'          => $hold === null ? 'stopped (retained ref only)' : 'partial',
+                'url'             => null,
+                'down'            => $hold === null ? $this->downCommand($checkout) : null,
+                'hold'            => $hold
+            ];
+        }
         $installation = $this->installation($entry);
         $checkout = $entry['path'];
         $ids = Native::ids($this->main, 'containers', $installation->project);
@@ -471,7 +500,7 @@ final class Command
         }
         if (isset($entry['ref_revision'])) {
             $actual ??= $entry['ref_revision'];
-            $status = $this->retired($entry) ? 'stopped (retained ref only)' : 'partial';
+            $status = 'partial';
         }
 
         return [
@@ -508,8 +537,9 @@ final class Command
                 try {
                     $rows[] = $this->state($entry);
                     continue;
-                } catch (Throwable) {
+                } catch (Throwable $error) {
                     $inventory = 'incomplete';
+                    fwrite(STDERR, 'QA inventory incomplete: '.self::diagnostic($error)."\n");
                 }
             }
             $rows[] = [
@@ -568,6 +598,13 @@ final class Command
 
         if ($requested === null) {
             $this->checkSlotState($this->slots(strtolower($entry['task']), $entry['revision']));
+        }
+
+        foreach ($entries as $candidate) {
+            if ($candidate['branch'] === $branch && isset($candidate['ref_revision'])) {
+                $this->checkRetired($candidate);
+                break;
+            }
         }
 
         return $this->dispose($entry);
