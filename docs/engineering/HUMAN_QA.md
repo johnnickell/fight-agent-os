@@ -95,12 +95,13 @@ prove a browser journey.
 ## Inspect and finish explicitly
 
 List is read-only. It combines native QA refs/registration with existing interrupted teardown locators and
-queries Docker. Each row has TASK, full requested/actual OID, checkout, status and exact down selector; it prints
-a URL only after live HTTPS verification. Missing/failed inventory is nonzero/unavailable, never an empty success.
-`partial` includes interrupted allocation/setup; `stopped` includes prepared but stopped services. Worktrunk's
-intentionally retained unmerged ref is labeled separately, not reported as a running stack.
+queries Docker. It reports TASK, full requested/actual OID, status and, for an owned checkout, its path and exact
+down selector. It prints a URL only after live HTTPS verification. Missing/failed inventory is nonzero/unavailable,
+never an empty success. `partial` includes interrupted allocation/setup; `stopped` includes prepared but stopped
+services. A retained ref without a registration or locator has no checkout or down selector.
 
-Existing QA registrations and teardown locators keep their exact path. List and reuse recognize
+Existing QA registrations and teardown locators keep their exact path. The layout declaration applies only to new
+allocations; an invalid declaration does not block inventory, reuse or exact down. List and reuse recognize
 `<main>/.runs/worktrees/`, the [repository-scoped sibling layout](LOCAL_TOOLING.md#worktree-layout-support),
 and the former flat `<main-parent>/.worktrees/`. Each uses the matching `qa-task-NNNNN-FULL_OID` slug.
 List folds a registration and its locator into one row. If a full OID matches independent QA refs, use the

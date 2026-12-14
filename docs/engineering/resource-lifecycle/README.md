@@ -43,12 +43,13 @@ is historical; see the [current default](../LOCAL_TOOLING.md#worktree-layout-sup
 
 ![Fresh allocation reads the target declaration and keeps coordination in canonical main](worktree-allocation.png)
 
-**Existing implementation at `15f83ccd822069c0a6c96e145ccc8e4e1b1172de`.**
+**Current allocation flow.** The original source trace used `15f83ccd822069c0a6c96e145ccc8e4e1b1172de`,
+where QA could read the declaration too early. The repaired QA order below matches the unchanged image.
 [Editable Python](worktree-allocation.py) · [Layout contract and command](../LOCAL_TOOLING.md#worktree-layout-support).
 
 | Step | Source or instruction trace |
 |---|---|
-| 1 | The [Build skill](../../../.pi/skills/build/SKILL.md) keeps explicit choices, registered checkouts and saved run context. [Sync](../../../.pi/skills/sync/SKILL.md) uses the same rule for a fresh recreation, not for a retry. [`Command::up`](../../../scripts/HumanQa/Command.php) checks for an existing QA owner before allocating. |
+| 1 | The [Build skill](../../../.pi/skills/build/SKILL.md) keeps explicit choices, registered checkouts and saved run context. [Sync](../../../.pi/skills/sync/SKILL.md) uses the same rule for a fresh recreation, not for a retry. [`Command::environments`](../../../scripts/HumanQa/Command.php) discovers QA registrations and locators without reading the declaration; `Command::up` reads it only to select a fresh checkout. |
 | 2–3 | The [target declaration](../../../.config/fight-worktree-layout) selects the sibling source root for a new registration. [`WorktreeLayout::allocationRoot`](../../../scripts/Runtime/WorktreeLayout.php) reads it for QA. [`replacementCheckout`](../../../harness/pi/src/build/repair-owner.mjs) selects a fresh reopened Build path, but retains a path already in its checkpoint. |
 | 4 | [`Installation::prepare`](../../../scripts/Runtime/Installation.php) keeps the path-derived Compose identity and pins the matching runtime. The path selection trace above explains how older state remains usable. |
 
