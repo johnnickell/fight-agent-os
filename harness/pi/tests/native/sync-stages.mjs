@@ -2,10 +2,10 @@
 // remote. The gh fixture describes exactly one open PR backed by those Git refs.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
-export async function exerciseSync({ fixture, root, git, start, stop, dispatch, refuse, fresh, respond, shell, done, interrupted }) {
+export async function exerciseSync({ fixture, root, git, start, stop, dispatch, refuse, fresh, respond, shell, done, interrupted, candidateScope }) {
   const branch = 'topic/controlled-consumer', pr = 'https://github.com/fight-fixtures/target/pull/27';
   const remote = join(fixture, 'remote.git'), bin = join(fixture, 'bin');
   const actualGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
@@ -56,24 +56,49 @@ console.log(JSON.stringify({url:'${pr}',state:'OPEN',title:'TASK-00561 fixture',
     const candidate = git('rev-parse', 'HEAD');
     assert.equal(git('rev-parse', 'HEAD^1'), publishedHead);
     assert.equal(git('rev-parse', 'HEAD^2'), baseHead);
-    const dir = join(root, '.runs/tasks/TASK-00561/runs');
-    mkdirSync(dir, { recursive: true });
-    const handoff = join(dir, 'sync-integration.md');
+    const runs = join(root, '.runs/tasks/TASK-00561/runs');
+    const dir = join(runs, basename(dirname(engineer.context)));
+    const legacy = join(runs, 'sync-integration.md');
+    const handoff = candidateScope ? legacy : join(dir, 'sync-integration.md');
+    assert.equal(integration.sync.handoff, candidateScope ? undefined : handoff);
+    mkdirSync(candidateScope ? runs : dir, { recursive: true });
     const verify = request('sync-verify-existing', 'engineer');
     respond([shell('git diff --check HEAD^1 HEAD && git diff --check HEAD^2 HEAD'), done()]);
     assert.equal((await dispatch(session, verify)).sync.action, 'verify-integration');
-    writeFileSync(handoff, 'Fixture verification only\nSync verified: ' + candidate + ' ' + baseHead + ' ' + pr + '\n');
+    const verified = 'Fixture verification only\nSync verified: ' + candidate + ' ' + baseHead + ' ' + pr + '\n';
+    if (!candidateScope) {
+      writeFileSync(legacy, verified);
+      await refuse(session, request('sync-orphan-legacy', 'land'), /sync-verified-handoff-required/, 'new Sync never borrows a task-wide handoff');
+      unlinkSync(legacy);
+    }
+    writeFileSync(handoff, verified);
+    const roots = readdirSync(join(root, '.runs')).sort();
+    assert.deepEqual(roots, ['build', 'qa', 'reviews', 'tasks']);
     const publish = request('sync-publish', 'land');
     // Lose the worker response immediately after its actual non-force Git push.
-    respond([shell('git push fixture HEAD:refs/heads/' + branch + ' && echo push >> .runs/pushes'), interrupted()]);
+    const pushes = join(dirname(handoff), 'pushes');
+    respond([shell('git push fixture HEAD:refs/heads/' + branch + ' && echo push >> ' + JSON.stringify(pushes)), interrupted()]);
     const lost = await dispatch(session, publish, true);
     assert.equal(lost.sync.action, 'update-pr'); assert.equal(lost.executionSettled, true);
     assert.equal(remoteHead(branch), candidate);
     await stop(session); session = await start();
+    assert.deepEqual(readdirSync(join(root, '.runs')).sort(), roots);
     respond([done()]);
-    const resumed = await dispatch(session, request('sync-already-published', 'land'));
+    const resume = request('sync-already-published', 'land');
+    const resumed = await dispatch(session, resume);
     assert.equal(resumed.sync.action, 'verify-published');
-    assert.equal(readFileSync(join(root, '.runs/pushes'), 'utf8'), 'push\n');
+    assert.equal(resumed.sync.handoff, candidateScope ? undefined : handoff);
+    assert.equal(readFileSync(handoff, 'utf8'), verified);
+    assert.equal(readFileSync(pushes, 'utf8'), 'push\n');
+    assert.deepEqual(readdirSync(join(root, '.runs')).sort(), roots);
+    if (candidateScope) {
+      const migrated = candidateScope(resume, dir);
+      assert.deepEqual([migrated.action, migrated.handoff], ['verify-published', legacy]);
+      assert.equal(existsSync(dir), false, 'compatibility reads must not allocate or mirror evidence');
+      console.log('PASS: older installed host resumed its legacy handoff; candidate reader verified the same bytes in place');
+    } else {
+      assert.equal(existsSync(legacy), false);
+    }
     assert.equal(remoteHead(branch), candidate);
 
     // Two owners make incompatible edits to the same accepted policy.
@@ -88,7 +113,7 @@ console.log(JSON.stringify({url:'${pr}',state:'OPEN',title:'TASK-00561 fixture',
     assert.match(git('ls-files', '--unmerged'), /policy/);
     await refuse(session, request('sync-conflict-land', 'land', conflicting), /sync-checkout-not-clean/, 'unresolved behavior conflict holds Land');
     assert.equal(remoteHead(branch), nextPublished);
-    assert.equal(readFileSync(join(root, '.runs/pushes'), 'utf8'), 'push\n');
+    assert.equal(readFileSync(pushes, 'utf8'), 'push\n');
     console.log('PASS: same-PR integration and publication, conflicting intent holds Land, lost push acknowledgement resumes verification only');
   } finally {
     if (session) await stop(session);

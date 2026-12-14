@@ -100,6 +100,9 @@ or a repeated approval. For a trusted non-terminal coordinator without a native 
 private `.runs/build/<TASK-ID>/<run>/`. Native Pi owns the shared task `active` directory; do not create, replace
 or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.
+Use the same `<run>` for canonical TASK evidence under `.runs/tasks/<TASK-ID>/runs/<run>/`. Keep Work and
+Land handoffs there and link them from the ledger; independent Review/QA retain their own canonical roots.
+Reuse these locations on resume, even when the original checkout is gone.
 Keep active coordinator/session protected. No duplicate resource registry or permanent local source archive.
 Use the target's resolved runtime/resource procedure; do not import application services into a library.
 For Agent OS, give Work the selected checkout and verification goal. Have Work [prepare the isolated stack](../../../docs/engineering/RESOURCE_LIFECYCLE.md#build-and-browse-an-isolated-agent-os-checkout)

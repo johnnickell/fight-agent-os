@@ -61,7 +61,8 @@ test('resolves a pre-existing run without transferring its approved repair total
   build('sync', { workflow: 'sync' });
   assert.deepEqual(await resolve(), { taskDir });
   const { parent, file, ledger, row, run, approval } = build('original');
-  assert.deepEqual(await resolve(), { taskDir, run, task, parent, file, ledger, context: row.context,
+  const evidenceDir = join(row.base, '.runs/tasks', task, 'runs/original');
+  assert.deepEqual(await resolve(), { taskDir, run, evidenceDir, task, parent, file, ledger, context: row.context,
     previous: row, repairsUsed: 10, limit: 15, checkpoint: approval.id });
   build('second');
   await assert.rejects(resolve, /Multiple Build runs.*original.*second/);

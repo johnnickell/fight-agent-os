@@ -3,7 +3,7 @@ import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, 
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalWorktreeParents, requireRegisteredCheckout, siblingWorktreeRoot, worktreeRoots } from './target.mjs';
+import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
@@ -160,7 +160,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
       if (candidate.branch !== prepared.branch || candidate.head !== prepared.head) {
         hold(`prepared checkout branch or HEAD differs from ${prepared.branch} at ${prepared.head}`);
       }
-      return { taskDir, run, task, file: saved.file, parent, ledger, context: prepared.context, checkout: prepared.checkout,
+      return { taskDir, run, task, evidenceDir: taskEvidenceDir(base, task, run), file: saved.file, parent, ledger, context: prepared.context, checkout: prepared.checkout,
         repairsUsed: prepared.repairsUsed, limit: prepared.repairLimit, checkpoint: entries[0].id };
     }
   }
@@ -199,7 +199,7 @@ export async function resolveBuild({ cwd, task, find, current }) {
       prior = entry;
     }
   }
-  const recovery = { taskDir, run, task, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
+  const recovery = { taskDir, run, task, evidenceDir: taskEvidenceDir(base, task, run), file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: saved.evidence.at(-1).id };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
   let publication, revisionReady, legacyInput, retryWarning;
@@ -228,7 +228,8 @@ export async function resolveBuild({ cwd, task, find, current }) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
   const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
-  return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
+  return { taskDir, run, task, evidenceDir: recovery.evidenceDir, file: saved.file, parent, previous, ledger,
+    context: previous.context, repairsUsed,
     limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...(publication && { publication, prepared, revisionReady, legacyInput }), ...(active && { reopening: active.data, originalCwd: saved.cwd }),
     ...(retryWarning && { retryWarning }),
@@ -463,7 +464,7 @@ export function prepareReopening(run, append, entries = [], authorizeCheckout) {
   if (!run.reopening && (exists(target.checkout) || local)) throw Error(`Replacement ${target.branch} or ${target.checkout} already exists without this Build's checkpoint`);
   verifyReplacementRemote(previous, data, proof.onto);
   const root = dirname(target.checkout);
-  requireCanonicalWorktreeParents(root);
+  requireCanonicalDirectories(root);
   if (!run.reopening) append(reopeningType, data); // Save the exact intent before Git can create anything.
   git(base, 'merge-base', '--is-ancestor', data.onto, proof.onto);
   mkdirSync(root, { recursive: true, mode: 0o700 });
