@@ -9,6 +9,9 @@ namespace Fight\Runtime;
 
 use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\Migrations\Tools\Console\Command\MigrateCommand;
+use FilesystemIterator;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 use RuntimeException;
 use Symfony\Component\Console\Input\ArrayInput;
 use Symfony\Component\Console\Output\NullOutput;
@@ -95,6 +98,15 @@ final readonly class LocalIntegration
             printf("Checkout: %s\nBranch: %s\nCompose project: %s\n", $root, $branch, $this->installation->project);
             $head = $this->git(['rev-parse', '--verify', 'HEAD^{commit}']);
             $this->admit($branch, $head);
+            $launcher = dirname(__DIR__);
+            Native::require(
+                $launcher === $root || Native::text([
+                    'git', '--no-optional-locks', 'status', '--porcelain=v1', '--untracked-files=all',
+                    '--ignore-submodules=none', '--', 'bin', 'scripts'
+                ], $launcher) === '',
+                'Launcher runtime is dirty; use a clean selected checkout'
+            );
+            $runtimeTree = Native::text(['git', 'ls-tree', 'HEAD', '--', 'bin', 'scripts'], $launcher);
             $this->git([
                 'fetch', '--no-tags', '--no-recurse-submodules', '--refmap=', 'origin',
                 'refs/heads/develop:refs/remotes/origin/develop'
@@ -131,6 +143,13 @@ final readonly class LocalIntegration
             throw new RuntimeException('Git integration: failed. '.$error->getMessage(), previous: $error);
         }
 
+        // The launcher, bootstrap and all host runtime classes must come from the same tree as maintenance.
+        $script = $root.'/scripts/integrate.php';
+        Native::require(
+            $runtimeTree === $this->git(['ls-tree', $newHead, '--', 'bin', 'scripts'])
+            && is_file($script) && hash_file('sha256', $script) === $scriptHash,
+            'Runtime prerequisites: failed. Rerun with bin/integrate from the updated selected checkout'
+        );
         $this->refresh($scriptHash);
     }
 
@@ -140,11 +159,6 @@ final readonly class LocalIntegration
     private function refresh(string $scriptHash): void
     {
         $root = $this->installation->checkout;
-        $script = $root.'/scripts/integrate.php';
-        Native::require(
-            is_file($script) && hash_file('sha256', $script) === $scriptHash,
-            'Runtime prerequisites: failed. Rerun with bin/integrate from the updated selected checkout'
-        );
         try {
             foreach (['vendor', 'vendor/composer', 'client/node_modules', '.runs', 'var'] as $path) {
                 $target = $root.'/'.$path;
@@ -269,9 +283,14 @@ final readonly class LocalIntegration
             'client/scripts', 'client/assets', 'client/src', 'packages/react'
         ]);
         $build = $this->installation->outputPath($root.'/var/client/build');
+        $shared = $this->installation->outputPath($root.'/var/client/shared-react');
+        Native::require(Native::canonical($shared) === $shared, 'Shared React output path is aliased');
         $artifactReceipt = $state.'/client.json';
         $saved = json_decode($this->receipt($artifactReceipt), true);
-        if (($saved['input'] ?? null) === $client && $this->recordsMatch($build, $saved['files'] ?? null)) {
+        if (
+            ($saved['input'] ?? null) === $client && $this->recordsMatch($build, $saved['files'] ?? null)
+            && is_string($saved['shared'] ?? null) && $this->outputDigest($shared) === $saved['shared']
+        ) {
             echo "Client assets: skipped (inputs and output files are current)\n";
 
             return;
@@ -285,9 +304,45 @@ final readonly class LocalIntegration
         foreach ($report['outputs'] as $output) {
             $files[$output['name']] = $output['sha256'];
         }
-        Native::require($this->recordsMatch($build, $files), 'Client assets: failed. Build output is incomplete');
-        Native::writePrivate($artifactReceipt, Native::json(['input' => $client, 'files' => $files]));
+        $sharedDigest = $this->outputDigest($shared);
+        Native::require(
+            $sharedDigest !== null && $this->recordsMatch($build, $files),
+            'Client assets: failed. Browser or shared React build output is incomplete'
+        );
+        Native::writePrivate($artifactReceipt, Native::json([
+            'input' => $client, 'files' => $files, 'shared' => $sharedDigest
+        ]));
         echo "Client assets: run (built current assets)\n";
+    }
+
+    /**
+     * Computes a fingerprint of all shared React package output files
+     */
+    private function outputDigest(string $directory): ?string
+    {
+        if (!is_dir($directory)) {
+            return null;
+        }
+        $files = [];
+        $entries = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+        foreach ($entries as $path => $entry) {
+            if ($entry->isLink() || (!$entry->isDir() && !$entry->isFile())) {
+                return null;
+            }
+            if ($entry->isFile()) {
+                $digest = hash_file('sha256', $path);
+                if ($digest === false) {
+                    return null;
+                }
+                $files[substr($path, strlen($directory) + 1)] = $digest;
+            }
+        }
+        ksort($files, SORT_STRING);
+
+        return $files === [] ? null : hash('sha256', Native::json($files));
     }
 
     /**
