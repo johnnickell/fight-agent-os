@@ -16,9 +16,14 @@ Lead with the decision and highest-impact actions, not a score. Include:
    per project and gaps. Use words, not a visual score implying correctness.
 4. Prioritized findings: stable run-local IDs, class, impact, practical consequence, evidence and strongest
    counterevidence, relevant local requirement, confidence/reason, recommended direction and tradeoffs.
+   For a transferable precedent, name the origin, the mechanism that worked, the eligible recipients and
+   conditions for transfer. Mark the demonstrated outcome separately from benefits still to be tested there.
+   Keep execution evidence by project and exact revision; include reasons for excluding cases from comparisons.
 5. Justified differences and unresolved questions: include owners and the precise missing decision/evidence.
-6. Proposals grouped by project: unapproved outcome, rationale, dependency, observable acceptance and existing
-   work links. Do not allocate planning IDs. Avoid duplicate proposals for work already owned elsewhere.
+6. Proposals grouped by responsible repository: separate provider correction from local adoption or override.
+   Use the [shared selectable findings format](../../audit-code/references/selectable-findings.md); show the
+   same report name, version, stable IDs, dependencies and unapproved/unselected status in HTML and PDF.
+   Include concrete checks and existing work links. Do not allocate planning IDs or duplicate work in another owner.
 7. Evidence index and limits: exact project/path/line or symbol plus revision, bounded excerpts where useful,
    what was not read/run, and distinction between source traces and observed runtime results.
 8. Continuation and delivery: concrete permitted next action, exact output paths and independent analysis,
@@ -30,6 +35,25 @@ public source with verified credential-free GitHub source consistency, optionall
 references remain useful offline and in print. Dirty bytes need a working-copy label, observation time and
 bounded excerpt, not a committed permalink purporting to show those bytes. Do not embed whole repositories
 or private files. Remote links are optional navigation only; nothing loads until the user follows a link.
+
+## Planning-only CI example
+
+When comparing planning-only changes, include a focused table in the comparison matrix section. Give each required
+job a row for each sampled run, or group jobs only if their obligations, step outcomes and reasons match.
+For each job, link the required check and its responsibility at the candidate revision, the exact run/attempt,
+and the base/head and affected-input detector used for that comparison. Record what the detector returned
+and why: affected, proven unaffected or uncertain. Trace the response to uncertain scope against the
+local contract (for example, run required work conservatively when the input diff is unknown, or fail the
+check if candidate identity cannot be established). Do not assume different hosts use the same fallback.
+
+Distinguish a required job reporting success from setup and verification steps actually running. List the
+costly steps and their observed disposition (ran, reused a result, skipped with reason, or unknown). Show
+what verification still ran and whether the original guarantee held. Require step-level evidence or an
+approved equivalent summary; an absent step trace is unknown, not proof that work was skipped. An expensive
+step may be required on another host even for the same visible symptom. Exclude different obligations and
+unmatched runner/cache/setup conditions from speed comparisons, but keep them visible with reasons. If no
+comparable timings remain, say so; fewer observed steps does not by itself establish an elapsed-time saving.
+In a source-only report, explain what the workflow would do and label any missing runtime observations.
 
 ## Safe HTML and visual inspection
 

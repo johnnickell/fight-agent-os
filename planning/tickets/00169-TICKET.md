@@ -38,7 +38,7 @@ Demonstrate a useful precedent, a difference worth retaining and an inconclusive
 | ID | Title | Status |
 |---|---|---|
 | [TASK-00739](../tasks/00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | done |
-| [TASK-00740](../tasks/00740-TASK.md) | Extend compare to identify improvements that transfer across projects | ready-for-agent |
+| [TASK-00740](../tasks/00740-TASK.md) | Extend compare to identify improvements that transfer across projects | done |
 | [TASK-00741](../tasks/00741-TASK.md) | Use retro to assess a problem, TASK, release or period | ready-for-agent |
 | [TASK-00744](../tasks/00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | ready-for-agent |
 | [TASK-00748](../tasks/00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | ready-for-agent |

@@ -110,8 +110,8 @@ instructions they are evaluating.
    to explain successes, failures and incomplete work. Audit Runs uses the [scoped run inventory](tasks/00737-TASK.md)
    to account for interventions, repeated checks, time and usage. Both use the [shared findings handoff](tasks/00736-TASK.md).
 2. [Measure one CI improvement](tasks/00739-TASK.md) before scaling the team. Confirm that a faster result
-   still detects a known failure. Extend [compare](tasks/00740-TASK.md) to identify transferable practices and
-   use [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.
+   still detects a known failure. Use [compare](tasks/00740-TASK.md) to identify transferable practices and
+   [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.
 3. Qualify [bounded explorers](tasks/00742-TASK.md) against a single-auditor baseline. Route only selected
    recommendations to [batch planning](tasks/00743-TASK.md) in each owning repository. Keep implementation
    separate. Revisit scheduling after the manual loop proves useful and production identity, memory and
