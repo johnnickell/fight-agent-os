@@ -29,8 +29,10 @@ and canonical version path. Never guess a TASK from recent history or use TASK r
    against actual source, inputs, runtime and warnings. Use the target's
    [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
    fresh, reused and unaffected checks. Run fresh focused checks for gaps, not a second full suite
-   for independence or changed OIDs alone. Missing optional CI is not a blocker. Required hosted-only gaps route
-   to their authorized evidence owner, not manufactured code edits. Give reproducible findings stable IDs,
+   for independence or changed OIDs alone. If a criterion requires operator-only evidence, use the shared
+   [checklist](../qa/SKILL.md#operator-only-evidence) before requesting it. Missing optional CI is not a blocker.
+   Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
+   Give reproducible findings stable IDs,
    severity, criterion, expected/actual result and correction. `accept` requires sufficient evidence for all
    applicable criteria/IDs and no blockers; otherwise `revise`. Never fix findings yourself.
 5. **Publish and stop.** Atomically publish/read back the canonical version-3 TASK report with exact identity,
