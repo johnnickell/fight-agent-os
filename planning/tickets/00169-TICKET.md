@@ -2,7 +2,7 @@
 id: TICKET-00169
 epic: EPIC-00034
 title: Check whether a change improved delivery across comparable work
-status: ready-for-agent
+status: done
 ---
 
 # Check whether a change improved delivery across comparable work
@@ -41,7 +41,7 @@ Demonstrate a useful precedent, a difference worth retaining and an inconclusive
 | [TASK-00740](../tasks/00740-TASK.md) | Extend compare to identify improvements that transfer across projects | done |
 | [TASK-00741](../tasks/00741-TASK.md) | Use retro to assess a problem, TASK, release or period | done |
 | [TASK-00744](../tasks/00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | done |
-| [TASK-00748](../tasks/00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | ready-for-agent |
+| [TASK-00748](../tasks/00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | done |
 <!-- /planning:children -->
 
 ## Decisions and progress
