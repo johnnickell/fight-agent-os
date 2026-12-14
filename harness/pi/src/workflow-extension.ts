@@ -96,6 +96,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
             (recovering ? handoff.run.originalCwd ?? ctx.cwd : ctx.cwd),
           entries: ctx.sessionManager.getEntries(), parentSession: ctx.sessionManager.getHeader()?.parentSession });
       if (ctx.mode === 'tui' && workflow.skill === 'work' && workflow.nativeCheckout && workflow.taskId && workflow.checkout) {
+        if (!ctx.sessionManager.getSessionFile() || ctx.sessionManager.getHeader()?.parentSession) {
+          throw Error('Resume the saved Work session in an ordinary, unforked Pi terminal.');
+        }
         const base = agentOsBase(ctx.cwd);
         if (!base) throw Error('The saved Work session no longer matches its Agent OS repository.');
         requireCanonicalRunRoot(base);
@@ -239,20 +242,18 @@ export default function installWorkflow(pi: ExtensionAPI) {
               if (!ctx.isIdle() || !ctx.sessionManager.getSessionFile() || ctx.sessionManager.getHeader()?.parentSession) {
                 throw Error('Select Work in an idle, saved, unforked Pi terminal.');
               }
-              if (workflow.taskId && (workflow.taskId !== task || !['work', 'ask', 'what', 'ci', 'simplify'].includes(workflow.skill))) {
-                throw Error(`This terminal already has a different assignment. Resume it or start Work in an unassigned terminal.`);
-              }
-              const continuing = workflow.skill === 'work' && workflow.taskId === task && workflow.checkout !== null;
-              if (continuing && requested.checkout && requested.checkout !== workflow.checkout) {
-                throw Error(`${task}: Work is already assigned to ${workflow.checkout}. Resume it without changing checkout.`);
+              const saved = workflow.savedWork({ entries: ctx.sessionManager.getEntries(), sessionId, task,
+                checkout: requested.checkout });
+              if (!saved && workflow.taskId && (workflow.taskId !== task || !['work', 'ask', 'what', 'ci', 'simplify'].includes(workflow.skill))) {
+                throw Error('This terminal already has a different assignment. Resume it or start Work in an unassigned terminal.');
               }
               requireCanonicalRunRoot(base);
               const taskDir = buildTaskDir(base, task!), owner = workOwner(taskDir), owned = ownsBuild(taskDir, sessionId, owner);
               claimBuild(taskDir, sessionId, owner);
               try {
-                const target = selectTaskCheckout(base, task!, continuing ? workflow.checkout : requested.checkout, continuing);
+                const target = selectTaskCheckout(base, task!, saved?.checkout ?? requested.checkout, !!saved);
                 workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout,
-                  kind: workflow.nativeCheckout ?? (requested.checkout || continuing ? 'explicit' : 'default') });
+                  kind: saved?.kind ?? (requested.checkout ? 'explicit' : 'default') });
                 failure = undefined; publishWorkflow(ctx.sessionManager, workflow);
                 return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(target)}` };
               } catch (error) { if (!owned) releaseBuilds(sessionId, taskDir); throw error; }

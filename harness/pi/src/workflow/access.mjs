@@ -58,7 +58,8 @@ export class WorkflowAccess {
               typeof checkoutRoot === 'string' && isAbsolute(checkoutRoot) && checkoutRoot === checkout)) &&
           ['default', 'query', 'status'].includes(data.mode)) {
         access.skill = data.skill; access.taskId = data.taskId; access.checkout = data.checkout; access.mode = data.mode;
-        if (taskCheckout(data.skill, data.taskId) && data.checkout !== null && ['default', 'explicit'].includes(data.nativeCheckout)) {
+        if (taskCheckout(data.skill, data.taskId) && data.checkout !== null && ['default', 'explicit'].includes(data.nativeCheckout) &&
+            (data.skill !== 'work' || data.mode === 'default')) {
           access.nativeCheckout = data.nativeCheckout;
         }
       } else if (prior.customType === 'fight-workflow-role-v3') access.select('review');
@@ -68,6 +69,27 @@ export class WorkflowAccess {
       access.select('reviewer');
     }
     return access;
+  }
+  /** Find the last admitted Work checkout without treating inspections as assignments. */
+  savedWork({ entries, sessionId, task, checkout }) {
+    if (this.launcher !== null) return;
+    const trusted = entry => entry.customType === 'fight-workflow-role-v3' && entry.data?.sessionId === sessionId && entry.data.launcher === null;
+    const checkpoints = entries.filter(roleCheckpoint);
+    const index = checkpoints.findLastIndex(entry => trusted(entry) && entry.data.skill === 'work' &&
+      entry.data.mode === 'default' && ['default', 'explicit'].includes(entry.data.nativeCheckout));
+    if (index < 0) return;
+    const restore = entry => WorkflowAccess.restore({ sessionId, checkout: this.defaultCheckout, entries: [entry] });
+    const original = restore(checkpoints[index]);
+    if (!original.nativeCheckout || original.taskId !== task || checkout && checkout !== original.checkout) {
+      throw Error(`This terminal already has a Work assignment for ${original.taskId ?? 'a saved TASK'} at ${original.checkout ?? 'its original checkout'}. Resume it without changing TASK or checkout.`);
+    }
+    const inspection = selection => (skillEffects[selection.skill] === 'inspect' || selection.skill === 'work' && selection.mode !== 'default') &&
+      (selection.taskId === null || selection.taskId === original.taskId) &&
+      [null, this.defaultCheckout, original.checkout].includes(selection.checkout);
+    if (checkpoints.slice(index + 1).some(entry => !trusted(entry) || !inspection(restore(entry)))) {
+      throw Error(`${task}: Work already has a saved checkout but a later workflow selection conflicts. Reconcile the original assignment before retrying.`);
+    }
+    return { checkout: original.checkout, kind: original.nativeCheckout };
   }
   /** Re-select an exact Build from a verified native operator re-entry, not from session startup alone. */
   resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, originalCwd = cwd,
