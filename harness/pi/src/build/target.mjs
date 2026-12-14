@@ -13,13 +13,24 @@ export const field = (record, key) => {
 };
 export const canonical = path => typeof path === 'string' && isAbsolute(path) && realpathSync(path) === path;
 
+const common = path => realpathSync(git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
+
+export function worktreeRoots(cwd) {
+  const roots = gitOutput(cwd, 'worktree', 'list', '--porcelain', '-z')
+    .split('\0\0').filter(Boolean).map(block => block.split('\0')[0].slice('worktree '.length));
+  // Git lists the primary worktree first, including from a linked subdirectory.
+  const [base] = roots;
+  if (!canonical(base) || git(base, 'rev-parse', '--show-toplevel') !== base || common(base) !== common(cwd)) {
+    throw new Error('stage-base-mismatch');
+  }
+  return roots;
+}
+
 export function requireRegisteredCheckout(cwd, { checkout, base }) {
   if (!canonical(checkout) || git(checkout, 'rev-parse', '--show-toplevel') !== checkout) throw new Error('stage-checkout-mismatch');
-  const registrations = git(cwd, 'worktree', 'list', '--porcelain', '-z').split('\0');
-  const common = path => realpathSync(git(path, 'rev-parse', '--path-format=absolute', '--git-common-dir'));
-  if (!registrations.includes(`worktree ${checkout}`) || common(cwd) !== common(checkout)) throw new Error('stage-checkout-unregistered');
-  // Git lists the primary worktree first, even when invoked from a linked checkout.
-  if (registrations[0] !== `worktree ${base}` || !canonical(base) || common(base) !== common(checkout)) throw new Error('stage-base-mismatch');
+  const roots = worktreeRoots(cwd);
+  if (roots[0] !== base) throw new Error('stage-base-mismatch');
+  if (!roots.includes(checkout) || common(base) !== common(checkout)) throw new Error('stage-checkout-unregistered');
 }
 
 export function readCandidate(checkout) {

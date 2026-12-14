@@ -31,10 +31,12 @@ Verify origin, TASK approval and blockers, branch, base, status, active ownershi
 Apply the [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). On fresh Build,
 use the native selection when present; otherwise reuse an eligible isolated TASK checkout or create one under
 the target's rules. Use main only with explicit `--checkout /absolute/registered/checkout`. If the selection
-conflicts, is unsafe or cannot be allocated, stop; never fall back to main. Use the same registered checkout
-for every stage. Resolve the canonical base through Git; canonical Review/QA reports there remain authoritative.
-Read the existing reports and ledger before choosing a stage. Resume current evidence without resetting repair
-usage or rebuilding an accepted unchanged candidate.
+conflicts, is unsafe or cannot be allocated, stop; never fall back to main. Use the target's documented
+[layout support](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support); do not change an existing
+checkout or runtime path to match an allocation default. Use the same registered checkout for every stage.
+Resolve the canonical base through Git; canonical Review/QA reports there remain authoritative. Read the
+existing reports and ledger before choosing a stage. Resume current evidence without resetting repair usage or
+rebuilding an accepted unchanged candidate.
 
 To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
 its TASK ID. Pi opens the owning session in its original working directory and shows the saved repair total.

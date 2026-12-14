@@ -113,7 +113,7 @@ final class RuntimeCommand
             $root,
             $selector,
             implicit: !in_array($action, ['up', 'down', 'finish'], true),
-            removed: in_array($action, ['down', 'finish'], true)
+            teardown: in_array($action, ['down', 'finish'], true)
         );
         switch ($action) {
             case 'setup':
@@ -154,6 +154,7 @@ final class RuntimeCommand
                 echo Native::json([
                     'checkout'  => $installation->checkout,
                     'project'   => $installation->project,
+                    'runtime'   => $installation->state(),
                     'resources' => $resources
                 ])."\n";
                 break;

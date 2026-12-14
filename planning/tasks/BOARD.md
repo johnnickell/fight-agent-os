@@ -27,7 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
+| 2 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | — | — |
 | 5 | [TASK-00722](00722-TASK.md) | Use the approved repair limit when a paused Build continues | — (standalone bug) | ready-for-agent | — | — |
 | 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
@@ -56,7 +56,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00720](00720-TASK.md) | — |
 | 3 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00721](00721-TASK.md) | — |
 | 4 | [TASK-00725](00725-TASK.md) | Inventory historical run directories and prove reversible cleanup | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | ready-for-agent | [TASK-00724](00724-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
@@ -483,6 +482,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00692](00692-TASK.md) | Align Agent OS engineering checks in Workspace Project | — (standalone chore) | done | — | [PR #436](https://github.com/johnnickell/fight-agent-os/pull/436) |
 | 1 | [TASK-00693](00693-TASK.md) | Encapsulate Workspace Project state | — (standalone chore) | done | — | [PR #439](https://github.com/johnnickell/fight-agent-os/pull/439) |
 | 1 | [TASK-00716](00716-TASK.md) | Resume a Pi Build after Land publishes a planning closeout | — (standalone bug) | done | — | [PR #470](https://github.com/johnnickell/fight-agent-os/pull/470) |
+| 1 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #489](https://github.com/johnnickell/fight-agent-os/pull/489) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |

@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Fight\Runtime;
+
+/**
+ * Class WorktreeLayout
+ *
+ * Describes this repository's registered source and generated runtime locations
+ */
+final class WorktreeLayout
+{
+    /**
+     * Derives the sibling workspace without changing the allocation default
+     */
+    public static function external(string $main): string
+    {
+        return dirname($main).'/.worktrees/'.basename($main);
+    }
+
+    /**
+     * Checks for a single source slot, not an arbitrary descendant of a shared prefix
+     */
+    public static function slot(string $checkout, string $root): bool
+    {
+        return dirname($checkout) === $root && basename($checkout) !== '.' && basename($checkout) !== '..';
+    }
+
+    /**
+     * Checks an exact canonical directory or an unoccupied prospective path
+     */
+    public static function check(string $path): void
+    {
+        Native::require(Native::canonical($path) === $path, 'Aliased worktree/runtime path: '.$path);
+        for ($current = $path; $current !== dirname($current); $current = dirname($current)) {
+            Native::require(
+                !is_link($current) && (!Native::exists($current) || is_dir($current)),
+                'Aliased or non-directory worktree/runtime path: '.$current
+            );
+        }
+    }
+
+    /**
+     * Returns both state roots; existing legacy state or cache pins the legacy layout
+     *
+     * @return array{string,string}
+     */
+    public static function roots(string $main): array
+    {
+        return [$main.'/var/worktrees', self::external($main).'/runtime'];
+    }
+
+    /**
+     * Resolves one state path without migrating or modifying either candidate
+     */
+    public static function state(string $main, string $checkout, string $project): string
+    {
+        [$legacy, $external] = self::roots($main);
+        $old = $legacy.'/'.$project;
+        $new = $external.'/'.$project;
+        $cache = $main.'/.runs/compose/'.$project;
+        foreach ([$old, $new, $cache] as $path) {
+            self::check($path);
+        }
+        $oldPresent = Native::exists($old) || Native::exists($cache);
+        $newPresent = Native::exists($new);
+        Native::require(!$oldPresent || !$newPresent, 'Competing runtime state: '.$old.' (or '.$cache.') and '.$new);
+        $externalSource = self::slot($checkout, self::external($main).'/source');
+        Native::require(
+            !$newPresent || $externalSource,
+            'External runtime has no matching external source slot: '.$new
+        );
+
+        return $externalSource && !$oldPresent ? $new : $old;
+    }
+
+    /**
+     * Returns locator files in both reserved state roots
+     *
+     * Discovery skips unsafe directories; exact selection still validates their paths
+     *
+     * @phpstan-param list<string>|null $projects
+     * @return list<string>
+     */
+    public static function locators(string $main, ?array $projects = null, bool $discover = false): array
+    {
+        $result = [];
+        foreach (self::roots($main) as $root) {
+            self::check($root);
+            if (!is_dir($root)) {
+                continue;
+            }
+            if ($projects !== null) {
+                foreach ($projects as $project) {
+                    $directory = $root.'/'.$project;
+                    self::check($directory);
+                    if (Native::exists($directory.'/locator.json')) {
+                        $result[] = $directory.'/locator.json';
+                    }
+                }
+                continue;
+            }
+            foreach (new \FilesystemIterator($root) as $entry) {
+                Native::require($entry instanceof \SplFileInfo, 'Cannot inspect runtime locator root: '.$root);
+                if (preg_match('/^fight-wt-[a-f0-9]{12}$/D', $entry->getFilename()) !== 1) {
+                    continue;
+                }
+                $directory = $entry->getPathname();
+                if (!$discover) {
+                    self::check($directory);
+                } elseif ($entry->isLink() || !$entry->isDir()) {
+                    continue;
+                }
+                $locator = $directory.'/locator.json';
+                if (Native::exists($locator)) {
+                    $result[] = $locator;
+                }
+            }
+        }
+
+        return $result;
+    }
+}

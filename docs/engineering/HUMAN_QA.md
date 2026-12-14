@@ -99,11 +99,15 @@ a URL only after live HTTPS verification. Missing/failed inventory is nonzero/un
 `partial` includes interrupted allocation/setup; `stopped` includes prepared but stopped services. Worktrunk's
 intentionally retained unmerged ref is labeled separately, not reported as a running stack.
 
-Existing QA registrations and teardown locators keep their exact path, including the former
-`<repo_parent>/.worktrees/qa-task-NNNNN-FULL_OID` layout. List reports one environment for a represented
-QA ref, and exact-path down remains repeatable at either the former or current layout after locator retirement.
-New allocations use only `<repo_path>/.runs/worktrees/`. Both layouts require the matching TASK/full-OID
-slug and a nonaliased path; arbitrary moved paths do not gain ownership through their ref name.
+Existing QA registrations and teardown locators keep their exact path. List and reuse recognize
+`<main>/.runs/worktrees/`, the [repository-scoped sibling layout](LOCAL_TOOLING.md#worktree-layout-support),
+and the former flat `<main-parent>/.worktrees/`. Each uses the matching `qa-task-NNNNN-FULL_OID` slug.
+List folds a registration and its locator into one row. If a full OID matches independent QA refs, use the
+exact checkout to select one. If two paths claim the same QA ref, both are held even when selected by exact
+path. Reconcile which registration or locator owns that ref before retrying; do not discard either to force
+a match. An unrelated exact-path down can still proceed. Exact-path down remains repeatable after locator retirement.
+New allocations still use `<main>/.runs/worktrees/`. An alias or an arbitrary moved path does not gain
+ownership from its ref name.
 
 Closing a terminal/browser does **not** stop QA. Run the printed `bin/qa down /absolute/qa/checkout` at the end
 of the session. It uses the same PHP teardown as `bin/down --worktree` first, removing that project's disposable data,

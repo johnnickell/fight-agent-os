@@ -75,8 +75,9 @@ can overlap as dependencies clear. Keep the current improvement work, including 
 [PHP imports](tasks/00723-TASK.md). Measure fresh local builds against ten minutes separately from
 [hosted verification](tasks/00620-TASK.md). Preserve independent Review, QA and human merge.
 
-1. **Separate workspaces.** [Read both layouts](tasks/00720-TASK.md) before [changing defaults](tasks/00721-TASK.md).
-   Pilot with Slim, compare cleanup and concurrent startup and then qualify each consumer. Preserve existing paths.
+1. **Separate workspaces.** [Both layout readers are accepted](tasks/00720-TASK.md). The next slice
+   [changes the default for capable targets](tasks/00721-TASK.md). Pilot with Slim, compare cleanup and concurrent
+   startup, then qualify each consumer. Preserve existing paths.
    Keep canonical `.runs` for coordination, independent results and recovery. [Fix writers](tasks/00724-TASK.md)
    before [reviewing historical paths](tasks/00725-TASK.md). Never bulk move active state.
 2. **Build Planning and staging in parallel.** Qualify [access](tasks/00498-TASK.md), [artifact and queue semantics](tickets/00026-TICKET.md)

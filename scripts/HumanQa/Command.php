@@ -10,6 +10,7 @@ use Fight\Runtime\Ingress;
 use Fight\Runtime\Installation;
 use Fight\Runtime\Native;
 use Fight\Runtime\Teardown;
+use Fight\Runtime\WorktreeLayout;
 use Fight\Runtime\WorktreeRemoval;
 use RuntimeException;
 use Throwable;
@@ -145,26 +146,44 @@ final class Command
     }
 
     /**
+     * Checks that only one checkout path claims each QA ref
+     *
+     * @phpstan-param array<int,Entry> $entries
+     */
+    private static function checkCompetingPaths(array $entries): void
+    {
+        $paths = [];
+        foreach ($entries as $entry) {
+            $other = $paths[$entry['branch']] ?? null;
+            Native::require($other === null, 'Competing QA paths: '.$other.' and '.$entry['path']);
+            $paths[$entry['branch']] = $entry['path'];
+        }
+    }
+
+    /**
      * Starts one environment or reuses its verified running state
      */
     private function up(string $task, ?string $ref): int
     {
         [$oid, $source] = Revision::select($this->root, $this->main, $task, $ref);
-        $checkout = $this->location(strtolower($task), $oid);
-        $project = Installation::project($this->main, $checkout);
-        self::output([
-            'selected_revision' => $oid,
-            'source'            => $source,
-            'planned_checkout'  => $checkout,
-            'project'           => $project
-        ]);
-        Revision::qualify($this->root, $oid);
-        Revision::creationHooks($this->main);
 
-        return $this->serialize(function () use ($task, $oid, $checkout, $project): int {
-            $active = array_values(array_filter($this->environments(), fn (array $entry): bool =>
-                $entry['task'] === $task && !$this->retired($entry)));
-            Native::require(count($active) <= 1, 'Ambiguous QA sessions; list and down an exact checkout');
+        return $this->serialize(function () use ($task, $oid, $source): int {
+            $slug = strtolower($task);
+            $entries = $this->environments(slots: $this->slots($slug, $oid), task: $slug);
+            self::checkCompetingPaths($entries);
+            $active = array_values(array_filter($entries, fn (array $entry): bool => !$this->checkRetired($entry)));
+            Native::require(
+                count($active) <= 1,
+                'Ambiguous QA sessions: '.implode(', ', array_column($active, 'path'))
+            );
+            $checkout = $active[0]['path'] ?? $this->location($slug, $oid);
+            $project = Installation::project($this->main, $checkout);
+            self::output([
+                'selected_revision' => $oid,
+                'source'            => $source,
+                'planned_checkout'  => $checkout,
+                'project'           => $project
+            ]);
             if ($active !== []) {
                 $entry = $active[0];
                 Native::require(
@@ -178,6 +197,8 @@ final class Command
                     'Existing QA environment is stopped/partial; use its exact down command, then up'
                 );
             } else {
+                Revision::qualify($this->root, $oid);
+                Revision::creationHooks($this->main);
                 Ingress::ready($this->main);
                 $enrolled = DomainBinding::inventory($this->main)['projects'][$this->main] ?? null;
                 try {
@@ -191,7 +212,7 @@ final class Command
                 }
                 $entry = [
                     'path'     => $checkout,
-                    'branch'   => 'qa/'.strtolower($task).'/'.$oid,
+                    'branch'   => 'qa/'.$slug.'/'.$oid,
                     'task'     => $task,
                     'revision' => $oid
                 ];
@@ -217,19 +238,8 @@ final class Command
         ['path' => $checkout, 'branch' => $branch, 'revision' => $oid, 'task' => $task] = $entry;
         $registration = ['path' => $checkout, 'branch' => $branch];
         $installation = new Installation($this->main, $checkout, $project, $registration, true);
-        Native::require(
-            !Native::exists($checkout) && Native::canonical($checkout) === $checkout,
-            'QA path occupied/aliased; never adopt/reuse unknown source'
-        );
-        Native::require(
-            !Native::exists($installation->state()) && !Native::exists($this->cache($project)),
-            'QA state/cache already exists; never adopt unknown output'
-        );
-        Native::require($this->runtimeAbsent($installation), 'QA native resources exist; never adopt unknown output');
-        Native::require(
-            !in_array($branch, array_column(Native::registrations($this->main), 'branch'), true),
-            'QA ref already has a registered owner'
-        );
+        $hold = $this->vacancyHold(strtolower($task), $oid);
+        Native::require($hold === null, $hold ?? '');
         $ref = Native::text([
             'git', 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads/'.$branch
         ], $this->main);
@@ -268,87 +278,139 @@ final class Command
     /**
      * Lists native QA registrations, interruption locators and retained refs
      *
+     * @phpstan-param list<string>|null $slots
      * @return list<Entry>
      */
-    private function environments(): array
+    private function environments(?string $branch = null, ?array $slots = null, ?string $task = null): array
     {
+        $claims = $task === null ? null : fn (string $path, string $ref): bool => $this->claimsTask($path, $ref, $task);
         $entries = [];
         foreach (Native::registrations($this->main) as $entry) {
+            if (
+                ($branch !== null && $entry['branch'] !== $branch)
+                || ($claims !== null && !$claims($entry['path'], $entry['branch']))
+            ) {
+                continue;
+            }
             if (preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
                 Native::require(
-                    $this->known($entry['path'], $match[1], $match[2]),
+                    ($task === null || $match[1] === $task) && $this->known($entry['path'], $match[1], $match[2]),
                     'QA ref registered at an unexpected path; inspect ownership'
                 );
+                if ($task !== null) {
+                    $slots = [...($slots ?? []), ...$this->slots($match[1], $match[2])];
+                }
                 $entries[$entry['path']] = $entry + ['task' => strtoupper($match[1]), 'revision' => $match[2]];
+            } else {
+                Native::require($claims === null, 'QA checkout has a different registered owner: '.$entry['path']);
             }
         }
-        $paths = glob($this->main.'/var/worktrees/fight-wt-*/locator.json', GLOB_ERR);
-        Native::require($paths !== false, 'Cannot inventory QA teardown locators');
-        foreach ($paths as $path) {
-            Native::require(Native::canonical($path) === $path && !is_link($path), 'Runtime locator alias refused');
-            $entry = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
-            if (preg_match(self::QA_REF, $entry['branch'] ?? '', $match) === 1) {
-                $checkout = $entry['path'];
-                Native::require($this->known($checkout, $match[1], $match[2])
-                    && $entry['project'] === Installation::project($this->main, $checkout)
-                    && basename(dirname($path)) === $entry['project'], 'Invalid QA teardown locator');
-                $entries[$checkout] ??= [
-                    'path'     => $checkout,
-                    'branch'   => $entry['branch'],
-                    'task'     => strtoupper($match[1]),
-                    'revision' => $match[2]
-                ];
+        $refs = [];
+        $prefix = 'refs/heads/qa/'.($task === null ? '' : $task.'/');
+        $rows = Native::lines(Native::text(['git', 'for-each-ref', '--format=%(refname:short) %(objectname)',
+            $prefix], $this->main));
+        foreach ($rows as $row) {
+            [$ref, $actual] = explode(' ', $row, 2);
+            if ($branch !== null && $ref !== $branch) {
+                continue;
             }
-        }
-        foreach (
-            Native::lines(Native::text([
-            'git', 'for-each-ref', '--format=%(refname:short) %(objectname)', 'refs/heads/qa/'
-            ], $this->main)) as $row
-        ) {
-            [$branch, $actual] = explode(' ', $row, 2);
             Native::require(
-                preg_match(self::QA_REF, $branch, $match) === 1,
+                preg_match(self::QA_REF, $ref, $match) === 1,
                 'Unknown QA-purpose ref; inspect native Git inventory'
             );
-            if (!in_array($branch, array_column($entries, 'branch'), true)) {
-                $checkout = $this->location($match[1], $match[2]);
-                $entries[$checkout] ??= [
-                    'path'         => $checkout,
-                    'branch'       => $branch,
-                    'task'         => strtoupper($match[1]),
-                    'revision'     => $match[2],
-                    'ref_revision' => $actual
-                ];
+            if ($task !== null) {
+                $slots = [...($slots ?? []), ...$this->slots($match[1], $match[2])];
             }
+            $refs[$ref] = [
+                'path'         => $this->location($match[1], $match[2]),
+                'branch'       => $ref,
+                'task'         => strtoupper($match[1]),
+                'revision'     => $match[2],
+                'ref_revision' => $actual
+            ];
+        }
+        if ($slots !== null) {
+            $this->checkSlotState($slots);
+        }
+        foreach (Installation::located($this->main, $slots, $claims) as $entry) {
+            $checkout = $entry['path'];
+            if (preg_match(self::QA_REF, $entry['branch'], $match) === 1) {
+                Native::require(
+                    ($task === null || $match[1] === $task) && $this->known($checkout, $match[1], $match[2])
+                    && ($entries[$checkout]['branch'] ?? $entry['branch']) === $entry['branch'],
+                    'Invalid or competing QA teardown locator: '.$checkout
+                );
+                $entries[$checkout] ??= $entry + ['task' => strtoupper($match[1]), 'revision' => $match[2]];
+            } else {
+                Native::require($claims === null, 'QA slot has a different teardown locator: '.$checkout);
+            }
+        }
+        $branches = array_column($entries, 'branch', 'branch');
+        foreach (array_diff_key($refs, $branches) as $entry) {
+            $entries[$entry['path']] ??= $entry;
         }
 
         return array_values($entries);
     }
 
     /**
-     * Checks whether an unchanged retained ref is the only remaining resource
+     * Checks for a possible claim before qualifying its registration or locator
+     */
+    private function claimsTask(string $path, string $branch, string $task): bool
+    {
+        return str_starts_with($branch, 'qa/'.$task.'/')
+            || (preg_match(self::QA_SLUG, basename($path), $match) === 1 && $match[1] === $task
+                && in_array($path, $this->slots($task, $match[2]), true));
+    }
+
+    /**
+     * Checks whether an unchanged retained ref is free of unowned residue
      *
      * @phpstan-param Entry $entry
      */
-    private function retired(array $entry): bool
+    private function checkRetired(array $entry): bool
     {
         if (($entry['ref_revision'] ?? null) !== $entry['revision']) {
             return false;
         }
-        $installation = $this->installation($entry);
-        if (
-            Native::exists($entry['path']) || Native::exists($installation->state())
-            || Native::exists($this->cache($installation->project))
-        ) {
-            return false;
-        }
+        $hold = $this->vacancyHold(strtolower($entry['task']), $entry['revision']);
+        Native::require($hold === null, $hold ?? '');
+
+        return true;
+    }
+
+    /**
+     * Finds the first evidence that a fixed QA slot is not vacant without claiming it
+     */
+    private function vacancyHold(string $task, string $oid): ?string
+    {
+        $slots = $this->slots($task, $oid);
+        $branch = 'qa/'.$task.'/'.$oid;
         foreach (Native::registrations($this->main) as $native) {
-            if ($native['path'] === $entry['path'] || $native['branch'] === $entry['branch']) {
-                return false;
+            if ($native['branch'] === $branch || in_array($native['path'], $slots, true)) {
+                return 'QA slot or ref already has a registered owner: '.$native['path'];
+            }
+        }
+        foreach ($slots as $checkout) {
+            WorktreeLayout::check($checkout);
+            $installation = new Installation(
+                $this->main,
+                $checkout,
+                Installation::project($this->main, $checkout),
+                null,
+                true
+            );
+            foreach ([$checkout, $installation->state(), $installation->cache()] as $path) {
+                if (Native::exists($path)) {
+                    return 'Unowned QA path retained: '.$path;
+                }
+            }
+            if (!$this->runtimeAbsent($installation)) {
+                return 'Unowned QA native resources retained: '.$installation->project.' ('.$checkout.')';
             }
         }
 
-        return $this->runtimeAbsent($installation);
+        return null;
     }
 
     /**
@@ -379,6 +441,22 @@ final class Command
      */
     private function state(array $entry): array
     {
+        if (($entry['ref_revision'] ?? null) === $entry['revision']) {
+            $checkout = $entry['path'];
+            $hold = $this->vacancyHold(strtolower($entry['task']), $entry['revision']);
+
+            return [
+                'task'            => $entry['task'],
+                'revision'        => $entry['revision'],
+                'actual_revision' => $entry['ref_revision'],
+                'checkout'        => $checkout,
+                'project'         => Installation::project($this->main, $checkout),
+                'status'          => $hold === null ? 'stopped (retained ref only)' : 'partial',
+                'url'             => null,
+                'down'            => $hold === null ? $this->downCommand($checkout) : null,
+                'hold'            => $hold
+            ];
+        }
         $installation = $this->installation($entry);
         $checkout = $entry['path'];
         $ids = Native::ids($this->main, 'containers', $installation->project);
@@ -422,7 +500,7 @@ final class Command
         }
         if (isset($entry['ref_revision'])) {
             $actual ??= $entry['ref_revision'];
-            $status = $this->retired($entry) ? 'stopped (retained ref only)' : 'partial';
+            $status = 'partial';
         }
 
         return [
@@ -443,6 +521,10 @@ final class Command
     private function inventory(): int
     {
         $entries = $this->environments();
+        self::checkCompetingPaths($entries);
+        foreach ($entries as $entry) {
+            $this->checkSlotState($this->slots(strtolower($entry['task']), $entry['revision']));
+        }
         $inventory = 'available';
         try {
             Native::text(['docker', 'info', '--format', '{{.ID}}'], $this->main);
@@ -455,8 +537,9 @@ final class Command
                 try {
                     $rows[] = $this->state($entry);
                     continue;
-                } catch (Throwable) {
+                } catch (Throwable $error) {
                     $inventory = 'incomplete';
+                    fwrite(STDERR, 'QA inventory incomplete: '.self::diagnostic($error)."\n");
                 }
             }
             $rows[] = [
@@ -478,27 +561,53 @@ final class Command
      */
     private function down(string $selector): int
     {
-        $matches = array_values(array_filter($this->environments(), static fn (array $entry): bool => in_array(
+        $requested = null;
+        if (str_starts_with($selector, '/')) {
+            Native::require(
+                preg_match(self::QA_SLUG, basename($selector), $match) === 1
+                && $this->known($selector, $match[1], $match[2]),
+                'No matching QA environment; use the exact original QA checkout path'
+            );
+            $branch = 'qa/'.$match[1].'/'.$match[2];
+            $requested = [
+                'path'     => $selector,
+                'task'     => strtoupper($match[1]),
+                'revision' => $match[2],
+                'branch'   => $branch
+            ];
+            $entries = $this->environments($branch, $this->slots($match[1], $match[2]));
+        } else {
+            $entries = $this->environments();
+        }
+        $matches = array_values(array_filter($entries, static fn (array $entry): bool => in_array(
             $selector,
-            [$entry['path'], $entry['branch'], $entry['task'], basename($entry['path'])],
+            [$entry['path'], $entry['branch'], $entry['task'], $entry['revision'], basename($entry['path'])],
             true
         )));
-        Native::require(count($matches) <= 1, 'Ambiguous QA selector; use the exact checkout path');
-        if ($matches !== []) {
-            return $this->dispose($matches[0]);
-        }
         Native::require(
-            preg_match(self::QA_SLUG, basename($selector), $match) === 1
-            && $this->known($selector, $match[1], $match[2]),
-            'No matching QA environment; use the exact original QA checkout path'
+            count($matches) <= 1,
+            'Ambiguous QA selector; matching paths: '.implode(', ', array_column($matches, 'path'))
         );
+        $entry = $matches[0] ?? $requested;
+        Native::require($entry !== null, 'No matching QA environment; use the exact original QA checkout path');
+        $branch = $entry['branch'];
+        self::checkCompetingPaths(array_filter(
+            $entries,
+            static fn (array $item): bool => $item['branch'] === $branch
+        ));
 
-        return $this->dispose([
-            'path'     => $selector,
-            'task'     => strtoupper($match[1]),
-            'revision' => $match[2],
-            'branch'   => 'qa/'.$match[1].'/'.$match[2]
-        ]);
+        if ($requested === null) {
+            $this->checkSlotState($this->slots(strtolower($entry['task']), $entry['revision']));
+        }
+
+        foreach ($entries as $candidate) {
+            if ($candidate['branch'] === $branch && isset($candidate['ref_revision'])) {
+                $this->checkRetired($candidate);
+                break;
+            }
+        }
+
+        return $this->dispose($entry);
     }
 
     /**
@@ -508,9 +617,9 @@ final class Command
      */
     private function dispose(array $entry): int
     {
-        $installation = $this->installation($entry);
+        $installation = $this->installation($entry, teardown: true);
         $checkout = $installation->checkout;
-        $cache = $this->cache($installation->project);
+        $cache = $installation->cache();
         if ($installation->registration === null) {
             Native::require(!Native::exists($cache), 'Unowned QA execution cache retained; refusing teardown');
             Native::require(!Native::exists($checkout) && !Native::exists($installation->state())
@@ -567,14 +676,14 @@ final class Command
      *
      * @phpstan-param Entry $entry
      */
-    private function installation(array $entry): Installation
+    private function installation(array $entry, bool $teardown = false): Installation
     {
         $checkout = $entry['path'];
         Native::require(
             $this->known($checkout, strtolower($entry['task']), $entry['revision']),
             'QA checkout alias refused'
         );
-        $installation = Installation::resolve($this->main, $checkout, removed: true);
+        $installation = Installation::resolve($this->main, $checkout, removed: true, teardown: $teardown);
         Native::require(
             $installation->checkout === $checkout
             && ($installation->registration === null || $installation->registration['branch'] === $entry['branch']),
@@ -624,19 +733,41 @@ final class Command
      */
     private function known(string $checkout, string $task, string $oid): bool
     {
-        $current = $this->location($task, $oid);
-        $former = dirname($this->main).'/.worktrees/'.basename($current);
+        if (!in_array($checkout, $this->slots($task, $oid), true)) {
+            return false;
+        }
+        WorktreeLayout::check($checkout);
 
-        return in_array($checkout, [$current, $former], true)
-            && Native::canonical($checkout) === $checkout && !is_link($checkout);
+        return true;
     }
 
     /**
-     * Returns the reserved execution cache path, not role evidence
+     * Lists every legal owner path for one QA-purpose ref
+     *
+     * @return list<string>
      */
-    private function cache(string $project): string
+    private function slots(string $task, string $oid): array
     {
-        return $this->main.'/.runs/compose/'.$project;
+        $current = $this->location($task, $oid);
+        $slug = basename($current);
+
+        return [
+            $current,
+            dirname($this->main).'/.worktrees/'.$slug,
+            WorktreeLayout::external($this->main).'/source/'.$slug
+        ];
+    }
+
+    /**
+     * Checks for competing runtime state even when neither root has a locator
+     *
+     * @phpstan-param list<string> $slots
+     */
+    private function checkSlotState(array $slots): void
+    {
+        foreach (array_unique($slots) as $checkout) {
+            WorktreeLayout::state($this->main, $checkout, Installation::project($this->main, $checkout));
+        }
     }
 
     /**

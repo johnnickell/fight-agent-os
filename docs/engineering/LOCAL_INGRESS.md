@@ -235,8 +235,10 @@ Use the actual TASK/OID, not a guessed path or this example as acceptance eviden
 Herd include is involved. Keep OpenSSL capability selection scoped to these invocations. Neither leaf setup
 nor rendering allocates a QA worktree; neither produces a ready URL. QA up/down itself never edits Herd.
 
-For a Human QA checkout, retire it with `./bin/qa down /absolute/qa/checkout`. For engineering or qualification
-worktrees, use this order for explicit retirement. Ordinary stop or down only affects the runtime and
+For a Human QA checkout, retire it with `./bin/qa down /absolute/qa/checkout`. If a historical flat QA path
+has its own leaf to retire, stop its runtime first and unload its exact front-door blocks and leaf while the Git
+registration or teardown locator still proves ownership. An absent flat workspace path alone cannot identify
+which repository owned it. For engineering or qualification worktrees, use this order for explicit retirement. Ordinary stop or down only affects the runtime and
 keeps saved inbox and browser tool opt-ins.
 
 1. Run `./bin/down --worktree /absolute/registered/checkout`. Verify that the selected gateway, routes,

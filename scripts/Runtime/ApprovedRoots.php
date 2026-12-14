@@ -34,7 +34,10 @@ final readonly class ApprovedRoots
         $this->config = $installation->state().'/approved-roots/roots.json';
         $this->roots = $this->load();
         $main = $installation->main;
-        $protected = [$main.'/var', $main.'/.env', $main.'/.git', $main.'/.runs/compose'];
+        $protected = [
+            $main.'/var', $main.'/.env', $main.'/.git', $main.'/.runs/compose',
+            WorktreeLayout::external($main).'/runtime'
+        ];
         if ($installation->isolated && file_exists($installation->checkout.'/.env')) {
             $protected[] = $installation->checkout.'/.env';
         }
