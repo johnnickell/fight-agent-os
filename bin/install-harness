@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const { join, resolve, dirname } = require('node:path');
+const { homedir, tmpdir } = require('node:os');
+const { execFileSync, spawnSync } = require('node:child_process');
+
+const root = resolve(__dirname, '..');
+const src = join(root, 'harness/pi');
+const prefix = join(homedir(), '.local');
+const name = '@fight/agent-os-pi';
+const commands = ['fight-workspace', 'fight-local'];
+const dest = join(prefix, 'lib/node_modules', name);
+const agent = resolve(process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi/agent'));
+const stat = p => fs.lstatSync(p, { throwIfNoEntry: false });
+const read = p => fs.readFileSync(p, 'utf8');
+const json = p => JSON.parse(read(p));
+const fail = message => { throw new Error(message); };
+const run = (cmd, args, cwd = root) =>
+  execFileSync(cmd, args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim();
+
+function registered() {
+  let count = 0;
+  for (const dir of new Set([agent, join(root, '.pi')])) {
+    const file = join(dir, 'settings.json');
+    if (!stat(file)) continue;
+    for (const item of json(file).packages ?? []) {
+      const ref = typeof item === 'string' ? item : item.source;
+      const path = resolve(dir, ref.replace(/^~\//, homedir() + '/'));
+      if (path === dest) count++;
+      else if (ref.includes(name) || path.endsWith('/harness/pi') ||
+               (stat(join(path, 'package.json')) && json(join(path, 'package.json')).name === name))
+        fail('Another Fight package is registered. Inspect pi list before updating.');
+    }
+  }
+  if (count > 1) fail('Duplicate Fight packages. Inspect pi list.');
+  return count === 1;
+}
+
+function inspect() {
+  for (const part of ['', 'bin', 'lib', 'lib/node_modules', 'lib/node_modules/@fight',
+                      'lib/node_modules/' + name, 'lib/node_modules/' + name + '/bin']) {
+    const path = join(prefix, part);
+    const s = stat(path);
+    if (s && (!s.isDirectory() || s.uid !== process.getuid())) fail('Unexpected directory ' + path);
+  }
+  const installed = stat(dest);
+  if (installed && json(join(dest, 'package.json')).name !== name) fail('Unexpected package at ' + dest);
+  if (stat(join(prefix, 'bin/fight-terminal'))) fail('Inspect the existing fight-terminal command first.');
+  let complete = Boolean(installed);
+  for (const bin of commands) {
+    const link = join(prefix, 'bin', bin);
+    const s = stat(link);
+    if (!s) { complete = false; continue; }
+    const target = join(dest, 'bin', bin);
+    if (!s.isSymbolicLink() || s.uid !== process.getuid() ||
+        resolve(dirname(link), fs.readlinkSync(link)) !== target || !stat(target)?.isFile())
+      fail('Refusing to replace ' + link);
+    fs.accessSync(link, fs.constants.X_OK);
+  }
+  return complete;
+}
+
+function inventory() {
+  const cache = fs.mkdtempSync(join(tmpdir(), 'fight-pack-'));
+  try {
+    // npm's own inventory excludes development files and respects the package allowlist.
+    const args = ['pack', '--no-update-notifier', '--dry-run', '--json', '--ignore-scripts', '--offline', '--cache', cache];
+    // npm 11 returns an array. npm 12 keys the result by package name.
+    const result = JSON.parse(run('npm', args, src));
+    const pkg = Array.isArray(result) ? result[0] : result?.[name];
+    if (pkg?.name !== name || !Array.isArray(pkg.files) || !pkg.files.length ||
+        pkg.files.some(file => typeof file?.path !== 'string' || !file.path)) {
+      fail(`npm pack did not return a valid file list for ${name}.`);
+    }
+    return pkg.files.map(file => file.path);
+  } finally {
+    fs.rmSync(cache, { recursive: true, force: true });
+  }
+}
+
+function matches(files) {
+  if (!inspect()) return false;
+  const remaining = new Set(files);
+  function compare(dir) {
+    for (const entry of fs.readdirSync(join(dest, dir), { withFileTypes: true })) {
+      if (entry.name === 'node_modules') continue;
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) { if (!compare(path)) return false; }
+      else if (!entry.isFile() || !remaining.delete(path) ||
+               !fs.readFileSync(join(src, path)).equals(fs.readFileSync(join(dest, path)))) return false;
+    }
+    return true;
+  }
+  return compare('') && remaining.size === 0 &&
+    ['croner', 'nanoid'].every(dep => stat(join(dest, 'node_modules', dep, 'package.json'))?.isFile());
+}
+
+function main() {
+  const args = process.argv.slice(2);
+  if (args.length > 1 || (args.length && args[0] !== '--check')) fail('Usage: bin/install-harness [--check]');
+  if (!process.getuid() || parseInt(process.versions.node) < 22) fail('Use Node 22+ as your normal user.');
+  const pkg = json(join(src, 'package.json'));
+  if (pkg.name !== name || Object.keys(pkg.bin).length !== commands.length ||
+      commands.some(bin => pkg.bin[bin] !== 'bin/' + bin))
+    fail('Unexpected package or launchers. Review harness/pi/package.json.');
+  const head = run('git', ['rev-parse', '--short=12', 'HEAD']);
+  const dirty = run('git', ['--no-optional-locks', 'status', '--porcelain', '--', 'harness/pi']);
+  const files = inventory();
+  const current = matches(files);
+  const linked = registered();
+  console.log('Checkout ' + head + (dirty ? ' (local harness edits)' : '') + ', ' + files.length + ' shipped files');
+  if (!current || !linked) {
+    if (!current) console.log('Package missing or different.');
+    if (!linked) console.log('Pi registration missing.');
+    if (args.length) { process.exitCode = 1; return; }
+
+    // Best-effort check for the managed Pi launcher and interactive clients.
+    const pattern = '^([^ ]*[/])?(pi|fight-workspace)( |$)|/pi-coding-agent/dist/(bundle/)?cli[.]js( |$)';
+    const active = spawnSync('pgrep', ['-u', String(process.getuid()), '-f', pattern], { stdio: 'ignore' });
+    if (active.status === 0) fail('Pi may be running. Finish active work and close Pi first.');
+    if (active.status !== 1) fail('Could not check for running Pi clients.');
+
+    if (!current) {
+      run('npm', ['install', '--global', '--prefix', prefix, '--install-links', '--ignore-scripts',
+                  '--legacy-peer-deps', '--no-audit', '--no-fund', src]);
+      if (!matches(files)) fail('Installed files differ from the checkout. Inspect the installation.');
+    }
+    run(join(prefix, 'bin/fight-workspace'), ['--help']);
+    if (!linked) run('pi', ['install', dest]);
+    if (!registered()) fail('Check the package source with pi list.');
+  }
+  console.log('Fight harness matches this checkout and is registered in Pi.');
+}
+
+try { main(); } catch (error) {
+  console.error('install-harness: ' + error.message);
+  process.exitCode = 2;
+}
