@@ -171,11 +171,14 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
     if (!receipts.length && !previous) {
       if (saved.evidence.at(-1) !== entries[0]) hold('the native intake is not the current Build checkpoint');
-      if (initialCheckout && current === parent && saved.cwd === cwd && runs.length === 1 &&
-          untouchedReservation(run, entries[0])) {
-        try { requireRegisteredCheckout(cwd, { checkout: initialCheckout, base }); }
-        catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
-        return { taskDir, run, task, file: saved.file, parent, checkpoint: entries[0].id, initialCheckout };
+      if (runs.length === 1 && untouchedReservation(run, entries[0])) {
+        if (initialCheckout) {
+          if (current !== parent || saved.cwd !== cwd) hold('only the original terminal can select the first checkout');
+          try { requireRegisteredCheckout(cwd, { checkout: initialCheckout, base }); }
+          catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
+        }
+        return { taskDir, run, task, file: saved.file, parent, checkpoint: entries[0].id,
+          reserved: true, base, initialCheckout, originalCwd: saved.cwd };
       }
       let prepared;
       try { prepared = preparedStart(run); }

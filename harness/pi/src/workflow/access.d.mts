@@ -1,3 +1,4 @@
+export declare function isQuestion(skill: string): boolean;
 export declare const skillEffects: Readonly<Record<string, string>>;
 export type WorkflowScope = {taskId?: string | null; checkout?: string | null; mode?: string};
 export declare class WorkflowAccess {
