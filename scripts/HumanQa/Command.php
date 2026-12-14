@@ -364,7 +364,7 @@ final class Command
     }
 
     /**
-     * Recognizes an unchanged retained ref and refuses any unowned residue
+     * Checks whether an unchanged retained ref is free of unowned residue
      *
      * @phpstan-param Entry $entry
      */
