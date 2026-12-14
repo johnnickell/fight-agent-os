@@ -58,6 +58,20 @@ test('Build re-entry preserves the original checkout and refuses conflicting ass
   const neverPersist = () => assert.fail('Conflicting selection was persisted');
   assert.throws(() => resume(restore(conflict), conflict, neverPersist), /conflicts with a later assignment/);
   assert.throws(() => resume(restore(readOnly, 'review'), readOnly, neverPersist), /selection is missing or conflicts/);
+
+  const replacement = '/project/replacement';
+  const resumeMerged = (options, persist = neverPersist) => restore(readOnly).resumeBuild({
+    entries: readOnly, sessionId, checkpoint, task, target, cwd, ...options,
+  }, hasSkill, persist);
+  assert.equal(resumeMerged({ prepare: () => undefined }), false); // Reporting does not replace the explicit checkout.
+  const prepare = authorize => { authorize(replacement); return replacement; };
+  assert.throws(() => resumeMerged({ prepare }), /explicitly restricted.*--checkout.*replacement/);
+  assert.throws(() => resumeMerged({ prepare, requestedCheckout: target }), /requested checkout does not match/);
+  for (const selection of [{ requestedCheckout: replacement }, { recordedCheckout: replacement }]) {
+    let bound;
+    assert.equal(resumeMerged({ prepare, ...selection }, () => { bound = true; }), true);
+    assert.equal(bound, true);
+  }
 });
 
 test('selection is persisted before authority changes and failed persistence cannot promote writes', () => {

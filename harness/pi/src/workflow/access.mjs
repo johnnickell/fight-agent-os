@@ -93,7 +93,7 @@ export class WorkflowAccess {
   }
   /** Re-select an exact Build from a verified native operator re-entry, not from session startup alone. */
   resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, originalCwd = cwd,
-    replacement = undefined, confirmed = false, recorded = false, prepare = undefined }, hasSkill, persist) {
+    recordedCheckout = undefined, requestedCheckout = undefined, prepare = undefined }, hasSkill, persist) {
     const index = entries.findIndex(entry => entry.id === checkpoint);
     const anchor = index < 0 ? -1 : entries.slice(0, index).findLastIndex(roleCheckpoint);
     const fail = () => { throw new Error(`${task}: the owning session's Build selection is missing or conflicts with a later assignment. Reconcile its original scope before retrying.`); };
@@ -104,18 +104,28 @@ export class WorkflowAccess {
     const sameBuild = selection => selection?.skill === 'build' && selection.taskId === task && selection.mode === 'default' &&
       (selection.checkout === null || selection.checkout === target) && selection.checkout === original?.checkout;
     if (!sameBuild(original)) fail();
-    const safeSelection = selection => sameBuild(selection) || recorded && selection?.skill === 'build' &&
-      selection.taskId === task && selection.mode === 'default' && selection.checkout === replacement ||
+    const safeSelection = selection => sameBuild(selection) || recordedCheckout && selection?.skill === 'build' &&
+      selection.taskId === task && selection.mode === 'default' && selection.checkout === recordedCheckout ||
       selection && skillEffects[selection.skill] === 'inspect' && (selection.taskId === null || selection.taskId === task) &&
-      [cwd, originalCwd, target, replacement].includes(selection.checkout);
+      [cwd, originalCwd, target, recordedCheckout].includes(selection.checkout);
     if (!safeSelection(this) || entries.slice(anchor + 1).filter(roleCheckpoint).some(entry => !safeSelection(restore(entry)))) fail();
+    let selected = original.checkout;
     if (prepare) {
-      if (original.checkout !== null && original.nativeCheckout !== 'default' && original.checkout !== replacement && !confirmed && !recorded) {
-        throw Error(`The original Build was explicitly restricted to ${original.checkout}. To replace that checkout and use a new PR, enter /skill:build ${task} --checkout "${replacement}" in this terminal.`);
+      const replacement = prepare(checkout => {
+        if (requestedCheckout !== undefined && requestedCheckout !== checkout) {
+          throw Error('The replacement layout changed or the requested checkout does not match; verify and retry the same Build');
+        }
+        if (original.checkout !== null && original.nativeCheckout !== 'default' && original.checkout !== checkout &&
+            requestedCheckout === undefined && !recordedCheckout) {
+          throw Error(`The original Build was explicitly restricted to ${original.checkout}. To replace that checkout and use a new PR, enter /skill:build ${task} --checkout "${checkout}" in this terminal.`);
+        }
+      });
+      if (!replacement) {
+        if (requestedCheckout !== undefined) throw Error(`Use /skill:build ${task} without checkout options to report the completed Build.`);
+        return false;
       }
-      if (!prepare()) return false;
+      selected = replacement;
     }
-    const selected = replacement ?? original.checkout;
     if (!sameBuild(this) || this.checkout !== selected) this.input(`/skill:build ${task}${selected === null || original.nativeCheckout ? '' : ` --checkout "${selected}"`}`,
       'interactive', hasSkill, persist, original.nativeCheckout ? { checkout: selected, kind: original.nativeCheckout } : undefined);
     return true;

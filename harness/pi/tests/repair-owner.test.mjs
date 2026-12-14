@@ -612,8 +612,24 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   git('worktree', 'remove', reattached);
   remote = git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit-tree',
     `${b}^{tree}`, '-p', merge, '-m', 'TASK stayed closed');
-  assert.equal(prepareReopening(recovered, assert.fail), undefined);
+  const declaration = join(row.base, '.config/fight-worktree-layout');
+  mkdirSync(join(row.base, '.config'));
+  await t.test('a still-done TASK can be reported without a valid fresh layout', async () => {
+    writeFileSync(declaration, 'invalid\n');
+    try {
+      const closed = await resolve();
+      assert.equal(prepareReopening(closed, assert.fail), undefined);
+      assert.equal(git('worktree', 'list', '--porcelain').includes('after-pr-49'), false);
+    } finally { rmSync(declaration); }
+  });
   remote = merge;
+  await t.test('a reopened TASK cannot allocate without a valid layout', () => {
+    writeFileSync(declaration, 'invalid\n');
+    try {
+      assert.throws(() => prepareReopening(recovered, assert.fail), /Invalid worktree layout declaration/);
+      assert.equal(git('worktree', 'list', '--porcelain').includes('after-pr-49'), false);
+    } finally { rmSync(declaration); }
+  });
   save(recorded);
   entry.data = recorded;
   const recordedRecovery = await resolve();
@@ -630,7 +646,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const resumed = await resolve();
   const { data } = transition;
   assert.deepEqual(resumed.reopening, data);
-  assert.deepEqual(prepareReopening(resumed, assert.fail), data);
+  writeFileSync(declaration, 'invalid\n');
+  try { assert.deepEqual(prepareReopening(resumed, assert.fail), data); }
+  finally { rmSync(declaration); }
   assert.deepEqual(prepareReopening(resumed, assert.fail), data);
   assert.equal(git('worktree', 'list', '--porcelain').match(new RegExp(`branch refs/heads/${data.branch}`, 'g')).length, 1);
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };

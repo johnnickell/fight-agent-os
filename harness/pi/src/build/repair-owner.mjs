@@ -403,10 +403,6 @@ function validReopening(row, data) {
     data.record === `planning/tasks/${row.task.slice(5)}-TASK.md`;
 }
 
-export function replacementCheckout(run) {
-  return run.reopening?.checkout ?? join(allocationRoot(run.previous.base), replacementSlug(run.previous, run.merged));
-}
-
 function verifyReplacementRemote(row, data, onto) {
   const baseRef = 'refs/heads/develop', branchRef = `refs/heads/${data.branch}`, originalRef = `refs/heads/${row.branch}`;
   const locator = `origin/${originalRef}`;
@@ -436,11 +432,9 @@ function verifyReplacement(land, reopening) {
   git(land.base, 'merge-base', '--is-ancestor', reopening.onto, proof.onto);
 }
 
-export function prepareReopening(run, append, entries = [], selectedCheckout) {
+export function prepareReopening(run, append, entries = [], authorizeCheckout) {
   const { previous, parent, taskDir, merged } = run;
   if (!ownsBuild(taskDir, parent, run.run)) throw Error('The original Build lock is required to prepare the reopened TASK');
-  const checkout = replacementCheckout(run);
-  if (selectedCheckout !== undefined && checkout !== selectedCheckout) throw Error('The replacement layout changed; verify and retry the same Build');
   const base = previous.base;
   checkPriorLand(run.run, previous, entries, run.reopening?.prepared ?? run.prepared);
   if (!checkoutRemoved(previous) || !isDeepStrictEqual(observeMerged(previous), merged)) throw Error('The retired checkout or merged PR changed');
@@ -450,11 +444,14 @@ export function prepareReopening(run, append, entries = [], selectedCheckout) {
   } catch { throw Error('Could not fetch origin/develop; verify that remote and retry the same Build'); }
   const proof = reopenedTask(previous, merged);
   if (proof.closed && !run.reopening) return;
-  const target = { checkout, branch: `feature/${replacementSlug(previous, merged)}` };
-  const branchRef = `refs/heads/${target.branch}`;
   if (run.reopening && (proof.closed || proof.revision !== run.reopening.revision || proof.published !== run.reopening.published)) {
     throw Error('The reopened TASK revision changed since preparation; reconcile the original Build');
   }
+  const slug = replacementSlug(previous, merged);
+  const checkout = run.reopening?.checkout ?? join(allocationRoot(base), slug);
+  authorizeCheckout?.(checkout);
+  const target = { checkout, branch: `feature/${slug}` };
+  const branchRef = `refs/heads/${target.branch}`;
   const data = run.reopening ?? { task: run.task, context: run.context, afterEntry: run.latest,
     prepared: !!run.prepared, previousCheckout: previous.checkout,
     merged, ...proof, ...target };
