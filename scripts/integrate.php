@@ -258,13 +258,16 @@ final readonly class LocalIntegration
         Native::require(Native::canonical($state) === $state, 'Integration output path is aliased');
         $composer = $this->fingerprint(['composer.json', 'composer.lock']);
         $receipt = $state.'/composer';
-        if ($this->composerCurrent() && $this->receipt($receipt) === $composer) {
+        if ($this->receipt($receipt) === $composer && $this->composerCurrent()) {
             echo "Composer dependencies: skipped (locked install is current)\n";
         } else {
             $this->command('Composer dependencies', [
                 'bin/composer', 'install', '--no-interaction', '--prefer-dist', '--no-progress'
             ]);
-            Native::require($this->composerCurrent(), 'Composer dependencies: failed. Install differs from lockfile');
+            Native::require(
+                $this->composerCurrent(),
+                'Composer dependencies: failed. Check the installed packages and autoloader privately'
+            );
             Native::writePrivate($receipt, $composer);
             echo "Composer dependencies: run (installed composer.lock)\n";
         }
@@ -346,7 +349,7 @@ final readonly class LocalIntegration
     }
 
     /**
-     * Checks the installed package inventory and paths against the lockfile
+     * Checks locked packages and verifies the generated Composer bootstrap
      */
     private function composerCurrent(): bool
     {
@@ -372,7 +375,22 @@ final readonly class LocalIntegration
             unset($expect[$package['name']]);
         }
 
-        return $expect === [];
+        if ($expect !== []) {
+            return false;
+        }
+
+        // The persistent tooling service may not have started; probe in its read-only PHP environment.
+        $probe = <<<'PHP'
+            $loader = require '/app/vendor/autoload.php';
+            exit($loader instanceof \Composer\Autoload\ClassLoader
+                && class_exists(\Doctrine\DBAL\Tools\DsnParser::class) ? 0 : 1);
+            PHP;
+        [$status] = Native::process([
+            'bin/runtime', 'docker', 'compose', 'run', '--rm', '--no-deps', '--pull', 'never', '-T',
+            'web', 'php', '-r', $probe
+        ], $root, capture: true);
+
+        return $status === 0;
     }
 
     /**
