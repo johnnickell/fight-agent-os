@@ -20,9 +20,11 @@ use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDel
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantId;
+use Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
@@ -547,7 +549,7 @@ SQL, [$otherUser->toString(), $this->userId->toString()]);
         self::assertNotNull($stored);
         self::assertSame(CredentialDeliveryStatus::INVALIDATED, $stored->getDelivery()->getStatus());
         self::assertFalse($stored->getDelivery()->hasRecoverableMaterial());
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->passwordResetGrantRepository->replace($grant, $invalidated);
     }
 
@@ -568,7 +570,7 @@ SQL, [$otherUser->toString(), $this->userId->toString()]);
             $this->now->modify('+1 hour'),
             EmailAddress::fromString($email),
             'encrypted-material',
-            new \Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority(1, 0)
+            new RecoveryAuthority(1, 0)
         ), $credential];
     }
 

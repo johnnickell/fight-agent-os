@@ -37,6 +37,7 @@ use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
 use TypeError;
+use UnexpectedValueException;
 
 /**
  * Protects the nullable package status representation after central HTTP admission
@@ -94,7 +95,7 @@ final class InvitationStatusActionTest extends TestCase
         if ($kind === 'missing-target') {
             $this->expectException(ResourceNotFound::class);
         } elseif ($kind === 'unavailable-target') {
-            $this->expectException(\UnexpectedValueException::class);
+            $this->expectException(UnexpectedValueException::class);
         } elseif ($kind === 'wrong-type') {
             $this->expectException(TypeError::class);
         }

@@ -7,6 +7,7 @@ namespace Tests\Unit\Http;
 use App\Adapter\Http\Middleware\Api\Auth\CsrfBootstrapGuard;
 use App\Adapter\Security\HmacCsrfProofs;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -45,7 +46,7 @@ final class CsrfBootstrapGuardTest extends TestCase
             $request = $request->withHeader($header, $value);
         }
         $next = $this->createStub(RequestHandlerInterface::class);
-        $next->method('handle')->willThrowException(new \LogicException('Untrusted input reached the Action.'));
+        $next->method('handle')->willThrowException(new LogicException('Untrusted input reached the Action.'));
 
         $response = $this->guard()->process($request, $next);
 
@@ -62,7 +63,7 @@ final class CsrfBootstrapGuardTest extends TestCase
             'https://agent-os.test/api/v1/auth/csrf?x=1'
         );
         $next = $this->createStub(RequestHandlerInterface::class);
-        $next->method('handle')->willThrowException(new \LogicException('Untrusted input reached the Action.'));
+        $next->method('handle')->willThrowException(new LogicException('Untrusted input reached the Action.'));
 
         $response = $this->guard()->process($request, $next);
 

@@ -21,6 +21,7 @@ use App\Domain\Invitation\Command\IssueInvitation;
 use App\Domain\Invitation\InvitationMode;
 use App\Domain\Invitation\InvitationRoleEvidence;
 use App\Domain\Invitation\Query\IsInvitationEmailInUse;
+use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
@@ -74,6 +75,7 @@ use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use GuzzleHttp\Psr7\ServerRequest;
 use InvalidArgumentException;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
@@ -81,6 +83,8 @@ use RuntimeException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Tests\Support\AccessClock;
+use Tests\Support\InstallationCatalogFixture;
+use Throwable;
 use UnexpectedValueException;
 
 /**
@@ -294,7 +298,7 @@ final class InvitationApiTest extends TestCase
     /**
      * Distinguishes an invalid preview reply from a valid plan reporting drift before any invitation effect
      *
-     * @phpstan-param class-string<\Throwable> $exception
+     * @phpstan-param class-string<Throwable> $exception
      */
     #[DataProvider('installationPreviewFailures')]
     public function testInstallationPreviewFailure(string $fault, string $exception): void
@@ -318,14 +322,14 @@ final class InvitationApiTest extends TestCase
     /**
      * Supplies a missing reply, a wrong-type reply and a typed plan reporting drift
      *
-     * @return iterable<string, array{string, class-string<\Throwable>}>
+     * @return iterable<string, array{string, class-string<Throwable>}>
      */
     public static function installationPreviewFailures(): iterable
     {
         yield 'missing preview' => ['missing-preview', UnexpectedValueException::class];
         yield 'wrong preview type' => ['wrong-preview', UnexpectedValueException::class];
         yield 'valid drift plan' => ['policy', StateConflict::class];
-        yield 'internal preview failure' => ['preview-fault', \LogicException::class];
+        yield 'internal preview failure' => ['preview-fault', LogicException::class];
         yield 'unavailable occupancy result' => ['missing-occupancy', UnexpectedValueException::class];
     }
 
@@ -494,7 +498,7 @@ final class InvitationApiTest extends TestCase
      */
     private function issuer(
         array $names = ['INVITE_USERS', 'ASSIGN_SUPER_ADMIN', 'MANAGE_USER_INVITATIONS']
-    ): \Closure {
+    ): Closure {
         $now = new DateTimeImmutable('2026-10-17T12:00:00Z');
         $permissions = array_map(static fn(string $name): Permission => Permission::defineManaged(
             PermissionId::generate(),
@@ -588,9 +592,9 @@ final class InvitationApiTest extends TestCase
                 return 'private-marker';
             }
             if ($this->fault === 'preview-fault') {
-                throw new \LogicException('Unexpected internal preview failure.');
+                throw new LogicException('Unexpected internal preview failure.');
             }
-            $policy = (new \Tests\Support\InstallationCatalogFixture())->load();
+            $policy = (new InstallationCatalogFixture())->load();
             $permissionAction = ManagedPolicyChangeAction::UNCHANGED;
             if ($this->fault === 'policy') {
                 $permissionAction = ManagedPolicyChangeAction::RECONCILE;
@@ -685,7 +689,7 @@ final class InvitationApiTest extends TestCase
         $action = new IssueInvitationAction(
             $guard,
             $limiter,
-            new InstallationAssignmentPolicy($queryBus, new \Tests\Support\InstallationCatalogFixture()),
+            new InstallationAssignmentPolicy($queryBus, new InstallationCatalogFixture()),
             $issuanceCommandBus,
             $queryBus,
             new IssueInvitationResponder(new JSendResponseFactory(new ResponseFactory(), new StreamFactory()))
@@ -704,7 +708,7 @@ final class InvitationApiTest extends TestCase
         ): ResponseInterface {
             try {
                 $security = new SecurityContext($principalResolver->resolve($authentication));
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 throw new PermissionDenied();
             }
             $guard->assertAllowed($security, [PermissionName::fromString('INVITE_USERS')]);

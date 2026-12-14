@@ -9,6 +9,7 @@ use App\Domain\Bootstrap\BootstrapProgress;
 use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArgvInput;
@@ -62,7 +63,7 @@ final class BootstrapSuperAdminCommand extends Command
         $error = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
         try {
             if (!$input->getOption('internal') || !$input->getOption('confirm-bootstrap') || $this->repeated($input)) {
-                throw new \InvalidArgumentException('Explicit bootstrap confirmation is required.');
+                throw new InvalidArgumentException('Explicit bootstrap confirmation is required.');
             }
             $operator = TrustedOperatorInput::operator((string) $input->getOption('operator'), 'bootstrap');
             $email = TrustedOperatorInput::email((string) $input->getOption('email'));

@@ -14,6 +14,7 @@ use App\Adapter\Persistence\AccessControl\User\PostgresUserRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
+use App\Adapter\Persistence\PersistenceConflict;
 use App\Adapter\Persistence\PostgresManagedPolicyUnitOfWork;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use Closure;
@@ -550,7 +551,7 @@ final class ManagedPolicyTest extends TestCase
                 $this->now()
             ));
             self::fail('A custom Role must not hold protected authority.');
-        } catch (\App\Adapter\Persistence\PersistenceConflict $failure) {
+        } catch (PersistenceConflict $failure) {
             self::assertSame('Role permission membership is not authoritative.', $failure->getMessage());
         } finally {
             $this->connection->rollBack();

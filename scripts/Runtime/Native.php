@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use FilesystemIterator;
 use RuntimeException;
+use SplFileInfo;
 
 /**
  * Class Native
@@ -286,8 +288,8 @@ final class Native
     public static function removeDirectory(string $path): void
     {
         self::require(self::canonical($path) === $path && !is_link($path), 'Runtime state alias refused');
-        foreach (new \FilesystemIterator($path) as $entry) {
-            self::require($entry instanceof \SplFileInfo, 'Cannot inspect selected runtime output');
+        foreach (new FilesystemIterator($path) as $entry) {
+            self::require($entry instanceof SplFileInfo, 'Cannot inspect selected runtime output');
             if ($entry->isDir() && !$entry->isLink()) {
                 self::removeDirectory($entry->getPathname());
             } else {

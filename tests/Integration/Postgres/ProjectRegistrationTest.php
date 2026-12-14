@@ -44,9 +44,11 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Configuration;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Logging\Middleware;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
@@ -70,6 +72,7 @@ use Fight\Common\Domain\Utility\ClassName;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
+use LogicException;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -81,6 +84,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Tester\CommandTester;
 use Tests\Support\AccessTokens;
 use Tests\Support\QualifiedCheckoutObservation;
+use Tests\Support\SecretObservability;
 use Tests\Support\WorkspaceTestClock;
 use Tooling\OpenApi\Document;
 
@@ -89,7 +93,7 @@ use Tooling\OpenApi\Document;
  */
 final class ProjectRegistrationTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -145,7 +149,7 @@ SQL);
         $this->freshApplication();
         $container = $this->container;
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
         $permissionIds = [];
         foreach (['READ_PROJECTS', 'REGISTER_PROJECTS', 'GENERATE_REFERENCE_IDS'] as $name) {
@@ -1802,7 +1806,7 @@ SQL);
             self::fail('Final constraint accepted');
         } catch (ProjectConflict $failure) {
             self::assertSame($kind, $failure->getReason());
-        } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException) {
             self::assertSame('unknown', $kind);
         }
         self::assertSame($before, $this->counts());
@@ -2393,7 +2397,7 @@ JSON);
             'wayfinder-list' => ['/projects/{project_id}/wayfinder/maps', 'get'],
             'wayfinder-map' => ['/projects/{project_id}/wayfinder/maps/{map_id}', 'get'],
             'wayfinder-ticket' => ['/projects/{project_id}/wayfinder/tickets/{ticket_id}', 'get'],
-            'reference' => ['/references', 'post'], default => throw new \LogicException('Unknown operation')
+            'reference' => ['/references', 'post'], default => throw new LogicException('Unknown operation')
         };
         (new ValidatorBuilder())->fromJson($json)->getResponseValidator()->validate(
             new OperationAddress('/api/v1/workspaces/{workspace_id}'.$path, $method),
@@ -2581,7 +2585,12 @@ JSON);
     {
         $pipes = [];
         $process = proc_open([
-            PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\ProjectRaceWorker::run();'
+            PHP_BINARY, '-r', <<<'PHP'
+                use Tests\Support\ProjectRaceWorker;
+
+                require "vendor/autoload.php";
+                ProjectRaceWorker::run();
+                PHP
         ], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, dirname(__DIR__, 3));
         self::assertIsResource($process);
         stream_set_timeout($pipes[1], 20);

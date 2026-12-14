@@ -13,6 +13,7 @@ use App\Adapter\Http\Web\PublicRuntimeConfiguration;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 use Slim\Exception\HttpNotFoundException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
@@ -146,7 +147,7 @@ final class DocumentationActionsTest extends TestCase
     /**
      * Reads the artifact through the real action without starting an HTTP service
      */
-    private function readDocument(string|false $document): \Psr\Http\Message\ResponseInterface
+    private function readDocument(string|false $document): ResponseInterface
     {
         $action = new ReadPrivateOpenApiAction(
             new PublicRuntimeConfiguration(swaggerAvailable: true),

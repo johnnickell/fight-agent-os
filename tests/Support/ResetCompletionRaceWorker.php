@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Application\Security\Password\PasswordSetting;
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
@@ -18,6 +19,7 @@ use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -46,12 +48,12 @@ final class ResetCompletionRaceWorker
             putenv('DATABASE_URL='.$url);
             $container = require dirname(__DIR__, 2).'/config/services.php';
             $container->set(Connection::class, static fn(): Connection => $connection);
-            $clock = new AccessClock(new \DateTimeImmutable($input['now']));
+            $clock = new AccessClock(new DateTimeImmutable($input['now']));
             $container->set(Clock::class, static fn(): Clock => $clock);
             echo $connection->fetchOne('SELECT pg_backend_pid()')."\n";
             flush();
             if (trim((string) fgets(STDIN)) !== 'go') {
-                throw new \RuntimeException('Barrier not released.');
+                throw new RuntimeException('Barrier not released.');
             }
             try {
                 if ($input['mode'] === 'request') {

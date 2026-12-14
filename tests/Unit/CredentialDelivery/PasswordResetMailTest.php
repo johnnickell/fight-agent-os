@@ -16,11 +16,13 @@ use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\Cre
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryAbsent;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\CredentialDeliveryStatusView;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant;
+use Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Templating\TwigEngine;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -30,6 +32,7 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use stdClass;
 use Twig\Environment;
 use Twig\Loader\ArrayLoader;
 
@@ -135,11 +138,11 @@ final class PasswordResetMailTest extends TestCase
         } else {
             $result = match ($failure) {
                 'absent' => new CredentialDeliveryAbsent(),
-                'wrong type' => new \stdClass(),
+                'wrong type' => new stdClass(),
                 'wrong purpose' => CredentialDeliveryStatusView::fromDelivery(
                     'activation',
                     ActivationGrant::issue(
-                        \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
+                        ActivationOrigin::PRIVATE_INVITATION,
                         $grant->getUserId(),
                         ActivationCredential::fromString('synthetic'),
                         $grant->getExpiresAt()->modify('-1 hour'),
@@ -241,7 +244,7 @@ final class PasswordResetMailTest extends TestCase
         $queryBus->expects(self::never())->method('fetch');
         $at = new DateTimeImmutable('2026-10-02T12:00:00Z');
         $activationGrant = ActivationGrant::issue(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
+            ActivationOrigin::PRIVATE_INVITATION,
             UserId::generate(),
             ActivationCredential::fromString('synthetic'),
             $at,
@@ -295,7 +298,7 @@ final class PasswordResetMailTest extends TestCase
             $activationGrant->getDelivery()->getId()->toString(),
             EmailAddress::fromString('local@example.test'),
             'synthetic',
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION
+            ActivationOrigin::PRIVATE_INVITATION
         );
         self::assertSame(CredentialDeliveryOutcome::RETRYABLE_FAILURE, $resets->deliver($activation));
         self::assertSame(CredentialDeliveryOutcome::DELIVERED, $provider->deliver($activation));
@@ -328,7 +331,7 @@ final class PasswordResetMailTest extends TestCase
             $at->modify('+1 hour'),
             EmailAddress::fromString('not-routing-authority@example.test'),
             (new SodiumCredentialDeliveryCipher(bin2hex(random_bytes(32)), 'password_reset'))->encrypt('synthetic'),
-            new \Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority(1, 0)
+            new RecoveryAuthority(1, 0)
         );
     }
 

@@ -63,7 +63,9 @@ use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Tests\Support\AccessClock;
+use Throwable;
 
 /**
  * Exercises scoped first-link decisions with no filesystem or database mutation
@@ -608,7 +610,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         if (!$existing) {
             array_unshift($expected, new CheckoutLinked($projectId, $checkoutId));
         }
-        $publicationFailure = new \RuntimeException('Private delivery failure.');
+        $publicationFailure = new RuntimeException('Private delivery failure.');
         $failures = [];
         $expectedCount = count($expected) + ($publicationFails ? 2 : 0);
         $eventDispatcher->expects(
@@ -625,7 +627,7 @@ final class CheckoutLinkInspectionTest extends TestCase
             $order->append($event::class);
             if ($event instanceof CommandFailedEvent) {
                 $failures[] = $event;
-                throw new \RuntimeException('Report unavailable.');
+                throw new RuntimeException('Report unavailable.');
             }
             self::assertEquals(array_shift($expected), $event);
             self::assertEquals($event, $event::fromArray($event->toArray()));
@@ -677,7 +679,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         try {
             $linkHandler->handle(CommandMessage::create($link));
             self::assertFalse($publicationFails);
-        } catch (\RuntimeException $failure) {
+        } catch (RuntimeException $failure) {
             self::assertTrue($publicationFails);
             self::assertSame($publicationFailure, $failure);
         }
@@ -713,7 +715,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         try {
             $designationHandler->handle(CommandMessage::create($designate));
             self::assertFalse($publicationFails);
-        } catch (\RuntimeException $failure) {
+        } catch (RuntimeException $failure) {
             self::assertTrue($publicationFails);
             self::assertSame($publicationFailure, $failure);
         }
@@ -748,7 +750,7 @@ final class CheckoutLinkInspectionTest extends TestCase
     /**
      * Refuses wrong messages, absent scope, stale revision or unavailable evidence before any write
      *
-     * @phpstan-param class-string<\Throwable> $exception
+     * @phpstan-param class-string<Throwable> $exception
      */
     #[DataProvider('refusedOperations')]
     public function testRefusesCheckoutOperation(string $operation, string $reason, string $exception): void
@@ -1004,7 +1006,7 @@ final class CheckoutLinkInspectionTest extends TestCase
     /**
      * Supplies refusal cases for physical-link handlers
      *
-     * @return iterable<array{string,string,class-string<\Throwable>}>
+     * @return iterable<array{string,string,class-string<Throwable>}>
      */
     public static function refusedOperations(): iterable
     {
@@ -1583,7 +1585,7 @@ final class CheckoutLinkInspectionTest extends TestCase
         ): void {
             $reported = $event;
             if ($event instanceof CommandFailedEvent) {
-                throw new \RuntimeException('Report unavailable.');
+                throw new RuntimeException('Report unavailable.');
             }
             self::assertEquals($expected, $event);
             self::assertEquals($expected, CheckoutRelinked::fromArray($event->toArray()));

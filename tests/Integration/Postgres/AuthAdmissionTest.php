@@ -15,6 +15,7 @@ use Doctrine\DBAL\Tools\DsnParser;
 use Fight\Common\Application\Error\Exception\RateLimitExceeded;
 use Fight\Common\Application\Error\Exception\ServiceUnavailable;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -309,7 +310,7 @@ final class AuthAdmissionTest extends TestCase
             try {
                 new AuthAdmission(new PostgresAuthAttempts($this->connection, $this->clock), ...$case);
                 self::fail('Invalid admission configuration accepted.');
-            } catch (\InvalidArgumentException $failure) {
+            } catch (InvalidArgumentException $failure) {
                 self::assertSame('Invalid authentication admission configuration.', $failure->getMessage());
             }
         }

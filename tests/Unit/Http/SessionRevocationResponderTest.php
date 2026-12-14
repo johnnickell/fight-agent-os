@@ -13,10 +13,14 @@ use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\RuleViolation;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use LogicException;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Server\RequestHandlerInterface;
 use Slim\Psr7\Factory\ResponseFactory;
+use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
+use Tests\Support\ApiErrors;
 use Throwable;
 
 /**
@@ -32,14 +36,14 @@ final class SessionRevocationResponderTest extends TestCase
     #[DataProvider('failures')]
     public function testKnownFailure(Throwable $failure): void
     {
-        $next = $this->createStub(\Psr\Http\Server\RequestHandlerInterface::class);
+        $next = $this->createStub(RequestHandlerInterface::class);
         $next->method('handle')->willReturnCallback(fn() => $this->responder()->respond(
             static function () use ($failure): void {
                 throw $failure;
             }
         ));
-        $response = \Tests\Support\ApiErrors::boundary(new \Monolog\Logger('test'))->process(
-            (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest(
+        $response = ApiErrors::boundary(new Logger('test'))->process(
+            (new ServerRequestFactory())->createServerRequest(
                 'DELETE',
                 '/api/v1/me/sessions/target'
             ),

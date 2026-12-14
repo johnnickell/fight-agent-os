@@ -14,10 +14,12 @@ use App\Adapter\Http\Action\Api\V1\Authority\CreateRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetPermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleMembershipAction;
+use App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListPermissionsAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListRolesAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RemoveRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RenameRoleAction;
+use App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction;
 use App\Adapter\Http\Action\Api\V1\Installation\GetInstallationCapabilitiesAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\CorrectInvitationAction;
 use App\Adapter\Http\Action\Api\V1\Invitations\IssueInvitationAction;
@@ -32,9 +34,11 @@ use App\Adapter\Http\Action\Api\V1\Projects\ExplainCheckoutMatchAction;
 use App\Adapter\Http\Action\Api\V1\Projects\GetProjectAction;
 use App\Adapter\Http\Action\Api\V1\Projects\LinkCheckoutAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectCheckoutsAction;
+use App\Adapter\Http\Action\Api\V1\Projects\ListProjectHistoryAction;
 use App\Adapter\Http\Action\Api\V1\Projects\ListProjectsAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewCheckoutLinkAction;
 use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectConflictsAction;
+use App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectSourceChangeAction;
 use App\Adapter\Http\Action\Api\V1\Projects\RegisterProjectAction;
 use App\Adapter\Http\Action\Api\V1\Projects\RelinkCheckoutAction;
 use App\Adapter\Http\Action\Api\V1\Projects\RestoreProjectAction;
@@ -43,11 +47,13 @@ use App\Adapter\Http\Action\Api\V1\Sessions\ListOwnedSessionsAction;
 use App\Adapter\Http\Action\Api\V1\Sessions\ListUserSessionsAction;
 use App\Adapter\Http\Action\Api\V1\Sessions\RevokeOwnedSessionAction;
 use App\Adapter\Http\Action\Api\V1\Sessions\RevokeUserSessionAction;
+use App\Adapter\Http\Action\Api\V1\Users\AssignUserRoleAction;
 use App\Adapter\Http\Action\Api\V1\Users\DeleteUserAction;
 use App\Adapter\Http\Action\Api\V1\Users\DisableUserAction;
 use App\Adapter\Http\Action\Api\V1\Users\EnableUserAction;
 use App\Adapter\Http\Action\Api\V1\Users\GetUserAction;
 use App\Adapter\Http\Action\Api\V1\Users\ListUsersAction;
+use App\Adapter\Http\Action\Api\V1\Users\RemoveUserRoleAction;
 use App\Adapter\Http\Action\Api\V1\Users\RestoreUserAction;
 use App\Adapter\Http\Action\Api\V1\Validations\ReadValidationAction;
 use App\Adapter\Http\Action\Api\V1\Wayfinder\CreateWayfinderMapAction;
@@ -143,11 +149,11 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         ->setName('api.v1.projects.source');
     $api->post(
         '/workspaces/{workspace_id}/projects/{project_id}/source-preview',
-        \App\Adapter\Http\Action\Api\V1\Projects\PreviewProjectSourceChangeAction::class.':handle'
+        PreviewProjectSourceChangeAction::class.':handle'
     )->setName('api.v1.projects.source-preview');
     $api->get(
         '/workspaces/{workspace_id}/projects/{project_id}/history',
-        \App\Adapter\Http\Action\Api\V1\Projects\ListProjectHistoryAction::class.':handle'
+        ListProjectHistoryAction::class.':handle'
     )->setName('api.v1.projects.history');
     $wayfinder = '/workspaces/{workspace_id}/projects/{project_id}/wayfinder';
     $api->post($wayfinder.'/maps', CreateWayfinderMapAction::class.':handle')
@@ -173,11 +179,11 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
         ->setName('api.v1.references.generate');
     $api->put(
         '/roles/{roleId}/permissions/{permissionId}',
-        \App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction::class.':handle'
+        GrantRolePermissionAction::class.':handle'
     )->setName('api.v1.roles.permissions.grant');
     $api->delete(
         '/roles/{roleId}/permissions/{permissionId}',
-        \App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction::class.':handle'
+        RevokeRolePermissionAction::class.':handle'
     )->setName('api.v1.roles.permissions.revoke');
     $api->post('/roles', CreateRoleAction::class.':handle')->setName('api.v1.roles.create');
     $api->patch('/roles/{roleId}', RenameRoleAction::class.':handle')->setName('api.v1.roles.rename');
@@ -205,11 +211,11 @@ $app->group('/api/v1', function (RouteCollectorProxy $api) use ($container): voi
     $api->get('/users', ListUsersAction::class.':handle')->setName('api.v1.users.list');
     $api->put(
         '/users/{userId}/roles/{roleId}',
-        \App\Adapter\Http\Action\Api\V1\Users\AssignUserRoleAction::class.':handle'
+        AssignUserRoleAction::class.':handle'
     )->setName('api.v1.users.roles.assign');
     $api->delete(
         '/users/{userId}/roles/{roleId}',
-        \App\Adapter\Http\Action\Api\V1\Users\RemoveUserRoleAction::class.':handle'
+        RemoveUserRoleAction::class.':handle'
     )->setName('api.v1.users.roles.remove');
     $api->get('/installation/capabilities', GetInstallationCapabilitiesAction::class.':handle')
         ->setName('api.v1.installation.capabilities');

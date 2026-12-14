@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use FilesystemIterator;
+use RuntimeException;
+
 /**
  * Class IngressCertificate
  *
@@ -96,7 +99,7 @@ final class IngressCertificate
                 echo 'Removed only '.$host." leaf/key; shared CA and trust preserved.\n";
                 break;
             default:
-                throw new \RuntimeException('Select setup, renew, restore, status or remove');
+                throw new RuntimeException('Select setup, renew, restore, status or remove');
         }
     }
 
@@ -210,7 +213,7 @@ final class IngressCertificate
                 Native::writePrivate($file, $next[$index]);
                 $changed[] = $index;
             }
-        } catch (\RuntimeException $error) {
+        } catch (RuntimeException $error) {
             foreach ($changed as $index) {
                 if ($old[$index] === null) {
                     Native::require(unlink($paths[$index]), 'Cannot restore installed pair; inspect it before use');
@@ -250,7 +253,7 @@ final class IngressCertificate
             Native::require(!file_exists($file) || unlink($file), 'Cannot remove owned leaf/key');
         }
         foreach ([$prior, $directory] as $path) {
-            if (is_dir($path) && !(new \FilesystemIterator($path))->valid()) {
+            if (is_dir($path) && !(new FilesystemIterator($path))->valid()) {
                 Native::require(rmdir($path), 'Cannot remove empty certificate directory');
             }
         }

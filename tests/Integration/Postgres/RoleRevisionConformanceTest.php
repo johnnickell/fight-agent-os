@@ -6,16 +6,25 @@ namespace Tests\Integration\Postgres;
 
 use App\Adapter\Persistence\AccessControl\Permission\PostgresPermissionRepository;
 use App\Adapter\Persistence\AccessControl\Role\PostgresRoleRepository;
+use App\Adapter\Persistence\AccessControl\User\PostgresUserRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
+use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
+use Fight\AccessControl\Domain\AccessControl\Role\Role as AccessControlRole;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\User;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Fight\Test\AccessControl\Application\AccessControl\Role\Repository\RoleRevisionConformance;
 
 /**
@@ -34,9 +43,9 @@ final class RoleRevisionConformanceTest extends RoleRevisionConformance
     {
         $roleRepository = $this->repository();
         $now = new DateTimeImmutable('2026-10-20T12:00:00Z');
-        $role = \Fight\AccessControl\Domain\AccessControl\Role\Role::define(
-            \Fight\AccessControl\Domain\AccessControl\Role\RoleId::generate(),
-            \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString('ROLE_RACE'),
+        $role = AccessControlRole::define(
+            RoleId::generate(),
+            RoleName::fromString('ROLE_RACE'),
             [],
             $now
         );
@@ -50,30 +59,30 @@ final class RoleRevisionConformanceTest extends RoleRevisionConformance
             $other->executeStatement("SET LOCAL lock_timeout = '100ms'");
             try {
                 $competingRoleRepository->replace($role, $role->renameCustom(
-                    \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString('ROLE_RENAMED'),
+                    RoleName::fromString('ROLE_RENAMED'),
                     $now
                 ));
                 self::fail('A writer overtook held no-op validation.');
-            } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
+            } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
             }
             $other->rollBack();
             $this->connection->commit();
             $changed = $role->renameCustom(
-                \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString('ROLE_RENAMED'),
+                RoleName::fromString('ROLE_RENAMED'),
                 $now
             );
             self::assertTrue($other->transactional(fn() => $competingRoleRepository->replace($role, $changed)));
-            $user = \Fight\AccessControl\Domain\AccessControl\User\User::invite(
-                \Fight\AccessControl\Domain\AccessControl\User\UserId::generate(),
-                \Fight\Common\Domain\Value\Internet\EmailAddress::fromString('registration-race@example.test'),
+            $user = User::invite(
+                UserId::generate(),
+                EmailAddress::fromString('registration-race@example.test'),
                 $now
             );
             $user->assignRole($role->getId(), $now);
-            $userRepository = new \App\Adapter\Persistence\AccessControl\User\PostgresUserRepository(
+            $userRepository = new PostgresUserRepository(
                 $this->connection,
                 new AuthorizationReferenceFences($this->connection),
-                new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
+                new AuthenticationAuthorityFences($this->connection)
             );
             self::assertFalse(
                 $this->connection->transactional(fn() => $userRepository->addWithRoleAssignments($user, [$role]))
@@ -86,15 +95,15 @@ final class RoleRevisionConformanceTest extends RoleRevisionConformance
             try {
                 $competingRoleRepository->remove($changed);
                 self::fail('Removal overtook pending registration.');
-            } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
+            } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
             }
             $other->rollBack();
             $this->connection->commit();
             self::assertFalse($other->transactional(fn() => $competingRoleRepository->remove($changed)));
-            $unassigned = \Fight\AccessControl\Domain\AccessControl\Role\Role::define(
-                \Fight\AccessControl\Domain\AccessControl\Role\RoleId::generate(),
-                \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString('ROLE_REMOVED'),
+            $unassigned = AccessControlRole::define(
+                RoleId::generate(),
+                RoleName::fromString('ROLE_REMOVED'),
                 [],
                 $now
             );

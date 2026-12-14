@@ -7,6 +7,7 @@ namespace App\Adapter\Persistence\AccessControl\ActivationGrant;
 use App\Adapter\Persistence\AccessControl\CredentialDelivery\ExpiredCredentialDeliveryRecords;
 use App\Adapter\Persistence\PersistenceConflict;
 use App\Adapter\Persistence\PostgresAtomicOperation;
+use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\DriverException;
@@ -324,9 +325,9 @@ SQL
     /**
      * Executes a grant write while classifying known conflicts
      *
-     * @phpstan-param \Closure(): bool $operation
+     * @phpstan-param Closure(): bool $operation
      */
-    private function write(\Closure $operation): bool
+    private function write(Closure $operation): bool
     {
         try {
             return PostgresAtomicOperation::execute($this->connection, $operation);

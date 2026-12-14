@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use Doctrine\DBAL\Connection;
+use Fight\Common\Application\Service\Container;
 use Monolog\Handler\TestHandler;
 use Psr\Http\Message\ResponseInterface;
 
@@ -22,7 +23,7 @@ trait SecretObservability
     /**
      * Configures actual journey diagnostic capture before constructing its HTTP pipeline
      */
-    private function observeJourneyDiagnostics(\Fight\Common\Application\Service\Container $container): void
+    private function observeJourneyDiagnostics(Container $container): void
     {
         $this->journeyLogs = new TestHandler();
         $container->get('http.failure.logger')->setHandlers([$this->journeyLogs]);

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use RuntimeException;
+
 /**
  * Class Ingress
  *
@@ -318,7 +320,7 @@ final class Ingress
             $frontDoorMode === 'independent' && $port === 443 => ['127.0.0.1:80:80', '127.0.0.1:443:443'],
             $frontDoorMode === 'herd' && is_int($port) && $port >= 1024 && $port <= 65535
                 => ['127.0.0.1:'.$port.':443'],
-            default => throw new \RuntimeException(
+            default => throw new RuntimeException(
                 'Independent ingress uses 443; Herd requires a high HTTPS port; external mode publishes no ports'
             ),
         };

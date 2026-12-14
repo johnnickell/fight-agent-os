@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use FilesystemIterator;
+use SplFileInfo;
+
 /**
  * Class WorktreeLayout
  *
@@ -120,8 +123,8 @@ final class WorktreeLayout
                 }
                 continue;
             }
-            foreach (new \FilesystemIterator($root) as $entry) {
-                Native::require($entry instanceof \SplFileInfo, 'Cannot inspect runtime locator root: '.$root);
+            foreach (new FilesystemIterator($root) as $entry) {
+                Native::require($entry instanceof SplFileInfo, 'Cannot inspect runtime locator root: '.$root);
                 if (preg_match('/^fight-wt-[a-f0-9]{12}$/D', $entry->getFilename()) !== 1) {
                     continue;
                 }

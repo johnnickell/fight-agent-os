@@ -34,10 +34,12 @@ use Monolog\Handler\TestHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use SensitiveParameter;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -45,7 +47,7 @@ use Tooling\OpenApi\Document;
  */
 final class LoginApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -226,7 +228,7 @@ final class LoginApiTest extends TestCase
             /**
              * @inheritDoc
              */
-            public function validate(#[\SensitiveParameter] string $password, string $hash): bool
+            public function validate(#[SensitiveParameter] string $password, string $hash): bool
             {
                 $this->hashes[] = $hash;
 
@@ -550,7 +552,13 @@ final class LoginApiTest extends TestCase
             for ($index = 0; $index < ($disableWins ? 1 : 2); ++$index) {
                 $pipes = [];
                 $process = proc_open(
-                    [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\LoginRaceWorker::run();'],
+                    [PHP_BINARY, '-r', <<<'PHP'
+                        use Tests\Support\LoginRaceWorker;
+
+                        require "vendor/autoload.php";
+                        LoginRaceWorker::run();
+                        PHP
+                    ],
                     [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
                     $pipes,
                     dirname(__DIR__, 3)

@@ -10,6 +10,7 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\DBAL\ParameterType;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\DueCredentialDelivery;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetDeliveryId;
@@ -63,10 +64,10 @@ LIMIT ?
 SQL,
             [$this->date($at), $this->date($at), $this->date($at), $limit],
             [
-                \Doctrine\DBAL\ParameterType::STRING,
-                \Doctrine\DBAL\ParameterType::STRING,
-                \Doctrine\DBAL\ParameterType::STRING,
-                \Doctrine\DBAL\ParameterType::INTEGER
+                ParameterType::STRING,
+                ParameterType::STRING,
+                ParameterType::STRING,
+                ParameterType::INTEGER
             ]
         );
 

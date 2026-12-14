@@ -12,6 +12,7 @@ use Fight\Common\Application\Auth\Exception\TokenException;
 use Fight\Common\Application\Auth\Security\TokenDecoder;
 use Fight\Common\Application\Auth\Security\TokenEncoder;
 use SensitiveParameter;
+use stdClass;
 use Throwable;
 
 /**
@@ -198,7 +199,7 @@ final readonly class AccessJwt implements TokenEncoder, TokenDecoder
     {
         // Decode for UTF-8, JSON grammar and exact scalar types, but never rely on last-member-wins.
         $decoded = json_decode($json, false, 4, JSON_THROW_ON_ERROR);
-        if (!$decoded instanceof \stdClass) {
+        if (!$decoded instanceof stdClass) {
             throw new TokenException();
         }
 

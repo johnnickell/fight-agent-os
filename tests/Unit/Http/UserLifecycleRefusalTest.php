@@ -19,6 +19,7 @@ use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Interfaces\RouteInterface;
@@ -66,7 +67,7 @@ final class UserLifecycleRefusalTest extends TestCase
             'disable' => new DisableUserAction($lockout, $commandBus, $responder),
             'enable' => new EnableUserAction($lockout, $commandBus, $responder),
             'restore' => new RestoreUserAction($commandBus, $responder),
-            default => throw new \LogicException('Unknown operation.')
+            default => throw new LogicException('Unknown operation.')
         };
 
         if ($failure !== null) {

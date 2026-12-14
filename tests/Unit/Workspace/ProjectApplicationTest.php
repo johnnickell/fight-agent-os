@@ -44,6 +44,7 @@ use Fight\Common\Application\Messaging\Query\QueryHandler;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -161,7 +162,7 @@ final class ProjectApplicationTest extends TestCase
             )
         };
 
-        $this->expectException($wrongMessage ? \InvalidArgumentException::class : ResourceNotFound::class);
+        $this->expectException($wrongMessage ? InvalidArgumentException::class : ResourceNotFound::class);
         $handler->handle(QueryMessage::create($query));
     }
 
@@ -434,7 +435,7 @@ final class ProjectApplicationTest extends TestCase
         $projectRepository = $this->createMock(ProjectRepository::class);
         $projectRepository->expects(self::never())->method('add');
         $handler = new $handlerClass($projectRepository);
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $handler->handle(QueryMessage::create(new FindInitialWorkspace()));
     }
 

@@ -6,6 +6,7 @@ namespace Fight\Runtime;
 
 use JsonException;
 use RuntimeException;
+use stdClass;
 
 /**
  * Class Teardown
@@ -228,17 +229,17 @@ final class Teardown
         // includes, foreign volume names or networks on a destructive path.
         $data = json_decode(Native::read($file), flags: JSON_THROW_ON_ERROR);
         Native::require(
-            $data instanceof \stdClass && ($data->services ?? null) instanceof \stdClass
+            $data instanceof stdClass && ($data->services ?? null) instanceof stdClass
             && get_object_vars($data->services) === []
             && array_diff(array_keys(get_object_vars($data)), ['services', 'volumes', 'networks']) === [],
             'Invalid runtime teardown model'
         );
         foreach (['volumes', 'networks'] as $kind) {
             $definitions = $data->{$kind} ?? (object) [];
-            Native::require($definitions instanceof \stdClass, 'Invalid runtime teardown resource definitions');
+            Native::require($definitions instanceof stdClass, 'Invalid runtime teardown resource definitions');
             foreach (get_object_vars($definitions) as $key => $definition) {
                 Native::require(
-                    $definition instanceof \stdClass && is_string($definition->name ?? null),
+                    $definition instanceof stdClass && is_string($definition->name ?? null),
                     'Invalid runtime teardown resource name'
                 );
                 if (($definition->external ?? false) === true) {

@@ -10,6 +10,7 @@ use Fight\AccessControl\Domain\AccessControl\EmailChangeGrant\EmailChangeGrant;
 use Fight\AccessControl\Domain\AccessControl\EmailChangeGrant\EmailChangeGrantId;
 use Fight\AccessControl\Domain\AccessControl\EmailChangeGrant\EmailChangeRequestOrigin;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use UnexpectedValueException;
 
 /**
  * Class PersistedEmailChangeGrant
@@ -35,7 +36,7 @@ final class PersistedEmailChangeGrant extends EmailChangeGrant
         int $revision
     ): EmailChangeGrant {
         if ($emailChangeReservationRevision < 1) {
-            throw new \UnexpectedValueException('Invalid persisted email reservation binding.');
+            throw new UnexpectedValueException('Invalid persisted email reservation binding.');
         }
 
         return new self(

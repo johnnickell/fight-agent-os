@@ -6,9 +6,13 @@ namespace Tests\Integration\Http;
 
 use App\Adapter\Http\Api\Failure\PublicFailureProjector;
 use App\Adapter\Http\Api\Failure\RedactedHttpDiagnostics;
+use App\Adapter\Http\Api\V1\Auth\BrowserSessionCookies;
 use App\Adapter\Http\Middleware\Api\ApiResponseBoundary;
+use App\Adapter\Http\Responder\Api\V1\Auth\SessionLifecycleResponder;
+use App\Adapter\Http\Responder\Api\V1\Auth\SessionResponder;
 use App\Application\Invitation\Failure\IncompleteInvitation;
 use App\Application\Invitation\View\InvitationIssuanceView;
+use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Error\SafeHttpDiagnostics;
 use Fight\Common\Adapter\Http\Error\SafeHttpErrorPolicy;
@@ -18,6 +22,7 @@ use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Adapter\Middleware\Psr15\SafeJSendErrorMiddleware;
 use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Domain\Exception\LookupException;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Monolog\Formatter\JsonFormatter;
@@ -29,9 +34,12 @@ use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
+use Slim\Exception\HttpException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
+use stdClass;
+use Tests\Support\AccessClock;
 use Throwable;
 
 /**
@@ -51,8 +59,8 @@ final class SafeErrorBoundaryTest extends TestCase
             404,
             new RuntimeException('cause token=secret')
         )];
-        yield [new \Fight\Common\Domain\Exception\LookupException('private missing identity', 404)];
-        yield [new \Slim\Exception\HttpException(
+        yield [new LookupException('private missing identity', 404)];
+        yield [new HttpException(
             (new ServerRequestFactory())->createServerRequest('GET', '/private'),
             'private native detail',
             409
@@ -233,12 +241,12 @@ final class SafeErrorBoundaryTest extends TestCase
             }
         };
         $jsendResponseFactory = new JSendResponseFactory(new ResponseFactory(), new StreamFactory());
-        $clock = new \Tests\Support\AccessClock(new \DateTimeImmutable());
-        $sessionResponder = new \App\Adapter\Http\Responder\Api\V1\Auth\SessionResponder(
+        $clock = new AccessClock(new DateTimeImmutable());
+        $sessionResponder = new SessionResponder(
             $jsendResponseFactory,
-            new \App\Adapter\Http\Api\V1\Auth\BrowserSessionCookies($clock)
+            new BrowserSessionCookies($clock)
         );
-        $lifecycle = new \App\Adapter\Http\Responder\Api\V1\Auth\SessionLifecycleResponder(
+        $lifecycle = new SessionLifecycleResponder(
             $sessionResponder,
             $jsendResponseFactory,
             $diagnostics,
@@ -356,7 +364,7 @@ final class SafeErrorBoundaryTest extends TestCase
             public function project(Throwable $failure, int $status): SafeHttpPresentation
             {
                 if ($this->broken === 'invalid-data') {
-                    return new SafeHttpPresentation(data: ['secret' => new \stdClass()]);
+                    return new SafeHttpPresentation(data: ['secret' => new stdClass()]);
                 }
                 throw new RuntimeException('private projector failure');
             }

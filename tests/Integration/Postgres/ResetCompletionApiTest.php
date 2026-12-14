@@ -28,6 +28,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Auth\Security\PasswordHasher;
 use Fight\Common\Application\Auth\Security\TokenEncoder;
+use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Service\Container;
@@ -39,11 +40,14 @@ use Monolog\Handler\TestHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use Slim\App;
+use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -51,7 +55,7 @@ use Tooling\OpenApi\Document;
  */
 final class ResetCompletionApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -94,9 +98,9 @@ final class ResetCompletionApiTest extends TestCase
         $this->clock->time = new DateTimeImmutable('2026-10-23T12:00:00.654321Z');
         $this->container->set(Clock::class, fn(): Clock => $this->clock);
         $this->container->set(TokenEncoder::class, fn(): TokenEncoder => $this->tokens->jwt);
-        \Slim\Factory\AppFactory::setContainer($this->container);
+        AppFactory::setContainer($this->container);
         /** @var App<Container> $app */
-        $app = \Slim\Factory\AppFactory::create();
+        $app = AppFactory::create();
         $container = $this->container;
         $container->set(App::class, static fn(): App => $app);
         require dirname(__DIR__, 3).'/config/routes.php';
@@ -184,13 +188,13 @@ final class ResetCompletionApiTest extends TestCase
             try {
                 $verifier->authenticate($prior->getAccessToken()->toString());
                 self::fail('Old access authority survived reset.');
-            } catch (\Fight\Common\Application\Error\Exception\AuthenticationRequired) {
+            } catch (AuthenticationRequired) {
                 // Expected authoritative rejection; reaching fail() above would fail this test.
             }
             try {
                 $this->container->get(SessionLifecycle::class)->refresh($prior->getRefreshCredential()->toString());
                 self::fail('Old refresh survived reset.');
-            } catch (\Fight\Common\Application\Error\Exception\AuthenticationRequired) {
+            } catch (AuthenticationRequired) {
                 // Expected package rejection, not a local expiry shortcut.
             }
         }
@@ -422,7 +426,7 @@ final class ResetCompletionApiTest extends TestCase
         $this->container->get(EventDispatcher::class)->addHandler(
             ClassName::underscore(PasswordResetCompleted::class),
             static function (): void {
-                throw new \RuntimeException('private provider detail');
+                throw new RuntimeException('private provider detail');
             }
         );
         $response = $this->request();
@@ -448,7 +452,13 @@ final class ResetCompletionApiTest extends TestCase
                 $pipes = [];
                 $process = proc_open(
                     [PHP_BINARY, '-r',
-                    'require "vendor/autoload.php"; Tests\\Support\\ResetCompletionRaceWorker::run();'],
+                    <<<'PHP'
+                        use Tests\Support\ResetCompletionRaceWorker;
+
+                        require "vendor/autoload.php";
+                        ResetCompletionRaceWorker::run();
+                        PHP
+                    ],
                     [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
                     $pipes,
                     dirname(__DIR__, 3)

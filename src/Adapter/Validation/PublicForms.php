@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace App\Adapter\Validation;
 
+use App\Adapter\Http\Action\Api\V1\Auth\ActivateInvitationAction;
+use App\Adapter\Http\Action\Api\V1\Auth\ChangePasswordAction;
+use App\Adapter\Http\Action\Api\V1\Auth\CompletePasswordResetAction;
+use App\Adapter\Http\Action\Api\V1\Auth\LoginAction;
+use App\Adapter\Http\Action\Api\V1\Auth\RequestPasswordResetAction;
+use App\Domain\Security\Password\PasswordStructure;
+
 /**
  * Class PublicForms
  *
@@ -26,12 +33,12 @@ final class PublicForms
     {
         return [[
             'name'   => 'invitation_activation',
-            'action' => \App\Adapter\Http\Action\Api\V1\Auth\ActivateInvitationAction::class,
+            'action' => ActivateInvitationAction::class,
             'fields' => [
                 'password'              => ['client_field' => 'password', 'rules' => [
                     ['index' => 0, 'message' => 'Password is required'],
                     ['index' => 1, 'message' => 'Password must be a value of type: string'],
-                    ['index' => 2, 'message' => \App\Domain\Security\Password\PasswordStructure::GUIDANCE],
+                    ['index' => 2, 'message' => PasswordStructure::GUIDANCE],
                     ['index' => 3, 'message' => 'Password must contain no more than 128 characters']
                 ]],
                 'password_confirmation' => ['client_field' => 'passwordConfirmation', 'rules' => [
@@ -44,12 +51,12 @@ final class PublicForms
             ]
         ], [
             'name'   => 'password_reset_completion',
-            'action' => \App\Adapter\Http\Action\Api\V1\Auth\CompletePasswordResetAction::class,
+            'action' => CompletePasswordResetAction::class,
             'fields' => [
                 'password'              => ['client_field' => 'password', 'rules' => [
                     ['index' => 0, 'message' => 'Password is required'],
                     ['index' => 1, 'message' => 'Password must be a value of type: string'],
-                    ['index' => 2, 'message' => \App\Domain\Security\Password\PasswordStructure::GUIDANCE],
+                    ['index' => 2, 'message' => PasswordStructure::GUIDANCE],
                     ['index' => 3, 'message' => 'Password must contain no more than 128 characters']
                 ]],
                 'password_confirmation' => ['client_field' => 'passwordConfirmation', 'rules' => [
@@ -62,7 +69,7 @@ final class PublicForms
             ]
         ], [
             'name'   => 'password_change',
-            'action' => \App\Adapter\Http\Action\Api\V1\Auth\ChangePasswordAction::class,
+            'action' => ChangePasswordAction::class,
             'fields' => [
                 'current_password'      => ['client_field' => 'currentPassword', 'rules' => [
                     ['index' => 0, 'message' => 'Current password is required'],
@@ -73,7 +80,7 @@ final class PublicForms
                 'password'              => ['client_field' => 'password', 'rules' => [
                     ['index' => 0, 'message' => 'Password is required'],
                     ['index' => 1, 'message' => 'Password must be a value of type: string'],
-                    ['index' => 2, 'message' => \App\Domain\Security\Password\PasswordStructure::GUIDANCE],
+                    ['index' => 2, 'message' => PasswordStructure::GUIDANCE],
                     ['index' => 3, 'message' => 'Password must contain no more than 128 characters']
                 ]],
                 'password_confirmation' => ['client_field' => 'passwordConfirmation', 'rules' => [
@@ -86,7 +93,7 @@ final class PublicForms
             ]
         ], [
             'name'   => 'login',
-            'action' => \App\Adapter\Http\Action\Api\V1\Auth\LoginAction::class,
+            'action' => LoginAction::class,
             // Remember is a strict server boolean, not a string field or credential-policy hint.
             'fields' => [
                 'email'    => ['client_field' => 'email', 'rules' => [
@@ -104,7 +111,7 @@ final class PublicForms
             ]
         ], [
             'name'   => 'password_reset_request',
-            'action' => \App\Adapter\Http\Action\Api\V1\Auth\RequestPasswordResetAction::class,
+            'action' => RequestPasswordResetAction::class,
             'fields' => ['email' => ['client_field' => 'email', 'rules' => [
                 ['index' => 0, 'message' => 'Email is required'],
                 ['index' => 1, 'message' => 'Email must be a value of type: string'],

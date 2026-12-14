@@ -309,7 +309,7 @@ final class PostgresProjectRepositoryTest extends TestCase
         $connection = $this->createMock(Connection::class);
         $connection->method('isTransactionActive')->willReturn(false);
         $connection->expects(self::never())->method('fetchAssociative');
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         new PostgresProjectRepository($connection)->lock(WorkspaceId::generate(), ProjectId::generate());
     }
 

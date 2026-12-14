@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use RuntimeException;
+
 /**
  * Class HostRoots
  *
@@ -112,7 +114,7 @@ final class HostRoots
                 $validBirthTime = preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{9} \+0000$/D', $birthTime) === 1;
                 $birth = $validBirthTime ? (int) substr((string) preg_replace('/\D/', '', $birthTime), 0, -4) : null;
             } else {
-                throw new \RuntimeException('Host platform is not supported for approved roots');
+                throw new RuntimeException('Host platform is not supported for approved roots');
             }
             clearstatcache(true);
             $after = @lstat($path);

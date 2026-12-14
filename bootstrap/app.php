@@ -9,6 +9,7 @@ use App\Adapter\Security\Authentication\AuthAdmission;
 use App\Adapter\Security\HttpSecurityConfiguration;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\Common\Application\Service\Container;
+use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 
@@ -34,7 +35,7 @@ if ($production || getenv('APP_CREDENTIAL_DELIVERY_ADAPTER') === 'catcher') {
 AppFactory::setContainer($container);
 AppFactory::setResponseFactory(new ResponseFactory());
 $app = AppFactory::create();
-$container->set(Slim\App::class, static fn (): Slim\App => $app);
+$container->set(App::class, static fn (): App => $app);
 
 require sprintf('%s/config/routes.php', dirname(__DIR__));
 require sprintf('%s/config/middleware.php', dirname(__DIR__));

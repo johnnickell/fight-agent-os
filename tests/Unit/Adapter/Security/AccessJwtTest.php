@@ -8,6 +8,7 @@ use DateTimeImmutable;
 use Fight\Common\Application\Auth\Exception\TokenException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 use Tests\Support\AccessTokens;
 
 /**
@@ -143,7 +144,7 @@ final class AccessJwtTest extends TestCase
                 yield $claim.'-'.$case => [$claim, $case, null];
             }
 
-            foreach ([null, false, [], new \stdClass()] as $index => $value) {
+            foreach ([null, false, [], new stdClass()] as $index => $value) {
                 yield $claim.'-type-'.$index => [$claim, 'value', $value];
             }
         }

@@ -15,13 +15,19 @@ use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator;
+use Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditUserOutcome;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditUserRevisions;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
@@ -36,6 +42,7 @@ use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Service\Container;
@@ -45,12 +52,14 @@ use League\OpenAPIValidation\PSR7\ValidatorBuilder;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -58,7 +67,7 @@ use Tooling\OpenApi\Document;
  */
 final class UserLifecycleApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -117,7 +126,7 @@ final class UserLifecycleApiTest extends TestCase
         require dirname(__DIR__, 3).'/config/middleware.php';
         $this->app = $app;
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
         $this->actor = $this->user(true);
         $this->token = $this->tokenFor($this->actor);
@@ -215,7 +224,12 @@ final class UserLifecycleApiTest extends TestCase
                 $process = proc_open(
                     [
                         PHP_BINARY, '-r',
-                        'require "vendor/autoload.php"; Tests\\Support\\UserLifecycleRaceWorker::run();'
+                        <<<'PHP'
+                            use Tests\Support\UserLifecycleRaceWorker;
+
+                            require "vendor/autoload.php";
+                            UserLifecycleRaceWorker::run();
+                            PHP
                     ],
                     [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
                     $pipes,
@@ -349,7 +363,7 @@ final class UserLifecycleApiTest extends TestCase
         $target = $this->user(false);
         $this->tokenFor($target);
         $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
-        $auditEvidenceRepository->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
+        $auditEvidenceRepository->method('add')->willThrowException(new RuntimeException('private-audit-failure'));
         $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $this->check($this->request($target->getId(), 'disable'), 500, 'disable');
         $stored = $this->container->get(UserRepository::class)->getById($target->getId());
@@ -486,7 +500,7 @@ final class UserLifecycleApiTest extends TestCase
         try {
             $policy->assertCanDisable($second->getId(), $this->actor->getId());
             self::fail('A fresh observed last-admin precheck must reject.');
-        } catch (\Fight\Common\Application\Error\Exception\StateConflict) {
+        } catch (StateConflict) {
             self::assertTrue($query->isLast($this->actor->getId()));
         }
         // The previously admitted second operation is allowed to finish; there is deliberately no reservation.
@@ -675,7 +689,7 @@ final class UserLifecycleApiTest extends TestCase
             [$target->getId()->toString()]
         );
         $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
-        $auditEvidenceRepository->method('add')->willThrowException(new \RuntimeException('private-audit-failure'));
+        $auditEvidenceRepository->method('add')->willThrowException(new RuntimeException('private-audit-failure'));
         $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $body = $operation === 'restore' ? '{"confirm":true,"restoration_state":"pending_activation"}' : null;
         $this->check($this->request($target->getId(), $operation, $body), 500, $operation);
@@ -701,7 +715,7 @@ final class UserLifecycleApiTest extends TestCase
             $this->check($this->request($target->getId(), 'delete'), 200, 'delete');
         }
         $eventDispatcher = $this->createStub(EventDispatcher::class);
-        $eventDispatcher->method('trigger')->willThrowException(new \RuntimeException('private-event-failure'));
+        $eventDispatcher->method('trigger')->willThrowException(new RuntimeException('private-event-failure'));
         $this->container->set(EventDispatcher::class, static fn() => $eventDispatcher);
         $this->check($this->request($target->getId(), $operation), 500, $operation);
         self::assertSame($operation === 'delete' ? 'deleted' : 'active', $this->connection->fetchOne(
@@ -722,7 +736,13 @@ final class UserLifecycleApiTest extends TestCase
         $target = $this->user(false);
         $pipes = [];
         $process = proc_open(
-            [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\UserLifecycleRaceWorker::run();'],
+            [PHP_BINARY, '-r', <<<'PHP'
+                use Tests\Support\UserLifecycleRaceWorker;
+
+                require "vendor/autoload.php";
+                UserLifecycleRaceWorker::run();
+                PHP
+            ],
             [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
             $pipes,
             dirname(__DIR__, 3)
@@ -769,21 +789,21 @@ final class UserLifecycleApiTest extends TestCase
     {
         $now = $this->tokens->clock->now();
         $credential = $this->container->get(
-            \Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\ActivationCredentialGenerator::class
+            ActivationCredentialGenerator::class
         )->generate();
-        $grant = \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant::issue(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
+        $grant = ActivationGrant::issue(
+            ActivationOrigin::PRIVATE_INVITATION,
             $user->getId(),
             $credential,
             $now,
             $now->modify('+7 days'),
             $user->getEmail(),
             $this->container->get(
-                \Fight\AccessControl\Application\AccessControl\ActivationGrant\Service\InvitationDeliveryCipher::class
+                InvitationDeliveryCipher::class
             )->encrypt($credential->toString())
         );
         $repository = $this->container->get(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository::class
+            ActivationGrantRepository::class
         );
         $this->container->get(Connection::class)->transactional(function () use ($repository, $grant, $now): void {
             self::assertTrue($repository->add($grant));
@@ -1011,7 +1031,7 @@ final class UserLifecycleApiTest extends TestCase
         $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
         $auditEvidenceRepository->method(
             'add'
-        )->willThrowException(new \RuntimeException('private-role-audit-failure'));
+        )->willThrowException(new RuntimeException('private-role-audit-failure'));
         $this->container->set(AuditEvidenceRepository::class, static fn() => $auditEvidenceRepository);
         $response = $this->roleRequest($target, $role, $method);
         self::assertSame(500, $response->getStatusCode());

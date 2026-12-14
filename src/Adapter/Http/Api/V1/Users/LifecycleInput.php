@@ -9,6 +9,7 @@ use Fight\AccessControl\Application\AccessControl\Authorization\Service\Authenti
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Validation\Exception\ValidationException;
+use InvalidArgumentException;
 use Psr\Http\Message\ServerRequestInterface;
 use Slim\Routing\RouteContext;
 use Throwable;
@@ -46,7 +47,7 @@ final class LifecycleInput
         $value = (string) RouteContext::fromRequest($request)->getRoute()?->getArgument('userId');
         try {
             if (strlen($value) !== 36) {
-                throw new \InvalidArgumentException();
+                throw new InvalidArgumentException();
             }
 
             return UserId::fromString($value);

@@ -15,6 +15,7 @@ use App\Domain\Bootstrap\BootstrapEvidence;
 use App\Domain\Bootstrap\BootstrapProgress;
 use App\Domain\Bootstrap\BootstrapState;
 use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
+use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPermissionPlanItem;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicyChangeAction;
@@ -24,6 +25,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -43,6 +45,7 @@ use RuntimeException;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Symfony\Component\Console\Tester\CommandTester;
+use Tests\Support\InstallationCatalogFixture;
 
 /**
  * Protects manual admission, retained partial outcomes, attribution and explicit confirmation
@@ -153,7 +156,7 @@ final class BootstrapTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('Unexpected bootstrap command.');
         $operation->execute(new InvitePendingUser(
-            \Fight\AccessControl\Domain\AccessControl\Audit\SystemId::generate(),
+            SystemId::generate(),
             $command->userId(),
             $command->email()
         ));
@@ -280,13 +283,13 @@ final class BootstrapTest extends TestCase
                     RoleName::fromString('ROLE_SUPER_ADMIN'),
                     true,
                     [],
-                    \Fight\AccessControl\Domain\AccessControl\Role\RoleRevision::initial()
+                    RoleRevision::initial()
                 );
             }
             if ($failure === 'preview') {
                 return null;
             }
-            $policy = (new \Tests\Support\InstallationCatalogFixture())->load();
+            $policy = (new InstallationCatalogFixture())->load();
 
             return new ManagedPolicyPlan(
                 array_map(
@@ -362,7 +365,7 @@ final class BootstrapTest extends TestCase
             $queryBus,
             $userRepository,
             $progress,
-            new \Tests\Support\InstallationCatalogFixture(),
+            new InstallationCatalogFixture(),
             $transactionalUnitOfWork,
             $membershipEvidenceRepository,
             $eventDispatcher ?? $this->createStub(EventDispatcher::class)

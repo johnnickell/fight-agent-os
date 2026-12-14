@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Adapter\Http\Api\V1\Auth;
 
+use DateInterval;
 use DateTimeZone;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Security\TokenSet;
@@ -65,7 +66,7 @@ final readonly class BrowserSessionCookies
         $deadline = $tokens->getRefreshExpiresAt();
         if (
             preg_match('/\A[0-9a-f]{64}\z/D', $credential) !== 1 || $deadline <= $now
-            || $deadline > $now->add(new \DateInterval($tokens->isRemembered() ? 'P1Y' : 'P2D'))
+            || $deadline > $now->add(new DateInterval($tokens->isRemembered() ? 'P1Y' : 'P2D'))
         ) {
             throw new LogicException('Invalid refresh cookie input.');
         }

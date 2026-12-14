@@ -6,6 +6,7 @@ namespace Tests\Unit\Http;
 
 use App\Adapter\Http\Api\Failure\ProjectInputFailure;
 use App\Adapter\Http\Api\Failure\PublicFailureProjector;
+use App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword;
 use App\Application\Invitation\Failure\IncompleteInvitation;
 use App\Application\Invitation\Failure\InvitationConfirmationRequired;
 use App\Application\Invitation\Failure\InvitationRecoveryUncertain;
@@ -39,7 +40,7 @@ final class PublicFailureProjectorTest extends TestCase
         $projector = new PublicFailureProjector();
         $project = $projector->project(new ProjectInputFailure('Private diagnostic'), 422);
         $confirmation = $projector->project(new InvitationConfirmationRequired(), 422);
-        $password = $projector->project(new \App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword(), 422);
+        $password = $projector->project(new IncorrectCurrentPassword(), 422);
 
         self::assertSame(['fields' => ['input' => ['Invalid Project input.']]], $project?->data);
         self::assertSame([

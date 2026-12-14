@@ -13,6 +13,7 @@ use App\Adapter\Http\Api\Auth\RequestAuthenticationContext;
 use App\Adapter\Http\Api\Failure\PublicFailureProjector;
 use App\Adapter\Http\Api\V1\Auth\BrowserSessionCookies;
 use App\Adapter\Http\Api\V1\Auth\CaptureSessionPresentation;
+use App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword;
 use App\Adapter\Http\Api\V1\Auth\PasswordMutationUnconfirmed;
 use App\Adapter\Http\Api\V1\Auth\RefreshCookie;
 use App\Adapter\Http\Api\V1\Auth\ResetBrowserSession;
@@ -53,6 +54,7 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
+use Fight\AccessControl\Domain\AccessControl\User\Exception\CurrentPasswordMismatch;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -359,8 +361,8 @@ final class PasswordActionsTest extends TestCase
         }
         yield 'change wrong current password' => [
             'change',
-            new \Fight\AccessControl\Domain\AccessControl\User\Exception\CurrentPasswordMismatch('private-fixture'),
-            \App\Adapter\Http\Api\V1\Auth\IncorrectCurrentPassword::class,
+            new CurrentPasswordMismatch('private-fixture'),
+            IncorrectCurrentPassword::class,
             ''
         ];
         yield 'activation contention' => ['activate', new StateConflict('private-fixture'), StateConflict::class, ''];

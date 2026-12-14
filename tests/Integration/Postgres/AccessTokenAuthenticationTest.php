@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Postgres;
 
+use App\Adapter\Authorization\InstallationPermissionAdmission;
 use App\Adapter\Http\Action\Api\V1\Me\ReadCurrentPrincipalAction;
 use App\Adapter\Http\Api\Auth\BearerCredential;
 use App\Adapter\Http\Middleware\Api\Auth\ApiActionSecurity;
@@ -56,6 +57,7 @@ use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
+use RuntimeException;
 use Slim\Interfaces\RouteInterface;
 use Slim\Interfaces\RouteParserInterface;
 use Slim\Psr7\Factory\ResponseFactory;
@@ -64,6 +66,7 @@ use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
 use Tests\Support\AccessTokens;
+use Tests\Support\ApiErrors;
 use Tests\Support\AuthorityQueries;
 
 /**
@@ -96,7 +99,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         );
         $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
-            new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
+            new AuthenticationAuthorityFences($this->connection)
         );
         $this->fixture = new AccessTokens();
     }
@@ -296,7 +299,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         $userRepository = $this->createStub(UserRepository::class);
         $userRepository->method(
             'getById'
-        )->willThrowException(new \RuntimeException('SQL TOKEN KEY STACK PRIVATE MARKER'));
+        )->willThrowException(new RuntimeException('SQL TOKEN KEY STACK PRIVATE MARKER'));
         $authentication = $this->authentication($userRepository);
         $this->assertUnauthorized($authentication, $request->withHeader('Authorization', 'Bearer '.$valid), $next);
     }
@@ -487,7 +490,7 @@ final class AccessTokenAuthenticationTest extends TestCase
             ),
             $queryBus,
             new PermissionGuard(),
-            new \App\Adapter\Authorization\InstallationPermissionAdmission($queryBus)
+            new InstallationPermissionAdmission($queryBus)
         );
     }
 
@@ -513,7 +516,7 @@ final class AccessTokenAuthenticationTest extends TestCase
         RequestHandlerInterface $next
     ): void {
         $logHandler = new TestHandler();
-        $failure = \Tests\Support\ApiErrors::boundary(new Logger('auth-test', [$logHandler]));
+        $failure = ApiErrors::boundary(new Logger('auth-test', [$logHandler]));
         $pipeline = new class ($authentication, $next) implements RequestHandlerInterface {
             /**
              * Constructs RequestHandler

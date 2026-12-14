@@ -50,6 +50,7 @@ use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
 use Throwable;
+use UnexpectedValueException;
 
 /**
  * Protects admitted recovery transport contracts without duplicating central HTTP authorization
@@ -155,7 +156,7 @@ final class InvitationRecoveryTest extends TestCase
             yield "$operation missing authentication" => [$operation, 'unauthenticated', AuthenticationRequired::class];
             yield "$operation malformed target" => [$operation, 'malformed', ValidationException::class];
             yield "$operation unknown target" => [$operation, 'missing', PermissionDenied::class];
-            yield "$operation unavailable lookup" => [$operation, 'unavailable', \UnexpectedValueException::class];
+            yield "$operation unavailable lookup" => [$operation, 'unavailable', UnexpectedValueException::class];
         }
     }
 

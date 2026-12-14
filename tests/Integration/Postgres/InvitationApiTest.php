@@ -17,6 +17,7 @@ use App\Adapter\Security\AccessToken\AccessJwt;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
 use App\Application\Authorization\InstallationAssignmentPolicy;
 use App\Application\Authorization\PermissionGuard;
+use App\Application\Invitation\Failure\IncompleteInvitation;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use Closure;
 use DateTimeImmutable;
@@ -29,6 +30,7 @@ use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\Cre
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
@@ -60,6 +62,7 @@ use Slim\Psr7\Factory\StreamFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -67,7 +70,7 @@ use Tooling\OpenApi\Document;
  */
 final class InvitationApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -168,7 +171,7 @@ final class InvitationApiTest extends TestCase
         require dirname(__DIR__, 3).'/config/middleware.php';
         $this->app = $app;
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('actor@example.test'), $now);
         $this->actor->activate(
@@ -607,7 +610,7 @@ final class InvitationApiTest extends TestCase
         ));
         self::assertCount(1, $this->logs->getRecords());
         self::assertSame(
-            ['http_status' => 503, 'exception_type' => \App\Application\Invitation\Failure\IncompleteInvitation::class],
+            ['http_status' => 503, 'exception_type' => IncompleteInvitation::class],
             $this->logs->getRecords()[0]->context
         );
     }
@@ -643,7 +646,7 @@ final class InvitationApiTest extends TestCase
         self::assertStringNotContainsString('private-rollback-acknowledgement', (string) $response->getBody());
         self::assertCount(1, $this->logs->getRecords());
         self::assertSame(
-            ['http_status' => 503, 'exception_type' => \App\Application\Invitation\Failure\IncompleteInvitation::class],
+            ['http_status' => 503, 'exception_type' => IncompleteInvitation::class],
             $this->logs->getRecords()[0]->context
         );
     }
@@ -788,7 +791,12 @@ final class InvitationApiTest extends TestCase
             foreach (['Race@example.test', 'RACE@EXAMPLE.test'] as $email) {
                 $pipes = [];
                 $process = proc_open([
-                    PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\InvitationRaceWorker::run();'
+                    PHP_BINARY, '-r', <<<'PHP'
+                        use Tests\Support\InvitationRaceWorker;
+
+                        require "vendor/autoload.php";
+                        InvitationRaceWorker::run();
+                        PHP
                 ], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes, dirname(__DIR__, 3));
                 self::assertIsResource($process);
                 $children[] = [$process, $pipes];

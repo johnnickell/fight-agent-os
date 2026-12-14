@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use FilesystemIterator;
+use SplFileInfo;
+
 /**
  * Class IngressControl
  *
@@ -77,8 +80,8 @@ final class IngressControl
                     realpath($certificateDirectory) === $certificateDirectory,
                     'Missing or aliased supplier certificate directory'
                 );
-                foreach (new \FilesystemIterator($certificateDirectory) as $entry) {
-                    Native::require($entry instanceof \SplFileInfo, 'Cannot inspect supplier leaves');
+                foreach (new FilesystemIterator($certificateDirectory) as $entry) {
+                    Native::require($entry instanceof SplFileInfo, 'Cannot inspect supplier leaves');
                     $name = $entry->getFilename();
                     $validName = str_ends_with($name, '.localhost') || DomainBinding::namespace($name) !== null;
                     if ($entry->isDir() && $validName) {
