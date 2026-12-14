@@ -808,5 +808,5 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #485](https://github.com/johnnickell/fight-agent-os/pull/485) |
 | — | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #487](https://github.com/johnnickell/fight-agent-os/pull/487) |
 | — | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-agent-os/pull/488) |
-| — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | done | — | — |
+| — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | done | — | [PR #496](https://github.com/johnnickell/fight-agent-os/pull/496) |
 <!-- /planning:board -->
