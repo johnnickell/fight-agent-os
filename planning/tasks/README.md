@@ -751,4 +751,6 @@
 | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | done | — |
 | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | done | — |
 | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
+| [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | ready-for-agent | — |
+| [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | ready-for-agent | — |
 <!-- /planning:records -->
