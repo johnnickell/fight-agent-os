@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | ready-for-agent | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -525,6 +524,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 6 | [TASK-00639](00639-TASK.md) | Keep Sync timeouts working when progress output stalls | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | done | — | [PR #370](https://github.com/johnnickell/fight-agent-os/pull/370) |
 | 6 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | — (standalone bug) | done | — | [PR #409](https://github.com/johnnickell/fight-agent-os/pull/409) |
 | 6 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | — (standalone chore) | done | — | [PR #462](https://github.com/johnnickell/fight-agent-os/pull/462) |
+| 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | done | — | [PR #502](https://github.com/johnnickell/fight-agent-os/pull/502) |
 | 7 | [TASK-00007](00007-TASK.md) | Adopt and prove the stable dependency graph | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | — |
 | 7 | [TASK-00570](00570-TASK.md) | Reconcile execution and delivery-workflow plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #228](https://github.com/johnnickell/fight-agent-os/pull/228) |
 | 7 | [TASK-00581](00581-TASK.md) | Correct credential recovery expiry and mail ownership | [TICKET-00135 — Correct existing identity, security, and delivery use-case ownership](../tickets/00135-TICKET.md) | done | — | [PR #304](https://github.com/johnnickell/fight-agent-os/pull/304) |

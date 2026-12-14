@@ -7,6 +7,7 @@ namespace Tests\Unit\Workspace;
 use App\Application\Workspace\Workspace\CommandHandler\BootstrapWorkspaceHandler;
 use App\Application\Workspace\Workspace\QueryHandler\FindInitialWorkspaceHandler;
 use App\Application\Workspace\Workspace\QueryHandler\GetWorkspaceByIdHandler;
+use App\Application\Workspace\Workspace\View\WorkspaceView;
 use App\Application\Workspace\Workspace\WorkspaceBootstrapAudit;
 use App\Domain\Workspace\Workspace\Command\BootstrapWorkspace;
 use App\Domain\Workspace\Workspace\Query\FindInitialWorkspace;
@@ -15,6 +16,8 @@ use App\Domain\Workspace\Workspace\Workspace;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use App\Domain\Workspace\Workspace\WorkspaceRepository;
 use DateTimeImmutable;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
@@ -22,6 +25,7 @@ use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Event\CommandFailedEvent;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
+use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\AccessClock;
@@ -93,7 +97,7 @@ final class WorkspaceApplicationTest extends TestCase
         $optional = new FindInitialWorkspaceHandler($workspaceRepository);
         self::assertNull($optional->handle(QueryMessage::create($find)));
         $current = $optional->handle(QueryMessage::create($find));
-        self::assertInstanceOf(\App\Application\Workspace\Workspace\View\WorkspaceView::class, $current);
+        self::assertInstanceOf(WorkspaceView::class, $current);
         self::assertTrue($workspace->getId()->equals($current->getId()));
         self::assertSame($workspace->getCreatedAt(), $current->getCreatedAt());
         $get = new GetWorkspaceById($workspace->getId());
@@ -193,12 +197,12 @@ final class WorkspaceApplicationTest extends TestCase
             new AccessClock(new DateTimeImmutable('2026-11-07T12:00:00Z')),
             $this->createStub(EventDispatcher::class)
         );
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $bootstrap->handle(CommandMessage::create(
-            new \Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser(
+            new AssignRoleToUser(
                 UserId::generate(),
                 UserId::generate(),
-                \Fight\AccessControl\Domain\AccessControl\Role\RoleId::generate()
+                RoleId::generate()
             )
         ));
     }
@@ -211,7 +215,7 @@ final class WorkspaceApplicationTest extends TestCase
         $workspaceRepository = $this->createMock(WorkspaceRepository::class);
         $workspaceRepository->expects(self::never())->method('add');
         $handler = new FindInitialWorkspaceHandler($workspaceRepository);
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $handler->handle(QueryMessage::create(new GetWorkspaceById(WorkspaceId::generate())));
     }
 
@@ -223,7 +227,7 @@ final class WorkspaceApplicationTest extends TestCase
         $workspaceRepository = $this->createMock(WorkspaceRepository::class);
         $workspaceRepository->expects(self::never())->method('add');
         $handler = new GetWorkspaceByIdHandler($workspaceRepository);
-        $this->expectException(\InvalidArgumentException::class);
+        $this->expectException(InvalidArgumentException::class);
         $handler->handle(QueryMessage::create(new FindInitialWorkspace()));
     }
 }

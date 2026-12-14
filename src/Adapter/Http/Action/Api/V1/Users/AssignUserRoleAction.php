@@ -25,6 +25,7 @@ use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
+use InvalidArgumentException;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -130,7 +131,7 @@ final readonly class AssignUserRoleAction
         $value = (string) RouteContext::fromRequest($request)->getRoute()?->getArgument('roleId');
         try {
             if (strlen($value) !== 36) {
-                throw new \InvalidArgumentException();
+                throw new InvalidArgumentException();
             }
             $roleId = RoleId::fromString($value);
         } catch (Throwable) {

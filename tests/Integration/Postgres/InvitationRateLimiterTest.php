@@ -141,7 +141,13 @@ final class InvitationRateLimiterTest extends TestCase
             for ($index = 0; $index < 3; ++$index) {
                 $pipes = [];
                 $process = proc_open(
-                    [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\InvitationRaceWorker::run();'],
+                    [PHP_BINARY, '-r', <<<'PHP'
+                        use Tests\Support\InvitationRaceWorker;
+
+                        require "vendor/autoload.php";
+                        InvitationRaceWorker::run();
+                        PHP
+                    ],
                     [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
                     $pipes,
                     dirname(__DIR__, 3)

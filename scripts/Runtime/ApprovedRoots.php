@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use JsonException;
 use RuntimeException;
 
 /**
@@ -245,10 +246,13 @@ final readonly class ApprovedRoots
     private function publishSnapshot(string $manifest, string $model, string $container, array $previous): void
     {
         $code = <<<'PHP'
+            use App\Adapter\Installation\ApprovedRootAccess;
+            use Fight\Common\Domain\Value\Identifier\Uuid;
+
             require '/app/vendor/autoload.php';
-            $mounts = (new App\Adapter\Installation\ApprovedRootAccess())->readOnlyMounts();
+            $mounts = (new ApprovedRootAccess())->readOnlyMounts();
             foreach ($mounts as $target => $fingerprint) {
-                $mounts[$target] = [$fingerprint, Fight\Common\Domain\Value\Identifier\Uuid::comb()->toString()];
+                $mounts[$target] = [$fingerprint, Uuid::comb()->toString()];
             }
             echo json_encode($mounts, JSON_THROW_ON_ERROR);
             PHP;
@@ -573,8 +577,9 @@ final readonly class ApprovedRoots
     private function observationFacts(string $container): array
     {
         $code = implode('', [
+            'use App\\Adapter\\Installation\\ApprovedRootAccess;',
             'require "/app/vendor/autoload.php";',
-            'echo json_encode((new App\\Adapter\\Installation\\ApprovedRootAccess())->observe());'
+            'echo json_encode((new ApprovedRootAccess())->observe());'
         ]);
         try {
             $result = Native::query(['docker', 'exec', $container, 'php', '-r', $code], $this->installation->checkout);
@@ -594,7 +599,7 @@ final readonly class ApprovedRoots
             }
 
             return [$facts, $result['reason'] ?? null];
-        } catch (RuntimeException | \JsonException $error) {
+        } catch (RuntimeException | JsonException $error) {
             return [[], 'application_observation_unavailable'];
         }
     }
@@ -608,7 +613,7 @@ final readonly class ApprovedRoots
         try {
             [$container, $mounts] = $this->runningMounts();
             [$matched, , $stale] = $this->compare($this->observation(), $mounts);
-        } catch (RuntimeException | \JsonException $error) {
+        } catch (RuntimeException | JsonException $error) {
             foreach ($this->roots as $name => $root) {
                 $results[] = self::row($name, $root) + [
                     'mounted'  => null,
@@ -638,7 +643,7 @@ final readonly class ApprovedRoots
             $seen = $mounted && ($fact['mounted'] ?? false);
             try {
                 $current = HostRoots::qualify($root['path'], $root['access'], $this->protected) === $root['identity'];
-            } catch (RuntimeException | \JsonException $error) {
+            } catch (RuntimeException | JsonException $error) {
                 $current = false;
             }
             $results[] = self::row($name, $root) + [

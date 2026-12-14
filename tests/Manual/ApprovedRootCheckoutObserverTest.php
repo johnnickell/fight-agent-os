@@ -10,6 +10,7 @@ use App\Adapter\Installation\ApprovedRootFilesystem;
 use App\Adapter\Installation\ReadOnlyGitConfig;
 use App\Domain\Workspace\Host\HostId;
 use App\Domain\Workspace\Project\ProjectInputRejected;
+use Fight\Common\Domain\Value\Identifier\Uuid;
 use FilesystemIterator;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
@@ -125,7 +126,7 @@ final class ApprovedRootCheckoutObserverTest extends TestCase
                     'access'     => 'ro',
                     'path'       => $root,
                     'target'     => $root,
-                    'activation' => \Fight\Common\Domain\Value\Identifier\Uuid::comb()->toString(),
+                    'activation' => Uuid::comb()->toString(),
                     'mount'      => hash('sha256', serialize([$boot, '100', $line]))
                 ]]
             ]], JSON_THROW_ON_ERROR)],

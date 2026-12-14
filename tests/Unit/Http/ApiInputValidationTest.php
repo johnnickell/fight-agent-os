@@ -13,6 +13,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Slim\Interfaces\RouteInterface;
@@ -316,7 +317,7 @@ final class ApiInputValidationTest extends TestCase
      */
     public function testUnknownSizeBodyCannotBypassLimit(): void
     {
-        $stream = $this->createMock(\Psr\Http\Message\StreamInterface::class);
+        $stream = $this->createMock(StreamInterface::class);
         $stream->method('getSize')->willReturn(null);
         $stream->method('isSeekable')->willReturn(false);
         $stream->method('eof')->willReturn(false);
@@ -337,7 +338,7 @@ final class ApiInputValidationTest extends TestCase
      */
     public function testEmptyReadStopsAtTheTransportBoundary(): void
     {
-        $stream = $this->createMock(\Psr\Http\Message\StreamInterface::class);
+        $stream = $this->createMock(StreamInterface::class);
         $stream->method('getSize')->willReturn(null);
         $stream->method('eof')->willReturn(false);
         $stream->expects(self::once())->method('read')->willReturn('');

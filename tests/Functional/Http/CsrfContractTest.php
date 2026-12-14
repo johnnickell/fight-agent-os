@@ -9,10 +9,12 @@ use App\Application\Security\Csrf\Clock\CsrfClock;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
+use LogicException;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Tests\Support\ApiContract;
@@ -162,7 +164,7 @@ final class CsrfContractTest extends TestCase
              */
             public function fetch(Query $query): mixed
             {
-                throw new \RuntimeException('Synthetic private dependency detail');
+                throw new RuntimeException('Synthetic private dependency detail');
             }
 
             /**
@@ -170,7 +172,7 @@ final class CsrfContractTest extends TestCase
              */
             public function dispatch(QueryMessage $queryMessage): mixed
             {
-                throw new \LogicException('Unexpected dispatch path');
+                throw new LogicException('Unexpected dispatch path');
             }
         };
         $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $queryBus);
@@ -188,7 +190,7 @@ final class CsrfContractTest extends TestCase
         self::assertCount(1, $logHandler->getRecords());
         self::assertSame([
             'http_status'    => 500,
-            'exception_type' => \RuntimeException::class
+            'exception_type' => RuntimeException::class
         ], $logHandler->getRecords()[0]->context);
         self::assertSame(Level::Error, $logHandler->getRecords()[0]->level);
         self::assertStringNotContainsString(

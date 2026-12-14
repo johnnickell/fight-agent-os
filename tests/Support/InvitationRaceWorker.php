@@ -27,6 +27,7 @@ use Fight\Common\Application\Error\Exception\RateLimitExceeded;
 use Fight\Common\Application\Messaging\Command\CommandFilter;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
+use RuntimeException;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
@@ -105,7 +106,7 @@ final class InvitationRaceWorker
                             echo "ready\n";
                             flush();
                             if (trim((string) fgets(STDIN)) !== 'go') {
-                                throw new \RuntimeException('Race barrier was not released.');
+                                throw new RuntimeException('Race barrier was not released.');
                             }
                         }
                         $next($message);

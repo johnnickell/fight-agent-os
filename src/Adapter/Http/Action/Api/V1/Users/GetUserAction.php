@@ -14,6 +14,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
+use InvalidArgumentException;
 use LogicException;
 use OpenApi\Attributes as OA;
 use Psr\Http\Message\ResponseInterface;
@@ -88,7 +89,7 @@ final readonly class GetUserAction
         $value = (string) RouteContext::fromRequest($request)->getRoute()?->getArgument('userId');
         try {
             if (strlen($value) !== 36) {
-                throw new \InvalidArgumentException();
+                throw new InvalidArgumentException();
             }
             $id = UserId::fromString($value);
         } catch (Throwable) {

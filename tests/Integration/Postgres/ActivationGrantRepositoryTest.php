@@ -13,6 +13,7 @@ use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
 use App\Adapter\Persistence\PersistenceConflict;
+use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -22,6 +23,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredentia
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantId;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryFailure;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryStatus;
@@ -553,10 +555,10 @@ final class ActivationGrantRepositoryTest extends TestCase
     /**
      * Coordinates two real transactions, verifies a blocked writer, then checks its stale retry
      *
-     * @phpstan-param \Closure(): bool $winner
-     * @phpstan-param \Closure(PostgresActivationGrantRepository): bool $loser
+     * @phpstan-param Closure(): bool $winner
+     * @phpstan-param Closure(PostgresActivationGrantRepository): bool $loser
      */
-    private function race(\Closure $winner, \Closure $loser): void
+    private function race(Closure $winner, Closure $loser): void
     {
         $competing = $this->connection();
         $competingRepository = new PostgresActivationGrantRepository($competing);
@@ -605,7 +607,7 @@ final class ActivationGrantRepositoryTest extends TestCase
         $issuedAt ??= $this->issuedAt;
 
         return [ActivationGrant::issue(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
+            ActivationOrigin::PRIVATE_INVITATION,
             $id,
             $credential,
             $issuedAt,
@@ -618,7 +620,7 @@ final class ActivationGrantRepositoryTest extends TestCase
     /**
      * Runs the operation within a test transaction
      */
-    private function transaction(\Closure $operation): mixed
+    private function transaction(Closure $operation): mixed
     {
         return $this->unitOfWork->commitTransactional($operation);
     }

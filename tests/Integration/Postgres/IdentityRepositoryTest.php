@@ -30,6 +30,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -721,7 +722,7 @@ SQL
         try {
             $this->connection->transactional(fn() => $this->userRepository->add($user));
             self::fail('A duplicate identity must fail.');
-        } catch (\App\Adapter\Persistence\PersistenceConflict $exception) {
+        } catch (PersistenceConflict $exception) {
             self::assertSame('The user identity is already in use.', $exception->getMessage());
         }
         $invalid = $this->pendingUser('invalid-role@example.test');
@@ -729,7 +730,7 @@ SQL
         try {
             $this->connection->transactional(fn() => $this->userRepository->add($invalid));
             self::fail('A missing role must fail.');
-        } catch (\App\Adapter\Persistence\PersistenceConflict $exception) {
+        } catch (PersistenceConflict $exception) {
             self::assertSame('The user identity or role reference is invalid.', $exception->getMessage());
         }
         self::assertNull($this->userRepository->getById($invalid->getId()));
@@ -842,7 +843,7 @@ SQL
      */
     public function testAddFailsClosedWithoutAnEnclosingTransaction(): void
     {
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->userRepository->add($this->pendingUser('no-transaction@example.test'));
     }
 

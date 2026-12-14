@@ -13,6 +13,7 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\Command\RequestPasswordReset;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -52,7 +53,7 @@ final class ResetRequestRaceWorker
             echo 'ready '.$connection->fetchOne('SELECT pg_backend_pid()')."\n";
             flush();
             if (self::readProtocolLine(STDIN, hrtime(true) + 15_000_000_000, 6) !== "start\n") {
-                throw new \RuntimeException('Missing race start.');
+                throw new RuntimeException('Missing race start.');
             }
             $commandBus->execute($command);
             echo "committed\n";
@@ -79,14 +80,14 @@ final class ResetRequestRaceWorker
     public static function readProtocolLine($stream, int $deadline, int $maximumBytes): string
     {
         if (!stream_set_blocking($stream, false)) {
-            throw new \RuntimeException('Cannot read race protocol nonblockingly.');
+            throw new RuntimeException('Cannot read race protocol nonblockingly.');
         }
         $line = '';
         while (hrtime(true) < $deadline) {
             // Read only this line: a subsequent disposition must remain for the collector.
             $byte = fread($stream, 1);
             if ($byte === false || ($byte === '' && feof($stream))) {
-                throw new \RuntimeException('Race protocol closed before a complete line.');
+                throw new RuntimeException('Race protocol closed before a complete line.');
             }
             if ($byte === '') {
                 usleep(1000);
@@ -97,9 +98,9 @@ final class ResetRequestRaceWorker
                 return $line;
             }
             if (strlen($line) >= $maximumBytes) {
-                throw new \RuntimeException('Race protocol line exceeded its byte limit.');
+                throw new RuntimeException('Race protocol line exceeded its byte limit.');
             }
         }
-        throw new \RuntimeException('Race protocol deadline exceeded.');
+        throw new RuntimeException('Race protocol deadline exceeded.');
     }
 }

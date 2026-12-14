@@ -20,6 +20,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
@@ -37,6 +38,7 @@ use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
@@ -122,7 +124,7 @@ final class SwaggerApiTest extends TestCase
         $this->container->set(SystemAccessClock::class, fn(): AccessClock => $this->tokens->clock);
         $this->container->get(SynchronousCommandBus::class)->execute(
             new ReconcileManagedPolicy($this->container->get(
-                \Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class
+                ManagedPolicy::class
             ))
         );
         $this->directory = dirname(__DIR__, 3).'/var/tests/swagger-'.bin2hex(random_bytes(8));
@@ -241,7 +243,7 @@ final class SwaggerApiTest extends TestCase
             $this->tokens->clock->time = $this->tokens->clock->now()->modify('+16 minutes');
         } elseif ($case === 'unavailable') {
             $repository = $this->createStub(PermissionRepository::class);
-            $repository->method('getByName')->willThrowException(new \RuntimeException('private-repository-detail'));
+            $repository->method('getByName')->willThrowException(new RuntimeException('private-repository-detail'));
             $this->container->set(PermissionRepository::class, static fn(): PermissionRepository => $repository);
         }
         $this->boot(new PublicRuntimeConfiguration(true, true));
@@ -263,7 +265,7 @@ final class SwaggerApiTest extends TestCase
                 );
                 self::assertSame([
                     'http_status'    => 500,
-                    'exception_type' => \RuntimeException::class
+                    'exception_type' => RuntimeException::class
                 ], $record->context);
                 self::assertSame([], $record->extra);
                 self::assertIsString($record->formatted);

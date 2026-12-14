@@ -32,14 +32,18 @@ use Fight\Common\Domain\Utility\ClassName;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
+use LogicException;
 use Monolog\Handler\TestHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use Slim\App;
+use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\ResetRequestRaceWorker;
+use Tests\Support\SecretObservability;
+use Throwable;
 use Tooling\OpenApi\Document;
 
 /**
@@ -47,7 +51,7 @@ use Tooling\OpenApi\Document;
  */
 final class ResetRequestApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -85,9 +89,9 @@ final class ResetRequestApiTest extends TestCase
         $this->container = $container;
         $this->clock = new AccessClock(new DateTimeImmutable('2026-10-20T00:00:00.654321Z'));
         $container->set(Clock::class, fn(): Clock => $this->clock);
-        \Slim\Factory\AppFactory::setContainer($container);
+        AppFactory::setContainer($container);
         /** @var App<Container> $app */
-        $app = \Slim\Factory\AppFactory::create();
+        $app = AppFactory::create();
         $container->set(App::class, static fn(): App => $app);
         require dirname(__DIR__, 3).'/config/routes.php';
         require dirname(__DIR__, 3).'/config/middleware.php';
@@ -365,7 +369,7 @@ final class ResetRequestApiTest extends TestCase
                 'consumed' => $before->consume($this->clock->now()),
                 'revoked' => $before->revoke($this->clock->now()),
                 'expired' => $before->expireDeliveryAt($before->getExpiresAt()),
-                default => throw new \LogicException('Unknown fixture state.')
+                default => throw new LogicException('Unknown fixture state.')
             };
             if ($state === 'confirmed' || $state === 'recoverable') {
                 self::assertTrue($this->container->get(Connection::class)->transactional(
@@ -394,7 +398,13 @@ final class ResetRequestApiTest extends TestCase
                 $pipes = [];
                 $process = proc_open(
                     [PHP_BINARY, '-r',
-                    'require "vendor/autoload.php"; Tests\\Support\\ResetRequestRaceWorker::run();'],
+                    <<<'PHP'
+                        use Tests\Support\ResetRequestRaceWorker;
+
+                        require "vendor/autoload.php";
+                        ResetRequestRaceWorker::run();
+                        PHP
+                    ],
                     [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
                     $pipes,
                     dirname(__DIR__, 3)
@@ -427,14 +437,14 @@ final class ResetRequestApiTest extends TestCase
             }
             self::assertSame(2, $blocked);
             $this->connection->commit();
-        } catch (\Throwable $caught) {
+        } catch (Throwable $caught) {
             $failure = $caught;
         } finally {
             try {
                 if ($this->connection->isTransactionActive()) {
                     $this->connection->rollBack();
                 }
-            } catch (\Throwable $caught) {
+            } catch (Throwable $caught) {
                 $failure ??= $caught;
             }
             $results = $this->collectRaceWorkers($children);

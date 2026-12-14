@@ -23,6 +23,7 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
 /**
  * Exercises the physical-link persistence mapping and recognized write conflicts
@@ -152,7 +153,7 @@ final class PostgresCheckoutLinkTest extends TestCase
     /**
      * Maps observation conflicts without masking unrelated uniqueness failures
      *
-     * @phpstan-param class-string<\Throwable> $expected
+     * @phpstan-param class-string<Throwable> $expected
      */
     #[DataProvider('checkoutClaimConstraints')]
     public function testCheckoutClaimFailure(string $constraint, string $expected): void
@@ -170,7 +171,7 @@ final class PostgresCheckoutLinkTest extends TestCase
     /**
      * Distinguishes the common-directory claim from an unrelated identity collision
      *
-     * @return iterable<array{string, class-string<\Throwable>}>
+     * @return iterable<array{string, class-string<Throwable>}>
      */
     public static function checkoutClaimConstraints(): iterable
     {

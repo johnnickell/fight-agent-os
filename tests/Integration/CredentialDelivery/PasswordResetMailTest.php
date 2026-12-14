@@ -18,6 +18,7 @@ use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\Credential
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant;
+use Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Templating\TwigEngine;
 use Fight\Common\Application\Messaging\Query\QueryBus;
@@ -163,7 +164,7 @@ HTML;
             $at->modify('+1 hour'),
             EmailAddress::fromString('not-routing-authority@example.test'),
             (new SodiumCredentialDeliveryCipher(bin2hex(random_bytes(32)), 'password_reset'))->encrypt('synthetic'),
-            new \Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority(1, 0)
+            new RecoveryAuthority(1, 0)
         );
     }
 

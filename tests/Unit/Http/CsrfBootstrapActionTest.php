@@ -12,11 +12,13 @@ use App\Domain\Security\Csrf\Query\GetCsrfProof;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Query\Query;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use Slim\Exception\HttpBadRequestException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
+use TypeError;
 
 /**
  * Class CsrfBootstrapActionTest
@@ -76,7 +78,7 @@ final class CsrfBootstrapActionTest extends TestCase
     public function test_that_ambiguous_cookie_is_rejected(): void
     {
         $queryBus = $this->createStub(QueryBus::class);
-        $queryBus->method('fetch')->willThrowException(new \LogicException('Ambiguous cookie reached the query bus.'));
+        $queryBus->method('fetch')->willThrowException(new LogicException('Ambiguous cookie reached the query bus.'));
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf')
             ->withHeader('Cookie', '__Secure-agent_os_csrf=x; __Secure-agent_os_csrf=y');
         $this->expectException(HttpBadRequestException::class);
@@ -105,7 +107,7 @@ final class CsrfBootstrapActionTest extends TestCase
         $queryBus = $this->createStub(QueryBus::class);
         $queryBus->method('fetch')->willReturn('unsafe');
         $request = (new ServerRequestFactory())->createServerRequest('GET', 'https://agent-os.test/api/v1/auth/csrf');
-        $this->expectException(\TypeError::class);
+        $this->expectException(TypeError::class);
 
         $this->action($queryBus)->handle($request);
     }

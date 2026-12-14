@@ -7,6 +7,7 @@ namespace Tests\Functional\Http;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
@@ -52,7 +53,7 @@ final class CsrfBootstrapTest extends TestCase
             {
                 ++$this->calls;
 
-                throw new \LogicException('Invalid input reached the query bus.');
+                throw new LogicException('Invalid input reached the query bus.');
             }
 
             /**
@@ -60,7 +61,7 @@ final class CsrfBootstrapTest extends TestCase
              */
             public function dispatch(QueryMessage $queryMessage): mixed
             {
-                throw new \LogicException('Unexpected dispatch path.');
+                throw new LogicException('Unexpected dispatch path.');
             }
         };
         $app->getContainer()?->set(QueryBus::class, static fn (): QueryBus => $queryBus);

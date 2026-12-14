@@ -8,6 +8,7 @@ use App\Adapter\Http\Middleware\Api\NativeApiFailures;
 use Fight\Common\Adapter\Http\Error\SafeHttpFailure;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use RuntimeException;
 use Slim\Exception\HttpBadRequestException;
@@ -107,7 +108,7 @@ final class NativeApiFailuresTest extends TestCase
     /**
      * Checks the exact exception identity at the caller boundary
      */
-    private function assertUnchanged(\Psr\Http\Message\ServerRequestInterface $request, Throwable $failure): void
+    private function assertUnchanged(ServerRequestInterface $request, Throwable $failure): void
     {
         $next = $this->createStub(RequestHandlerInterface::class);
         $next->method('handle')->willThrowException($failure);

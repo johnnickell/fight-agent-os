@@ -10,6 +10,7 @@ use App\Application\Bootstrap\IncompleteBootstrap;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use App\Domain\Authorization\TrustedOperator;
 use App\Domain\Bootstrap\BootstrapProgress;
+use App\Domain\Bootstrap\BootstrapState;
 use App\Domain\Bootstrap\Command\BootstrapSuperAdmin;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -37,6 +38,7 @@ use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Event\AllEvents;
 use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Utility\ClassName;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -481,7 +483,7 @@ final class BootstrapTest extends TestCase
     /**
      * Runs the owned trusted operator use case
      */
-    private function bootstrap(BootstrapSuperAdmin $command): \App\Domain\Bootstrap\BootstrapState
+    private function bootstrap(BootstrapSuperAdmin $command): BootstrapState
     {
         try {
             $this->container->get(CommandBus::class)->execute($command);
@@ -541,7 +543,7 @@ final class BootstrapTest extends TestCase
 
         return new BootstrapSuperAdmin(
             new TrustedOperator($operatorId, 'bootstrap:'.$operatorId->toString()),
-            \Fight\Common\Domain\Value\Internet\EmailAddress::fromString('first@example.test'),
+            EmailAddress::fromString('first@example.test'),
             UserId::generate()
         );
     }

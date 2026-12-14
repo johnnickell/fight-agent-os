@@ -36,6 +36,7 @@ use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
+use stdClass;
 use Tests\Support\AccessClock;
 
 /**
@@ -105,7 +106,7 @@ final class ReadCurrentPrincipalActionTest extends TestCase
         // Resolve first; the result under test can independently change after the early gate.
         $provider->getCurrentPrincipal();
         $result = match ($case) {
-            'wrong type' => new \stdClass(),
+            'wrong type' => new stdClass(),
             'missing' => null,
             'wrong identity' => UserView::fromUser(User::invite(
                 UserId::generate(),

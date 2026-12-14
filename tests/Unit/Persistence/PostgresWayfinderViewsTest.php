@@ -30,6 +30,7 @@ use Fight\Common\Domain\Messaging\Event\EventMessage;
 use Fight\Common\Domain\Messaging\MessageId;
 use Fight\Common\Domain\Messaging\Meta;
 use Fight\Common\Domain\Repository\Pagination;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -162,7 +163,7 @@ final class PostgresWayfinderViewsTest extends TestCase
             static fn(string $sql, array $parameters): int => match ($parameters) {
                 ['path', ...$scope] => 0,
                 [...$scope, $map->toString()] => 1,
-                default => throw new \LogicException('Unexpected scope')
+                default => throw new LogicException('Unexpected scope')
             }
         );
         $database->expects(self::never())->method('executeStatement');

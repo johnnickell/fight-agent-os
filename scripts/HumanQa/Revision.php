@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Fight\HumanQa;
 
 use Fight\Runtime\Native;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
 
 /**
  * Class Revision
@@ -23,7 +25,7 @@ final class Revision
     public static function select(string $root, string $main, string $task, ?string $ref): array
     {
         Native::require(preg_match('/^TASK-[0-9]{5}$/D', $task) === 1, 'Expected exact TASK-NNNNN');
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/planning/tasks'));
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/planning/tasks'));
         $matches = [];
         foreach ($files as $file) {
             if ($file->getFilename() === substr($task, 5).'-TASK.md' && $file->isFile()) {
@@ -118,7 +120,7 @@ final class Revision
             'scripts/runtime-php', 'scripts/runtime.php'
         ];
         foreach (['etc/docker', 'scripts/Runtime'] as $directory) {
-            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.$directory));
+            $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$directory));
             foreach ($files as $file) {
                 if (!$file->isDir() || $file->isLink()) {
                     $paths[] = substr($file->getPathname(), strlen($root) + 1);

@@ -12,6 +12,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Domain\Value\Identifier\Uuid;
+use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArgvInput;
@@ -61,7 +62,7 @@ final class AddUserRoleCommand extends Command
         $error = $output instanceof ConsoleOutputInterface ? $output->getErrorOutput() : $output;
         try {
             if (!$input->getOption('internal') || $this->hasRepeatedOptions($input)) {
-                throw new \InvalidArgumentException('Invalid role addition options.');
+                throw new InvalidArgumentException('Invalid role addition options.');
             }
             $operator = TrustedOperatorInput::operator((string) $input->getOption('operator'), 'console');
             $userId = UserId::fromString(TrustedOperatorInput::uuid((string) $input->getOption('user')));

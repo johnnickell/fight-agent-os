@@ -59,9 +59,11 @@ use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Repository\Pagination;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Tests\Support\AuthorityQueries;
+use Throwable;
 
 /**
  * Class AuthorityRepositoryTest
@@ -632,7 +634,7 @@ final class AuthorityRepositoryTest extends TestCase
     /**
      * Serializes direct Agent grants and protected promotion in both winner orders
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('tierWinners')]
+    #[DataProvider('tierWinners')]
     public function testAgentGrantAndPromotionCannotBothCommit(bool $grantWins): void
     {
         $permission = $this->managedPermission('AGENT_GRANT_RACE');
@@ -912,7 +914,7 @@ final class AuthorityRepositoryTest extends TestCase
             try {
                 $secondFeatureRepository->add($otherFeature);
                 self::fail('A competing reference writer must wait for removal.');
-            } catch (\Throwable $failure) {
+            } catch (Throwable $failure) {
                 self::assertInstanceOf(DriverException::class, $failure);
                 self::assertSame('55P03', $failure->getSQLState());
             }
@@ -1259,7 +1261,7 @@ final class AuthorityRepositoryTest extends TestCase
     /**
      * Serializes grant and protected promotion in both winner orders including unchanged membership validation
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('tierWinners')]
+    #[DataProvider('tierWinners')]
     public function testGrantAndPromotionCannotBothCommit(bool $grantWins): void
     {
         $at = new DateTimeImmutable('2026-10-01T12:00:00Z');

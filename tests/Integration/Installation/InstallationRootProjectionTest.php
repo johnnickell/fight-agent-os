@@ -33,8 +33,10 @@ final class InstallationRootProjectionTest extends TestCase
                 ]
             ], JSON_THROW_ON_ERROR)));
             $worker = <<<'PHP'
+                use App\Adapter\Installation\ApprovedRootAccess;
+
                 require $argv[1];
-                $reader = new App\Adapter\Installation\ApprovedRootAccess(
+                $reader = new ApprovedRootAccess(
                     configuration: $argv[2], rootDirectory: $argv[3]
                 );
                 echo json_encode($reader->observe(), JSON_THROW_ON_ERROR);
