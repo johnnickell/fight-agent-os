@@ -83,6 +83,9 @@ final class DomainCommand
             'desired'   => $desired,
             'tool'      => $choice
         ];
+        if ($target->enrolledLocatorPin !== null) {
+            $proposal['enrolled_locator'] = $target->enrolledLocatorPin;
+        }
         $path = self::plans($supplier).'/'.Native::uuid().'.json';
         Native::writePrivate($path, Native::json($proposal, JSON_PRETTY_PRINT)."\n");
         $effects = [$remove ? 'Remove selected hostname binding' : 'Register project namespace and Checkout UUID'];
@@ -182,13 +185,19 @@ final class DomainCommand
 
                 return;
             }
+            Native::require(array_key_exists('desired', $proposal), 'Missing planned binding');
             $root = $proposal['root'];
             $checkout = $proposal['checkout'];
-            $target = IngressClient::target($root, $root === $checkout ? null : $checkout);
+            $target = IngressClient::target(
+                $root,
+                $root === $checkout ? null : $checkout,
+                bindingRemoval: isset($proposal['enrolled_locator']) && $proposal['desired'] === null
+            );
             $data = DomainBinding::inventory($supplier);
             [$key, , $id] = DomainBinding::native($target);
             Native::require(
                 $target->checkout === $checkout && $target->project === $proposal['project']
+                && $target->enrolledLocatorPin === ($proposal['enrolled_locator'] ?? null)
                 && $key === $proposal['git_admin'] && $id === $proposal['marker']
                 && Native::text(['git', 'rev-parse', 'HEAD'], $target->checkout) === $proposal['head']
                 && hash('sha256', DomainBinding::document($data)) === $proposal['previous'],

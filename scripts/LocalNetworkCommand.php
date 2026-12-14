@@ -105,7 +105,8 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
             Native::require($rest === [], 'Unexpected local-domain arguments');
             $target = IngressClient::target(
                 $parsedOptions['--project-root'] ?? $supplier,
-                $parsedOptions['--worktree'] ?? null
+                $parsedOptions['--worktree'] ?? null,
+                bindingRemoval: isset($parsedOptions['--remove'])
             );
             if (isset($parsedOptions['--app-slug'])) {
                 $allowed = ['--app-slug', '--app-project-root', '--project-root'];
