@@ -753,4 +753,6 @@
 | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | ready-for-agent | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | ready-for-agent | — |
 | [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | ready-for-agent | — |
+| [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | ready-for-agent | — |
+| [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
 <!-- /planning:records -->
