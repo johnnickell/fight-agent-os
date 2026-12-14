@@ -79,7 +79,8 @@ QA and human merge.
    [fresh sibling allocation for opted-in targets](tasks/00721-TASK.md). Preserve existing paths. Before wider
    rollout, pilot with Slim, compare cleanup and concurrent startup, then qualify each consumer.
    Keep canonical `.runs` for coordination, independent results and recovery. [New writes follow that layout](tasks/00724-TASK.md)
-   in the accepted implementation. [Review historical paths separately](tasks/00725-TASK.md). Never bulk move active state.
+   in the accepted implementation. [The historical inventory and disposable rehearsal](tasks/00725-TASK.md) left
+   existing evidence in place. Never bulk move active state.
 2. **Build Planning and staging in parallel.** Qualify [access](tasks/00498-TASK.md), [artifact and queue semantics](tickets/00026-TICKET.md)
    and [work selection](tickets/00027-TICKET.md). Choose the [Project prefix](tasks/00726-TASK.md) in production web setup.
    Start each Project at 00001 with [project-qualified TASK keys](tasks/00727-TASK.md) and Project context on EPICs
@@ -533,7 +534,7 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00030](epics/00030-EPIC.md) | Build and prove the Fight React design system | unassigned | ready-for-agent |
 | [EPIC-00031](epics/00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | herdr-companion-themes | done |
 | [EPIC-00032](epics/00032-EPIC.md) | Make Fight appearance easy to change and keep | coordinated-appearance-defaults | ready-for-agent |
-| [EPIC-00033](epics/00033-EPIC.md) | Finish isolated work without disturbing the main development stack | external-worktree-layout | ready-for-agent |
+| [EPIC-00033](epics/00033-EPIC.md) | Finish isolated work without disturbing the main development stack | external-worktree-layout | done |
 | [EPIC-00034](epics/00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | continuous-engineering-improvement | ready-for-agent |
 <!-- /planning:epics -->
 
