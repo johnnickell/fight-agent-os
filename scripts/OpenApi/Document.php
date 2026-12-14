@@ -14,6 +14,11 @@ use OpenApi\Generator;
 use OpenApi\Processors\AugmentProperties;
 use OpenApi\Processors\DocBlockDescriptions;
 use Psr\Log\AbstractLogger;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use RuntimeException;
+use stdClass;
+use Stringable;
 
 /**
  * Class Document
@@ -34,10 +39,10 @@ final class Document
             /**
              * @inheritDoc
              */
-            public function log($level, string|\Stringable $message, array $context = []): void
+            public function log($level, string|Stringable $message, array $context = []): void
             {
                 if (!in_array($level, ['debug', 'info'], true)) {
-                    throw new \RuntimeException('Attribute generation reported a warning; inspect owned attributes.');
+                    throw new RuntimeException('Attribute generation reported a warning; inspect owned attributes.');
                 }
             }
         };
@@ -50,12 +55,12 @@ final class Document
             ->remove(AugmentProperties::class);
         $specification = $generator->generate(array_map(static fn (string $file): string => $root.'/'.$file, $files));
         if ($specification === null) {
-            throw new \RuntimeException('Attribute generation returned no document.');
+            throw new RuntimeException('Attribute generation returned no document.');
         }
 
         $document = json_decode($specification->toJson(), false, 512, JSON_THROW_ON_ERROR);
-        if (!$document instanceof \stdClass) {
-            throw new \RuntimeException('Attribute generation returned an invalid document.');
+        if (!$document instanceof stdClass) {
+            throw new RuntimeException('Attribute generation returned an invalid document.');
         }
 
         $document->{'x-source-sha256'} = $identity;
@@ -72,11 +77,11 @@ final class Document
             '$ref' => 'file://'.$root.'/vendor/devizzent/cebe-php-openapi/schemas/openapi-v3.0.json'
         ]);
         if (!$schema->validate() || !$validator->isValid()) {
-            throw new \RuntimeException('The generated document failed the locked OpenAPI 3.0 validator.');
+            throw new RuntimeException('The generated document failed the locked OpenAPI 3.0 validator.');
         }
 
         if ($files !== self::sources($root) || $identity !== self::identity($root, $files)) {
-            throw new \RuntimeException('Contract sources changed during generation; rerun from a stable checkout.');
+            throw new RuntimeException('Contract sources changed during generation; rerun from a stable checkout.');
         }
 
         return $json;
@@ -93,13 +98,13 @@ final class Document
         $scopes = ['src/Adapter/Http/Action/Api', 'src/Adapter/Http/Responder/Api', 'src/Adapter/Http/Api/OpenApi'];
         foreach ($scopes as $scope) {
             if (realpath($root.'/'.$scope) !== $root.'/'.$scope) {
-                throw new \RuntimeException('Contract source locations must be local directories without symlinks.');
+                throw new RuntimeException('Contract source locations must be local directories without symlinks.');
             }
 
-            $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root.'/'.$scope));
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$scope));
             foreach ($iterator as $file) {
                 if ($file->isLink()) {
-                    throw new \RuntimeException('Symlinks are not allowed in contract source locations.');
+                    throw new RuntimeException('Symlinks are not allowed in contract source locations.');
                 }
 
                 if ($file->isFile() && $file->getExtension() === 'php') {
@@ -127,7 +132,7 @@ final class Document
         foreach ($files as $file) {
             $contents = file_get_contents($root.'/'.$file);
             if ($contents === false) {
-                throw new \RuntimeException('Cannot read a contract source.');
+                throw new RuntimeException('Cannot read a contract source.');
             }
 
             hash_update($hash, $file."\0".$contents."\0");
@@ -145,16 +150,16 @@ final class Document
             return array_map(self::canonicalize(...), $value);
         }
 
-        if (!$value instanceof \stdClass) {
+        if (!$value instanceof stdClass) {
             return $value;
         }
 
         $properties = get_object_vars($value);
         ksort($properties, SORT_STRING);
-        $result = new \stdClass();
+        $result = new stdClass();
         foreach ($properties as $key => $child) {
             if ($key === '$ref' && (!is_string($child) || !str_starts_with($child, '#/'))) {
-                throw new \RuntimeException('Only document-local OpenAPI references are allowed.');
+                throw new RuntimeException('Only document-local OpenAPI references are allowed.');
             }
 
             $result->{$key} = self::canonicalize($child);

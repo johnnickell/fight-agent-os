@@ -31,6 +31,7 @@ use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Tests\Support\AccessClock;
+use Tests\Support\ApiErrors;
 use Tests\Support\EmptyAuthJsonAction;
 use Tests\Support\LoginJsonAction;
 
@@ -100,7 +101,7 @@ final class AuthRequestControlsTest extends TestCase
         $this->app->addRoutingMiddleware();
         $this->logs = new TestHandler();
         $this->app->add(new NativeApiFailures());
-        $this->app->add(\Tests\Support\ApiErrors::boundary(new Logger('test', [$this->logs])));
+        $this->app->add(ApiErrors::boundary(new Logger('test', [$this->logs])));
         LoginJsonAction::$calls = EmptyAuthJsonAction::$calls = 0;
     }
 

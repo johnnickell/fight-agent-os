@@ -51,6 +51,7 @@ use Slim\Routing\RouteContext;
 use Slim\Routing\RoutingResults;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
+use Throwable;
 
 /**
  * Exercises protected Action admission without an HTTP server or a database
@@ -76,7 +77,7 @@ final class ApiActionSecurityTest extends TestCase
      * @param string                        $case
      * @param string|null                   $error
      *
-     * @phpstan-param class-string<\Throwable>|null $error
+     * @phpstan-param class-string<Throwable>|null $error
      */
     #[DataProvider('admissionCases')]
     public function testProtectedAdmission(string $case, ?string $error): void
@@ -144,7 +145,7 @@ final class ApiActionSecurityTest extends TestCase
     /**
      * Supplies distinct authority failure classes and a permitted request
      *
-     * @return iterable<string, array{string, ?class-string<\Throwable>}>
+     * @return iterable<string, array{string, ?class-string<Throwable>}>
      */
     public static function admissionCases(): iterable
     {

@@ -9,6 +9,8 @@ use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Tests\Support\ApiContract;
@@ -155,7 +157,7 @@ final class PublicValidationTest extends TestCase
         self::assertCount(1, $this->failureRecords->getRecords());
         self::assertSame([
             'http_status'    => 500,
-            'exception_type' => \RuntimeException::class
+            'exception_type' => RuntimeException::class
         ], $this->failureRecords->getRecords()[0]->context);
         self::assertSame(Level::Error, $this->failureRecords->getRecords()[0]->level);
         self::assertStringNotContainsString('Private detail.', $this->failureRecords->getRecords()[0]->message);
@@ -221,7 +223,7 @@ final class PublicValidationTest extends TestCase
         string $body = '',
         array $headers = [],
         array $allowedNames = ['sample_form']
-    ): \Psr\Http\Message\ResponseInterface {
+    ): ResponseInterface {
         $app = require dirname(__DIR__, 3).'/bootstrap/app.php';
         $this->failureRecords = new TestHandler(Level::Error);
         $app->getContainer()?->get('http.failure.logger')->setHandlers([$this->failureRecords]);

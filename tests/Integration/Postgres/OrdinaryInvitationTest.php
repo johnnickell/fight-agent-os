@@ -35,13 +35,16 @@ use Fight\AccessControl\Domain\AccessControl\Audit\SystemId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindCredentialDeliveryStatus;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\Query\FindDueCredentialDeliveries;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Query\PreviewManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRepository;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
+use Fight\AccessControl\Domain\AccessControl\User\Event\RoleAssignedToUser;
 use Fight\AccessControl\Domain\AccessControl\User\Event\UserInvited;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
@@ -105,7 +108,7 @@ final class OrdinaryInvitationTest extends TestCase
         $this->container = $this->newContainer();
         $this->container->get(SynchronousCommandBus::class)->execute(
             new ReconcileManagedPolicy($this->container->get(
-                \Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class
+                ManagedPolicy::class
             ))
         );
         $this->container->get(EventDispatcher::class)->addHandler(
@@ -570,7 +573,7 @@ SQL);
             function (): void {
                 $this->container->get(SynchronousCommandBus::class)->execute(
                     new ReconcileManagedPolicy($this->container->get(
-                        \Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class
+                        ManagedPolicy::class
                     ))
                 );
             }
@@ -770,7 +773,7 @@ SQL);
     public function testAssignmentPostcommitFailure(): void
     {
         $this->container->get(EventDispatcher::class)->addHandler(
-            ClassName::underscore(\Fight\AccessControl\Domain\AccessControl\User\Event\RoleAssignedToUser::class),
+            ClassName::underscore(RoleAssignedToUser::class),
             static function (): never {
                 throw new RuntimeException('private-assignment-marker SQL token=https://private/credential');
             }
@@ -957,7 +960,7 @@ SQL);
             $this->container->get(RoleRepository::class)->add(Role::define(
                 $role,
                 RoleName::fromString('ROLE_CUSTOM_READER'),
-                [\Fight\AccessControl\Domain\AccessControl\Permission\PermissionId::fromString(
+                [PermissionId::fromString(
                     $this->connection->fetchOne("SELECT id FROM permissions WHERE name = 'VIEW_DASHBOARD'")
                 )],
                 $this->clock->now()

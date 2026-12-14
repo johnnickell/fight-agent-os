@@ -11,6 +11,7 @@ use App\Adapter\Persistence\Invitation\PostgresInvitationRateLimiter;
 use App\Adapter\Persistence\RefreshSessionRecords;
 use App\Adapter\Security\AccessToken\AccessJwt;
 use App\Adapter\Security\AccessToken\AuthenticateAccessToken;
+use App\Application\Security\Password\PasswordSetting;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
@@ -21,10 +22,13 @@ use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\Cre
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryOutcome;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\Service\CredentialDeliveryProvider;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
+use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
+use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
 use Fight\AccessControl\Domain\AccessControl\CredentialDelivery\CredentialDeliveryClaimToken;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
@@ -36,6 +40,7 @@ use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
+use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Messaging\Event\EventDispatchFailed;
@@ -49,6 +54,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
+use SensitiveParameter;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
@@ -56,6 +62,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -63,7 +70,7 @@ use Tooling\OpenApi\Document;
  */
 final class InvitationRecoveryApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -141,7 +148,7 @@ final class InvitationRecoveryApiTest extends TestCase
         require dirname(__DIR__, 3).'/config/middleware.php';
         $this->app = $app;
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('actor@example.test'), $now);
         $this->actor->activate(PasswordHash::fromString((string) password_hash('fixture', PASSWORD_BCRYPT)), $now);
@@ -870,7 +877,7 @@ SQL,
                 try {
                     $this->activate($credential);
                     self::fail('A replaced predecessor must never activate.');
-                } catch (\Fight\Common\Application\Error\Exception\AuthenticationRequired) {
+                } catch (AuthenticationRequired) {
                     self::assertSame('pending_activation', $this->connection->fetchOne(
                         'SELECT state FROM users WHERE id = ?',
                         [$this->target->toString()]
@@ -928,7 +935,13 @@ SQL,
     {
         $pipes = [];
         $process = proc_open(
-            [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\InvitationRecoveryRaceWorker::run();'],
+            [PHP_BINARY, '-r', <<<'PHP'
+                use Tests\Support\InvitationRecoveryRaceWorker;
+
+                require "vendor/autoload.php";
+                InvitationRecoveryRaceWorker::run();
+                PHP
+            ],
             [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
             $pipes,
             dirname(__DIR__, 3)
@@ -1007,18 +1020,18 @@ SQL,
     /**
      * Exercises production password acceptance and package activation against real persistence
      */
-    private function activate(#[\SensitiveParameter] string $credential): void
+    private function activate(#[SensitiveParameter] string $credential): void
     {
         $password = 'A!9z'.bin2hex(random_bytes(12));
-        $this->container->get(\App\Application\Security\Password\PasswordSetting::class)->requireAccepted($password);
+        $this->container->get(PasswordSetting::class)->requireAccepted($password);
         $this->container->get(
-            \Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication::class
+            UserAuthentication::class
         )->activate(
             $this->target,
             $credential,
             $password,
             false,
-            \Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId::generate()
+            AnonymousId::generate()
         );
     }
 

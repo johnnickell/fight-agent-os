@@ -21,6 +21,7 @@ use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\RateLimitExceeded;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
@@ -265,7 +266,7 @@ final class AuthMutationAdmissionTest extends TestCase
             'reset'    => new ResetRequestGuard($browser, $admission),
             'complete' => new ResetCompletionGuard($browser, $admission),
             'change'   => new PasswordChangeGuard($csrfProofs, $admission),
-            default    => throw new \LogicException('Unknown fixture operation.'),
+            default    => throw new LogicException('Unknown fixture operation.'),
         };
         $nonce = str_repeat('a', 64);
         $request = (new ServerRequestFactory())->createServerRequest('POST', self::ORIGIN.'/api/v1/auth', $server)

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use RuntimeException;
+
 /**
  * Class LocalDns
  *
@@ -322,11 +324,11 @@ final readonly class LocalDns
                 if ($probe()) {
                     return;
                 }
-            } catch (\RuntimeException) {
+            } catch (RuntimeException) {
                 // The DNS service can be absent briefly during native startup.
             }
             usleep(250000);
         }
-        throw new \RuntimeException($failure);
+        throw new RuntimeException($failure);
     }
 }

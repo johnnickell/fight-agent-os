@@ -36,6 +36,7 @@ use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\Command\AssignRoleToUser;
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\Query\GetUserById;
@@ -58,8 +59,11 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use Symfony\Component\Console\Command\Command as ConsoleCommand;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Symfony\Component\Console\Tester\CommandTester;
+use Tests\Support\InstallationCatalogFixture;
 
 /**
  * Protects owned sequencing, inspected uncertainty, terminal policy and secret-safe transport
@@ -253,7 +257,7 @@ final class OrdinaryInvitationTest extends TestCase
     {
         $policy = new InstallationAssignmentPolicy(
             $this->createStub(QueryBus::class),
-            new \Tests\Support\InstallationCatalogFixture()
+            new InstallationCatalogFixture()
         );
         $commandBus = $this->createMock(CommandBus::class);
         $commandBus->expects(self::never())->method('execute');
@@ -312,7 +316,7 @@ final class OrdinaryInvitationTest extends TestCase
                 $defect === 'role' && $query instanceof GetRoleById => new RoleView(
                     RoleId::generate(),
                     RoleName::fromString('ROLE_CUSTOM'), false, [],
-                    \Fight\AccessControl\Domain\AccessControl\Role\RoleRevision::initial()
+                    RoleRevision::initial()
                 ),
                 $defect === 'no-role-view' && $query instanceof GetRoleById => null,
                 $defect === 'protected' && $query instanceof GetPermissionById => new PermissionView(
@@ -358,7 +362,7 @@ final class OrdinaryInvitationTest extends TestCase
             RoleName::fromString($kind === 'alias' ? 'ROLE_SUPER_ADMIN' : 'ROLE_RENAMED'),
             $kind !== 'alias',
             [],
-            \Fight\AccessControl\Domain\AccessControl\Role\RoleRevision::initial()
+            RoleRevision::initial()
         ));
     }
 
@@ -465,7 +469,7 @@ final class OrdinaryInvitationTest extends TestCase
         self::assertSame('Invalid console input; use ./bin/console help user:invite.'."\n", $text);
         $application = new SafeConsoleApplication();
         $application->setAutoExit(false);
-        $command = new \Symfony\Component\Console\Command\Command('fault');
+        $command = new ConsoleCommand('fault');
         $command->setCode(static function (): never {
             throw new RuntimeException('SQL password=private-marker');
         });
@@ -488,7 +492,7 @@ final class OrdinaryInvitationTest extends TestCase
         $operation = $this->operation(static function (): never {
             throw new RuntimeException('SQL password=private-programmatic-marker');
         });
-        $invite = new \Symfony\Component\Console\Tester\CommandTester(
+        $invite = new CommandTester(
             new InviteUserCommand($operation, $this->inspection())
         );
         self::assertSame(1, $invite->execute([
@@ -498,7 +502,7 @@ final class OrdinaryInvitationTest extends TestCase
         ]));
         self::assertSame(InviteUserCommand::FAILURE_MESSAGE."\n", $invite->getDisplay());
         $this->user = $this->view($user);
-        $correction = new \Symfony\Component\Console\Tester\CommandTester(
+        $correction = new CommandTester(
             new AddUserRoleCommand($operation, $this->inspection())
         );
         self::assertSame(1, $correction->execute([
@@ -603,7 +607,7 @@ final class OrdinaryInvitationTest extends TestCase
                 $query instanceof GetRoleById => new RoleView(
                     $query->getRoleId(),
                     RoleName::fromString('ROLE_USER'), true, [PermissionId::generate()],
-                    \Fight\AccessControl\Domain\AccessControl\Role\RoleRevision::initial()
+                    RoleRevision::initial()
                 ),
                 $query instanceof GetPermissionById => new PermissionView(
                     $query->getPermissionId(),
@@ -631,7 +635,7 @@ final class OrdinaryInvitationTest extends TestCase
         )->willReturnCallback(function (OperatorMembershipEvidence $evidence): void {
             $this->evidence[] = $evidence;
         });
-        $policy = new InstallationAssignmentPolicy($queryBus, new \Tests\Support\InstallationCatalogFixture());
+        $policy = new InstallationAssignmentPolicy($queryBus, new InstallationCatalogFixture());
         $synchronousCommandBus = $this->createStub(SynchronousCommandBus::class);
         $commandBus = new CommandPipeline($synchronousCommandBus);
         $inspection ??= $this->inspection();
@@ -807,7 +811,7 @@ final class OrdinaryInvitationTest extends TestCase
      */
     private function plan(): ManagedPolicyPlan
     {
-        $policy = (new \Tests\Support\InstallationCatalogFixture())->load();
+        $policy = (new InstallationCatalogFixture())->load();
 
         return new ManagedPolicyPlan(
             array_map(

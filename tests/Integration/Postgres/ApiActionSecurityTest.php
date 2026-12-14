@@ -30,6 +30,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
@@ -62,6 +63,7 @@ use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -69,7 +71,7 @@ use Tooling\OpenApi\Document;
  */
 final class ApiActionSecurityTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private PostgresUserRepository $userRepository;
@@ -112,7 +114,7 @@ final class ApiActionSecurityTest extends TestCase
         $this->roleRepository = new PostgresRoleRepository($this->connection, $referenceFences);
         $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
-            new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
+            new AuthenticationAuthorityFences($this->connection)
         );
         $this->accessTokenFixture = new AccessTokens();
         $this->accessTokenFixture->clock->time = new DateTimeImmutable('2026-09-28T12:00:00Z');
@@ -359,7 +361,7 @@ final class ApiActionSecurityTest extends TestCase
         self::assertInstanceOf(Container::class, $container);
         $container->get(SynchronousCommandBus::class)->execute(
             new ReconcileManagedPolicy($container->get(
-                \Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class
+                ManagedPolicy::class
             ))
         );
         $role = $this->roleRepository->getByName(RoleName::fromString($name));
@@ -884,7 +886,7 @@ final class ApiActionSecurityTest extends TestCase
         $container = $this->app->getContainer();
         self::assertInstanceOf(Container::class, $container);
         $container->get(SynchronousCommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
     }
 

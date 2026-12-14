@@ -35,6 +35,7 @@ use Fight\Common\Domain\Messaging\Meta;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 use UnexpectedValueException;
 
 /**
@@ -199,7 +200,7 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     /**
      * Translates known uniqueness claims but does not disguise an unrelated storage failure
      *
-     * @phpstan-param class-string<\Throwable> $failure
+     * @phpstan-param class-string<Throwable> $failure
      */
     #[DataProvider('violations')]
     public function testClassifiesProjectionUniqueness(string $kind, string $constraint, string $failure): void
@@ -224,7 +225,7 @@ final class PostgresWayfinderRepositoryTest extends TestCase
     /**
      * Distinguishes map slugs and ticket references from unknown database claims
      *
-     * @return iterable<array{string, string, class-string<\Throwable>}>
+     * @return iterable<array{string, string, class-string<Throwable>}>
      */
     public static function violations(): iterable
     {

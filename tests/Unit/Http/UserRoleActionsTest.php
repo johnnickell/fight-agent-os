@@ -12,6 +12,8 @@ use App\Application\Authorization\PermissionGuard;
 use App\Domain\Authorization\InstallationManagedPolicy;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthenticationContext;
+use Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext;
+use Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedAuthority;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
@@ -22,18 +24,24 @@ use Fight\AccessControl\Domain\AccessControl\User\Query\UserView;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserState;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
+use Fight\Common\Application\Error\Exception\AuthenticationRequired;
+use Fight\Common\Application\Error\Exception\PermissionDenied;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use Fight\Common\Application\Validation\Exception\ValidationException;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Interfaces\RouteInterface;
+use Slim\Interfaces\RouteParserInterface;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Slim\Psr7\Factory\StreamFactory;
 use Slim\Routing\RouteContext;
+use Slim\Routing\RoutingResults;
+use Throwable;
 
 /**
  * Protects pre-dispatch role target admission
@@ -125,22 +133,22 @@ final class UserRoleActionsTest extends TestCase
     /**
      * Enumerates unauthenticated, unconfirmed and malformed route admission
      *
-     * @return iterable<array{bool, string, class-string<\Throwable>}>
+     * @return iterable<array{bool, string, class-string<Throwable>}>
      */
     public static function invalidRequests(): iterable
     {
         foreach ([false, true] as $remove) {
-            yield [$remove, 'anonymous', \Fight\Common\Application\Error\Exception\AuthenticationRequired::class];
-            yield [$remove, 'confirmation', \Fight\Common\Application\Validation\Exception\ValidationException::class];
-            yield [$remove, 'userId', \Fight\Common\Application\Validation\Exception\ValidationException::class];
-            yield [$remove, 'roleId', \Fight\Common\Application\Validation\Exception\ValidationException::class];
+            yield [$remove, 'anonymous', AuthenticationRequired::class];
+            yield [$remove, 'confirmation', ValidationException::class];
+            yield [$remove, 'userId', ValidationException::class];
+            yield [$remove, 'roleId', ValidationException::class];
         }
     }
 
     /**
      * Refuses invalid entry requests before any command dispatch
      *
-     * @phpstan-param class-string<\Throwable> $exception
+     * @phpstan-param class-string<Throwable> $exception
      */
     #[DataProvider('invalidRequests')]
     public function testInvalidRequest(bool $remove, string $invalid, string $exception): void
@@ -209,7 +217,7 @@ final class UserRoleActionsTest extends TestCase
             $role,
             false,
             '',
-            \Fight\Common\Application\Error\Exception\AuthenticationRequired::class
+            AuthenticationRequired::class
         );
     }
 
@@ -232,9 +240,9 @@ final class UserRoleActionsTest extends TestCase
     #[DataProvider('elevations')]
     public function testElevation(bool $permission, bool $confirmation): void
     {
-        $exception = \Fight\Common\Application\Error\Exception\PermissionDenied::class;
+        $exception = PermissionDenied::class;
         if ($permission) {
-            $exception = \Fight\Common\Application\Validation\Exception\ValidationException::class;
+            $exception = ValidationException::class;
         }
         $role = Role::defineManaged(
             RoleId::fromString(InstallationManagedPolicy::SUPER_ADMIN_ROLE_ID),
@@ -259,7 +267,7 @@ final class UserRoleActionsTest extends TestCase
     /**
      * Drives a real Action with safe package Views and a dispatch observer
      *
-     * @phpstan-param class-string<\Throwable> $exception
+     * @phpstan-param class-string<Throwable> $exception
      */
     private function exercise(
         bool $remove,
@@ -303,8 +311,8 @@ final class UserRoleActionsTest extends TestCase
             $name === $invalid ? 'invalid' : ($name === 'userId' ? $target->toString() : $role->getId()->toString()));
         $request = (new ServerRequestFactory())->createServerRequest('PUT', '/')
             ->withAttribute(RouteContext::ROUTE, $route)
-            ->withAttribute(RouteContext::ROUTE_PARSER, $this->createStub(\Slim\Interfaces\RouteParserInterface::class))
-            ->withAttribute(RouteContext::ROUTING_RESULTS, $this->createStub(\Slim\Routing\RoutingResults::class))
+            ->withAttribute(RouteContext::ROUTE_PARSER, $this->createStub(RouteParserInterface::class))
+            ->withAttribute(RouteContext::ROUTING_RESULTS, $this->createStub(RoutingResults::class))
             ->withAttribute(JsonBody::class, [
                 'confirm'             => $invalid !== 'confirmation',
                 'actor_id'            => UserId::generate()->toString(),
@@ -317,12 +325,12 @@ final class UserRoleActionsTest extends TestCase
             );
         if ($elevationPermission !== null) {
             $authority = $this->createStub(
-                \Fight\AccessControl\Domain\AccessControl\Authorization\AuthenticatedAuthority::class
+                AuthenticatedAuthority::class
             );
             $authority->method('hasPermission')->willReturn($elevationPermission);
             $request = $request->withAttribute(
-                \Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext::class,
-                new \Fight\AccessControl\Application\AccessControl\Authorization\Service\SecurityContext($authority)
+                SecurityContext::class,
+                new SecurityContext($authority)
             );
         }
         if ($invalid === 'anonymous') {

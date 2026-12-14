@@ -9,12 +9,18 @@ use App\Adapter\Persistence\AccessControl\User\PostgresUserRepository;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Persistence\Locking\AuthenticationAuthorityFences;
 use App\Adapter\Persistence\Locking\AuthorizationReferenceFences;
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception\DriverException;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant;
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
+use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Domain\Value\Internet\EmailAddress;
 use Fight\Test\AccessControl\Application\AccessControl\PasswordResetGrant\Repository\RecoveryAuthorityConformance;
 
 /**
@@ -32,18 +38,18 @@ final class RecoveryAuthorityConformanceTest extends RecoveryAuthorityConformanc
      */
     public function testUserRecoveryFenceAndLifecycle(): void
     {
-        $now = new \DateTimeImmutable('2026-10-20T12:00:00Z');
+        $now = new DateTimeImmutable('2026-10-20T12:00:00Z');
         $user = User::invite(
-            \Fight\AccessControl\Domain\AccessControl\User\UserId::generate(),
-            \Fight\Common\Domain\Value\Internet\EmailAddress::fromString('fenced@example.test'),
+            UserId::generate(),
+            EmailAddress::fromString('fenced@example.test'),
             $now
         );
-        $user->activate(\Fight\AccessControl\Domain\AccessControl\User\PasswordHash::fromString(
+        $user->activate(PasswordHash::fromString(
             (string) password_hash('fixture', PASSWORD_BCRYPT, ['cost' => 4])
         ), $now);
         $passwordResetGrantRepository = $this->repository($user);
         $users = $this->users();
-        $grant = \Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant::issue(
+        $grant = PasswordResetGrant::issue(
             $user->getId(),
             PasswordResetCredential::fromString('fixture'),
             $now,
@@ -68,7 +74,7 @@ final class RecoveryAuthorityConformanceTest extends RecoveryAuthorityConformanc
             try {
                 $otherUserRepository->replaceLifecycleState($user, $disabled);
                 self::fail('Lifecycle mutation overtook admitted recovery.');
-            } catch (\Doctrine\DBAL\Exception\DriverException $exception) {
+            } catch (DriverException $exception) {
                 self::assertSame('55P03', $exception->getSQLState());
             }
             $other->rollBack();
@@ -90,7 +96,7 @@ final class RecoveryAuthorityConformanceTest extends RecoveryAuthorityConformanc
             );
             self::assertTrue($passwordResetGrantRepository->getById($grant->getId())->isRevoked());
             self::assertSame([], $passwordResetGrantRepository->findDue($now, 10));
-            $stale = \Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant::issue(
+            $stale = PasswordResetGrant::issue(
                 $user->getId(),
                 PasswordResetCredential::fromString('next'),
                 $now,

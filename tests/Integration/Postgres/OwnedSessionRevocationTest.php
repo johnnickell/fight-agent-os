@@ -20,6 +20,7 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Event\RefreshSessionRevoked;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
@@ -33,6 +34,7 @@ use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
+use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Service\Container;
@@ -49,6 +51,7 @@ use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -56,7 +59,7 @@ use Tooling\OpenApi\Document;
  */
 final class OwnedSessionRevocationTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private const string ADMINISTRATIVE_REASON = 'Test investigation marker';
 
@@ -120,7 +123,7 @@ final class OwnedSessionRevocationTest extends TestCase
         require dirname(__DIR__, 3).'/config/routes.php';
         require dirname(__DIR__, 3).'/config/middleware.php';
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
         $this->actor = $this->user('owner@example.test');
         $this->current = $this->session($this->actor);
@@ -195,7 +198,7 @@ final class OwnedSessionRevocationTest extends TestCase
         $this->check($this->request($target->getId()->toString()), 200);
         $authentication = $this->container->get(SessionLifecycle::class);
         $authentication->refresh($this->credentials[$this->current->getId()->toString()]);
-        $this->expectException(\Fight\Common\Application\Error\Exception\AuthenticationRequired::class);
+        $this->expectException(AuthenticationRequired::class);
         $authentication->refresh($this->credentials[$target->getId()->toString()]);
     }
 
@@ -371,7 +374,13 @@ SQL);
         $target = $this->session($administrative ? $this->user('other@example.test') : $this->actor);
         $pipes = [];
         $process = proc_open(
-            [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\SessionRevocationRaceWorker::run();'],
+            [PHP_BINARY, '-r', <<<'PHP'
+                use Tests\Support\SessionRevocationRaceWorker;
+
+                require "vendor/autoload.php";
+                SessionRevocationRaceWorker::run();
+                PHP
+            ],
             [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
             $pipes,
             dirname(__DIR__, 3)
@@ -493,7 +502,7 @@ SQL);
         self::assertSame(1, (int) $this->connection->fetchOne(
             "SELECT count(*) FROM audit_evidence WHERE action = 'refresh_session.administratively_revoked'"
         ));
-        $this->expectException(\Fight\Common\Application\Error\Exception\AuthenticationRequired::class);
+        $this->expectException(AuthenticationRequired::class);
         $this->container->get(SessionLifecycle::class)->refresh($this->credentials[$target->getId()->toString()]);
     }
 

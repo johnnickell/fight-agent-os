@@ -18,9 +18,12 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\ForeignKeyConstraintViolationException;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Query\QueryBuilder;
+use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleName;
+use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
 use Fight\AccessControl\Domain\AccessControl\User\Exception\DuplicateEmailException;
 use Fight\AccessControl\Domain\AccessControl\User\PasswordHash;
 use Fight\AccessControl\Domain\AccessControl\User\User;
@@ -725,8 +728,8 @@ SQL
             return false;
         }
         $permissions = array_map(
-            static fn(mixed $id): \Fight\AccessControl\Domain\AccessControl\Permission\PermissionId =>
-                \Fight\AccessControl\Domain\AccessControl\Permission\PermissionId::fromString((string) $id),
+            static fn(mixed $id): PermissionId =>
+                PermissionId::fromString((string) $id),
             $this->connection->fetchFirstColumn(
                 'SELECT permission_id FROM role_permissions WHERE role_id = ? ORDER BY permission_id',
                 [$expected->getId()->toString()]
@@ -734,12 +737,12 @@ SQL
         );
         $current = Role::reconstitute(
             RoleId::fromString((string) $row['id']),
-            \Fight\AccessControl\Domain\AccessControl\Role\RoleName::fromString((string) $row['name']),
+            RoleName::fromString((string) $row['name']),
             $permissions,
             in_array($row['managed'], [true, 1, '1', 't'], true),
             new DateTimeImmutable((string) $row['created_at']),
             new DateTimeImmutable((string) $row['updated_at']),
-            \Fight\AccessControl\Domain\AccessControl\Role\RoleRevision::fromString($row['revision'])
+            RoleRevision::fromString($row['revision'])
         );
 
         return $expected->hasSameState($current);

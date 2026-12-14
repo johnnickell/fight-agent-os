@@ -17,6 +17,7 @@ use App\Adapter\Persistence\AccessControl\ActivationGrant\PostgresActivationGran
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Application\CredentialDelivery\CredentialExpiryRunner;
 use App\Application\CredentialDelivery\CredentialRecoveryRunner;
+use Closure;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
@@ -33,6 +34,7 @@ use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredentia
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDeliveryId;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\Command\DeliverUserInvitation;
 use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
@@ -54,6 +56,7 @@ use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGra
 use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\User\Event\UserInvited;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Command\SynchronousCommandBus;
@@ -65,6 +68,7 @@ use Fight\Common\Application\Templating\TemplateEngine;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use Symfony\Component\Console\Input\ArgvInput;
 use Symfony\Component\Console\Output\BufferedOutput;
 use Tests\Support\AccessClock;
@@ -418,7 +422,7 @@ final class DirectCredentialDeliveryTest extends TestCase
     {
         $raw = bin2hex(random_bytes(32));
         $grant = ActivationGrant::issue(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
+            ActivationOrigin::PRIVATE_INVITATION,
             $this->userId,
             ActivationCredential::fromString($raw),
             $this->now,
@@ -496,7 +500,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             &$rawCredential
         ): CredentialDeliveryOutcome {
             $rawCredential = $invocation->getCredential();
-            throw new \RuntimeException(json_encode(
+            throw new RuntimeException(json_encode(
                 [...$markers, 'grant' => $rawCredential],
                 JSON_THROW_ON_ERROR
             ));
@@ -637,7 +641,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             $digests[] = hash('sha256', $text.$html);
             if (count($ids) === 1) {
                 // Materialized content is never retained and no external effect has occurred.
-                throw new \RuntimeException('Controlled interruption before SMTP.');
+                throw new RuntimeException('Controlled interruption before SMTP.');
             }
 
             return CredentialDeliveryOutcome::DELIVERED;
@@ -666,7 +670,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             public function commitTransactional(callable $operation): mixed
             {
                 if (++$this->commits === 2) {
-                    throw new \RuntimeException('Controlled loss before outcome persistence.');
+                    throw new RuntimeException('Controlled loss before outcome persistence.');
                 }
 
                 return $this->innerUnitOfWork->commitTransactional($operation);
@@ -684,7 +688,7 @@ final class DirectCredentialDeliveryTest extends TestCase
         try {
             $this->recover($worker)->run(1, 1);
             self::fail('The controlled loss must leave the committed claim recoverable.');
-        } catch (\RuntimeException $exception) {
+        } catch (RuntimeException $exception) {
             self::assertSame('Controlled loss before outcome persistence.', $exception->getMessage());
         }
         self::assertCount(1, $ids);
@@ -876,7 +880,7 @@ final class DirectCredentialDeliveryTest extends TestCase
             public function commitTransactional(callable $operation): mixed
             {
                 $this->innerUnitOfWork->commitTransactional($operation);
-                throw new \RuntimeException('Controlled loss after claim commit.');
+                throw new RuntimeException('Controlled loss after claim commit.');
             }
 
             /**
@@ -891,7 +895,7 @@ final class DirectCredentialDeliveryTest extends TestCase
         try {
             $this->recover($worker)->run(1, 1);
             self::fail('Claim commit crash must stop this worker.');
-        } catch (\RuntimeException $exception) {
+        } catch (RuntimeException $exception) {
             self::assertSame('Controlled loss after claim commit.', $exception->getMessage());
         }
         self::assertSame([], $provider->attempts());
@@ -1409,7 +1413,7 @@ SQL);
                     'ALTER TABLE audit_evidence ADD CONSTRAINT delivery_test_abort CHECK (false) NOT VALID'
                 );
                 if ($beforeMail) {
-                    throw new \RuntimeException('Controlled interruption before external effect.');
+                    throw new RuntimeException('Controlled interruption before external effect.');
                 }
             }
 
@@ -1597,13 +1601,13 @@ SQL);
         $this->container->set(CredentialDeliveryProvider::class, static function () use (
             $deliver
         ): CredentialDeliveryProvider {
-            return new class (\Closure::fromCallable($deliver)) implements CredentialDeliveryProvider {
+            return new class (Closure::fromCallable($deliver)) implements CredentialDeliveryProvider {
                 /**
                  * Constructs the provider probe
                  *
-                 * @param \Closure $deliver Invocation probe
+                 * @param Closure $deliver Invocation probe
                  */
-                public function __construct(private \Closure $deliver)
+                public function __construct(private Closure $deliver)
                 {
                 }
 
@@ -1643,7 +1647,7 @@ SQL);
         $raw = bin2hex(random_bytes(32));
         if ($purpose === 'activation') {
             $grant = ActivationGrant::issue(
-                \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
+                ActivationOrigin::PRIVATE_INVITATION,
                 $this->userId,
                 ActivationCredential::fromString($raw),
                 $this->now,
@@ -1653,7 +1657,7 @@ SQL);
             );
         } else {
             $user = $this->container->get(
-                \Fight\AccessControl\Domain\AccessControl\User\UserRepository::class
+                UserRepository::class
             )->getById($this->userId);
             self::assertNotNull($user);
             $grant = PasswordResetGrant::issue(

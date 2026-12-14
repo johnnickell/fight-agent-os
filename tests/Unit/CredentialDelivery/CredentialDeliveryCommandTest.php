@@ -8,6 +8,7 @@ use App\Adapter\Console\CredentialDeliveryCommand;
 use App\Adapter\Console\SafeConsoleApplication;
 use App\Application\CredentialDelivery\CredentialExpiryRunner;
 use App\Application\CredentialDelivery\CredentialRecoveryRunner;
+use Closure;
 use DateTimeImmutable;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationDelivery;
@@ -172,11 +173,11 @@ final class CredentialDeliveryCommandTest extends TestCase
      * Invokes the same argument parser and safe console boundary as the real command
      *
      * @phpstan-param list<string> $arguments
-     * @phpstan-param \Closure(): void $preflight
+     * @phpstan-param Closure(): void $preflight
      *
      * @return array{int, string}
      */
-    private function execute(array $arguments, QueryBus $queryBus, \Closure $preflight): array
+    private function execute(array $arguments, QueryBus $queryBus, Closure $preflight): array
     {
         $clock = $this->createStub(Clock::class);
         $clock->method('now')->willReturn(new DateTimeImmutable('2026-11-21T00:00:00+00:00'));

@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
+use App\Adapter\Security\HmacCsrfProofs;
 use App\Application\Security\Password\PasswordSetting;
+use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Tools\DsnParser;
+use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Application\AccessControl\User\Authentication\UserAuthentication;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\Audit\AnonymousId;
@@ -16,6 +19,9 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\StateConflict;
 use RuntimeException;
+use Slim\App;
+use Slim\Factory\AppFactory;
+use Slim\Psr7\Factory\ServerRequestFactory;
 use Throwable;
 
 /**
@@ -45,17 +51,17 @@ final class ActivationRaceWorker
             if (($input['mode'] ?? '') === 'admission') {
                 $container = require dirname(__DIR__, 2).'/config/services.php';
                 $container->set(
-                    \Fight\AccessControl\Application\AccessControl\Timing\Service\Clock::class,
-                    static fn() => new AccessClock(new \DateTimeImmutable($input['now']))
+                    Clock::class,
+                    static fn() => new AccessClock(new DateTimeImmutable($input['now']))
                 );
-                \Slim\Factory\AppFactory::setContainer($container);
-                $app = \Slim\Factory\AppFactory::create();
-                $container->set(\Slim\App::class, static fn() => $app);
+                AppFactory::setContainer($container);
+                $app = AppFactory::create();
+                $container->set(App::class, static fn() => $app);
                 require dirname(__DIR__, 2).'/config/routes.php';
                 require dirname(__DIR__, 2).'/config/middleware.php';
                 $nonce = bin2hex(random_bytes(32));
-                $proof = $container->get(\App\Adapter\Security\HmacCsrfProofs::class)->sign($nonce, time() + 900);
-                $request = new \Slim\Psr7\Factory\ServerRequestFactory()->createServerRequest(
+                $proof = $container->get(HmacCsrfProofs::class)->sign($nonce, time() + 900);
+                $request = new ServerRequestFactory()->createServerRequest(
                     'POST',
                     'https://agent-os.test/api/v1/auth/activate',
                     ['REMOTE_ADDR' => '127.0.0.1']

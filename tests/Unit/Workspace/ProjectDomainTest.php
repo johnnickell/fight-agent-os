@@ -16,6 +16,7 @@ use App\Domain\Workspace\Project\SourceDescriptor;
 use App\Domain\Workspace\Workspace\WorkspaceId;
 use DateTimeImmutable;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -331,7 +332,7 @@ final class ProjectDomainTest extends TestCase
     {
         $actor = UserId::generate();
         $now = new DateTimeImmutable();
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         Project::reconstitute(
             ProjectId::generate(),
             WorkspaceId::generate(),

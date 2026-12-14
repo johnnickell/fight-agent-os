@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Integration\Postgres;
 
 use App\Adapter\Http\Api\V1\Auth\CsrfCookie;
+use App\Adapter\Http\Middleware\Api\Auth\ActivationAdmission;
 use App\Adapter\Persistence\Guard\DatabaseTargetGuard;
 use App\Adapter\Security\HmacCsrfProofs;
 use DateTimeImmutable;
@@ -21,9 +22,12 @@ use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGra
 use Fight\AccessControl\Domain\AccessControl\User\Command\InvitePendingUser;
 use Fight\AccessControl\Domain\AccessControl\User\Event\UserActivated;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
+use Fight\Common\Application\Error\Exception\RateLimitExceeded;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Service\Container;
+use Fight\Common\Domain\Utility\ClassName;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
@@ -31,8 +35,13 @@ use Monolog\Handler\TestHandler;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
+use Slim\Psr7\Response;
+use Tests\Support\AccessClock;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -40,7 +49,7 @@ use Tooling\OpenApi\Document;
  */
 final class ActivationApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -123,7 +132,7 @@ final class ActivationApiTest extends TestCase
     {
         $observed = [];
         $this->container->get(EventDispatcher::class)->addHandler(
-            \Fight\Common\Domain\Utility\ClassName::underscore(UserActivated::class),
+            ClassName::underscore(UserActivated::class),
             function () use (&$observed): void {
                 $observed[] = [
                     $this->container->get(Connection::class)->isTransactionActive(),
@@ -249,9 +258,9 @@ final class ActivationApiTest extends TestCase
     public function testPostCommitConflictDoesNotLookLikeActivationRefusal(): void
     {
         $this->container->get(EventDispatcher::class)->addHandler(
-            \Fight\Common\Domain\Utility\ClassName::underscore(UserActivated::class),
+            ClassName::underscore(UserActivated::class),
             function (): void {
-                throw new \Fight\Common\Application\Error\Exception\StateConflict($this->credential);
+                throw new StateConflict($this->credential);
             }
         );
         $response = $this->request();
@@ -522,7 +531,7 @@ final class ActivationApiTest extends TestCase
     #[DataProvider('atomicCompetitions')]
     public function testControlledAtomicCompetition(bool $admission, bool $endpoint): void
     {
-        $clock = new \Tests\Support\AccessClock(new DateTimeImmutable('2026-10-20T00:00:00Z'));
+        $clock = new AccessClock(new DateTimeImmutable('2026-10-20T00:00:00Z'));
         if ($admission) {
             $keys = ['endpoint:activation'];
             if (!$endpoint) {
@@ -545,7 +554,13 @@ final class ActivationApiTest extends TestCase
             for ($index = 0; $index < 2; ++$index) {
                 $pipes = [];
                 $process = proc_open(
-                    [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\ActivationRaceWorker::run();'],
+                    [PHP_BINARY, '-r', <<<'PHP'
+                        use Tests\Support\ActivationRaceWorker;
+
+                        require "vendor/autoload.php";
+                        ActivationRaceWorker::run();
+                        PHP
+                    ],
                     [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
                     $pipes,
                     dirname(__DIR__, 3)
@@ -668,22 +683,22 @@ SQL
      */
     public function testEndpointBudgetAndIsolation(): void
     {
-        $clock = new \Tests\Support\AccessClock(new DateTimeImmutable('2026-10-20T00:00:00Z'));
-        $admission = new \App\Adapter\Http\Middleware\Api\Auth\ActivationAdmission(
+        $clock = new AccessClock(new DateTimeImmutable('2026-10-20T00:00:00Z'));
+        $admission = new ActivationAdmission(
             $this->connection,
             $clock,
             (string) getenv('APP_ACTIVATION_RATE_KEY')
         );
-        $handler = new class implements \Psr\Http\Server\RequestHandlerInterface {
+        $handler = new class implements RequestHandlerInterface {
             public int $calls = 0;
             /**
              * Counts admitted dispatch without performing a credential operation
              */
-            public function handle(\Psr\Http\Message\ServerRequestInterface $request): ResponseInterface
+            public function handle(ServerRequestInterface $request): ResponseInterface
             {
                 ++$this->calls;
 
-                return new \Slim\Psr7\Response(204);
+                return new Response(204);
             }
         };
         for ($index = 0; $index < 300; ++$index) {
@@ -706,7 +721,7 @@ SQL
             try {
                 $admission->process($request, $handler);
                 self::fail('Endpoint budget bypassed.');
-            } catch (\Fight\Common\Application\Error\Exception\RateLimitExceeded $failure) {
+            } catch (RateLimitExceeded $failure) {
                 self::assertSame(900 - $seconds, $failure->retryDelaySeconds());
             }
         }

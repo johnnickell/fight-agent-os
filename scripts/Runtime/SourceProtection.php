@@ -4,6 +4,13 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use FilesystemIterator;
+use Generator;
+use JsonException;
+use RuntimeException;
+use SplFileInfo;
+use TypeError;
+
 /**
  * Class SourceProtection
  *
@@ -578,14 +585,14 @@ final class SourceProtection
     /**
      * Lists descendants without following symlinks
      *
-     * @return \Generator<int,string>
+     * @return Generator<int,string>
      */
-    private static function tree(string $path): \Generator
+    private static function tree(string $path): Generator
     {
         yield $path;
         if (!is_link($path) && is_dir($path)) {
-            foreach (new \FilesystemIterator($path) as $child) {
-                Native::require($child instanceof \SplFileInfo, 'Cannot inspect selected source');
+            foreach (new FilesystemIterator($path) as $child) {
+                Native::require($child instanceof SplFileInfo, 'Cannot inspect selected source');
                 yield from self::tree($child->getPathname());
             }
         }
@@ -656,8 +663,8 @@ final class SourceProtection
                     '/^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$/D',
                     $ids[0]
                 ) === 1, $message);
-        } catch (\RuntimeException | \JsonException | \TypeError $error) {
-            throw new \RuntimeException($message, previous: $error);
+        } catch (RuntimeException | JsonException | TypeError $error) {
+            throw new RuntimeException($message, previous: $error);
         }
         Native::require(
             $acl === ['0: '.strtoupper($ids[0]).' deny delete'],

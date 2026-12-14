@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use JsonException;
 use RuntimeException;
+use TypeError;
+use ValueError;
 
 /**
  * Class Startup
@@ -185,7 +188,7 @@ final class Startup
                 ], $checkout, $environment, input: $model);
                 $started = true;
                 $observe();
-            } catch (RuntimeException | \JsonException | \ValueError | \TypeError $error) {
+            } catch (RuntimeException | JsonException | ValueError | TypeError $error) {
                 if ($started || $model !== null || $maintainApi !== null) {
                     try {
                         Native::run([

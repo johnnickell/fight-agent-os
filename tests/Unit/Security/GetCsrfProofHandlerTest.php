@@ -9,9 +9,11 @@ use App\Application\Security\Csrf\QueryHandler\GetCsrfProofHandler;
 use App\Application\Security\Csrf\Service\CsrfNonceGenerator;
 use App\Application\Security\Csrf\Service\CsrfProofs;
 use App\Domain\Security\Csrf\Query\GetCsrfProof;
+use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use InvalidArgumentException;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * Class GetCsrfProofHandlerTest
@@ -81,7 +83,7 @@ final class GetCsrfProofHandlerTest extends TestCase
         $handler = $this->handler(100);
         $this->expectException(InvalidArgumentException::class);
 
-        $handler->handle(QueryMessage::create(new class implements \Fight\Common\Domain\Messaging\Query\Query {
+        $handler->handle(QueryMessage::create(new class implements Query {
             /**
              * @inheritDoc
              */
@@ -112,8 +114,8 @@ final class GetCsrfProofHandlerTest extends TestCase
         $clock->method('now')->willReturn(100);
         $csrfProofs = $this->createMock(CsrfProofs::class);
         $csrfProofs->expects(self::once())->method('sign')->with($nonce, 1000)
-            ->willThrowException(new \RuntimeException('Signer unavailable.'));
-        $this->expectException(\RuntimeException::class);
+            ->willThrowException(new RuntimeException('Signer unavailable.'));
+        $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Signer unavailable.');
         (new GetCsrfProofHandler($generator, $clock, $csrfProofs))->handle(
             QueryMessage::create(new GetCsrfProof($nonce))
@@ -127,12 +129,12 @@ final class GetCsrfProofHandlerTest extends TestCase
     {
         $generator = $this->createMock(CsrfNonceGenerator::class);
         $generator->expects(self::once())->method('generate')
-            ->willThrowException(new \RuntimeException('Entropy unavailable.'));
+            ->willThrowException(new RuntimeException('Entropy unavailable.'));
         $clock = $this->createMock(CsrfClock::class);
         $clock->expects(self::never())->method('now');
         $csrfProofs = $this->createMock(CsrfProofs::class);
         $csrfProofs->expects(self::never())->method('sign');
-        $this->expectException(\RuntimeException::class);
+        $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('Entropy unavailable.');
         (new GetCsrfProofHandler($generator, $clock, $csrfProofs))->handle(
             QueryMessage::create(new GetCsrfProof(null))

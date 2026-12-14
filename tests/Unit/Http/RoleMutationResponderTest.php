@@ -6,6 +6,7 @@ namespace Tests\Unit\Http;
 
 use App\Adapter\Http\Responder\Api\V1\Authority\RoleMutationResponder;
 use App\Adapter\Persistence\PersistenceConflict;
+use Exception;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Exception\RoleConflictException;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
@@ -118,7 +119,7 @@ final class RoleMutationResponderTest extends TestCase
         try {
             $this->responder()->respond(static fn() => throw $failure);
             self::fail('Expected the original failure.');
-        } catch (\Exception $actual) {
+        } catch (Exception $actual) {
             self::assertSame($failure, $actual);
         }
     }

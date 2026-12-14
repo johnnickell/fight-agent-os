@@ -8,10 +8,13 @@ use App\Adapter\Http\Action\Api\V1\Authority\CreateRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetPermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\GetRoleMembershipAction;
+use App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListPermissionsAction;
 use App\Adapter\Http\Action\Api\V1\Authority\ListRolesAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RemoveRoleAction;
 use App\Adapter\Http\Action\Api\V1\Authority\RenameRoleAction;
+use App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction;
+use App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome;
 use App\Adapter\Http\Attribute\JsonBody;
 use App\Adapter\Http\Attribute\QueryString;
 use App\Adapter\Http\Responder\Api\V1\Authority\CatalogResponder;
@@ -27,8 +30,10 @@ use Fight\AccessControl\Domain\AccessControl\Permission\Query\ListPermissions;
 use Fight\AccessControl\Domain\AccessControl\Permission\Query\PermissionView;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\CreateCustomRole;
+use Fight\AccessControl\Domain\AccessControl\Role\Command\GrantPermissionToCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RemoveCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\Command\RenameCustomRole;
+use Fight\AccessControl\Domain\AccessControl\Role\Command\RevokePermissionFromCustomRole;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\RoleView;
@@ -41,6 +46,7 @@ use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Http\Psr17\JSendResponseFactory;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Error\Exception\ResourceNotFound;
+use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
 use Fight\Common\Application\Validation\Exception\ValidationException;
@@ -103,7 +109,7 @@ final class AuthorityActionsTest extends TestCase
                 [],
                 $this->revision->next()
             ));
-            $this->expectException(\Fight\Common\Application\Error\Exception\StateConflict::class);
+            $this->expectException(StateConflict::class);
         }
         $action = new RenameRoleAction($commandBus, $queryBus, new RoleMutationResponder($this->jsendResponseFactory));
         $action->handle($this->request($this->roleId->toString()));
@@ -331,9 +337,9 @@ final class AuthorityActionsTest extends TestCase
     public function testPermissionDelegation(bool $grant, bool $confirmed): void
     {
         $commandBus = $this->createMock(CommandBus::class);
-        $commandClass = \Fight\AccessControl\Domain\AccessControl\Role\Command\RevokePermissionFromCustomRole::class;
+        $commandClass = RevokePermissionFromCustomRole::class;
         if ($grant) {
-            $commandClass = \Fight\AccessControl\Domain\AccessControl\Role\Command\GrantPermissionToCustomRole::class;
+            $commandClass = GrantPermissionToCustomRole::class;
         }
         $command = new $commandClass(
             $this->actor->getId(),
@@ -352,12 +358,12 @@ final class AuthorityActionsTest extends TestCase
             $commandBus->expects(self::never())->method('execute');
             $this->expectException(ValidationException::class);
         }
-        $class = \App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction::class;
+        $class = RevokeRolePermissionAction::class;
         if ($grant) {
-            $class = \App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction::class;
+            $class = GrantRolePermissionAction::class;
         }
         $action = new $class(
-            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queryBus, $commandBus),
+            new RolePermissionOutcome($queryBus, $commandBus),
             new RoleMutationResponder($this->jsendResponseFactory)
         );
         $response = $action->handle($this->request($this->roleId->toString(), $confirmed));
@@ -378,9 +384,9 @@ final class AuthorityActionsTest extends TestCase
     {
         $commandBus = $this->createMock(CommandBus::class);
         $commandBus->expects(self::never())->method('execute');
-        $class = \App\Adapter\Http\Action\Api\V1\Authority\RevokeRolePermissionAction::class;
+        $class = RevokeRolePermissionAction::class;
         if ($grant) {
-            $class = \App\Adapter\Http\Action\Api\V1\Authority\GrantRolePermissionAction::class;
+            $class = GrantRolePermissionAction::class;
         }
         $queryBus = $this->createMock(QueryBus::class);
         if ($failure === 'stale') {
@@ -391,7 +397,7 @@ final class AuthorityActionsTest extends TestCase
             $queryBus->expects(self::never())->method('fetch');
         }
         $action = new $class(
-            new \App\Adapter\Http\Api\V1\Authority\RolePermissionOutcome($queryBus, $commandBus),
+            new RolePermissionOutcome($queryBus, $commandBus),
             new RoleMutationResponder($this->jsendResponseFactory)
         );
         $request = $this->request($this->roleId->toString());
@@ -399,7 +405,7 @@ final class AuthorityActionsTest extends TestCase
             $request = $request->withoutAttribute(AuthenticationContext::class);
             $this->expectException(AuthenticationRequired::class);
         } elseif ($failure === 'stale') {
-            $this->expectException(\Fight\Common\Application\Error\Exception\StateConflict::class);
+            $this->expectException(StateConflict::class);
         } else {
             $route = $this->createStub(RouteInterface::class);
             $route->method('getArgument')->willReturnMap([

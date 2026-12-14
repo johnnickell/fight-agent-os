@@ -29,6 +29,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
 /**
  * Protects activation issuance, delivery projection and guarded generation changes
@@ -38,7 +39,7 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     /**
      * Requires a transaction and an existing owner before looking up or writing grant generations
      *
-     * @phpstan-param class-string<\Throwable> $exception
+     * @phpstan-param class-string<Throwable> $exception
      */
     #[DataProvider('unavailableOwners')]
     public function testIssuanceRequiresOwnerInAnEnclosingTransaction(bool $inTransaction, string $exception): void
@@ -61,7 +62,7 @@ final class PostgresActivationGrantRepositoryTest extends TestCase
     /**
      * Supplies blocked issuance states
      *
-     * @return iterable<string, array{bool, class-string<\Throwable>}>
+     * @return iterable<string, array{bool, class-string<Throwable>}>
      */
     public static function unavailableOwners(): iterable
     {

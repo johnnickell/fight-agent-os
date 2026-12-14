@@ -40,6 +40,7 @@ use Slim\App;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessClock;
 use Tests\Support\AccessTokens;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -47,7 +48,7 @@ use Tooling\OpenApi\Document;
  */
 final class SessionLifecycleApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -470,7 +471,13 @@ final class SessionLifecycleApiTest extends TestCase
             for ($index = 0; $index < ($winner === 'refresh' ? 2 : 1); ++$index) {
                 $pipes = [];
                 $process = proc_open(
-                    [PHP_BINARY, '-r', 'require "vendor/autoload.php"; Tests\\Support\\RefreshRaceWorker::run();'],
+                    [PHP_BINARY, '-r', <<<'PHP'
+                        use Tests\Support\RefreshRaceWorker;
+
+                        require "vendor/autoload.php";
+                        RefreshRaceWorker::run();
+                        PHP
+                    ],
                     [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
                     $pipes,
                     dirname(__DIR__, 3)

@@ -38,6 +38,7 @@ use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Throwable;
 
 /**
  * Protects stored identity mapping and authoritative recovery checks
@@ -702,7 +703,7 @@ final class PostgresUserRepositoryTest extends TestCase
     /**
      * Distinguishes a claimed email from an identity collision and a missing reference
      *
-     * @phpstan-param class-string<\Throwable> $failure
+     * @phpstan-param class-string<Throwable> $failure
      */
     #[DataProvider('insertConflicts')]
     public function testAddMapsOnlyTheEmailConstraintToDuplicateEmail(
@@ -742,7 +743,7 @@ final class PostgresUserRepositoryTest extends TestCase
     /**
      * Supplies PostgreSQL failures with distinct application outcomes
      *
-     * @return iterable<string, array{string, bool, class-string<\Throwable>, string}>
+     * @return iterable<string, array{string, bool, class-string<Throwable>, string}>
      */
     public static function insertConflicts(): iterable
     {

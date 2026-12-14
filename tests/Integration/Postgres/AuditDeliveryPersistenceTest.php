@@ -17,6 +17,7 @@ use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Application\AccessControl\CredentialDelivery\QueryHandler\FindDueCredentialDeliveriesHandler;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationCredential;
 use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationGrant;
+use Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditAction;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditRoleRevisions;
@@ -39,6 +40,7 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\SessionRevocationReason;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleId;
 use Fight\AccessControl\Domain\AccessControl\Role\RoleRevision;
+use Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Adapter\Persistence\Doctrine\DbalTransactionalUnitOfWork;
 use Fight\Common\Application\Messaging\Command\CommandBus;
@@ -47,6 +49,7 @@ use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use InvalidArgumentException;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -236,7 +239,7 @@ SQL
     {
         [$change, $credential] = $this->grant();
         $activation = ActivationGrant::issue(
-            \Fight\AccessControl\Domain\AccessControl\ActivationGrant\ActivationOrigin::PRIVATE_INVITATION,
+            ActivationOrigin::PRIVATE_INVITATION,
             $this->userId,
             ActivationCredential::fromString(bin2hex(random_bytes(32))),
             $this->now,
@@ -255,7 +258,7 @@ SQL
             $this->now->modify('+1 hour'),
             EmailAddress::fromString('audit@example.test'),
             'encrypted-reset',
-            new \Fight\AccessControl\Domain\AccessControl\User\RecoveryAuthority(1, 0)
+            new RecoveryAuthority(1, 0)
         );
         $activationGrantRepository = new PostgresActivationGrantRepository($this->connection);
         $passwordResetGrantRepository = new PostgresPasswordResetGrantRepository($this->connection);
@@ -616,7 +619,7 @@ SQL
         self::assertEquals($at, $stored->getDelivery()->getLastOutcomeAt());
         self::assertFalse($stored->getDelivery()->hasRecoverableMaterial());
         self::assertTrue($stored->isIssued());
-        $this->expectException(\LogicException::class);
+        $this->expectException(LogicException::class);
         $this->emailChangeGrantRepository->replace($claimed, $expired);
     }
 
@@ -720,7 +723,7 @@ SQL
                 $this->now->modify('+1 hour')
             ));
             self::fail('A newer reservation cannot be cleared by the old grant.');
-        } catch (\LogicException) {
+        } catch (LogicException) {
             self::assertSame(0, $this->emailChangeGrantRepository->getLatestByUserId($this->userId)->getRevision());
             self::assertSame('new@example.test', $this->connection->fetchOne('SELECT pending_email_change FROM users'));
             self::assertCount(1, $this->emailChangeGrantRepository->findExpired($this->now->modify('+1 hour'), 1));

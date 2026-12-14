@@ -10,6 +10,7 @@ use App\Adapter\Http\Web\ClientShellResponder;
 use Fight\Common\Application\Service\Container;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\ApiContract;
@@ -22,7 +23,7 @@ final class ApplicationSmokeTest extends TestCase
     /**
      * Delivers the public client root without embedding credentials or principal authority
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('browserDestinations')]
+    #[DataProvider('browserDestinations')]
     public function test_that_agent_os_root_remains_available(string $path): void
     {
         $directory = dirname(__DIR__, 3).'/.runs/build/tmp/test-client-root/'.bin2hex(random_bytes(8));
@@ -104,7 +105,7 @@ final class ApplicationSmokeTest extends TestCase
     /**
      * Returns sanitized correlated route failures for real routes
      */
-    #[\PHPUnit\Framework\Attributes\DataProvider('misses')]
+    #[DataProvider('misses')]
     public function test_that_routing_misses_are_sanitized(
         string $method,
         string $path,

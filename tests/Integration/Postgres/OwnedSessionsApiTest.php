@@ -17,10 +17,12 @@ use App\Domain\Security\Session\Query\ListOwnedSessions;
 use DateTimeImmutable;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use Doctrine\DBAL\Exception;
 use Doctrine\DBAL\Tools\DsnParser;
 use Fight\AccessControl\Application\AccessControl\Authorization\Service\AuthoritativePrincipalResolver;
 use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionRepository;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Exception\SessionAdministrationAuthorizationException;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\Query\ListActiveSessions;
@@ -51,6 +53,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
 use Tests\Support\CatalogQueryProbe;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -58,7 +61,7 @@ use Tooling\OpenApi\Document;
  */
 final class OwnedSessionsApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -119,7 +122,7 @@ final class OwnedSessionsApiTest extends TestCase
         require dirname(__DIR__, 3).'/config/middleware.php';
         $this->app = $app;
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
         $this->actor = $this->user('owner@example.test');
         $this->session = $this->addSession($this->actor, $this->tokens->clock->now()->modify('-1 hour'));
@@ -349,7 +352,7 @@ SQL);
                 $this->session->getAbsoluteExpiresAt()
             );
             self::fail('Injected metadata failure did not occur.');
-        } catch (\Doctrine\DBAL\Exception) {
+        } catch (Exception) {
             self::assertSame(1, (int) $connection->fetchOne('SELECT 1'));
         } finally {
             $connection->rollBack();

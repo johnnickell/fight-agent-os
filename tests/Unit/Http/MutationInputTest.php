@@ -9,6 +9,7 @@ use App\Adapter\Http\Api\V1\Users\LifecycleInput;
 use App\Adapter\Http\Attribute\JsonBody;
 use Fight\Common\Application\Error\Exception\AuthenticationRequired;
 use Fight\Common\Application\Validation\Exception\ValidationException;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
@@ -45,7 +46,7 @@ final class MutationInputTest extends TestCase
                 'role_id' => RoleMutationInput::id($request),
                 'expected_revision' => RoleMutationInput::revision('private input'),
                 'name' => RoleMutationInput::name('private input'),
-                default => throw new \LogicException('Unknown field.')
+                default => throw new LogicException('Unknown field.')
             };
             self::fail('Expected invalid input to be rejected.');
         } catch (ValidationException $failure) {

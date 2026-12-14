@@ -381,9 +381,11 @@ final readonly class LocalIntegration
 
         // The persistent tooling service may not have started; probe in its read-only PHP environment.
         $probe = <<<'PHP'
+            use Composer\Autoload\ClassLoader;
+            use Doctrine\DBAL\Tools\DsnParser;
+
             $loader = require '/app/vendor/autoload.php';
-            exit($loader instanceof \Composer\Autoload\ClassLoader
-                && class_exists(\Doctrine\DBAL\Tools\DsnParser::class) ? 0 : 1);
+            exit($loader instanceof ClassLoader && class_exists(DsnParser::class) ? 0 : 1);
             PHP;
         [$status] = Native::process([
             'bin/runtime', 'docker', 'compose', 'run', '--rm', '--no-deps', '--pull', 'never', '-T',

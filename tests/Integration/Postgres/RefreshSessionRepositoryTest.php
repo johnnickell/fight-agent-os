@@ -50,7 +50,7 @@ SQL
         );
         $this->refreshSessionRepository = new PostgresRefreshSessionRepository(
             $this->connection,
-            new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($this->connection)
+            new AuthenticationAuthorityFences($this->connection)
         );
         $this->userRepository = new PostgresUserRepository(
             $this->connection,
@@ -433,7 +433,7 @@ SQL
         $competingConnection = $this->connection();
         $competingRefreshSessionRepository = new PostgresRefreshSessionRepository(
             $competingConnection,
-            new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($competingConnection)
+            new AuthenticationAuthorityFences($competingConnection)
         );
 
         $this->connection->beginTransaction();

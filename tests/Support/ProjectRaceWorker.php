@@ -24,6 +24,7 @@ use Fight\Common\Domain\Messaging\Command\Command;
 use Fight\Common\Domain\Messaging\Command\CommandMessage;
 use Fight\Common\Domain\Messaging\Query\Query;
 use Fight\Common\Domain\Messaging\Query\QueryMessage;
+use RuntimeException;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Symfony\Component\Console\Tester\CommandTester;
 use Throwable;
@@ -199,7 +200,7 @@ final class ProjectRaceWorker
         flush();
         stream_set_timeout(STDIN, 15);
         if (trim((string) fgets(STDIN)) !== 'go') {
-            throw new \RuntimeException('Race barrier was not released.');
+            throw new RuntimeException('Race barrier was not released.');
         }
     }
 }

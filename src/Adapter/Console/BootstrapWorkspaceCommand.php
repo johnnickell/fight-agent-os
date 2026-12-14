@@ -13,6 +13,7 @@ use App\Domain\Workspace\Workspace\WorkspaceId;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Application\Messaging\Command\CommandBus;
 use Fight\Common\Application\Messaging\Query\QueryBus;
+use InvalidArgumentException;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\ArgvInput;
@@ -61,7 +62,7 @@ final class BootstrapWorkspaceCommand extends Command
                     $option = explode('=', $token, 2)[0];
                     if (in_array($option, ['--internal', '--confirm-bootstrap', '--operator'], true)) {
                         if (isset($seen[$option])) {
-                            throw new \InvalidArgumentException();
+                            throw new InvalidArgumentException();
                         }
                         $seen[$option] = true;
                     }
@@ -75,7 +76,7 @@ final class BootstrapWorkspaceCommand extends Command
                     $operator
                 )
             ) {
-                throw new \InvalidArgumentException();
+                throw new InvalidArgumentException();
             }
             $actor = UserId::fromString($operator);
         } catch (Throwable) {

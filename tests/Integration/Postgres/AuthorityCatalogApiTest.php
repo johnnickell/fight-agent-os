@@ -24,6 +24,10 @@ use Fight\AccessControl\Application\AccessControl\Timing\Service\Clock;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidence;
 use Fight\AccessControl\Domain\AccessControl\Audit\AuditEvidenceRepository;
 use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\Command\ReconcileManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant;
+use Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository;
 use Fight\AccessControl\Domain\AccessControl\Permission\Permission;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionId;
 use Fight\AccessControl\Domain\AccessControl\Permission\PermissionName;
@@ -34,6 +38,8 @@ use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshCredential;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSession;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionId;
 use Fight\AccessControl\Domain\AccessControl\RefreshSession\RefreshSessionRepository;
+use Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRolePermissionGranted;
+use Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRoleRenamed;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\GetRoleById;
 use Fight\AccessControl\Domain\AccessControl\Role\Query\ListRoles;
 use Fight\AccessControl\Domain\AccessControl\Role\Role;
@@ -47,6 +53,7 @@ use Fight\AccessControl\Domain\AccessControl\User\User;
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\AccessControl\Domain\AccessControl\User\UserRepository;
 use Fight\Common\Application\Messaging\Command\CommandBus;
+use Fight\Common\Application\Messaging\Event\EventDispatcher;
 use Fight\Common\Application\Service\Container;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use League\OpenAPIValidation\PSR7\OperationAddress;
@@ -58,6 +65,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
 use Slim\App;
 use Slim\Factory\AppFactory;
 use Slim\Psr7\Factory\ResponseFactory;
@@ -65,6 +73,7 @@ use Slim\Psr7\Factory\ServerRequestFactory;
 use Tests\Support\AccessTokens;
 use Tests\Support\AuthorityQueries;
 use Tests\Support\CatalogQueryProbe;
+use Tests\Support\SecretObservability;
 use Tooling\OpenApi\Document;
 
 /**
@@ -72,7 +81,7 @@ use Tooling\OpenApi\Document;
  */
 final class AuthorityCatalogApiTest extends TestCase
 {
-    use \Tests\Support\SecretObservability;
+    use SecretObservability;
 
     private Connection $connection;
     private Container $container;
@@ -158,7 +167,7 @@ final class AuthorityCatalogApiTest extends TestCase
         require dirname(__DIR__, 3).'/config/middleware.php';
         $this->app = $app;
         $container->get(CommandBus::class)->execute(new ReconcileManagedPolicy(
-            $container->get(\Fight\AccessControl\Domain\AccessControl\ManagedPolicy\ManagedPolicy::class)
+            $container->get(ManagedPolicy::class)
         ));
         $this->actor = User::invite(UserId::generate(), EmailAddress::fromString('catalog@example.test'), $now);
         $this->actor->activate(
@@ -819,11 +828,11 @@ SQL);
             $now
         );
         $grants = $this->container->get(
-            \Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrantRepository::class
+            PasswordResetGrantRepository::class
         );
-        $grant = \Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetGrant::issue(
+        $grant = PasswordResetGrant::issue(
             $target->getId(),
-            \Fight\AccessControl\Domain\AccessControl\PasswordResetGrant\PasswordResetCredential::fromString(
+            PasswordResetCredential::fromString(
                 bin2hex(random_bytes(32))
             ),
             $now,
@@ -840,7 +849,7 @@ SQL);
             $auditEvidenceRepository = $this->createStub(AuditEvidenceRepository::class);
             $auditEvidenceRepository->method(
                 'add'
-            )->willThrowException(new \RuntimeException('private audit diagnostics'));
+            )->willThrowException(new RuntimeException('private audit diagnostics'));
             $this->container->set(
                 AuditEvidenceRepository::class,
                 static fn() => $auditEvidenceRepository
@@ -853,7 +862,7 @@ SQL);
         try {
             $this->container->get(CommandBus::class)->execute($message);
             self::assertFalse($auditFails);
-        } catch (\RuntimeException) {
+        } catch (RuntimeException) {
             self::assertTrue($auditFails);
         }
         $stored = $this->container->get(UserRepository::class)->getById($target->getId());
@@ -889,10 +898,10 @@ SQL);
     public function testRolePublicationFailure(): void
     {
         $logHandler = $this->captureExpectedFailure();
-        $eventDispatcher = $this->createStub(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
-        $eventDispatcher->method('trigger')->willThrowException(new \RuntimeException('private publisher diagnostic'));
+        $eventDispatcher = $this->createStub(EventDispatcher::class);
+        $eventDispatcher->method('trigger')->willThrowException(new RuntimeException('private publisher diagnostic'));
         $this->container->set(
-            \Fight\Common\Application\Messaging\Event\EventDispatcher::class,
+            EventDispatcher::class,
             static fn() => $eventDispatcher
         );
         $result = $this->mutation('POST', '/api/v1/roles', ['name' => 'ROLE_COMMITTED'], 500);
@@ -930,7 +939,7 @@ SQL);
         self::assertSame('HTTP request failed.', $record->message);
         self::assertSame([
             'http_status'    => 500,
-            'exception_type' => \RuntimeException::class
+            'exception_type' => RuntimeException::class
         ], $record->context);
         self::assertSame([], $record->extra);
         self::assertIsString($record->formatted);
@@ -1039,9 +1048,9 @@ SQL);
         $writer = new PostgresRoleRepository($this->connection, new AuthorizationReferenceFences($this->connection));
         $this->connection->transactional(fn() => $writer->add($role));
         $committed = $role->getRevision()->next();
-        $events = $this->createMock(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
+        $events = $this->createMock(EventDispatcher::class);
         $events->expects(self::once())->method('trigger')->willReturnCallback(
-            function (\Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRoleRenamed $event) use (
+            function (CustomRoleRenamed $event) use (
                 $committed,
                 $writer,
                 $roleId,
@@ -1057,7 +1066,7 @@ SQL);
                 )));
             }
         );
-        $this->container->set(\Fight\Common\Application\Messaging\Event\EventDispatcher::class, static fn() => $events);
+        $this->container->set(EventDispatcher::class, static fn() => $events);
         $result = $this->mutation('PATCH', '/api/v1/roles/'.$roleId->toString(), [
             'name'              => 'ROLE_FIRST',
             'expected_revision' => $role->getRevision()->toString()
@@ -1091,9 +1100,9 @@ SQL);
             $this->container->get(PermissionRepository::class)->add($permission);
         });
         $committed = $role->getRevision()->next();
-        $eventDispatcher = $this->createMock(\Fight\Common\Application\Messaging\Event\EventDispatcher::class);
+        $eventDispatcher = $this->createMock(EventDispatcher::class);
         $eventDispatcher->expects(self::once())->method('trigger')->willReturnCallback(
-            function (\Fight\AccessControl\Domain\AccessControl\Role\Event\CustomRolePermissionGranted $event) use (
+            function (CustomRolePermissionGranted $event) use (
                 $committed,
                 $roleRepository,
                 $roleId,
@@ -1109,7 +1118,7 @@ SQL);
             }
         );
         $this->container->set(
-            \Fight\Common\Application\Messaging\Event\EventDispatcher::class,
+            EventDispatcher::class,
             static fn() => $eventDispatcher
         );
         $path = '/api/v1/roles/'.$roleId->toString().'/permissions/'.$permissionId->toString();

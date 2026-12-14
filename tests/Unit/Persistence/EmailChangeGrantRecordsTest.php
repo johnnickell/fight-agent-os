@@ -12,6 +12,7 @@ use Fight\AccessControl\Domain\AccessControl\EmailChangeGrant\EmailChangeRequest
 use Fight\AccessControl\Domain\AccessControl\User\UserId;
 use Fight\Common\Domain\Value\Internet\EmailAddress;
 use PHPUnit\Framework\TestCase;
+use UnexpectedValueException;
 
 /**
  * Protects original requester and mailbox from substitution during a grant transition
@@ -57,7 +58,7 @@ final class EmailChangeGrantRecordsTest extends TestCase
         self::assertSame($requester->toString(), $next['requester_id']);
         self::assertSame('original@example.test', $next['old_mailbox']);
 
-        $this->expectException(\UnexpectedValueException::class);
+        $this->expectException(UnexpectedValueException::class);
         $this->expectExceptionMessage('Invalid persisted email reservation binding.');
         EmailChangeGrantRecords::hydrate(array_replace($row, ['email_change_reservation_revision' => 0]));
     }

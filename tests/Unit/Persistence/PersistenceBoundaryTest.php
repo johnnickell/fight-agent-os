@@ -82,7 +82,7 @@ final class PersistenceBoundaryTest extends TestCase
         $connection->expects(self::never())->method('createQueryBuilder');
         $repository = new PostgresRefreshSessionRepository(
             $connection,
-            new \App\Adapter\Persistence\Locking\AuthenticationAuthorityFences($connection)
+            new AuthenticationAuthorityFences($connection)
         );
         self::assertFalse($repository->replace($session, $session));
         $this->expectException(LogicException::class);

@@ -10,6 +10,7 @@ use Fight\Common\Application\Error\Exception\StateConflict;
 use Fight\Common\Application\Repository\TransactionalUnitOfWork;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use stdClass;
 
 /**
  * Protects policy apply from starting inventory in a transaction owned by a competing apply
@@ -29,7 +30,7 @@ final class PostgresManagedPolicyUnitOfWorkTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchOne')->willReturn($available);
         $unitOfWork = new PostgresManagedPolicyUnitOfWork($connection, $transactionalUnitOfWork);
-        $result = new \stdClass();
+        $result = new stdClass();
         if (!$available) {
             $this->expectException(StateConflict::class);
         }

@@ -7,6 +7,7 @@ namespace App\Adapter\Validation;
 use Closure;
 use RuntimeException;
 use stdClass;
+use Throwable;
 
 /**
  * Class Catalog
@@ -236,7 +237,7 @@ final readonly class Catalog
             }
 
             return $data;
-        } catch (\Throwable $exception) {
+        } catch (Throwable $exception) {
             throw new RuntimeException('Public form catalog unavailable.', 0, $exception);
         }
     }
