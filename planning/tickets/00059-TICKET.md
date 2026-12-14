@@ -71,7 +71,7 @@ Admin UI access is not admission. Actor/target/delegation checks remain mandator
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00227](../tasks/00227-TASK.md) | Accept the Agent persistence and restoration design | ready-for-agent |
+| [TASK-00227](../tasks/00227-TASK.md) | Accept the Agent persistence and restoration design | done |
 | [TASK-00228](../tasks/00228-TASK.md) | Enforce shared cohort admission | ready-for-agent |
 | [TASK-00229](../tasks/00229-TASK.md) | Persist correlated issuance and credential retirement | ready-for-agent |
 | [TASK-00230](../tasks/00230-TASK.md) | Persist recoverable delivery and maintenance state | ready-for-agent |
