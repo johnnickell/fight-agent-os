@@ -43,17 +43,19 @@ is historical; see the [current default](../LOCAL_TOOLING.md#worktree-layout-sup
 
 ![Fresh allocation reads the target declaration and keeps coordination in canonical main](worktree-allocation.png)
 
-**Current allocation flow.** The original source trace used `15f83ccd822069c0a6c96e145ccc8e4e1b1172de`,
-where QA could read the declaration too early. The repaired QA order below matches the unchanged image.
-[Editable Python](worktree-allocation.py) · [Layout contract and command](../LOCAL_TOOLING.md#worktree-layout-support).
+**Existing implementation at `0de691356bacdbe30bde3722c6e96395fa1dfa0c`.** The PNG and
+[editable Python](worktree-allocation.py) are unchanged from `f8221b9e6b56ee1d7cb0160456635375718ed5f6`.
+See the [layout contract and command](../LOCAL_TOOLING.md#worktree-layout-support).
 
-| Step | Source or instruction trace |
+| Step | Source or instruction trace at the implementation revision |
 |---|---|
-| 1 | The [Build skill](../../../.pi/skills/build/SKILL.md) keeps explicit choices, registered checkouts and saved run context. [Sync](../../../.pi/skills/sync/SKILL.md) uses the same rule for a fresh recreation, not for a retry. [`Command::environments`](../../../scripts/HumanQa/Command.php) discovers QA registrations and locators without reading the declaration; `Command::up` reads it only to select a fresh checkout. |
-| 2–3 | The [target declaration](../../../.config/fight-worktree-layout) selects the sibling source root for a new registration. [`WorktreeLayout::allocationRoot`](../../../scripts/Runtime/WorktreeLayout.php) reads it for QA. Native Build and Work share [`selectTaskCheckout`](../../../harness/pi/src/workflow/task-checkout.mjs); it reads the declaration only when allocating a new checkout. [`replacementCheckout`](../../../harness/pi/src/build/repair-owner.mjs) selects a fresh reopened Build path, but retains a path already in its checkpoint. |
-| 4 | [`Installation::prepare`](../../../scripts/Runtime/Installation.php) keeps the path-derived Compose identity and pins the matching runtime. The path selection trace above explains how older state remains usable. |
+| 1 | Native Build and Work share [`selectTaskCheckout()`](../../../harness/pi/src/workflow/task-checkout.mjs), which checks explicit and registered choices before fresh allocation. [Build](../../../.pi/skills/build/SKILL.md) keeps its saved run context; [Sync](../../../.pi/skills/sync/SKILL.md) keeps its recorded checkout on retry and uses the current layout only for fresh recreation. [`Command::environments()`](../../../scripts/HumanQa/Command.php) discovers QA registrations and locators without reading the declaration. |
+| 2–3 | For a fresh checkout, [native `allocationRoot()`](../../../harness/pi/src/build/target.mjs) and [`WorktreeLayout::allocationRoot()`](../../../scripts/Runtime/WorktreeLayout.php) read the [target declaration](../../../.config/fight-worktree-layout). `sibling-v1` selects the sibling source root; an absent declaration keeps the legacy root, and an invalid one refuses fresh allocation. QA's `Command::up()` uses the discovered path if present and calls `location()` only when it needs a new path. |
+| 2–3, Build recovery | [`prepareReopening()`](https://github.com/johnnickell/fight-agent-os/blob/0de691356bacdbe30bde3722c6e96395fa1dfa0c/harness/pi/src/build/repair-owner.mjs#L435-L482) checks the original Land result, exact merge and current TASK. If the TASK is still done and no replacement was saved, it returns before reading the declaration, confirming a path or allocating source. A runnable reopening keeps its recorded replacement path; only a fresh replacement reads the declaration. The selected path is checked before saving new intent or creating source. |
+| 4 | [`Installation::prepare()`](../../../scripts/Runtime/Installation.php) writes the locator for the path-derived Compose project and prepares its private output and Compose scratch. The path selection trace above explains how older state remains usable. |
 
-This shows allocation and ownership, not ingress, container startup order, process visibility or proof of retirement.
+The image shows fresh allocation and ownership. It does not show the still-done recovery return, ingress,
+container startup order, process visibility or proof of retirement.
 
 ## Automatic retirement of delivered task dependencies
 
