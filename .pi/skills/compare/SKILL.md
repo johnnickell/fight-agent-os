@@ -1,6 +1,6 @@
 ---
 name: compare
-description: Compare selected related projects, distinguish drift from justified variation, and deliver a source-linked offline HTML report with optional requested PDF and Desktop copies, without repairs or planning creation.
+description: Compare selected related projects to find improvements that transfer, distinguish drift from justified variation, and deliver an offline HTML report with optional PDF and Desktop copies.
 ---
 
 # Compare
@@ -19,7 +19,9 @@ or independent [review](../review/SKILL.md). Reports and proposals supply no acc
 2. Invocation is `/skill:compare` or `/skill:compare --projects project-slim,project-yii` using that contract's
    exact grammar. PDF and Desktop requests are separate explicit user instructions, not additional flags.
    Confirm only missing choices: requested comparison boundary, selected formats or authorized destination.
-   Without a narrower question, sample equivalent responsibilities across the six dimensions below.
+   Without a narrower question, sample equivalent responsibilities across the six dimensions below. Use source
+   only unless the operator asks for execution evidence. For that request, confirm the named revisions and
+   exact runs or period if missing; selecting a project does not grant access to its run evidence.
 3. Record requested names, configured sources/paths, resolved canonical locations and access gaps. Do not
    expose private settings or credential-bearing remotes. Configuration is not permission. Invalid active
    configuration holds selection; denied/unavailable capabilities hold dependent reads. No direct `.env`
@@ -58,12 +60,33 @@ package guarantee, test expectation and existing planned correction before class
 - **Unresolved choice:** insufficient/conflicting evidence or a genuinely unsettled direction. Name the exact
   question, options/tradeoffs, missing evidence and decision owner. Do not weaken requirements to force agreement.
 
-State confidence and its reason, impact, evidence type (observed, source-traced or unverified) and counterevidence.
-Prefer contracts and demonstrated behavior over majority, recency or automatic provider primacy. A better
-option may exist in none of the projects. No findings is valid; never invent drift to fill a report section.
-Propose only prioritized bounded outcomes grouped by owning project, with rationale, affected responsibility,
-dependencies, observable acceptance criteria and links to existing work when found in the bounded sample.
-Mark each proposal unapproved. Do not create planning records, repair compared files or dispatch another skill.
+## Judge what transfers
+
+Assess transfer separately from drift. Explain what solved the shared problem, why it worked, and what the
+receiving project would have to preserve or adapt. Match required outcomes, not filenames or visible symptoms.
+A useful precedent is not itself a requirement. Keep a justified local difference when it serves a distinct
+obligation or preserves the guarantee better. If evidence is missing, conflicting or incomparable, say what
+it cannot establish and who can supply the missing fact. No findings is valid.
+
+When execution evidence is requested, reuse the [Audit Runs measurement rules](../audit-runs/SKILL.md#select-and-measure)
+and existing shareable run summaries or approved projections from the [run inventory](../../../harness/pi/RUN_INVENTORY.md).
+Read those rules directly; do not invoke Audit Runs, add a collector, search raw logs or transcripts, or use
+source access to widen run permissions. If evidence is denied, missing or expired, keep the affected conclusion
+open and continue with permissible source observations. A source-only report can suggest what to test locally,
+but cannot claim an observed benefit, time saving or runtime equivalence.
+
+Match the responsibility, required checks, candidate and comparison revisions, change scope, runner and
+prerequisites (including cache/setup state), and outcome before comparing effort, time or cost. Report the
+observed denominator and why excluded cases do not qualify. Keep measured outcomes separate from inferred
+benefits and explain the effect on verification quality. For a planning-only CI change, use the
+[required-job comparison](references/report.md#planning-only-ci-example); green status alone proves no saving.
+State confidence, evidence type and the strongest counterevidence. Do not infer a benefit from popularity.
+
+Group bounded recommendations by actual owner: a correction to a shared provider contract or implementation
+belongs to the provider; adopting a qualified provider change or keeping/changing a framework-specific override
+belongs to the local repository. Do not infer the owner from where a symptom appears. Name dependencies rather
+than making each adopter fix the provider independently. Keep practices to preserve and open questions separate
+from proposed changes. No modifications to compared projects, Planning writes or dispatch.
 
 ## Produce and deliver
 
@@ -83,7 +106,17 @@ Finish with exact paths and separate statuses for analysis completeness, HTML ge
 PDF export/inspection and Desktop delivery. Preserve qualifications in every format. Before disposable-checkout
 cleanup, preserve requested deliverables at a verified surviving location under the existing
 [scratch lifecycle](../../../docs/engineering/SCRATCH.md), with digest/path handoff rather than a permanent archive.
-Follow [readable handoff and next-action rules](../../../docs/engineering/HANDOFFS.md). End with a concrete
-`Next:` owner decision or supported command for an already selected existing record. Proposals alone cannot
-justify `/skill:work`; recommend human selection/approval or missing evidence recovery instead. Stop; no dispatch,
-publication, source repair or independent acceptance.
+## Offer and handle selections
+
+Before offering selections or preparing a draft, read the [shared selectable findings format](../audit-code/references/selectable-findings.md).
+Use its findings fields, report name/version, stable IDs and default-unselected rule in the report. Keep HTML
+and requested PDF as the deliverables; use Markdown in chat for the selection and draft. If the shared format
+is unavailable, deliver the analysis without selectable proposals and name the missing reference.
+
+Use `Next:` to invite an exact report name, version and proposal IDs, or give the evidence owner's next action
+when nothing is actionable. Apply the shared checks for stale, ambiguous or blocked selections. For a valid
+selection return only the copyable, standalone chat-only draft request for Writing for Agents. Preserve the
+selected scope, inspected revisions, shareable evidence and dependencies; check the draft against the shared
+format before replying. Follow the [readable handoff rules](../../../docs/engineering/HANDOFFS.md). Do not start
+Planning, invoke the writer, create records, repair source, publish or independently accept. A proposal is not
+permission to run `/skill:work`.
