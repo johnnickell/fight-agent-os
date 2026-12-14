@@ -71,9 +71,9 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
 codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
 can overlap as dependencies clear. Keep the current improvement work, including [Pi LOGS](tasks/00699-TASK.md),
-[Deptrac guidance](tasks/00700-TASK.md), [repair continuation](tasks/00722-TASK.md) and
-[PHP imports](tasks/00723-TASK.md). Measure fresh local builds against ten minutes separately from
-[hosted verification](tasks/00620-TASK.md). Preserve independent Review, QA and human merge.
+[Deptrac guidance](tasks/00700-TASK.md) and [PHP imports](tasks/00723-TASK.md). Measure fresh local builds
+against ten minutes separately from [hosted verification](tasks/00620-TASK.md). Preserve independent Review,
+QA and human merge.
 
 1. **Separate workspaces.** [Both layout readers are accepted](tasks/00720-TASK.md), as is
    [fresh sibling allocation for opted-in targets](tasks/00721-TASK.md). Preserve existing paths. Before wider
