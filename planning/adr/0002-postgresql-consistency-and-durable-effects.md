@@ -99,12 +99,40 @@ for the supplier owner rather than wrapping the handler. Follow [ADR 0001's audi
 Permission application commit separately. Keep activation/use closed until truthful setup completion. An
 unchanged Permission set creates no package mutation audit; owned template review evidence remains separate.
 
+### Rename the assignment table in place
+
+Keep `agents`. Name its direct Permission join table `agent_permissions`, matching `role_permissions`.
+[Version20261011021031](../../database/migrations/Version20261011021031.php) created
+`agent_permission_assignments` with a primary key on `(agent_id, permission_id)`, `ON DELETE RESTRICT`
+foreign keys to both authorities, and the `idx_agent_permission_assignments_permission` lookup index.
+[TASK-00229](../tasks/00229-TASK.md) adds a **new forward Doctrine migration** with PostgreSQL
+`ALTER TABLE agent_permission_assignments RENAME TO agent_permissions`. The same relation keeps its rows,
+keys, restrictions and index; existing constraint and index names can stay. Do not edit the applied migration,
+copy rows, or add a compatibility view, second table or second reader. The old name in TASK-00126's receipt
+and TASK-00496's recorded source snapshot describes those historical subjects.
+
+| Verified current path | Switch with the migration |
+|---|---|
+| [`PostgresAgentRepository`](../../src/Adapter/Persistence/AccessControl/Agent/PostgresAgentRepository.php) | Assignment existence lookup, replacement delete/insert and ordered assignment hydration. |
+| [`PostgresPermissionRepository`](../../src/Adapter/Persistence/AccessControl/Permission/PostgresPermissionRepository.php) | Agent reference lookup when restricting tier to `SUPER_ADMIN_ONLY`, and the `NOT EXISTS` guard on Permission removal. Preserve both guards. |
+| [`AuthorityRepositoryTest`](../../tests/Integration/Postgres/AuthorityRepositoryTest.php), [`PostgresAgentRepositoryTest`](../../tests/Unit/Persistence/PostgresAgentRepositoryTest.php), [`PostgresPermissionRepositoryTest`](../../tests/Unit/Persistence/PostgresPermissionRepositoryTest.php) | Direct integration fixture insert and unit SQL expectations for those adapter behaviors. |
+
+Switch schema and callers in one fenced deployment interval, not a rolling mix. Drain reads as well as writes
+that can reach the relation (including Permission policy/removal paths and pooled/prepared queries), then run the
+migration under separate migration authority with a bounded lock wait. Verify schema and matching binary set
+before admitting those paths. After an interruption reconcile the committed migration ledger, catalog, preserved
+rows/restrictions and deployed binaries under the same exclusion. If the change did not commit, continue from
+the verified old state; if committed, finish forward with the matching binary, not a rollback to old callers.
+Anything ambiguous stays held. The restored schema has the same compatibility requirement; neither an older
+backup nor undoing a rename can reinstate superseded authority. A never-admitted foundation can resume affected
+foundation paths on the verified new schema without admitting Agent operations.
+
 ### Persist exact state and original outcomes
 
-- Retain `agents` and `agent_permission_assignments`; use versioned PostgreSQL migrations and the package's
-  `Agent::reconstitute()` with exact timestamps, revisions, state, encrypted envelope and assignment IDs.
-  Read compound snapshots coherently. `Agent::provision()` starts at credential revision 0 and Permission
-  revision 1; a package `ACTIVE` row does not mean consumer activation or use is allowed.
+- Use versioned PostgreSQL migrations and `Agent::reconstitute()` with exact timestamps, revisions, state,
+  encrypted envelope and assignment IDs. Read compound snapshots coherently. `Agent::provision()` starts at
+  credential revision 0 and Permission revision 1; a package `ACTIVE` row does not mean consumer activation
+  or use is allowed.
 - Add an operation relation keyed by the exact package scope and operation ID (or the package's unambiguous key
   encoding). Preserve canonical version and exact canonical request, original issuance, typed origin (including
   deliberate null), immutable destination ID/binding revision, unique global delivery ID, unique originating
@@ -154,55 +182,81 @@ restoration and current-use consistency, not ordinary permission-revocation-thro
 
 ### Keep the witness outside the restore target
 
-Propose an independently administered PostgreSQL control record and append-only history, separate from the
-app cluster, volume, identities, and backup/restore permissions. Capture the exact safe committed records in
-commit order using an initial consistent snapshot tied to the logical slot's starting position. Use PostgreSQL
-`pgoutput` with explicit safe publication columns on the required relations. Require proof of replication settings,
-replica identities, schema-change handling, baseline/stream continuity and retained WAL on the real installation.
-Record original keys/requests/issuance, Agent authority, typed audit, revisions, tombstones, exact
-receipts/cleanup evidence, slot orders and key/authority high-water state, not just a last-seen counter or hash.
-Keep sink acceptance, order and cleanup evidence independently at the sink; reconcile both histories. Retain no
-credential material in the witness; needed encrypted state must survive from a qualified protected recovery
-source or restoration holds. Do not feed broad application tables or raw WAL with credential material into
-this journal. This is recovery evidence, not a queue or second business authority.
+Use one existing, qualified custody boundary if available: an inspectable control record and append-only safe
+committed history, under a platform custody owner independent of app/restore roles, storage and backup
+permissions. Use existing operator authority and supported native tools for changeover, not a new controller
+service or per-switch approval layer. No platform is qualified here. An app backup or last-seen counter cannot
+substitute: restoring the app can erase the latest issuance, accepted delivery or revocation while leaving a
+plausible local tuple. Require custody that survives app rollback and rules out rollback of its own evidence
+and allocation record before reuse.
 
-Durably append each committed batch and authenticated stream identity/position before acknowledging its source
-position; duplicates must match exactly. On source commit before capture, retain and drain the source history;
-lag, lost positions, mismatched duplicates, gaps, or uncertain sink outcomes are not absence. Under quiescence
-record an independently confirmed end boundary and drain through it; if the source is lost before complete
-coverage can be established, stay closed even if a backup opens. Never present uncaptured state as attested
-history. Witness outage or uncertainty must close protected admission, not let a startup flag stand in.
+| Authoritative owner | Minimum evidence |
+|---|---|
+| Platform custody and storage owners | Keep closure, allocation and attestation records against their expected predecessors and exact switch identity, including abandoned allocations. Record the highest generation, exact attachment/incarnation and DB endpoint/database/system/timeline identity, contract tuple, allowed binary/role and participant set, verified source/sink coverage boundaries and exclusion/reconciliation result. Bind a never-reused incarnation at every attach/restore to the actual attachment using trusted platform observations. A copied database ID, DSN, system ID or volume name alone does not prove identity. |
+| Application PostgreSQL (source of committed facts); platform custody (independent capture) | Keep exact safe committed changes in transaction order from a consistent baseline: scoped original key, canonical request/marker and issuance, credential/Agent/revision/origin and predecessor/successor correlation, binding and delivery IDs, reservations/order, authority and revisions (including assignment, delegation, scope, key and destination epochs), dispositions, claim/admission revisions and deadlines, safe receipt/failure/cleanup records, permanent tombstones and correlated typed audit. Keep original facts, not just hashes, counts or the latest row. |
+| Sink, key and protected-entry owners | The sink retains authoritative acceptance/order, receipts, cleanup and tombstones outside the app restore. The witness binds the exact coverage used and retains exact safe app-side acknowledgements. Reconcile against sink originals, including late effects. Key and protected-entry owners supply authoritative current key-version status and destination, activation and protected-use fences and high-water evidence wherever restoring the app could roll them back. |
+| Protected app backup and key owners | Recover needed encrypted auth/delivery state from protected recovery sources and key material from its existing owner. Never copy credentials, ciphertext, bearer claims, keys, broad tables or raw WAL into the witness. Missing material needed for exact recovery is a hold, not permission to reconstruct or reissue. |
 
-The external controller allocates a new, never-reused incarnation at every storage attach/restore, bound by the
-trusted storage launcher to the actual endpoint, volume/attachment, database and PostgreSQL system/timeline
-identity. A system identifier, DSN, copied database UUID or volume name alone cannot distinguish a clone. The
-controller alone grants bounded admission for this incarnation, generation and qualified binary set. A grant is
-obtained outside the business transaction; `getOperationContract()` checks the live handle at the trusted local
-boundary and the exact database tuple freshly under the cohort fence. Loss of controller contact must refuse new
-handles and invalidate admission checks, including on process restart. Qualify that revocable, drainable local
-boundary; no remote provider call inside the transaction, no restored token, time-only lease or cached readiness.
-The controller must exclude storage reassignment while such handles or independent sink/use actions remain live;
-if revocation or drain cannot be established, neither the incumbent nor a replacement may be readmitted.
+Candidate capture: tie a consistent baseline to the start of a PostgreSQL logical stream, with `pgoutput`
+publications limited to reviewed safe columns and relations. Qualify actual settings, replica identities,
+retention, transaction boundaries and schema changes (including the rename). Prove coverage of every relevant
+writer and change, including retirement and deletion; DDL, truncation and source changes must not silently
+break coverage. Append each complete committed batch with authenticated source identity and position before
+acknowledging it; duplicate positions must match exactly. After affected writers drain, the database owner
+establishes the end boundary (for example, a safe switch marker committed in the same captured stream under
+exclusion). Custody must observe that exact marker and the continuous stream through it, not guess from the
+latest position it received. Link any new baseline to the reconciled old one under exclusion. An empty table,
+lagging capture, a lost slot/WAL interval, mismatched duplicates or missing sink coverage cannot prove
+completeness. If the source is lost with an unprovable tail, stay closed. This capture is evidence, not another
+business store or work queue; the capture tooling still needs qualification.
 
-For changeover, independently close and confirm admission first, drain or exclude all effects, and take the
-exclusive fence. Reserve a new generation above the external maximum (including abandoned allocations), write
-and verify the corresponding local tuple while still closed, then independently attest the exact verified
-incarnation, history watermark and participants. Only that matching attestation can reopen the trusted boundary.
-Crash between writes, uncertain external acknowledgement, witness rollback, or mismatch means CLOSED; reread
-both sides under exclusion before continuing, never decrement or infer success. If the external maximum or
-history cannot be proved, no new generation is admissible. The control owner must qualify non-rollback custody,
-process exclusion and runtime visibility before this mechanism is selected for an installation.
+### Enforce admission and switch with native controls
 
-### Exclude old writers, restore offline, and preserve the foundation
+The trusted deployment boundary must bind allowed binaries to non-owner database login roles and connection
+routes that old binaries cannot reuse or reacquire on restart. Keep owner/migration/restore access separate.
+Close affected ingress, revoke old logins and effective grants or memberships as needed, drain or terminate
+sessions (including pools, direct connections and jobs), and resolve prepared transactions. Inspect effective
+grants, ownership, bypasses and session/transaction state with authorized PostgreSQL tools. Prove restarted
+binaries cannot reconnect with write authority. `NOLOGIN` does not drain existing sessions; a cohort lock cannot
+constrain a nonparticipant or an owner. Current Compose's initialization login and volume prove none of this.
 
-Use a separate migration/restore authority and non-owner runtime roles behind the trusted storage boundary.
-Stop deployments and restart controllers, close connection and protected-effect ingress, revoke old writer
-access and drain/terminate and verify existing sessions, including pools and direct paths. Inspect database
-roles/grants, membership, ownership and active/prepared transactions through authorized PostgreSQL administration.
-`NOLOGIN` alone leaves existing sessions; advisory locks alone cannot constrain old binaries or a database
-owner. A stale deployment must have neither a usable write role nor a trusted sink/key/activation route after
-restart. Current Compose has one PostgreSQL app service with a named data volume and initialization login; it
-is not evidence of this role split or an exclusion control. If an owner/bypass cannot be excluded, stop.
+Each protected operation needs fresh, request-bound admission from that trusted boundary for the independently
+attested live attachment, generation, tuple, history coverage and participant set. Obtain it outside the business
+transaction, bind it to the qualified session, and require both repositories to check still-live local
+admission and the current DB tuple under the cohort-first fence. No provider call in the transaction. Qualify
+a revocable, drainable boundary: if custody is unavailable or uncertain, refuse new handles and deny further
+protected checks, including after restart. No startup grant, restored token or time-only lease. Treat a write
+already at commit as in flight until its actual outcome is known. At external handoff or use, the sink, key
+and protected-entry owners must enforce the current generation and applicable binding/order, claim, key,
+activation and use authority at their own boundaries. DB exclusion cannot stop an already-started provider
+call or a credential already at the sink. Fence late arrivals, account for accepted work and drain in-flight
+use before changing storage or readmitting authority. If a needed boundary cannot enforce this, keep the
+operation unavailable rather than relying on a process label.
+
+With affected entries closed, the operator uses the durable custody record and the exclusive cohort fence.
+Each custody update must atomically compare the expected prior record and append the transition, so two operators
+cannot reserve the same generation or publish against a superseded closure.
+
+1. Confirm independent closure, verify DB/session and external exclusion, and establish complete history through
+   the closed-source boundary. Only then proceed with the switch or quarantined restore.
+2. Reserve a generation above every independent allocation, including abandoned ones, for this exact switch and
+   attachment. While closed, reconcile, write and verify the matching local tuple. Publish the matching
+   independent attestation with verified history and participants before permitting fresh admission.
+3. After interruption, reread custody, attachment, DB tuple, catalog/ledger where applicable, and actual fences
+   under exclusion. Compare with the recorded switch and expected predecessor. Resume only a proven missing
+   step. If a reservation can no longer serve that exact switch, leave it spent; allocate a higher one only
+   after resolving the evidence. No blind replay, generation decrement or inferred success from a matching DB
+   tuple, successful backup or restarted process.
+
+| Hold | What waits and what clears it |
+|---|---|
+| Unverified restore | Restored-target traffic stays quarantined. Storage/DB owners verify attachment, recovery and schema; reconcile exact app, custody and live sink/key/use facts before independently attesting a newer incarnation/generation. |
+| Incomplete independent history or unknown maximum | No generation publication, protected admission or claim of absence. Custody, source and external owners prove complete baseline-to-end coverage and a non-rolled-back allocation maximum, or remain closed. |
+| Failed exclusion | No affected DDL, reassignment or reopening of either cohort. Deployment and affected boundary owners remove the bypass, confirm grants/routes and restart denial, and prove session/transaction and external-effect drain or fencing. |
+| Uncertain switch or rename | No affected reads/writes against ambiguous schema and no protected readmission against an ambiguous cohort. Reconcile both durable records and the actual attachment, catalog/migration state, binaries and fences before the next step. |
+| Unknown current authority for a protected effect | No delivery/materialization, key operation, activation or current use that depends on it. The owning boundary verifies exact current authority and accepted/outstanding outcome from authoritative evidence; do not retry under a new identity. |
+
+### Restore offline and preserve the foundation
 
 Candidate physical path: pinned PostgreSQL 17 `pg_basebackup` in plain format with streamed WAL and manifest,
 `pg_verifybackup` with checksum and WAL validation, `pg_controldata` for cluster observations, and supported
@@ -225,20 +279,23 @@ rows nor proof of no previous effects. No main or production storage was inspect
 audit, reference restrictions and unrelated behavior. A never-admitted installation can keep existing human
 foundation writers with their reference restrictions and Agent effects disabled. An uncertain or closing active
 cohort must hold its relevant writers instead of pretending it was never admitted. Introduce additive schema and
-prechecks with Agent writes unavailable; remove uncorrelated Agent writers at cutover, never run both versions.
-Unknown or incompatible
-Agent rows, schema, key state or external history require an explicit owner decision on preservation and
-supported resolution. No discard, reset, synthesized backfill, lossy opening or permissive legacy reader.
+prechecks with Agent writes unavailable and make the rename in the fenced interval above; remove uncorrelated
+Agent writers at cutover, never run both versions. Authorized read-only inspection can continue when it does not
+interfere with the fence. Unrelated writes and services may continue only if they do not share affected roles,
+tables, authority or conflicting locks; drain shared paths where they cannot actually be separated. No blanket
+shutdown. Unknown or incompatible Agent rows, schema, key state or external history require an explicit owner
+decision on preservation and supported resolution. No discard, reset, synthesized backfill, lossy opening or
+permissive legacy reader.
 
 ### Implementation and evidence gates
 
 | Slice | Deliver and prove |
 |---|---|
 | [TASK-00228](../tasks/00228-TASK.md) | Shared cohort resolver and fence on the one DBAL connection; both repositories agree or reject mismatched, stale, missing and uncertain independent evidence. Prove against real competing PostgreSQL connections; do not open the runtime gate. |
-| [TASK-00229](../tasks/00229-TASK.md) | Exact original issuance/retirement and audit migration and adapters; test same-key races, slot ordering, rollback including audit failure, and commit uncertainty without reissuance. |
+| [TASK-00229](../tasks/00229-TASK.md) | Own the forward `agent_permissions` rename, matching adapter/fixture changes, and exact original issuance/retirement and audit schema. Verify the preserving upgrade on existing rows with Doctrine/PostgreSQL directly. Exercise assignment existence, ordered hydration and atomic replacement; reject missing, stale or unsafe references, tier escalation and removal of assigned Permissions; verify unchanged Role/Feature safeguards and unreferenced removal. Retain same-key, slot order, audit rollback and commit-uncertainty checks. |
 | [TASK-00230](../tasks/00230-TASK.md) | Exact delivery/maintenance snapshots and safe bounded reads, full-key reference accounting and permanent tombstones; prove races with stale claims and closed keys. |
 | [TASK-00231](../tasks/00231-TASK.md) | Complete actual writer and participant inventory and fence adoption; prove direct/no-op/regrant races through real entries and independent connections. Incorporate the recorded Team and protected-use dependencies. |
-| [TASK-00232](../tasks/00232-TASK.md) | Protected stop/switch protocol, real old-binary restart exclusion, open-session/worker drain and crash-safe generation publication on the exact installed boundary. |
+| [TASK-00232](../tasks/00232-TASK.md) | Operate the protected stop/switch protocol, including the schema/binary boundary: prove old-binary restart exclusion, session/worker/effect drain, independent capture and crash-safe generation publication on the exact installed boundary. |
 | [TASK-00233](../tasks/00233-TASK.md) | Authorized separate-target PostgreSQL backup/restore drill behind real sink history; witness, delayed effects, receipt/cleanup, activation and current-use denial, plus exact lossless reconciliation and failure stops. |
 
 [TICKET-00060](../tickets/00060-TICKET.md) supplies real enrolled holder/destination/key and ordered sink,
