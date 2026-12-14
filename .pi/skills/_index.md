@@ -25,6 +25,7 @@
 - `react-ui-engineering/SKILL.md`
 - `release/SKILL.md`
 - `research/SKILL.md`
+- `retro/SKILL.md`
 - `review/SKILL.md`
 - `security-audit/SKILL.md`
 - `show-me/SKILL.md`
