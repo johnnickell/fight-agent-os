@@ -25,7 +25,8 @@ final readonly class Installation
         public string $project,
         public ?array $registration,
         public bool $isolated,
-        public bool $teardownOnly = false
+        public bool $teardownOnly = false,
+        public ?string $enrolledLocatorPin = null
     ) {
         $this->runtime = $isolated ? WorktreeLayout::state($main, $checkout, $project) : $main.'/var/runtime';
     }
@@ -46,7 +47,8 @@ final readonly class Installation
         ?string $selector = null,
         bool $implicit = false,
         bool $removed = false,
-        bool $teardown = false
+        bool $teardown = false,
+        bool $bindingRemoval = false
     ): self {
         $entries = Native::registrations($root);
         $main = $entries[0]['path'];
@@ -87,8 +89,7 @@ final readonly class Installation
         Native::require($checkout !== $main, 'Main checkout is not disposable; omit --worktree to select main');
         WorktreeLayout::check($checkout);
         $candidate = new self($main, $checkout, self::project($main, $checkout), $entry, true);
-        // The locator pins runtime identity, not the branch of a live registration.
-        $locator = $candidate->locator();
+        $locator = $candidate->locator($bindingRemoval && $selector === $checkout && $entry !== null);
         $isRegistered = in_array($entry, $entries, true);
         $sourceExists = Native::exists($checkout);
         if ($teardown && $selector === $checkout && $locator !== null && $isRegistered !== $sourceExists) {
@@ -108,6 +109,16 @@ final readonly class Installation
         }
         if ($isRegistered) {
             $candidate->verifyLinkedCheckout();
+            if (isset($locator['pin'])) {
+                return new self(
+                    $main,
+                    $checkout,
+                    $candidate->project,
+                    $entry,
+                    true,
+                    enrolledLocatorPin: $locator['pin']
+                );
+            }
 
             return $candidate;
         }
@@ -473,7 +484,9 @@ final readonly class Installation
     /**
      * Qualifies the locator's required identity fields
      *
-     * @return array{path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed}
+     * @return array{
+     *     path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed,enrolled?:mixed
+     * }
      */
     private static function locatorEntry(mixed $data, string $path): array
     {
@@ -503,9 +516,9 @@ final readonly class Installation
     /**
      * Validates either the existing legacy locator or a pinned runtime locator
      *
-     * @return array{path:string,branch:string}|null
+     * @return array{path:string,branch:string,pin?:string}|null
      */
-    private function locator(): ?array
+    private function locator(bool $bindingRemoval = false): ?array
     {
         $file = $this->state().'/locator.json';
         if (!Native::exists($file)) {
@@ -517,17 +530,26 @@ final readonly class Installation
             && ($data['project'] ?? null) === $this->project,
             'Invalid teardown locator: '.$file
         );
-        if (count($data) !== 3 || $this->runtime !== $this->main.'/var/worktrees/'.$this->project) {
+        Native::require(str_starts_with($this->checkout, '/'), 'Runtime locator requires absolute source: '.$file);
+        WorktreeLayout::check($this->checkout);
+        $legacy = $this->runtime === $this->main.'/var/worktrees/'.$this->project;
+        $entry = ['path' => $data['path'], 'branch' => $data['branch']];
+        // An enrolled consumer can retire its exact binding without authorizing runtime teardown.
+        if (
+            $bindingRemoval && $legacy && count($data) === 4 && ($data['enrolled'] ?? null) === true
+            && $data['branch'] !== '' && $data['branch'] === ($this->registration['branch'] ?? null)
+        ) {
+            return $entry + ['pin' => hash('sha256', Native::json([$data, $this->stateIdentity()]))];
+        }
+        if (count($data) !== 3 || !$legacy) {
             Native::require(
                 ($data['main'] ?? null) === $this->main && ($data['runtime'] ?? null) === $this->runtime
                 && ($data['identity'] ?? null) === $this->stateIdentity(),
                 'Replaced or moved runtime state: '.$this->runtime
             );
         }
-        Native::require(str_starts_with($this->checkout, '/'), 'Runtime locator requires absolute source: '.$file);
-        WorktreeLayout::check($this->checkout);
 
-        return ['path' => $data['path'], 'branch' => $data['branch']];
+        return $entry;
     }
 
     /**

@@ -101,7 +101,8 @@ final class DomainBinding
         }
         $binding = $project['bindings'][$key] ?? null;
         Native::require(
-            $binding === null || $binding['id'] === $id || ($remove && $installation->isolated),
+            $binding === null || $binding['id'] === $id
+            || ($remove && $installation->isolated && $installation->enrolledLocatorPin === null),
             'Checkout identity changed; explicitly retire stale registration'
         );
 
