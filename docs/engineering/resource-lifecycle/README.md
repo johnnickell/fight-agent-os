@@ -4,13 +4,13 @@
 
 ![Git admission, API maintenance and readiness for the selected local checkout](integration-flow.png)
 
-**Existing implementation at `3a6c1b0ec737b265dfa2a4aed3bf851c280b2289`.**
+**Existing implementation at `460cb01f7d7f340d018f45d99b8f436d670d8349`.**
 [Editable Python](integration-flow.py) · [Resource procedure](../RESOURCE_LIFECYCLE.md).
 
 | Step | Source trace at that revision |
 |---|---|
-| 1 | [`bin/integrate`](../../../bin/integrate) launches [`LocalIntegration::run`](../../../scripts/integrate.php) on the host. It checks the selected Git branch and ownership, fetches and integrates `origin/develop`, and stops before runtime startup if Git changed the running script. |
-| 2 | [`Startup::up`](../../../scripts/Runtime/Startup.php) prepares the selected stack. `LocalIntegration::prepareOutputs` uses the existing Composer and client wrappers only for stale outputs. Before maintenance, `Startup::up` applies and observes the approved API mount model. |
+| 1 | [`bin/integrate`](../../../bin/integrate) launches [`LocalIntegration::run`](../../../scripts/integrate.php) on the host. It checks the selected Git branch and ownership, fetches and integrates `origin/develop`, and compares the launcher's `bin/` and `scripts/` trees with the updated checkout. A mismatch stops before runtime startup and asks the operator to rerun from the updated checkout. |
+| 2 | [`Startup::up`](../../../scripts/Runtime/Startup.php) prepares the selected stack. `LocalIntegration::prepareOutputs` uses the existing Composer and [client](../../../bin/client) wrappers for missing or stale outputs, including shared React package files and the browser bundle. Before maintenance, `Startup::up` applies and observes the approved API mount model. |
 | 3 | `LocalIntegration::maintainApi` compares the selected API's three mounted files with the host. On mismatch, startup recreates only `https_php` with the same approved model and rechecks. The PHP command-line interface checks the script hash and `integrateDatabase` applies only pending migrations in the selected development database. [`compose.yaml`](../../../compose.yaml) mounts the maintenance files read-only. On maintenance failure startup attempts to stop the API; it never prints ready URLs for that run. |
 | 4 | `Startup::up` completes gateway startup and checks the configured routes through [`Ingress`](../../../scripts/Runtime/Ingress.php) before printing ready URLs. A failed probe prevents that summary; it does not imply all services stopped. |
 
