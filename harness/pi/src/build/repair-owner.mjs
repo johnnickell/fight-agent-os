@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -93,7 +93,16 @@ async function savedHistory(file, parent, roots) {
 export const buildTaskDir = (cwd, task) => join(worktreeRoots(cwd)[0], '.runs/build', task);
 export const intakeRun = (taskDir, parent) => join(taskDir, `${parent}-build`);
 
-export async function resolveBuild({ cwd, task, find, current }) {
+// Empty alone is ambiguous: a prepared run may have lost both documents.
+// A native reservation is created just before its intake and has never had a directory entry.
+function untouchedReservation(run, intake) {
+  const info = lstatSync(run, { bigint: true });
+  return info.isDirectory() && realpathSync(run) === run && info.birthtimeNs > 0n &&
+    info.birthtimeNs === info.mtimeNs && Number(info.birthtimeNs / 1000000n) <= Date.parse(intake.timestamp) &&
+    readdirSync(run).length === 0;
+}
+
+export async function resolveBuild({ cwd, task, find, current, initialCheckout }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
@@ -151,6 +160,12 @@ export async function resolveBuild({ cwd, task, find, current }) {
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
     if (!receipts.length && !previous) {
       if (saved.evidence.at(-1) !== entries[0]) hold('the native intake is not the current Build checkpoint');
+      if (initialCheckout && current === parent && saved.cwd === cwd && runs.length === 1 &&
+          untouchedReservation(run, entries[0])) {
+        try { requireRegisteredCheckout(cwd, { checkout: initialCheckout, base }); }
+        catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
+        return { taskDir, run, task, file: saved.file, parent, checkpoint: entries[0].id, initialCheckout };
+      }
       let prepared;
       try { prepared = preparedStart(run); }
       catch (error) { hold(error.message); }
@@ -230,7 +245,8 @@ export async function resolveBuild({ cwd, task, find, current }) {
   const reviewHead = legacyEngineer || approval && approvalRequiresReview(previous, candidate.head) ? candidate.head : undefined;
   return { taskDir, run, task, file: saved.file, parent, previous, ledger, context: previous.context, repairsUsed,
     limit: reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
-    ...(publication && { publication, prepared, revisionReady, legacyInput }), ...(active && { reopening: active.data, originalCwd: saved.cwd }),
+    ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput }),
+    ...(active && { reopening: active.data, originalCwd: saved.cwd }),
     ...(retryWarning && { retryWarning }),
     checkpoint: saved.evidence.at(-1).id };
 }
