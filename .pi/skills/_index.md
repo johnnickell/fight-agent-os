@@ -14,6 +14,7 @@
 - `graphify/SKILL.md`
 - `grill/SKILL.md`
 - `handoff/SKILL.md`
+- `integrate/SKILL.md`
 - `land/SKILL.md`
 - `learn/SKILL.md`
 - `next/SKILL.md`

@@ -127,6 +127,9 @@ services:
       - ./config:/app/config:ro
       - ./src:/app/src:ro
       - ./database/migrations:/app/database/migrations:ro
+      - ./cli-config.php:/app/cli-config.php:ro
+      - ./migrations.php:/app/migrations.php:ro
+      - ./scripts/integrate.php:/app/scripts/integrate.php:ro
       - ./scripts/installation_capability_probe.php:/app/scripts/installation_capability_probe.php:ro
       - ./vendor:/app/vendor:ro
       - ./public:/app/public:ro
