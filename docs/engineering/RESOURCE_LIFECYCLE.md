@@ -243,12 +243,11 @@ an explicitly selected builder's `docker buildx prune --builder NAME` after revi
 policy. This is never invoked by task down/Land. Do not run machine-wide prune/reset or prune foreign projects.
 
 Docker inspection includes stopped containers. It compares each bind against the exact source, dependency
-install's checkout, runtime output or configuration before requesting process details. A missing bind is
-ignored only if lookup proves a component is absent under a readable, searchable resolved parent and the
-path does not enter the protected directory. If the container is running, live mount evidence must also show
-where Docker mounted from. Docker's configured path and commands run inside the peer cannot prove its
-live mount root. Without a qualified engine- or host-side view, a running bind with a missing source holds
-deletion. A direct or child bind, uncertain lookup (including a dangling
+install's checkout, runtime output or configuration before requesting process details. A stopped container's
+missing bind does not block deletion if lookup proves a component is absent under a readable, searchable
+resolved parent and the path stays outside the protected directory. For a running container, Docker's
+configured path and commands run inside the peer cannot prove the live mount root. Without qualified
+engine- or host-side evidence, retain the protected paths but still retire eligible scoped Docker resources. A direct or child bind, uncertain lookup (including a dangling
 alias or unreadable ancestor), or overlapping parent without a qualified live process view also holds the affected
 deletion. A different project label is not proof of separation. Host references are checked before retiring
 source or private runtime files.

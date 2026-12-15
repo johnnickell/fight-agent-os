@@ -70,10 +70,12 @@ A missing path, a matching Docker name or an exit code is not enough. If the sou
 validated saved locator is required to remove surviving Docker resources. Without it, only verified native
 absence can close out; retain any unproven resources. A changed locator or runtime directory holds remaining
 cleanup. Report which identity changed and use the original saved state; do not accept replacement state based
-on its name. A running peer with a missing bind holds deletion until the engine or host can establish its live
-mount root independently of that peer. Verify stopped containers, volumes, networks, task
-image tags and builder resources, as well as source, Git registration and saved state. Report any hold and
-what would clear it. Do not recreate source, redirect by branch, prune, or fall back to direct Git removal.
+on its name. A stopped peer with a missing bind does not block cleanup if resolved path components prove
+it is outside the protected roots. A running peer with a missing bind holds deletion unless the engine or
+host can independently establish its live mount root. In that case, still retire eligible scoped Docker
+resources and report the retained paths and what would clear the hold. Verify stopped containers, volumes,
+networks, task image tags and builder resources, as well as source, Git registration and saved state. Do not
+stop a peer to clear a hold, recreate source, redirect by branch, prune, or fall back to direct Git removal.
 
 The guarded Worktrunk remover rechecks exact native hooks and source ownership. If the canonical target has
 not yet adopted `bin/down`, keep the application source hold; a provider's remover is not permission to bypass it or copy
