@@ -304,17 +304,17 @@ The remover clears only ACL entry zero and verifies its removal; it never uses r
 The owner UUID comes from the native macOS account record, whose numeric user ID must match the invoking user.
 Membership lookup can return a synthetic UUID when account access is restricted; it is not ownership proof.
 Unavailable, failed or malformed account lookup holds source removal with an account-access message, separately
-from a genuine ACL mismatch. Rerun the same guarded `bin/runtime finish` from the canonical checkout through
-the host's normal permission mechanism with native macOS account access. This requires neither root nor a
-manual permission repair. Do not guess an owner UUID or bypass the existing publication, consumer, hook,
-data and source guards. Ordinary `bin/down` still runs before any source hold.
+from a genuine ACL mismatch. Retry guarded finish as described below, using the host's normal permission
+mechanism with native macOS account access. This requires neither root nor a manual permission repair.
+Do not guess an owner UUID or bypass the existing publication, consumer, hook, data and source guards.
+Ordinary `bin/down` still runs before any source hold.
 
 Any additional/inherited ACL, another identity or permission, another path (including frontend cache targets),
 nonempty data, symlink, foreign owner or filesystem flag still holds source removal. Runtime-free fixtures do
 not get this exception. A later native removal failure remains incomplete and is reported; this policy does
 not change ordinary startup or strip protections during `bin/down`. For an old blocked checkout such as
-TASK-00576, retire its known disposable output first, then rerun the ordinary guarded `bin/runtime finish`
-from a canonical checkout containing this fix; no separate permission-repair step is needed for qualifying
+TASK-00576, retire its known disposable output first, then follow the guarded finish procedure below from
+a canonical checkout containing this fix. No separate permission-repair step is needed for qualifying
 `.runs`/`var`/`packages/react/dist` targets. The React build writes to the separate runtime output mounted at
 `packages/react/dist`; any files remaining in the source mount target still hold removal.
 
