@@ -39,6 +39,12 @@ export function closeWorkflow(manager) {
   if (stage) stage.live = false;
 }
 
+export function checkStageExtensions(loaded, requiredExtensions) {
+  if (loaded.errors.length || !requiredExtensions.every(path => loaded.extensions.some(extension => extension.path === path))) {
+    fail('stage-fight-extensions-unavailable');
+  }
+}
+
 /** Bind one actual fresh stage before upstream initializes its extensions */
 export function bindStageSession(session, assignment) {
   const manager = session.sessionManager, definition = stageDefinition(assignment.workflow ?? 'build', assignment.role, assignment.sync?.action);
@@ -55,8 +61,7 @@ export function bindStageSession(session, assignment) {
       session.thinkingLevel !== assignment.thinking) fail('stage-model-mismatch');
   if (typeof session.subscribe !== 'function' || !session.resourceLoader?.getExtensions ||
       !session.extensionRunner?.hasHandlers('session_start')) fail('stage-session-api-unavailable');
-  const loaded = session.resourceLoader.getExtensions();
-  if (loaded.errors.length || !assignment.requiredExtensions.every(path => loaded.extensions.some(extension => extension.path === path))) fail('stage-fight-extensions-unavailable');
+  checkStageExtensions(session.resourceLoader.getExtensions(), assignment.requiredExtensions);
   if (!assignment.instructions.every(content => content && session.systemPrompt.includes(content))) fail('stage-governing-context-missing');
   rememberSdkSession(manager);
   const binding = { ...assignment, sessionId: manager.getSessionId(), live: true };

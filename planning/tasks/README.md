@@ -752,7 +752,7 @@
 | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | done | — |
 | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | done | — |
-| [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | ready-for-agent | — |
+| [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | done | — |
 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | ready-for-agent | — |
 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | ready-for-agent | — |

@@ -5,7 +5,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits } from './build/repair-owner.mjs';
-import { attemptEntry } from './build/history.mjs';
+import { admissionPrerequisite, attemptEntry } from './build/history.mjs';
+import { checkAdmissionRecovery } from './build/stages.mjs';
 import { publicationDiff } from './build/publication.mjs';
 import { requireRegisteredCheckout } from './build/target.mjs';
 import { WorkflowAccess, isQuestion, skillEffects } from './workflow/access.mjs';
@@ -147,6 +148,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return `Resume initial preparation of the original ${run.task} Build in ${run.run}. Read the Build skill and verify prerequisites. ${target} Preserve the original scope and starting allowance. Write the first ledger.md (including Prepared start), context.md and attempts there. No stage has started. Stop if prior preparation or conflicting evidence appears.`;
     }
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
+    if (admissionPrerequisite(run.previous)) {
+      const row = run.previous;
+      const reopened = run.reopening && !run.publication ? ` The old PR ${run.reopening.merged.pr} and its acceptance are historical. Use the replacement checkout and preserve any operator restriction on a new PR.` : '';
+      return `${start} Pi verified the corrected prerequisite for the settled refusal at ${row.attempt}. Only a fresh ${row.role} attempt in ${row.checkout}, on ${row.branch} at ${row.head}, can follow under normal admission. Keep repair: ${row.repair} and ${counts(run)} unchanged. Pi will check again before dispatch. Prior reports and acceptance are unchanged.${reopened}`;
+    }
     if (run.reopening && !run.publication) return `${start} ${run.reopening.merged.pr} merged into develop. The old PR and retired checkout are historical, and prior acceptance does not cover the reopened TASK. Use ${run.reopening.checkout} on ${run.reopening.branch}, prepared from origin/develop at ${run.reopening.onto}. Repair accounting: ${counts(run)}; recovery debits nothing. The replacement branch is for one new PR to develop. If a separate operator restriction still prohibits a new PR, stop and get that exact decision before dispatch. ${run.merged ? 'Start with fresh Engineer (not a repair), then obtain fresh independent Review, applicable QA and authorized Land.' : run.previous?.publicationAdmissionError ? `Request a fresh ${run.previous.role} attempt only, on the same candidate with no repair charge. Do not replay the earlier attempt.` : 'Read the last settled replacement attempt and continue from verified progress without replaying it.'} Keep the old reports and role pins.`;
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
@@ -177,6 +183,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         throw Error('The original Build reservation changed. Recheck its session and run before preparing it.');
       }
     }
+    await checkAdmissionRecovery(ctx, run.task, (globalThis as Record<symbol, unknown>)[Symbol.for('pi-subagents:manager')]);
     const canReturn = run.prepared && run.previous?.executionSettled === true && run.previous.role !== 'land' &&
       !run.publication && !run.merged && !run.reopening && !run.reviewHead && !revision;
     const proceed = workflow.resumeBuild({ entries, sessionId, checkpoint: run.reopening?.afterEntry && run.merged ? run.reopening.afterEntry : run.checkpoint,
