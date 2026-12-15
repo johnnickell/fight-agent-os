@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import childProcess, { execFileSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -140,6 +141,19 @@ for (const kind of ['explicit', 'default']) {
   });
 }
 
+test('Malformed Build subjects leave the selected TASK and saved history intact', async t => {
+  const cwd = gitFixture(t, false), pi = await adapter(cwd);
+  await pi.input('/skill:build ' + task);
+  const before = [...pi.entries], selected = await pi.status();
+  for (const input of ['', '--checkout /project', 'TASK=79111', 'TASK-7911', 'TASK-79111oops', 'TASK=79111 --revise fix TASK-79111']) {
+    assert.deepEqual(await pi.input('/skill:build ' + input), { action: 'handled' });
+    assert.match(pi.notices.at(-1), /TASK-NNNNN/);
+    assert.deepEqual(pi.entries, before);
+    assert.deepEqual(await pi.status(), selected);
+  }
+  await pi.close();
+});
+
 test('Ask and What inspect one turn without replacing the selected workflow or its checkpoint', async t => {
   const cwd = gitFixture(t, false), pi = await adapter(cwd);
   await pi.input('/skill:build ' + task);
@@ -230,6 +244,70 @@ test('A preparation tool call prevents binding even when the run directory looks
   assert.deepEqual(await pi.input(command + ' --checkout ' + cwd), { action: 'handled' });
   assert.deepEqual(pi.entries, before);
   await pi.close();
+});
+
+test('Published Build recovers across empty selections and confirms only unchanged pending Engineer edits', async t => {
+  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  const pr = 'https://github.com/fixture/target/pull/1', head = git(cwd, 'rev-parse', 'HEAD');
+  const publication = { pr, branch, baseBranch: 'develop', head };
+  const execute = execFileSync;
+  const mock = t.mock.method(childProcess, 'execFileSync', (name, ...args) => name === 'gh'
+    ? JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+      headRefName: branch, headRefOid: head, baseRefName: 'develop' }]) : execute(name, ...args));
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
+  const pi = await adapter(cwd);
+  await pi.input(command);
+  const { run } = pi.entries.at(-1).data;
+  const checkout = join(cwd, '.runs/worktrees/linked');
+  git(cwd, 'worktree', 'add', '-b', branch, checkout);
+  const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
+  const context = join(run, 'context.md');
+  mkdirSync(run, { recursive: true });
+  writeFileSync(context, 'Original context');
+  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
+  for (const role of ['land', 'engineer']) {
+    const attempt = join(run, role);
+    mkdirSync(attempt);
+    const dispatch = { ...facts, role, workflow: 'build', task, parent: pi.sessionId, context, attempt, base: cwd,
+      repair: false, ...(role === 'engineer' && { revisionPublication: publication }) };
+    const outcome = { ...dispatch, state: 'completed', executionSettled: true, admitted: true,
+      session: randomUUID(), upstreamStatus: 'completed', acceptance: false, reason: null,
+      ...(role === 'land' ? { publication } : { settledCandidate: { branch, head } }) };
+    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+    pi.append('fight-build-sdk-attempt-v1', { ...dispatch, executionSettled: false });
+    pi.append('fight-build-sdk-attempt-v1', outcome);
+  }
+  const empty = { sessionId: pi.sessionId, role: 'qa', launcher: null, skill: 'build', taskId: null, checkout: cwd, mode: 'default' };
+  pi.append('fight-workflow-role-v3', empty);
+  pi.append('fight-workflow-role-v3', empty);
+  await pi.close();
+  const resumed = await adapter(cwd, pi.entries, pi.sessionId);
+  const deleted = join(checkout, '.gitignore'), pending = join(checkout, 'change.txt');
+  rmSync(deleted);
+  const revise = command + ' --revise Continue the saved changes';
+  assert.deepEqual(await resumed.input(command), { action: 'handled' });
+  assert.equal((await resumed.status()).workflow.taskId, task, resumed.notices.at(-1));
+  resumed.ui.confirm = async (_title, message) => {
+    assert.match(message, /older attempt/);
+    assert.match(message, /\.gitignore/);
+    return false;
+  };
+  assert.deepEqual(await resumed.input(revise), { action: 'handled' });
+  assert.match(resumed.notices.at(-1), /Revision paused/);
+  resumed.ui.confirm = async () => { writeFileSync(pending, 'new edit'); return true; };
+  assert.deepEqual(await resumed.input(revise), { action: 'handled' });
+  assert.match(resumed.notices.at(-1), /changed during confirmation/);
+  resumed.ui.confirm = async () => true;
+  const result = await resumed.input(revise);
+  assert.equal(result.action, 'transform', resumed.notices.at(-1));
+  assert.match(result.text, /confirmed the pending edits/);
+  assert.match(result.text, /0 used, 5 approved/);
+  assert.equal(existsSync(deleted), false);
+  assert.equal(readFileSync(pending, 'utf8'), 'new edit');
+  assert.equal(resumed.entries.filter(e => e.customType === 'fight-build-sdk-attempt-v1').length, 4);
+  await resumed.close();
 });
 
 test('Return from unscoped Writing and Land requires confirmation of the settled Build', async t => {

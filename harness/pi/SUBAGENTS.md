@@ -241,9 +241,15 @@ holds. Reconcile the original evidence with its owner; do not recreate source or
 
 To revise the open PR, stay in the **owning Pi terminal** and enter
 `/skill:build TASK-NNNNN --revise <request>`. Pi shows the PR URL, branch, published commit and pending edits.
-If there are edits, cancel or set them aside yourself without discarding them and confirm to recheck. Pi
-starts no Engineer until the checkout is clean; it never moves or includes pending edits for you. If the
-original terminal has already exited, enter `/skill:build TASK-NNNNN` in an ordinary Pi terminal in the same
+Start with a clean checkout unless the last admitted Engineer revision settled on this published head
+without a new commit. In that case, Pi can continue from pending edits you explicitly confirm as part of
+the same revision. Inspect the staged and unstaged diffs, deletions and untracked files first. Older
+attempts have no fingerprint, so Pi cannot establish who made those edits. Cancel if ownership is unclear.
+Pi compares the files with the saved fingerprint when available and checks the confirmed contents again
+after confirmation, before dispatch and before admission. A mismatch pauses the revision. Pi never moves
+or discards files. TASK-only recovery cannot authorize pending edits.
+
+If the original terminal has already exited, enter `/skill:build TASK-NNNNN` in an ordinary Pi terminal in the same
 repository first. Then enter the revision request in the reopened session. If that copy of the Harness lacks
 this support, follow the [one-time safe-boundary update](WORKFLOW.md#safe-boundary-adoption); do not update a
 live run. Pi rechecks the publication and any prepared start before SDK dispatch and again before binding the

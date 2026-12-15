@@ -34,6 +34,27 @@ test('forks, legacy or conflicting provenance cannot recover privilege without o
   assert.equal(WorkflowAccess.restore({ sessionId, entries: [entry(fork.checkpoint(sessionId))], parentSession: '/parent/session.jsonl' }).role, 'land');
 });
 
+test('Only an empty native Build selection in the original project can be ignored after settlement', () => {
+  const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
+  const target = '/project/linked', access = new WorkflowAccess('local', { checkout: cwd });
+  access.input('/skill:build ' + task, 'interactive', hasWorkflowSkill);
+  const original = access.checkpoint(sessionId);
+  const role = data => ({ type: 'custom', customType: 'fight-workflow-role-v3', data });
+  const empty = { sessionId, role: 'qa', launcher: null, skill: 'build', taskId: null, checkout: cwd, mode: 'default' };
+  const resume = (patch, settled = true) => {
+    const entries = [role(original), { id: checkpoint }, role({ ...empty, ...patch }), role(empty)];
+    const current = WorkflowAccess.restore({ entries, sessionId, checkout: cwd });
+    current.resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, settled }, hasWorkflowSkill, () => {});
+    return current.checkpoint(sessionId);
+  };
+  assert.deepEqual(resume({}), original);
+  assert.throws(() => resume({}, false), /conflicts/);
+  for (const patch of [{ taskId: 'TASK-00712' }, { checkout: target }, { sessionId: randomUUID() },
+    { nativeCheckout: 'explicit' }, { boundBuild: checkpoint }, { mode: 'status' }, { launcher: 'qa' }]) {
+    assert.throws(() => resume(patch), /conflicts/);
+  }
+});
+
 test('Build re-entry preserves the original checkout and refuses conflicting assignment history', () => {
   const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
   const target = '/project/linked checkout';
