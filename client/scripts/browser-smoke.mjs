@@ -169,7 +169,7 @@ const activate = async () => {
   await storage(page);
   step = 'activation-submit';
   await page.getByRole('button', { name: 'Activate account' }).click();
-  await page.getByText('Account activated', { exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Account activated', exact: true }).waitFor();
   check((await page.locator('input[type=password]').count()) === 0);
   const cookies = await context.cookies();
   check(
@@ -187,7 +187,11 @@ const activate = async () => {
   check(!(await cookiePage.evaluate(() => document.cookie.includes('refresh'))));
   await cookiePage.close();
   step = 'activation-continuation';
-  await page.getByRole('link', { name: 'Continue to the application foundation' }).click();
+  const continuation = page.getByRole('link', { name: 'Continue', exact: true });
+  check((await continuation.getAttribute('href')) === '/');
+  await page.keyboard.press('Tab');
+  check(await continuation.evaluate((link) => document.activeElement === link));
+  await page.keyboard.press('Enter');
   await ready(page);
   await mail('messages', { method: 'DELETE' });
   return page;

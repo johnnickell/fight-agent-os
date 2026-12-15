@@ -277,6 +277,9 @@ describe('schema-backed production login', () => {
       await pending.promise;
     });
     expect(await screen.findByRole('heading', { name: 'You’re signed in' })).toBeVisible();
+    const notice = screen.getByRole('status');
+    expect(notice).toHaveTextContent('Your password has been cleared from this page.');
+    expect(notice).not.toHaveTextContent(/dashboard|account controls/);
     expect(screen.queryByLabelText('Password (required)')).not.toBeInTheDocument();
     expect(post).toHaveBeenCalledOnce();
     expect(deps.tokens.getAccessToken()).not.toBeNull();
