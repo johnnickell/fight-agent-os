@@ -230,7 +230,7 @@ export async function observeKeyboard(browser, origin, results) {
           rejected: 'Activation not completed',
           success: 'Account activated',
           announcement: 'Account activated',
-          continuation: 'Continue to the application foundation',
+          continuation: 'Continue',
           fields: ['New password (required)', 'Confirm new password (required)']
         },
         {

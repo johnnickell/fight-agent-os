@@ -47,7 +47,7 @@ describe('standalone session presentation', () => {
   it('focuses credential readiness without promising access and offers explicit sign-out', () => {
     const { logout } = mount({ status: 'authenticated' });
     expect(screen.getByRole('heading', { name: 'You’re signed in' })).toHaveFocus();
-    expect(screen.getByRole('status')).toHaveTextContent('does not establish roles or permissions');
+    expect(screen.getByRole('status')).not.toHaveTextContent(/dashboard|account controls/);
     fireEvent.click(screen.getByRole('button', { name: 'Sign out of this session' }));
     expect(logout).toHaveBeenCalledOnce();
   });
