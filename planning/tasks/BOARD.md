@@ -30,7 +30,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | — (standalone bug) | ready-for-agent | — | — |
-| 2 | [TASK-00757](00757-TASK.md) | Keep reviewer preferences from becoming acceptance requirements | — (standalone chore) | ready-for-agent | — | — |
+| 2 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | — (standalone bug) | ready-for-agent | — | — |

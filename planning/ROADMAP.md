@@ -75,10 +75,14 @@ direction in the current session. Delete code that treats a selected task, Build
 mode as permission to act. Remove equivalent instructions from skills, worker profiles and handoffs.
 Apply this rule to each follow-up below and reassess which changes the simpler harness still needs.
 
+**Agents own verification for every TASK, starting now.** They run checks, collect evidence and resolve
+gaps. The operator can choose to preview a result. No task depends on the operator testing it, submitting
+proof or granting a waiver.
+
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
-- [Honor a clear skip](tasks/00756-TASK.md) and [keep suggested checks advisory](tasks/00757-TASK.md).
-  In the [report delivery case](tasks/00742-TASK.md), show what went untested and what happened next.
+- [Remove manual test handoffs and keep reviewer suggestions advisory](tasks/00757-TASK.md).
+  [Honor a voluntary skip](tasks/00756-TASK.md) and disclose the remaining gap.
 - [Carry the original request across handoffs](tasks/00762-TASK.md). “Fix it and open a PR” should reach
   publication after acceptance without another permission prompt. Preserve narrower instructions too.
 - [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
