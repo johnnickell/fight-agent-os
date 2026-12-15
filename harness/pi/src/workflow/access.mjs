@@ -1,4 +1,5 @@
 import { isAbsolute, resolve } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { normalizeRole, stageRole } from '../stage-roles.mjs';
 
 class Unavailable extends Error {
@@ -105,7 +106,7 @@ export class WorkflowAccess {
   }
   /** Re-select an exact Build from a verified native operator re-entry, not from session startup alone. */
   resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, originalCwd = cwd,
-    reserved = false, checkReserved = undefined, initialCheckout = undefined, returnToBuild = undefined, recordedCheckout = undefined, requestedCheckout = undefined, prepare = undefined }, hasSkill, persist) {
+    reserved = false, settled = false, checkReserved = undefined, initialCheckout = undefined, returnToBuild = undefined, recordedCheckout = undefined, requestedCheckout = undefined, prepare = undefined }, hasSkill, persist) {
     const index = entries.findIndex(entry => entry.id === checkpoint);
     const anchor = index < 0 ? -1 : entries.slice(0, index).findLastIndex(roleCheckpoint);
     const fail = () => { throw new Error(`${task}: the owning session's Build selection is missing or conflicts with a later assignment. Reconcile its original scope before retrying.`); };
@@ -125,8 +126,17 @@ export class WorkflowAccess {
       ['writing-for-agents', 'land'].includes(selection.skill) && [cwd, originalCwd, target].includes(selection.checkout);
     const returnKind = () => original.nativeCheckout ?? (original.checkout === null ? 'default' : 'explicit');
     let needsConfirmation = false;
+    // Older Pi builds persisted an empty selection on a mistyped TASK. It assigned no work.
+    const emptyBuild = selection => settled && selection?.skill === 'build' && selection.taskId === null &&
+      selection.mode === 'default' && selection.checkout === originalCwd && selection.nativeCheckout === null;
+    let lastEmpty = false;
     for (const entry of entries.slice(index + 1).filter(roleCheckpoint)) {
       const selection = restore(entry);
+      lastEmpty = emptyBuild(selection);
+      if (lastEmpty) {
+        if (!isDeepStrictEqual(entry.data, selection.checkpoint(sessionId))) fail();
+        continue;
+      }
       if (unscoped(selection)) {
         needsConfirmation = true;
         continue;
@@ -142,7 +152,7 @@ export class WorkflowAccess {
       }
       if (!safeSelection(selection)) fail();
     }
-    if (!safeSelection(this) && !(needsConfirmation && unscoped(this))) fail();
+    if (!safeSelection(this) && !(lastEmpty && emptyBuild(this)) && !(needsConfirmation && unscoped(this))) fail();
     if (reserved || initialCheckout) {
       if (initialCheckout && original.checkout !== null) fail();
       if (entries.slice(index + 1).some(entry => mayHavePrepared(entry, !!initialCheckout))) {
@@ -220,6 +230,9 @@ export class WorkflowAccess {
     }
     const releaseAssessment = releaseAssessor(skill) && /^\s*release(?:\s|$)/.test(args);
     const subjectText = args.slice(0, checkoutOption?.index);
+    if (skill === 'build' && subjectText.trim() && !/^(?:TASK-\d{5}|(?:TICKET|EPIC|WF)-\d{3,5})(?:\s|$)/.test(subjectText.trim())) {
+      throw new Unavailable('workflow-subject-required');
+    }
     const releaseArgs = subjectText.trim().split(/\s+/).slice(releaseAssessment ? 1 : 0);
     const reactFoundation = (skill === 'release' || releaseAssessment) && releaseArgs[0] === reactFoundationTarget;
     const selectionText = ['build', 'work'].includes(skill) ? subjectText : args;

@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { publishWorkflow } from '../src/build/authority.mjs';
 import { capturePublication, publicationDiff, reopenedTask } from '../src/build/publication.mjs';
@@ -462,6 +462,29 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     try {
       pin.revision = true;
       assert.throws(resumeStage, /Pending local edits/);
+      const deleted = join(checkout, paths[0]);
+      rmSync(deleted);
+      try {
+        pin.revision = true;
+        const snapshot = pendingRevision(unchanged);
+        assert.ok(snapshot.legacy && snapshot.files.includes(paths[0]) && snapshot.files.includes('pending-revision.txt'));
+        pin.edits = snapshot.digest;
+        const recorded = edits => pendingRevision({ ...unchanged, settledCandidate: { ...unchanged.settledCandidate, edits } });
+        assert.equal(recorded(pin.edits).legacy, false);
+        assert.throws(() => recorded(null), /Pending local edits/);
+        assert.throws(() => recorded('unavailable'), /Pending local edits/);
+        assert.equal(pendingRevision(refusal), undefined);
+        const approved = resumeStage();
+        approved.check();
+        assert.equal(readFileSync(pending, 'utf8'), 'Uncommitted work');
+        writeFileSync(pending, 'Other local work');
+        assert.throws(() => recorded(pin.edits), /Pending local edits/);
+        assert.throws(approved.check, /Pending local edits/);
+        assert.equal(pin.revision, false);
+      } finally {
+        git('-C', checkout, 'restore', '--', paths[0]);
+        delete pin.edits;
+      }
     } finally { rmSync(pending); }
     pin.revision = true;
     resumeStage().check();

@@ -4,6 +4,7 @@ import { open, readdir, realpath } from 'node:fs/promises';
 import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
+import { revisionSnapshot } from './revision-edits.mjs';
 import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
@@ -533,6 +534,18 @@ export const recoveredPublications = new WeakMap();
 export const revisionEdits = checkout => gitOutput(checkout, '-c', 'core.quotePath=true', 'status', '--porcelain=v1',
   '--untracked-files=all', '--ignore-submodules=none').trimEnd();
 
+// Only the last admitted, settled Engineer on this unchanged publication can leave resumable edits.
+export function pendingRevision(previous) {
+  if (previous.role !== 'engineer' || previous.revisionPublication?.head !== previous.head || !unchangedRevision(previous)) return;
+  const snapshot = revisionSnapshot(previous.checkout);
+  if (!snapshot.digest) return;
+  const recorded = previous.settledCandidate.edits;
+  if (recorded !== undefined && recorded !== snapshot.digest) {
+    throw Error('Pending local edits differ from the verified Engineer outcome or could not be recorded. Preserve them and reconcile the checkout.');
+  }
+  return { ...snapshot, legacy: recorded === undefined };
+}
+
 export function checkPublicationStage(ctx, request, entries) {
   if (request.workflow !== 'build') return;
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task);
@@ -622,7 +635,11 @@ export function checkPublicationStage(ctx, request, entries) {
             pinned?.entry !== latest.id || !pinned.revision) {
           hold(`To start a revision, enter /skill:build ${request.task} --revise <request> in the owning Pi terminal`);
         }
-        if (revisionEdits(request.checkout)) hold('Pending local edits appeared; set them aside before requesting a revision');
+        if (pinned.edits) {
+          let current;
+          try { current = pendingRevision(previous); } catch (error) { hold(error.message); }
+          if (current?.digest !== pinned.edits) hold('Pending local edits changed after confirmation');
+        } else if (revisionEdits(request.checkout)) hold('Pending local edits appeared; set them aside before requesting a revision');
       }
     } else if (observed) {
       if (previous.role === 'engineer' && previous.head === observed.head && !request.repair && request.role === 'engineer') {
@@ -643,7 +660,7 @@ export function checkPublicationStage(ctx, request, entries) {
   };
   const result = check();
   const { removed: _removed, ...publication } = result ?? {};
-  return { publication: result ? publication : undefined, reopening,
+  return { publication: result ? publication : undefined, reopening, continueEdits: pinned?.entry === latest.id && !!pinned.edits,
     check() { if (!isDeepStrictEqual(check(), result)) hold('Publication changed since dispatch preflight'); } };
 }
 
