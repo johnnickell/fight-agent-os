@@ -757,7 +757,7 @@
 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | ready-for-agent | — |
 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | ready-for-agent | — |
-| [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | ready-for-agent | — |
+| [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | done | — |
 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | ready-for-agent | — |
 | [TASK-00757](00757-TASK.md) | Keep reviewer preferences from becoming acceptance requirements | ready-for-agent | — |
 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | ready-for-agent | — |

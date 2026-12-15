@@ -86,9 +86,33 @@ describe('production invitation form', () => {
     expect(await screen.findByText('Account activated')).toBeVisible();
     expect(screen.queryByLabelText('New password (required)')).not.toBeInTheDocument();
     expect(deps.credential.current()).toBeNull();
-    expect(
-      screen.getByRole('link', { name: 'Continue to the application foundation' })
-    ).toHaveAttribute('href', '/');
+    expect(screen.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', '/');
+    deps.service.dispose();
+  });
+
+  it('continues to the host home after confirmed activation', async () => {
+    const deps = activationDependencies(() => Promise.resolve(complete()));
+    const user = userEvent.setup();
+    render(
+      <AccountLinksProvider
+        resolve={(to) => {
+          if (to === 'home') return { href: '/workspace', requirements: [{ kind: 'public' }] };
+          if (to === 'signIn') return { href: '/login', requirements: [{ kind: 'public' }] };
+          return null;
+        }}
+      >
+        <ActivationPage {...deps} />
+      </AccountLinksProvider>
+    );
+    await screen.findByLabelText('New password (required)');
+    fill();
+    await user.click(screen.getByRole('button', { name: 'Activate account' }));
+    expect(await screen.findByRole('heading', { name: 'Account activated' })).toBeVisible();
+    expect(screen.queryByText(/dashboard|account controls|session/i)).not.toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Continue' });
+    expect(link).toHaveAttribute('href', '/workspace');
+    await user.tab();
+    expect(link).toHaveFocus();
     deps.service.dispose();
   });
 
