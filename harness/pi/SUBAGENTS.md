@@ -244,11 +244,10 @@ used, approved and available repairs. Recovery spends none and preserves the ori
 role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
 without Build evidence starts normally; a known run missing preparation facts does not.
 
-Native Build claims the shared task `active` directory before switching or starting. If another terminal owns
-it, use that terminal. After a crash or an older/manual lock, verify the reported owner and exact SDK attempt
-are stopped, reconcile uncertain effects, and clear only the confirmed stale lock. A missing Pi session, changed
-checkout, conflicting evidence or multiple runs holds the Build; recover that original evidence instead of
-starting over. No session path or checkout argument is needed for a uniquely identified, settled Build.
+Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
+before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a
+crash, verify the reported owner and SDK attempt have stopped, reconcile uncertain effects, and clear only a
+confirmed stale lock. Missing or conflicting evidence holds the stage that needs it, not unrelated local work.
 
 Review/QA report locations derive from the resolved **canonical base**, not model-selected output paths. Only
 actual independent owners write them under their owning skills. `reportObservation` records path/digest, changed
@@ -266,18 +265,13 @@ old terminal status alone is not quiescence. Reload restores the unresolved-atte
 execution, reports, Git/remote PR and cleanup effects before any replacement; do not replay publication or
 switch execution routes to recover output. There is no automatic reconciliation/acceptance command or alternate scheduler.
 
-When a Build stage was refused because extensions, the prior report or its backup could not be verified, resume with
-`/skill:build TASK-NNNNN`. Pi matches the original refusal to the saved run and candidate before checking the
-failed prerequisite. The Pi operator owns extension loading: the current process must load the required Fight
-extensions for that role without errors. Use [safe-boundary adoption](WORKFLOW.md#safe-boundary-adoption) if
-needed. For a prior report, its original independent owner must reconcile the original bytes and their
-candidate and session identity; the coordinator must not rewrite a verdict. For a report backup failure, the
-owning Build Pi operator must reconcile the exact attempt's storage, not ask the report owner to rewrite it.
-Pi checks that an occupied backup path is now free, or that a later failed backup now matches the saved report
-digest. Preserve existing evidence. A restart, repeated approval or second dispatch request proves nothing by
-itself. Pi holds without dispatch while proof is missing. Once
-verified, use a fresh attempt at the same stage and candidate under normal admission, with the original repair
-flag and no extra debit. Do not replay an attempt that might have started; reconcile it with the owning Pi session.
+When admission could not verify extensions, a prior report or its backup, check the named prerequisite on the
+original run and candidate. Pi checks that the current host loads the required extensions for that role. If the
+host lacks them, follow [safe-boundary adoption](WORKFLOW.md#safe-boundary-adoption). The independent report owner
+reconciles any conflict in the canonical report; the coordinator must not rewrite a verdict. The coordinator checks
+attempt storage: verify the exact backup path is vacant or that the retained bytes match the saved digest. Preserve
+existing evidence. Pi rechecks these facts before dispatch. Once verified, use a fresh attempt at the same stage
+and candidate, with the original repair flag and no extra debit. Reconcile any attempt that might have started before retrying.
 See the [recovery flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published
@@ -292,24 +286,17 @@ If the original checkout is gone and the PR is still open, Build reports the ver
 selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
 holds. Reconcile the original evidence with its owner; do not recreate source or replay Land.
 
-To revise the open PR, stay in the **owning Pi terminal** and enter
-`/skill:build TASK-NNNNN --revise <request>`. Pi shows the PR URL, branch, published commit and pending edits.
-Start with a clean checkout unless the last admitted Engineer revision settled on this published head
-without a new commit. In that case, Pi can continue from pending edits you explicitly confirm as part of
-the same revision. Inspect the staged and unstaged diffs, deletions and untracked files first. Older
-attempts have no fingerprint, so Pi cannot establish who made those edits. Cancel if ownership is unclear.
-Pi compares the files with the saved fingerprint when available and checks the confirmed contents again
-after confirmation, before dispatch and before admission. A mismatch pauses the revision. Pi never moves
-or discards files. TASK-only recovery cannot authorize pending edits.
+To revise an open PR, locate the original run and verify the PR URL, branch, published head and pending edits.
+The Build command can display these facts; an ordinary request can describe the revision. On the verified clean
+published head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
+inspect the staged, unstaged, deleted and untracked files. Continue from them only when the operator confirms
+that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
+confirmed content again before dispatch and admission and never moves or discards files.
 
-If the original terminal has already exited, enter `/skill:build TASK-NNNNN` in an ordinary Pi terminal in the same
-repository first. Then enter the revision request in the reopened session. If that copy of the Harness lacks
-this support, follow the [one-time safe-boundary update](WORKFLOW.md#safe-boundary-adoption); do not update a
-live run. Pi rechecks the publication and any prepared start before SDK dispatch and again before binding the
-fresh Engineer. Recovery and the initial revision spend no repair. Do not replay Land or replace the Build.
-If a changed PR stops the Engineer before binding, restore the exact publication proof and use TASK-only
-recovery to check it. Then enter a fresh revision request in the owning terminal. This does not replay the
-refused attempt or debit a repair. Review and applicable QA must assess the revised commit independently; verify hosted checks against the exact revised head of that PR.
+Pi rechecks the matching run evidence and exact PR before dispatch and before binding the worker. If the PR
+changed, reconcile its current state before retrying an attempt that never bound. Do not replay Land or start a
+replacement Build. Review and applicable QA assess the revised commit independently; verify hosted checks against
+the exact revised head of that PR.
 All **open-PR** revision stages stay on the original branch. Before admitting a revised Review or QA owner, Build retains
 any existing canonical report bytes as `prior-report.md` in the new attempt and records their digest and source
 in `priorReport`. Where the old run observed a report digest, the bytes must match it. If the bytes are missing
@@ -319,13 +306,11 @@ are historical evidence, not verdicts for the revised commit.
 If the original Land receipt predates publication evidence, Pi verifies the settled attempt and matches the
 registered checkout and branch to a single open, same-repository PR for the TASK. Its exact head must descend
 from Land's input, and the base must match any recorded base. Pi cannot tell from the old receipt what Land
-published. It shows the exact PR head and a short summary of the committed changes since Land's input and
-asks the owner to confirm that starting point for new work. Inspect the full diff yourself if the summary
-isn't enough. This does not accept the changes, and TASK-only recovery does not confirm or start a revision.
-Pending edits are not publication evidence. If Pi reports conflicting history, a changed PR or uncertain
-execution, reconcile that evidence with the original owner before retrying. See the
-[publication and recovery flow](docs/pi-build-publication/README.md). If Pi
-reports another active owner, use that terminal; do not remove its lock to retry.
+published. Recovery can show the verified PR head and changes since Land's input. The coordinator can inspect
+the full diff if the summary is insufficient.
+This does not accept the changes or start a revision. Pending edits are not publication evidence. Resolve
+conflicting history, a changed PR or uncertain execution before repeating the affected operation. See the
+[publication and recovery flow](docs/pi-build-publication/README.md). Preserve the lock of any live writer.
 
 For a retired checkout and a **merged PR**, Build ties the hosted repository, base, PR head and merge commit
 back to the original Land receipt. With no saved publication, it checks the administrative commits in order

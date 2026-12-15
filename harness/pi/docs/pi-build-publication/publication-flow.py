@@ -4,7 +4,7 @@ from pathlib import Path
 from diagrams import Cluster, Diagram, Edge, Node
 
 with Diagram(
-    "Pi Build publication and recovery | TASK-00717 and TASK-00719\n"
+    "Pi Build publication and recovery | Existing implementation\n"
     "Dotted arrows: ordered runtime calls and evidence flow | Traces: README.md",
     filename=str(Path(__file__).with_suffix("")), outformat="png", show=False, direction="TB",
     graph_attr={"fontname": "DejaVu Sans", "fontsize": "16", "pad": "0.3", "ranksep": "0.8", "dpi": "120"},
@@ -14,7 +14,7 @@ with Diagram(
 ):
     with Cluster("Fight provider | coordinating Pi session"):
         land = Node("stages.mjs\nFirst Land preflight and settlement\nSave verified publication in the outcome", nodeid="land")
-        resume = Node("workflow-extension.ts + repair-owner.mjs\nSame-session request or TASK-only resume\nMatch session, ledger, receipt and checkout", nodeid="resume")
+        resume = Node("workflow-extension.ts + repair-owner.mjs\nLocate the requested Build\nMatch session, ledger, receipt and checkout", nodeid="resume")
         admission = Node("stages.mjs + repair-owner.mjs\nEvery revision preflight and SDK admission\nRecheck receipt, target and publication", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
         check = Node("publication.mjs\nVerify exact open PR head\nRetired at settlement: match origin-tracking ref\nLegacy: prove ancestry and summarize the diff", nodeid="check")
@@ -35,7 +35,7 @@ with Diagram(
     merged >> Edge(label="Still done") >> report
     merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
     merged >> Edge(label="Competing open PR, conflicting old ref\nor other unverified evidence") >> hold
-    resume >> Edge(label="3: owning-terminal revision request\nConfirm legacy head; require clean checkout") >> admission
+    resume >> Edge(label="3: requested revision on verified head\nClean checkout or confirmed matching edits") >> admission
     admission >> Edge(label="4: retained: recheck exact open PR") >> check
     admission >> Edge(label="4: replacement: recheck exact merge\nand open PRs on original branch") >> github
     admission >> Edge(label="4: replacement: check runnable TASK, live base\nand both live branch refs") >> git

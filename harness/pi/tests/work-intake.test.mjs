@@ -80,7 +80,7 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
   };
   await invoke('session_start', { reason: 'startup' });
   const status = async () => (await extension.tools.get('fight_workflow_status').definition.execute('test', {}, undefined, undefined, ctx)).details;
-  return { invoke, status, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
+  return { invoke, status, input: text => invoke('input', { source: 'interactive', text }), entries, notices, sessionId, ctx, ui: ctx.ui, append: runtime.appendEntry, close: () => invoke('session_shutdown', { reason: 'quit' }) };
 }
 
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
@@ -273,6 +273,13 @@ test('Published Build recovers across empty selections and confirms only unchang
     pi.append('fight-build-sdk-attempt-v1', { ...dispatch, executionSettled: false });
     pi.append('fight-build-sdk-attempt-v1', outcome);
   }
+  const syncRun = join(dirname(run), 'different-sync-run');
+  const syncAttempt = join(syncRun, 'land');
+  mkdirSync(syncAttempt, { recursive: true });
+  const sync = { ...facts, task, parent: pi.sessionId, base: cwd, workflow: 'sync', role: 'land',
+    context: join(syncRun, 'context.md'), attempt: syncAttempt, state: 'completed', executionSettled: true };
+  writeFileSync(join(syncAttempt, 'sdk-outcome.json'), JSON.stringify(sync));
+  pi.append('fight-build-sdk-attempt-v1', sync);
   const empty = { sessionId: pi.sessionId, role: 'qa', launcher: null, skill: 'build', taskId: null, checkout: cwd, mode: 'default' };
   pi.append('fight-workflow-role-v3', empty);
   pi.append('fight-workflow-role-v3', empty);
@@ -300,7 +307,12 @@ test('Published Build recovers across empty selections and confirms only unchang
   assert.match(result.text, /0 used, 5 approved/);
   assert.equal(existsSync(deleted), false);
   assert.equal(readFileSync(pending, 'utf8'), 'new edit');
-  assert.equal(resumed.entries.filter(e => e.customType === 'fight-build-sdk-attempt-v1').length, 4);
+  const { checkPublicationStage } = await import('../src/build/repair-owner.mjs');
+  const request = { ...facts, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false };
+  assert.equal(checkPublicationStage(resumed.ctx, request, resumed.entries).continueEdits, true);
+  writeFileSync(pending, 'changed after confirmation');
+  assert.throws(() => checkPublicationStage(resumed.ctx, request, resumed.entries), /changed after confirmation/);
+  assert.equal(resumed.entries.filter(e => e.customType === 'fight-build-sdk-attempt-v1').length, 5);
   await resumed.close();
 });
 

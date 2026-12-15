@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkPreparedStage, checkPublicationStage, reopeningEntry } from './repair-owner.mjs';
+import { checkPreparedStage, checkPublicationStage, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -109,26 +109,19 @@ export function prepareStage(ctx, request, { registry }) {
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
+  if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
+    throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
+  }
   try {
     if (report && ['report', 'retention'].includes(admissionPrerequisite(refusal)) &&
         reportBefore.digest !== (refusal.priorReportExpected ?? reportEvidence)?.digest) fail('stage-prior-report-changed');
     priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, !!(original || reopening));
   } catch (error) {
     if (refusal) throw new Error(refusalHold(refusal, 'report'));
-    if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
-      throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
-    }
     return { ...prepared, priorReportError: error.message };
   }
   try { requireVacantRetention(request.attempt); }
-  catch (error) {
-    if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
-      throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
-    }
-    return { ...prepared, retentionError: error };
-  }
-  // Claim before calling the one engine. Uncertainty never releases it for replay.
-  mkdirSync(join(request.attempt, 'dispatch.lock'), { mode: 0o700 });
+  catch (error) { return { ...prepared, retentionError: error }; }
   return prepared;
 }
 
@@ -166,7 +159,7 @@ function preserveReport(prepared, attempt, bytes) {
 function refusalHold(row, prerequisite) {
   const subject = `Hold ${row.role} on ${row.head} (${row.attempt})`;
   if (prerequisite === 'extensions') {
-    return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. The Pi operator must correct extension loading; use safe-boundary adoption if needed. Pi must observe both required extensions loaded without load errors. Do not dispatch again while this is unverified.`;
+    return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. Check the current host’s extension loading. Use safe-boundary adoption if the required extensions are missing; Pi verifies both load without errors. Do not dispatch again while this is unverified.`;
   }
   if (prerequisite === 'retention') {
     const path = retainedReportPath(row.attempt);
@@ -174,7 +167,7 @@ function refusalHold(row, prerequisite) {
     const failure = collision ? 'the prior report backup path is occupied' : 'could not save or verify the prior report backup';
     const proof = row.state === 'not-started' || collision ? 'verify that the recorded destination is unoccupied without discarding existing evidence' :
       'verify that the retained copy at the recorded destination matches the saved report digest';
-    return `${subject}: ${failure} at ${path}. The operator of the owning Build Pi session must reconcile the attempt storage and ${proof}. Do not dispatch again while this is unverified.`;
+    return `${subject}: ${failure} at ${path}. Check the attempt storage and ${proof} before retrying.`;
   }
   return `${subject}: cannot verify the prior canonical report at ${row.report ?? reportPath(row)}. Its original ${row.role} report owner must reconcile the original bytes and their candidate and session identity against the saved evidence. Do not dispatch again while this is unverified.`;
 }
@@ -247,6 +240,19 @@ export async function runStage(pi, ctx, request, options) {
   const prepared = prepareStage(ctx, request, options);
   request = { ...request, role: prepared.role };
   const controller = new AbortController(), parent = ctx.sessionManager.getSessionId();
+  const runDir = dirname(request.context), taskDir = dirname(runDir);
+  const build = prepared.workflow === 'build', owned = build && ownsBuild(taskDir, parent);
+  if (build) claimBuild(taskDir, parent, runDir);
+  if (!prepared.priorReportError && !prepared.retentionError) {
+    // Reserve the validated run and attempt before calling the engine. An existing
+    // dispatch lock can mean execution started; keep custody until reconciled.
+    try { mkdirSync(join(request.attempt, 'dispatch.lock'), { mode: 0o700 }); }
+    catch (error) {
+      if (error.code === 'EEXIST') throw reconcileStage({ ...request, parent });
+      if (build && !owned) releaseBuilds(parent, taskDir);
+      throw error;
+    }
+  }
   const assignment = { parent, workflow: prepared.workflow, sync: prepared.sync, task: request.task, checkout: request.checkout, attempt: request.attempt,
     head: request.head, base: prepared.base, evidenceDir: prepared.evidenceDir, report: prepared.report, role: prepared.role,
     skill: prepared.definition.skill, effects: prepared.definition.effects, provider: request.provider, model: request.model,

@@ -44,8 +44,8 @@ function preparedStart(run) {
 }
 
 function reconcilePreparedStart(run, ledger, attempts, { native, required = false }) {
-  const recorded = /^- Prepared start:/m.test(ledger) || attempts.some(({ data }) => Object.hasOwn(data, 'publication'));
-  if (!required && !(native && recorded)) {
+  const recorded = /^- Prepared start:/m.test(ledger) || native && attempts.some(({ data }) => Object.hasOwn(data, 'publication'));
+  if (!required && !recorded) {
     return false; // Older native ledgers can predate prepared-start facts.
   }
   const prepared = preparedStart(run), first = attempts[0].data;
@@ -58,9 +58,8 @@ function reconcilePreparedStart(run, ledger, attempts, { native, required = fals
 export function checkPreparedStage(entries, request) {
   if (request.workflow !== 'build' || entries.some(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build')) return;
   const intakes = entries.filter(entry => entry.type === 'custom' && entry.customType === intakeType && entry.data.task === request.task);
-  if (!intakes.length) return; // Trusted non-native and older settled Build routes keep their existing admission.
-  const run = intakes[0].data.run;
-  if (intakes.length !== 1 || run !== dirname(request.context)) throw new Error('first stage must use the original native Build run');
+  const run = dirname(request.context);
+  if (intakes.length && (intakes.length !== 1 || intakes[0].data.run !== run)) throw new Error('first stage must use the original native Build run');
   const prepared = preparedStart(run);
   if (['checkout', 'branch', 'head', 'context'].some(key => prepared[key] !== request[key])) {
     throw new Error(`prepared target differs from ${prepared.checkout} on ${prepared.branch} at ${prepared.head}; reconcile the original ledger before dispatch`);
@@ -92,6 +91,7 @@ async function savedHistory(file, parent, roots) {
 
 export const buildTaskDir = (cwd, task) => join(worktreeRoots(cwd)[0], '.runs/build', task);
 export const intakeRun = (taskDir, parent) => join(taskDir, `${parent}-build`);
+export const workOwner = taskDir => join(taskDir, 'active', 'work');
 
 function recoverTaskEvidence(base, task, run) {
   const evidenceDir = taskEvidenceDir(base, task, run);
@@ -261,7 +261,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed,
     limit: refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
-    ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput }),
+    ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }),
     ...(retryWarning && { retryWarning }),
     checkpoint: checkpoints.at(-1).id };
@@ -675,12 +675,15 @@ function activeOwner(lock, file) {
   let owner;
   try { if (realpathSync(file) === file) owner = JSON.parse(readFileSync(file, 'utf8')); } catch { /* Older or incomplete lock. */ }
   const identity = sessionId.test(owner?.session) && Number.isSafeInteger(owner?.pid) ? `Pi session ${owner.session} (PID ${owner.pid})` : 'an unverified coordinator';
-  throw new Error(`Active Build owner: ${identity}. Use its terminal, or verify it and its SDK attempt have stopped before clearing ${lock}.`);
+  throw new Error(`Active Build owner: ${identity}. Coordinate the affected write with that owner, or verify it and its SDK attempt have stopped before clearing ${lock}.`);
 }
 
 export function claimBuild(taskDir, session, run = undefined) {
   if (ownsBuild(taskDir, session)) {
-    if (run !== undefined && !ownsBuild(taskDir, session, run)) throw new Error('The native Build lock is bound to another run.');
+    if (run !== undefined && !ownsBuild(taskDir, session, run)) {
+      if (!ownsBuild(taskDir, session, workOwner(taskDir))) throw new Error('The native Build lock is bound to another run.');
+      owners.get(taskDir).run = run;
+    }
     return;
   }
   const lock = join(taskDir, 'active'), file = join(lock, 'owner.json');

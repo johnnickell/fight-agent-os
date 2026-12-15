@@ -48,8 +48,8 @@ Other requests, including edits and delivery for a different TASK, do not replac
 scope, checkout and run for its remaining effects. Read its ledger, latest outcome and current canonical reports before
 choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
-an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
-never start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
+an earlier increase to that retry. If a writer is active, coordinate the affected operation with it. Resolve
+conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
 and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
@@ -94,16 +94,15 @@ Engineer starts. Missing or conflicting proof holds; do not reconstruct the old 
 stage or start a second run. See the
 [merged recovery checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
-For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
-there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
+Before the first Build dispatch, write `ledger.md` and `context.md` in the exact private run directory. If no
+native intake supplied a directory, use one private `.runs/build/<TASK-ID>/<run>/`. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
 with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`
 (the operator's starting total, or five if they did not set one). Keep that line unchanged when you update the
 running repair totals. Pi saves the run identity at intake and checks these facts before first dispatch, at
 recovery, and again before dispatch and child admission for a published revision. Missing or conflicting facts
 hold the affected action; restore them only from original evidence, not from current Git, guessed defaults
-or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
-private `.runs/build/<TASK-ID>/<run>/`. Native Pi owns the shared task `active` directory; do not create, replace
-or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
+or a repeated approval. Pi claims the shared task `active` directory for the validated run; do not create,
+replace or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.
 Use the same `<run>` for canonical TASK evidence under `.runs/tasks/<TASK-ID>/runs/<run>/`. Keep Work and
 Land handoffs there and link them from the ledger; independent Review/QA retain their own canonical roots.

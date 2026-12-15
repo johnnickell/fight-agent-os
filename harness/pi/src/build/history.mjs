@@ -109,6 +109,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (!Number.isSafeInteger(request.repairLimit) || request.repairLimit < 1 ||
       !Number.isSafeInteger(request.repairsUsed) || request.repairsUsed < 0 || request.repairsUsed > request.repairLimit ||
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');
+  if (!previous && (request.repair || request.repairsUsed !== 0)) throw new Error('stage-repair-accounting-invalid: no prior repair record');
   const refusal = request.workflow === 'build' && refusedStage(entries, request.task);
   if (refusal && (['role', 'head', 'branch', 'checkout', 'context', 'base', 'repair', 'repairLimit'].some(key =>
     refusal[key] !== request[key]) || refusal.attempt === request.attempt || refusal.parent !== parentSession)) {
@@ -143,9 +144,6 @@ export function stageHistory(entries, request, parentSession, publication = () =
     if (!reviewFirst && (previous.admitted === false || head !== request.head || !sameBranch ||
         approval.limit !== request.repairLimit)) throw new Error('stage-repair-accounting-changed');
   }
-  // A fresh coordinator carries the original ledger allowance, including prior
-  // process stages. It never assumes a new session means zero consumed repairs.
-  if (!previous && request.repair && request.repairsUsed < 1) throw new Error('stage-repair-accounting-invalid');
   if (request.workflow === 'build' && previous &&
       (previous.workflow !== 'build' || previous.parent !== parentSession || previous.context !== request.context)) {
     throw new Error('stage-build-run-changed');

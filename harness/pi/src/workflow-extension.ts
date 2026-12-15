@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits } from './build/repair-owner.mjs';
+import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
 import { admissionPrerequisite, approvalAfter, attemptEntry, matchesRepairApproval, outstandingAttempt } from './build/history.mjs';
 import { publicationDiff } from './build/publication.mjs';
 import { requireRegisteredCheckout } from './build/target.mjs';
@@ -83,7 +83,6 @@ export default function installWorkflow(pi: ExtensionAPI) {
     } });
   const hasSkill = (name: string) => pi.getCommands().some(command =>
     command.source === 'skill' && command.name === `skill:${name}`);
-  const workOwner = (taskDir: string) => join(taskDir, 'active', 'work');
   const selectedCheckout = ({ checkout, branch, head }: { checkout: string; branch: string; head: string }) =>
     `Native Pi selected ${checkout} on ${branch} at ${head}. Use only this checkout for source and Git work; Pi’s working directory has not changed.`;
   pi.on('session_start', async (event, ctx) => {
@@ -181,8 +180,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
       ctx.ui.notify(`${run.task}: ${run.merged.pr} is merged, and this TASK is still done on origin/develop. ${counts(run)}. No replacement checkout or stage.`, 'info');
       return false;
     }
-    if (run.publication) recoveredPublications.set(manager, { entry: entries.findLast(entry => entry.type === 'custom' && attemptEntry(entry) && entry.data?.task === run.task)?.id,
-      publication: run.publication, context: run.context, prepared: run.prepared, legacyInput: run.legacyInput, edits });
+    if (run.publication) recoveredPublications.set(manager, { entry: run.latest, publication: run.publication,
+      context: run.context, prepared: run.prepared, legacyInput: run.legacyInput, edits });
     publishWorkflow(manager, workflow);
     return true;
   };

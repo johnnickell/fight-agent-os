@@ -121,22 +121,26 @@ process.env.PI_CODING_AGENT_DIR = join(process.env.HOME, '.pi/agent');
 process.env.PI_OFFLINE = '1';
 for (const name of Object.keys(process.env).filter(name => /^(FIGHT_WORKFLOW_|FIGHT_SCREENING_|HERDR_)/.test(name))) delete process.env[name];
 const sdk = await import(pathToFileURL(join(modules, '@earendil-works/pi-coding-agent/dist/index.js')));
+const ai = await import(pathToFileURL(join(modules, '@earendil-works/pi-ai/dist/index.js')));
+const faux = ai.fauxProvider({ provider: 'compaction-fixture', tokensPerSecond: 10000,
+  models: [{ id: 'local', contextWindow: 200000, reasoning: true }] });
 const root = scenarios[1].root, agentDir = process.env.PI_CODING_AGENT_DIR;
 mkdirSync(agentDir, { recursive: true });
 const runtime = await sdk.ModelRuntime.create({ authPath: join(agentDir, 'auth.json'), modelsPath: null, refreshOnCreate: false });
+runtime.registerNativeProvider(faux.provider);
 const manager = sdk.SessionManager.create(root, join(fixture, 'restore-session'));
 manager.appendMessage({ role: 'user', content: 'Preserved historical transcript', timestamp: Date.now() });
 manager.appendCustomEntry('fight-workflow-role-v3', { sessionId: manager.getSessionId(), launcher: null,
   role: 'land', skill: 'land', taskId: 'TASK-00586', checkout: root, mode: 'default' });
 const sessionFile = manager.getSessionFile(), original = readFileSync(sessionFile, 'utf8');
-const settingsManager = sdk.SettingsManager.inMemory();
+const settingsManager = sdk.SettingsManager.inMemory({ compaction: { enabled: true, keepRecentTokens: 64 }, retry: { enabled: false } });
 const skillPaths = [projectSkills];
 const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager, noExtensions: true, noSkills: true,
   noThemes: true, noPromptTemplates: true, noContextFiles: true, additionalSkillPaths: skillPaths,
   additionalExtensionPaths: [join(harness, 'src/workflow-extension.ts'), join(harness, 'src/build-stages-extension.ts')] });
 await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
 const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
-  settingsManager, resourceLoader: loader, sessionManager: sdk.SessionManager.open(sessionFile) });
+  model: faux.getModel('local'), settingsManager, resourceLoader: loader, sessionManager: sdk.SessionManager.open(sessionFile) });
 const errors = [];
 await session.bindExtensions({ mode: 'json', onError: error => errors.push(error.message) });
 const status = async () => (await session.agent.state.tools.find(tool => tool.name === 'fight_workflow_status').execute('status', {}, undefined, undefined)).details;
@@ -175,9 +179,14 @@ try {
 await session.reload();
 assert.equal((await status()).state, 'active');
 await edit('after-persistence-failure', 'after-reload');
-const kept = session.sessionManager.getBranch().find(entry => entry.type === 'message');
-assert.ok(kept);
-session.sessionManager.appendCompaction('Controlled retained context for reload.', kept.id, 100);
+const retained = 'Controlled summary: continue checking the fixture marker.';
+faux.setResponses([() => ai.fauxAssistantMessage('Fixture history to compact.'),
+  () => ai.fauxAssistantMessage('Keep this latest exchange.'), () => ai.fauxAssistantMessage(retained)]);
+await session.prompt('Historic fixture detail. '.repeat(120));
+await session.prompt('Keep this turn.');
+const compacted = await session.compact();
+assert.ok(compacted.summary.includes(retained));
+assert.ok(session.sessionManager.getBranch().some(entry => entry.type === 'compaction' && entry.summary.includes(retained)));
 await session.reload();
 const native = (name, args) => session.agent.state.tools.find(tool => tool.name === name).execute(randomUUID(), args);
 const evidenceArgs = { question: 'What is the fixture marker?', sources: [{ path: 'created.txt', offset: 1, limit: 1 }] };
@@ -185,14 +194,24 @@ const recovered = await native('fight_resume_repair', evidenceArgs);
 assert.equal(recovered.details.filesAttempted, 1);
 const exhausted = await native('fight_resume_repair', evidenceArgs);
 assert.equal(exhausted.details.reason, 'repair-pass-spent');
-const inspected = await native('read', { path: join(root, 'created.txt') });
-assert.match(inspected.content[0].text, /after-reload/);
-await edit('after-reload', 'after-helper-exhaustion');
+const call = (name, args) => ai.fauxAssistantMessage([ai.fauxToolCall(name, args)], { stopReason: 'toolUse' });
+faux.setResponses([context => {
+  assert.match(JSON.stringify(context.messages), /Controlled summary: continue checking the fixture marker/);
+  return call('read', { path: join(root, 'created.txt') });
+}, (context) => {
+  assert.match(JSON.stringify(context.messages.at(-1)), /after-reload/);
+  return call('edit', { path: join(root, 'created.txt'), edits: [{ oldText: 'after-reload', newText: 'after-helper-exhaustion' }] });
+}, () => call('fight_workflow_status', { task: 'TASK-00586' }), () => ai.fauxAssistantMessage('Controlled post-compaction turn complete.')]);
+await session.prompt('Read the marker, change it, and report known state about TASK-00586.');
+assert.equal(readFileSync(join(root, 'created.txt'), 'utf8'), 'after-helper-exhaustion');
+const observedStatus = session.messages.findLast(message => message.toolName === 'fight_workflow_status');
+assert.deepEqual(JSON.parse(observedStatus.content[0].text).recordedBuild,
+  { task: 'TASK-00586', repairs: null, unsettledAttempt: null });
 assert.deepEqual(errors, []);
 await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose();
 const summary = { result: 'passed', sdk: sdk.VERSION, fixture, scenarios, sessionRestore: { sessionFile, originalPrefixPreserved: true,
   interactiveSelectionPersists: true, rpcAndExtensionSelection: false, nativeEditsAfterPersistenceFailure: true,
-  nativeReadAndEditAfterHelperExhaustion: true }, externalProviderRequests: 0,
+  nativeReadAndEditAfterHelperExhaustion: true, actualManualCompactionWithScriptedSummary: true }, externalProviderRequests: 0,
   genuineBuildAuthority: false, visualEvidence: false };
 put(join(evidence, 'summary.json'), summary);
 console.log(JSON.stringify(summary));

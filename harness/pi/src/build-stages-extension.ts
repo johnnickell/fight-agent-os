@@ -4,7 +4,7 @@ import { Type } from 'typebox';
 import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession } from './build/authority.mjs';
 import { attemptEntry, repairAllowance } from './build/history.mjs';
-import { buildTaskDir, claimBuild, ownsBuild } from './build/repair-owner.mjs';
+import { buildTaskDir, claimBuild } from './build/repair-owner.mjs';
 import { stageRole } from './stage-roles.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
 
@@ -75,10 +75,6 @@ export default function installBuildStages(pi: ExtensionAPI) {
     async execute(_id, request, signal, update, ctx) {
       if (running) throw new Error('A Build or Sync stage is still running.');
       if (isSdkSession(ctx.sessionManager)) throw new Error('stage-sdk-worker-cannot-dispatch');
-      if (!request.sync && /^TASK-\d{5}$/.test(request.task)) {
-        const taskDir = buildTaskDir(ctx.cwd, request.task), parent = ctx.sessionManager.getSessionId();
-        if (!ownsBuild(taskDir, parent)) claimBuild(taskDir, parent, dirname(request.context));
-      }
       running = true;
       try {
         const outcome = await runStage(pi, ctx, request, { registry: (globalThis as Record<symbol, unknown>)[Symbol.for('pi-subagents:manager')], signal,
