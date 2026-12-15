@@ -529,7 +529,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   let release = () => {};
   t.after(() => release());
   const { resolve, build, checkout, git } = fixture(t);
-  const { row, receipt } = build('merged-land', { role: 'land', repairsUsed: 1, repairLimit: 5,
+  const { row, receipt, ledger, run } = build('merged-land', { role: 'land', repairsUsed: 1, repairLimit: 5,
     upstreamStatus: 'completed', reason: null, session: randomUUID(), acceptance: false });
   const pr = 'https://github.com/fixture/target/pull/49';
   const path = 'planning/tasks/00317-TASK.md';
@@ -554,8 +554,8 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const original = { ...row, head: a };
   const file = join(row.base, `${row.parent}.jsonl`);
   const entry = { id: randomUUID(), type: 'custom', customType: 'fight-build-sdk-attempt-v1', data: original };
-  const save = data => {
-    writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, { ...entry, data }]
+  const save = (data, prior = []) => {
+    writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, ...prior, { ...entry, data }]
       .map(value => JSON.stringify(value) + '\n').join(''));
     writeFileSync(receipt, JSON.stringify(data));
   };
@@ -685,9 +685,27 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.equal(git('worktree', 'list', '--porcelain').includes('after-pr-49'), false);
     } finally { rmSync(declaration); }
   });
-  save(recorded);
   entry.data = recorded;
+  const dispatchIdentity = { route: 'upstream-sdk-stage', provider: 'fixture', model: 'fixture', thinking: 'medium', requestDigest: 'a'.repeat(64) };
+  const first = { ...entry, id: randomUUID(), data: { ...row, ...dispatchIdentity, role: 'engineer', repairsUsed: 0, attempt: join(run, '01-engineer') } };
+  mkdirSync(first.data.attempt);
+  writeFileSync(join(first.data.attempt, 'sdk-outcome.json'), JSON.stringify(first.data));
+  const { row: sync } = build('earlier-sync', { parent: row.parent, workflow: 'sync', role: 'land', repairsUsed: 0, repairLimit: 5 });
+  const earlier = { ...entry, id: randomUUID(), data: sync };
+  const start = { checkout, branch: row.branch, head: row.head, repairsUsed: 0, repairLimit: 5 };
+  const preparedLedger = `- Prepared start: ${JSON.stringify(start)}\n`;
+  writeFileSync(ledger, preparedLedger);
+  save(recorded, [earlier, first]);
   const recordedRecovery = await resolve();
+  assert.equal(recordedRecovery.prepared, true);
+  await t.test('a settled earlier Sync does not block merged replacement preparation', () => {
+    const afterProof = new Error('reached replacement intent');
+    assert.throws(() => prepareReopening(recordedRecovery, (_type, next) => {
+      assert.equal(next.afterEntry, entry.id);
+      assert.equal(next.prepared, true);
+      throw afterProof; // This subtest must not save intent or create the replacement.
+    }, [earlier, first, entry]), error => error === afterProof);
+  });
   oldBranchOpen = true;
   try { await assert.rejects(resolve, conflict); }
   finally { oldBranchOpen = false; }
@@ -697,18 +715,32 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     appendFileSync(file, JSON.stringify(transition) + '\n');
     git('branch', data.branch, data.onto); // Simulate interruption after Git allocated the ref, before source exists.
     throw Error('interrupted after ref creation');
-  }), /interrupted/);
+  }, [first, entry]), /interrupted/);
   const resumed = await resolve();
   const { data } = transition;
   assert.deepEqual(resumed.reopening, data);
   writeFileSync(declaration, 'invalid\n');
-  try { assert.deepEqual(prepareReopening(resumed, assert.fail), data); }
+  const preparation = [first, entry, transition];
+  try { assert.deepEqual(prepareReopening(resumed, assert.fail, preparation), data); }
   finally { rmSync(declaration); }
-  assert.deepEqual(prepareReopening(resumed, assert.fail), data);
+  assert.deepEqual(prepareReopening(resumed, assert.fail, preparation), data);
   assert.equal(git('worktree', 'list', '--porcelain').match(new RegExp(`branch refs/heads/${data.branch}`, 'g')).length, 1);
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
-  const request = { ...original, ...data, record: join(data.checkout, data.record), head: merge, role: 'engineer', repair: false };
-  const entries = [entry, transition];
+  const request = { ...original, ...dispatchIdentity, ...data, record: join(data.checkout, data.record), head: merge, role: 'engineer', repair: false };
+  await t.test('merged stage preflight and admission use the prepared Build despite an earlier settled Sync', () => {
+    const mixed = [earlier, ...preparation];
+    assert.doesNotThrow(() => stageHistory(mixed, request, row.parent, undefined, data));
+    assert.throws(() => stageHistory([{ ...earlier, data: { ...sync, executionSettled: false } }, ...preparation],
+      request, row.parent, undefined, data), /stage-execution-unreconciled/);
+    const binding = checkPublicationStage(ctx, request, mixed);
+    binding.check();
+    writeFileSync(ledger, `- Prepared start: ${JSON.stringify({ ...start, head: a })}\n`);
+    try {
+      assert.throws(binding.check, /prepared ledger differs/);
+      assert.throws(() => prepareReopening(resumed, assert.fail, mixed), /prepared ledger differs/);
+    } finally { writeFileSync(ledger, preparedLedger); }
+  });
+  const entries = preparation;
   assert.doesNotThrow(() => stageHistory(entries, request, row.parent, undefined, data));
   assert.throws(() => stageHistory(entries, { ...request, repairsUsed: 0 }, row.parent, undefined, data), /accounting-changed/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'reviewer' }, entries), /fresh Engineer/);
@@ -719,7 +751,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     writeFileSync(untracked, 'Preserve this file.');
     try {
       assert.equal(git('-C', data.checkout, 'status', '--porcelain'), '');
-      assert.throws(() => prepareReopening(resumed, assert.fail), /saved clean preparation/);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), /saved clean preparation/);
       assert.throws(binding.check, /verified replacement base/);
       assert.equal(readFileSync(untracked, 'utf8'), 'Preserve this file.');
     } finally {
@@ -732,11 +764,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     try {
       assert.throws(binding.check, conflict);
       assert.throws(() => checkPublicationStage(ctx, request, entries), conflict);
-      assert.throws(() => prepareReopening(resumed, assert.fail), conflict);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), conflict);
     } finally { oldBranchOpen = false; }
     binding.check();
   });
-  const dispatchIdentity = { route: 'upstream-sdk-stage', provider: 'fixture', model: 'fixture', thinking: 'medium', requestDigest: 'a'.repeat(64) };
   await t.test('a settled replacement refusal is rechecked after restart without a repair debit', async () => {
     const attempt = join(resumed.run, 'replacement-refusal');
     mkdirSync(attempt);
@@ -790,7 +821,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const namesBranch = error => error.message.includes(locator);
       assert.throws(binding.check, namesBranch);
       assert.throws(() => checkPublicationStage(ctx, request, entries), namesBranch);
-      assert.throws(() => prepareReopening(resumed, assert.fail), namesBranch);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), namesBranch);
     } finally { oldRemote = c; }
     binding.check(); // The verified historical remote head is safe; no new preparation is needed.
     oldRemote = undefined;

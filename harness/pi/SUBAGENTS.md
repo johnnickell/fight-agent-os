@@ -231,10 +231,10 @@ preparation or missing evidence for that run requires reconciliation.
 
 If the coordinator stopped before choosing a checkout in a consumer project, the original Pi session may
 still name one with `/skill:build TASK-NNNNN --checkout /absolute/registered/checkout`. Pi verifies that the
-original selection was unbound, that the reservation directory is empty and unchanged since creation and
-that the session shows no tool that could have started preparation. Finish initial preparation under the
-same reservation with the original scope and allowance. Missing history, prior preparation or an existing
-binding prevents this first selection. Never remove evidence to make a run look empty.
+original selection was unbound and that the recorded reservation directory is empty and unchanged since
+creation. Prior tool calls alone do not prevent selection. Finish initial preparation under the same
+reservation with the original scope and allowance. Missing history, prior preparation or an existing binding
+prevents this first selection. Never remove evidence to make a run look empty.
 
 A prepared run without SDK outcomes needs its saved intake, context and the original [prepared start facts](../../.pi/skills/build/SKILL.md#bound-one-delivery)
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
@@ -328,13 +328,15 @@ or conflicting targets do not start work.
 
 Pi keeps the owning session and writes one replacement checkpoint before creating the Git worktree. If Pi
 asks what to do with a missing working directory, choose **Continue** in the invoking repository; forking
-loses custody of the original intake. If the original selection pinned its checkout, use the exact `--checkout`
-command Pi displays to confirm the replacement. The checkpoint binds the revised TASK, current base and
-replacement branch. Re-entry checks the saved preparation and reuses it instead of creating another checkout.
+loses custody of the original intake. An old `--checkout` records where the original Build ran, not a limit on
+an approved replacement. If a path is named for the replacement, it must match the verified target. The
+checkpoint binds the revised TASK, current base and replacement branch. Re-entry checks the saved preparation
+and reuses it instead of creating another checkout.
 If the first replacement Engineer settles without binding, fix the named conflict and run the TASK-only
 command again. Pi checks the original dispatch, receipt, and current proof before starting a fresh attempt.
-At every replacement stage preflight and SDK admission, Pi checks the lock, original receipt, exact merged
-PR, absence of a competing open PR on the original branch, upstream TASK revision and replacement target.
+Preparation checks the original Land receipt and matches the prepared start to that exact Build run, not
+a settled Sync for the same TASK. Every replacement stage preflight and SDK admission rechecks that evidence,
+the lock, exact merged PR, absence of a competing open PR, upstream TASK revision and replacement target.
 It repeats the live original-branch check and compares local `origin/develop` to the live remote. A stale
 tracking ref holds until refreshed and reconciled. A verified base advance with the same TASK is not an upstream revision. Work's evidence and
 Land's authorized closeout on the replacement branch do not supersede upstream approval. A closed or changed upstream record holds the next dispatch without discarding

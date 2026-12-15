@@ -48,8 +48,8 @@ function reconcilePreparedStart(run, ledger, attempts, { native, required = fals
   if (!required && !recorded) {
     return false; // Older native ledgers can predate prepared-start facts.
   }
-  const prepared = preparedStart(run), first = attempts[0].data;
-  if (['checkout', 'branch', 'head', 'context', 'repairsUsed', 'repairLimit'].some(key => prepared[key] !== first[key])) {
+  const prepared = preparedStart(run), first = attempts[0]?.data;
+  if (!first || ['checkout', 'branch', 'head', 'context', 'repairsUsed', 'repairLimit'].some(key => prepared[key] !== first[key])) {
     throw new Error('the prepared ledger differs from the original dispatch');
   }
   return true;
@@ -522,9 +522,12 @@ export function prepareReopening(run, append, entries = [], authorizeCheckout) {
 function checkPriorLand(run, land, entries, prepared) {
   const receipt = JSON.parse(readDocument(join(land.attempt, 'sdk-outcome.json'))), ledger = readDocument(join(run, 'ledger.md'));
   if (!isDeepStrictEqual(receipt, land)) throw Error('The original Land receipt disagrees with Pi history');
-  const native = entries.some(entry => entry.type === 'custom' && entry.customType === intakeType && entry.data.run === run);
-  reconcilePreparedStart(run, ledger, entries.filter(entry => attemptEntry(entry) && entry.data.task === land.task),
-    { native, required: prepared });
+  const native = entries.some(entry => entry.type === 'custom' && entry.customType === intakeType &&
+    entry.data.task === land.task && entry.data.run === run);
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.workflow === 'build' &&
+    entry.data.task === land.task && entry.data.parent === land.parent && entry.data.base === land.base &&
+    entry.data.context === land.context && dirname(entry.data.attempt) === run);
+  reconcilePreparedStart(run, ledger, attempts, { native, required: prepared });
 }
 
 // Bind inferred legacy output to this recovery, without changing its settled entry or receipt.

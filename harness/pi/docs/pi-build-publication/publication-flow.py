@@ -15,11 +15,11 @@ with Diagram(
     with Cluster("Fight provider | coordinating Pi session"):
         land = Node("stages.mjs\nFirst Land preflight and settlement\nSave verified publication in the outcome", nodeid="land")
         resume = Node("workflow-extension.ts + repair-owner.mjs\nLocate the requested Build\nMatch session, ledger, receipt and checkout", nodeid="resume")
-        admission = Node("stages.mjs + repair-owner.mjs\nEvery revision preflight and SDK admission\nRecheck receipt, target and publication", nodeid="admission")
+        admission = Node("stages.mjs + repair-owner.mjs\nEvery revision preflight and SDK admission\nRecheck the exact Build's prepared start, receipt, target and PR", nodeid="admission")
         hold = Node("Hold affected action\nReconcile original evidence; do not replay", nodeid="hold")
         check = Node("publication.mjs\nVerify exact open PR head\nRetired at settlement: match origin-tracking ref\nLegacy: prove ancestry and summarize the diff", nodeid="check")
         report = Node("Open without checkout, or TASK still done\nReport only; no replacement or stage", nodeid="report")
-        merged = Node("publication.mjs + repair-owner.mjs\nProve exact merge, separate closeout and runnable TASK\nOld local and remote refs: absent or at a proved head\nUnder the lock, save before adding worktree", nodeid="merged")
+        merged = Node("publication.mjs + repair-owner.mjs\nMatch prepared start to the exact Build, not a settled Sync\nProve merge, closeout and runnable TASK; check old refs\nUnder the lock, save before adding worktree", nodeid="merged")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
 
     git = Node("Git (local and origin)\nRegistration, exact refs, commit ancestry and diff", nodeid="git")
@@ -33,7 +33,7 @@ with Diagram(
     merged >> Edge(label="Verify the merge and check for open PRs\non the original branch") >> github
     merged >> Edge(label="Fetch origin/develop, verify ancestry\nand check the live original branch") >> git
     merged >> Edge(label="Still done") >> report
-    merged >> Edge(label="Restart or reuse one replacement checkout") >> admission
+    merged >> Edge(label="Prepare or reuse one verified replacement\nOld checkout choice is history") >> admission
     merged >> Edge(label="Competing open PR, conflicting old ref\nor other unverified evidence") >> hold
     resume >> Edge(label="3: requested revision on verified head\nClean checkout or confirmed matching edits") >> admission
     admission >> Edge(label="4: retained: recheck exact open PR") >> check

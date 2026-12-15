@@ -79,7 +79,7 @@ export class WorkflowAccess {
   }
   /** Take the checkout from the run being resumed, not the most recent selection */
   resumeBuild({ entries, sessionId, checkpoint, task, target, reserved = false, checkReserved,
-    initialCheckout, recordedCheckout, requestedCheckout, prepare }, hasSkill, persist) {
+    initialCheckout, requestedCheckout, prepare }, hasSkill, persist) {
     const index = entries.findIndex(entry => entry.id === checkpoint);
     const matches = entry => entry.customType === 'fight-workflow-role-v3' &&
       entry.data?.sessionId === sessionId && entry.data.skill === 'build' && entry.data.taskId === task;
@@ -96,10 +96,6 @@ export class WorkflowAccess {
         if (requestedCheckout !== undefined && requestedCheckout !== checkout) {
           throw Error('The replacement layout changed or the requested checkout does not match; verify and retry the same Build');
         }
-        if (original?.nativeCheckout === 'explicit' && original.checkout !== checkout &&
-            requestedCheckout === undefined && !recordedCheckout) {
-          throw Error(`The original Build was explicitly restricted to ${original.checkout}. To replace that checkout and use a new PR, enter /skill:build ${task} --checkout "${checkout}" in this terminal.`);
-        }
       });
       if (!replacement) {
         if (requestedCheckout !== undefined) throw Error(`Use /skill:build ${task} without checkout options to report the completed Build.`);
@@ -107,7 +103,7 @@ export class WorkflowAccess {
       }
       selected = replacement;
     }
-    const kind = initialCheckout ? 'explicit' : original?.nativeCheckout ?? 'default';
+    const kind = prepare ? (requestedCheckout ? 'explicit' : 'default') : initialCheckout ? 'explicit' : original?.nativeCheckout ?? 'default';
     if (this.skill !== 'build' || this.taskId !== task || this.checkout !== selected) {
       this.input(`/skill:build ${task}`, 'interactive', hasSkill, persist, selected ? { checkout: selected, kind } : undefined);
     }

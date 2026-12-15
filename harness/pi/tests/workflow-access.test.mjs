@@ -69,9 +69,8 @@ test('Build re-entry takes its checkout from the earlier run after unrelated ass
   }, hasSkill, persist);
   assert.equal(resumeMerged({ prepare: () => undefined }), false); // Reporting does not replace the explicit checkout.
   const prepare = authorize => { authorize(replacement); return replacement; };
-  assert.throws(() => resumeMerged({ prepare }), /explicitly restricted.*--checkout.*replacement/);
   assert.throws(() => resumeMerged({ prepare, requestedCheckout: target }), /requested checkout does not match/);
-  for (const selection of [{ requestedCheckout: replacement }, { recordedCheckout: replacement }]) {
+  for (const selection of [{}, { requestedCheckout: replacement }]) {
     let bound;
     assert.equal(resumeMerged({ prepare, ...selection }, () => { bound = true; }), true);
     assert.equal(bound, true);
@@ -276,7 +275,7 @@ test('Sync defaults to isolated checkout resolution and preserves explicit check
   assert.equal(resumed.checkout, null);
 });
 
-test('Build return preserves the original checkout policy for merged reopening', () => {
+test('merged reopening does not treat the original checkout choice as a continuing limit', () => {
   const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
   const target = '/project/linked', replacement = '/project/new';
   for (const kind of [null, 'default', 'explicit']) {
@@ -292,7 +291,8 @@ test('Build return preserves the original checkout policy for merged reopening',
     entries.push({ id: settled });
     const reopen = () => access.resumeBuild({ ...options, checkpoint: settled,
       prepare: authorize => { authorize(replacement); return replacement; } }, hasWorkflowSkill, remember);
-    if (kind === 'explicit') assert.throws(reopen, /explicitly restricted/);
-    else { assert.equal(reopen(), true); assert.equal(access.checkout, replacement); }
+    assert.equal(reopen(), true);
+    assert.equal(access.checkout, replacement);
+    assert.equal(WorkflowAccess.restore({ checkout: cwd, entries, sessionId }).checkout, replacement);
   }
 });

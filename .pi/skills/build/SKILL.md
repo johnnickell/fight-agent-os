@@ -75,9 +75,9 @@ to check `origin/develop`: a TASK still marked done is report-only, and only an 
 continue. If Pi asks
 about a missing session directory, choose **Continue** in the invoking repository, not **Fork**. Build verifies the
 merge and the committed runnable revision before preparing one replacement checkout in the original run. The
-old instruction to reuse that PR or checkout no longer describes the delivery. If the original selection explicitly pinned
-its checkout, use the exact `--checkout` command Pi displays to authorize the replacement. If a separate
-operator restriction still prohibits a new PR, ask whether one new PR to `develop` is allowed before dispatch.
+original `--checkout` option located the old checkout; it does not require a second command for an approved
+replacement. Honor any separate operator instruction that limits the checkout or prohibits a new PR. If the
+requested continuation would exceed that limit, resolve the specific conflict before taking that action.
 
 Use the replacement target Pi displays instead of the old paths in the saved context. Start fresh Engineer
 with `repair: false`, then obtain fresh independent Review, applicable QA and Land for one new PR to `develop`.
