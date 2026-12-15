@@ -287,8 +287,11 @@ selecting a checkout or starting a stage. Partially removed source, a reattached
 holds. Reconcile the original evidence with its owner; do not recreate source or replay Land.
 
 To revise an open PR, locate the original run and verify the PR URL, branch, published head and pending edits.
-The Build command can display these facts; an ordinary request can describe the revision. On the verified clean
-published head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
+The TASK-only Build command can display these facts. In a Pi terminal that supports session switching,
+`/skill:build TASK-NNNNN --revise <request>` can reopen the verified run from another session and deliver the
+request there after rechecking the evidence. A competing writer holds the revision, not unrelated work.
+An ordinary request can also describe the revision. Keep its explicit limits. On the verified clean published
+head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
 inspect the staged, unstaged, deleted and untracked files. Continue from them only when the operator confirms
 that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
 confirmed content again before dispatch and admission and never moves or discards files.

@@ -54,20 +54,24 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
     record: join(root, 'work-items/assigned.md'), head: git('rev-parse', 'HEAD'), attempt,
     provider: 'faux', model: role, thinking: 'high', timeout, repair, repairsUsed, repairLimit: 5 };
 };
-async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
+async function loadSession({ sessionManager, sessionStartEvent }) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
     noThemes: true, noPromptTemplates: true });
   await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
-    sessionManager });
+    sessionManager, sessionStartEvent });
   events.on('subagents:started', event => { starts++; currentId = event.id; });
-  await session.bindExtensions({ onError: error => errors.push(error.message), mode,
-    ...(notify && { uiContext: { ...session.extensionRunner.getUIContext(), notify } }) });
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.flags.has('fight-build-stages')).length, 0);
   assert.equal(loader.getExtensions().extensions.filter(extension => extension.path.endsWith('/src/subagents-extension.ts')).length, 1);
-  return { session, events };
+  return { session, events, services: { cwd: root, agentDir, modelRuntime: runtime }, diagnostics: [] };
+}
+async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
+  const loaded = await loadSession({ sessionManager }), { session } = loaded;
+  await session.bindExtensions({ onError: error => errors.push(error.message), mode,
+    ...(notify && { uiContext: { ...session.extensionRunner.getUIContext(), notify } }) });
+  return loaded;
 }
 async function call(session, name, args) {
   session.setActiveToolsByName([...session.getActiveToolNames(), name]);
@@ -725,7 +729,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
 `, { mode: 0o700 });
   const owner = coordinator ?? (await create()).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');
-  let ownerStopped = false;
+  let ownerStopped = false, revisionHost;
   const stop = async session => {
     await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose();
   };
@@ -883,19 +887,92 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       const { publicationBase: _publicationBase, ...subject } = stage;
       return { ...subject, role, model: role, head, attempt };
     };
-    faux.setResponses([
-      () => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command: `git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -m 'Revised candidate'` })], { stopReason: 'toolUse' }),
-      () => ai.fauxAssistantMessage('Controlled revision; not acceptance.'),
-    ]);
-    const engineer = await call(owner, 'fight_build_stage', revision('engineer', head));
-    assert.equal(engineer.isError, false, text(engineer));
-    const revised = JSON.parse(text(engineer)).settledCandidate.head;
+    const engineerRequest = revision('engineer', head);
+    const commitRevision = () => shell(`git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -m 'Revised candidate'`);
+    let revised;
+    if (candidateScope) {
+      faux.setResponses([commitRevision, () => ai.fauxAssistantMessage('Controlled revision; not acceptance.')]);
+      const engineer = await call(owner, 'fight_build_stage', engineerRequest);
+      assert.equal(engineer.isError, false, text(engineer));
+      revised = JSON.parse(text(engineer)).settledCandidate.head;
+    } else {
+      const originFile = owner.sessionManager.getSessionFile();
+      const remote = join(fixture, `${task}-revision.git`);
+      git('init', '--bare', remote);
+      git('remote', 'set-url', '--push', 'origin', remote);
+      git('push', 'origin', `${head}:refs/heads/${branch}`);
+      const remoteRefs = () => execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' });
+      const beforeRefs = remoteRefs(), beforeStarts = starts, notices = [];
+      const request = 'Record a controlled revision.\nFix locally, no push.';
+      const command = `/skill:build ${task} --revise ${request}`;
+      const newManager = sdk.SessionManager.create(root, settingsData.sessionDir), incoming = newManager.getSessionId();
+      let switching, switches = 0, seen = 0;
+      revisionHost = await sdk.createAgentSessionRuntime(loadSession, { cwd: root, agentDir, sessionManager: newManager });
+      const bind = session => session.bindExtensions({ mode: 'tui', onError: error => errors.push(error.message),
+        uiContext: { ...session.extensionRunner.getUIContext(), notify: message => notices.push(message) },
+        commandContextActions: { switchSession: (file, options) => {
+          assert.equal(file, originFile);
+          switches++;
+          return switching = revisionHost.switchSession(file, options);
+        } } });
+      revisionHost.setRebindSession(bind);
+      await bind(revisionHost.session);
+      revisionHost.session.sessionManager.appendMessage({ role: 'user', content: 'Unrelated incoming session.', timestamp: Date.now() });
+      revisionHost.session.sessionManager.appendMessage(ai.fauxAssistantMessage('Start the cross-session fixture.'));
+      assert.notEqual(incoming, parent);
+      await revisionHost.session.prompt(command);
+      assert.match(notices.at(-1), /Active Build owner/);
+      await stop(owner); ownerStopped = true;
+      writeFileSync(join(bin, 'published-head'), a);
+      await revisionHost.session.prompt(command);
+      assert.match(notices.at(-1), /exact open PR head changed/);
+      assert.equal(switches, 0);
+      assert.equal(starts, beforeStarts);
+      assert.equal(git('rev-parse', branch), head);
+      assert.equal(remoteRefs(), beforeRefs);
+      assert.equal(readFileSync(receipt, 'utf8'), original);
+      writeFileSync(join(bin, 'published-head'), head);
+      writeFileSync(join(engineerRequest.attempt, 'request.md'), request);
+      faux.setResponses([context => {
+        seen++;
+        assert.equal(revisionHost.session.sessionId, parent);
+        const prompt = context.messages.findLast(message => message.role === 'user').content[0].text;
+        assert.ok(prompt.endsWith(`\n\nOperator's requested revision:\n${request}`));
+        assert.ok(prompt.includes(run) && prompt.includes(pr) && prompt.includes(head));
+        assert.ok(prompt.includes('1 used, 5 approved, 4 available'));
+        assert.ok(revisionHost.session.getActiveToolNames().includes('fight_build_stage'));
+        return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', engineerRequest)], { stopReason: 'toolUse' });
+      }, context => {
+        const binding = stageBinding(globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session.sessionManager);
+        assert.deepEqual([binding.parent, binding.checkout, binding.head], [parent, checkout, head]);
+        assert.notEqual(binding.sessionId, parent);
+        assert.ok(context.messages.findLast(message => message.role === 'user').content.some(block => block.text?.includes(request)));
+        return commitRevision();
+      }, () => ai.fauxAssistantMessage('Controlled revision; not acceptance.'),
+      () => ai.fauxAssistantMessage('Controlled local revision only.')]);
+      await revisionHost.session.prompt(command);
+      await new Promise(resolve => setImmediate(resolve));
+      assert.ok(switching, `Revision did not reach the original session: ${notices.slice(2).join('; ')}`);
+      assert.deepEqual(await switching, { cancelled: false });
+      assert.deepEqual([switches, seen, starts], [1, 1, beforeStarts + 1]);
+      const engineer = JSON.parse(readFileSync(join(engineerRequest.attempt, 'sdk-outcome.json'), 'utf8'));
+      assert.deepEqual([engineer.parent, engineer.admitted, engineer.executionSettled, engineer.repairsUsed], [parent, true, true, 1]);
+      assert.ok(engineer.settledCandidate, JSON.stringify(engineer));
+      assert.notEqual(engineer.session, incoming);
+      assert.notEqual(engineer.session, parent);
+      revised = engineer.settledCandidate.head;
+      assert.equal(git('rev-list', '--count', `${head}..${revised}`), '1');
+      assert.equal(remoteRefs(), beforeRefs);
+      assert.equal(readFileSync(receipt, 'utf8'), original);
+      console.log('PASS: cross-session revision reached the provider once in the original Build and started one fresh Engineer; live owner and stale PR refused, remote refs unchanged');
+    }
+    const revisionOwner = revisionHost?.session ?? owner;
     for (const [role, path] of reports) {
       const original = Buffer.from(reportText(role, a)), next = reportText(role, revised);
       if (role === 'reviewer') {
         writeFileSync(path, next);
-        await refused(owner, revision(role, revised, 'revision-reviewer-refused'), /canonical report disagrees/, 'changed prior report bytes block replacement');
-        if (!candidateScope) await refused(owner, revision(role, revised, 'revision-reviewer-held'), /original reviewer report owner/, 'unchanged prior report holds without dispatch');
+        await refused(revisionOwner, revision(role, revised, 'revision-reviewer-refused'), /canonical report disagrees/, 'changed prior report bytes block replacement');
+        if (!candidateScope) await refused(revisionOwner, revision(role, revised, 'revision-reviewer-held'), /original reviewer report owner/, 'unchanged prior report holds without dispatch');
         writeFileSync(path, original);
       }
       const request = revision(role, revised);
@@ -903,7 +980,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
         () => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' }),
         () => ai.fauxAssistantMessage('Controlled fresh report; not acceptance.'),
       ]);
-      const result = await call(owner, 'fight_build_stage', request);
+      const result = await call(revisionOwner, 'fight_build_stage', request);
       assert.equal(result.isError, false, text(result));
       const row = JSON.parse(text(result));
       assert.deepEqual(readFileSync(row.priorReport.path), original);
@@ -913,6 +990,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     }
     console.log('PASS: revised SDK Review and QA replaced canonical reports while retaining verified original bytes');
   } finally {
+    if (revisionHost) await revisionHost.dispose();
     if (!ownerStopped && !coordinator) await stop(owner);
     process.env.PATH = originalPath;
     git('remote', 'remove', 'origin');
