@@ -757,5 +757,5 @@
 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | ready-for-agent | — |
 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | ready-for-agent | — |
-| [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | ready-for-agent | — |
+| [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | done | — |
 <!-- /planning:records -->
