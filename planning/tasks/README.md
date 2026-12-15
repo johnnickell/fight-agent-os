@@ -752,7 +752,20 @@
 | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | done | — |
 | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | done | — |
-| [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | ready-for-agent | — |
+| [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | done | — |
 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | ready-for-agent | — |
 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
+| [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | ready-for-agent | — |
+| [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | ready-for-agent | — |
+| [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | done | — |
+| [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | ready-for-agent | — |
+| [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | ready-for-agent | — |
+| [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | ready-for-agent | — |
+| [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | ready-for-agent | — |
+| [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
+| [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | ready-for-agent | — |
+| [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | ready-for-agent | — |
+| [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | ready-for-agent | — |
+| [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | ready-for-agent | — |
+| [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | ready-for-agent | — |
 <!-- /planning:records -->

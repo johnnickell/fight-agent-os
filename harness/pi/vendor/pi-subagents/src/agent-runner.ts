@@ -808,6 +808,66 @@ function reopenSession(file: string, parentSessionFile: string | undefined, sess
   return SessionManager.forkFrom(file, opened.getCwd(), sessionDir, { parentSession: parentSessionFile });
 }
 
+// The registry can inspect exactly what this process would load for a fresh
+// child without constructing a session, binding extensions or prompting.
+export async function loadAgentResources(ctx: ExtensionContext, effectiveCwd: string, options: {
+  config: ReturnType<typeof getConfig>; configCwd: string; isolated?: boolean; evidenceOnly?: boolean; noSkills: boolean; systemPrompt?: string;
+}) {
+  const { config, configCwd, isolated, evidenceOnly, noSkills, systemPrompt } = options;
+  const extensions = isolated ? false : config.extensions;
+  const noExtensions = extensions === false;
+  const spec = Array.isArray(extensions) ? parseExtensionsSpec(extensions, configCwd) : undefined;
+  const keepNames = spec?.names ?? new Set<string>();
+  const excludeNames = new Set((isolated ? [] : config.excludeExtensions ?? []).map(name => name.toLowerCase()));
+  const loadAll = extensions === true || spec?.wildcard === true;
+  let discoveredNames: Set<string> | undefined;
+  const extensionsOverride: ((base: LoadExtensionsResult) => LoadExtensionsResult) | undefined =
+    noExtensions || (loadAll && !excludeNames.size) ? undefined : (base) => {
+      discoveredNames = new Set(base.extensions.flatMap(e => extensionCanonicalNames(e.path)));
+      return {
+        ...base,
+        extensions: base.extensions.filter(e => {
+          if (e.path === `<inline:${SCOPE_GATE_NAME}>`) return true;
+          const names = extensionCanonicalNames(e.path);
+          return !names.some(name => excludeNames.has(name)) && (loadAll || names.some(name => keepNames.has(name)));
+        }),
+      };
+    };
+  const agentDir = getAgentDir(), projectTrusted = ctx.isProjectTrusted();
+  const settingsManager = evidenceOnly
+    ? SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } })
+    : sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted }));
+  // A checkout override uses the parent's config and trust for loading, but
+  // does not grant trust in the child cwd to MCP or other bound extensions.
+  const sessionSettingsManager = evidenceOnly || resolve(effectiveCwd) === resolve(configCwd) ? settingsManager :
+    Object.assign(sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted })), { isProjectTrusted: () => false });
+  const nestedCallGate: NestedCallGate = {};
+  const loader = new DefaultResourceLoader({
+    settingsManager,
+    extensionFactories: [
+      { name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
+      { name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
+      { name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },
+      ...(noExtensions ? [] : [scopeGateExtension(nestedCallGate)]),
+    ],
+    disabledBuiltinExtensions: process.argv.some(a => a === "--no-extensions" || a === "-ne")
+      ? ["codemode", "tool-search", "mcp"] : process.argv.includes("--no-mcp") ? ["mcp"] : undefined,
+    cwd: configCwd,
+    agentDir,
+    noExtensions,
+    additionalExtensionPaths: spec?.paths.length ? spec.paths : undefined,
+    extensionsOverride,
+    noSkills,
+    noPromptTemplates: true,
+    noThemes: true,
+    noContextFiles: true,
+    systemPromptOverride: () => systemPrompt,
+    appendSystemPromptOverride: () => [],
+  });
+  await runInChildSessionContext(() => loader.reload());
+  return { agentDir, loader, settingsManager, sessionSettingsManager, nestedCallGate, discoveredNames, keepNames, excludeNames, noExtensions };
+}
+
 export async function runAgent(
   ctx: ExtensionContext,
   type: SubagentType,
@@ -836,11 +896,6 @@ export async function runAgent(
   // Resolved here, not by each caller: mention and RPC spawns pass no `isolated`,
   // and the agent file's value must hold on every path.
   const isolated = options.evidenceOnly || (agentConfig?.isolated ?? options.isolated);
-  // Resolve extensions/skills: isolated overrides to false
-  const extensions = isolated ? false : config.extensions;
-  // Nulling excludes under isolated also suppresses the orphaned-exclude warning —
-  // isolation is an intentional override, not a misconfiguration.
-  const excludeExtensions = isolated ? undefined : config.excludeExtensions;
   const skills = isolated ? false : config.skills;
 
   // Skill preloading: when skills is string[], preload their content into prompt
@@ -892,8 +947,6 @@ export async function runAgent(
   // Still pass noSkills: true since we don't need the skill loader to load them again.
   const noSkills = skills === false || Array.isArray(skills);
 
-  const agentDir = getAgentDir();
-
   // Extension loading:
   // - true  → all default-discovered extensions
   // - false → none (noExtensions)
@@ -914,98 +967,9 @@ export async function runAgent(
   const { extNames, narrowing } = parseExtSelectors(
     isolated ? [] : (agentConfig?.extSelectors ?? []),
   );
-  const noExtensions = extensions === false;
-
-  const extensionsSpec = Array.isArray(extensions)
-    ? parseExtensionsSpec(extensions, configCwd)
-    : undefined;
-  const keepNames = extensionsSpec?.names ?? new Set<string>();
-  // `exclude_extensions:` is a denylist applied AFTER the include set — exclude wins.
-  // Plain canonical names only (case-insensitive). Note: excluded extensions'
-  // factories still run once during reload() (see comment above) — exclusion
-  // suppresses handler binding and tool registration; it is not a sandbox.
-  const excludeNames = new Set((excludeExtensions ?? []).map((n) => n.toLowerCase()));
+  const { agentDir, loader, settingsManager, sessionSettingsManager, nestedCallGate, discoveredNames, keepNames, excludeNames, noExtensions } =
+    await loadAgentResources(ctx, effectiveCwd, { config, configCwd, isolated, evidenceOnly: options.evidenceOnly, noSkills, systemPrompt });
   const hasExcludes = excludeNames.size > 0;
-  // The override filters loaded extensions down to `keepNames` minus `excludeNames`.
-  // It's only needed when we're neither loading everything without excludes
-  // (`extensions: true` or a `"*"` wildcard) nor nothing (`noExtensions`).
-  const loadAll = extensions === true || extensionsSpec?.wildcard === true;
-  const additionalExtensionPaths = extensionsSpec?.paths.length ? extensionsSpec.paths : undefined;
-  // Pre-filter discovered set, captured by the override — the exclude-typo warning
-  // must compare against this, not the surviving set (absence from survivors is
-  // an exclude *succeeding*).
-  let discoveredNames: Set<string> | undefined;
-  const extensionsOverride: ((base: LoadExtensionsResult) => LoadExtensionsResult) | undefined =
-    noExtensions || (loadAll && !hasExcludes)
-      ? undefined
-      : (base) => {
-          discoveredNames = new Set(base.extensions.flatMap((e) => extensionCanonicalNames(e.path)));
-          return {
-            ...base,
-            extensions: base.extensions.filter((e) => {
-              if (e.path === `<inline:${SCOPE_GATE_NAME}>`) return true; // ours, not the agent's
-              const canons = extensionCanonicalNames(e.path);
-              if (canons.some((n) => excludeNames.has(n))) return false; // exclude wins
-              return loadAll || canons.some((n) => keepNames.has(n));
-            }),
-          };
-        };
-
-  // The child inherits the parent's project-trust decision. pi's SettingsManager
-  // defaults to trusted, so without this a subagent in a project the user declined
-  // to trust would load its `.pi` extensions and settings, and pi's built-in MCP
-  // would start the stdio servers in its `.pi/mcp.json`.
-  const projectTrusted = ctx.isProjectTrusted();
-  const settingsManager = options.evidenceOnly
-    ? SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } })
-    : sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted }));
-  // That trust covers the parent's project (`configCwd`), not a directory a spawn
-  // was sent into. The session answers `ctx.isProjectTrusted()` for its own cwd,
-  // which pi's MCP uses to read `<cwd>/.pi/mcp.json` — so a cross-directory session
-  // keeps the parent project's settings but reports its cwd as untrusted. The
-  // loader keeps the trusted manager: it loads the parent project's extensions.
-  const sessionSettingsManager =
-    options.evidenceOnly || resolve(effectiveCwd) === resolve(configCwd)
-      ? settingsManager
-      : Object.assign(sessionPackages(SettingsManager.create(configCwd, agentDir, { projectTrusted })), {
-          isProjectTrusted: () => false,
-        });
-  const nestedCallGate: NestedCallGate = {};
-
-  const loader = new DefaultResourceLoader({
-    settingsManager,
-    // pi's CLI hands its built-in extensions to the loader it builds; this one starts
-    // with none. Forwarded as `builtin:` resources they load as in the main session —
-    // default-on, disabled by `-builtin:<name>` in settings — and the per-agent
-    // allowlist filters them like any other extension. pi's `llama.cpp` built-in is
-    // CLI-only (not exported). Fresh factories per spawn: MCP state lives in the closure.
-    extensionFactories: [
-      { name: "codemode", factory: createCodemodeExtension(), builtin: true, replaceable: true },
-      { name: "tool-search", factory: createToolSearchExtension(), builtin: true, replaceable: true },
-      { name: "mcp", factory: createMcpExtension(), builtin: true, replaceable: true },
-      // Under `noExtensions` the static allowlist gates the registry itself.
-      ...(noExtensions ? [] : [scopeGateExtension(nestedCallGate)]),
-    ],
-    // Mirrors pi's CLI: `--no-mcp` keeps MCP out of subagents too, and `--no-extensions`
-    // keeps all the built-ins out. Discovered extensions still follow `extensions:`.
-    disabledBuiltinExtensions: process.argv.some((a) => a === "--no-extensions" || a === "-ne")
-      ? ["codemode", "tool-search", "mcp"]
-      : process.argv.includes("--no-mcp")
-        ? ["mcp"]
-        : undefined,
-    cwd: configCwd,
-    agentDir,
-    noExtensions,
-    additionalExtensionPaths,
-    extensionsOverride,
-    noSkills,
-    noPromptTemplates: true,
-    noThemes: true,
-    noContextFiles: true,
-    systemPromptOverride: () => systemPrompt,
-    appendSystemPromptOverride: () => [],
-  });
-  await runInChildSessionContext(() => loader.reload());
 
   // Plain entries in `tools:` are expected to be built-in names (extension tools
   // go through `ext:`), so an unknown name there is unambiguously a typo. Previously

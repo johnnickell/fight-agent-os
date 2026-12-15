@@ -20,7 +20,7 @@ import { hasAgentBadge, renderAgentName } from "./agent-color.js";
 import { buildNewAgentFile, disableInContent, enableInContent, isEmptyStub, locateAgentFile, personalAgentsDir, projectAgentsDir, serializeAgentFile } from "./agent-file-toggle.js";
 import { AgentManager, isTopLevelAgent } from "./agent-manager.js";
 import { AGENT_RECORD_ENTRY_TYPE, type AgentRecordEntryData, agentRecordEntryData, findAgentRecordEntry, reopenTarget } from "./agent-record-entry.js";
-import { getAgentConversation, getDefaultMaxTurns, getGraceTurns, getRememberAgents, normalizeMaxTurns, resolveEffectiveMaxTurns, SUBAGENT_TOOL_NAMES, setDefaultMaxTurns, setGraceTurns, setRememberAgents, steerAgent } from "./agent-runner.js";
+import { getAgentConversation, getDefaultMaxTurns, getGraceTurns, getRememberAgents, loadAgentResources, normalizeMaxTurns, resolveEffectiveMaxTurns, SUBAGENT_TOOL_NAMES, setDefaultMaxTurns, setGraceTurns, setRememberAgents, steerAgent } from "./agent-runner.js";
 import { rowDescription, sourceIndicator, sourceLegend } from "./agent-source-badge.js";
 import { BUILTIN_TOOL_NAMES, getAgentConfig, getAllTypes, getAvailableTypes, getConfig, getFallbackSubagent, isDefaultsDisabled, NO_FALLBACK, registerAgents, resolveSpawnType, resolveType, setDefaultsDisabled, setFallbackSubagent } from "./agent-types.js";
 import { inChildSessionContext } from "./child-context.js";
@@ -821,6 +821,17 @@ export default function (pi: ExtensionAPI, defaultsPath?: string) {
     waitForAll: () => manager.waitForAll(),
     hasRunning: () => manager.hasRunning(),
     spawn: spawnTopLevel,
+    async checkExtensions(ctx: ExtensionContext, type: string, checkout: string, check: (loaded: unknown) => void) {
+      const parent = currentCtx;
+      if (!parent || parent.sessionManager !== ctx.sessionManager) throw new Error("No active owning session");
+      reloadCustomAgents();
+      const dispatch = resolveSpawnType(type);
+      if (!dispatch.ok) throw new Error(dispatch.message);
+      const { loader } = await loadAgentResources(parent, checkout, { config: getConfig(dispatch.type),
+        isolated: getAgentConfig(dispatch.type)?.isolated, configCwd: parent.cwd, noSkills: true });
+      if (currentCtx !== parent) throw new Error("Owning session changed during extension check");
+      check(loader.getExtensions());
+    },
     getRecord: (id: string) => {
       const record = manager.getRecord(id);
       return record !== undefined && isTopLevelAgent(record) ? record : undefined;

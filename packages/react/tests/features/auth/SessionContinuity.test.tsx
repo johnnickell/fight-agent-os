@@ -53,7 +53,7 @@ describe('accessible session restoration and expiry', () => {
       await restore;
     });
     expect(screen.getByRole('heading', { name: 'You’re signed in' })).toHaveFocus();
-    expect(screen.getByRole('status')).toHaveTextContent('does not establish roles or permissions');
+    expect(screen.getByRole('status')).toHaveTextContent('This browser has an active session.');
   });
   it('focuses/announces expiry, admits only explicit sign-in and clears mounted fields on a new terminal signal', async () => {
     const { coordinator } = mount(Promise.resolve(apiFailure('authentication')));

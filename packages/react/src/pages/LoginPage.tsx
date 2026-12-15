@@ -72,9 +72,7 @@ export function LoginPage({
               You’re signed in
             </h2>
             <Notice tone="success" title="Session established">
-              Your password has been cleared. The authenticated dashboard and account controls are
-              not available yet. Access stays only in this page’s memory. You can end this session
-              below.
+              Your password has been cleared from this page.
             </Notice>
           </CurrentSessionControls>
         ) : state === 'loading' ? (

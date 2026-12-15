@@ -61,8 +61,7 @@ export function SessionContinuity({
       ) : state.status === 'authenticated' ? (
         <>
           <Notice title="Session established" tone="success">
-            Access stays only in volatile memory. The authenticated dashboard and account controls
-            are not available yet. This does not establish roles or permissions.
+            This browser has an active session.
           </Notice>
           <Button
             onClick={() => {
