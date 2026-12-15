@@ -32,8 +32,8 @@ Unimplemented Jev-specific plans (typed MCP judgments, semantic assessment/ranki
 not live suppliers and are not delivered by native tools. They retain the amendment's explicit supplier-decision
 hold. Historical planning approvals and usage receipts are preserved, not reinterpreted as active integration.
 
-The [source-linked runtime view](../../docs/engineering/native-workflow/README.md) shows the surviving suppliers
-and native-tool independence at the implementation revision.
+For current stage dispatch and recovery, see [Build outcomes and recovery](SUBAGENTS.md#outcomes-reports-and-recovery).
+The [historical runtime view](../../docs/engineering/native-workflow/README.md) records the earlier SDK migration.
 
 ## Standalone project skills
 

@@ -1,8 +1,10 @@
-# Native Pi TASK checkout intake
+# Historical native Pi TASK checkout intake
 
-**Existing implementation** at `3d4b64c95464ad47aeb1ac72bee0565add71f074`.
-This view follows fresh Agent OS Build and direct Work, including Work re-entry after an inspection.
-Pi does not change the terminal's current directory; it records which checkout the workflow must use.
+This trace records `3d4b64c95464ad47aeb1ac72bee0565add71f074`, before TASK-00764 removed
+selection-based stops. Today Pi records the checkout for the requested TASK without changing the
+terminal's directory. Stage admission checks the checkout and candidate for the requested run, not the
+last selection. Follow the current [Build guidance](../../../harness/pi/SUBAGENTS.md#all-role-build-default)
+or [Work guidance](../../../.pi/skills/work/SKILL.md), not the historical decisions below.
 
 ![Native Pi TASK checkout intake](intake-flow.png)
 

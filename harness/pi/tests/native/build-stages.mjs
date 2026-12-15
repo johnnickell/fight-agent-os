@@ -583,24 +583,54 @@ try {
 // The native terminal journey is qualified separately; this creates no operator authority.
 const recoverInterruptedBuild = async (between) => {
   const { resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
-  const task = 'TASK-00317', branch = git('branch', '--show-current'), head = git('rev-parse', 'HEAD');
-  const run = join(root, '.runs/build', task, 'legacy-run'), context = join(run, 'context.md');
-  const record = join(run, 'record.md');
-  mkdirSync(run, { recursive: true });
+  const task = 'TASK-00317', branch = 'feature/task-00317-intake', checkout = join(fixture, 'intake-checkout');
+  const taskPath = 'planning/tasks/00317-TASK.md';
+  mkdirSync(join(root, 'harness/pi'), { recursive: true });
+  mkdirSync(join(root, 'planning/tasks'), { recursive: true });
+  writeFileSync(join(root, 'harness/pi/package.json'), JSON.stringify({ name: '@fight/agent-os-pi' }));
+  writeFileSync(join(root, taskPath), '---\nid: TASK-00317\ntitle: Intake fixture\nstatus: ready-for-agent\nblocked_by:\n---\n');
+  git('add', 'harness/pi/package.json', taskPath);
+  git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled intake target');
+  const head = git('rev-parse', 'HEAD');
+  git('update-ref', 'refs/remotes/origin/develop', head);
+  git('remote', 'add', 'origin', join(fixture, 'intake-unused.git'));
+  git('worktree', 'add', '-b', branch, checkout);
+  const manager = sdk.SessionManager.create(root, settingsData.sessionDir), parent = manager.getSessionId();
+  const run = join(root, '.runs/build', task, `${parent}-build`), context = join(run, 'context.md');
+  const record = join(checkout, taskPath);
+  const { session: intake } = await create(manager, { mode: 'tui' });
+  const userText = ({ content }) => typeof content === 'string' ? content :
+    content.map(block => block.type === 'text' ? block.text : '').join('\n');
+  const checkFact = input => {
+    const fact = input.split('\n').find(line => line.startsWith('Native Pi'));
+    assert.ok(fact?.includes(checkout) && fact.includes(branch) && fact.includes(head), input);
+    assert.ok(fact.includes(task) && !fact.includes('Use only'), fact);
+  };
+  try {
+    for (const skill of ['work', 'build']) {
+      faux.setResponses([({ messages }) => {
+        checkFact(userText(messages.findLast(message => message.role === 'user')));
+        assert.match(userText(messages.findLast(message => message.role === 'user')), new RegExp(`<skill name="${skill}"`));
+        return ai.fauxAssistantMessage(`Controlled ${skill} intake and pause.`);
+      }]);
+      await intake.prompt(`/skill:${skill} ${task} --checkout ${checkout}`, { source: 'interactive' });
+      assert.equal(intake.messages.at(-1).stopReason, 'stop', JSON.stringify(intake.messages.at(-1)));
+    }
+    assert.ok(existsSync(run), 'native Build reserved its original run');
+  } finally {
+    await intake.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); intake.dispose();
+    git('remote', 'remove', 'origin');
+  }
   writeFileSync(context, 'Controlled target and original scope; no publication.');
-  writeFileSync(record, '# TASK-00317\nControlled pause at Review 24, finding R18.');
-  writeFileSync(join(run, 'ledger.md'), 'Review attempt 24 requested R18; no publication.');
+  writeFileSync(join(run, 'ledger.md'), preparedStart({ checkout, branch, head, repairsUsed: 0, repairLimit: 10 }) +
+    'Review attempt 24 requested R18; no publication.');
   const requestFor = (name, role, repairsUsed, repairLimit, repair = false) => {
     const attempt = join(run, name); mkdirSync(attempt);
     writeFileSync(join(attempt, 'request.md'), 'Controlled SDK continuation. No genuine verdict or publication.');
-    return { checkout: root, base: root, head, branch, task, role, attempt, context, record,
+    return { checkout, base: root, head, branch, task, role, attempt, context, record,
       provider: 'faux', model: role, thinking: 'high', timeout: 20, repairsUsed, repairLimit, repair };
   };
-  const manager = sdk.SessionManager.create(root, settingsData.sessionDir), parent = manager.getSessionId();
-  // Seed the same persisted selection and legacy approval format that real Pi uses.
-  manager.appendCustomEntry('fight-workflow-role-v3', { sessionId: parent, launcher: null, role: 'qa',
-    skill: 'build', taskId: task, checkout: null, checkoutRoot: root, mode: 'default' });
-  manager.appendMessage({ role: 'user', content: 'Controlled original Build; R18 waits for repair 11.', timestamp: Date.now() });
+  // Seed only the intervening legacy history and approval; intake came from a real Pi prompt.
   for (let index = 1; index <= 24; index++) {
     const role = index % 2 ? 'engineer' : 'reviewer', used = Math.min(10, Math.floor((index - 1) / 2));
     const data = { ...requestFor(`legacy-${index}`, role, used, 10, role === 'engineer' && used > 0),
@@ -637,11 +667,18 @@ const recoverInterruptedBuild = async (between) => {
     await between(owner);
     assert.deepEqual(related(), saved);
     assert.equal(owner.sessionId, parent);
-    const resumed = await owner.extensionRunner.emitInput(`/skill:build ${task}`, undefined, 'interactive');
-    assert.equal(resumed.action, 'transform');
-    assert.ok(resumed.text.includes('11 used, 15 approved, 4 available'));
+    faux.setResponses([({ messages }) => {
+      const inputs = messages.filter(message => message.role === 'user').map(userText);
+      assert.equal(inputs.filter(input => input.includes('Native Pi') && input.includes(checkout)).length, 2);
+      const resumed = inputs.at(-1);
+      for (const fact of [task, checkout, run, '11 used, 15 approved, 4 available']) assert.ok(resumed.includes(fact), resumed);
+      assert.ok(!resumed.includes('Use only'), resumed);
+      return ai.fauxAssistantMessage('Controlled continuation after actual resume intake.');
+    }]);
+    await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
+    assert.equal(owner.messages.at(-1).stopReason, 'stop', JSON.stringify(owner.messages.at(-1)));
     const state = JSON.parse(text(await call(owner, 'fight_workflow_status', { task })));
-    assert.equal(state.workflow.checkout, root);
+    assert.equal(state.workflow.checkout, checkout);
     assert.equal(state.workflow.taskId, task);
     assert.deepEqual(related(), saved);
   } finally { await stop(); }
@@ -656,7 +693,7 @@ const recoverInterruptedBuild = async (between) => {
       assert.equal(JSON.parse(text(result)).acceptance, false);
     }
   } finally { await stop(); }
-  console.log('PASS: TASK-00317 recovery, one repair debit, unsettled hold, fresh Review/QA/Land reachability');
+  console.log('PASS: model-visible Work and Build intake, B delivery, model-visible A resume, original checkout and 11/15 repairs; later stages reachable only');
 };
 // Land records the PR while settling the actual SDK worker, even if its checkout is gone.
 const verifyPublishedLand = async (retained = false, coordinator) => {
@@ -881,7 +918,8 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     git('remote', 'remove', 'origin');
   }
 };
-await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
+// The retained-installation bridge below is for publication compatibility, not the old intake wording.
+if (!candidateScope) await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
 // The cross-TASK fixture retires its checkout; use a different TASK/run for the standalone recovery case.
 await verifyPublishedLand();
 await verifyPublishedLand(true);

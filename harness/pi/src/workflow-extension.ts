@@ -83,8 +83,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     } });
   const hasSkill = (name: string) => pi.getCommands().some(command =>
     command.source === 'skill' && command.name === `skill:${name}`);
-  const selectedCheckout = ({ checkout, branch, head }: { checkout: string; branch: string; head: string }) =>
-    `Native Pi selected ${checkout} on ${branch} at ${head}. Use only this checkout for source and Git work; Pi’s working directory has not changed.`;
+  const selectedCheckout = (task: string, { checkout, branch, head }: { checkout: string; branch: string; head: string }) =>
+    `Native Pi selected ${checkout} on ${branch} at ${head} for ${task}. Pi’s working directory has not changed.`;
   pi.on('session_start', async (event, ctx) => {
     sessionId = ctx.sessionManager.getSessionId(); failure = undefined; question = undefined;
     try {
@@ -206,7 +206,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const handoff: { run: RecoveredBuild; from: string | undefined; requestedCheckout?: string; continueBuild?: boolean; error?: unknown } =
         { run, requestedCheckout, from: ctx.sessionManager.getSessionFile() };
       try {
-        if (typeof ctx.switchSession !== 'function') throw new Error('This Pi terminal cannot switch sessions through an extension. Reopen the original Build terminal.');
+        if (typeof ctx.switchSession !== 'function') throw new Error('This Pi client cannot switch sessions through an extension. Resume the recorded Build session file to continue that run.');
         buildResumeHandoffs.set(run.parent, handoff);
         await ctx.switchSession(run.file, { withSession: async next => {
           try {
@@ -261,7 +261,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 workflow.input(event.text, event.source, hasSkill, persistRole, { checkout: target.checkout,
                   kind: saved?.kind ?? (requested.checkout ? 'explicit' : 'default') });
                 publishWorkflow(ctx.sessionManager, workflow);
-                return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(target)}` };
+                return { action: 'transform' as const, text: `${event.text}\n\n${selectedCheckout(task!, target)}` };
               } catch (error) { if (!owned) releaseBuilds(sessionId, taskDir); throw error; }
             }
           } catch (error) {
@@ -342,7 +342,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
                     }
                     current = await locate();
                     if (!isDeepStrictEqual(current, run)) {
-                      throw new Error('The original Build or exact publication changed. Reconcile it in this terminal before requesting a revision again.');
+                      throw new Error('The original Build or exact publication changed. Verify the current run and PR before retrying the revision.');
                     }
                     if (pending) {
                       if (pendingRevision(current.previous)?.digest !== pending.digest) {
@@ -389,7 +389,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               pi.appendEntry(intakeType, { task, run: preparedRun });
               publishWorkflow(manager, workflow);
             } catch (error) { releaseBuilds(sessionId, run.taskDir); throw error; }
-            return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(target)}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
+            return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(task, target)}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
           } catch (error) {
             ctx.ui.notify(error instanceof Error ? error.message : 'Build recovery unavailable.', 'warning');
             return { action: 'handled' as const };
