@@ -243,10 +243,11 @@ keeps saved inbox and browser tool opt-ins.
 
 1. Run `./bin/down --worktree /absolute/registered/checkout`. Verify that the selected gateway, routes,
    containers (including Mailpit) and disposable storage are gone, without touching peers.
-2. For explicit retirement of an enrolled worktree, [remove its exact domain binding](LOCAL_DOMAINS.md#retire-a-worktree-binding)
-   and verify that the row is gone while the checkout is still registered. Do not remove source if binding
-   removal failed or its result is uncertain.
+2. For explicit retirement of an enrolled worktree, [retire its exact domain binding](LOCAL_DOMAINS.md#retire-a-worktree-binding)
+   and save the retirement proof outside the checkout. Do not remove source if retirement is uncertain.
 3. Use the [guarded Worktrunk remover](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) for eligible source.
+   For a consumer relying on binding retirement, hold the supplier verification through the guarded source
+   effect. A status snapshot followed by source removal is not proof.
 
 Separately remove ONLY the retired name's owned Herd blocks, preserving every
 other consumer; full-test, gracefully reload and verify unload before exact leaf removal with

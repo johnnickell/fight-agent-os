@@ -10,13 +10,17 @@ namespace Fight\Runtime;
  * Reads and maintains runtime enrollment in the existing local-domain registry
  *
  * @phpstan-type Binding array{
- *     id: string, task: string|null, host: string, mailpit?: string|false, tools?: array<string,string>
+ *     id: string, task: string|null, host: string, instance?: string,
+ *     mailpit?: string|false, tools?: array<string,string>
  * }
  * @phpstan-type Project array{
  *     namespace: string, bindings: array<string,Binding>, app?: string, reserved?: list<string>,
  *     repository_id?: string, primary_project?: string
  * }
- * @phpstan-type Registry array{version: int, projects: array<string,Project>}
+ * @phpstan-type Registry array{
+ *     version: int, projects: array<string,Project>, registry_id?: string,
+ *     retirements?: array<string,array{proof: array<string,string>, superseded: bool}>
+ * }
  */
 final class DomainBinding
 {
@@ -177,7 +181,7 @@ final class DomainBinding
             );
             self::persist($supplier, $data, $installation, $project['namespace'], $next);
 
-            return $next;
+            return self::current($installation, $supplier);
         });
     }
 
@@ -185,20 +189,27 @@ final class DomainBinding
      * Runs one operation while holding the binding lock
      *
      * @template T
-     * @phpstan-param callable(): T $operation
+     * @phpstan-param callable(resource): T $operation
      * @phpstan-return T
      */
-    public static function locked(string $supplier, callable $operation): mixed
+    public static function locked(string $supplier, callable $operation, bool $readOnly = false): mixed
     {
         $lock = dirname(self::registry($supplier)).'/domains/bindings.lock';
-        Native::mkdir(dirname($lock));
+        if (!$readOnly) {
+            Native::mkdir(dirname($lock));
+        }
         Native::require(!is_link($lock), 'Aliased registration lock refused');
-        $handle = @fopen($lock, 'ab');
+        $handle = @fopen($lock, $readOnly ? 'rb' : 'ab');
         Native::require(is_resource($handle), 'Cannot open registration lock');
         try {
-            Native::require(flock($handle, LOCK_EX), 'Cannot lock local-domain registry');
+            Native::require(flock($handle, $readOnly ? LOCK_SH : LOCK_EX), 'Cannot lock local-domain registry');
+            clearstatcache(true, $lock);
+            $opened = fstat($handle);
+            $named = @lstat($lock);
+            Native::require($opened !== false && $named !== false && is_file($lock) && !is_link($lock)
+                && $opened['dev'] === $named['dev'] && $opened['ino'] === $named['ino'], 'Registration lock changed');
 
-            return $operation();
+            return $operation($handle);
         } finally {
             fclose($handle);
         }
@@ -247,19 +258,23 @@ final class DomainBinding
      *
      * @phpstan-param Registry $data
      * @phpstan-param Binding|null $next
+     * @phpstan-param array<string,string>|null $retirement
      */
     public static function persist(
         string $supplier,
         array $data,
         Installation $installation,
         string $zone,
-        ?array $next
+        ?array $next,
+        ?array $retirement = null
     ): void {
         [$key, $marker, $id] = self::native($installation);
         $root = $installation->main;
         self::qualifyZone($data['projects'], $root, $zone);
         $current = self::current($installation, $supplier, $next === null);
-        if ($current === $next) {
+        $previous = $current;
+        unset($previous['instance']);
+        if ($previous === $next) {
             return;
         }
         $label = 'label=com.docker.compose.project='.$installation->project;
@@ -282,6 +297,11 @@ final class DomainBinding
         $data['projects'][$root] ??= ['namespace' => $zone, 'bindings' => []];
         if ($next === null) {
             unset($data['projects'][$root]['bindings'][$key]);
+            if ($retirement !== null) {
+                $operation = $retirement['operation'];
+                Native::require(!isset($data['retirements'][$operation]), 'Retirement operation already committed');
+                $data['retirements'][$operation] = ['proof' => $retirement, 'superseded' => false];
+            }
         } else {
             foreach ($data['projects'] as $peerRoot => $peer) {
                 foreach ($peer['bindings'] as $otherKey => $other) {
@@ -292,7 +312,18 @@ final class DomainBinding
                     );
                 }
             }
-            $data['projects'][$root]['bindings'][$key] = $next;
+            $data['projects'][$root]['bindings'][$key] = $next + ['instance' => Native::uuid()];
+            foreach ($data['retirements'] ?? [] as $operation => $retirement) {
+                $proof = $retirement['proof'];
+                if (
+                    ($proof['root'] === $root && $proof['git_admin'] === $key)
+                    || $proof['checkout'] === $installation->checkout || $proof['checkout_id'] === $next['id']
+                    || $proof['host'] === $next['host']
+                ) {
+                    $retirement['superseded'] = true;
+                    $data['retirements'][$operation] = $retirement;
+                }
+            }
             DomainTool::inventory($data['projects']);
             self::claim($marker, $id, $next['id']);
         }
@@ -332,6 +363,11 @@ final class DomainBinding
         unset($project);
 
         $document = ['version' => $data['version'], 'projects' => (object) $data['projects']];
+        if (isset($data['registry_id'])) {
+            Native::require(isset($data['retirements']), 'Missing registry retirements');
+            $document['registry_id'] = $data['registry_id'];
+            $document['retirements'] = (object) $data['retirements'];
+        }
 
         return Native::json($document, JSON_PRETTY_PRINT);
     }
@@ -353,11 +389,11 @@ final class DomainBinding
      *
      * @return Registry
      */
-    public static function inventory(string $supplier): array
+    public static function inventory(string $supplier, bool $required = false): array
     {
         $path = self::registry($supplier);
         $data = ['version' => 1, 'projects' => []];
-        if (file_exists($path)) {
+        if ($required || file_exists($path)) {
             $document = Native::read($path);
             $object = json_decode($document, flags: JSON_THROW_ON_ERROR);
             Native::require(
@@ -372,9 +408,22 @@ final class DomainBinding
                     'Invalid reservations'
                 );
             }
+            $identified = property_exists($object, 'registry_id') || property_exists($object, 'retirements');
+            Native::require(
+                !$identified || (is_string($object->registry_id ?? null)
+                    && self::uuid($object->registry_id) && is_object($object->retirements ?? null)),
+                'Invalid registry identity or retirements'
+            );
             $data = json_decode($document, true, flags: JSON_THROW_ON_ERROR);
+            foreach ($data['retirements'] ?? [] as $operation => $entry) {
+                Native::require(is_array($entry) && is_bool($entry['superseded'] ?? null)
+                    && DomainRetirement::valid($entry['proof'] ?? null)
+                    && $entry['proof']['operation'] === $operation
+                    && $entry['proof']['registry_id'] === $data['registry_id']
+                    && $entry['proof']['supplier'] === $supplier, 'Invalid retirement record');
+            }
         }
-        $zones = $apps = $hosts = $ids = [];
+        $zones = $apps = $hosts = $ids = $instances = [];
         foreach ($data['projects'] as $root => $project) {
             $zone = $project['namespace'] ?? '';
             Native::require(
@@ -413,6 +462,16 @@ final class DomainBinding
             foreach ($project['bindings'] as $key => $binding) {
                 $id = $binding['id'] ?? '';
                 $host = $binding['host'] ?? '';
+                $instance = $binding['instance'] ?? null;
+                if (isset($data['registry_id'])) {
+                    Native::require(
+                        is_string($instance) && self::uuid($instance) && !isset($instances[$instance]),
+                        'Invalid or duplicated binding instance'
+                    );
+                    $instances[$instance] = true;
+                } else {
+                    Native::require($instance === null, 'Binding instance without a registry identity');
+                }
                 $mailpit = $binding['mailpit'] ?? null;
                 $validInbox = $mailpit === false || (is_string($host) && is_string($mailpit)
                     && preg_match($key === '.' ? '/^[a-z0-9][a-z0-9-]*$/D' : '/^fight-wt-[a-f0-9]{12}$/D', $mailpit)
@@ -553,7 +612,26 @@ final class DomainBinding
      */
     public static function write(string $supplier, array $data): void
     {
+        if (!isset($data['registry_id'])) {
+            $data['registry_id'] = Native::uuid();
+            $data['retirements'] = [];
+            foreach ($data['projects'] as &$project) {
+                foreach ($project['bindings'] as &$binding) {
+                    $binding['instance'] ??= Native::uuid();
+                }
+                unset($binding);
+            }
+            unset($project);
+        }
         Native::writePrivate(self::registry($supplier), self::document($data)."\n");
+    }
+
+    /**
+     * Checks the canonical spelling of a Checkout UUID
+     */
+    public static function uuid(string $id): bool
+    {
+        return preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) === 1;
     }
 
     /**
@@ -623,14 +701,6 @@ final class DomainBinding
         Native::require(self::namespace($host) === $zone, 'Invalid registered hostname');
 
         return $host;
-    }
-
-    /**
-     * Checks the canonical spelling of a Checkout UUID
-     */
-    private static function uuid(string $id): bool
-    {
-        return preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) === 1;
     }
 
     /**

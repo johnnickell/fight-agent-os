@@ -230,10 +230,12 @@ same exact task down.
 
 Ordinary stop or down keeps the worktree's saved Mailpit opt-in. For explicit retirement of an enrolled
 engineering or qualification worktree, follow the [scoped ingress retirement order](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
-after down succeeds and the selected route and resources are gone, [remove and verify the exact domain binding](LOCAL_DOMAINS.md#retire-a-worktree-binding)
-while the checkout is still registered. This is a source-removal prerequisite, including on retry. If binding
-absence is uncertain, retain the checkout and registration, record the hold, and continue independently eligible
-cleanup. Do not treat a failed inventory as proof the worktree was unenrolled.
+after down succeeds and the selected route and resources are gone, [retire the exact domain binding](LOCAL_DOMAINS.md#retire-a-worktree-binding)
+while the checkout is still registered. Save the exact proof outside disposable source before applying the
+removal plan. Use the original supplier's `with-retirement` around the independently guarded cleanup command,
+not around an inventory check. If proof is unavailable, stale or foreign, retain the source and registration
+or any remaining saved runtime/origin evidence. Record the hold and continue independently eligible cleanup.
+A failed inventory does not prove the worktree was unenrolled.
 
 Ordinary builds use Docker's shared builder/cache; downloaded base images and shared build caches are NOT
 task-exclusive. Separate operator maintenance can inspect `docker system df -v` and `docker buildx du`, then use
@@ -302,29 +304,46 @@ The remover clears only ACL entry zero and verifies its removal; it never uses r
 The owner UUID comes from the native macOS account record, whose numeric user ID must match the invoking user.
 Membership lookup can return a synthetic UUID when account access is restricted; it is not ownership proof.
 Unavailable, failed or malformed account lookup holds source removal with an account-access message, separately
-from a genuine ACL mismatch. Rerun the same guarded `bin/runtime finish` from the canonical checkout through
-the host's normal permission mechanism with native macOS account access. This requires neither root nor a
-manual permission repair. Do not guess an owner UUID or bypass the existing publication, consumer, hook,
-data and source guards. Ordinary `bin/down` still runs before any source hold.
+from a genuine ACL mismatch. Retry guarded finish as described below, using the host's normal permission
+mechanism with native macOS account access. This requires neither root nor a manual permission repair.
+Do not guess an owner UUID or bypass the existing publication, consumer, hook, data and source guards.
+Ordinary `bin/down` still runs before any source hold.
 
 Any additional/inherited ACL, another identity or permission, another path (including frontend cache targets),
 nonempty data, symlink, foreign owner or filesystem flag still holds source removal. Runtime-free fixtures do
 not get this exception. A later native removal failure remains incomplete and is reported; this policy does
 not change ordinary startup or strip protections during `bin/down`. For an old blocked checkout such as
-TASK-00576, retire its known disposable output first, then rerun the ordinary guarded `bin/runtime finish`
-from a canonical checkout containing this fix; no separate permission-repair step is needed for qualifying
+TASK-00576, retire its known disposable output first, then follow the guarded finish procedure below from
+a canonical checkout containing this fix. No separate permission-repair step is needed for qualifying
 `.runs`/`var`/`packages/react/dist` targets. The React build writes to the separate runtime output mounted at
 `packages/react/dist`; any files remaining in the source mount target still hold removal.
 
 After independent acceptance, final delivery verification and durable outcomes, Land may call the command
-below from the canonical safe checkout. For a registered worktree, first complete the scoped down and
-binding checks above. Neither `finish` nor the down-only Worktrunk hook removes or verifies the domain binding.
-If it is unknown whether a binding remains, do not call `finish` to remove registered source.
+below from the canonical safe checkout for a worktree known not to be enrolled, after scoped down. Neither
+`finish` nor the down-only Worktrunk hook automatically removes or verifies the domain binding. If enrollment
+is unknown, hold the affected cleanup rather than using plain `finish`.
 
 ```sh
 ./bin/runtime finish --worktree /absolute/checkout --outcome /absolute/surviving/TASK.md \
   --published-oid FULL_OID --pr https://github.com/OWNER/REPO/pull/NUMBER
 ```
+
+For an enrolled Agent OS worktree, run the same guarded command from the canonical safe checkout **inside**
+the original supplier's verification. Use the saved retirement JSON as one argument. The guarded command
+must run synchronously and retain the inherited lock descriptor through the effect.
+
+```sh
+/absolute/supplier/bin/local-domain with-retirement "$proof_json" registered -- \
+  /absolute/safe/checkout/bin/runtime finish --worktree /absolute/checkout \
+  --outcome /absolute/surviving/TASK.md --published-oid FULL_OID --pr https://github.com/OWNER/REPO/pull/NUMBER
+```
+
+On resume, use `registered` if the original source and registration still qualify, or `removed` for a
+remaining guarded effect on saved state after both are gone. Keep the original checkout path and all
+independent delivery, source and runtime checks. A standalone `retirement` result only reports the current
+phase; `with-retirement` must recheck it while running the effect. If verification or the child fails,
+reconcile actual effects before retrying. Keep unverified source, registration and saved state in place.
+Other consumers must supply their own guarded command; this procedure does not change Yii tooling.
 
 For an explicitly selected, published `feature/*` worktree, including a branch without a TASK number,
 finish verifies delivery and automatically retires its Git-ignored

@@ -16,7 +16,8 @@ $usage = [
         ]),
         'plan --app-slug SLUG [--project-root ZONE_OWNER_PATH] [--app-project-root APP_PATH]',
         'ensure [--project-root PATH] [--worktree SELECTOR] [--task TASK-NNNNN]',
-        'apply PLAN | status | install'
+        'apply PLAN | initialize | status [--expect-registry UUID] | install',
+        'retirement PROOF | with-retirement PROOF registered|removed -- /absolute/guarded-command [ARGS...]'
     ]),
     'local-dns'    => '{plan|apply|check|up|down|status|enrollment}',
     'ingress'      => implode("\n  ", [

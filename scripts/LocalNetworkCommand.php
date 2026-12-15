@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Fight\Runtime\DirectHttps;
 use Fight\Runtime\DomainBinding;
 use Fight\Runtime\DomainCommand;
+use Fight\Runtime\DomainRetirement;
 use Fight\Runtime\Ingress;
 use Fight\Runtime\IngressCertificate;
 use Fight\Runtime\IngressClient;
@@ -144,10 +145,45 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
             DomainCommand::apply($supplier, $arguments[0]);
         } elseif ($action === 'install' && $arguments === []) {
             IngressClient::install($source, $supplier);
-        } elseif ($action === 'status' && $arguments === []) {
-            echo DomainBinding::document(DomainBinding::inventory($supplier))."\n";
+        } elseif ($action === 'initialize' && $arguments === []) {
+            DomainBinding::locked($supplier, static function () use ($supplier): void {
+                [$availability, $data] = DomainRetirement::inventory($supplier);
+                Native::require(
+                    in_array($availability, ['available', 'legacy', 'missing'], true),
+                    'Inspect the unusable registry before initialization'
+                );
+                if ($availability !== 'available') {
+                    DomainBinding::write($supplier, $data ?? ['version' => 1, 'projects' => []]);
+                }
+            });
+        } elseif ($action === 'status') {
+            [$selected, $rest] = options($arguments, $showHelp, values: ['--expect-registry']);
+            $expected = $selected['--expect-registry'] ?? null;
+            Native::require(
+                $rest === [] && ($expected === null || DomainBinding::uuid($expected)),
+                'Select an exact expected registry UUID'
+            );
+            [$availability, $data] = DomainRetirement::inventory($supplier, $expected);
+            $document = $data === null ? [] : json_decode(DomainBinding::document($data), flags: JSON_THROW_ON_ERROR);
+            echo Native::json([
+                'availability' => $availability,
+                'registry_id'  => $data['registry_id'] ?? null,
+                'version'      => $data['version'] ?? null,
+                'projects'     => $document->projects ?? null
+            ], JSON_PRETTY_PRINT)."\n";
+            Native::require($data !== null, 'Registry is '.$availability);
+        } elseif ($action === 'retirement' || $action === 'with-retirement') {
+            $proof = json_decode($arguments[0] ?? '', true, flags: JSON_THROW_ON_ERROR);
+            Native::require(DomainRetirement::valid($proof), 'Select the exact saved retirement proof');
+            if ($action === 'retirement' && count($arguments) === 1) {
+                echo Native::json(DomainRetirement::result($supplier, $proof))."\n";
+            } elseif ($action === 'with-retirement' && ($arguments[2] ?? null) === '--') {
+                DomainRetirement::guard($supplier, $proof, $arguments[1], array_slice($arguments, 3));
+            } else {
+                throw new RuntimeException('Select retirement PROOF or with-retirement PROOF PHASE -- COMMAND');
+            }
         } else {
-            throw new RuntimeException('Select plan, apply PLAN, ensure, status or install');
+            throw new RuntimeException('Unknown local-domain operation; see ./bin/local-domain --help');
         }
 
         return;

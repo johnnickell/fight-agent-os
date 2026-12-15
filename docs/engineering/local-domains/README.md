@@ -44,3 +44,24 @@ below navigate the maintained files.
 This view traces the supplier source and the required cooperating-gateway contract. It omits DNS, trust
 enrollment, front-door configuration, app and Mailpit routing, and the retirement procedure. It is not evidence
 that the installed supplier or an ordinary workstation browser can reach the route.
+
+## Worktree binding retirement
+
+![Exact binding retirement and guarded cleanup](retirement-flow.png)
+
+[Editable Python](retirement-flow.py) · [Commands and result contract](../LOCAL_DOMAINS.md#retire-a-worktree-binding)
+
+Existing implementation at `e071423d6bd9cb11382c8c801e6a970d49340594`. The view covers one enrolled binding,
+from its removal plan to the consumer's guarded cleanup. Use `git show e071423d6bd9cb11382c8c801e6a970d49340594:<path>`
+for the exact source; the links below navigate the maintained files.
+
+| Arrow | Source | What the step does |
+| --- | --- | --- |
+| 1a–1b | [`LocalNetworkCommand.php`](../../../scripts/LocalNetworkCommand.php); [`DomainCommand::plan` and `apply`](../../../scripts/Runtime/DomainCommand.php); [`DomainRetirement::proof`](../../../scripts/Runtime/DomainRetirement.php) | Preview emits exact proof to save before apply. Apply rechecks the plan, binding, registry and checkout. Preview does not commit a retirement. |
+| 2 | [`DomainBinding::persist` and `write`](../../../scripts/Runtime/DomainBinding.php); [`DomainCommand::apply`](../../../scripts/Runtime/DomainCommand.php) | With the selected gateway stopped, the same registry rename removes the binding and stores the result. The plan is consumed after the rename. |
+| 3a–3b | [`DomainRetirement::result`, `checkoutState` and `guard`](../../../scripts/Runtime/DomainRetirement.php); [`DomainBinding::locked`](../../../scripts/Runtime/DomainBinding.php) | Under the writer lock, verify the saved proof, check for supersession and check the exact native checkout phase. The Git common directory identity does not depend on a primary hostname assignment. A standalone query is only a snapshot. |
+| 4 | [`DomainRetirement::guard`](../../../scripts/Runtime/DomainRetirement.php); [consumer cleanup contract](../LOCAL_DOMAINS.md#retire-a-worktree-binding) | The supplier runs the synchronous consumer command with the inherited lock descriptor; the consumer enforces its own guards and owns the effect. |
+
+This source trace omits DNS, ingress rendering, certificates and independent consumer guard internals. It
+shows the supplier contract, not automatic adoption by Agent OS or Yii. It does not establish power-loss
+durability or protect against out-of-band registry edits, Git changes or older writers.

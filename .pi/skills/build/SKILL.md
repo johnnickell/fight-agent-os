@@ -260,9 +260,11 @@ For targets without the command, use the [existing consumer qualification](../..
 Verify task ingress retirement through that same runbook: app down removes its route; only scoped owned
 front-door blocks are unloaded with a full test/graceful reload before referenced leaf removal. Preserve peers
 and the shared supplier; report exact loaded/pending names and privilege holds separately from Docker/source.
-Follow [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation):
-complete the applicable binding retirement and verification before the target's guarded finish. Unconfirmed
-binding absence holds source only. Continue when coordinator cleanup is authorized and available.
+Follow [automatic cleanup continuation](../../../docs/engineering/LANDING.md#automatic-cleanup-continuation)
+when coordinator cleanup is authorized and available. For an enrolled worktree, run the actual guarded
+finish inside `with-retirement`, using `registered` for source removal or `removed` for saved-state recovery.
+If proof is unavailable, stale or foreign, keep the affected source and registration or saved state;
+independently eligible Docker and ingress cleanup may continue.
 Use a fresh cleanup-only Land worker only when required and admitted, with the same pinned model/ledger and
 ordinary trusted stage entry. A `stage-target-changed` refusal does not require another user cleanup prompt
 when direct coordinator cleanup remains available; never reset stage history or switch executors to evade it.

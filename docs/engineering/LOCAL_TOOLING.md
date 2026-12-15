@@ -45,10 +45,14 @@ the declaration but retain both readers and leave existing paths and locators al
 declaration keep their own previous allocation and teardown procedures. Do not adopt Agent OS commands for them.
 
 Use `bin/down --worktree /absolute/registered/checkout` before qualifying source removal. Follow the target's
-[resource retirement procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task), including exact
-binding retirement for enrolled worktrees before source removal. Run the target's `bin/runtime finish` from
-its canonical safe checkout only after those checks, delivery verification and durable outcomes.
-Its guarded Worktrunk remover rechecks exact native hooks and source ownership. If the canonical target has
+[resource retirement procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task). After delivery
+verification and durable outcomes, run guarded `bin/runtime finish` from the canonical safe checkout. Use
+plain `finish` only for worktrees known not to be enrolled. For enrolled worktrees, run finish inside
+`with-retirement` using the saved proof: use `registered` for source removal or `removed` to resume
+saved-state cleanup. If proof is unavailable, stale or foreign, keep the affected source and registration
+or saved state; independently eligible Docker and ingress cleanup may continue.
+
+The guarded Worktrunk remover rechecks exact native hooks and source ownership. If the canonical target has
 not yet adopted `bin/down`, keep the application source hold; a provider's remover is not permission to bypass it or copy
 an unreviewed command into an active main checkout. Explicitly owned generated Git fixtures with no runtime
 may use the shared remover's narrow [runtime-free fixture mode](RESOURCE_LIFECYCLE.md#runtime-free-qualification-fixtures),
