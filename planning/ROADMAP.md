@@ -70,18 +70,21 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ### Carry operator decisions through Build
 
-Start with the [report delivery case](tasks/00742-TASK.md). An operator who says “skip the incomplete
-test and move on please” should see exactly what went untested and what happened next. Keep independent
-Review and QA, and explain any remaining obstacle in terms of the actual requirement.
+**Next selection — [delete workflow warnings and stops](tasks/00764-TASK.md).** The operator can change
+direction in the current session. A selected task, Build, Land attempt or agent mode must never stop
+unrelated work. Remove the checks and instructions that cause these refusals, then reassess which of the
+following improvements the simpler harness still needs.
 
-1. [Honor a clear skip](tasks/00756-TASK.md) and [keep suggested checks advisory](tasks/00757-TASK.md)
-   unless the outcome or an applicable rule requires them.
-2. [Carry the original request across handoffs](tasks/00762-TASK.md). “Fix it and open a PR” should reach
-   publication after acceptance without another permission prompt. Preserve narrower instructions too.
-3. [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
-   Keep five as the default and preserve repairs already spent.
-4. [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) and
-   [restore a removed checkout to revise an open PR](tasks/00761-TASK.md) without duplicating work.
+- [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
+  change interrupted publication. Preserve completed work and continue only the steps that remain.
+- [Honor a clear skip](tasks/00756-TASK.md) and [keep suggested checks advisory](tasks/00757-TASK.md).
+  In the [report delivery case](tasks/00742-TASK.md), show what went untested and what happened next.
+- [Carry the original request across handoffs](tasks/00762-TASK.md). “Fix it and open a PR” should reach
+  publication after acceptance without another permission prompt. Preserve narrower instructions too.
+- [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
+  Keep five as the default and preserve repairs already spent.
+- [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) and
+  [restore a removed checkout to revise an open PR](tasks/00761-TASK.md) without duplicating work.
 
 These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
 to reduce conflicts in shared files.
