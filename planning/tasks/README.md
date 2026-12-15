@@ -765,4 +765,5 @@
 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
 | [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | ready-for-agent | — |
 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | ready-for-agent | — |
+| [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | ready-for-agent | — |
 <!-- /planning:records -->
