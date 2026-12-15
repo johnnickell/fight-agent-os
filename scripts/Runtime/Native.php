@@ -222,7 +222,7 @@ final class Native
     /**
      * Writes configuration through an exclusive private temporary file
      */
-    public static function writePrivate(string $path, string $content): void
+    public static function writePrivate(string $path, string $content, bool $exclusive = false): void
     {
         self::require(!is_link($path), 'Refusing aliased runtime configuration: '.$path);
         self::mkdir(dirname($path));
@@ -239,7 +239,7 @@ final class Native
                 $content
             ) === strlen($content) && fflush($stream), 'Cannot write runtime configuration: '.$path);
             self::require(
-                !is_link($path) && rename($temporaryPath, $path),
+                !is_link($path) && ($exclusive ? @link($temporaryPath, $path) : rename($temporaryPath, $path)),
                 'Cannot install runtime configuration: '.$path
             );
         } finally {

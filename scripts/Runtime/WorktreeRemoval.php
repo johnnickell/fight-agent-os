@@ -84,6 +84,9 @@ final class WorktreeRemoval
                 ), true),
                 'No locator; original source path/registration must remain absent'
             );
+            if (!$runtimeFreeFixture) {
+                $installation->verifyTeardownIdentity();
+            }
             self::report($project, 'not_observed', ['already_absent' => true]);
 
             return 0;
@@ -98,11 +101,12 @@ final class WorktreeRemoval
             $present === is_array($originalSource) && $present === Native::exists($checkout) && !is_link($checkout),
             'Source path/registration changed or does not match; inspect partial effects'
         );
-        $locatorDigest = $runtimeFreeFixture ? null : self::locatorDigest($installation->state());
+        $locatorDigest = $runtimeFreeFixture ? null : $installation->verifyTeardownIdentity();
+        Native::require($runtimeFreeFixture || $locatorDigest !== null, 'Missing original teardown locator');
         $mode = $delivery !== null ? 'delivery' : ($qaRevision ? 'qa' : 'fixture');
         $branch = $entry['branch'];
-        if (!$present && !$runtimeFreeFixture) {
-            $branch = self::finishBranch($installation, $mode, $oid, $qaRevision ? $branch : null);
+        if (!$present && $locatorDigest !== null) {
+            $branch = self::finishBranch($installation, $mode, $oid, $qaRevision ? $branch : null, $locatorDigest);
         }
         $retireDependencies = $delivery !== null && !$qaRevision && !$runtimeFreeFixture
             && str_starts_with($branch, 'feature/');
@@ -136,12 +140,9 @@ final class WorktreeRemoval
 
             return '';
         };
-        $verifyLocator = static function () use ($installation, $locatorDigest): void {
-            if ($locatorDigest !== null) {
-                Native::require(
-                    self::locatorDigest($installation->state()) === $locatorDigest,
-                    'Original teardown locator changed; retain remaining source and configuration'
-                );
+        $verifyIdentity = static function () use ($installation, $runtimeFreeFixture): void {
+            if (!$runtimeFreeFixture) {
+                $installation->verifyTeardownIdentity();
             }
         };
         $complete = static function (string $result) use (
@@ -149,7 +150,7 @@ final class WorktreeRemoval
             $refOid,
             $teardown,
             $runtimeFreeFixture,
-            $verifyLocator,
+            $verifyIdentity,
             $branch,
             $ref,
             $oid
@@ -176,7 +177,7 @@ final class WorktreeRemoval
                 $teardown();
             } else {
                 Teardown::requireAbsent($installation);
-                $verifyLocator();
+                $verifyIdentity();
             }
             $state = $installation->state();
             if (Native::exists($state)) {
@@ -184,7 +185,7 @@ final class WorktreeRemoval
                 SourceProtection::checkBindConsumers($installation->main, $state);
                 Teardown::requireAbsent($installation);
                 $postconditions();
-                $verifyLocator();
+                $verifyIdentity();
                 Native::removeDirectory($state);
             }
             Native::require(!Native::exists($state), 'Runtime configuration survived or reappeared');
@@ -209,7 +210,8 @@ final class WorktreeRemoval
             $branch,
             $oid,
             $delivery,
-            $qaRevision
+            $qaRevision,
+            $verifyIdentity
         ): void {
             $entries = Native::registrations($main);
             $current = null;
@@ -270,6 +272,7 @@ final class WorktreeRemoval
                 Native::require(preg_match('/^[a-f0-9]{40}$/D', $oid) === 1, 'Exact fixture OID required');
                 Native::run(['git', 'merge-base', '--is-ancestor', $oid, 'HEAD'], $main);
             }
+            $verifyIdentity();
         };
         $sourceState();
         if ($delivery !== null) {
@@ -297,15 +300,6 @@ final class WorktreeRemoval
         $sourceState();
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
-        if ($present && !$runtimeFreeFixture) {
-            $state = $installation->state();
-            Native::writePrivate($state.'/finish.json', Native::json([
-                'locator' => $locatorDigest,
-                'mode'    => $mode,
-                'oid'     => $oid,
-                'branch'  => $branch
-            ])."\n");
-        }
         if ($present) {
             SourceProtection::checkConsumers($installation);
         }
@@ -315,8 +309,18 @@ final class WorktreeRemoval
             Teardown::requireAbsent($installation);
         }
         $sourceState();
-        $verifyLocator();
+        if ($present && !$runtimeFreeFixture) {
+            $state = $installation->state();
+            Native::writePrivate($state.'/finish.json', Native::json([
+                'locator' => $locatorDigest,
+                'mode'    => $mode,
+                'oid'     => $oid,
+                'branch'  => $branch
+            ])."\n");
+            $verifyIdentity();
+        }
         SourceProtection::release($installation, $targets);
+        $verifyIdentity();
         [
             $exit,
             $stdout
@@ -360,8 +364,13 @@ final class WorktreeRemoval
     /**
      * Resolves the qualified finish branch without using the preparation ref as proof
      */
-    private static function finishBranch(Installation $installation, string $mode, string $oid, ?string $qa): string
-    {
+    private static function finishBranch(
+        Installation $installation,
+        string $mode,
+        string $oid,
+        ?string $qa,
+        string $locatorDigest
+    ): string {
         $state = $installation->state();
         $path = $state.'/finish.json';
         if (!Native::exists($path) && $qa !== null) {
@@ -376,7 +385,7 @@ final class WorktreeRemoval
         Native::require(
             is_string($proof['branch'] ?? null) && ($qa === null || $proof['branch'] === $qa)
             && ($proof['mode'] ?? null) === $mode && ($proof['oid'] ?? null) === $oid
-            && ($proof['locator'] ?? null) === self::locatorDigest($state),
+            && ($proof['locator'] ?? null) === $locatorDigest,
             'Exact finish proof does not match this request; retain local ref and configuration: '.$path
         );
         if ($proof['branch'] !== '') {
@@ -384,17 +393,6 @@ final class WorktreeRemoval
         }
 
         return $proof['branch'];
-    }
-
-    /**
-     * Computes the existing locator digest without changing the locator
-     */
-    private static function locatorDigest(string $state): string
-    {
-        $path = $state.'/locator.json';
-        Native::require(is_file($path) && Native::canonical($path) === $path, 'Missing exact finish locator: '.$path);
-
-        return hash('sha256', Native::read($path));
     }
 
     /**

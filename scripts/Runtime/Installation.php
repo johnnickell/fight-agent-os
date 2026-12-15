@@ -10,9 +10,11 @@ use RuntimeException;
 /**
  * Class Installation
  */
-final readonly class Installation
+final class Installation
 {
-    private string $runtime;
+    private readonly string $runtime;
+    /** @var array{state: ?array{int,int}, locator: ?string}|null */
+    private ?array $teardownIdentity = null;
 
     /**
      * Constructs Installation
@@ -20,13 +22,13 @@ final readonly class Installation
      * @phpstan-param array{path: string, branch: string}|null $registration
      */
     public function __construct(
-        public string $main,
-        public string $checkout,
-        public string $project,
-        public ?array $registration,
-        public bool $isolated,
-        public bool $teardownOnly = false,
-        public ?string $enrolledLocatorPin = null
+        public readonly string $main,
+        public readonly string $checkout,
+        public readonly string $project,
+        public readonly ?array $registration,
+        public readonly bool $isolated,
+        public readonly bool $teardownOnly = false,
+        public readonly ?string $enrolledLocatorPin = null
     ) {
         $this->runtime = $isolated ? WorktreeLayout::state($main, $checkout, $project) : $main.'/var/runtime';
     }
@@ -89,7 +91,8 @@ final readonly class Installation
         Native::require($checkout !== $main, 'Main checkout is not disposable; omit --worktree to select main');
         WorktreeLayout::check($checkout);
         $candidate = new self($main, $checkout, self::project($main, $checkout), $entry, true);
-        $locator = $candidate->locator($bindingRemoval && $selector === $checkout && $entry !== null);
+        $stateIdentity = $teardown ? $candidate->currentStateIdentity() : null;
+        $locator = $candidate->locator($bindingRemoval && $selector === $checkout && $entry !== null, $digest);
         $isRegistered = in_array($entry, $entries, true);
         $sourceExists = Native::exists($checkout);
         if ($teardown && $selector === $checkout && $locator !== null && $isRegistered !== $sourceExists) {
@@ -98,7 +101,7 @@ final readonly class Installation
                 'Recreated source has a Git marker; refusing teardown: '.$checkout
             );
 
-            return new self(
+            $installation = new self(
                 $main,
                 $checkout,
                 $candidate->project,
@@ -106,28 +109,33 @@ final readonly class Installation
                 isolated: true,
                 teardownOnly: true
             );
-        }
-        if ($isRegistered) {
+        } elseif ($isRegistered) {
             $candidate->verifyLinkedCheckout();
-            if (isset($locator['pin'])) {
-                return new self(
-                    $main,
-                    $checkout,
-                    $candidate->project,
-                    $entry,
-                    true,
-                    enrolledLocatorPin: $locator['pin']
-                );
-            }
-
-            return $candidate;
+            $installation = isset($locator['pin']) ? new self(
+                $main,
+                $checkout,
+                $candidate->project,
+                $entry,
+                true,
+                enrolledLocatorPin: $locator['pin']
+            ) : $candidate;
+        } else {
+            Native::require(
+                $locator === null || !$sourceExists,
+                'Located source is no longer registered: '.$checkout
+            );
+            $installation = new self($main, $checkout, $candidate->project, $locator, true);
         }
-        Native::require(
-            $locator === null || !$sourceExists,
-            'Located source is no longer registered: '.$checkout
-        );
+        if ($teardown) {
+            Native::require(
+                $installation->state() === $candidate->runtime,
+                'Runtime location changed during admission'
+            );
+            $installation->teardownIdentity = ['state' => $stateIdentity, 'locator' => $digest];
+            $installation->verifyTeardownIdentity();
+        }
 
-        return new self($main, $checkout, $candidate->project, $locator, true);
+        return $installation;
     }
 
     /**
@@ -150,7 +158,7 @@ final readonly class Installation
         $result = [];
         foreach ($paths as $path => $exact) {
             try {
-                $data = self::readLocator($path);
+                $data = json_decode(self::locatorBytes($path), true, flags: JSON_THROW_ON_ERROR);
             } catch (JsonException | RuntimeException $error) {
                 if ($exact) {
                     throw $error;
@@ -458,27 +466,69 @@ final readonly class Installation
             return;
         }
         Native::mkdir($this->state());
-        Native::writePrivate($this->state().'/locator.json', Native::json([
-            'path'     => $this->checkout,
-            'branch'   => $this->registration['branch'],
-            'project'  => $this->project,
-            'main'     => $this->main,
-            'runtime'  => $this->runtime,
-            'identity' => $this->stateIdentity()
-        ], JSON_PRETTY_PRINT)."\n");
+        Native::writePrivate(
+            $this->state().'/locator.json',
+            $this->locatorContent($this->registration['branch'], $this->stateIdentity()),
+            exclusive: true
+        );
+    }
+
+    /**
+     * Creates and pins the first locator only for the still-registered checkout
+     */
+    public function initializeTeardownLocator(): void
+    {
+        if ($this->verifyTeardownIdentity() !== null) {
+            return;
+        }
+        Native::require(
+            $this->registration !== null && in_array($this->registration, Native::registrations($this->main), true),
+            'First teardown locator requires the original registered checkout'
+        );
+        $this->verifyLinkedCheckout();
+        $this->verifyTeardownIdentity();
+        $state = $this->state();
+        if (!Native::exists($state)) {
+            Native::mkdir(dirname($state));
+            Native::require(@mkdir($state, 0700), 'Runtime directory appeared during first locator creation');
+            $this->teardownIdentity = ['state' => $this->stateIdentity(), 'locator' => null];
+        }
+        $this->verifyTeardownIdentity();
+        $identity = $this->teardownIdentity['state'] ?? null;
+        Native::require($identity !== null, 'Missing first teardown locator directory');
+        $content = $this->locatorContent($this->registration['branch'], $identity);
+        Native::writePrivate($state.'/locator.json', $content, exclusive: true);
+        $this->teardownIdentity = ['state' => $identity, 'locator' => hash('sha256', $content)];
+        $this->verifyTeardownIdentity();
+    }
+
+    /**
+     * Verifies the physical runtime and the exact bytes admitted for teardown
+     */
+    public function verifyTeardownIdentity(): ?string
+    {
+        Native::require($this->teardownIdentity !== null, 'Scoped teardown identity was not admitted');
+        $path = $this->state().'/locator.json';
+        $identity = $this->teardownIdentity;
+        Native::require($this->currentStateIdentity() === $identity['state'], 'Original runtime directory changed');
+        $digest = Native::exists($path) ? hash('sha256', self::locatorBytes($path)) : null;
+        Native::require($digest === $identity['locator'], 'Original teardown locator changed');
+        Native::require($this->currentStateIdentity() === $identity['state'], 'Original runtime directory changed');
+
+        return $digest;
     }
 
     /**
      * Reads a regular locator without accepting aliases
      */
-    private static function readLocator(string $path): mixed
+    private static function locatorBytes(string $path): string
     {
         Native::require(
             !is_link($path) && is_file($path) && Native::canonical($path) === $path,
             'Runtime locator alias or non-file refused: '.$path
         );
 
-        return json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+        return Native::read($path);
     }
 
     /**
@@ -514,17 +564,37 @@ final readonly class Installation
     }
 
     /**
+     * Encodes the locator for one qualified runtime directory
+     *
+     * @phpstan-param array{int,int} $identity
+     */
+    private function locatorContent(string $branch, array $identity): string
+    {
+        return Native::json([
+            'path'     => $this->checkout,
+            'branch'   => $branch,
+            'project'  => $this->project,
+            'main'     => $this->main,
+            'runtime'  => $this->runtime,
+            'identity' => $identity
+        ], JSON_PRETTY_PRINT)."\n";
+    }
+
+    /**
      * Validates either the existing legacy locator or a pinned runtime locator
      *
      * @return array{path:string,branch:string,pin?:string}|null
      */
-    private function locator(bool $bindingRemoval = false): ?array
+    private function locator(bool $bindingRemoval = false, ?string &$digest = null): ?array
     {
         $file = $this->state().'/locator.json';
+        $digest = null;
         if (!Native::exists($file)) {
             return null;
         }
-        $data = self::locatorEntry(self::readLocator($file), $file);
+        $content = self::locatorBytes($file);
+        $digest = hash('sha256', $content);
+        $data = self::locatorEntry(json_decode($content, true, flags: JSON_THROW_ON_ERROR), $file);
         Native::require(
             $data['path'] === $this->checkout && $this->checkout !== $this->main
             && ($data['project'] ?? null) === $this->project,
@@ -559,10 +629,28 @@ final readonly class Installation
      */
     private function stateIdentity(): array
     {
+        $identity = $this->currentStateIdentity();
+        Native::require($identity !== null, 'Missing runtime directory: '.$this->runtime);
+
+        return $identity;
+    }
+
+    /**
+     * Reads the physical identity of the selected runtime directory, if present
+     *
+     * @return array{int,int}|null
+     */
+    private function currentStateIdentity(): ?array
+    {
         $state = $this->state();
         clearstatcache(true, $state);
-        $info = lstat($state);
-        Native::require($info !== false && ($info['mode'] & 0170000) === 0040000, 'Missing runtime directory: '.$state);
+        $info = @lstat($state);
+        if ($info === false) {
+            Native::require(!posix_access($state) && posix_get_last_error() === 2, 'Runtime visibility unavailable');
+
+            return null;
+        }
+        Native::require(($info['mode'] & 0170000) === 0040000, 'Runtime path is not a directory: '.$state);
 
         return [$info['dev'], $info['ino']];
     }

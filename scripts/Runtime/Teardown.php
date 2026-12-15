@@ -33,31 +33,31 @@ final class Teardown
                 '--remove-orphans'
             ], $main, $environment)[0];
         }
+        $installation->verifyTeardownIdentity();
         if ($installation->registration === null) {
             self::requireAbsent($installation);
+            $installation->verifyTeardownIdentity();
             Native::require(!Native::exists($installation->state()), 'Unlocated runtime configuration retained');
             Native::require(!Native::exists($checkout), 'Unregistered original source path retained');
             echo Native::json(['project' => $project, 'complete' => true, 'already_absent' => true])."\n";
 
             return 0;
         }
-        $state = $locator = null;
+        if (!$installation->teardownOnly) {
+            $installation->initializeTeardownLocator();
+        }
+        $state = $installation->state();
+        $locator = $state.'/locator.json';
+        $cleanup = $state.'/down.json';
         $model = self::EMPTY_MODEL;
         $failures = [];
         if ($installation->teardownOnly) {
             $failures[] = 'Source path/registration mismatch: '.$checkout.'; source, ref and configuration retained';
         }
         try {
-            $state = $installation->state();
-            $locator = $state.'/locator.json';
-            $cleanup = $state.'/down.json';
-            if (!$installation->teardownOnly) {
-                if (!Native::exists($locator)) {
-                    $installation->writeLocator();
-                }
-                if (!Native::exists($cleanup)) {
-                    Native::writePrivate($cleanup, self::EMPTY_MODEL);
-                }
+            if (!$installation->teardownOnly && !Native::exists($cleanup)) {
+                $installation->verifyTeardownIdentity();
+                Native::writePrivate($cleanup, self::EMPTY_MODEL, exclusive: true);
             }
             Native::require(!is_link($cleanup) && is_file($cleanup), 'Runtime teardown model alias refused');
             $model = self::validatedModel($cleanup, $project);
@@ -68,7 +68,16 @@ final class Teardown
         }
         // Refused metadata holds output and source retirement, not the native project sweep.
         $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0, 'builders' => 0];
-        $effect = static function (array $argv, ?string $input = null) use ($main, $environment, &$failures): bool {
+        $effect = static function (
+            array $argv,
+            ?string $input = null
+        ) use (
+            $installation,
+            $main,
+            $environment,
+            &$failures
+        ): bool {
+            $installation->verifyTeardownIdentity();
             try {
                 Native::run(array_values($argv), $main, $environment, input: $input);
 
@@ -99,6 +108,7 @@ final class Teardown
             '--volumes',
             '--remove-orphans'
         ], $model);
+        $installation->verifyTeardownIdentity();
         if (self::hasBuilder($installation) && $effect(['docker', 'buildx', 'rm', $project])) {
             ++$removed['builders'];
         }
@@ -129,16 +139,19 @@ final class Teardown
         } catch (RuntimeException $error) {
             $failures[] = $error->getMessage();
         }
-        $output = $state === null ? null : $state.'/output';
-        if ($failures === [] && $output !== null && Native::exists($output)) {
+        $installation->verifyTeardownIdentity();
+        $output = $state.'/output';
+        if ($failures === [] && Native::exists($output)) {
             try {
                 SourceProtection::checkHostConsumers($main, $output);
                 SourceProtection::checkBindConsumers($main, $output);
+                $installation->verifyTeardownIdentity();
                 Native::removeDirectory($output);
             } catch (RuntimeException $error) {
                 $failures[] = 'Task output retained: '.$error->getMessage();
             }
         }
+        $installation->verifyTeardownIdentity();
         echo Native::json([
             'project'  => $project,
             'complete' => $failures === [],

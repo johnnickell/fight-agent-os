@@ -636,10 +636,14 @@ final class Command
         }
         Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
         if (Native::exists($checkout)) {
-            $this->checkSource($entry);
-            DependencyRetirement::retire($installation, fn () => $this->checkSource($entry));
-            DomainBinding::locked($this->main, function () use ($installation, $entry): void {
+            $checkSource = function () use ($installation, $entry): void {
                 $this->checkSource($entry);
+                $installation->verifyTeardownIdentity();
+            };
+            $checkSource();
+            DependencyRetirement::retire($installation, $checkSource);
+            DomainBinding::locked($this->main, function () use ($installation, $entry, $checkSource): void {
+                $checkSource();
                 $data = DomainBinding::inventory($this->main);
                 $project = $data['projects'][$this->main] ?? null;
                 if ($project === null || DomainBinding::native($installation)[2] === null) {
@@ -648,6 +652,7 @@ final class Command
                 $binding = DomainBinding::current($installation);
                 if ($binding !== null) {
                     Native::require($binding['task'] === $entry['task'], 'QA domain binding has a different owner');
+                    $installation->verifyTeardownIdentity();
                     DomainBinding::persist($this->main, $data, $installation, $project['namespace'], null);
                 }
             });
@@ -657,6 +662,7 @@ final class Command
             SourceProtection::checkHostConsumers($this->main, $cache);
             SourceProtection::checkBindConsumers($this->main, $cache);
             Teardown::requireAbsent($installation);
+            $installation->verifyTeardownIdentity();
             Native::removeDirectory($cache);
         }
 

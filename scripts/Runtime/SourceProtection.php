@@ -122,20 +122,12 @@ final class SourceProtection
                     Ingress::dockerSocket($main);
                     $running = $container['State']['Running'] ?? null;
                     Native::require(is_bool($running), 'Missing Docker bind has unknown container state');
-                    if ($running) {
-                        $liveRoot = self::liveBindRoot($main, $container['Id'], $mount['Destination'] ?? null);
-                        try {
-                            $source = self::bindSource($liveRoot, $directoryId);
-                        } catch (RuntimeException $error) {
-                            throw new RuntimeException(
-                                'Running container '.substr($container['Id'], 0, 12).': '.$error->getMessage(),
-                                previous: $error
-                            );
-                        }
-                    }
-                    if ($source === null) {
-                        continue;
-                    }
+                    // Docker inspect shows the requested path, not the root of an existing live mount.
+                    Native::require(
+                        !$running,
+                        'Missing bind has no qualified engine/host live root: '.substr($container['Id'], 0, 12)
+                    );
+                    continue;
                 }
                 $sourceAncestors = self::bindAncestors($source);
                 Native::require(
@@ -196,6 +188,7 @@ final class SourceProtection
         }
         foreach ($targets as $path => [$identity, $acl]) {
             $verify($path, $identity, $acl);
+            $installation->verifyTeardownIdentity();
             Native::run(['/bin/chmod', '-a#', '0', $path], $installation->main);
             Native::require(self::acl(
                 $installation->main,
@@ -479,41 +472,6 @@ final class SourceProtection
             $parent = $resolved;
         }
         throw new RuntimeException($uncertain);
-    }
-
-    /**
-     * Reads the actual host root of a running bind instead of trusting its missing configured path
-     */
-    private static function liveBindRoot(string $main, string $id, mixed $destination): string
-    {
-        // Docker inspect reports the requested spelling, not the path the kernel actually mounted.
-        $hold = 'Missing bind has no qualified live host root: '.substr($id, 0, 12);
-        Native::require(is_string($destination) && str_starts_with($destination, '/'), $hold);
-        Native::require(
-            Native::text(['docker', 'info', '--format', '{{.OperatingSystem}}'], $main) === 'OrbStack',
-            $hold
-        );
-        [$exit, $mounts, $error] = Native::process(
-            ['docker', 'exec', $id, '/bin/cat', '/proc/self/mountinfo'],
-            $main,
-            capture: true,
-            timeout: 15
-        );
-        Native::require($exit === 0 && $error === '' && str_ends_with($mounts, "\n"), $hold);
-        $escapes = ['\\' => '\\134', ' ' => '\\040', "\t" => '\\011', "\n" => '\\012'];
-        $point = strtr($destination, $escapes);
-        $matches = [];
-        foreach (Native::lines(rtrim($mounts, "\n")) as $line) {
-            [$entry, $filesystem] = array_pad(explode(' - ', $line, 2), 2, '');
-            $fields = explode(' ', $entry);
-            if (($fields[4] ?? null) === $point) {
-                Native::require(str_starts_with($filesystem, 'virtiofs mac '), $hold);
-                $matches[] = strtr($fields[3], array_flip($escapes));
-            }
-        }
-        Native::require(count($matches) === 1 && !str_ends_with($matches[0], ' (deleted)'), $hold);
-
-        return $matches[0];
     }
 
     /**
