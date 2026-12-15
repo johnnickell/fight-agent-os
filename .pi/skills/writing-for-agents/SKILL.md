@@ -1,6 +1,6 @@
 ---
 name: writing-for-agents
-description: Draft, create or revise the content the user requests, including READMEs, agent instructions and batches of planning records. Commit, push or open a PR when requested.
+description: Draft or revise requested content, including planning batches from selected audit findings across projects. Commit, push or open a PR when requested.
 ---
 
 # Writing for Agents
@@ -57,6 +57,7 @@ selected checkout. A clear initial request or follow-up is sufficient. Ask only 
 about the content, destination or requested action remains unresolved. Follow the [interactive writing
 assignment](../../../harness/pi/WORKFLOW_RULE.md#interactive-writing-assignment).
 
+For selected assessment findings, use [the intake below](#batch-selected-assessment-findings) before writing.
 For one record or a batch, use the target’s templates and conventions. When writing TASKs, apply the
 [TASK scope guidance](../../../planning/tasks/_TASK_TEMPLATE.md#scope) to delivery exclusions. When asked to turn an audit into
 ten TASKs, use the findings as a single assignment. Check existing work for duplicates, check live and
@@ -74,6 +75,46 @@ Carry out the requested Git actions in this session. “Commit” ends at a loca
 includes a non-force push to the intended branch. If asked to open a PR, use the target’s publication rules
 and the [planning and documentation delivery procedure](../../../docs/engineering/LANDING.md#publish-planning-and-documentation).
 Report the actual commit, remote head or PR, as applicable. Writing a plan grants no authority to implement it.
+
+## Batch selected assessment findings
+
+Use the same intake for `audit-code`, `audit-runs`, `compare` and `retro`, whether one or several workers
+explored the evidence. Accept the [shared draft request](../audit-code/references/selectable-findings.md#from-selection-to-draft-request)
+or the operator's explicit report name, version and finding IDs with the shareable finding summaries. Check
+that the selection matches the issued reports before acting. Do not guess selections, include unselected
+findings, or open private runs to fill in missing context. Ask only for unresolved decisions or required inputs.
+A selection or forwarded draft is chat-only unless the operator asks to write; write authority is not publication authority.
+
+Keep one assignment, grouped by owning repository. Resolve Agent OS as the provider and each affected consumer
+using [project context](../../../docs/engineering/PROJECT_CONTEXT.md#execution-and-substantive-planning-context).
+Plan shared skill and guidance changes in Agent OS; plan local adoption, drift or exceptions in the affected
+consumer. Verify each target's checkout, current Planning authority, templates and requested Git effects. Use
+that authority's supported workflow; do not fall back to Markdown or another project when it is unavailable.
+
+Map every selected finding to a new TASK, a proposed amendment to named work, or existing coverage. Compare
+outcomes and scope against current and archived work, including edits already made for this assignment. Combine
+findings that need the same change. Preserve parentage and dependencies; if a prerequisite is missing or
+unselected, hold the dependent item rather than inventing or dropping work. Hold only affected items when an
+owner, target or prerequisite cannot be resolved; continue unrelated authorized work. Apply amendments only
+within the operator's write request and the target's planning rules. Use shareable facts and target-owned TASK
+IDs in plans and delivery text. Keep report/finding IDs and private references out of tracked and public material.
+
+Before each project's writes, refresh or Git delivery, check `fight_workflow_status` for an active interactive
+writing assignment: `writing-for-agents`, effect `instructions`, the exact verified destination checkout,
+and no trusted launcher or stage binding. Only one checkout is selected at a time. Finding a checkout,
+ordinary chat and a request forwarded to another session do not select it. Hold that project's pending effects
+if it is not selected; continue unrelated authorized work in the selected checkout.
+
+Finish all authorized edits for each project before its single refresh, read-only validation and diff inspection.
+When PR publication is requested, use one scoped commit and one PR per changed repository under the delivery
+rules above. Report each finding's disposition and each target's actual result, including what is held and why.
+For an unselected destination, give the operator `Next: /skill:writing-for-agents --checkout "/absolute/registered/checkout"`
+with the actual path. The operator enters that command in native Pi, then asks to resume the same batch for
+that checkout. Recheck the live selection; the command selects the checkout, not new write or publication scope.
+
+On repeat or resume, check current records, generated views and any requested delivery state against the reported
+results. Resume only unfinished targets and effects; verify uncertain outcomes before retrying. Do not replay a
+completed project's writes, refresh, commit or PR. Do not implement or dispatch the planned work.
 
 Adapted from Matt Pocock's MIT-licensed
 [writing-for-agents](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/productivity/writing-for-agents/SKILL.md)

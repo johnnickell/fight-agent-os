@@ -36,5 +36,5 @@
 | [EPIC-00031](00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | done | — |
 | [EPIC-00032](00032-EPIC.md) | Make Fight appearance easy to change and keep | ready-for-agent | — |
 | [EPIC-00033](00033-EPIC.md) | Finish isolated work without disturbing the main development stack | done | — |
-| [EPIC-00034](00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | ready-for-agent | — |
+| [EPIC-00034](00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | done | — |
 <!-- /planning:records -->
