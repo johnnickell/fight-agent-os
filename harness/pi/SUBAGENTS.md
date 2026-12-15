@@ -91,7 +91,8 @@ In that session, `/fight-audit-runs show` opens the latest saved report on the c
 reports saved as custom messages. Use the arrow or page keys to scroll and Escape to close. This does not
 start a model turn, contact a worker, or copy the report to a new session. Reopen the original saved Pi session
 to recover after exit. A no-session launch, or a Pi session that has not yet had a user or assistant message,
-may hold records only in memory.
+may hold records only in memory. See the [team report flow](docs/audit-runs/README.md) for
+how the extension delivers partial and final reports.
 
 The exact pins are `openai-codex/gpt-6.2-sol` at high for synthesis and citation review and
 `openai-codex/gpt-6.1-terra` at medium for exploration. If an exact model, the shipped profile or required

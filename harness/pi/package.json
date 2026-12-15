@@ -8,7 +8,7 @@
   "keywords": ["pi-package"],
   "engines": {"node": ">=22"},
   "bin": {"fight-workspace": "bin/fight-workspace", "fight-local": "bin/fight-local"},
-  "files": ["bin/", "src/", "agents/", "profiles/", "themes/", "agnoster/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/", "docs/pi-build-publication/README.md", "docs/pi-build-publication/publication-flow.png", "SUBAGENTS.md", "README.md", "RUN_INVENTORY.md", "WORKSPACE.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
+  "files": ["bin/", "src/", "agents/", "profiles/", "themes/", "agnoster/", "vendor/pi-subagents/src/", "vendor/pi-subagents/package.json", "vendor/pi-subagents/LICENSE", "vendor/pi-subagents/README.md", "vendor/pi-subagents/docs/", "docs/audit-runs/README.md", "docs/audit-runs/audit-report-flow.png", "docs/pi-build-publication/README.md", "docs/pi-build-publication/publication-flow.png", "SUBAGENTS.md", "README.md", "RUN_INVENTORY.md", "WORKSPACE.md", "WORKFLOW.md", "WORKFLOW_RULE.md", "COMPACTION.md", "TOOL_POLICY.md", "LICENSE"],
   "scripts": {"test": "node --test tests/*.test.mjs"},
   "dependencies": {
     "croner": "^10.0.1",
