@@ -172,5 +172,5 @@
 | [TICKET-00167](00167-TICKET.md) | Keep task source and disposable runtime outside shared development mounts | done | [EPIC-00033](../epics/00033-EPIC.md) |
 | [TICKET-00168](00168-TICKET.md) | Explain execution and hand selected improvements to Planning | done | [EPIC-00034](../epics/00034-EPIC.md) |
 | [TICKET-00169](00169-TICKET.md) | Check whether a change improved delivery across comparable work | done | [EPIC-00034](../epics/00034-EPIC.md) |
-| [TICKET-00170](00170-TICKET.md) | Scale a manual audit across workers and repositories | ready-for-agent | [EPIC-00034](../epics/00034-EPIC.md) |
+| [TICKET-00170](00170-TICKET.md) | Scale a manual audit across workers and repositories | done | [EPIC-00034](../epics/00034-EPIC.md) |
 <!-- /planning:records -->
