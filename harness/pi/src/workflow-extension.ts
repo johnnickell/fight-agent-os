@@ -258,11 +258,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if (!recovered) throw new Error(`${run.task}: Pi did not reopen the recorded run checkpoint.`);
             adopted = true;
             showRecovered(next, recovered.run);
-            if (run.revisionReady && !revision) {
-              await next.sendMessage({ customType: 'fight-build-publication-status', display: true,
-                content: publicationDetails(run, revisionEdits(run.previous.checkout)) },
-              { triggerTurn: false });
-            } else await next.sendUserMessage(recoveryPrompt(recovered, revision, sessionWorkflow(next.sessionManager)?.checkout));
+            await next.sendUserMessage(recoveryPrompt(recovered, revision, sessionWorkflow(next.sessionManager)?.checkout));
           } catch (error) { next.ui.notify(error instanceof Error ? error.message : 'Build continuation unavailable.', 'warning'); }
         } });
       } catch (error) { if (!adopted) ctx.ui.notify(error instanceof Error ? error.message : 'Pi session switch unavailable.', 'warning'); }
@@ -336,7 +332,6 @@ export default function installWorkflow(pi: ExtensionAPI) {
             const command = `/skill:build ${task}`, text = selection.trim(), path = requested.checkout;
             const explicit = path && [path, `"${path}"`, `'${path}'`].some(value => text === `${command} --checkout ${value}`) ? path : undefined;
             const locate = () => locateBuild(ctx, task, explicit);
-            checkBuildOwner(buildTaskDir(ctx.cwd, task), sessionId);
             const run = await locate();
             const merged = run.merged ?? (!run.revisionReady && run.reopening?.merged);
             if (revise && merged) {
@@ -353,6 +348,11 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nReconcile the original checkout with its owner before requesting a revision.`, 'info');
                 return { action: 'handled' as const };
               }
+              if (run.revisionReady && !revision) {
+                ctx.ui.notify(publicationDetails(run, revisionEdits(run.previous.checkout)), 'info');
+                return { action: 'handled' as const };
+              }
+              checkBuildOwner(run.taskDir, sessionId);
               const pending = { run, requestedCheckout, revision };
               if (run.parent === sessionId) {
                 const owned = ownsBuild(run.taskDir, sessionId, run.run);
@@ -364,10 +364,6 @@ export default function installWorkflow(pi: ExtensionAPI) {
                     return { action: 'handled' as const };
                   }
                   showRecovered(ctx, recovered.run);
-                  if (run.revisionReady && !revision) {
-                    ctx.ui.notify(publicationDetails(run, revisionEdits(run.previous.checkout)), 'info');
-                    return { action: 'handled' as const };
-                  }
                   const prompt = recoveryPrompt(recovered, revision, workflow.checkout);
                   return { action: 'transform' as const, text: recovered.run.reserved ? `${selection}\n\n${prompt}` : prompt };
                 } catch (error) {
@@ -382,6 +378,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               });
               return { action: 'handled' as const };
             }
+            checkBuildOwner(run.taskDir, sessionId);
             const base = agentOsBase(ctx.cwd);
             if (base) requireCanonicalRunRoot(base);
             const preparedRun = intakeRun(run.taskDir, sessionId);

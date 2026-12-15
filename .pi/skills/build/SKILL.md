@@ -56,8 +56,9 @@ and unchanged usage. Do not request a fresh approval or replay a possibly starte
 
 To revise an open PR after Land, verify the exact PR, branch, published commit and pending edits.
 `/skill:build TASK-NNNNN --revise <request>` can start this from another Pi session: Pi reopens the original
-Build, rechecks the evidence and delivers the request there. A TASK-only command shows the open PR without
-starting a revision. Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
+Build under its write lock, rechecks the evidence and delivers the request there. A TASK-only command shows
+verified open-PR status in the current session without writing to the Build's history or reserving it.
+Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Start with fresh Engineer
 on the verified published commit, not Land's input. Keep the retained checkout and original branch. Then obtain fresh independent Review,

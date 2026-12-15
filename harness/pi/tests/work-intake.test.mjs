@@ -288,8 +288,10 @@ test('Published Build recovers across empty selections and confirms only unchang
   const deleted = join(checkout, '.gitignore'), pending = join(checkout, 'change.txt');
   rmSync(deleted);
   const revise = command + ' --revise Continue the saved changes';
+  const beforeStatus = { entries: [...resumed.entries], workflow: (await resumed.status()).workflow };
   assert.deepEqual(await resumed.input(command), { action: 'handled' });
-  assert.equal((await resumed.status()).workflow.taskId, task, resumed.notices.at(-1));
+  assert.ok([pr, head, '.gitignore'].every(fact => resumed.notices.at(-1).includes(fact)));
+  assert.deepEqual({ entries: resumed.entries, workflow: (await resumed.status()).workflow }, beforeStatus);
   resumed.ui.confirm = async (_title, message) => {
     assert.match(message, /older attempt/);
     assert.match(message, /\.gitignore/);

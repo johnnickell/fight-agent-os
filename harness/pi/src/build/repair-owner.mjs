@@ -532,7 +532,7 @@ function checkPriorLand(run, land, entries, prepared) {
 
 // Bind inferred legacy output to this recovery, without changing its settled entry or receipt.
 export const recoveredPublications = new WeakMap();
-export const revisionEdits = checkout => gitOutput(checkout, '-c', 'core.quotePath=true', 'status', '--porcelain=v1',
+export const revisionEdits = checkout => gitOutput(checkout, '--no-optional-locks', '-c', 'core.quotePath=true', 'status', '--porcelain=v1',
   '--untracked-files=all', '--ignore-submodules=none').trimEnd();
 
 // Only the last admitted, settled Engineer on this unchanged publication can leave resumable edits.

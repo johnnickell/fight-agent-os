@@ -729,7 +729,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
 `, { mode: 0o700 });
   const owner = coordinator ?? (await create()).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');
-  let ownerStopped = false, revisionHost;
+  let ownerStopped = false, revisionHost, statusHost, originalViewer;
   const stop = async session => {
     await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose();
   };
@@ -922,7 +922,43 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.notEqual(incoming, parent);
       await revisionHost.session.prompt(command);
       assert.match(notices.at(-1), /Active Build owner/);
+      const statusCommand = `/skill:build ${task}`, statusNotices = [];
+      const viewerManager = sdk.SessionManager.create(root, settingsData.sessionDir), viewerId = viewerManager.getSessionId();
+      viewerManager.appendMessage({ role: 'user', content: 'Status viewer in a separate conversation.', timestamp: Date.now() });
+      viewerManager.appendMessage(ai.fauxAssistantMessage('Start the status fixture.'));
+      statusHost = await sdk.createAgentSessionRuntime(loadSession, { cwd: root, agentDir, sessionManager: viewerManager });
+      let statusSwitch;
+      const bindViewer = session => session.bindExtensions({ mode: 'tui', onError: error => errors.push(error.message),
+        uiContext: { ...session.extensionRunner.getUIContext(), notify: message => statusNotices.push(message) },
+        commandContextActions: { switchSession: (file, options) => statusSwitch = statusHost.switchSession(file, options) } });
+      statusHost.setRebindSession(bindViewer);
+      await bindViewer(statusHost.session);
+      const savedBuild = readFileSync(originFile), savedViewer = readFileSync(viewerManager.getSessionFile());
+      const existingLock = identity(ownerFile), existingOwner = readFileSync(ownerFile);
+      const hasStatus = notices => notices.some(message => [pr, head, ledger, '1 used, 5 approved, 4 available'].every(fact => message.includes(fact)));
+      await statusHost.session.prompt(statusCommand);
+      const observedWhileOwned = hasStatus(statusNotices);
+      assert.deepEqual(readFileSync(ownerFile), existingOwner);
+      assert.deepEqual(identity(ownerFile), existingLock);
       await stop(owner); ownerStopped = true;
+      statusNotices.length = 0;
+      await statusHost.session.prompt(statusCommand);
+      await new Promise(resolve => setImmediate(resolve));
+      if (statusSwitch) await statusSwitch;
+      assert.equal(existsSync(ownerFile), false, 'cross-session status must not reserve the Build');
+      assert.equal(statusHost.session.sessionId, viewerId, 'status keeps the viewer in its own conversation');
+      assert.ok(hasStatus(statusNotices) && observedWhileOwned, 'status works without touching an existing owner’s claim');
+      assert.deepEqual(readFileSync(viewerManager.getSessionFile()), savedViewer);
+
+      const originalNotices = [];
+      ({ session: originalViewer } = await create(sdk.SessionManager.open(originFile, settingsData.sessionDir),
+        { mode: 'tui', notify: message => originalNotices.push(message) }));
+      await originalViewer.prompt(statusCommand);
+      assert.equal(existsSync(ownerFile), false, 'same-session status must not reserve the Build');
+      assert.ok(hasStatus(originalNotices));
+      assert.deepEqual(readFileSync(originFile), savedBuild);
+      assert.equal(starts, beforeStarts);
+
       writeFileSync(join(bin, 'published-head'), a);
       await revisionHost.session.prompt(command);
       assert.match(notices.at(-1), /exact open PR head changed/);
@@ -964,7 +1000,8 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.equal(git('rev-list', '--count', `${head}..${revised}`), '1');
       assert.equal(remoteRefs(), beforeRefs);
       assert.equal(readFileSync(receipt, 'utf8'), original);
-      console.log('PASS: cross-session revision reached the provider once in the original Build and started one fresh Engineer; live owner and stale PR refused, remote refs unchanged');
+      assert.equal(statusHost.session.sessionId, viewerId, 'the status viewer stayed open during revision');
+      console.log('PASS: same-session and cross-session status left no reservation or history change; with both viewers open, one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
     }
     const revisionOwner = revisionHost?.session ?? owner;
     for (const [role, path] of reports) {
@@ -991,6 +1028,8 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     console.log('PASS: revised SDK Review and QA replaced canonical reports while retaining verified original bytes');
   } finally {
     if (revisionHost) await revisionHost.dispose();
+    if (originalViewer) await stop(originalViewer);
+    if (statusHost) await statusHost.dispose();
     if (!ownerStopped && !coordinator) await stop(owner);
     process.env.PATH = originalPath;
     git('remote', 'remove', 'origin');
