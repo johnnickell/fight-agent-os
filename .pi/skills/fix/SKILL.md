@@ -33,8 +33,8 @@ returns the counterevidence and existing owner; unavailable reproduction remains
 Finish with diagnosis confidence/limits, proposed or existing TASK, actual acceptance state and next action.
 [Work](../work/SKILL.md) owns implementation after scope acceptance, using Work's checkout rules; its bug path
 reproduces the failure and adds a failing regression before repair. Preserve choices already made. This skill does
-not write product/test code, silently start repair, commit or publish. When the user also authorized repair, make
-the explicit handoff to `work` rather than treating diagnosis as authority for those effects.
+not imply repair, commit or publication. When the operator also requests repair, use Work's regression-first
+procedure in the current conversation. A diagnostic-only request remains diagnostic.
 
 The [source comparison](../../../docs/engineering/SKILL_GAPS.md) records why the combined repair/publication workflow
 was narrowed for Agent OS.

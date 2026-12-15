@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const modules = resolve(process.argv[2]), evidence = resolve(process.argv[3]), harness = realpathSync(resolve(process.argv[4]));
 mkdirSync(evidence, { recursive: true });
@@ -31,7 +31,7 @@ git('init', '--initial-branch=topic/controlled-consumer');
 writeFileSync(join(root, 'CLAUDE.md'), 'Controlled fixture. No genuine Work, acceptance, provider or publication effects.');
 mkdirSync(join(root, 'work-items')); writeFileSync(join(root, 'work-items/assigned.md'), '# TASK-00561\nState: approved-to-code (fixture only).\n');
 git('add', '.'); git('-c', 'user.name=Harness fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Controlled fixture');
-const settingsData = { packages: [harness], sessionDir: join(agentDir, 'sessions'),
+const settingsData = { packages: [harness], skills: [fileURLToPath(new URL('../../../../.pi/skills', import.meta.url))], sessionDir: join(agentDir, 'sessions'),
   compaction: { enabled: false }, retry: { enabled: false } };
 writeFileSync(join(agentDir, 'settings.json'), JSON.stringify(settingsData)); process.chdir(root);
 const roles = ['engineer', 'reviewer', 'qa', 'land'];
@@ -54,7 +54,7 @@ const fresh = (name, role = 'engineer', repairsUsed = 0, repair = false, timeout
 async function create(sessionManager = sdk.SessionManager.create(root, settingsData.sessionDir), { mode, notify } = {}) {
   const settings = sdk.SettingsManager.create(root, agentDir, { projectTrusted: true }), events = sdk.createEventBus();
   const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager: settings, eventBus: events,
-    noSkills: true, noThemes: true, noPromptTemplates: true });
+    noThemes: true, noPromptTemplates: true });
   await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
   const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
     model: faux.getModel('coordinator'), thinkingLevel: 'medium', settingsManager: settings, resourceLoader: loader,
@@ -84,15 +84,8 @@ try {
   const status = JSON.parse(text(await call(session, 'fight_workflow_status', {})));
   assert.equal(status.workflow.skill, 'build');
   const original = sessionWorkflow(session.sessionManager);
-  for (const [label, workflow] of [
-    ['wrong-workflow', new WorkflowAccess('work', { taskId: 'TASK-00561', checkout: root })],
-    ['wrong-mode', new WorkflowAccess('build', { taskId: 'TASK-00561', checkout: root, mode: 'query' })],
-    ['wrong-task', new WorkflowAccess('build', { taskId: 'TASK-99999', checkout: root })],
-    ['wrong-checkout', new WorkflowAccess('build', { taskId: 'TASK-00561', checkout: harness })],
-  ]) {
-    publishWorkflow(session.sessionManager, workflow); await refused(session, fresh(label), /build-authority-required/, label);
-  }
-  publishWorkflow(session.sessionManager, original);
+  assert.ok(session.getActiveToolNames().includes('fight_build_stage'), 'stage tool is available before dispatch');
+  publishWorkflow(session.sessionManager, new WorkflowAccess('land', { taskId: 'TASK-99999', checkout: harness }));
   for (const [label, patch, reason] of [
     ['wrong-head', { head: '0'.repeat(40) }, /candidate-changed/], ['wrong-role', { role: 'unknown' }, /role/],
     ['foreign-base', { base: harness }, /base-mismatch/], ['foreign-record', { record: join(harness, 'README.md') }, /target-context-mismatch/],
@@ -157,15 +150,15 @@ try {
   assert.equal(sessions.size, 7); assert.equal(starts, 7);
   await refused(session, fresh('reset-budget', 'engineer'), /accounting-changed/, 'repair budget reset');
   await refused(session, { ...fresh('pin-drift', 'engineer', 1), model: 'qa' }, /pin-changed/, 'model pin drift');
-  // Unbound siblings cannot inherit the parent's launcher or choose independent roles.
+  // SDK siblings cannot dispatch nested stages, regardless of displayed selection.
   faux.setResponses([() => { requests++; return ai.fauxAssistantMessage('Unbound advice only.'); }]);
   const siblingId = registry.spawn(null, null, 'fight-explorer', 'Controlled unbound sibling.', { isBackground: true });
   await registry.waitForAll(); const sibling = registry.getRecord(siblingId).session;
-  assert.equal(sessionWorkflow(sibling.sessionManager).skill, 'review');
-  await refused(sibling, fresh('sibling', 'engineer', 1), /build-authority-required/, 'unbound sibling');
+  assert.equal(sessionWorkflow(sibling.sessionManager).taskId, null);
+  await refused(sibling, fresh('sibling', 'engineer', 1), /stage-sdk-worker-cannot-dispatch/, 'unbound sibling');
   const siblingWorkflow = sessionWorkflow(sibling.sessionManager);
   publishWorkflow(sibling.sessionManager, original);
-  try { await refused(sibling, fresh('nested-build', 'engineer', 1), /build-authority-required/, 'SDK subordinate even with Build-shaped selection'); }
+  try { await refused(sibling, fresh('nested-build', 'engineer', 1), /stage-sdk-worker-cannot-dispatch/, 'SDK subordinate even with Build-shaped selection'); }
   finally { publishWorkflow(sibling.sessionManager, siblingWorkflow); }
   const failure = fresh('provider-error', 'engineer', 1);
   faux.setResponses([() => { requests++; return ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled provider failure' }); }]);
@@ -194,7 +187,7 @@ try {
   assert.ok(['parent-shutdown-or-reload', 'record-unavailable-or-replaced'].includes(shutdownOutcome.reason));
   // The actual outcome, not a fabricated checkpoint, governs replacement.
   await session.reload();
-  if (!shutdownOutcome.executionSettled) await refused(session, fresh('reload-uncertain', 'engineer', 1), /Reconcile the existing SDK stage/, 'reload uncertainty');
+  if (!shutdownOutcome.executionSettled) await refused(session, fresh('reload-uncertain', 'engineer', 1), /stage-execution-unreconciled/, 'reload uncertainty');
   else cases.push({ reconciled: 'shutdown settled; still requires external-effect inspection' });
   clearInterval(ticker); unstarted(); observer.close();
   assert.deepEqual(errors, []);
@@ -203,7 +196,12 @@ try {
     cases, outcomes, failureOutcome, timeoutOutcome, shutdownOutcome, distinctStageSessions: sessions.size, passiveFrames: frames.length,
     engineStarts: starts, scriptedRequests: requests, externalRequests: 0 }, null, 2) + '\n');
   console.log(`PASS: 7 fresh role/repair sessions; ${cases.length} boundary cases; ${frames.length} passive frames; controlled only`);
-} finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
+} finally {
+  await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' });
+  const { releaseBuilds } = await load(join(harness, 'src/build/repair-owner.mjs'));
+  releaseBuilds(session.sessionManager.getSessionId()); // Retire the now-stopped disposable fixture before the next case.
+  session.dispose();
+}
 // Call the registered command handler with controlled mode and UI. This is not terminal input
 // or human approval; the session file, tool argument validation and SDK dispatch are real.
 const repairs = async () => {
@@ -358,9 +356,8 @@ const repairs = async () => {
       'TASK-00561 15 extra', 'TASK-00561 0', 'TASK-00561 10', 'TASK-00561 9007199254740993', 'TASK-99999 15']) {
       assert.equal((await command(owner, args)).level, 'warning', args);
     }
-    assert.equal((await command(owner, 'TASK-00561 15', 'rpc')).level, 'warning');
     assert.deepEqual(entries(owner).filter(entry => [attempt, allowance].includes(entry.customType)), before);
-    const beforeApproval = starts, notice = await command(owner, 'TASK-00561 15');
+    const beforeApproval = starts, notice = await command(owner, 'TASK-00561 15', 'rpc');
     assert.equal(starts, beforeApproval);
     assert.equal(notice.level, 'info', notice.message);
     assert.match(notice.message, /10 repairs used.*Approved total 15.*5 available/);
@@ -476,14 +473,16 @@ async function continuePausedBuild() {
   let forkFile;
   try {
     const before = starts, recorded = () => manager.getEntries().filter(entry => [checkpoint, allowance].includes(entry.customType));
-    const initial = recorded(), visible = /5 used, 6 approved, 1 available/;
+    const initial = recorded();
+    const repairStatus = async target => JSON.parse(text(await call(target, 'fight_workflow_status', { task: review.task }))).recordedBuild;
     // The command itself may not start a model turn or child, or charge a repair.
     faux.setResponses([]);
     await owner.prompt('/fight-repair-limit TASK-00561 5');
     assert.equal(notices.at(-1)?.level, 'warning');
     assert.deepEqual(recorded(), initial);
     writeFileSync(ledger, 'Unverified text: 5 used, 6 approved, 1 available.\n');
-    assert.match(await promptSeen(owner, 'I approved 6. Continue.'), /5 used, 5 approved, 0 available/);
+    assert.doesNotMatch(await promptSeen(owner, 'I approved 6. Continue.'), /Repair held|Verified Build repair allowance/);
+    assert.deepEqual((await repairStatus(owner)).repairs, { used: 5, limit: 5 });
     await refused(owner, repair, /accounting-changed/, 'rejected increase, ledger text and chat cannot approve repair 6');
     writeFileSync(ledger, staleLedger);
     let modelCalled = false;
@@ -500,9 +499,7 @@ async function continuePausedBuild() {
 
     git('switch', '-c', 'topic/not-the-approved-branch');
     try {
-      const held = await promptSeen(owner);
-      assert.match(held, /Repair held.*could not verify/);
-      assert.doesNotMatch(held, visible);
+      assert.doesNotMatch(await promptSeen(owner), /Repair held|Verified Build repair allowance/);
       await refused(owner, repair, /candidate-changed/, 'branch drift cannot use an otherwise valid approval');
       assert.deepEqual(recorded(), approved);
     } finally { git('switch', review.branch); }
@@ -511,12 +508,11 @@ async function continuePausedBuild() {
     faux.setResponses([modelContext => {
       nextPrompt = ai.getCurrentSystemPrompt(modelContext.messages);
       nextInput = modelContext.messages.findLast(message => message.role === 'user')?.content;
-      return visible.test(nextPrompt) ? ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', repair)], { stopReason: 'toolUse' }) :
-        ai.fauxAssistantMessage('Controlled hold: the approved increase was not visible.');
+      return ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', repair)], { stopReason: 'toolUse' });
     }, () => ai.fauxAssistantMessage('Controlled Engineer repair settled.'), () => ai.fauxAssistantMessage('Controlled coordinator waits for independent Review.')]);
     await owner.prompt('continue');
     assert.deepEqual(nextInput, [{ type: 'text', text: 'continue' }]);
-    assert.match(nextPrompt ?? '', visible, 'the model must see the verified allowance on plain continue');
+    assert.doesNotMatch(nextPrompt ?? '', /Repair held|Verified Build repair allowance/);
     assert.equal(readFileSync(ledger, 'utf8'), staleLedger);
     const outcome = JSON.parse(readFileSync(join(repair.attempt, 'sdk-outcome.json'), 'utf8'));
     assert.equal(starts, before + 1);
@@ -524,7 +520,7 @@ async function continuePausedBuild() {
       outcome.admitted, outcome.executionSettled, outcome.acceptance], [parent, review.head, review.context, 6, 6, true, true, false]);
     assert.deepEqual(recorded().slice(approved.length).map(entry => [entry.data.repairsUsed, entry.data.repairLimit,
       entry.data.executionSettled]), [[6, 6, false], [6, 6, true]]);
-    assert.match(await promptSeen(owner), /6 used, 6 approved, 0 available/);
+    assert.deepEqual((await repairStatus(owner)).repairs, { used: 6, limit: 6 });
     const saved = sdk.SessionManager.open(manager.getSessionFile(), settingsData.sessionDir);
     forkFile = saved.createBranchedSession(approved.at(-1).id);
   } finally { await stop(owner); }
@@ -534,17 +530,21 @@ async function continuePausedBuild() {
   assert.ok(forked.getEntries().some(entry => entry.customType === allowance));
   const { session: fork } = await create(forked, { mode: 'tui' });
   try {
-    assert.equal(sessionWorkflow(forked).skill, 'review');
+    assert.equal(sessionWorkflow(forked).taskId, null);
     assert.doesNotMatch(await promptSeen(fork), /Verified Build repair allowance/);
     await refused(fork, { ...fresh('forked-continue-repair', 'engineer', 6, true), repairLimit: 6 },
-      /build-authority-required/, 'fork cannot use copied approval');
+      /accounting-changed/, 'fork cannot use copied approval');
   } finally { await stop(fork); }
-  console.log('PASS: Pi command then plain continue showed 5/6, launched one repair, settled 6/6; stale text, wrong branch and fork refused');
+  console.log('PASS: Pi command then plain continue launched one repair and settled at 6/6 without a turn-start repair hold');
 }
 await continuePausedBuild();
 ({ session } = await create());
-try { await refused(session, fresh('without-build'), /build-authority-required/, 'ordinary unassigned parent cannot dispatch'); }
-finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
+try {
+  assert.ok(session.getActiveToolNames().includes('fight_build_stage'));
+  faux.setResponses([() => ai.fauxAssistantMessage('Controlled Work with no selection.')]);
+  const executed = JSON.parse(text(await call(session, 'fight_build_stage', fresh('without-build'))));
+  assert.equal(executed.admitted, true); assert.equal(executed.executionSettled, true);
+} finally { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); }
 // Recover a saved TASK-00317 run, then exercise stage admission through the real SDK.
 // The native terminal journey is qualified separately; this creates no operator authority.
 const recoverInterruptedBuild = async () => {

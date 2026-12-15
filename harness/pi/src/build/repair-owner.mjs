@@ -5,10 +5,9 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { sessionWorkflow } from './authority.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
-  matchesDispatch, matchesRepairApproval, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
+  matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -57,7 +56,7 @@ function reconcilePreparedStart(run, ledger, attempts, { native, required = fals
 }
 
 export function checkPreparedStage(entries, request) {
-  if (request.workflow !== 'build' || entries.some(entry => attemptEntry(entry) && entry.data.task === request.task)) return;
+  if (request.workflow !== 'build' || entries.some(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build')) return;
   const intakes = entries.filter(entry => entry.type === 'custom' && entry.customType === intakeType && entry.data.task === request.task);
   if (!intakes.length) return; // Trusted non-native and older settled Build routes keep their existing admission.
   const run = intakes[0].data.run;
@@ -81,7 +80,7 @@ async function savedHistory(file, parent, roots) {
     for await (const line of handle.readLines()) {
       if (!header) {
         header = JSON.parse(line);
-        if (header.type !== 'session' || header.id !== parent || header.parentSession || !roots.includes(header.cwd)) return;
+        if (header.type !== 'session' || header.id !== parent || !roots.includes(header.cwd)) return;
       } else if (line.includes('fight-build-')) {
         const entry = JSON.parse(line);
         if (buildCheckpoint(entry)) evidence.push(entry);
@@ -163,18 +162,16 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   if (files.size !== 1) hold(files.size ? `multiple files claim Pi session ${parent}` : `cannot locate Pi session ${parent}`);
   const saved = await savedHistory([...files][0], parent, sessionRoots);
   if (!saved) hold(`Pi session ${parent} does not match the repository`);
-  const attempts = saved.evidence.filter(attemptEntry), related = attempts.filter(entry => entry.data.task === task);
+  const related = saved.evidence.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
   const latest = related.at(-1), previous = latest?.data, ledger = join(run, 'ledger.md');
-  const pending = [attempts.at(-1), latest].find(entry => entry && entry.data.executionSettled !== true);
-  if (pending) hold(unsettledAttempt(pending.data).message);
+  const pending = outstandingAttempt(related);
+  if (pending) hold(unsettledAttempt(pending).message);
   if (intake) {
     const entries = saved.evidence.filter(entry => entry.customType === intakeType && entry.data.task === task);
     if (entries.length !== 1 || entries[0].data.run !== run) hold('the native intake does not match the original run');
     if (!receipts.length && !previous) {
-      if (saved.evidence.at(-1) !== entries[0]) hold('the native intake is not the current Build checkpoint');
       if (runs.length === 1 && untouchedReservation(run, entries[0])) {
         if (initialCheckout) {
-          if (current !== parent || saved.cwd !== cwd) hold('only the original terminal can select the first checkout');
           try { requireRegisteredCheckout(cwd, { checkout: initialCheckout, base }); }
           catch { hold(`select an exact registered checkout of this repository instead of ${initialCheckout}`); }
         }
@@ -218,8 +215,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     hold('the repair allowance disagrees with the settled attempt');
   }
   let active, prior, checkout = related[0].data.checkout;
-  for (const entry of saved.evidence) {
-    if (entry.data.task !== task) continue;
+  const checkpoints = saved.evidence.filter(entry => entry.data.task === task && (!attemptEntry(entry) || entry.data.workflow === 'build'));
+  for (const entry of checkpoints) {
     if (reopeningEntry(entry)) {
       if (!completedLand(prior?.data) || prior.id !== entry.data.afterEntry || prior.data.checkout !== checkout ||
           !validReopening(prior.data, entry.data)) hold('the merged revision checkpoint does not match the original settled Land');
@@ -231,7 +228,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   }
   const evidence = recoverTaskEvidence(base, task, run);
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
-    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: saved.evidence.at(-1).id };
+    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
   let publication, revisionReady, legacyInput, retryWarning;
   try {
@@ -267,7 +264,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }),
     ...(retryWarning && { retryWarning }),
-    checkpoint: saved.evidence.at(-1).id };
+    checkpoint: checkpoints.at(-1).id };
 }
 
 const unadmittedPublication = row => row.executionSettled === true && row.admitted === false &&
@@ -350,8 +347,8 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
       throw mismatch();
     }
     const history = entries.slice(0, entries.indexOf(start));
-    const preceding = history.findLast(attemptEntry)?.data;
-    if (preceding && preceding.executionSettled !== true) throw unsettledAttempt(preceding);
+    const preceding = outstandingAttempt(history.filter(entry => attemptEntry(entry) && entry.data.task === last.task));
+    if (preceding) throw unsettledAttempt(preceding);
     stageHistory(history, outcome, land.parent, undefined, reopening);
     checkReceipt(outcome);
     if (assessorFailure && outcome.state !== 'error' && outcome.state !== outcome.upstreamStatus) {
@@ -376,11 +373,12 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
 
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false } = {}) {
   const previous = attempts.at(-1).data;
-  if (previous.publicationError) throw new Error(previous.publicationError);
+  if (previous.publicationError) throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
   const retries = [];
   let land = previous;
   const canRetry = row => row.role === 'engineer' && row.revisionPublication &&
     (unadmittedPublication(row) || unchangedRevision(row));
+  if (previous.publicationAdmissionError && !previous.revisionPublication && unadmittedPublication(previous)) return {};
   if (previous.publicationAdmissionError || canRetry(previous)) {
     let index = attempts.length - 1;
     while (index >= 0 && canRetry(attempts[index].data)) {
@@ -392,7 +390,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     }
     const anchor = attempts[index];
     if (!retries.length || !completedLand(anchor?.data)) {
-      throw new Error(previous.publicationAdmissionError ?? 'The revision has no matching completed Land');
+      throw new Error('The revision has no matching completed Land');
     }
     land = anchor.data;
     const approval = approvalAfter(entries, land.task, anchor);
@@ -548,7 +546,7 @@ export function pendingRevision(previous) {
 
 export function checkPublicationStage(ctx, request, entries) {
   if (request.workflow !== 'build') return;
-  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task);
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build');
   const latest = attempts.at(-1);
   if (!latest) return;
   const previous = latest.data;
@@ -592,7 +590,6 @@ export function checkPublicationStage(ctx, request, entries) {
     return { reopening, check };
   }
   const hold = reason => {
-    if (pinned?.entry === latest.id) pinned.revision = false;
     throw new Error(`${reason}. Reconcile the original Build and same open PR; do not replay a settled stage`);
   };
   if (!(previous.role === 'land' && previous.admitted === true || previous.revisionPublication || previous.publicationAdmissionError)) return;
@@ -629,18 +626,11 @@ export function checkPublicationStage(ctx, request, entries) {
       if (request.role !== 'engineer' || request.head !== observed.head || observed.removed || request.repair) {
         hold('Only a fresh Engineer revision without a repair debit on the exact retained publication can follow completed Land');
       }
-      const nativeRequest = ctx.mode === 'tui' && sessionWorkflow(ctx.sessionManager)?.launcher === null;
-      if (nativeRequest || legacyInput || !completedLand(previous)) {
-        if (!nativeRequest || !ownsBuild(buildTaskDir(ctx.cwd, request.task), previous.parent, run) ||
-            pinned?.entry !== latest.id || !pinned.revision) {
-          hold(`To start a revision, enter /skill:build ${request.task} --revise <request> in the owning Pi terminal`);
-        }
-        if (pinned.edits) {
-          let current;
-          try { current = pendingRevision(previous); } catch (error) { hold(error.message); }
-          if (current?.digest !== pinned.edits) hold('Pending local edits changed after confirmation');
-        } else if (revisionEdits(request.checkout)) hold('Pending local edits appeared; set them aside before requesting a revision');
-      }
+      if (pinned?.entry === latest.id && pinned.edits) {
+        let current;
+        try { current = pendingRevision(previous); } catch (error) { hold(error.message); }
+        if (current?.digest !== pinned.edits) hold('Pending local edits changed after confirmation');
+      } else if (revisionEdits(request.checkout)) hold('Separate or verify the pending edits before assigning a revision worker');
     } else if (observed) {
       if (previous.role === 'engineer' && previous.head === observed.head && !request.repair && request.role === 'engineer') {
         if (!refusedStage(entries, request.task)) hold('A fresh revision Engineer has already been dispatched');
@@ -706,9 +696,9 @@ export function claimBuild(taskDir, session, run = undefined) {
   owners.set(taskDir, { session, run, release() { unlinkSync(file); rmdirSync(lock); } });
 }
 
-export function releaseBuilds(session, taskDir) {
+export function releaseBuilds(session, taskDir, canRelease = () => true) {
   for (const [dir, owner] of owners) {
-    if (owner.session !== session || taskDir && dir !== taskDir) continue;
+    if (owner.session !== session || taskDir && dir !== taskDir || !canRelease(dir)) continue;
     owner.release(); owners.delete(dir);
   }
 }

@@ -86,7 +86,7 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
 const state = path => [git(path, 'rev-parse', 'HEAD'), git(path, 'branch', '--show-current'), git(path, '--no-optional-locks', 'status', '--porcelain')];
 
 for (const situation of ['dirty', 'diverged']) {
-  test(`Work status is not admission to a ${situation} checkout`, async t => {
+  test(`Work verifies a ${situation} checkout at intake`, async t => {
     const cwd = gitFixture(t), target = join(cwd, '.runs/worktrees/task-79111');
     git(cwd, 'worktree', 'add', '-b', branch, target);
     if (situation === 'dirty') writeFileSync(join(target, 'pending-edit'), 'preserve');
@@ -95,7 +95,6 @@ for (const situation of ['dirty', 'diverged']) {
       git(cwd, 'update-ref', 'refs/remotes/origin/develop', 'HEAD');
     }
     const pi = await adapter(cwd);
-    await pi.input(`${work} status --checkout ${target}`);
     const before = { main: state(cwd), target: state(target), entries: [...pi.entries] };
     assert.deepEqual(await pi.input(work), { action: 'handled' });
     assert.match(pi.notices.at(-1), situation === 'dirty' ? /pending changes/ : /does not contain the fetched origin\/develop/);
@@ -107,7 +106,7 @@ for (const situation of ['dirty', 'diverged']) {
 }
 
 for (const kind of ['explicit', 'default']) {
-  test(`Work resumes its ${kind} checkout after inspection and refuses conflicting selections`, async t => {
+  test(`Work resumes its ${kind} checkout after a different TASK was selected`, async t => {
     const cwd = gitFixture(t);
     const target = kind === 'explicit' ? cwd : join(cwd, '.runs/worktrees/task-79111');
     const owner = join(cwd, '.runs/build', task, 'active/owner.json');
@@ -118,21 +117,16 @@ for (const kind of ['explicit', 'default']) {
     assert.equal(admitted.nativeCheckout, kind);
     const marker = readFileSync(owner, 'utf8');
     writeFileSync(join(target, 'pending-edit'), 'preserve admitted work');
-    await pi.input('/skill:ask');
-    // Cover both in-terminal re-entry and restart with inspection as the latest checkpoint.
+    await pi.input('/skill:land TASK-79112');
+    // Cover both in-terminal re-entry and restart with another subject as the latest checkpoint.
     const resumed = kind === 'explicit' ? pi : await adapter(cwd, pi.entries, pi.sessionId);
     const main = state(cwd), registrations = git(cwd, 'worktree', 'list', '--porcelain');
     assert.equal((await resumed.input(work)).action, 'transform', resumed.notices.at(-1));
     assert.deepEqual(resumed.entries.at(-1).data, admitted);
     await resumed.input('/skill:ask');
     const before = [...resumed.entries];
-    for (const request of [
-      `${work} --checkout ${join(cwd, 'not-registered')}`,
-      '/skill:work TASK-79112',
-    ]) {
-      assert.deepEqual(await resumed.input(request), { action: 'handled' });
-      assert.match(resumed.notices.at(-1), /already (assigned|has)/);
-    }
+    assert.deepEqual(await resumed.input(`${work} --checkout ${join(cwd, 'not-registered')}`), { action: 'handled' });
+    assert.ok(resumed.notices.at(-1).includes(target));
     assert.deepEqual(resumed.entries, before);
     assert.equal(readFileSync(join(target, 'pending-edit'), 'utf8'), 'preserve admitted work');
     assert.equal(readFileSync(owner, 'utf8'), marker);
@@ -219,7 +213,7 @@ test('Build binds main once in the original unprepared consumer session and resu
   assert.equal(pi.entries.at(-1).data.checkout, cwd);
   assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain').split('worktree ').length, 2);
-  assert.deepEqual(await pi.input(bind), { action: 'handled' });
+  assert.equal((await pi.input(bind)).action, 'transform');
   const reserved = await pi.input(command);
   assert.equal(reserved.action, 'transform', pi.notices.at(-1));
   assert.ok(reserved.text.includes('original registered checkout ' + cwd));
@@ -235,14 +229,14 @@ test('Build binds main once in the original unprepared consumer session and resu
   await pi.close();
 });
 
-test('A preparation tool call prevents binding even when the run directory looks untouched', async t => {
+test('Past tool calls do not prevent binding an untouched reservation', async t => {
   const cwd = gitFixture(t, false), pi = await adapter(cwd), command = '/skill:build ' + task;
   await pi.input(command);
   pi.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'write' }] } });
   const before = [...pi.entries];
-  assert.deepEqual(await pi.input(command), { action: 'handled' });
-  assert.deepEqual(await pi.input(command + ' --checkout ' + cwd), { action: 'handled' });
-  assert.deepEqual(pi.entries, before);
+  assert.equal((await pi.input(command)).action, 'transform');
+  assert.equal((await pi.input(command + ' --checkout ' + cwd)).action, 'transform');
+  assert.deepEqual(pi.entries.slice(0, before.length), before);
   await pi.close();
 });
 
@@ -310,7 +304,7 @@ test('Published Build recovers across empty selections and confirms only unchang
   await resumed.close();
 });
 
-test('Return from unscoped Writing and Land requires confirmation of the settled Build', async t => {
+test('Return to Build uses its own checkout and accounting after other work in the same session', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const pi = await adapter(cwd);
   await pi.input(command);
@@ -326,32 +320,17 @@ test('Return from unscoped Writing and Land requires confirmation of the settled
     role: 'engineer', state: 'completed', executionSettled: true, admitted: true, settledCandidate: { branch, head: facts.head } };
   writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
   pi.append('fight-build-sdk-attempt-v1', outcome);
-  await pi.input('/skill:writing-for-agents');
-  await pi.input('/skill:land');
+  await pi.input('/skill:writing-for-agents TASK-79112');
+  await pi.input('/skill:land TASK-79112');
+  pi.append('fight-build-sdk-attempt-v1', { ...outcome, task: 'TASK-79112', checkout: '/other', attempt: '/other/attempt', executionSettled: false });
   const before = [...pi.entries];
-  let prompt;
-  pi.ui.confirm = async (_title, message) => { prompt = message; return false; };
-  assert.deepEqual(await pi.input(command), { action: 'handled' });
-  assert.ok(prompt?.includes(task) && prompt.includes(checkout) && prompt.includes('7 approved'), pi.notices.at(-1));
-  assert.deepEqual(pi.entries, before);
-  pi.ui.confirm = async () => {
-    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify({ ...outcome, repairLimit: 9 }));
-    return true;
-  };
-  assert.deepEqual(await pi.input(command), { action: 'handled' });
-  assert.deepEqual(pi.entries, before);
-  writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
-  pi.ui.confirm = async () => true;
+  pi.ui.confirm = () => assert.fail('A change of subject does not require confirmation');
   const returned = await pi.input(command);
   assert.equal(returned.action, 'transform', pi.notices.at(-1));
   assert.equal(pi.entries.at(-1).data.checkout, checkout);
   assert.equal(pi.entries.at(-1).data.skill, 'build');
   assert.deepEqual(pi.entries.slice(0, before.length), before);
-  pi.ui.confirm = () => assert.fail('The same return was already confirmed');
-  assert.equal((await pi.input(command)).action, 'transform');
-  await pi.input('/skill:land TASK-79112');
-  await pi.input('/skill:land');
-  assert.deepEqual(await pi.input(command), { action: 'handled' });
-  assert.match(pi.notices.at(-1), /conflicts/);
+  assert.match(returned.text, /0 used, 7 approved/);
+  assert.deepEqual(JSON.parse(readFileSync(join(attempt, 'sdk-outcome.json'), 'utf8')), outcome);
   await pi.close();
 });

@@ -5,7 +5,7 @@ description: Update the selected local Agent OS checkout from origin/develop, re
 
 # Integrate
 
-Use `fight_workflow_status` before selecting a checkout. If workflow state is held, a live stage owns the session, or an active assignment conflicts with the requested refresh, stop and route to its owner. This skill never changes the selection or supplies stage authority.
+Verify the checkout before refreshing it. Check for an actual active writer on the target; do not refresh over its changes. The displayed workflow selection is not a conflict.
 
 Use native Git worktree registration to identify the canonical Agent OS checkout. If the session selects a checkout, verify that exact registered path; stop if stale or ambiguous, never fall back to main. Run `bin/integrate --worktree /absolute/registered/checkout` for a selected linked checkout. Otherwise run `bin/integrate` from the canonical main checkout. Do not infer a linked target from the shell directory. Use the command from the checkout containing this skill if the target has not received it yet.
 

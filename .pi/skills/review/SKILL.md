@@ -29,8 +29,8 @@ and canonical version path. Never guess a TASK from recent history or use TASK r
    against actual source, inputs, runtime and warnings. Use the target's
    [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
    fresh, reused and unaffected checks. Run fresh focused checks for gaps, not a second full suite
-   for independence or changed OIDs alone. If a criterion requires operator-only evidence, use the shared
-   [checklist](../qa/SKILL.md#operator-only-evidence) before requesting it. Missing optional CI is not a blocker.
+   for independence or changed OIDs alone. Own [interactive probes](../qa/SKILL.md#interactive-evidence)
+   and report missing prerequisites without asking the operator to run checks. Missing optional CI is not a blocker.
    Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
    Give reproducible findings stable IDs,
    severity, criterion, expected/actual result and correction. `accept` requires sufficient evidence for all

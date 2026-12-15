@@ -1,9 +1,11 @@
 import { isDeepStrictEqual } from 'node:util';
-import { isSdkSession, sessionWorkflow } from './authority.mjs';
+import { isSdkSession } from './authority.mjs';
 import { readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { completedLand, recoverPublication } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
+export const outstandingAttempt = entries => [...new Map(entries.filter(attemptEntry)
+  .map(({ data }) => [data.attempt, data])).values()].find(row => row.executionSettled !== true);
 export const sdkTerminalStatus = status => ['completed', 'steered', 'aborted', 'stopped', 'error'].includes(status);
 export const matchesDispatch = (dispatch, outcome) => dispatch?.executionSettled === false && dispatch.attempt === outcome.attempt &&
   Object.keys(dispatch).every(key => key === 'executionSettled' || isDeepStrictEqual(dispatch[key], outcome[key]));
@@ -22,7 +24,7 @@ export function admissionPrerequisite(row) {
 export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK attempt at ${row.attempt} with its owning Pi session ${row.parent}. Verify whether it started and settle its effects before any replacement.`);
 
 export function refusedStage(entries, task) {
-  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task);
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
   const row = attempts.at(-1)?.data;
   const prerequisite = admissionPrerequisite(row);
   if (!prerequisite) return;
@@ -53,14 +55,13 @@ export const approvalRequiresReview = (previous, head) => previous.admitted === 
   (missingEngineerOutput(previous) && previous.head !== head);
 
 function repairOwner(ctx, task) {
-  const manager = ctx.sessionManager, workflow = sessionWorkflow(manager);
-  if (ctx.mode !== 'tui' || isSdkSession(manager) || workflow?.skill !== 'build' || workflow.mode !== 'default' ||
-      workflow.role !== 'qa' || workflow.taskId !== task) throw new Error('build-repair-operator-required');
-  const entries = manager.getEntries(), attempts = entries.filter(attemptEntry);
-  if (attempts.length && attempts.at(-1).data.executionSettled !== true) throw new Error('stage-execution-unreconciled');
-  const entry = attempts.findLast(item => item.data.task === task), previous = entry?.data;
-  if (!entry?.id || previous.workflow !== 'build' || previous.executionSettled !== true ||
-      previous.parent !== manager.getSessionId() || (workflow.checkout !== null && workflow.checkout !== previous.checkout)) {
+  const manager = ctx.sessionManager;
+  if (isSdkSession(manager)) throw new Error('stage-sdk-worker-cannot-dispatch');
+  const entries = manager.getEntries(), attempts = entries.filter(entry => attemptEntry(entry) &&
+    entry.data.task === task && entry.data.workflow === 'build');
+  if (outstandingAttempt(attempts)) throw new Error('stage-execution-unreconciled');
+  const entry = attempts.at(-1), previous = entry?.data;
+  if (!entry?.id || previous.parent !== manager.getSessionId()) {
     throw new Error('build-repair-history-required');
   }
   let current;
@@ -87,30 +88,14 @@ export function repairAllowance(ctx, task, limit) {
   return { task, afterEntry: entry.id, previousLimit: previous.repairLimit, repairsUsed: previous.repairsUsed, limit, branch: current.branch };
 }
 
-// Read-only projection; never claims a run, changes an approval or admits work.
-export function settledRepairCounts(ctx, task) {
-  const { entries, entry, previous, current } = repairOwner(ctx, task);
-  const approval = approvalAfter(entries, task, entry);
-  const { head, branch } = historyCandidate(previous);
-  const { repairsUsed, repairLimit } = previous;
-  const refusal = refusedStage(entries, task);
-  if ((!refusal && approvalRequiresReview(previous, current.head)) || head !== current.head || !current.branch ||
-      (branch ?? approval?.branch ?? current.branch) !== current.branch ||
-      (approval?.branch !== undefined && approval.branch !== current.branch) ||
-      !Number.isSafeInteger(repairsUsed) || !Number.isSafeInteger(repairLimit) ||
-      repairLimit < 1 || repairsUsed < 0 || repairsUsed > repairLimit ||
-      (approval && !matchesRepairApproval(approval, previous))) throw new Error('build-repair-history-unverified');
-  return { repairsUsed, limit: refusal ? repairLimit : approval?.limit ?? repairLimit };
-}
-
 // Admission guards over Build's existing append-only session evidence. This is
 // not a workflow scheduler: Build still inspects reports and chooses every stage.
 export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening) {
-  const prior = entries.filter(attemptEntry);
-  if (prior.at(-1)?.data.executionSettled !== true && prior.length) {
-    throw new Error(`stage-execution-unreconciled: ${reconcileStage(prior.at(-1).data).message}`);
-  }
-  const taskEntries = prior.filter(entry => entry.data.task === request.task);
+  const taskEntries = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task &&
+    entry.data.workflow === request.workflow && (request.workflow !== 'sync' || entry.data.context === request.context));
+  const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
+    (entry.data.task === request.task || entry.data.checkout === request.checkout)));
+  if (pending) throw new Error(`stage-execution-unreconciled: ${reconcileStage(pending).message}`);
   const same = taskEntries.map(entry => entry.data);
   const latest = taskEntries.at(-1), previous = latest?.data;
   const segment = reopening ? same.slice(taskEntries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : same;

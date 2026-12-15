@@ -4,7 +4,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity, sessionWorkflow } from './authority.mjs';
+import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, reopeningEntry } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
@@ -38,14 +38,7 @@ const documentBytes = path => {
 };
 const document = path => documentBytes(path).toString('utf8');
 const digest = value => createHash('sha256').update(value).digest('hex');
-const authorized = (ctx, request) => {
-  const workflow = sessionWorkflow(ctx.sessionManager);
-  if (isSdkSession(ctx.sessionManager) || !['build', 'sync'].includes(workflow?.skill) || workflow.role !== 'qa' || workflow.mode !== 'default' ||
-      workflow.taskId !== request.task || (workflow.checkout !== null && workflow.checkout !== request.checkout)) fail('build-authority-required');
-  if (workflow.skill === 'sync' && (!['engineer', 'land'].includes(stageRole(request.role)) || request.repair) ||
-      workflow.skill === 'build' && request.sync !== undefined) fail('stage-workflow-scope-invalid');
-  return workflow.skill;
-};
+const requestedWorkflow = request => request.sync === undefined ? 'build' : 'sync';
 const candidateHead = request => {
   const { head, branch } = readCandidate(request.checkout);
   if (branch !== request.branch) fail('stage-candidate-changed');
@@ -57,9 +50,10 @@ const candidate = request => {
 
 /** Preflight a fresh stage, never choose the next stage or accept its evidence */
 export function prepareStage(ctx, request, { registry }) {
-  const workflow = authorized(ctx, request);
-  const role = stageRole(request.role);
+  if (isSdkSession(ctx.sessionManager)) fail('stage-sdk-worker-cannot-dispatch');
+  const workflow = requestedWorkflow(request), role = stageRole(request.role);
   if (!/^TASK-\d{5}$/.test(request.task) || !role) fail('stage-assignment-invalid');
+  if (workflow === 'sync' && (!['engineer', 'land'].includes(role) || request.repair)) fail('stage-workflow-scope-invalid');
   request = { ...request, role, workflow };
   const entries = ctx.sessionManager.getEntries();
   let publication;
@@ -246,7 +240,8 @@ export async function checkAdmissionRecovery(ctx, task, registry) {
 /** Execute one independently bound stage through the bundled upstream manager */
 export async function runStage(pi, ctx, request, options) {
   const registry = options.registry;
-  if (authorized(ctx, request) === 'build' && refusedStage(ctx.sessionManager.getEntries(), request.task)) {
+  if (isSdkSession(ctx.sessionManager)) fail('stage-sdk-worker-cannot-dispatch');
+  if (requestedWorkflow(request) === 'build' && refusedStage(ctx.sessionManager.getEntries(), request.task)) {
     await checkAdmissionRecovery(ctx, request.task, registry);
   }
   const prepared = prepareStage(ctx, request, options);
@@ -317,7 +312,6 @@ export async function runStage(pi, ctx, request, options) {
           const record = registry.getRecord(id);
           if (!record || observedRecord && record !== observedRecord || record.rootSessionId !== parent ||
               record.parentAgentId !== undefined || record.workflowId !== undefined) fail('stage-parent-mismatch');
-          if (authorized(ctx, request) !== prepared.workflow) fail('stage-workflow-scope-invalid');
           try {
             prepared.publication?.check();
             if (prepared.initial && !isDeepStrictEqual(prepared.initial(), prepared.expectedPublication)) fail('Initial Land publication changed since preflight');

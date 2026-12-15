@@ -110,8 +110,8 @@ independent acceptance.
   engine under `vendor/pi-subagents/`. The Harness packages one engine and owns policy/observation, not a second
   scheduler. [Native TASK checkout intake](docs/engineering/pi-task-intake/README.md) selects and locks one
   checkout before fresh Build or Work. The sole fresh Build default uses `fight_build_stage` for all four roles, binding real session-local
-  role/effects before execution and reusing passive native observation. Actual Build/TASK/checkout selection and
-  supported capabilities/profile are required; SDK subordinates cannot coordinate nested stages, and no selector
+  worker identity and assignment before execution and reusing passive native observation. Dispatch checks the
+  requested run, checkout and engine capabilities, not the last displayed selection. SDK workers cannot coordinate nested stages, and no selector
   flag or process fallback remains. TASK-00560's permitted Engineer/Herdr journey has independent Review and QA
   acceptance; delivery results remain in `.runs/tasks/TASK-00560/runs/land/receipt.md`. TASK-00561's staged contract
   separates bootstrap evidence, final source assessment and actual authorized same-TASK Land delivery; the source

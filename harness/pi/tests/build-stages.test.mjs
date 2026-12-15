@@ -83,16 +83,11 @@ test('native first dispatch refuses a changed HEAD even when the proposed commit
   assert.throws(() => prepareStage(f.ctx, { ...f.request, head: advanced }, f.options), /prepared target differs/);
 });
 
-test('default route requires actual session-local Build authority and excludes SDK subordinates', t => {
-  const f = fixture(t), sibling = { getSessionId: f.ctx.sessionManager.getSessionId, getEntries: () => [] };
-  assert.equal(sessionWorkflow(sibling), undefined);
-  assert.throws(() => prepareStage({ ...f.ctx, sessionManager: sibling }, f.request, f.options), /build-authority-required/);
-  // Even a Build-shaped workflow cannot turn an SDK subordinate into a coordinator.
-  publishWorkflow(sibling, sessionWorkflow(f.ctx.sessionManager)); rememberSdkSession(sibling);
-  assert.throws(() => prepareStage({ ...f.ctx, sessionManager: sibling }, f.request, f.options), /build-authority-required/);
+test('the requested stage does not depend on a workflow selection, but SDK workers cannot dispatch', t => {
+  const f = fixture(t), worker = { getSessionId: f.ctx.sessionManager.getSessionId, getEntries: () => [] };
+  publishWorkflow(worker, sessionWorkflow(f.ctx.sessionManager)); rememberSdkSession(worker);
+  assert.throws(() => prepareStage({ ...f.ctx, sessionManager: worker }, f.request, f.options), /stage-sdk-worker-cannot-dispatch/);
   closeWorkflow(f.ctx.sessionManager);
-  assert.throws(() => prepareStage(f.ctx, f.request, f.options), /build-authority-required/);
-  publishWorkflow(f.ctx.sessionManager, new WorkflowAccess('build', { taskId: f.request.task, checkout: f.root }));
   assert.equal(prepareStage(f.ctx, f.request, f.options).role, 'engineer');
 });
 
@@ -109,18 +104,12 @@ test('an interactive Build can dispatch into its selected sibling worktree witho
 });
 
 for (const role of Object.keys(stageDefinitions)) {
-  test(`${role} requires real Build authority, exact target and a fresh attempt`, t => {
+  test(`${role} admission checks the request, not the displayed selection`, t => {
     const f = fixture(t, role);
-    for (const skill of ['work', 'review', 'qa', 'land']) {
-      publishWorkflow(f.ctx.sessionManager, new WorkflowAccess(skill, { taskId: f.request.task, checkout: f.root }));
-      assert.throws(() => prepareStage(f.ctx, f.request, f.options), /build-authority-required/);
-    }
-    publishWorkflow(f.ctx.sessionManager, new WorkflowAccess('sync', { taskId: f.request.task, checkout: f.root }));
-    assert.throws(() => prepareStage(f.ctx, f.request, f.options),
+    publishWorkflow(f.ctx.sessionManager, new WorkflowAccess('land', { taskId: 'TASK-99999', checkout: '/different' }));
+    assert.throws(() => prepareStage(f.ctx, { ...f.request, sync: {} }, f.options),
       ['engineer', 'land'].includes(role) ? /sync-subject-required/ : /stage-workflow-scope-invalid/);
-    publishWorkflow(f.ctx.sessionManager, new WorkflowAccess('build', { taskId: f.request.task, checkout: f.root }));
-    for (const patch of [{ task: 'TASK-99999' }, { checkout: join(f.root, 'foreign') }])
-      assert.throws(() => prepareStage(f.ctx, { ...f.request, ...patch }, f.options), /build-authority-required/);
+    assert.throws(() => prepareStage(f.ctx, { ...f.request, task: 'TASK-99999' }, f.options), /stage-attempt-outside-build/);
     for (const [patch, reason] of [[{ head: '0'.repeat(40) }, /candidate-changed/], [{ branch: 'other' }, /candidate-changed/],
       [{ base: join(f.root, 'work-items') }, /base-mismatch/], [{ context: f.request.record }, /target-context-mismatch/],
       [{ thinking: 'adaptive' }, /model-unavailable/],
@@ -138,8 +127,7 @@ for (const role of Object.keys(stageDefinitions)) {
       { systemPrompt: 'Missing governing instructions' }]) assert.throws(() => bindStageSession({ ...f.child(), ...patch }, f.assignment), /stage-/);
     assert.throws(() => bindStageSession(f.child(), { ...f.assignment, effects: ['all'] }), /assignment-invalid/);
     const binding = bindStageSession(child, f.assignment);
-    assert.equal(stageIdentity(child, 'actual-parent'), null);
-    publishWorkflow(child.sessionManager, new WorkflowAccess(f.assignment.skill, { taskId: f.request.task, checkout: f.root }));
+    publishWorkflow(child.sessionManager, new WorkflowAccess('land', { taskId: 'TASK-99999', checkout: '/different' }));
     assert.deepEqual(stageIdentity(child, 'actual-parent'), { task: f.request.task, role, attempt: f.request.attempt });
     assert.equal(stageIdentity(child, 'foreign-parent'), null); assert.equal(stageBinding(sibling.sessionManager), undefined);
     assert.equal(isSdkSession(child.sessionManager), true); assert.equal(sessionWorkflow(f.ctx.sessionManager).skill, 'build');
@@ -202,7 +190,11 @@ test('shared repairs and exact role pins survive assessor changes and reload ent
   entries.push(entry({ ...request, role: 'qa', executionSettled: true }));
   stageHistory(entries, { ...request, repair: true, repairsUsed: 3 });
   assert.throws(() => stageHistory(entries, { ...request, role: 'qa', repair: true, repairsUsed: 3 }), /accounting-invalid/);
-  assert.throws(() => stageHistory([entry({ ...request, executionSettled: false })], request), /unreconciled/);
+  const pending = entry({ ...request, attempt: '/attempt-a', executionSettled: false });
+  const other = { ...request, task: 'TASK-00562', checkout: '/other', attempt: '/attempt-b' };
+  stageHistory([pending], other);
+  assert.throws(() => stageHistory([pending, entry({ ...other, executionSettled: true })], request), /unreconciled/);
+  assert.throws(() => stageHistory([pending], { ...other, checkout: request.checkout }), /unreconciled/);
   assert.throws(() => stageHistory(entries, { ...request, checkout: '/other' }), /target-changed/);
 });
 
@@ -217,8 +209,7 @@ test('only a native allowance for the last settled Build attempt extends the sha
   assert.throws(() => validate(), /accounting-changed/);
   assert.throws(() => validate({ repairLimit: 10 }), /accounting-invalid/);
   assert.throws(() => validate({ repairLimit: Number.MAX_SAFE_INTEGER + 1 }), /accounting-invalid/);
-  assert.throws(() => repairAllowance(f.ctx, f.request.task, 15), /operator/);
-  f.ctx.mode = 'tui';
+  publishWorkflow(manager, new WorkflowAccess('land', { taskId: 'TASK-99999', checkout: '/different' }));
   assert.throws(() => repairAllowance(f.ctx, f.request.task, 10), /limit/);
   const approval = repairAllowance(f.ctx, f.request.task, 15);
   f.entries.push({ type: 'custom', customType: 'fight-build-repair-allowance-v1', data: approval });

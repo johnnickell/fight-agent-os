@@ -1,5 +1,4 @@
 import { isAbsolute, resolve } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { normalizeRole, stageRole } from '../stage-roles.mjs';
 
 class Unavailable extends Error {
@@ -33,29 +32,20 @@ const scopedSubject = (skill, value) => skill === 'sync' || skill === 'writing-f
   (releaseAssessor(skill) && typeof value === 'string' && value.startsWith('release ') && releaseSubject(value.slice(8))) ||
   subject(value) || (!['work', 'review', 'qa', 'land', 'build'].includes(skill) &&
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$/.test(value));
-// A shell inspection cannot change the reserved run's identity. It still prevents
-// choosing a different checkout. Never infer command effects from shell text.
-function mayHavePrepared({ type, message }, binding) {
-  if (type !== 'message') return false;
-  const inspect = name => (!binding && name === 'bash') || ['fight_workflow_status', 'read', 'ls', 'grep', 'find'].includes(name);
-  if (message.role === 'toolResult') return !inspect(message.toolName);
-  if (message.role === 'assistant') return message.content.some(part => part.type === 'toolCall' && !inspect(part.name));
-  return binding && message.role === 'bashExecution';
-}
 
 /** Bind workflow responsibilities to a launcher or explicit operator, never model-authored input */
 export class WorkflowAccess {
   constructor(phase = 'local', scope = {}) {
     this.role = 'engineer'; this.revision = 0;
     this.defaultCheckout = scope.checkout ?? null;
-    this.skill = 'work'; this.taskId = scope.taskId ?? null; this.checkout = this.defaultCheckout; this.mode = scope.mode ?? 'default';
+    this.skill = 'work'; this.taskId = scope.taskId ?? null; this.checkout = this.defaultCheckout;
     this.nativeCheckout = null;
     if (phase !== 'local') this.select(phase);
     this.launcher = phase === 'local' ? null : this.role;
   }
-  /** Restore current authority from append order, never from the navigated conversation branch */
-  static restore({ phase, sessionId, entries, parentSession, taskId, checkout, mode }) {
-    const access = new WorkflowAccess(phase, { taskId, checkout, mode });
+  /** Restore known selection facts from append order, not the navigated conversation branch */
+  static restore({ phase, sessionId, entries, taskId, checkout }) {
+    const access = new WorkflowAccess(phase, { taskId, checkout });
     // An explicit launcher is a new trusted selection on every startup/reload.
     if (access.launcher !== null) return access;
     const prior = entries.findLast(roleCheckpoint);
@@ -63,116 +53,50 @@ export class WorkflowAccess {
     const checkoutRoot = data?.checkoutRoot ?? data?.syncRoot;
     if (['fight-workflow-role-v2', 'fight-workflow-role-v3'].includes(prior?.customType) && data?.sessionId === sessionId &&
       data.launcher === null && stageRole(data.role) === data.role) {
-      access.select(data.role);
+      if (prior.customType === 'fight-workflow-role-v2') access.select(data.role);
       if (prior.customType === 'fight-workflow-role-v3' && Object.hasOwn(skillEffects, data.skill) &&
           skillRole(data.skill) === data.role && (data.taskId === null || scopedSubject(data.skill, data.taskId)) &&
           ((typeof data.checkout === 'string' && isAbsolute(data.checkout)) ||
             (resolvesCheckout(data.skill, data.taskId) && data.taskId !== null && data.checkout === null &&
-              typeof checkoutRoot === 'string' && isAbsolute(checkoutRoot) && checkoutRoot === checkout)) &&
-          ['default', 'query', 'status'].includes(data.mode)) {
-        access.skill = data.skill; access.taskId = data.taskId; access.checkout = data.checkout; access.mode = data.mode;
-        if (taskCheckout(data.skill, data.taskId) && data.checkout !== null && ['default', 'explicit'].includes(data.nativeCheckout) &&
-            (data.skill !== 'work' || data.mode === 'default')) {
+              typeof checkoutRoot === 'string' && isAbsolute(checkoutRoot) && checkoutRoot === checkout))) {
+        access.role = data.role; access.skill = data.skill; access.taskId = data.taskId; access.checkout = data.checkout;
+        if (taskCheckout(data.skill, data.taskId) && data.checkout !== null && ['default', 'explicit'].includes(data.nativeCheckout)) {
           access.nativeCheckout = data.nativeCheckout;
         }
-      } else if (prior.customType === 'fight-workflow-role-v3') access.select('review');
-    }
-    else if (prior || parentSession || entries.some(entry => ['message', 'custom_message'].includes(entry.type))) {
-      // Forked/legacy/conflicting provenance is readable but cannot inherit source-write authority.
-      access.select('reviewer');
+      }
     }
     return access;
   }
-  /** Find the last admitted Work checkout without treating inspections as assignments. */
+  /** Reuse the last Work path for this TASK unless the operator named another checkout */
   savedWork({ entries, sessionId, task, checkout }) {
-    if (this.launcher !== null) return;
-    const trusted = entry => entry.customType === 'fight-workflow-role-v3' && entry.data?.sessionId === sessionId && entry.data.launcher === null;
-    const checkpoints = entries.filter(roleCheckpoint);
-    const index = checkpoints.findLastIndex(entry => trusted(entry) && entry.data.skill === 'work' &&
-      entry.data.mode === 'default' && ['default', 'explicit'].includes(entry.data.nativeCheckout));
-    if (index < 0) return;
-    const restore = entry => WorkflowAccess.restore({ sessionId, checkout: this.defaultCheckout, entries: [entry] });
-    const original = restore(checkpoints[index]);
-    if (!original.nativeCheckout || original.taskId !== task || checkout && checkout !== original.checkout) {
-      throw Error(`This terminal already has a Work assignment for ${original.taskId ?? 'a saved TASK'} at ${original.checkout ?? 'its original checkout'}. Resume it without changing TASK or checkout.`);
+    if (checkout) return;
+    const entry = entries.findLast(entry => entry.customType === 'fight-workflow-role-v3' &&
+      entry.data?.sessionId === sessionId && entry.data.skill === 'work' && entry.data.taskId === task &&
+      ['default', 'explicit'].includes(entry.data.nativeCheckout));
+    if (entry && typeof entry.data.checkout === 'string' && isAbsolute(entry.data.checkout)) {
+      return { checkout: entry.data.checkout, kind: entry.data.nativeCheckout };
     }
-    const inspection = selection => (skillEffects[selection.skill] === 'inspect' || selection.skill === 'work' && selection.mode !== 'default') &&
-      (isQuestion(selection.skill) || selection.taskId === null || selection.taskId === original.taskId) &&
-      [null, this.defaultCheckout, original.checkout].includes(selection.checkout);
-    if (checkpoints.slice(index + 1).some(entry => !trusted(entry) || !inspection(restore(entry)))) {
-      throw Error(`${task}: Work already has a saved checkout but a later workflow selection conflicts. Reconcile the original assignment before retrying.`);
-    }
-    return { checkout: original.checkout, kind: original.nativeCheckout };
   }
-  /** Re-select an exact Build from a verified native operator re-entry, not from session startup alone. */
-  resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, originalCwd = cwd,
-    reserved = false, settled = false, checkReserved = undefined, initialCheckout = undefined, returnToBuild = undefined, recordedCheckout = undefined, requestedCheckout = undefined, prepare = undefined }, hasSkill, persist) {
+  /** Take the checkout from the run being resumed, not the most recent selection */
+  resumeBuild({ entries, sessionId, checkpoint, task, target, reserved = false, checkReserved,
+    initialCheckout, recordedCheckout, requestedCheckout, prepare }, hasSkill, persist) {
     const index = entries.findIndex(entry => entry.id === checkpoint);
-    const anchor = index < 0 ? -1 : entries.slice(0, index).findLastIndex(roleCheckpoint);
-    const fail = () => { throw new Error(`${task}: the owning session's Build selection is missing or conflicts with a later assignment. Reconcile its original scope before retrying.`); };
-    if (this.launcher !== null || anchor < 0) fail();
-    const restore = entry => entry.customType === 'fight-workflow-role-v3' && entry.data?.sessionId === sessionId && entry.data.launcher === null
-      ? WorkflowAccess.restore({ sessionId, checkout: entry.data.checkoutRoot === cwd ? cwd : originalCwd, entries: [entry] }) : null;
-    let original = restore(entries[anchor]);
-    if (reserved) target = original?.checkout;
-    const sameBuild = selection => selection?.skill === 'build' && selection.taskId === task && selection.mode === 'default' &&
-      (selection.checkout === null || selection.checkout === target) && selection.checkout === original?.checkout;
-    if (!sameBuild(original)) fail();
-    const safeSelection = selection => sameBuild(selection) || recordedCheckout && selection?.skill === 'build' &&
-      selection.taskId === task && selection.mode === 'default' && selection.checkout === recordedCheckout ||
-      selection && skillEffects[selection.skill] === 'inspect' && (isQuestion(selection.skill) || selection.taskId === null || selection.taskId === task) &&
-      [cwd, originalCwd, target, recordedCheckout].includes(selection.checkout);
-    const unscoped = selection => returnToBuild && selection?.taskId === null && selection.mode === 'default' &&
-      ['writing-for-agents', 'land'].includes(selection.skill) && [cwd, originalCwd, target].includes(selection.checkout);
-    const returnKind = () => original.nativeCheckout ?? (original.checkout === null ? 'default' : 'explicit');
-    let needsConfirmation = false;
-    // Older Pi builds persisted an empty selection on a mistyped TASK. It assigned no work.
-    const emptyBuild = selection => settled && selection?.skill === 'build' && selection.taskId === null &&
-      selection.mode === 'default' && selection.checkout === originalCwd && selection.nativeCheckout === null;
-    let lastEmpty = false;
-    for (const entry of entries.slice(index + 1).filter(roleCheckpoint)) {
-      const selection = restore(entry);
-      lastEmpty = emptyBuild(selection);
-      if (lastEmpty) {
-        if (!isDeepStrictEqual(entry.data, selection.checkpoint(sessionId))) fail();
-        continue;
-      }
-      if (unscoped(selection)) {
-        needsConfirmation = true;
-        continue;
-      }
-      // A confirmed return or first explicit selection pins this checkpoint to the verified checkout.
-      if (entry.data?.boundBuild === checkpoint) {
-        const kind = needsConfirmation ? returnKind() : 'explicit';
-        if (reserved && original.checkout === null && !initialCheckout) target = selection?.checkout;
-        if (!selection || selection.checkout !== target || selection.nativeCheckout !== kind) fail();
-        original = selection;
-        if (!sameBuild(selection)) fail();
-        needsConfirmation = false;
-      }
-      if (!safeSelection(selection)) fail();
+    const matches = entry => entry.customType === 'fight-workflow-role-v3' &&
+      entry.data?.sessionId === sessionId && entry.data.skill === 'build' && entry.data.taskId === task;
+    const original = entries.findLast(entry => matches(entry) && entry.data.boundBuild === checkpoint)?.data ??
+      (index < 0 ? undefined : entries.slice(0, index).findLast(matches)?.data);
+    let selected = target ?? original?.checkout ?? null;
+    if (reserved && selected) checkReserved(selected);
+    if (initialCheckout) {
+      if (selected && selected !== initialCheckout) throw Error(`${task} already has a recorded checkout: ${selected}.`);
+      selected = initialCheckout;
     }
-    if (!safeSelection(this) && !(lastEmpty && emptyBuild(this)) && !(needsConfirmation && unscoped(this))) fail();
-    if (reserved || initialCheckout) {
-      if (initialCheckout && original.checkout !== null) fail();
-      if (entries.slice(index + 1).some(entry => mayHavePrepared(entry, !!initialCheckout))) {
-        throw Error(`${task}: preparation may already have started. Reconcile the original ledger and context before selecting a checkout.`);
-      }
-    }
-    if (reserved && original.checkout) checkReserved(original.checkout);
-    if (needsConfirmation && returnToBuild !== 'confirmed') return 'confirm';
-    if (initialCheckout || needsConfirmation) {
-      this.input(`/skill:build ${task}`, 'interactive', hasSkill, persist,
-        { checkout: initialCheckout ?? target, kind: initialCheckout ? 'explicit' : returnKind() });
-      return true;
-    }
-    let selected = original.checkout;
     if (prepare) {
       const replacement = prepare(checkout => {
         if (requestedCheckout !== undefined && requestedCheckout !== checkout) {
           throw Error('The replacement layout changed or the requested checkout does not match; verify and retry the same Build');
         }
-        if (original.checkout !== null && original.nativeCheckout !== 'default' && original.checkout !== checkout &&
+        if (original?.nativeCheckout === 'explicit' && original.checkout !== checkout &&
             requestedCheckout === undefined && !recordedCheckout) {
           throw Error(`The original Build was explicitly restricted to ${original.checkout}. To replace that checkout and use a new PR, enter /skill:build ${task} --checkout "${checkout}" in this terminal.`);
         }
@@ -183,8 +107,10 @@ export class WorkflowAccess {
       }
       selected = replacement;
     }
-    if (!sameBuild(this) || this.checkout !== selected) this.input(`/skill:build ${task}${selected === null || original.nativeCheckout ? '' : ` --checkout "${selected}"`}`,
-      'interactive', hasSkill, persist, original.nativeCheckout ? { checkout: selected, kind: original.nativeCheckout } : undefined);
+    const kind = initialCheckout ? 'explicit' : original?.nativeCheckout ?? 'default';
+    if (this.skill !== 'build' || this.taskId !== task || this.checkout !== selected) {
+      this.input(`/skill:build ${task}`, 'interactive', hasSkill, persist, selected ? { checkout: selected, kind } : undefined);
+    }
     return true;
   }
   checkpoint(sessionId, role = this.role) {
@@ -192,7 +118,7 @@ export class WorkflowAccess {
     return { sessionId, role, launcher: this.launcher,
       ...(current.checkout || (resolvesCheckout(current.skill, current.taskId) && current.role === role) ?
         { skill: current.role === role ? current.skill : 'review', taskId: current.taskId,
-          checkout: current.checkout, mode: current.mode,
+          checkout: current.checkout,
           ...(current.nativeCheckout && current.role === role ? { nativeCheckout: current.nativeCheckout } : {}),
           ...(current.checkout === null ? { checkoutRoot: this.defaultCheckout } : {}) } : {}) };
   }
@@ -202,10 +128,10 @@ export class WorkflowAccess {
     if (!role) throw new Unavailable('unknown-workflow-role');
     const skill = Object.hasOwn(skillEffects, key) ? key : key === 'team-lead' ? 'build' : ({ engineer: 'work', reviewer: 'review', qa: 'qa', land: 'land' })[role];
     const next = { role, skill, taskId: this.taskId, checkout: this.checkout ?? this.defaultCheckout,
-      mode: this.mode, nativeCheckout: null, ...this.requested };
+      nativeCheckout: null, ...this.requested };
     this.pending = next;
     try { persist(role); } finally { this.pending = undefined; }
-    if (['role', 'skill', 'taskId', 'checkout', 'mode', 'nativeCheckout'].some(key => next[key] !== this[key])) {
+    if (['role', 'skill', 'taskId', 'checkout', 'nativeCheckout'].some(key => next[key] !== this[key])) {
       Object.assign(this, next); this.revision++;
     }
   }
@@ -253,10 +179,8 @@ export class WorkflowAccess {
     if (checkout !== undefined && (!isAbsolute(checkout) || /[\x00-\x1f\x7f]/.test(checkout))) throw new Unavailable('workflow-checkout-required');
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
     this.requested = { taskId, checkout: native?.checkout ?? (checkout ? resolve(checkout) :
-      resolvesCheckout(skill, taskId) && taskId !== null ? null : this.defaultCheckout), nativeCheckout: native?.kind ?? null,
-      mode: reactFoundation ? (skill === 'release' && releaseArgs[2] === 'status' ? 'status' : 'default') :
-        sync ? 'default' : /\b(query|trace)\b/.test(selectionText) ? 'query' :
-        /\b(status|preview|dry-run)\b/.test(selectionText) ? 'status' : 'default' };
+      resolvesCheckout(skill, taskId) && taskId !== null ? null : this.defaultCheckout),
+      nativeCheckout: native?.kind ?? (taskCheckout(skill, taskId) && checkout ? 'explicit' : null) };
     try { this.select(skill, persist); } finally { this.requested = undefined; }
     return true;
   }

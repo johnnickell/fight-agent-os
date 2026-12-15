@@ -19,7 +19,9 @@ Apply the guidance below where relevant to the material. Preserve the author’s
    rule's rationale and exceptions beside it. Do not add companion files merely to fill a template.
 4. **Write actionable boundaries.** Name inputs, expected output, source ownership, failure/uncertainty handling
    and the next permitted action. Preserve existing user authorization; ask only for genuinely missing decisions
-   or effects outside it. A Skill is guidance, never a source of Permissions or independent acceptance.
+   or effects outside it. Skills guide the requested action. Do not require a mode, role, slash command,
+   previous session, or repeated approval to honor a clear follow-up. Keep blockers tied to the specific
+   effect that needs the missing fact; verification belongs to the agent. Preserve independent acceptance.
 5. **Validate the instruction.** Walk a realistic normal request and a relevant failure/ambiguity case. Check
    that the reader reaches the needed reference, knows when to stop, and cannot mistake a proposal for execution.
    Validate metadata and relative links directly; remove placeholders, duplication and unsupported tool commands.

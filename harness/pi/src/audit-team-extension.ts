@@ -83,7 +83,7 @@ export function installAuditTeam(pi: ExtensionAPI, admitted: (ctx: ExtensionCont
       if (args.trim() === 'show') { await showLastReport(ctx); return; }
       if (args.trim() === 'cancel') { cancel(); return; }
       if (!admitted(ctx) || !ctx.isIdle()) {
-        ctx.ui.notify('Select Audit Runs in an idle native Pi session without a stage binding or deterministic policy. No audit started.', 'warning');
+        ctx.ui.notify('The audit needs an idle parent session and cannot dispatch workers under the enabled deterministic tool policy.', 'warning');
         return;
       }
       if (active || unresolved) {

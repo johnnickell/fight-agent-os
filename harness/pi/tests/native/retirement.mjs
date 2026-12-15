@@ -6,9 +6,10 @@ import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const modules = resolve(process.argv[2]), evidence = resolve(process.argv[3]), harness = realpathSync(process.argv[4]);
+const projectSkills = fileURLToPath(new URL('../../../../.pi/skills', import.meta.url));
 mkdirSync(evidence, { recursive: true });
 const fixture = realpathSync(mkdtempSync(join(evidence, 'retirement-')));
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -70,7 +71,7 @@ export default function(pi) {
   });
 }
 `);
-  const settings = { packages: [harness], extensions: [probe], defaultProvider: 'retirement-fixture', defaultModel: 'local',
+  const settings = { packages: [harness], skills: [projectSkills], extensions: [probe], defaultProvider: 'retirement-fixture', defaultModel: 'local',
     compaction: { enabled: true }, retry: { enabled: false }, openrouter: { retainedFixturePreference: true } };
   put(join(agentDir, 'settings.json'), settings);
   const before = snapshot(legacy), auth = readFileSync(join(agentDir, 'auth.json')), settingsBytes = readFileSync(join(agentDir, 'settings.json'));
@@ -129,20 +130,16 @@ manager.appendCustomEntry('fight-workflow-role-v3', { sessionId: manager.getSess
   role: 'land', skill: 'land', taskId: 'TASK-00586', checkout: root, mode: 'default' });
 const sessionFile = manager.getSessionFile(), original = readFileSync(sessionFile, 'utf8');
 const settingsManager = sdk.SettingsManager.inMemory();
-const skillPaths = ['work', 'review', 'build', 'land', 'job-search'].map(name => {
-  const file = join(fixture, 'skills', name, 'SKILL.md');
-  put(file, `---\nname: ${name}\ndescription: Synthetic workflow routing fixture\n---\nNo external operations.\n`);
-  return file;
-});
+const skillPaths = [projectSkills];
 const loader = new sdk.DefaultResourceLoader({ cwd: root, agentDir, settingsManager, noExtensions: true, noSkills: true,
   noThemes: true, noPromptTemplates: true, noContextFiles: true, additionalSkillPaths: skillPaths,
-  additionalExtensionPaths: [join(harness, 'src/workflow-extension.ts')] });
+  additionalExtensionPaths: [join(harness, 'src/workflow-extension.ts'), join(harness, 'src/build-stages-extension.ts')] });
 await loader.reload(); assert.deepEqual(loader.getExtensions().errors, []);
 const { session } = await sdk.createAgentSession({ cwd: root, agentDir, modelRuntime: runtime,
   settingsManager, resourceLoader: loader, sessionManager: sdk.SessionManager.open(sessionFile) });
 const errors = [];
 await session.bindExtensions({ mode: 'json', onError: error => errors.push(error.message) });
-const status = async () => (await session.agent.state.tools.find(tool => tool.name === 'fight_workflow_status').execute('status', {}, undefined, undefined, {})).details;
+const status = async () => (await session.agent.state.tools.find(tool => tool.name === 'fight_workflow_status').execute('status', {}, undefined, undefined)).details;
 assert.equal((await status()).workflow.skill, 'land');
 for (const source of ['rpc', 'extension']) await session.extensionRunner.emitInput('/skill:work TASK-00586', undefined, source);
 assert.equal((await status()).workflow.skill, 'land');
@@ -151,32 +148,51 @@ assert.equal((await status()).workflow.skill, 'review');
 await session.reload();
 assert.equal((await status()).workflow.skill, 'review');
 assert.ok(readFileSync(sessionFile, 'utf8').startsWith(original));
-// An invalid reserved request holds authority; a loaded standalone skill can't clear it.
 await session.extensionRunner.emitInput('/skill:sync', undefined, 'interactive');
-const held = await status(), heldEntries = readFileSync(sessionFile, 'utf8');
-assert.equal(held.reason, 'workflow-subject-required');
-await session.extensionRunner.emitInput('/skill:job-search Demo', undefined, 'interactive');
-assert.deepEqual(await status(), held);
-assert.equal(readFileSync(sessionFile, 'utf8'), heldEntries);
-await session.extensionRunner.emitInput(`/skill:review TASK-00586 --checkout ${root}`, undefined, 'interactive');
-assert.equal((await status()).state, 'active');
-// A real file persistence refusal cannot leave Build authority published or heal without reload.
-chmodSync(sessionFile, 0o400);
-await session.extensionRunner.emitInput(`/skill:build TASK-00586 --checkout ${root}`, undefined, 'interactive');
-assert.equal((await status()).state, 'held');
-assert.equal((await status()).reason, 'workflow-role-persistence-failed');
-for (const text of ['/skill:land TASK-00586', '/skill:job-search Demo']) {
-  await session.extensionRunner.emitInput(text, undefined, 'interactive');
-  assert.equal((await status()).reason, 'workflow-role-persistence-failed');
+assert.equal((await status()).workflow.skill, 'review');
+assert.ok(loader.getSkills().skills.some(skill => skill.name === 'build'));
+const edit = async (before, after) => {
+  assert.ok(session.getActiveToolNames().includes('fight_build_stage'));
+  const tool = session.agent.state.tools.find(tool => tool.name === 'edit');
+  await tool.execute(randomUUID(), { path: join(root, 'created.txt'), edits: [{ oldText: before, newText: after }] }, undefined, undefined);
+  assert.equal(readFileSync(join(root, 'created.txt'), 'utf8'), after);
+};
+let content = 'after';
+for (const [index, selection] of ['Show status', '/skill:review TASK-00586', '/skill:qa TASK-99999', '/skill:land TASK-99999',
+  '/skill:ask What about TASK-00586?', '/skill:build TASK-99999'].entries()) {
+  await session.extensionRunner.emitInput(selection, undefined, 'interactive');
+  assert.notEqual((await session.extensionRunner.emitInput('Make this edit', undefined, 'interactive')).action, 'handled');
+  const next = `edit-${index}`;
+  await edit(content, next);
+  content = next;
 }
-chmodSync(sessionFile, 0o600);
+chmodSync(sessionFile, 0o400);
+try {
+  await session.extensionRunner.emitInput(`/skill:work TASK-00586 --checkout ${root}`, undefined, 'interactive');
+  assert.equal((await status()).state, 'active');
+  await edit(content, 'after-persistence-failure');
+} finally { chmodSync(sessionFile, 0o600); }
 await session.reload();
 assert.equal((await status()).state, 'active');
-assert.equal((await status()).workflow.skill, 'review');
+await edit('after-persistence-failure', 'after-reload');
+const kept = session.sessionManager.getBranch().find(entry => entry.type === 'message');
+assert.ok(kept);
+session.sessionManager.appendCompaction('Controlled retained context for reload.', kept.id, 100);
+await session.reload();
+const native = (name, args) => session.agent.state.tools.find(tool => tool.name === name).execute(randomUUID(), args);
+const evidenceArgs = { question: 'What is the fixture marker?', sources: [{ path: 'created.txt', offset: 1, limit: 1 }] };
+const recovered = await native('fight_resume_repair', evidenceArgs);
+assert.equal(recovered.details.filesAttempted, 1);
+const exhausted = await native('fight_resume_repair', evidenceArgs);
+assert.equal(exhausted.details.reason, 'repair-pass-spent');
+const inspected = await native('read', { path: join(root, 'created.txt') });
+assert.match(inspected.content[0].text, /after-reload/);
+await edit('after-reload', 'after-helper-exhaustion');
 assert.deepEqual(errors, []);
 await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose();
 const summary = { result: 'passed', sdk: sdk.VERSION, fixture, scenarios, sessionRestore: { sessionFile, originalPrefixPreserved: true,
-  interactiveSelectionPersists: true, rpcAndExtensionPromotion: false, persistenceFailureHoldsUntilReload: true }, externalProviderRequests: 0,
+  interactiveSelectionPersists: true, rpcAndExtensionSelection: false, nativeEditsAfterPersistenceFailure: true,
+  nativeReadAndEditAfterHelperExhaustion: true }, externalProviderRequests: 0,
   genuineBuildAuthority: false, visualEvidence: false };
 put(join(evidence, 'summary.json'), summary);
 console.log(JSON.stringify(summary));

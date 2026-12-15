@@ -157,7 +157,9 @@ test('recovers the native intake without a stage receipt and holds conflicting e
   rmSync(context);
   await assert.rejects(resolve, /prepared ledger or project context is missing/);
   writeFileSync(context, 'Original prepared context.');
-  save(intake, attemptEntry({ task, executionSettled: false }));
+  save(intake, attemptEntry({ task: 'TASK-99999', workflow: 'build', executionSettled: false }));
+  assert.equal((await resolve()).checkpoint, intake.id);
+  save(intake, attemptEntry({ task, workflow: 'build', executionSettled: false }));
   await assert.rejects(resolve, /cannot verify.*attempt in this Build.*settled.*original Pi session/i);
   save(intake);
   mkdirSync(join(run, 'first', 'dispatch.lock'), { recursive: true });
@@ -278,30 +280,25 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   for (const path of paths) assert.ok(publicationDiff(row.base, a, b).includes(path));
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
   const request = { ...row, role: 'engineer', head: b, repair: false };
-  assert.throws(() => checkPublicationStage(ctx, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
+  assert.throws(() => checkPublicationStage(ctx, request, [entry]), /pending edits/i);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /Only a fresh Engineer/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, repair: true }, [entry]), /without a repair debit/);
   const native = { ...ctx, mode: 'tui' };
   publishWorkflow(native.sessionManager, { skill: 'build', launcher: null });
   claimBuild(taskDir, row.parent, recovered.run);
   try {
-    assert.throws(() => checkPublicationStage(native, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
-    const pin = { entry: entry.id, publication: recovered.publication, context: row.context, legacyInput: a, revision: true };
+    assert.throws(() => checkPublicationStage(native, request, [entry]), /pending edits/i);
+    const pin = { entry: entry.id, publication: recovered.publication, context: row.context, legacyInput: a };
     recoveredPublications.set(native.sessionManager, pin);
-    assert.throws(() => checkPublicationStage(native, request, [entry]), /Pending local edits/);
     for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
-    assert.throws(() => checkPublicationStage(native, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
     const nativeBinding = checkPublicationStage(native, request, [entry]);
     assert.equal(nativeBinding.publication.pr, pr);
     nativeBinding.check();
     setPR({ url: 'https://github.com/fixture/target/pull/50' });
     assert.throws(nativeBinding.check, /publication binding changed/);
     setPR();
-    pin.revision = true;
     for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
-    assert.throws(nativeBinding.check, /Pending local edits/);
-    assert.throws(nativeBinding.check, /enter \/skill:build TASK-00317 --revise/);
+    assert.throws(nativeBinding.check, /pending edits/i);
   } finally {
     recoveredPublications.delete(native.sessionManager);
     releaseBuilds(row.parent, taskDir);
@@ -341,7 +338,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     const proposed = await resolve();
     assert.deepEqual([proposed.legacyInput, proposed.publication.head], [a, wrongDelta]);
     assert.match(publicationDiff(row.base, a, wrongDelta), /unexpected\.mjs/);
-    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /enter \/skill:build TASK-00317 --revise/);
+    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /pending edits/i);
   } finally { git('-C', checkout, 'update-ref', 'HEAD', b, wrongDelta); }
   setPR();
   assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()], original);
@@ -397,23 +394,18 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     [refusal, failed.id, recovered.publication, true, 1, 5]);
   const retryEntries = [landEntry, started, failed];
   const retryStage = () => checkPublicationStage(native, request, retryEntries);
-  assert.throws(() => checkPublicationStage(ctx, request, retryEntries), /enter \/skill:build TASK-00317 --revise/);
+  assert.throws(() => checkPublicationStage(ctx, request, retryEntries), /pending edits/i);
   claimBuild(taskDir, row.parent, recovered.run);
   try {
-    const pin = { entry: failed.id, publication: retry.publication, context: row.context, legacyInput: a, revision: false };
+    const pin = { entry: failed.id, publication: retry.publication, context: row.context, legacyInput: a };
     recoveredPublications.set(native.sessionManager, pin);
-    assert.throws(retryStage, /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
-    assert.throws(retryStage, /Pending local edits/);
+    assert.throws(retryStage, /pending edits/i);
     for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
-    pin.revision = true;
     const fresh = retryStage();
     setPR({ headRefOid: a });
     assert.throws(fresh.check, /published PR head disagree/);
     setPR();
-    assert.throws(fresh.check, /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
-    retryStage().check();
+    fresh.check();
     writeFileSync(receipt, JSON.stringify({ ...row, head: b }));
     assert.throws(retryStage, /outcome disagrees/);
     await assert.rejects(resolve, /outcomes disagree/);
@@ -428,15 +420,15 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   await assert.rejects(resolve, /outcomes disagree/);
   for (const [patch, reason] of [
     [{ executionSettled: false }, /cannot verify.*attempt.*settled.*original Pi session/i],
-    [{ admitted: true }, /Historical admission conflict/],
-    [{ reason: 'timeout' }, /Historical admission conflict/],
+    [{ admitted: true }, /no matching completed Land/],
+    [{ reason: 'timeout' }, /no matching completed Land/],
     [{ revisionPublication: { ...publication, head: a } }, /original publication/],
   ]) {
     saveRefusal({ ...refusal, ...patch });
     await assert.rejects(resolve, reason);
   }
   saveRefusal(refusal, dispatch({ ...refusal, attempt: join(recovered.run, 'unexpected') }));
-  await assert.rejects(resolve, /outcome disagrees with its original dispatch/);
+  await assert.rejects(resolve, /cannot verify.*unexpected settled/i);
   const unchanged = { ...request, attempt: refusal.attempt, state: 'completed', executionSettled: true,
     admitted: true, reason: null, revisionPublication: publication, settledCandidate: { head: b, branch: row.branch } };
   git('-C', checkout, 'restore', '--', ...paths);
@@ -449,23 +441,18 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   claimBuild(taskDir, row.parent, recovered.run);
   try {
     const pin = { entry: unchangedEnd.id, publication: resumed.publication, context: row.context,
-      legacyInput: a, revision: false };
+      legacyInput: a };
     recoveredPublications.set(native.sessionManager, pin);
     const resumeStage = (stage = request) => checkPublicationStage(native, stage, unchangedEntries);
-    assert.throws(resumeStage, /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
     assert.throws(() => resumeStage({ ...request, role: 'reviewer' }), /Only a fresh Engineer/);
-    pin.revision = true;
     assert.throws(() => resumeStage({ ...request, repair: true }), /without a repair debit/);
     const pending = join(checkout, 'pending-revision.txt');
     writeFileSync(pending, 'Uncommitted work');
     try {
-      pin.revision = true;
-      assert.throws(resumeStage, /Pending local edits/);
+      assert.throws(resumeStage, /pending edits/i);
       const deleted = join(checkout, paths[0]);
       rmSync(deleted);
       try {
-        pin.revision = true;
         const snapshot = pendingRevision(unchanged);
         assert.ok(snapshot.legacy && snapshot.files.includes(paths[0]) && snapshot.files.includes('pending-revision.txt'));
         pin.edits = snapshot.digest;
@@ -480,13 +467,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         writeFileSync(pending, 'Other local work');
         assert.throws(() => recorded(pin.edits), /Pending local edits/);
         assert.throws(approved.check, /Pending local edits/);
-        assert.equal(pin.revision, false);
       } finally {
         git('-C', checkout, 'restore', '--', paths[0]);
         delete pin.edits;
       }
     } finally { rmSync(pending); }
-    pin.revision = true;
     resumeStage().check();
     assert.doesNotThrow(() => stageHistory(unchangedEntries, request, row.parent));
   } finally {
