@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
+import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { publishWorkflow } from '../src/build/authority.mjs';
 import { capturePublication, publicationDiff, reopenedTask } from '../src/build/publication.mjs';
@@ -437,6 +437,66 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   }
   saveRefusal(refusal, dispatch({ ...refusal, attempt: join(recovered.run, 'unexpected') }));
   await assert.rejects(resolve, /outcome disagrees with its original dispatch/);
+  const unchanged = { ...request, attempt: refusal.attempt, state: 'completed', executionSettled: true,
+    admitted: true, reason: null, revisionPublication: publication, settledCandidate: { head: b, branch: row.branch } };
+  git('-C', checkout, 'restore', '--', ...paths);
+  const unchangedStart = dispatch(unchanged);
+  const unchangedEnd = saveRefusal(unchanged, unchangedStart);
+  const unchangedEntries = [landEntry, unchangedStart, unchangedEnd];
+  const resumed = await resolve();
+  assert.deepEqual([resumed.previous, resumed.revisionReady, resumed.repairsUsed, resumed.limit],
+    [unchanged, true, 1, 5]);
+  claimBuild(taskDir, row.parent, recovered.run);
+  try {
+    const pin = { entry: unchangedEnd.id, publication: resumed.publication, context: row.context,
+      legacyInput: a, revision: false };
+    recoveredPublications.set(native.sessionManager, pin);
+    const resumeStage = (stage = request) => checkPublicationStage(native, stage, unchangedEntries);
+    assert.throws(resumeStage, /enter \/skill:build TASK-00317 --revise/);
+    pin.revision = true;
+    assert.throws(() => resumeStage({ ...request, role: 'reviewer' }), /Only a fresh Engineer/);
+    pin.revision = true;
+    assert.throws(() => resumeStage({ ...request, repair: true }), /without a repair debit/);
+    const pending = join(checkout, 'pending-revision.txt');
+    writeFileSync(pending, 'Uncommitted work');
+    try {
+      pin.revision = true;
+      assert.throws(resumeStage, /Pending local edits/);
+      const deleted = join(checkout, paths[0]);
+      rmSync(deleted);
+      try {
+        pin.revision = true;
+        const snapshot = pendingRevision(unchanged);
+        assert.ok(snapshot.legacy && snapshot.files.includes(paths[0]) && snapshot.files.includes('pending-revision.txt'));
+        pin.edits = snapshot.digest;
+        const recorded = edits => pendingRevision({ ...unchanged, settledCandidate: { ...unchanged.settledCandidate, edits } });
+        assert.equal(recorded(pin.edits).legacy, false);
+        assert.throws(() => recorded(null), /Pending local edits/);
+        assert.throws(() => recorded('unavailable'), /Pending local edits/);
+        assert.equal(pendingRevision(refusal), undefined);
+        const approved = resumeStage();
+        approved.check();
+        assert.equal(readFileSync(pending, 'utf8'), 'Uncommitted work');
+        writeFileSync(pending, 'Other local work');
+        assert.throws(() => recorded(pin.edits), /Pending local edits/);
+        assert.throws(approved.check, /Pending local edits/);
+        assert.equal(pin.revision, false);
+      } finally {
+        git('-C', checkout, 'restore', '--', paths[0]);
+        delete pin.edits;
+      }
+    } finally { rmSync(pending); }
+    pin.revision = true;
+    resumeStage().check();
+    assert.doesNotThrow(() => stageHistory(unchangedEntries, request, row.parent));
+  } finally {
+    recoveredPublications.delete(native.sessionManager);
+    releaseBuilds(row.parent, taskDir);
+  }
+  saveRefusal({ ...unchanged, settledCandidate: { head: c, branch: row.branch } });
+  git('-C', checkout, 'update-ref', 'HEAD', c, b);
+  try { assert.equal((await resolve()).revisionReady, undefined); }
+  finally { git('-C', checkout, 'update-ref', 'HEAD', b, c); }
   rmSync(refusal.attempt, { recursive: true });
   writeHistory({ ...row, publication: false });
   await assert.rejects(resolve, /Recorded publication is missing its exact PR/);

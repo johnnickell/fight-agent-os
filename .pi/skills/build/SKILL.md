@@ -47,21 +47,26 @@ project delegates isolated selection to Build. It does not require the operator 
 
 To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
 its TASK ID. Pi opens the owning session and shows the saved repair total or an untouched reservation.
-Questions through `/skill:ask` and `/skill:what` leave the Build selected. Use an
-ordinary, unforked terminal without a trusted launcher. After unscoped Writing or Land, Pi may ask the operator
-to confirm a return to the verified Build. Conflicting TASK assignments still hold recovery. Keep the
+A malformed TASK leaves the current assignment intact. Recovery ignores a legacy empty Build selection
+only after verifying the settled run and its checkout. Questions through `/skill:ask` and `/skill:what` leave
+the Build selected. Use an ordinary, unforked terminal without a trusted launcher. After unscoped Writing or
+Land, Pi may ask the operator to confirm a return to the verified Build. Conflicting TASK assignments still
+hold recovery. Keep the
 original scope, checkout and run. Read its ledger, latest outcome and current canonical reports before
 choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
 an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
-never start a replacement Build. See [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+never start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
+[recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
+the correction; then request only the refused stage on the original candidate, with the original `repair` flag
+and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
 
 To revise an open PR after Land, stay in the **owning Pi terminal** and enter
 `/skill:build TASK-NNNNN --revise <request>` with the substantive change you want. Pi shows the exact PR,
 branch, published commit and pending edits. If the old Land receipt did not record a publication, Pi also
 shows what changed since Land's input and asks whether to start new work from that exact head. Declining
-starts no worker. The choice does not accept the changes. If Pi asks about pending edits, cancel or set them aside yourself
-without discarding them, then confirm for Pi to recheck. Pi never moves, discards or includes those edits.
+starts no worker. The choice does not accept the changes. For a new revision, preserve unrelated edits and set
+them aside yourself before starting. Pi never moves or discards them.
 If the original terminal has already exited, recover it by TASK ID as above, then enter the revision request
 there. Only older installed copies need a [one-time safe-boundary update](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption);
 do not update a live run. Preserve the original reports, role pins and repair ledger. Start with fresh Engineer
@@ -71,6 +76,11 @@ canonical report, Build retains the prior bytes in the private attempt's `prior-
 its receipt; if an observed digest disagrees, recover the original report before dispatch. Prior acceptance
 covers only the original work. While the PR is open, do not switch branches or PRs or replay Land. If the
 checkout is gone, an exact open PR can only be reported.
+
+If an Engineer revision settles at the published commit without producing a new commit, enter a new
+`--revise <request>` in the recovered owning terminal for the same checkout and open PR.
+Follow the [pending edit checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
+Only continue from pending changes the operator confirmed for this revision. Keep the original run and repair count.
 
 For a **merged PR**, `--revise` shows the next command without starting work. Use the TASK-only Build command
 to check `origin/develop`: a TASK still marked done is report-only, and only an approved reopened TASK can
