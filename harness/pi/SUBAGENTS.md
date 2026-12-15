@@ -57,11 +57,14 @@ team packet and that Pi should wait. Then enter one of these commands yourself:
 /fight-audit-runs team /absolute/packet.json
 /fight-audit-runs single /absolute/packet.json
 /fight-audit-runs cancel
+/fight-audit-runs show
 ```
 
 `single` is the matched comparison on the same packet, not a replacement for the full single-auditor skill.
 A stage-bound or deterministic-policy session cannot use this command. There is no model-callable dispatcher.
 A new parent turn, settings change or shutdown also stops the audit. Do not retry unsettled workers.
+When synthesis cannot finish, the partial report keeps completed explorers' observations and citation labels.
+These are unreconciled observations, not accepted conclusions.
 
 Supply one regular JSON file of at most 16 KiB. Choose one to four distinct questions or run partitions.
 Give each up to 12 uniquely labeled excerpts. Include revisions and selection limits in the scope. Only the
@@ -81,8 +84,14 @@ operator reads or selects the packet; source labels are not opened by workers. E
 The engine uses the shipped `fight-explorer` definition in fresh evidence-only sessions. Explorers receive
 only their assignment. The citation reviewer and coordinator receive the packet and relevant handoffs to
 check duplicates, conflicting claims and missing coverage. No child gets parent prompts or history, tools,
-workflow authority, or a saved child conversation. Reports and the engine's ordinary result records stay in
-the owning Pi session. This is not an OS sandbox.
+workflow authority, or a saved child conversation. This is not an OS sandbox.
+
+Pi displays the report in the owning terminal and keeps new reports as session entries outside model context.
+In that session, `/fight-audit-runs show` opens the latest saved report on the current branch, including older
+reports saved as custom messages. Use the arrow or page keys to scroll and Escape to close. This does not
+start a model turn, contact a worker, or copy the report to a new session. Reopen the original saved Pi session
+to recover after exit. A no-session launch, or a Pi session that has not yet had a user or assistant message,
+may hold records only in memory.
 
 The exact pins are `openai-codex/gpt-6.2-sol` at high for synthesis and citation review and
 `openai-codex/gpt-6.1-terra` at medium for exploration. If an exact model, the shipped profile or required

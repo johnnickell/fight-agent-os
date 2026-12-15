@@ -113,6 +113,7 @@ try {
   off();
   assert.equal(cancelled.interrupted, true);
   assert.deepEqual(cancelled.coverage.map(item => item.status), ['reported', 'interrupted']);
+  assert.deepEqual(cancelled.coverage[0].observations, [{ ref: 'A:2', claim: 'The gate repeated for three minutes.' }]);
   assert.equal(cancelled.review.status, 'not-started');
   assert.equal(cancelled.report.status, 'not-started');
   assert.equal(cancelled.usage.requests, 2);

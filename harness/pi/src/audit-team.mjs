@@ -173,9 +173,8 @@ export async function runAuditTeam({ packet, mode, registry, agentFile, pi, ctx,
       reported.reduce((total, call) => total + call.usage[key], 0) : null;
     return { scope, mode, elapsedMs: Math.round(performance.now() - start), interrupted: stopped(),
       limits: { ...budget, concurrency: team ? assignments.length : 1, perCallOutputTokens: maxOutput },
-      coverage: assignments.map(a => ({ assignment: a.assignment, question: a.question, refs: a.evidence.map(source => source.ref),
-        ...(team && { status: handoffs[a.assignment - 1].status, gaps: handoffs[a.assignment - 1].gaps,
-          invalidCitations: handoffs[a.assignment - 1].invalidCitations }) })),
+      coverage: team ? handoffs : assignments.map(a => ({ assignment: a.assignment, question: a.question,
+        refs: a.evidence.map(source => source.ref) })),
       review: team ? review : null, report: final, calls,
       usage: { requests: calls.reduce((total, row) => total + row.requests, 0), samples: reported.length,
         observedTokens: sum('totalTokens'), observedEstimatedUsd: sum('estimatedUsd') } };
