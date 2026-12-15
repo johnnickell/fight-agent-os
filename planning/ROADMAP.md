@@ -71,9 +71,9 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 ### Carry operator decisions through Build
 
 **Next selection — [delete workflow warnings and stops](tasks/00764-TASK.md).** The operator can change
-direction in the current session. A selected task, Build, Land attempt or agent mode must never stop
-unrelated work. Remove the checks and instructions that cause these refusals, then reassess which of the
-following improvements the simpler harness still needs.
+direction in the current session. Delete code that treats a selected task, Build, Land attempt or agent
+mode as permission to act. Remove equivalent instructions from skills, worker profiles and handoffs.
+Apply this rule to each follow-up below and reassess which changes the simpler harness still needs.
 
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
