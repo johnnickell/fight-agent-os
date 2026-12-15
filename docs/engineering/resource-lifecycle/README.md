@@ -37,6 +37,24 @@ The arrows show ordered effects and continuations, not necessarily direct calls.
 host tooling source; it is not a runtime observation. It omits the application request path, shared ingress
 supply, main runtime, runtime-free fixtures, and detailed filesystem, publication and consumer guards.
 
+## Guarded finish and retry
+
+![Guarded teardown, consumer checks, Worktrunk removal and saved-state retirement](guarded-finish.png)
+
+**Existing implementation at `f1ad08447dad9f13dd929dab1d15d2065383c96b`.**
+[Editable Python](guarded-finish.py) · [Retirement procedure](../RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
+
+| Step | Source trace at that revision |
+|---|---|
+| 1a | [`Teardown::down/requireAbsent`](../../../scripts/Runtime/Teardown.php) verifies native absence without sweeping when there is neither Git registration nor a valid locator. A recreated directory or remaining saved state also holds completion. |
+| 1b | [`Installation::resolve/initializeTeardownLocator/verifyTeardownIdentity`](../../../scripts/Runtime/Installation.php) pins validated locator bytes and runtime device/inode. Only an original registered checkout can create its first locator. `Teardown::down` rechecks before native effects and output removal. |
+| 2 | [`SourceProtection::checkBindConsumers`](../../../scripts/Runtime/SourceProtection.php) checks physical ancestry for running and stopped Docker binds. A missing running bind must not clear removal based on the configured pathname or output from the peer image. No engine/host live-root supplier is qualified here. |
+| 3–4 | [`WorktreeRemoval::remove`](../../../scripts/Runtime/WorktreeRemoval.php) rechecks source, native absence and runtime identity before writing finish proof and invoking Worktrunk. It checks actual source/ref/registration outcomes and repeats absence and identity checks before retiring saved state. A retry uses the original locator and exact finish proof for a surviving ref, not name discovery. |
+
+This is a source trace of the host cleanup boundary, not a live pass. It omits delivery and enrollment
+checks, the already-absent success branch, detailed holds and runtime-free fixtures. The checks are snapshots,
+not locks; an effect already completed is not rolled back when a later check holds the rest.
+
 ## Worktree path and runtime selection
 
 ![Worktree selection, runtime mappings, refusal, and guarded retirement](worktree-paths.png)

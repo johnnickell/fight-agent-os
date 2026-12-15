@@ -246,8 +246,9 @@ Docker inspection includes stopped containers. It compares each bind against the
 install's checkout, runtime output or configuration before requesting process details. A missing bind is
 ignored only if lookup proves a component is absent under a readable, searchable resolved parent and the
 path does not enter the protected directory. If the container is running, live mount evidence must also show
-where Docker mounted from. The actual host path must clear the same overlap check. Agent OS qualifies the
-observed OrbStack host filesystem; other live views without that proof hold deletion. A direct or child bind, uncertain lookup (including a dangling
+where Docker mounted from. Docker's configured path and commands run inside the peer cannot prove its
+live mount root. Without a qualified engine- or host-side view, a running bind with a missing source holds
+deletion. A direct or child bind, uncertain lookup (including a dangling
 alias or unreadable ancestor), or overlapping parent without a qualified live process view also holds the affected
 deletion. A different project label is not proof of separation. Host references are checked before retiring
 source or private runtime files.
@@ -286,7 +287,10 @@ an active lifecycle or compatibility system.
 `.config/wt.toml` supplies a pre-remove hook that invokes this same command from the canonical main checkout,
 before source/config disappears. Routine owned cleanup includes unattended execution of this exact reviewed
 project hook; do not manufacture a human-approval hold. Land uses [`WorktreeRemoval::remove`](../../scripts/Runtime/WorktreeRemoval.php).
-It runs the same teardown used by `bin/down` before qualifying source/ref removal. Immediately before native removal the
+It runs the same teardown used by `bin/down` before qualifying source/ref removal. Teardown pins the validated
+locator bytes and physical runtime directory before Docker effects. A still-registered checkout with no locator
+can create and pin its first one. A change holds remaining effects and preserves recovery state. See the
+[guarded finish flow](resource-lifecycle/README.md#guarded-finish-and-retry). Immediately before native removal the
 guarded remover inventories complete effective pre/post-remove
 hooks in canonical AND target contexts, including accumulated system/user/project sources. Only absent hooks or
 project `pre-remove.runtime` with the exact template
@@ -390,8 +394,8 @@ inventory must verify absence without writing replacement configuration. A deter
 does not authorize removing surviving resources without a locator or Git registration. Only an absent original
 path and registration with no saved state or native resources is already completed; no branch discovery,
 deletion or publication is inferred. Unknown short/branch selectors refuse without a locator. Changed/recreated source,
-reattached refs and unavailable inventories retain their existing source/delivery guards; an unregistered
-recreated original path is held after Docker teardown. Never redirect the original path to another worktree
+reattached refs and unavailable inventories retain their existing source/delivery guards. If an unregistered
+path reappears with no locator, down checks native absence but does not remove surviving resources. Never redirect the original path to another worktree
 by surviving ref, recreate source or publish again for cleanup.
 
 If Land's own session consumes source, the owning Build or Sync coordinator observes its real exit before

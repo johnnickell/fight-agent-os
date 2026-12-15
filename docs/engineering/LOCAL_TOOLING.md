@@ -68,7 +68,10 @@ down and retain unpublished or unclear source unless it qualifies under the exis
 
 A missing path, a matching Docker name or an exit code is not enough. If the source is already gone, a
 validated saved locator is required to remove surviving Docker resources. Without it, only verified native
-absence can close out; retain any unproven resources. Verify stopped containers, volumes, networks, task
+absence can close out; retain any unproven resources. A changed locator or runtime directory holds remaining
+cleanup. Report which identity changed and use the original saved state; do not accept replacement state based
+on its name. A running peer with a missing bind holds deletion until the engine or host can establish its live
+mount root independently of that peer. Verify stopped containers, volumes, networks, task
 image tags and builder resources, as well as source, Git registration and saved state. Report any hold and
 what would clear it. Do not recreate source, redirect by branch, prune, or fall back to direct Git removal.
 
