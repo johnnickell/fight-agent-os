@@ -59,7 +59,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | — (standalone bug) | ready-for-agent | — | — |
-| — | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | ready-for-agent | — | — |
 
 ## Waiting
@@ -824,6 +823,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00739](00739-TASK.md) | Measure one operator-selected CI improvement before wider adoption | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | — |
 | — | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #501](https://github.com/johnnickell/fight-agent-os/pull/501) |
 | — | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #504](https://github.com/johnnickell/fight-agent-os/pull/504) |
+| — | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | [TICKET-00170 — Scale a manual audit across workers and repositories](../tickets/00170-TICKET.md) | done | — | — |
 | — | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | — (standalone chore) | done | — | [PR #488](https://github.com/johnnickell/fight-agent-os/pull/488) |
 | — | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | — (standalone chore) | done | — | [PR #496](https://github.com/johnnickell/fight-agent-os/pull/496) |
 | — | [TASK-00747](00747-TASK.md) | Recover the original Build before preparation or after unscoped work | — (standalone bug) | done | — | [PR #492](https://github.com/johnnickell/fight-agent-os/pull/492) |

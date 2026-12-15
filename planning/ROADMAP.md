@@ -140,8 +140,9 @@ instructions they are evaluating.
 2. [Measure one CI improvement](tasks/00739-TASK.md) before scaling the team. Confirm that a faster result
    still detects a known failure. Use [compare](tasks/00740-TASK.md) to identify transferable practices and
    [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.
-3. Qualify [bounded explorers](tasks/00742-TASK.md) against a single-auditor baseline. Route only selected
-   recommendations to [batch planning](tasks/00743-TASK.md) in each owning repository. Keep implementation
+3. Start with a single auditor. Use [bounded explorers](tasks/00742-TASK.md) for distinct questions when the
+   extra time and usage are justified. Route only selected recommendations to [batch planning](tasks/00743-TASK.md)
+   in each owning repository. Keep implementation
    separate. Revisit scheduling after the manual loop proves useful and production identity, memory and
    access controls are ready for a separate decision.
 
