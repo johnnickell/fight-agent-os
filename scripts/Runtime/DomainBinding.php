@@ -10,7 +10,8 @@ namespace Fight\Runtime;
  * Reads and maintains runtime enrollment in the existing local-domain registry
  *
  * @phpstan-type Binding array{
- *     id: string, task: string|null, host: string, instance?: string, mailpit?: string|false, tools?: array<string,string>
+ *     id: string, task: string|null, host: string, instance?: string,
+ *     mailpit?: string|false, tools?: array<string,string>
  * }
  * @phpstan-type Project array{
  *     namespace: string, bindings: array<string,Binding>, app?: string, reserved?: list<string>,
@@ -257,7 +258,7 @@ final class DomainBinding
      *
      * @phpstan-param Registry $data
      * @phpstan-param Binding|null $next
-     * @param array<string,string>|null $retirement
+     * @phpstan-param array<string,string>|null $retirement
      */
     public static function persist(
         string $supplier,
@@ -314,10 +315,13 @@ final class DomainBinding
             $data['projects'][$root]['bindings'][$key] = $next + ['instance' => Native::uuid()];
             foreach ($data['retirements'] ?? [] as $operation => $retirement) {
                 $proof = $retirement['proof'];
-                if (($proof['root'] === $root && $proof['git_admin'] === $key)
+                if (
+                    ($proof['root'] === $root && $proof['git_admin'] === $key)
                     || $proof['checkout'] === $installation->checkout || $proof['checkout_id'] === $next['id']
-                    || $proof['host'] === $next['host']) {
-                    $data['retirements'][$operation]['superseded'] = true;
+                    || $proof['host'] === $next['host']
+                ) {
+                    $retirement['superseded'] = true;
+                    $data['retirements'][$operation] = $retirement;
                 }
             }
             DomainTool::inventory($data['projects']);
@@ -360,6 +364,7 @@ final class DomainBinding
 
         $document = ['version' => $data['version'], 'projects' => (object) $data['projects']];
         if (isset($data['registry_id'])) {
+            Native::require(isset($data['retirements']), 'Missing registry retirements');
             $document['registry_id'] = $data['registry_id'];
             $document['retirements'] = (object) $data['retirements'];
         }
@@ -404,9 +409,11 @@ final class DomainBinding
                 );
             }
             $identified = property_exists($object, 'registry_id') || property_exists($object, 'retirements');
-            Native::require(!$identified || (is_string($object->registry_id ?? null)
-                && self::uuid($object->registry_id) && is_object($object->retirements ?? null)),
-                'Invalid registry identity or retirements');
+            Native::require(
+                !$identified || (is_string($object->registry_id ?? null)
+                    && self::uuid($object->registry_id) && is_object($object->retirements ?? null)),
+                'Invalid registry identity or retirements'
+            );
             $data = json_decode($document, true, flags: JSON_THROW_ON_ERROR);
             foreach ($data['retirements'] ?? [] as $operation => $entry) {
                 Native::require(is_array($entry) && is_bool($entry['superseded'] ?? null)
@@ -457,8 +464,10 @@ final class DomainBinding
                 $host = $binding['host'] ?? '';
                 $instance = $binding['instance'] ?? null;
                 if (isset($data['registry_id'])) {
-                    Native::require(is_string($instance) && self::uuid($instance) && !isset($instances[$instance]),
-                        'Invalid or duplicated binding instance');
+                    Native::require(
+                        is_string($instance) && self::uuid($instance) && !isset($instances[$instance]),
+                        'Invalid or duplicated binding instance'
+                    );
                     $instances[$instance] = true;
                 } else {
                     Native::require($instance === null, 'Binding instance without a registry identity');
@@ -618,6 +627,14 @@ final class DomainBinding
     }
 
     /**
+     * Checks the canonical spelling of a Checkout UUID
+     */
+    public static function uuid(string $id): bool
+    {
+        return preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) === 1;
+    }
+
+    /**
      * Checks the enrolled repository and primary runtime, using the primary binding at initial opt-in
      *
      * @phpstan-param Project $project
@@ -684,14 +701,6 @@ final class DomainBinding
         Native::require(self::namespace($host) === $zone, 'Invalid registered hostname');
 
         return $host;
-    }
-
-    /**
-     * Checks the canonical spelling of a Checkout UUID
-     */
-    public static function uuid(string $id): bool
-    {
-        return preg_match('/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/D', $id) === 1;
     }
 
     /**

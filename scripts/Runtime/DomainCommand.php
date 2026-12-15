@@ -72,8 +72,10 @@ final class DomainCommand
         $operation = Native::uuid();
         $retirement = null;
         if ($remove) {
-            Native::require(isset($data['registry_id']) && $current !== null,
-                'Initialize the original registry before planning retirement');
+            Native::require(
+                isset($data['registry_id']),
+                'Initialize the original registry before planning retirement'
+            );
             $retirement = DomainRetirement::proof($supplier, $data['registry_id'], $operation, $target, $current);
         }
         $proposal = [
@@ -242,7 +244,11 @@ final class DomainCommand
                 Native::require(isset($data['registry_id']) && $current !== null && DomainRetirement::valid($retirement)
                     && basename($path) === $retirement['operation'].'.json'
                     && $retirement === DomainRetirement::proof(
-                        $supplier, $data['registry_id'], $retirement['operation'], $target, $current
+                        $supplier,
+                        $data['registry_id'],
+                        $retirement['operation'],
+                        $target,
+                        $current
                     ), 'Retirement identity changed; prepare a fresh plan');
             }
             DomainBinding::persist($supplier, $data, $target, $zone, $desired, $retirement);

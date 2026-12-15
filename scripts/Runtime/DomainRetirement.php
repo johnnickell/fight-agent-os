@@ -8,6 +8,8 @@ use RuntimeException;
 use Throwable;
 
 /**
+ * Class DomainRetirement
+ *
  * Verifies committed local-domain retirement separately from cleanup eligibility
  *
  * @phpstan-import-type Binding from DomainBinding
@@ -16,7 +18,7 @@ use Throwable;
 final class DomainRetirement
 {
     /**
-     * Distinguishes a missing or unusable registry from an initialized empty registry
+     * Checks for a usable registry without treating missing state as empty
      *
      * @return array{string,Registry|null}
      */
@@ -47,10 +49,10 @@ final class DomainRetirement
     }
 
     /**
-     * Captures the exact registry, repository, checkout and binding before retirement
+     * Records the exact registry, repository, checkout and binding before retirement
      *
-     * @param Binding $binding
-     * @return array<string,string>
+     * @phpstan-param Binding $binding
+     * @phpstan-return array<string,string>
      */
     public static function proof(
         string $supplier,
@@ -113,8 +115,8 @@ final class DomainRetirement
     /**
      * Reports durable retirement and whether the exact native checkout still qualifies
      *
-     * @param array<string,string> $proof
-     * @return array{state: string, cleanup: string}
+     * @phpstan-param array<string,string> $proof
+     * @phpstan-return array{state: string, cleanup: string}
      */
     public static function result(string $supplier, array $proof): array
     {
@@ -149,10 +151,10 @@ final class DomainRetirement
     }
 
     /**
-     * Keeps the registry writer lock through the consumer's synchronous guarded command
+     * Runs the consumer's synchronous guarded command while holding the registry writer lock
      *
-     * @param array<string,string> $proof
-     * @param list<string> $command
+     * @phpstan-param array<string,string> $proof
+     * @phpstan-param list<string> $command
      */
     public static function guard(string $supplier, array $proof, string $phase, array $command): void
     {
@@ -160,13 +162,18 @@ final class DomainRetirement
         Native::require(str_starts_with($command[0] ?? '', '/'), 'Select an absolute guarded command');
         DomainBinding::locked($supplier, static function ($lock) use ($supplier, $proof, $phase, $command): void {
             $result = self::result($supplier, $proof);
-            Native::require($result['cleanup'] === $phase,
-                'Retirement does not authorize this cleanup phase ('.$result['state'].', '.$result['cleanup'].')');
+            Native::require(
+                $result['cleanup'] === $phase,
+                'Retirement does not authorize this cleanup phase ('.$result['state'].', '.$result['cleanup'].')'
+            );
             // Inherit the lock so interruption of this parent cannot release it while the child is still acting.
             $process = @proc_open($command, [STDIN, STDOUT, STDERR, $lock], $pipes);
             Native::require(is_resource($process), 'Cannot start guarded cleanup command');
             $exit = proc_close($process);
-            Native::require($exit === 0, 'Guarded cleanup did not confirm success (exit '.$exit.'); reconcile before retry');
+            Native::require(
+                $exit === 0,
+                'Guarded cleanup did not confirm success (exit '.$exit.'); reconcile before retry'
+            );
         }, readOnly: true);
     }
 
@@ -188,8 +195,10 @@ final class DomainRetirement
         if (in_array($checkout, array_column($registrations, 'path'), true)) {
             $target = IngressClient::target($root, $checkout, bindingRemoval: true);
             [$key, $marker, $id] = DomainBinding::native($target);
-            return $key === $proof['git_admin'] && self::nativePin($checkout, dirname($marker), $id) === $proof['native']
-                ? 'registered' : 'hold';
+            $matches = $key === $proof['git_admin']
+                && self::nativePin($checkout, dirname($marker), $id) === $proof['native'];
+
+            return $matches ? 'registered' : 'hold';
         }
 
         return self::absent($checkout) && self::absent($common.'/'.$proof['git_admin']) ? 'removed' : 'hold';
@@ -217,7 +226,7 @@ final class DomainRetirement
     }
 
     /**
-     * Pins the native directories and marker, independent of branch or HEAD
+     * Identifies the native directories and marker independently of branch or HEAD
      */
     private static function nativePin(string $checkout, string $git, ?string $marker): string
     {
@@ -225,7 +234,7 @@ final class DomainRetirement
     }
 
     /**
-     * Pins the canonical repository and its primary native UUID when present
+     * Identifies the canonical repository and its primary native UUID when present
      *
      * @param array{string,string,string|null,string} $repository
      */

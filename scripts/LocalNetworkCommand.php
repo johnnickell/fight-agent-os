@@ -148,8 +148,10 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
         } elseif ($action === 'initialize' && $arguments === []) {
             DomainBinding::locked($supplier, static function () use ($supplier): void {
                 [$availability, $data] = DomainRetirement::inventory($supplier);
-                Native::require(in_array($availability, ['available', 'legacy', 'missing'], true),
-                    'Inspect the unusable registry before initialization');
+                Native::require(
+                    in_array($availability, ['available', 'legacy', 'missing'], true),
+                    'Inspect the unusable registry before initialization'
+                );
                 if ($availability !== 'available') {
                     DomainBinding::write($supplier, $data ?? ['version' => 1, 'projects' => []]);
                 }
@@ -157,15 +159,17 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
         } elseif ($action === 'status') {
             [$selected, $rest] = options($arguments, $showHelp, values: ['--expect-registry']);
             $expected = $selected['--expect-registry'] ?? null;
-            Native::require($rest === [] && ($expected === null || DomainBinding::uuid($expected)),
-                'Select an exact expected registry UUID');
+            Native::require(
+                $rest === [] && ($expected === null || DomainBinding::uuid($expected)),
+                'Select an exact expected registry UUID'
+            );
             [$availability, $data] = DomainRetirement::inventory($supplier, $expected);
             $document = $data === null ? [] : json_decode(DomainBinding::document($data), flags: JSON_THROW_ON_ERROR);
             echo Native::json([
                 'availability' => $availability,
-                'registry_id'   => $data['registry_id'] ?? null,
-                'version'       => $data['version'] ?? null,
-                'projects'      => $document->projects ?? null
+                'registry_id'  => $data['registry_id'] ?? null,
+                'version'      => $data['version'] ?? null,
+                'projects'     => $document->projects ?? null
             ], JSON_PRETTY_PRINT)."\n";
             Native::require($data !== null, 'Registry is '.$availability);
         } elseif ($action === 'retirement' || $action === 'with-retirement') {
