@@ -69,6 +69,8 @@ final class WorktreeRemoval
                 Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
             }
         };
+        clearstatcache(true);
+        $originalSource = @lstat($checkout);
         $teardown();
         if ($entry === null) {
             Native::require(
@@ -93,9 +95,10 @@ final class WorktreeRemoval
         );
         $present = in_array($checkout, array_column(Native::registrations($main), 'path'), true);
         Native::require(
-            $present === Native::exists($checkout) && !is_link($checkout),
-            'Source path/registration mismatch; inspect partial effects'
+            $present === is_array($originalSource) && $present === Native::exists($checkout) && !is_link($checkout),
+            'Source path/registration changed or does not match; inspect partial effects'
         );
+        $locatorDigest = $runtimeFreeFixture ? null : self::locatorDigest($installation->state());
         $mode = $delivery !== null ? 'delivery' : ($qaRevision ? 'qa' : 'fixture');
         $branch = $entry['branch'];
         if (!$present && !$runtimeFreeFixture) {
@@ -133,7 +136,24 @@ final class WorktreeRemoval
 
             return '';
         };
-        $complete = static function (string $result) use ($installation, $refOid, $teardown, $branch, $ref, $oid): int {
+        $verifyLocator = static function () use ($installation, $locatorDigest): void {
+            if ($locatorDigest !== null) {
+                Native::require(
+                    self::locatorDigest($installation->state()) === $locatorDigest,
+                    'Original teardown locator changed; retain remaining source and configuration'
+                );
+            }
+        };
+        $complete = static function (string $result) use (
+            $installation,
+            $refOid,
+            $teardown,
+            $runtimeFreeFixture,
+            $verifyLocator,
+            $branch,
+            $ref,
+            $oid
+        ): int {
             $postconditions = static function () use ($installation, $branch, $refOid, $result, $oid): void {
                 $entries = Native::registrations($installation->main);
                 Native::require(
@@ -152,17 +172,22 @@ final class WorktreeRemoval
                 );
             };
             $postconditions();
-            $teardown();
-            $postconditions();
+            if ($runtimeFreeFixture) {
+                $teardown();
+            } else {
+                Teardown::requireAbsent($installation);
+                $verifyLocator();
+            }
             $state = $installation->state();
             if (Native::exists($state)) {
-                Native::require(!Teardown::hasBindConsumer(
-                    $installation->main,
-                    $state
-                ), 'Retired runtime configuration still has a native bind consumer; config retained');
                 SourceProtection::checkHostConsumers($installation->main, $state);
+                SourceProtection::checkBindConsumers($installation->main, $state);
+                Teardown::requireAbsent($installation);
+                $postconditions();
+                $verifyLocator();
                 Native::removeDirectory($state);
             }
+            Native::require(!Native::exists($state), 'Runtime configuration survived or reappeared');
             self::report($installation->project, $result, [
                 'ref'          => $ref,
                 'retained_oid' => $result === 'retained_unmerged' ? $oid : null
@@ -177,6 +202,8 @@ final class WorktreeRemoval
             $main,
             $checkout,
             $entry,
+            $installation,
+            $originalSource,
             $present,
             $ref,
             $branch,
@@ -192,10 +219,15 @@ final class WorktreeRemoval
                 }
             }
             if ($present) {
+                clearstatcache(true);
+                $identity = @lstat($checkout);
                 Native::require(
-                    $current !== null && $current['branch'] === $entry['branch'] && !is_link($checkout),
-                    'Source registration changed before removal'
+                    $current !== null && $current['branch'] === $entry['branch'] && !is_link($checkout)
+                    && is_array($originalSource) && is_array($identity)
+                    && $originalSource['dev'] === $identity['dev'] && $originalSource['ino'] === $identity['ino'],
+                    'Source identity or registration changed before removal'
                 );
+                $installation->verifyLinkedCheckout();
                 Native::require(Native::text([
                     'git',
                     'rev-parse',
@@ -259,26 +291,32 @@ final class WorktreeRemoval
         $targets = $present ? SourceProtection::check($installation, !$runtimeFreeFixture) : [];
         $sourceState();
         self::hooks($main, $present ? $checkout : $main, $runtimeFreeFixture);
-        if ($runtimeFreeFixture) {
-            $teardown();
-        }
         if ($delivery !== null) {
             $delivery($main, $checkout, $ref);
         }
         $sourceState();
-        SourceProtection::release($installation, $targets);
         $target = $present ? $checkout : $branch;
         Native::require($target !== '', 'No exact native removal target');
         if ($present && !$runtimeFreeFixture) {
             $state = $installation->state();
             Native::writePrivate($state.'/finish.json', Native::json([
-                'locator' => self::locatorDigest($state),
+                'locator' => $locatorDigest,
                 'mode'    => $mode,
                 'oid'     => $oid,
                 'branch'  => $branch
             ])."\n");
-            $sourceState();
         }
+        if ($present) {
+            SourceProtection::checkConsumers($installation);
+        }
+        if ($runtimeFreeFixture) {
+            $teardown();
+        } else {
+            Teardown::requireAbsent($installation);
+        }
+        $sourceState();
+        $verifyLocator();
+        SourceProtection::release($installation, $targets);
         [
             $exit,
             $stdout

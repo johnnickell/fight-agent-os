@@ -52,6 +52,26 @@ plain `finish` only for worktrees known not to be enrolled. For enrolled worktre
 saved-state cleanup. If proof is unavailable, stale or foreign, keep the affected source and registration
 or saved state; independently eligible Docker and ingress cleanup may continue.
 
+### Resume interrupted Agent OS cleanup
+
+Keep the original absolute checkout path, Compose project, published OID and PR, and the surviving outcome
+record in the existing handoff. Keep the runtime's `locator.json`, `down.json` and any `finish.json` in their
+original location until cleanup is verified. Record the last command and which effects are still unknown.
+
+From the canonical safe checkout, inspect the original path and project with
+`./bin/runtime inspect --worktree "$checkout"`; check Git registration, the local ref, and the saved state too.
+If the path and project still match, resume with `./bin/down --worktree "$checkout"`, then repeat the
+[original guarded finish command](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) with the same
+outcome, OID and PR. Use the original supplier's retirement proof for enrolled worktrees. Human QA resumes
+with its original exact checkout using [its own down command](HUMAN_QA.md). For cancellation, run scoped
+down and retain unpublished or unclear source unless it qualifies under the existing source guards.
+
+A missing path, a matching Docker name or an exit code is not enough. If the source is already gone, a
+validated saved locator is required to remove surviving Docker resources. Without it, only verified native
+absence can close out; retain any unproven resources. Verify stopped containers, volumes, networks, task
+image tags and builder resources, as well as source, Git registration and saved state. Report any hold and
+what would clear it. Do not recreate source, redirect by branch, prune, or fall back to direct Git removal.
+
 The guarded Worktrunk remover rechecks exact native hooks and source ownership. If the canonical target has
 not yet adopted `bin/down`, keep the application source hold; a provider's remover is not permission to bypass it or copy
 an unreviewed command into an active main checkout. Explicitly owned generated Git fixtures with no runtime

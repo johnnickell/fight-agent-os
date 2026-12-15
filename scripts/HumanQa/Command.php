@@ -654,8 +654,9 @@ final class Command
         }
         // Retire the cache before removal discards its ownership and retry locator.
         if (Native::exists($cache)) {
-            Native::require(!Teardown::hasBindConsumer($this->main, $cache), 'QA execution cache still has a consumer');
             SourceProtection::checkHostConsumers($this->main, $cache);
+            SourceProtection::checkBindConsumers($this->main, $cache);
+            Teardown::requireAbsent($installation);
             Native::removeDirectory($cache);
         }
 

@@ -242,11 +242,15 @@ task-exclusive. Separate operator maintenance can inspect `docker system df -v` 
 an explicitly selected builder's `docker buildx prune --builder NAME` after reviewing shared consumers and cache
 policy. This is never invoked by task down/Land. Do not run machine-wide prune/reset or prune foreign projects.
 
-Docker inspection compares canonical bind sources with the exact source, output or configuration before
-requesting process details. A proven disjoint mount needs no container process probe. A direct or child
-bind, unresolved bind source, or overlapping parent without a qualified live process view still holds the
-affected deletion, including stopped containers that retain an overlapping mount. Host references are
-checked before retiring source or private runtime files.
+Docker inspection includes stopped containers. It compares each bind against the exact source, dependency
+install's checkout, runtime output or configuration before requesting process details. A missing bind is
+ignored only if lookup proves a component is absent under a readable, searchable resolved parent and the
+path does not enter the protected directory. If the container is running, live mount evidence must also show
+where Docker mounted from. The actual host path must clear the same overlap check. Agent OS qualifies the
+observed OrbStack host filesystem; other live views without that proof hold deletion. A direct or child bind, uncertain lookup (including a dangling
+alias or unreadable ancestor), or overlapping parent without a qualified live process view also holds the affected
+deletion. A different project label is not proof of separation. Host references are checked before retiring
+source or private runtime files.
 
 From a separate checkout, `./bin/runtime check-consumers --worktree "$checkout"` checks the selected
 registered source against Docker and host consumers. It is read-only and works with ignored output still
@@ -381,10 +385,11 @@ Without exact finish proof, retain ref and config rather than guessing from the 
 sessions can still use the validated, fixed QA-purpose ref and full OID. If the proven source, ref and
 registration are all absent, the guard completes public down and retires the remaining config without requiring
 publication again.
-After configuration retirement, repeat public down/finish with the **exact original absolute path**. Successful
-native inventory still checks/disposes that path's deterministic Docker project without writing replacement
-configuration. Only an absent original path/registration is already completed; no branch discovery/deletion or
-publication is inferred. Unknown short/branch selectors refuse without a locator. Changed/recreated source,
+After configuration retirement, repeat public down/finish with the **exact original absolute path**. Native
+inventory must verify absence without writing replacement configuration. A deterministic project name alone
+does not authorize removing surviving resources without a locator or Git registration. Only an absent original
+path and registration with no saved state or native resources is already completed; no branch discovery,
+deletion or publication is inferred. Unknown short/branch selectors refuse without a locator. Changed/recreated source,
 reattached refs and unavailable inventories retain their existing source/delivery guards; an unregistered
 recreated original path is held after Docker teardown. Never redirect the original path to another worktree
 by surviving ref, recreate source or publish again for cleanup.
