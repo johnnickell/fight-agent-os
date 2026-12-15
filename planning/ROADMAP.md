@@ -68,6 +68,35 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ## Near-term delivery sequence
 
+### Carry operator decisions through Build
+
+**Next selection — [delete workflow warnings and stops](tasks/00764-TASK.md).** The operator can change
+direction in the current session. Delete code that treats a selected task, Build, Land attempt or agent
+mode as permission to act. Remove equivalent instructions from skills, worker profiles and handoffs.
+Apply this rule to each follow-up below and reassess which changes the simpler harness still needs.
+
+**Agents own verification for every TASK, starting now.** They run checks, collect evidence and resolve
+gaps. The operator can choose to preview a result. No task depends on the operator testing it, submitting
+proof or granting a waiver.
+
+- [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
+  change interrupted publication. Preserve completed work and continue only the steps that remain.
+- [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout
+  decisions with the operator and preserve historical results.
+- [Remove manual test handoffs and keep reviewer suggestions advisory](tasks/00757-TASK.md).
+  [Honor a voluntary skip](tasks/00756-TASK.md) and disclose the remaining gap.
+- [Carry the original request across handoffs](tasks/00762-TASK.md). “Fix it and open a PR” should reach
+  publication after acceptance without another permission prompt. Preserve narrower instructions too.
+- [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
+  Keep five as the default and preserve repairs already spent.
+- [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) and
+  [restore a removed checkout to revise an open PR](tasks/00761-TASK.md) without duplicating work.
+
+These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
+to reduce conflicts in shared files.
+
+### Parallel foundation work
+
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
 codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
 can overlap as dependencies clear. Keep the current improvement work, including [Pi LOGS](tasks/00699-TASK.md)
