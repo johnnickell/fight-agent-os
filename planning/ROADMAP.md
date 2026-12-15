@@ -68,6 +68,26 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ## Near-term delivery sequence
 
+### Carry operator decisions through Build
+
+Start with the [report delivery case](tasks/00742-TASK.md). An operator who says “skip the incomplete
+test and move on please” should see exactly what went untested and what happened next. Keep independent
+Review and QA, and explain any remaining obstacle in terms of the actual requirement.
+
+1. [Honor a clear skip](tasks/00756-TASK.md) and [keep suggested checks advisory](tasks/00757-TASK.md)
+   unless the outcome or an applicable rule requires them.
+2. [Carry the original request across handoffs](tasks/00762-TASK.md). “Fix it and open a PR” should reach
+   publication after acceptance without another permission prompt. Preserve narrower instructions too.
+3. [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
+   Keep five as the default and preserve repairs already spent.
+4. [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) and
+   [restore a removed checkout to revise an open PR](tasks/00761-TASK.md) without duplicating work.
+
+These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
+to reduce conflicts in shared files.
+
+### Parallel foundation work
+
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
 codebase improvements. The [Board](tasks/BOARD.md) owns ordering, eligibility and active work. These outcomes
 can overlap as dependencies clear. Keep the current improvement work, including [Pi LOGS](tasks/00699-TASK.md)
