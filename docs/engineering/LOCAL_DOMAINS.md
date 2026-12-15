@@ -131,6 +131,9 @@ setup and diagnosis](LOCAL_INGRESS.md#named-browser-tools).
 
 ### Retire a worktree binding
 
+The [retirement flow](local-domains/README.md#worktree-binding-retirement) shows where the result commits and
+how the supplier holds verification through the consumer's cleanup.
+
 After [scoped worktree down](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement) succeeds, run this from a
 compatible Fight supplier checkout while the selected worktree is still registered:
 
