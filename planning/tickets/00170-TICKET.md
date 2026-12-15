@@ -35,7 +35,7 @@ Compare one-worker and parallel answers on the same evidence. Repeat a mixed-pro
 <!-- planning:children -->
 | ID | Title | Status |
 |---|---|---|
-| [TASK-00742](../tasks/00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | ready-for-agent |
+| [TASK-00742](../tasks/00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | done |
 | [TASK-00743](../tasks/00743-TASK.md) | Write selected improvements in batches across owning repositories | ready-for-agent |
 <!-- /planning:children -->
 

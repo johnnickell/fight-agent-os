@@ -5,10 +5,12 @@ description: Explain what helped or delayed a named run or period, including ret
 
 # Audit Runs
 
-One auditor does the whole pass. Use the [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md).
+One auditor does the whole pass by default. Use the [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md).
 Inspect execution and efficiency together; use [Audit Code](../audit-code/SKILL.md) instead for static
 conformance. Return the report in chat. Do not dispatch a worker or writer, edit records, or issue or
-change independent Review or QA verdicts.
+change independent Review or QA verdicts. If the operator asks to use the bounded audit team, point them
+to the [manual command and evidence limits](../../../harness/pi/SUBAGENTS.md#bounded-audit-runs). Wait for
+that result; do not read more evidence or substitute other models on its behalf.
 
 ## Select and measure
 

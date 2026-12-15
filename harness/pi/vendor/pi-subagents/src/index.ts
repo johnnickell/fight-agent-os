@@ -10,7 +10,7 @@
  *   /agents                 — Interactive agent management menu
  */
 
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { type AgentSession, defineTool, type ExtensionAPI, type ExtensionCommandContext, type ExtensionContext, getAgentDir, getSettingsListTheme } from "@earendil-works/pi-coding-agent";
 import { Container, isKeyRelease, Key, matchesKey, type ScrollViewScrollbar, type SettingItem, SettingsList, Spacer, Text } from "@earendil-works/pi-tui";
@@ -710,6 +710,18 @@ export default function (pi: ExtensionAPI, defaultsPath?: string) {
     reloadCustomAgents();
     const dispatch = resolveSpawnType(type);
     if (!dispatch.ok) throw new Error(dispatch.message);
+    if (options?.requiredAgentFile !== undefined) {
+      const agent = getAgentConfig(dispatch.type);
+      if (dispatch.type !== type || !agent?.sourcePath || realpathSync(agent.sourcePath) !== realpathSync(options.requiredAgentFile)) {
+        throw new Error("Required agent definition unavailable or overridden");
+      }
+    }
+    if (options?.evidenceOnly) {
+      const model = options.model;
+      const scope = checkModelScope({ model, cwd: ctxRef.cwd, modelRegistry: ctxRef.modelRegistry,
+        callerSupplied: true, agentLabel: type, modelInput: model && `${model.provider}/${model.id}` });
+      if (scope.kind === "error") throw new Error(scope.message);
+    }
     // Every programmatic spawn lands here — cross-extension RPC, both `@handle`
     // mention paths, and the `Symbol.for("pi-subagents:manager")` registry — and
     // none came through the Agent tool, which is where the UI activity tracker is
@@ -805,7 +817,7 @@ export default function (pi: ExtensionAPI, defaultsPath?: string) {
     (saved.status === "error" ? `Error: ${saved.error}${partialOutputSuffix(saved)}` : saved.result?.trim() || "No output.");
 
   const registryEntry = {
-    capabilities: Object.freeze({ beforeSessionStart: true, boundRootSession: true }),
+    capabilities: Object.freeze({ beforeSessionStart: true, boundRootSession: true, requiredAgentFile: true, evidenceOnly: true }),
     waitForAll: () => manager.waitForAll(),
     hasRunning: () => manager.hasRunning(),
     spawn: spawnTopLevel,

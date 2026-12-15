@@ -18,6 +18,8 @@ import { installResumeRepair } from './workflow/resume-repair.ts';
 import { installCompactionStatus } from './workflow/compaction-status.ts';
 import { installCompactionQuestions } from './workflow/compaction-questions.ts';
 
+import { installAuditTeam } from './audit-team-extension.ts';
+
 const ruleSource = new URL('../WORKFLOW_RULE.md', import.meta.url);
 const rule = readFileSync(ruleSource, 'utf8');
 
@@ -55,6 +57,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
         parent: binding.parent, candidate: binding.head, evidenceBase: binding.base, evidenceDir: binding.evidenceDir, canonicalReport: binding.report,
         coordinator: binding.workflow, sync: binding.sync, effects: binding.effects, live: binding.live } } : {}) };
   };
+  installAuditTeam(pi, ctx => !failure && !question && workflow.skill === 'audit-runs' && workflow.mode === 'default' &&
+    workflow.launcher === null && sessionId === ctx.sessionManager.getSessionId() &&
+    !childFactory && !isSdkSession(ctx.sessionManager) && !stageBinding(ctx.sessionManager) &&
+    pi.getFlag('fight-tool-policy') === undefined);
   const persistRole = (role: string, boundBuild?: string) => {
     try { pi.appendEntry('fight-workflow-role-v3', { ...workflow.checkpoint(sessionId, role), ...(boundBuild && { boundBuild }) }); }
     catch (error) {

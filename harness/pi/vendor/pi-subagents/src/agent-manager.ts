@@ -297,6 +297,10 @@ interface SpawnOptions {
   onSessionCreated?: (session: AgentSession) => void;
   /** Session directory supplied by the host for a fresh persistent child. */
   sessionDir?: string;
+  /** Fresh child with only its role and supplied evidence, no tools or persisted session. */
+  evidenceOnly?: boolean;
+  /** Exact loaded definition required by a host, with no fallback. */
+  requiredAgentFile?: string;
   /** Trusted host setup before extension binding; rejection/cancellation prevents execution. */
   beforeSessionStart?: (session: AgentSession, signal?: AbortSignal) => void | Promise<void>;
   /** Called at the end of each agentic turn with the cumulative count. */
@@ -783,7 +787,7 @@ export class AgentManager {
     // A reopen never gets a worktree, as in Claude Code: a fresh copy of HEAD
     // would not hold the earlier run's edits, and a reopen whose old worktree
     // held any is refused before it gets here (`reopenTarget`).
-    const isolation = options.resumeSessionFile !== undefined
+    const isolation = options.evidenceOnly || options.resumeSessionFile !== undefined
       ? undefined
       : options.workflowId !== undefined
         ? options.isolation
@@ -859,6 +863,7 @@ export class AgentManager {
       configCwd: options.configCwd ?? (customCwd !== undefined ? ctx.cwd : undefined),
       signal: record.abortController!.signal,
       sessionDir: options.sessionDir,
+      evidenceOnly: options.evidenceOnly,
       beforeSessionStart: options.beforeSessionStart,
       ...this.runCallbacks(record, options),
       onTextDelta: options.onTextDelta,
