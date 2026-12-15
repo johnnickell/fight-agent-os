@@ -97,12 +97,22 @@ owner, target or prerequisite cannot be resolved; continue unrelated authorized 
 within the operator's write request and the target's planning rules. Use shareable facts and target-owned TASK
 IDs in plans and delivery text. Keep report/finding IDs and private references out of tracked and public material.
 
+Before each project's writes, refresh or Git delivery, check `fight_workflow_status` for an active interactive
+writing assignment: `writing-for-agents`, effect `instructions`, the exact verified destination checkout,
+and no trusted launcher or stage binding. Only one checkout is selected at a time. Finding a checkout,
+ordinary chat and a request forwarded to another session do not select it. Hold that project's pending effects
+if it is not selected; continue unrelated authorized work in the selected checkout.
+
 Finish all authorized edits for each project before its single refresh, read-only validation and diff inspection.
 When PR publication is requested, use one scoped commit and one PR per changed repository under the delivery
 rules above. Report each finding's disposition and each target's actual result, including what is held and why.
-On repeat or resume, check current records, generated views and any requested delivery state against those
-results. Resume only unfinished targets and effects; verify uncertain outcomes before retrying. Do not create a
-second record, commit or PR for completed work. Do not implement or dispatch the planned work.
+For an unselected destination, give the operator `Next: /skill:writing-for-agents --checkout "/absolute/registered/checkout"`
+with the actual path. The operator enters that command in native Pi, then asks to resume the same batch for
+that checkout. Recheck the live selection; the command selects the checkout, not new write or publication scope.
+
+On repeat or resume, check current records, generated views and any requested delivery state against the reported
+results. Resume only unfinished targets and effects; verify uncertain outcomes before retrying. Do not replay a
+completed project's writes, refresh, commit or PR. Do not implement or dispatch the planned work.
 
 Adapted from Matt Pocock's MIT-licensed
 [writing-for-agents](https://github.com/mattpocock/skills/blob/c55ee46073ed923f86ce59a5eb3b6d895095d1b7/skills/productivity/writing-for-agents/SKILL.md)
