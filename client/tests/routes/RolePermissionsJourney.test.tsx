@@ -52,7 +52,7 @@ const otherMembership = membershipFor(otherRole);
 const writePath = (permission: typeof first) => `${membership}/${permission.permission_id}`;
 const otherWrite = `${otherMembership}/${first.permission_id}`;
 
-function mount({
+async function mount({
   partial,
   holdWrite = false,
   peerRefresh = false,
@@ -125,7 +125,11 @@ function mount({
   });
   vi.stubGlobal('fetch', fetch);
   window.history.replaceState(null, '', pathname);
-  render(<ShellApplication configuration={configuration} pathname={pathname} />);
+  await act(() =>
+    Promise.resolve(render(<ShellApplication configuration={configuration} pathname={pathname} />))
+  );
+  // Flush the cold Roles route before an interaction starts polling for its controls.
+  await act(() => vi.dynamicImportSettled());
   return {
     principalReads: () => reads,
     membershipReads: () => fetch.mock.calls.filter(([url]) => url === membership).length,
@@ -220,7 +224,7 @@ describe('production role permission Apply journey', () => {
     'restores feedback and rereads assignments after the host clears access: %s',
     async (scenario) => {
       const partial = scenario !== 'successful revoke';
-      const view = mount(
+      const view = await mount(
         partial ? { partial, mixed: true, secondResponse: scenario } : { partial }
       );
       if (partial) {
@@ -262,7 +266,7 @@ describe('production role permission Apply journey', () => {
   it.each(['query', 'visit'])(
     'does not dispatch another write after losing the %s',
     async (kind) => {
-      const view = mount({ partial: true, holdWrite: true });
+      const view = await mount({ partial: true, holdWrite: true });
       await apply(true);
       await waitFor(() => expect(view.writes()).toHaveLength(1));
       restore(kind === 'query' ? differentQuery : '/admin/permissions');
@@ -285,7 +289,7 @@ describe('production role permission Apply journey', () => {
   );
 
   it('does not reopen the old panel after a history round trip during access refresh', async () => {
-    const view = mount({ partial: false });
+    const view = await mount({ partial: false });
     await apply(false);
     await waitFor(() => expect(view.principalReads()).toBe(2));
     const original = window.location.href;
@@ -301,7 +305,7 @@ describe('production role permission Apply journey', () => {
     'keeps only the current reinspection target when a peer refresh unmounts Apply (Back and Forward: %s)',
     async (restoreQuery) => {
       const notify = peerAuthorityChange();
-      const view = mount({ partial: true, holdWrite: true });
+      const view = await mount({ partial: true, holdWrite: true });
       await apply(true);
       await waitFor(() => expect(view.writes()).toHaveLength(1));
       notify();
@@ -333,7 +337,7 @@ describe('production role permission Apply journey', () => {
     'admits a second Apply only after reconciliation or retirement (%s)',
     async (visit) => {
       const notify = peerAuthorityChange();
-      const view = mount({ partial: true, holdWrite: true, peerRefresh: true });
+      const view = await mount({ partial: true, holdWrite: true, peerRefresh: true });
       await apply(true);
       await waitFor(() => expect(view.writes()).toHaveLength(1));
       notify();
@@ -381,7 +385,7 @@ describe('production role permission Apply journey', () => {
   );
 
   it('refuses a stale Apply event synchronously and releases a claim that ends without a result', async () => {
-    const view = mount({ partial: true });
+    const view = await mount({ partial: true });
     const { user, button } = await stage(true, role, [first]);
     const begin = observeRoles.mock.lastCall?.[0].beginPermissionApply;
     if (!begin) throw new Error('Expected the host Apply handler');
@@ -400,7 +404,7 @@ describe('production role permission Apply journey', () => {
   it.each(['read access', 'authentication context'])(
     'discards the outcome after losing %s',
     async (kind) => {
-      const view = mount({ partial: true });
+      const view = await mount({ partial: true });
       await apply(true);
       await waitFor(() => expect(view.principalReads()).toBe(2));
       if (kind === 'read access') await view.finishRefresh(['READ_ROLES']);
