@@ -91,12 +91,17 @@ export function ActivationPage({
           <UnconfirmedActivation signInHref={outcome.signInHref} />
         ) : outcome?.kind === 'complete' ? (
           <>
-            <ContentState
-              kind="success"
-              title="Account activated"
-              message="Your ordinary session is ready. Your password and invitation have been cleared from this page. The dashboard and account controls are not available yet."
-            />
-            <AccountLink to="home">Continue to the application foundation</AccountLink>
+            <div className="catalog-state">
+              <div
+                className="alert catalog-notice catalog-notice-success"
+                role="status"
+                aria-atomic="true"
+              >
+                <h2 className="fs-6 fw-semibold mb-1">Account activated</h2>
+                <div>Your password and invitation have been cleared from this page.</div>
+              </div>
+            </div>
+            <AccountLink to="home">Continue</AccountLink>
           </>
         ) : !service.usable() ? (
           <LinkRecovery />
