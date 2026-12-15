@@ -141,9 +141,9 @@ instructions they are evaluating.
    still detects a known failure. Use [compare](tasks/00740-TASK.md) to identify transferable practices and
    [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.
 3. Start with a single auditor. Use [bounded explorers](tasks/00742-TASK.md) for distinct questions when the
-   extra time and usage are justified. Route only selected recommendations to [batch planning](tasks/00743-TASK.md)
-   in each owning repository. Keep implementation
-   separate. Revisit scheduling after the manual loop proves useful and production identity, memory and
+   extra time and usage are justified. Use [Writing for Agents](../.pi/skills/writing-for-agents/SKILL.md#batch-selected-assessment-findings)
+   to plan only the selected recommendations in their owning repositories. Keep implementation separate.
+   Revisit scheduling after the manual loop proves useful and production identity, memory and
    access controls are ready for a separate decision.
 
 **Aim for a 10× improvement every year.** Use a [monthly, operator-led retro](tasks/00744-TASK.md) to
@@ -564,7 +564,7 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00031](epics/00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | herdr-companion-themes | done |
 | [EPIC-00032](epics/00032-EPIC.md) | Make Fight appearance easy to change and keep | coordinated-appearance-defaults | ready-for-agent |
 | [EPIC-00033](epics/00033-EPIC.md) | Finish isolated work without disturbing the main development stack | external-worktree-layout | done |
-| [EPIC-00034](epics/00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | continuous-engineering-improvement | ready-for-agent |
+| [EPIC-00034](epics/00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | continuous-engineering-improvement | done |
 <!-- /planning:epics -->
 
 ## Planning Frontier
