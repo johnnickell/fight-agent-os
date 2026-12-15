@@ -34,6 +34,8 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | — (standalone chore) | ready-for-agent | — | — |
+| 2 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | — (standalone bug) | ready-for-agent | — | — |
+| 2 | [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | ready-for-agent | — | — |
