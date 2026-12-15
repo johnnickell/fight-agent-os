@@ -108,9 +108,49 @@ def registry_cases(cli, registry):
     print('Inventory: missing, invalid, legacy, unreadable, empty and equivalent replacement distinguished')
 
 
+def primary_assignment_case(cli, supplier, base):
+    checkout = base / 'before-primary'
+    git(supplier, 'worktree', 'add', '-q', '--detach', str(checkout))
+    try:
+        binding = json.loads(cli('plan', '--namespace', 'local.retirement.example',
+                                 '--worktree', checkout, '--task', TASK).stdout)
+        cli('apply', binding['plan'])
+        planned = json.loads(cli('plan', '--remove', '--worktree', checkout).stdout)
+        cli('apply', planned['plan'])
+        receipt = planned['retirement']
+        proof = json.dumps(receipt)
+        marker = supplier / '.git/fight-local-checkout-id'
+        assert not marker.exists()
+        assert json.loads(cli('retirement', proof).stdout)['cleanup'] == 'registered'
+        primary = json.loads(cli('plan', '--primary').stdout)
+        cli('apply', primary['plan'])
+        assert marker.is_file()
+        for phase in ('registered', 'removed'):
+            result = json.loads(cli('retirement', proof).stdout)
+            assert result == {'state': 'retired', 'cleanup': phase}, (phase, result)
+            assert cli('with-retirement', json.dumps(receipt | {'root': str(base / 'foreign')}),
+                       phase, '--', '/usr/bin/true', check=False).returncode != 0
+            # A copy has identical Git data and markers at the same paths, but is not the original repository.
+            common = supplier / '.git'
+            original = supplier / '.git-original'
+            common.rename(original)
+            try:
+                shutil.copytree(original, common)
+                assert json.loads(cli('retirement', proof).stdout) == {'state': 'retired', 'cleanup': 'hold'}
+                assert cli('with-retirement', proof, phase, '--', '/usr/bin/true', check=False).returncode != 0
+            finally:
+                shutil.rmtree(common)
+                original.rename(common)
+            command = ('/usr/bin/git', '-C', supplier, 'worktree', 'remove', '--', checkout) \
+                if phase == 'registered' else ('/usr/bin/true',)
+            cli('with-retirement', proof, phase, '--', *command)
+        print('First primary assignment preserves both cleanup phases; same-path Git replacement and foreign proof hold')
+    finally:
+        if checkout.exists():
+            git(supplier, 'worktree', 'remove', str(checkout))
+
+
 def interrupted_cases(cli, registry, supplier, base):
-    primary = json.loads(cli('plan', '--primary', '--namespace', 'local.retirement.example').stdout)
-    cli('apply', primary['plan'])
     checkout = base / 'linked'
     git(supplier, 'worktree', 'add', '-q', '--detach', str(checkout))
     try:
@@ -147,7 +187,7 @@ def interrupted_cases(cli, registry, supplier, base):
         Path(planned['plan']).unlink()
         assert cli('apply', planned['plan'], check=False).returncode != 0
         assert registry.read_bytes() == committed
-        for mismatch in ({'instance': primary['plan'].split('/')[-1][:-5]}, {'checkout': str(base / 'foreign')}):
+        for mismatch in ({'instance': receipt['operation']}, {'checkout': str(base / 'foreign')}):
             assert json.loads(cli('retirement', json.dumps(receipt | mismatch)).stdout)['state'] == 'foreign'
         simultaneous_writer(supplier, registry, checkout, proof)
         replacement = json.loads(cli('ensure', '--worktree', checkout, '--task', TASK).stdout)
@@ -311,6 +351,7 @@ if __name__ == '__main__':
 
         registry = supplier / 'var/local-ingress/hosts.json'
         registry_cases(cli, registry)
+        primary_assignment_case(cli, supplier, base)
         interrupted_cases(cli, registry, supplier, base)
         if args.yii_repo:
             yii_cases(cli, registry, supplier, base, args.yii_repo.resolve())

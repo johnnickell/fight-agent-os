@@ -71,7 +71,7 @@ final class DomainRetirement
             'root'        => $target->main,
             'checkout'    => $target->checkout,
             'git_admin'   => $key,
-            'repository'  => self::repositoryPin(DomainBinding::native(IngressClient::target($target->main))),
+            'repository'  => self::directory(DomainBinding::native(IngressClient::target($target->main))[3]),
             'native'      => self::nativePin($target->checkout, dirname($marker), $id),
             'checkout_id' => $binding['id'],
             'host'        => $binding['host'],
@@ -186,9 +186,8 @@ final class DomainRetirement
     {
         $root = $proof['root'];
         $checkout = $proof['checkout'];
-        $repository = DomainBinding::native(IngressClient::target($root));
-        $common = $repository[3];
-        if (self::repositoryPin($repository) !== $proof['repository']) {
+        [, , , $common] = DomainBinding::native(IngressClient::target($root));
+        if (self::directory($common) !== $proof['repository']) {
             return 'hold';
         }
         $registrations = Native::registrations($root);
@@ -231,16 +230,6 @@ final class DomainRetirement
     private static function nativePin(string $checkout, string $git, ?string $marker): string
     {
         return hash('sha256', Native::json([self::directory($checkout), self::directory($git), $marker]));
-    }
-
-    /**
-     * Identifies the canonical repository and its primary native UUID when present
-     *
-     * @param array{string,string,string|null,string} $repository
-     */
-    private static function repositoryPin(array $repository): string
-    {
-        return hash('sha256', Native::json([self::directory($repository[3]), $repository[2]]));
     }
 
     /**
