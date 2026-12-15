@@ -29,7 +29,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 |---|---|---|---|---|---|---|
 | 1 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | — (standalone bug) | ready-for-agent | — | — |
-| 3 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | — (standalone bug) | ready-for-agent | — | — |
 | 5 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
@@ -503,6 +502,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00703](00703-TASK.md) | Put Checkout and Worktree persistence behind registered handlers | — (standalone chore) | done | — | [PR #452](https://github.com/johnnickell/fight-agent-os/pull/452) |
 | 3 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #495](https://github.com/johnnickell/fight-agent-os/pull/495) |
 | 3 | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #509](https://github.com/johnnickell/fight-agent-os/pull/509) |
+| 3 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | — (standalone bug) | done | — | — |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |
 | 4 | [TASK-00132](00132-TASK.md) | Design the diagnosis-to-bug-TASK fix skill | — (standalone chore) | done | — | — |
