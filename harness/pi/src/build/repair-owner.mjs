@@ -156,7 +156,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   if (uncertain) hold('a dispatch has no saved outcome');
   if (!parent || receipts.some(row => row.parent !== parent || row.workflow !== 'build')) hold('no single owning Pi session is recorded');
   // A settled Land may have removed the session's original cwd. Use it only to locate history, never source.
-  const lastCheckouts = receipts.filter(row => (completedLand(row) || unverifiedDraftLand(row)) && printable(row.checkout) && isAbsolute(row.checkout));
+  const lastCheckouts = receipts.filter(row => (completedLand(row) || unverifiedDraftLand(row) ||
+    unverifiedLand(row) && row.landAdmission) && printable(row.checkout) && isAbsolute(row.checkout));
   const sessionRoots = [...new Set([...roots, ...lastCheckouts.map(row => row.checkout)])];
   const files = new Set(sessionRoots.map(root => find(root, parent)).filter(Boolean));
   if (files.size !== 1) hold(files.size ? `multiple files claim Pi session ${parent}` : `cannot locate Pi session ${parent}`);
@@ -304,11 +305,13 @@ const boundSettlement = row => dispatchIdentity(row) && row.executionSettled ===
 const prerequisiteError = row => boundSettlement(row) && row.role === 'engineer' && !row.repair &&
   row.state === 'error' && row.upstreamStatus === 'error' && !row.settledCandidate && !row.publicationError;
 
-const unverifiedDraftLand = row => row.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
+const unverifiedLand = row => row.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
   row.state === 'error' && row.upstreamStatus === 'completed' && row.reason === 'stage-publication-unverified' &&
-  typeof row.publicationError === 'string' && !!row.publicationError && row.publication === undefined &&
-  row.deliveryPublication?.draft === true && row.deliveryPublication.head === row.head && row.deliveryPublication.branch === row.branch &&
-  !!row.publicationBase && row.deliveryPublication.baseBranch === row.publicationBase;
+  typeof row.publicationError === 'string' && !!row.publicationError && row.publication === undefined;
+
+const admittedDraft = (row, publication) => publication?.draft === true && publication.head === row.head &&
+  publication.branch === row.branch && !!row.publicationBase && publication.baseBranch === row.publicationBase;
+const unverifiedDraftLand = row => unverifiedLand(row) && admittedDraft(row, row.deliveryPublication);
 
 function replacementCandidate(stages, request, reopening, engineer = replacementEngineer(stages, reopening)) {
   if (!engineer ||
@@ -478,7 +481,20 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     }
     return { publication: { ...actual, removed }, revisionReady: false, delivery: anchor.publication, deliveryHead, deliveryReviewed };
   }
-  if (previous.publicationError) throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
+  if (previous.publicationError) {
+    if (unverifiedLand(previous) && previous.landAdmission && checkoutRemoved(previous)) {
+      const dispatch = attempts.at(-2)?.data, admission = previous.landAdmission;
+      if (!matchesDispatch(dispatch, previous)) throw Error('The retired Land outcome does not match its original dispatch');
+      checkReceipt(previous);
+      if (!admittedDraft(previous, admission) || !admission.pr) {
+        throw Error('Land’s publication outcome is unknown: no exact draft at the Land input was bound at admission');
+      }
+      if (!/^[0-9a-f]{40}$/.test(previous.retiredHead)) throw Error('Land did not record a verified retired output commit');
+      const publication = recoverRetiredDraftDelivery(previous, { ...admission, head: previous.retiredHead });
+      return { publication: { ...publication, removed: true }, revisionReady: false };
+    }
+    throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
+  }
   const retries = [];
   let land = previous;
   const canRetry = row => row.role === 'engineer' && row.revisionPublication &&

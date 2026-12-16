@@ -159,6 +159,16 @@ function verifyDeliveryRef(row, publication) {
   if (remote !== `${publication.head}\t${ref}`) fail('The delivery PR and remote ref disagree');
 }
 
+export function retiredLandHead(row) {
+  if (!checkoutRemoved(row)) return;
+  const head = exactRef(row.base, `refs/heads/${row.branch}`) ?? exactRef(row.base, `refs/remotes/origin/${row.branch}`);
+  if (!oid.test(head)) return;
+  const publication = { head };
+  verifyRetiredPublication(row, publication, false);
+  verifyPublishedCommit(row, publication);
+  return head;
+}
+
 export function recoverRetiredDraftDelivery(row, expected) {
   const publication = verifyPublication(row, checkedBase(row, expected));
   if (publication.draft) fail('The checkout was retired while delivery was still a draft');

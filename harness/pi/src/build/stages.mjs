@@ -8,7 +8,7 @@ import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, 
 import { admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, initialPublication } from './publication.mjs';
+import { capturePublication, initialPublication, retiredLandHead } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
@@ -268,6 +268,7 @@ export async function runStage(pi, ctx, request, options) {
     ...(prepared.publication?.delivery ? { deliveryPublication: { ...prepared.expectedPublication, draft: true } } :
       prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
     ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),
+    ...(prepared.initial && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
     ...(prepared.expectedPublication && { publicationBase: prepared.expectedPublication.baseBranch }) };
   const file = join(request.attempt, 'sdk-outcome.json');
   const save = (value, flag = 'w') => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag });
@@ -385,7 +386,7 @@ export async function runStage(pi, ctx, request, options) {
         catch { settledCandidate.edits = 'unavailable'; }
       }
     }
-    let publication, publicationError;
+    let publication, publicationError, retiredHead;
     if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
         prepared.workflow === 'build' && prepared.role === 'land') {
       try {
@@ -393,10 +394,16 @@ export async function runStage(pi, ctx, request, options) {
         publication = capturePublication(identity, prepared.expectedPublication, request.head === closeout ? closeout : undefined);
         if (prepared.publication?.reopening && !publication) fail('The replacement Land did not verify a new open PR');
       }
-      catch (error) { publicationError = error.message; }
+      catch (error) {
+        publicationError = error.message;
+        if (identity.landAdmission?.draft && identity.landAdmission.head === identity.head) {
+          // Retain the final local output independently of an unavailable or conflicting forge read.
+          try { retiredHead = retiredLandHead(identity); } catch { /* Recovery cannot use an unverified local output. */ }
+        }
+      }
     }
     const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),
-      ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
+      ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }), ...(retiredHead && { retiredHead }),
       ...(publicationAdmissionError && { publicationAdmissionError }), ...(priorReport && { priorReport }),
       ...(priorReportError && { priorReportError, priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore }),
       ...(retentionError && retentionEvidence(retentionError)),
