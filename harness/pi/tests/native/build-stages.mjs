@@ -1115,11 +1115,11 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       provider: 'faux', model: role, thinking: 'high', timeout: 20, repairsUsed, repairLimit, repair };
   };
   const pending = join(checkout, 'pending-writer.txt');
-  const refuseBeforeBinding = async assignment => {
+  const refuseBeforeBinding = async (assignment, change = () => writeFileSync(pending, 'Controlled pending edit. HEAD stays unchanged.')) => {
     const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
     registry.spawn = function (...args) {
       // Preflight has passed, but the SDK has not started a child or bound the assignment.
-      writeFileSync(pending, 'Controlled pending edit. HEAD stays unchanged.');
+      change();
       return spawn.apply(this, args);
     };
     try {
@@ -1294,9 +1294,27 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
         assert.deepEqual([nonStart.reason, nonStart.state, nonStart.executionSettled, nonStart.admitted, nonStart.session, landTurns],
           ['stage-report-retention-unverified', 'not-started', true, false, null, 0]);
         unlinkSync(occupied);
+        const driftReceipts = [];
+        const branchRef = `refs/heads/${branch}`;
+        for (const [kind, drift, restore] of [
+          ['branch', () => git('-C', checkout, 'switch', '--detach', head), () => git('-C', checkout, 'switch', branch)],
+          ['head', () => git('update-ref', branchRef, from, head), () => git('update-ref', branchRef, head, from)],
+        ]) {
+          const assignment = request(`scope-land-late-${kind}`, 'land');
+          try {
+            await refuseBeforeBinding(assignment, drift);
+            assert.equal(landTurns, 0);
+            await refused(owner, request(`scope-land-still-wrong-${kind}`, 'land'), /stage-candidate-changed/,
+              `Land cannot retry while the ${kind} still differs`);
+          } finally { restore(); }
+          assert.deepEqual([git('-C', checkout, 'branch', '--show-current'), git('-C', checkout, 'rev-parse', 'HEAD'),
+            git('-C', checkout, 'status', '--porcelain')], [branch, head, '']);
+          const file = join(assignment.attempt, 'sdk-outcome.json');
+          driftReceipts.push([file, readFileSync(file, 'utf8')]);
+          await reopen();
+          await resume('settled without starting its assignment', 'Keep repair: false', 'exact branch and HEAD');
+        }
         const saved = entries();
-        await reopen();
-        await resume('settled without starting its assignment', 'Keep repair: false');
         faux.setResponses([landReply]);
         const retry = request('scope-land-retry', 'land');
         const retried = await call(owner, 'fight_build_stage', retry);
@@ -1309,9 +1327,11 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
         assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
         assert.equal(readFileSync(missingReceipt, 'utf8'), missingBytes);
         assert.equal(readFileSync(lateReceipt, 'utf8'), lateBytes);
+        for (const [file, bytes] of driftReceipts) assert.equal(readFileSync(file, 'utf8'), bytes);
+        assert.equal(git('remote'), '');
         await reopen();
         await refused(owner, request('scope-land-replay', 'land'), /Land did not complete.*publication or cleanup/, 'bound Land with unverified effects cannot replay');
-        console.log(`PASS: native scope, extension and retention non-starts kept both scope checks; first Land bound once at ${repairsUsed}/${repairLimit}; admitted Land with unverified effects held`);
+        console.log(`PASS: native scope (pending edit, branch and HEAD), extension and retention non-starts kept both scope checks; first Land bound once at ${repairsUsed}/${repairLimit}; admitted Land with unverified effects held`);
         continue;
       }
       if (role === 'land' && remainingEngineering) {

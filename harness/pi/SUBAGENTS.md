@@ -263,9 +263,11 @@ read actual current verdicts before advancing. Source edits and publication or c
 through this path. Resolve a missing or conflicting decision from original evidence, not by editing receipts
 or starting a new Build.
 
-Pi checks adopted scope before dispatch and again before binding the SDK worker. When a settled refusal
-proves the worker never bound, preserve the attempt and its reservation. Verify the failed prerequisite and
-retry only on the same candidate, with the same role, `repair` flag, usage and approved total, even at the limit.
+Pi checks adopted scope before dispatch and again before binding the SDK worker. A branch or HEAD mismatch
+at that binding check is a scope refusal, not a new candidate. When a settled refusal proves the worker never
+bound, preserve the attempt and its reservation. Verify the failed prerequisite, including the exact original
+branch and HEAD in the clean checkout, before retrying. Keep the same role, `repair` flag, usage and approved
+total, even at the limit.
 For first Land, these checks stay in place across successive proven non-starts, even if the refusal reason changes.
 Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate
 must still descend from the adopted scope commit and have fresh independent acceptance. If a prior Land start

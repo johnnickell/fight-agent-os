@@ -55,8 +55,10 @@ conflicting or missing evidence before retrying the operation; do not start a re
 scope, extension, canonical report or report backup refusal before the worker bound, follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
-and unchanged usage. After scope adoption, keep the scope check at preflight and binding for first Land,
-even when successive proven non-starts have different causes. If the history does not prove Land never bound,
+and unchanged usage. When binding checks the adopted scope, it treats a branch or HEAD mismatch as a scope
+refusal, not a new candidate. Retry only after Pi verifies the exact original branch and HEAD in the clean
+checkout. First Land keeps both scope checks across successive proven non-starts, even when the causes differ.
+If the history does not prove Land never bound,
 reconcile publication and cleanup separately. This retry does not replace Land’s acceptance or publication checks.
 Do not request a fresh approval or replay a possibly started attempt.
 

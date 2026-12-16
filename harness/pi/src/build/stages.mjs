@@ -334,7 +334,12 @@ export async function runStage(pi, ctx, request, options) {
             prepared.publication?.check();
             if (prepared.initial && !isDeepStrictEqual(prepared.initial(), prepared.expectedPublication)) fail('Initial Land publication changed since preflight');
           } catch (error) { publicationAdmissionError = error.message; fail('stage-publication-changed'); }
-          candidate(request);
+          try { candidate(request); }
+          catch (error) {
+            if (!prepared.checkScope || error.message !== 'stage-candidate-changed') throw error;
+            scopeAdmissionError = 'The branch or HEAD changed after preflight';
+            fail('stage-task-scope-changed');
+          }
           try { prepared.checkScope?.(); }
           catch (error) { scopeAdmissionError = error.message; fail('stage-task-scope-changed'); }
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
