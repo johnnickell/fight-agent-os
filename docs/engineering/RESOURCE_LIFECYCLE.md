@@ -220,15 +220,20 @@ Application roles and Worktrunk use the SAME `bin/down --worktree SELECTOR`. Onl
 [runtime-free qualification fixtures](#runtime-free-qualification-fixtures) use native absence checks instead.
 For a [registered recovery allocation](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup), task down saves intent
 outside generated configuration, then stops and removes the exact observed containers and removes their eligible
-project volumes, networks and image tags. A replacement or unobserved object is not adopted by name. A reserved
-builder or backing volume that the record cannot substantiate is held for its owner.
+project volumes, networks and image tags. A container created by a pending Compose command must carry that
+command's recorded input and the allocation label. A replacement or unobserved object is not adopted by name.
+A reserved builder or backing volume that the record cannot substantiate is held for its owner.
 
 For a legacy installation with its original locator, task down still calls Compose `down --volumes --remove-orphans`
 and sweeps the remaining project-labeled resources, task image tags and dedicated reserved builder/backing volume.
 An invalid or aliased legacy model is not passed to Compose: task down uses an empty model, continues the native
-sweep and reports the metadata hold. With either path, native removal refuses foreign volume/network consumers
-and never removes a shared immutable image ID to force task-tag cleanup. Real command failures and remaining
-resources are incomplete results; inventory failure is not absence.
+sweep and reports the metadata hold. Empty Docker inventory does not clear that hold on retry. If the
+recovery store is unsafe, a pinned legacy locator and a verified unlabeled inventory can still admit exact
+container, volume, network and image tag removal. This path requires evidence that no recovery write is
+present and leaves output, configuration and unqualified builder resources for a later retry. Registered,
+recovery-labeled or uncertain resources do not use it. With either path, native removal refuses foreign
+volume/network consumers and never removes a shared immutable image ID to force task-tag cleanup. Real
+command failures and remaining resources are incomplete results; inventory failure is not absence.
 
 Ordinary stop or down keeps the worktree's saved Mailpit opt-in. For explicit retirement of an enrolled
 engineering or qualification worktree, follow the [scoped ingress retirement order](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
@@ -260,6 +265,8 @@ present. A successful check permits inspection of that output. Guarded finish re
 at removal and also qualifies publication, source, hooks and file protections.
 
 After the Docker sweep, task down removes reserved disposable output only when no remaining bind consumes it.
+Registered cleanup also requires the same physical directory saved in its first cleanup intent; if output was
+absent then, a directory that appears during cleanup is not admitted.
 A bind at or below the removal path holds deletion. For a parent bind, the runtime checks the container's
 configuration and live process references to the directory or its descendants. It resolves observable paths
 inside the container, including relative paths from the relevant working directory and paths through symlinks.

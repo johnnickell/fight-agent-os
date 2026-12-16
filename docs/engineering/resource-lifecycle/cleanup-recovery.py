@@ -17,14 +17,14 @@ with Diagram(
     with Cluster('Selected host runtime tooling'):
         recover = Node('Recovery::cleanup\nMatch the original allocation', nodeid='recovery')
         remove = Node('Teardown::registered\nRemove only observed resources', nodeid='teardown')
-    record = Node('Private registration.json\nOutside generated configuration and bind parents', nodeid='record')
+    record = Node('Private registration.json\nPending Compose input and original output identity\nOutside generated configuration and bind parents', nodeid='record')
     inventory = Node('Docker inventory\nDaemon and actual resource identities', nodeid='inventory')
     docker = Node('Same Docker daemon\nRemove and check exact resources', nodeid='docker')
-    output = Node('Selected output\nHold while a peer consumes it', nodeid='output')
+    output = Node('Original output only\nHold on replacement or peer use', nodeid='output')
 
     down >> Edge(label='1. Resolve and request cleanup') >> recover
-    recover >> Edge(label='2. Compare live identities') >> inventory
+    recover >> Edge(label='2. Match original IDs or pending Compose evidence') >> inventory
     recover >> Edge(label='3. Save or reuse intent\n6. Close after both checks') >> record
     recover >> Edge(label='4. Apply the admitted effects') >> remove
     remove >> Edge(label='5a. Remove and verify absence') >> docker
-    remove >> Edge(label='5b. Check consumers and retire') >> output
+    remove >> Edge(label='5b. Check identity and consumers, then verify absence') >> output

@@ -41,14 +41,14 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 
 ![Private recovery intent, observed Docker resources, and independent output retirement](cleanup-recovery.png)
 
-**Existing implementation at `fdf02c791566edd226df46a582fa05b44c22d42b`.**
+**Existing implementation at `19af40af82c50307664d0af164fc8748e6d06ccf`.**
 [Editable Python](cleanup-recovery.py) · [Recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
 | Steps | Source trace |
 |---|---|
-| 1–2 | [`Installation::resolve/recoveryIdentity`](../../../scripts/Runtime/Installation.php) verifies the exact Git and runtime paths. [`Recovery::reconcile`](../../../scripts/Runtime/Recovery.php) compares that allocation and its daemon with native Docker inventory. |
-| 3–4 | `Recovery::cleanup` writes or reuses the original intent under a checked lock. It does not use the generated Compose model for deletion. |
-| 5a–5b | [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) removes observed objects by their qualified identities, verifies absence, and checks host and bind consumers before retiring output. A live peer or a read-only output parent can hold that last effect independently. |
+| 1–2 | [`Installation::resolve/recoveryIdentity`](../../../scripts/Runtime/Installation.php) verifies the exact Git and runtime paths. [`Recovery::reconcile`](../../../scripts/Runtime/Recovery.php) matches the daemon, allocation and native Docker identities. A container with a new ID must carry the input recorded for the pending Compose command. |
+| 3–4 | `Recovery::cleanup` saves or reuses the original cleanup intent and output identity or absence under a checked lock. It does not use the generated Compose model for deletion. |
+| 5a–5b | [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) removes observed Docker objects and verifies their absence. It retires only the recorded output directory, and only after checking consumers. A replacement, a live peer or a read-only output parent holds that effect independently. |
 | 6 | `Recovery::cleanup` closes the record only after verified Docker and output cleanup. A later process rereads the saved intent if an effect remains. |
 
 This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of

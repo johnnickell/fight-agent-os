@@ -75,17 +75,29 @@ their own installation and Compose configuration; this does not adopt runtime to
 
 `inspect` is read-only. Its `recovery.phase` reports `preparing` for unfinished configuration, `changing` for an
 unsettled Docker operation, `ready` for an observed allocation (not HTTPS readiness), or `cleanup` for saved
-teardown intent. Use `bin/runtime setup` for unfinished configuration or repeat exact-path `bin/down` for
-retirement. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
-If down removes Docker resources but cannot retire output, the next invocation reconciles the remaining work. It does not rewrite generated configuration to save the first intent. A verified existing intent
-can be replayed while its private slot is read-only, but closing the record needs write access.
+teardown intent. Use `bin/runtime setup` for unfinished configuration. If `changing` has no hold and you
+want to keep using the runtime, repeat the selected runtime command. If you want to retire it, run the
+exact-path `bin/down` instead. A pending Compose command saves the identity of a one-use, empty input file.
+A new container must carry that input's path in Compose's native labels as well as the allocation label.
+This distinguishes a container created by the pending command from another container with the same name.
+A pending record without that evidence cannot establish a changed container's identity.
+
+Down saves the original output directory's device and inode, or its absence, before Docker cleanup. If output
+is held, retrying never adopts another directory at that path. Keep a substitute intact; restore the exact
+original directory only if you can do so without displacing any data. If the record never established its
+identity, leave surviving output for its owner. The first cleanup intent does not require writing generated
+configuration. An existing intent can be replayed while its private slot is read-only, but closing it needs
+write access. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
 
 A missing path, a matching Docker name or an exit code is not proof. Restore access to the original private store
 or select the original daemon when reported; do not replace the record, change permissions on a peer, or trust
 an aliased path. A changed Git, runtime or Docker identity holds dependent cleanup. `inspect` still gives native
-inventory when the recovery comparison reports a hold. A valid legacy locator can still locate an unversioned
-installation; unlabeled objects are not imported into a new record. Without matching evidence, retain surviving
-objects rather than sweeping by name. A stopped peer with a missing bind does not block cleanup if resolved
+inventory when the recovery comparison reports a hold. A pinned legacy locator can still substantiate scoped
+Docker shutdown when an unsafe store has no evidence of a pending registration and the selected inventory is
+independently verified as unversioned. Restore the original store before retrying the retained effects.
+An invalid legacy model keeps holding output even after Docker is empty; restore the original valid model
+before retrying. See [legacy retirement](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task). Without
+matching evidence, retain surviving objects rather than sweeping by name. A stopped peer with a missing bind does not block cleanup if resolved
 path components prove it is outside the protected roots. A running peer with a missing bind holds deletion unless the engine or
 host can independently establish its live mount root. In that case, still retire eligible scoped Docker
 resources and report the retained paths and what would clear the hold. Verify stopped containers, volumes,
