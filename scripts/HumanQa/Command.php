@@ -634,13 +634,28 @@ final class Command
 
             return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
         }
+        clearstatcache(true);
+        $originalSource = @lstat($checkout);
         Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
-        if (Native::exists($checkout)) {
-            $checkSource = function () use ($installation, $entry): void {
-                $this->checkSource($entry);
-                $installation->verifyTeardownIdentity();
-            };
-            $checkSource();
+        $checkSource = function () use ($installation, $entry, $checkout, $originalSource): void {
+            $installation->verifyTeardownIdentity();
+            if (!is_array($originalSource)) {
+                WorktreeLayout::requireSourceAbsent($checkout);
+
+                return;
+            }
+            $installation->verifyLinkedCheckout();
+            $this->checkSource($entry);
+            clearstatcache(true);
+            $current = @lstat($checkout);
+            Native::require(
+                is_array($current) && $current['dev'] === $originalSource['dev']
+                && $current['ino'] === $originalSource['ino'],
+                'QA source identity changed; cache and source retained'
+            );
+        };
+        $checkSource();
+        if (is_array($originalSource)) {
             DependencyRetirement::retire($installation, $checkSource);
             DomainBinding::locked($this->main, function () use ($installation, $entry, $checkSource): void {
                 $checkSource();
@@ -652,19 +667,17 @@ final class Command
                 $binding = DomainBinding::current($installation);
                 if ($binding !== null) {
                     Native::require($binding['task'] === $entry['task'], 'QA domain binding has a different owner');
-                    $installation->verifyTeardownIdentity();
+                    $checkSource();
                     DomainBinding::persist($this->main, $data, $installation, $project['namespace'], null);
                 }
             });
-        } else {
-            WorktreeLayout::requireSourceAbsent($checkout);
         }
         // Retire the cache before removal discards its ownership and retry locator.
         if (Native::exists($cache)) {
             SourceProtection::checkHostConsumers($this->main, $cache);
             SourceProtection::checkBindConsumers($this->main, $cache);
             Teardown::requireAbsent($installation);
-            $installation->verifyTeardownIdentity();
+            $checkSource();
             Native::removeDirectory($cache);
         }
 
