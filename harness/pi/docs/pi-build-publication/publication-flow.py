@@ -32,7 +32,7 @@ with Diagram(
     land >> Edge(label="Retained receipt") >> check
     check >> Edge(label="Status or TASK still done") >> report
     check >> Edge(label="Open PR, retained checkout") >> retained
-    check >> Edge(label="Restoration path, qualified shortcut") >> conversation
+    check >> Edge(label="Retired or restored source, including later Land:\nqualified shortcut") >> conversation
     check >> Edge(label="Retired source or interrupted restoration; plain request") >> restore
     check >> Edge(label="Reopened after merge") >> merged
     check >> Edge(label="Unverified evidence") >> hold
