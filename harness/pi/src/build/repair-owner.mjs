@@ -427,10 +427,10 @@ function cleanupAttempt(attempts) {
   return previous?.cleanupOnly === true || dispatch?.cleanupOnly === true && dispatch.attempt === previous?.attempt;
 }
 
-function checkCleanupDispatch(dispatch, row) {
+function checkCleanupAdmission(start, row, preflight = false) {
   const expected = row.landAdmission;
-  if (!matchesDispatch(dispatch, row) || dispatch.cleanupOnly !== true || row.cleanupOnly !== true ||
-      row.role !== 'land' || row.repair !== false || !isDeepStrictEqual(dispatch.landAdmission, expected) ||
+  if ((!preflight && (!matchesDispatch(start, row) || start.cleanupOnly !== true || !isDeepStrictEqual(start.landAdmission, expected))) ||
+      row.cleanupOnly !== true || row.role !== 'land' || row.repair !== false ||
       !expected?.pr || expected.draft || expected.head !== row.head || expected.branch !== row.branch ||
       expected.baseBranch !== row.publicationBase || settledLand(row) && !isDeepStrictEqual(row.publication, expected)) {
     throw Error('The cleanup outcome does not match its original ready PR dispatch and admission');
@@ -446,15 +446,21 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       let prefix = attempts;
       // No worker bound. Keep the previously verified cleanup subject across each matching refusal.
       while (cleanupAttempt(prefix) && prefix.at(-1).data.admitted === false) {
-        const { data: row } = prefix.at(-1), dispatch = prefix.at(-2);
-        checkCleanupDispatch(dispatch?.data, row);
-        if (!dispatchIdentity(dispatch.data) || !unadmittedPublication(row) || row.upstreamStatus !== 'error' ||
-            !row.id || row.publication !== undefined || !isDeepStrictEqual(row.landAdmission, expected)) throw unsettledAttempt(row);
+        const outcome = prefix.at(-1), { data: row } = outcome;
+        const publicationRefusal = unadmittedPublication(row) && row.upstreamStatus === 'error' && row.id;
+        const prerequisiteRefusal = !publicationRefusal &&
+          refusedStage(entries.slice(0, entries.indexOf(outcome) + 1), row.task) === row;
+        const preflight = prerequisiteRefusal && row.state === 'not-started';
+        const start = preflight ? outcome : prefix.at(-2);
+        checkCleanupAdmission(start?.data, row, preflight);
+        if (!(publicationRefusal || prerequisiteRefusal) || !dispatchIdentity(start.data) ||
+            row.publication !== undefined || row.landHead !== undefined || row.retiredHead !== undefined ||
+            !isDeepStrictEqual(row.landAdmission, expected)) throw unsettledAttempt(row);
         checkReceipt(row);
-        const history = entries.slice(0, entries.indexOf(dispatch));
+        const history = entries.slice(0, entries.indexOf(start));
         const reopening = history.findLast(entry => reopeningEntry(entry) && entry.data.task === row.task)?.data;
         stageHistory(history, row, previous.parent, () => expected, reopening);
-        prefix = prefix.slice(0, -2);
+        prefix = prefix.slice(0, preflight ? -1 : -2);
       }
       if (!prefix.length) throw Error('The cleanup refusal has no verified ready publication to resume');
       const prior = prefix.at(-1).data;
@@ -470,13 +476,14 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       const publication = verifyReadyCleanup(previous, expected, false);
       return { publication: { ...publication, removed: false }, revisionReady: false, cleanupPending: true };
     }
-    checkCleanupDispatch(attempts.at(-2)?.data, previous);
+    checkCleanupAdmission(attempts.at(-2)?.data, previous);
     checkReceipt(previous);
     if (unverifiedLand(previous)) {
       const removed = checkoutRemoved(previous);
       const publication = verifyReadyCleanup(previous, expected, removed);
       return { publication: { ...publication, removed }, revisionReady: false, cleanupPending: true };
     }
+    if (!settledLand(previous)) throw unsettledAttempt(previous);
   }
   if (previous.publication?.draft || previous.deliveryPublication && !settledLand(previous) || lostDraftOutput(previous)) {
     const index = attempts.findLastIndex(({ data }) => settledLand(data) && data.publication?.draft || lostDraftOutput(data));

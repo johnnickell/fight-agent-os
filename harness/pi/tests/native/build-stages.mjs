@@ -1190,14 +1190,30 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           const cleanupRefusals = [];
           if (capturedReady) {
             const manager = globalThis[Symbol.for('pi-subagents:manager')], spawn = manager.spawn;
-            for (const number of [1, 2]) {
-              const rejected = join(run, `cleanup-no-start-${number}`), offline = `${draft}-offline`;
+            const checkExtensions = manager.checkExtensions;
+            const withoutWorkflow = loaded => ({ ...loaded, extensions: loaded.extensions.filter(item => !item.path.endsWith('/workflow-extension.ts')) });
+            const blocked = join(run, 'cleanup-still-unavailable');
+            mkdirSync(blocked);
+            writeFileSync(join(blocked, 'request.md'), 'Finish eligible cleanup only; no publication writes.');
+            for (const [kind, reason] of [['forge', 'stage-publication-changed'], ['extensions', 'stage-fight-extensions-unavailable'],
+              ['retention', 'stage-report-retention-unverified']]) {
+              const rejected = join(run, `cleanup-no-start-${kind}`), offline = `${draft}-offline`;
+              const collision = join(rejected, 'prior-report.md');
               mkdirSync(rejected);
               writeFileSync(join(rejected, 'request.md'), 'Finish eligible cleanup only; no publication writes.');
-              // Fail after successful preflight, but before the SDK can bind or prompt the worker.
-              manager.spawn = function (...args) {
-                writeFileSync(offline, 'controlled cleanup admission outage');
-                return Reflect.apply(spawn, this, args);
+              if (kind === 'retention') writeFileSync(collision, 'Controlled backup destination collision.');
+              else manager.spawn = function (pi, ctx, agent, prompt, options) {
+                if (kind === 'forge') writeFileSync(offline, 'controlled cleanup admission outage');
+                else {
+                  const before = options.beforeSessionStart;
+                  options = { ...options, beforeSessionStart(child, signal) {
+                    const loader = child.resourceLoader, getExtensions = loader.getExtensions;
+                    loader.getExtensions = () => withoutWorkflow(getExtensions.call(loader));
+                    try { return before(child, signal); }
+                    finally { loader.getExtensions = getExtensions; }
+                  } };
+                }
+                return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, options]);
               };
               faux.setResponses([() => assert.fail('A refused cleanup must not prompt a worker')]);
               try {
@@ -1205,13 +1221,23 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
                 assert.equal(result.isError, true, text(result));
                 const row = JSON.parse(text(result));
                 assert.deepEqual([row.reason, row.admitted, row.executionSettled, row.session, row.effective, row.acceptance],
-                  ['stage-publication-changed', false, true, null, null, false]);
+                  [reason, false, true, null, null, false]);
+                assert.equal(row.state, kind === 'retention' ? 'not-started' : 'error');
                 assert.deepEqual([row.cleanupOnly, row.head, row.landAdmission, row.repairsUsed], [true, b, expected, 2]);
                 cleanupRefusals.push(row.reason);
-                await assert.rejects(() => recover(restarted), /could not be read/);
+                if (kind === 'forge') await assert.rejects(() => recover(restarted), /could not be read/);
+                if (kind === 'extensions') manager.checkExtensions = function (ctx, type, checkout, check) {
+                  return Reflect.apply(checkExtensions, this, [ctx, type, checkout, loaded => check(withoutWorkflow(loaded))]);
+                };
+                const pending = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: blocked });
+                assert.equal(pending.isError, true, text(pending));
+                assert.match(text(pending), { forge: /could not be read/i, extensions: /extension/i, retention: /backup|retain/i }[kind]);
+                assert.equal(existsSync(join(blocked, 'sdk-outcome.json')), false);
               } finally {
                 manager.spawn = spawn;
+                manager.checkExtensions = checkExtensions;
                 if (existsSync(offline)) unlinkSync(offline);
+                if (existsSync(collision)) renameSync(collision, `${collision}.preserved`);
               }
               const recovered = await recover(restarted);
               assert.deepEqual([recovered.previous.attempt, recovered.publication, recovered.repairsUsed], [rejected, observedPR, 2]);

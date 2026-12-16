@@ -1082,9 +1082,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       mkdirSync(attempt); saved.push(attempt);
       writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
       const { settledCandidate, state, executionSettled, admitted, reason, acceptance, id, session, effective, upstreamStatus,
-        publicationError, publicationAdmissionError, landHead, ...identity } = row;
+        publicationError, publicationAdmissionError, landHead, priorReportError, reportRetentionError, priorReportExpected, ...identity } = row;
       const dispatch = { ...result, id: randomUUID(), data: { ...identity, executionSettled: false } };
-      const pair = [dispatch, result];
+      const pair = row.state === 'not-started' ? [result] : [dispatch, result];
       appendFileSync(file, pair.map(value => JSON.stringify(value) + '\n').join(''));
       return pair;
     };
@@ -1238,29 +1238,41 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               state = 'MERGED';
               const retryHistory = [...history, ...settledReady];
               let retry = binding;
-              for (const number of [1, 2]) {
+              const publicationRefusal = { reason: 'stage-publication-changed' };
+              const refusals = [publicationRefusal, { reason: 'stage-fight-extensions-unavailable' },
+                { reason: 'stage-report-retention-unverified', state: 'not-started', upstreamStatus: null, id: null,
+                  reportRetentionError: 'Controlled preflight collision', priorReportExpected: { path: null, digest: null } },
+                { reason: 'stage-report-retention-unverified', reportRetentionError: 'Controlled retention refusal' },
+                { reason: 'stage-prior-report-unverified', priorReportError: 'Cannot read the prior canonical report; recover the original bytes before replacing it' },
+                { reason: 'stage-prior-report-unverified', reportRetentionError: 'Historical retention failure' }, publicationRefusal];
+              for (const [number, result] of refusals.entries()) {
                 let publicationAdmissionError;
-                replacementUnavailable = true;
-                assert.throws(retry.check, error => {
-                  publicationAdmissionError = error.message;
-                  return /could not be read/i.test(error.message);
-                });
+                if (result === publicationRefusal) {
+                  replacementUnavailable = true;
+                  assert.throws(retry.check, error => {
+                    publicationAdmissionError = error.message;
+                    return /could not be read/i.test(error.message);
+                  });
+                  replacementUnavailable = false;
+                } else retry.check();
                 const refusal = settle(`replacement-cleanup-refused-${number}`, { ...atCloseout, landRecord: path,
                   cleanupOnly: true, landAdmission: ready, settledCandidate: undefined, state: 'error',
-                  upstreamStatus: 'error', admitted: false, reason: 'stage-publication-changed', publicationAdmissionError,
-                  id: `fixture-refused-${number}`, session: null, effective: null });
+                  upstreamStatus: 'error', admitted: false, publicationAdmissionError,
+                  id: `fixture-refused-${number}`, session: null, effective: null, ...result });
                 retryHistory.push(...refusal);
                 const preflight = (patch = {}, entries = retryHistory) => checkPublicationStage(ctx, { ...atCloseout, ...patch }, entries);
                 replacementUnavailable = false;
                 const recovered = await resolve();
-                assert.deepEqual([recovered.publication, recovered.previous.checkout, recovered.repairsUsed],
-                  [{ ...ready, removed: false }, data.checkout, 1]);
+                assert.deepEqual([recovered.publication, recovered.previous, recovered.repairsUsed, recovered.limit],
+                  [{ ...ready, removed: false }, refusal.at(-1).data, 1, 5]);
                 retry = preflight();
                 assert.deepEqual([retry.cleanupOnly, retry.publication], [true, ready]);
                 retry.check();
                 assert.throws(() => preflight({ role: 'engineer' }), /only cleanup/i);
                 assert.throws(() => preflight({ head: candidate }), /only cleanup/i);
-                assert.throws(() => preflight({}, retryHistory.slice(0, -1)), /cannot verify.*settled/i);
+                if (refusal.length === 2) {
+                  assert.throws(() => preflight({}, retryHistory.slice(0, -1)), /cannot verify.*settled/i);
+                }
                 assert.throws(() => preflight({}, [...entries, ...implemented, ...reviewed, ...retryHistory.slice(history.length + settledReady.length)]),
                   /does not match the original ready publication/i);
                 replacementUnavailable = true;
@@ -1268,14 +1280,41 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
                 assert.throws(preflight, /could not be read/i);
                 replacementUnavailable = false;
               }
-              const last = retryHistory.at(-1).data;
-              const receipt = join(last.attempt, 'sdk-outcome.json');
+              // Missing or conflicting evidence in the middle of a mixed series cannot be skipped.
+              const extension = retryHistory.find(({ data }) => data.reason === 'stage-fight-extensions-unavailable');
+              const receipt = join(extension.data.attempt, 'sdk-outcome.json');
               const bytes = readFileSync(receipt);
-              writeFileSync(receipt, JSON.stringify({ ...last, landAdmission: { ...ready, pr: `${openPR}1` } }));
+              rmSync(receipt);
               try {
+                await assert.rejects(resolve, /dispatch has no saved outcome|outcomes disagree with Pi history/i);
+                assert.throws(retry.check, /outcome is missing or unreadable/i);
+                writeFileSync(receipt, JSON.stringify({ ...extension.data, landAdmission: { ...ready, pr: `${openPR}1` } }));
                 await assert.rejects(resolve, /outcomes disagree with Pi history/i);
                 assert.throws(retry.check, /outcome disagrees with Pi history/i);
               } finally { writeFileSync(receipt, bytes); }
+              const savedHistory = readFileSync(file);
+              const negative = async (index, patch, diagnostic) => {
+                const conflicting = [...retryHistory];
+                const entry = retryHistory[index];
+                const data = JSON.parse(JSON.stringify({ ...entry.data, ...patch }));
+                conflicting[index] = { ...entry, data };
+                const outcome = data.executionSettled === true && join(data.attempt, 'sdk-outcome.json');
+                const original = outcome && readFileSync(outcome);
+                if (outcome) writeFileSync(outcome, JSON.stringify(data));
+                const start = beforeReady.toString() + conflicting.slice(history.length).map(row => JSON.stringify(row) + '\n').join('');
+                writeFileSync(file, start);
+                try {
+                  await assert.rejects(resolve, diagnostic);
+                  assert.throws(() => checkPublicationStage(ctx, atCloseout, conflicting), diagnostic);
+                } finally {
+                  writeFileSync(file, savedHistory);
+                  if (outcome) writeFileSync(outcome, original);
+                }
+              };
+              await negative(retryHistory.indexOf(extension) - 1, { requestDigest: '0'.repeat(64) }, /Reconcile the land SDK attempt/i);
+              await negative(retryHistory.indexOf(extension), { reason: 'unknown-pre-bind-error' }, /cannot verify.*settled/i);
+              await negative(retryHistory.length - 1, { admitted: true }, /cannot verify.*settled/i);
+              await negative(retryHistory.length - 1, { admitted: undefined }, /cannot verify.*settled/i);
               const dirty = join(data.checkout, 'cleanup-untracked');
               writeFileSync(dirty, 'Preserve untracked work');
               try {
