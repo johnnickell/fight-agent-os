@@ -51,10 +51,31 @@ scope, checkout and run for its remaining effects. Read its ledger, latest outco
 choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
 an earlier increase to that retry. If a writer is active, coordinate the affected operation with it. Resolve
-conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
+conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled
+scope, extension, canonical report or report backup refusal before the worker bound, follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
-and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
+and unchanged usage. When binding checks the adopted scope, it treats a branch or HEAD mismatch as a scope
+refusal, not a new candidate. Retry only after Pi verifies the exact original branch and HEAD in the clean
+checkout. First Land keeps both scope checks across successive proven non-starts, even when the causes differ.
+If the history does not prove Land never bound,
+reconcile publication and cleanup separately. This retry does not replace Land’s acceptance or publication checks.
+Do not request a fresh approval or replay a possibly started attempt.
+
+If an operator-approved change to the TASK was committed during Build, compare the full diff with the
+operator’s actual decision and existing obligations. In the original ledger, record the matched change as
+[one Scope decision line](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), then continue the
+original Build. This records existing authority; do not ask again for a clear decision or derive authority
+from the commit. If a writer is active, wait for that operation to settle. Do not treat source changes,
+unexplained instructions, or unfinished Land publication as TASK scope changes. Preserve both commits and
+name the specific conflict; continue unrelated work that does not depend on it.
+
+On the adopted commit, use the completed Work handoff where it still applies. If no implementation remains,
+start fresh independent Review, even if Review on the earlier revision errored or already wrote a verdict.
+Send remaining implementation to Engineer and debit only a repair under normal accounting. Carry the exact
+exclusion, still-untested behavior, remaining requirements, earlier findings and any separate limits into Review,
+QA and Land. Do not run the excluded check again or count it as passed. Require current independent verdicts
+for the revised subject; retain earlier reports and approvals without applying old acceptance to the new scope.
 
 To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
 Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an

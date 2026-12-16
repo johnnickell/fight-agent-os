@@ -108,8 +108,6 @@ proof or granting a waiver.
 
 - [Let the coordinator choose the next skill](tasks/00766-TASK.md) and keep going while authorized work
   remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
-- [Resume after an approved scope change](tasks/00767-TASK.md) on the same branch. Retain the original
-  history and repair count, then reassess the changed requirements.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
 - [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout

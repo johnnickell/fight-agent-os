@@ -5,6 +5,12 @@ import { legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWo
 import { completedLand, recoverPublication } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
+export const scopeType = 'fight-build-task-scope-v1';
+export const scopeEntry = entry => entry.type === 'custom' && entry.customType === scopeType;
+export const activeScope = (entries, task) => entries.findLast(entry => scopeEntry(entry) && entry.data.task === task)?.data;
+export const scopeAnchor = (row, scope) => !!row && row.executionSettled === true && row.task === scope.task &&
+  ['parent', 'context', 'checkout', 'branch', 'base'].every(key => row[key] === scope[key]) &&
+  ['from', 'head'].every(key => /^[a-f0-9]{40}$/.test(scope[key])) && scope.from !== scope.head;
 export const restorationType = 'fight-build-open-pr-restoration-v1';
 export const restorationEntry = entry => entry.type === 'custom' && entry.customType === restorationType;
 export const restorationSlug = land => `${land.task.toLowerCase()}-pr-${land.publication.head.slice(0, 12)}`;
@@ -37,6 +43,7 @@ export const priorReportChangedError = 'Prior canonical report disagrees with or
 export function admissionPrerequisite(row) {
   if (row?.workflow !== 'build') return;
   if (row.reason === 'stage-fight-extensions-unavailable') return 'extensions';
+  if (row.reason === 'stage-task-scope-changed') return 'scope';
   if (row.reason === 'stage-report-retention-unverified') return 'retention';
   if (row.reason === 'stage-prior-report-unverified') {
     // Older receipts used one reason and field for canonical reads and retention writes.
@@ -48,15 +55,20 @@ export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK at
 
 export function refusedStage(entries, task) {
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
-  const row = attempts.at(-1)?.data;
+  return admissionRefusal(attempts);
+}
+
+export function admissionRefusal(attempts, index = attempts.length - 1) {
+  const row = attempts[index]?.data;
   const prerequisite = admissionPrerequisite(row);
   if (!prerequisite) return;
-  const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && matchesDispatch(attempts.at(-2)?.data, row);
-  const preflight = prerequisite !== 'extensions' && row.id === null && row.state === 'not-started' &&
-    row.upstreamStatus === null && !attempts.slice(0, -1).some(entry => entry.data.attempt === row.attempt);
+  const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && matchesDispatch(attempts[index - 1]?.data, row);
+  const preflight = ['report', 'retention'].includes(prerequisite) && row.id === null && row.state === 'not-started' &&
+    row.upstreamStatus === null && !attempts.slice(0, index).some(entry => entry.data.attempt === row.attempt);
   if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
       row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||
-      row.publicationAdmissionError || row.settledCandidate) throw reconcileStage(row);
+      row.publicationAdmissionError || row.settledCandidate ||
+      prerequisite === 'scope' && !row.scopeAdmissionError) throw reconcileStage(row);
   return row;
 }
 
@@ -145,6 +157,17 @@ export function stageHistory(entries, request, parentSession, publication = () =
       !Number.isSafeInteger(request.repairsUsed) || request.repairsUsed < 0 || request.repairsUsed > request.repairLimit ||
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');
   if (!previous && (request.repair || request.repairsUsed !== 0)) throw new Error('stage-repair-accounting-invalid: no prior repair record');
+  const scope = request.workflow === 'build' && !reopening && !restoration && activeScope(entries, request.task);
+  const adopting = scope && latest?.id === scope.afterEntry;
+  if (adopting && (!scopeAnchor(previous, scope) || request.head !== scope.head || request.branch !== scope.branch ||
+      parentSession !== scope.parent || !['engineer', 'reviewer'].includes(request.role))) {
+    throw new Error('Use fresh independent Review of the adopted TASK revision, or Engineer for remaining implementation.');
+  }
+  if (scope && !adopting && ['qa', 'land'].includes(request.role) &&
+      !segment.slice(taskEntries.findIndex(entry => entry.id === scope.afterEntry) + 1).some(row =>
+        row.role === 'reviewer' && row.head === request.head && row.branch === request.branch &&
+        row.admitted === true && row.executionSettled === true && row.state === 'completed') &&
+      !segment.some(completedLand)) throw new Error('The revised TASK needs fresh independent Review of this candidate');
   const refusal = request.workflow === 'build' && refusedStage(entries, request.task);
   if (refusal && (['role', 'head', 'branch', 'checkout', 'context', 'base', 'repair', 'repairLimit'].some(key =>
     refusal[key] !== request[key]) || refusal.attempt === request.attempt || refusal.parent !== parentSession)) {
@@ -159,7 +182,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
     throw new Error('stage-repair-accounting-changed');
   }
   const approval = latest && approvalAfter(entries, request.task, latest);
-  if (!refusal && request.workflow === 'build' && legacyReviewRequired(segment, request.head)) {
+  if (!adopting && !refusal && request.workflow === 'build' && legacyReviewRequired(segment, request.head)) {
     const branch = historyCandidate(previous).branch ?? approval?.branch;
     if (branch !== undefined && branch !== request.branch || request.role !== 'reviewer' || request.repair || request.repairLimit !== previous.repairLimit) {
       throw new Error('stage-repair-accounting-changed: legacy-engineer-review-required');
@@ -169,14 +192,14 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (!refusal && previous && (previous.repairLimit !== request.repairLimit || approval)) {
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
         previous.context !== request.context || !matchesRepairApproval(approval, previous)) throw new Error('stage-repair-accounting-changed');
-    const { head, branch } = startingReopening ? { head: reopening.onto, branch: reopening.branch } :
+    const { head, branch } = adopting ? scope : startingReopening ? { head: reopening.onto, branch: reopening.branch } :
       completedLand(previous) && publication() || historyCandidate(previous);
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
     const reviewFirst = approvalRequiresReview(previous, request.head) &&
       sameBranch && request.role === 'reviewer' && !request.repair && request.repairLimit === previous.repairLimit;
-    if (!reviewFirst && (previous.admitted === false || head !== request.head || !sameBranch ||
+    if ((!reviewFirst || adopting) && ((!adopting && previous.admitted === false) || head !== request.head || !sameBranch ||
         approval.limit !== request.repairLimit)) throw new Error('stage-repair-accounting-changed');
   }
   if (request.workflow === 'build' && previous &&

@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
+import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
 import { admissionPrerequisite, approvalAfter, attemptEntry, matchesRepairApproval, outstandingAttempt } from './build/history.mjs';
 import { completedLand, publicationDiff } from './build/publication.mjs';
 import { requireRegisteredCheckout } from './build/target.mjs';
@@ -136,10 +136,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return `Resume initial preparation of the original ${run.task} Build in ${run.run}. Read the Build skill and verify prerequisites. ${target} Preserve the original scope and starting allowance. Write the first ledger.md (including Prepared start), context.md and attempts there. No stage has started. Stop if prior preparation or conflicting evidence appears.`;
     }
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
-    if (admissionPrerequisite(run.previous)) {
+    const scope = !run.scope || run.publication || run.reopening ? '' : ` Pi adopted the TASK scope commit ${run.scope.head} after ${run.scope.from}. Recorded operator decision: ${JSON.stringify(run.scope.decision)}. Reconcile the changed TASK and prior findings. Carry the exclusion and remaining obligations into each fresh assignment. Do not rerun the excluded check or count it as passed. Old verdicts do not accept the changed requirements.`;
+    const prerequisite = admissionPrerequisite(run.previous);
+    if (prerequisite) {
       const row = run.previous;
       const reopened = run.reopening && !run.publication ? ` The old PR ${run.reopening.merged.pr} and its acceptance are historical. Use the replacement checkout within any separate operator limits on checkout or publication.` : '';
-      return `${start} The ${row.role} attempt at ${row.attempt} settled without starting its assignment. Verify its failed prerequisite before retrying that stage on ${row.branch} at ${row.head}. Keep repair: ${row.repair} and ${counts(run)} unchanged. Prior reports and acceptance are unchanged.${reopened}`;
+      const retry = prerequisite === 'scope' || scope && row.role === 'land' ? ' Preserve pending work and recheck the exact branch and HEAD, clean checkout and adopted scope at preflight and binding. Use a fresh attempt for the same role with the original reservation; do not debit another repair.' : '';
+      return `${start} The ${row.role} attempt at ${row.attempt} settled without starting its assignment. Verify its failed prerequisite before retrying that stage in ${row.checkout} on ${row.branch} at ${row.head}. Keep repair: ${row.repair} and ${counts(run)} unchanged. Prior reports and acceptance are unchanged.${reopened}${retry}${scope}`;
     }
     if (run.reopening && !run.publication) return `${start} ${run.reopening.merged.pr} merged into develop. The old PR and retired checkout are historical, and prior acceptance does not cover the reopened TASK. Use ${run.reopening.checkout} on ${run.reopening.branch}, prepared from origin/develop at ${run.reopening.onto}. Repair accounting: ${counts(run)}; recovery debits nothing. The replacement branch is for one new PR to develop. Honor any separate operator limits on checkout or publication before dispatch. ${run.merged ? 'Start with fresh Engineer (not a repair), then obtain fresh independent Review, applicable QA and authorized Land.' : run.previous?.publicationAdmissionError ? `Request a fresh ${run.previous.role} attempt only, on the same candidate with no repair charge. Do not replay the earlier attempt.` : 'Read the last settled replacement attempt and continue from verified progress without replaying it.'} Keep the old reports and role pins.`;
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
@@ -150,8 +153,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
       : run.reviewHead ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
       : run.reopening && run.previous.publicationAdmissionError && !run.publication
         ? 'Pi rechecked the replacement and the previous Engineer never bound. Start a fresh Engineer attempt on this same replacement checkout with repair: false.'
-        : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
-    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${published} ${next} Never replay a settled stage or infer acceptance.${revision ? `\n\nOperator's requested revision:\n${revision}` : ''}`;
+        : run.scope?.afterEntry && run.scope.afterEntry === run.latest ? 'Dispatch fresh independent Review on the adopted commit now if no implementation remains. If implementation is still needed, dispatch Engineer; debit only an actual repair.'
+          : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
+    return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Never replay a settled stage or infer acceptance.${revision ? `\n\nOperator's requested revision:\n${revision}` : ''}`;
   };
   const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string) => {
     const directory = ctx.sessionManager.getSessionDir();
@@ -165,10 +169,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
         !ownsBuild(run.taskDir, run.parent, run.run)) {
       throw new Error(`${run.task}: the run or its owning checkpoint changed while resuming.`);
     }
-    if (run.reserved) {
+    if (run.reserved || run.needsScopeCheckpoint) {
       const current = await locateBuild(ctx, run.task, run.initialCheckout);
       if (!isDeepStrictEqual(run, current) || manager.getSessionFile() !== run.file) {
-        throw Error('The original Build reservation changed. Recheck its session and run before preparing it.');
+        throw Error('The original Build evidence changed. Recheck its session and run before continuing.');
       }
     }
     const proceed = workflow.resumeBuild({ entries, sessionId, checkpoint: run.reopening?.afterEntry && run.merged ? run.reopening.afterEntry : run.checkpoint,
@@ -189,6 +193,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       ctx.ui.notify(`${run.task}: ${run.merged.pr} is merged, and this TASK is still done on origin/develop. ${counts(run)}. No replacement checkout or stage.`, 'info');
       return false;
     }
+    adoptScope(run, (type: string, data: unknown) => pi.appendEntry(type, data), manager.getEntries());
     if (run.publication) recoveredPublications.set(manager, { entry: run.latest, publication: run.publication,
       context: run.context, prepared: run.prepared, legacyInput: run.legacyInput, edits });
     publishWorkflow(manager, workflow);

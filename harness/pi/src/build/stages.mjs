@@ -5,8 +5,8 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
-import { admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkPreparedStage, checkPublicationStage, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
+import { activeScope, admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { checkScopeStage, checkPreparedStage, checkPublicationStage, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -75,10 +75,18 @@ export function prepareStage(ctx, request, { registry }) {
   const evidenceDir = taskEvidenceDir(base, request.task, run);
   requireCanonicalDirectories(evidenceDir, 'Task evidence directory');
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
+  const scope = workflow === 'build' && activeScope(entries, request.task);
+  const publicationStage = checkPublication();
+  const separatePublication = publicationStage?.publication || publicationStage?.reopening;
+  const checkScope = separatePublication ? undefined : checkScopeStage(request, entries);
+  const refusal = workflow === 'build' && refusedStage(entries, request.task);
+  if (!checkScope) {
+    if (admissionPrerequisite(refusal) === 'scope') throw reconcileStage(refusal);
+    if (scope && role === 'land' && !separatePublication) fail('stage-task-scope-unverified');
+  }
   const definition = stageDefinition(workflow, role, sync?.action);
   if (!definition) fail('stage-assignment-invalid');
   checkPreparedStage(entries, request);
-  checkPublication();
   const context = document(request.context), task = document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');
@@ -97,17 +105,18 @@ export function prepareStage(ctx, request, { registry }) {
     .map(match => match[1].trim()).filter(Boolean);
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
-  const refusal = workflow === 'build' && refusedStage(entries, request.task);
   const original = publication?.publication, reopening = publication?.reopening;
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const initial = workflow === 'build' && role === 'land' && !original ?
     () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr) : null;
   const expectedPublication = original ?? initial?.();
-  const reportEvidence = (original || reopening) && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
+  const retainReport = !!(original || reopening || scope);
+  const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.restoration ? 'Use the restored target above, not the retired path in the saved project context. ' : ''}${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying fresh independent Review, applicable QA and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
-  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
-  const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
+  const revisedScope = scope ? `\nRecorded TASK scope change (${scope.from} to ${scope.head}): ${JSON.stringify(scope.decision)}. Read the revised TASK and carry forward outstanding obligations and findings. Excluded checks remain untested, not passed. Prior verdicts alone do not cover revised requirements.` : '';
+  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}${revisedScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
+  const prepared = { workflow, sync, evidenceDir, publication, checkScope, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
@@ -115,7 +124,7 @@ export function prepareStage(ctx, request, { registry }) {
   try {
     if (report && ['report', 'retention'].includes(admissionPrerequisite(refusal)) &&
         reportBefore.digest !== (refusal.priorReportExpected ?? reportEvidence)?.digest) fail('stage-prior-report-changed');
-    priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, !!(original || reopening));
+    priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, retainReport);
   } catch (error) {
     if (refusal) throw new Error(refusalHold(refusal, 'report'));
     return { ...prepared, priorReportError: error.message };
@@ -158,6 +167,9 @@ function preserveReport(prepared, attempt, bytes) {
 
 function refusalHold(row, prerequisite) {
   const subject = `Hold ${row.role} on ${row.head} (${row.attempt})`;
+  if (prerequisite === 'scope') {
+    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted scope on the original clean checkout.`;
+  }
   if (prerequisite === 'extensions') {
     return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. Check the current host’s extension loading. Use safe-boundary adoption if the required extensions are missing; Pi verifies both load without errors. Do not dispatch again while this is unverified.`;
   }
@@ -192,7 +204,7 @@ export async function checkAdmissionRecovery(ctx, task, registry) {
     if (prerequisite === 'extensions') {
       await registry.checkExtensions(ctx, stageDefinition('build', row.role).agent, row.checkout,
         loaded => checkStageExtensions(loaded, requiredExtensions));
-    } else {
+    } else if (prerequisite !== 'scope') { // prepareStage verifies the adopted scope on the retry request.
       const report = reportPath(row);
       const owner = priorReportEvidence(entries, row, parent, report);
       const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
@@ -280,7 +292,7 @@ export async function runStage(pi, ctx, request, options) {
     return outcome;
   }
   let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
-  let executionSettled = false, publicationAdmissionError, priorReport, priorReportError, retentionError, extensionRefusal = false;
+  let executionSettled = false, publicationAdmissionError, scopeAdmissionError, priorReport, priorReportError, retentionError, extensionRefusal = false;
   let reason = null, settled = false, unknown = false, spawnCalled = false;
   const cancel = code => { reason ??= code; controller.abort(); };
   const currentRun = record => record === observedRecord && !!run && record?.startedAt === run.startedAt &&
@@ -322,12 +334,18 @@ export async function runStage(pi, ctx, request, options) {
             prepared.publication?.check();
             if (prepared.initial && !isDeepStrictEqual(prepared.initial(), prepared.expectedPublication)) fail('Initial Land publication changed since preflight');
           } catch (error) { publicationAdmissionError = error.message; fail('stage-publication-changed'); }
-          candidate(request);
+          try { candidate(request); }
+          catch (error) {
+            if (!prepared.checkScope || error.message !== 'stage-candidate-changed') throw error;
+            scopeAdmissionError = 'The branch or HEAD changed after preflight';
+            fail('stage-task-scope-changed');
+          }
+          try { prepared.checkScope?.(); }
+          catch (error) { scopeAdmissionError = error.message; fail('stage-task-scope-changed'); }
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
           let bytes;
           try {
-            bytes = priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence,
-              !!(prepared.publication?.publication || prepared.publication?.reopening));
+            bytes = priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, prepared.retainReport);
           } catch (error) { priorReportError = error.message; fail('stage-prior-report-unverified'); }
           try { priorReport = preserveReport(prepared, request.attempt, bytes); }
           catch (error) { retentionError = error; fail('stage-report-retention-unverified'); }
@@ -392,7 +410,8 @@ export async function runStage(pi, ctx, request, options) {
     }
     const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
-      ...(publicationAdmissionError && { publicationAdmissionError }), ...(priorReport && { priorReport }),
+      ...(publicationAdmissionError && { publicationAdmissionError }), ...(scopeAdmissionError && { scopeAdmissionError }),
+      ...(priorReport && { priorReport }),
       ...(priorReportError && { priorReportError, priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore }),
       ...(retentionError && retentionEvidence(retentionError)),
       id, session: session?.sessionManager.getSessionId() ?? null,
@@ -400,7 +419,8 @@ export async function runStage(pi, ctx, request, options) {
       admitted: binding?.admitted === true, upstreamStatus: record?.status ?? null,
       state: unknown ? 'uncertain' : !binding?.admitted || binding?.failure || publicationError ? 'error' : record?.status ?? 'uncertain',
       reason: binding?.failure ?? reason ?? (publicationError ? 'stage-publication-unverified' : null) ??
-        (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (priorReportError ? 'stage-prior-report-unverified' : null) ??
+        (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (scopeAdmissionError ? 'stage-task-scope-changed' : null) ??
+        (priorReportError ? 'stage-prior-report-unverified' : null) ??
         (retentionError ? 'stage-report-retention-unverified' : null) ??
         (extensionRefusal ? 'stage-fight-extensions-unavailable' : null) ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
       executionSettled, acceptance: false,
