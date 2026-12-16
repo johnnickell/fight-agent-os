@@ -16,7 +16,7 @@ test('restore uses session-wide append order and a trusted launcher overrides hi
   assert.throws(() => WorkflowAccess.restore({ sessionId, entries, phase: 'unknown' }), { code: 'unknown-workflow-role' });
 });
 
-test('forks, legacy or conflicting provenance cannot recover privilege without operator selection', () => {
+test('legacy or unrelated history does not restore an unverified selection', () => {
   const sessionId = randomUUID(), parentId = randomUUID();
   for (const entries of [
     [entry({ sessionId: parentId, role: 'land', launcher: null })],
@@ -24,38 +24,17 @@ test('forks, legacy or conflicting provenance cannot recover privilege without o
     [entry({ sessionId, role: 'land', launcher: 'land' })],
     [entry({ sessionId, role: 'land' })],
     [entry({ sessionId, role: 'unknown', launcher: null })],
-  ]) assert.equal(WorkflowAccess.restore({ sessionId, entries }).role, 'reviewer');
-  assert.equal(WorkflowAccess.restore({ sessionId, entries: [], parentSession: '/parent/session.jsonl' }).role, 'reviewer');
-  assert.equal(WorkflowAccess.restore({ sessionId, entries: [{ type: 'message' }] }).role, 'reviewer');
+  ]) assert.equal(WorkflowAccess.restore({ sessionId, entries }).role, 'engineer');
+  assert.equal(WorkflowAccess.restore({ sessionId, entries: [], parentSession: '/parent/session.jsonl' }).role, 'engineer');
+  assert.equal(WorkflowAccess.restore({ sessionId, entries: [{ type: 'message' }] }).role, 'engineer');
   assert.equal(WorkflowAccess.restore({ sessionId, entries: [] }).role, 'engineer');
   const fork = WorkflowAccess.restore({ sessionId, entries: [], parentSession: '/parent/session.jsonl' });
-  fork.input('/skill:land TASK-00488', 'rpc', hasWorkflowSkill); assert.equal(fork.role, 'reviewer');
+  fork.input('/skill:land TASK-00488', 'rpc', hasWorkflowSkill); assert.equal(fork.role, 'engineer');
   fork.input('/skill:land TASK-00488', 'interactive', hasWorkflowSkill);
   assert.equal(WorkflowAccess.restore({ sessionId, entries: [entry(fork.checkpoint(sessionId))], parentSession: '/parent/session.jsonl' }).role, 'land');
 });
 
-test('Only an empty native Build selection in the original project can be ignored after settlement', () => {
-  const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
-  const target = '/project/linked', access = new WorkflowAccess('local', { checkout: cwd });
-  access.input('/skill:build ' + task, 'interactive', hasWorkflowSkill);
-  const original = access.checkpoint(sessionId);
-  const role = data => ({ type: 'custom', customType: 'fight-workflow-role-v3', data });
-  const empty = { sessionId, role: 'qa', launcher: null, skill: 'build', taskId: null, checkout: cwd, mode: 'default' };
-  const resume = (patch, settled = true) => {
-    const entries = [role(original), { id: checkpoint }, role({ ...empty, ...patch }), role(empty)];
-    const current = WorkflowAccess.restore({ entries, sessionId, checkout: cwd });
-    current.resumeBuild({ entries, sessionId, checkpoint, task, target, cwd, settled }, hasWorkflowSkill, () => {});
-    return current.checkpoint(sessionId);
-  };
-  assert.deepEqual(resume({}), original);
-  assert.throws(() => resume({}, false), /conflicts/);
-  for (const patch of [{ taskId: 'TASK-00712' }, { checkout: target }, { sessionId: randomUUID() },
-    { nativeCheckout: 'explicit' }, { boundBuild: checkpoint }, { mode: 'status' }, { launcher: 'qa' }]) {
-    assert.throws(() => resume(patch), /conflicts/);
-  }
-});
-
-test('Build re-entry preserves the original checkout and refuses conflicting assignment history', () => {
+test('Build re-entry takes its checkout from the earlier run after unrelated assignments', () => {
   const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
   const target = '/project/linked checkout';
   const original = new WorkflowAccess('local', { checkout: cwd });
@@ -74,12 +53,15 @@ test('Build re-entry preserves the original checkout and refuses conflicting ass
   resume(reopened, readOnly, role => { saved = reopened.checkpoint(sessionId, role); });
   assert.deepEqual(saved, original.checkpoint(sessionId));
   assert.equal(reopened.checkout, target);
-  const other = restore(evidence);
-  other.input(`/skill:work ${task}`, 'interactive', hasSkill);
-  const conflict = [...evidence, roleEntry(other), roleEntry(inspect)];
-  const neverPersist = () => assert.fail('Conflicting selection was persisted');
-  assert.throws(() => resume(restore(conflict), conflict, neverPersist), /conflicts with a later assignment/);
-  assert.throws(() => resume(restore(readOnly, 'review'), readOnly, neverPersist), /selection is missing or conflicts/);
+  for (const skill of ['work', 'review', 'qa', 'land', 'build']) {
+    const other = restore(evidence);
+    other.input(`/skill:${skill} TASK-00712 --checkout /project/other`, 'interactive', hasSkill);
+    const later = [...evidence, roleEntry(other)];
+    const access = restore(later);
+    assert.equal(resume(access, later, () => {}), true);
+    assert.deepEqual(access.checkpoint(sessionId), original.checkpoint(sessionId));
+  }
+  const neverPersist = () => assert.fail('Changed the checkout while reporting');
 
   const replacement = '/project/replacement';
   const resumeMerged = (options, persist = neverPersist) => restore(readOnly).resumeBuild({
@@ -87,9 +69,8 @@ test('Build re-entry preserves the original checkout and refuses conflicting ass
   }, hasSkill, persist);
   assert.equal(resumeMerged({ prepare: () => undefined }), false); // Reporting does not replace the explicit checkout.
   const prepare = authorize => { authorize(replacement); return replacement; };
-  assert.throws(() => resumeMerged({ prepare }), /explicitly restricted.*--checkout.*replacement/);
   assert.throws(() => resumeMerged({ prepare, requestedCheckout: target }), /requested checkout does not match/);
-  for (const selection of [{ requestedCheckout: replacement }, { recordedCheckout: replacement }]) {
+  for (const selection of [{}, { requestedCheckout: replacement }]) {
     let bound;
     assert.equal(resumeMerged({ prepare, ...selection }, () => { bound = true; }), true);
     assert.equal(bound, true);
@@ -175,7 +156,7 @@ test('operator workflow selections bind responsibilities without model or RPC pr
   assert.equal(new WorkflowAccess('Release Manager').role, 'land');
 });
 
-test('workflow checkpoints preserve subject, selected checkout and query/status effects', () => {
+test('workflow checkpoints preserve subject and checkout, not query/status wording', () => {
   const sessionId = randomUUID();
   const access = new WorkflowAccess('local', { checkout: '/project/linked' });
   access.input('/skill:build TASK-00586 --checkout /project/selected', 'interactive', hasWorkflowSkill);
@@ -184,25 +165,25 @@ test('workflow checkpoints preserve subject, selected checkout and query/status 
   assert.equal(restore().skill, 'build'); assert.equal(restore().role, 'qa');
   assert.equal(restore().taskId, 'TASK-00586'); assert.equal(restore().checkout, '/project/selected');
   access.input('/skill:research EPIC-00006 query', 'interactive', hasWorkflowSkill);
-  assert.equal(restore().mode, 'query'); assert.equal(restore().role, 'reviewer');
+  assert.equal(restore().taskId, 'EPIC-00006'); assert.equal(restore().role, 'reviewer');
   access.input('/skill:release v0.4.0 status', 'interactive', hasWorkflowSkill);
-  assert.equal(restore().taskId, '0.4.0'); assert.equal(restore().mode, 'status');
+  assert.equal(restore().taskId, '0.4.0'); assert.ok(!Object.hasOwn(restore().checkpoint(sessionId), 'mode'));
   assert.throws(() => access.input('/skill:release not-a-version', 'interactive', hasWorkflowSkill), { code: 'workflow-subject-required' });
   assert.throws(() => access.input('/skill:work TASK-00586 --checkout relative', 'interactive', hasWorkflowSkill), { code: 'workflow-checkout-required' });
   assert.equal(restore().skill, 'release');
 });
 
-test('Build reads the TASK and mode outside the checkout path', () => {
+test('Build reads the TASK outside the checkout path', () => {
   const access = new WorkflowAccess('local', { checkout: '/project/linked' });
   const invoke = args => access.input(`/skill:build ${args}`, 'interactive', hasWorkflowSkill);
-  for (const [args, taskId, checkout, mode] of [
-    ['TASK-00586 --checkout /project/status', 'TASK-00586', '/project/status', 'default'],
-    ['TASK-00586 --checkout "/project with spaces/query"', 'TASK-00586', '/project with spaces/query', 'default'],
-    ['TASK-00586 status --checkout /project/trace', 'TASK-00586', '/project/trace', 'status'],
-    ['--checkout /project/TASK-00586/status', null, '/project/TASK-00586/status', 'default'],
+  for (const [args, taskId, checkout] of [
+    ['TASK-00586 --checkout /project/status', 'TASK-00586', '/project/status'],
+    ['TASK-00586 --checkout "/project with spaces/query"', 'TASK-00586', '/project with spaces/query'],
+    ['TASK-00586 status --checkout /project/trace', 'TASK-00586', '/project/trace'],
+    ['--checkout /project/TASK-00586/status', null, '/project/TASK-00586/status'],
   ]) {
     assert.equal(invoke(args), true);
-    assert.deepEqual({ taskId: access.taskId, checkout: access.checkout, mode: access.mode }, { taskId, checkout, mode });
+    assert.deepEqual({ taskId: access.taskId, checkout: access.checkout }, { taskId, checkout });
   }
   assert.throws(() => invoke('TASK-00586 --checkout relative/status'), { code: 'workflow-checkout-required' });
   assert.throws(() => invoke('TASK-00586 --checkout'), { code: 'workflow-checkout-required' });
@@ -289,12 +270,12 @@ test('Sync defaults to isolated checkout resolution and preserves explicit check
   assert.equal(resumed.skill, 'sync');
   assert.equal(resumed.taskId, 'TASK-00139');
   assert.equal(resumed.checkout, null);
-  assert.equal(restore('/other/project').skill, 'review');
+  assert.equal(restore('/other/project').taskId, null);
   resumed.input('/skill:work TASK-00139', 'interactive', hasWorkflowSkill);
   assert.equal(resumed.checkout, null);
 });
 
-test('Confirmed Build return preserves the original checkout policy for merged reopening', () => {
+test('merged reopening does not treat the original checkout choice as a continuing limit', () => {
   const sessionId = randomUUID(), checkpoint = randomUUID(), task = 'TASK-00711', cwd = '/project';
   const target = '/project/linked', replacement = '/project/new';
   for (const kind of [null, 'default', 'explicit']) {
@@ -305,12 +286,13 @@ test('Confirmed Build return preserves the original checkout policy for merged r
     entries.push({ id: checkpoint });
     access.input('/skill:land', 'interactive', hasWorkflowSkill, remember);
     const options = { entries, sessionId, checkpoint, task, target, cwd };
-    access.resumeBuild({ ...options, returnToBuild: 'confirmed' }, hasWorkflowSkill, remember);
+    access.resumeBuild(options, hasWorkflowSkill, remember);
     const settled = randomUUID();
     entries.push({ id: settled });
     const reopen = () => access.resumeBuild({ ...options, checkpoint: settled,
       prepare: authorize => { authorize(replacement); return replacement; } }, hasWorkflowSkill, remember);
-    if (kind === 'explicit') assert.throws(reopen, /explicitly restricted/);
-    else { assert.equal(reopen(), true); assert.equal(access.checkout, replacement); }
+    assert.equal(reopen(), true);
+    assert.equal(access.checkout, replacement);
+    assert.equal(WorkflowAccess.restore({ checkout: cwd, entries, sessionId }).checkout, replacement);
   }
 });

@@ -1,7 +1,9 @@
-# Continue a Build by TASK ID
+# Historical Build recovery by TASK ID
 
-Current recovery flow for `/skill:build TASK-NNNNN` in a fresh Pi terminal in the same repository.
-This is separate from the [historical Build SDK migration view](README.md).
+This records recovery before TASK-00764 removed selection-based stops. Current recovery verifies the
+run, session, candidate and relevant effects; an intervening change of selection does not block it.
+Use the [current Build recovery runbook](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery)
+for continuation. The diagram and table below are historical evidence, not current instructions.
 
 ![Native Pi finds the original run and session before stage admission](build-recovery.png)
 

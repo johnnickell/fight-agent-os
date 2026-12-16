@@ -8,7 +8,7 @@ screening prompts or provider preflight is required.
 Explicit [`/skill:sync TASK-NNNNN`](../../.pi/skills/sync/SKILL.md) selects accepted-work coordination with
 `skill: sync` / `effect: coordination`, binding fresh Engineer and Land sessions through `fight_build_stage`.
 Sync requires current independent acceptance and an existing open PR. The [all-role SDK default](SUBAGENTS.md#all-role-build-default) is the sole fresh Build execution route,
-without a selector flag. Build requires TASK authority, a verified checkout and supported engine capabilities;
+without a selector flag. Build uses the requested TASK, verified checkout and supported engine capabilities, not the saved workflow selection;
 missing prerequisites hold rather than selecting process fallback. This source cutover does not migrate active
 hosts or predeclare final independent acceptance/actual delivery. Skill discovery
 does not update a separately installed Harness; adopt reviewed source explicitly at a safe boundary.
@@ -21,7 +21,7 @@ It restricts its documented shell routes, not native file access or SDK OS calls
 
 Native automatic/manual compaction and exact-session resume use Pi's session history, not Jev or a parallel
 checkpoint store. Follow [verified continuation](COMPACTION.md) to retain required facts and revalidate current
-workflow/operation authority; missing evidence and uncertain effects pause dependent work without replay.
+operation prerequisites; missing evidence and uncertain effects pause only the work that depends on them.
 To change when Pi checks for automatic compaction, see the [fixed reserve opt-in](COMPACTION.md#opt-in-to-a-fixed-260000-token-reserve).
 The runbook records tested capabilities, separate measurements and unqualified paths, not guaranteed recall.
 

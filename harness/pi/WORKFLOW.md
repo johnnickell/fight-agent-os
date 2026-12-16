@@ -14,7 +14,7 @@ Decisions requests. No screening-specific command, tool, flag, diagnostic relay 
 | SDK stage initialized admission | `src/build/authority.mjs`, `src/build/stages.mjs` and the workflow extension; actual fresh SessionManager, role/effects, model/thinking, context, canonical report scope and registered checkout remain required. [TASK-00561's staged contract](../../planning/tasks/00561-TASK.md#approved-staged-qualification--2026-11-07) requires bootstrap Review/native QA before final cutover, fresh final Review/QA before authorized Land, and actual Land as delivery evidence |
 | Supported ordinary SDK subordinates | Bundled engine child context marks real child sessions; they ignore process launcher variables and cannot promote themselves through prompts |
 | Fresh Build and Work checkout | For an approved Agent OS TASK, native Pi selects a registered isolated checkout before fresh Build or Work starts unless the operator passes `--checkout /absolute/registered/checkout`. The saved selection does not change the terminal's working directory. Resume and trusted stage intake retain their existing checkout. |
-| Build dispatch | `fight_build_stage` is the sole SDK route for Work/independent Review/applicable QA/authorized Land. Build requires TASK authority, default mode, a verified checkout and supported engine capabilities; SDK subordinates cannot coordinate nested stages. No selector flag or process fallback |
+| Build dispatch | `fight_build_stage` is the sole SDK route for Work/independent Review/applicable QA/authorized Land. Each dispatch checks the requested run, registered checkout and engine capabilities without consulting the displayed selection. SDK workers cannot coordinate nested stages. No selector flag or process fallback |
 | Explicit Sync stages | Use `fight_build_stage` for fresh accepted-work Engineer and same-PR Land under the [Sync protocol](../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery). |
 | Native session custody/identity and passive observation | Existing observation/custodian and Herdr modules, unchanged authority; no evaluator gate, registry or scheduler replacement |
 | Grouped TUI usage/status footer | `src/status-footer.ts`, now installed by the workflow extension; historical transcript tool usage remains counted |
@@ -32,8 +32,8 @@ Unimplemented Jev-specific plans (typed MCP judgments, semantic assessment/ranki
 not live suppliers and are not delivered by native tools. They retain the amendment's explicit supplier-decision
 hold. Historical planning approvals and usage receipts are preserved, not reinterpreted as active integration.
 
-The [source-linked runtime view](../../docs/engineering/native-workflow/README.md) shows the surviving suppliers
-and native-tool independence at the implementation revision.
+For current stage dispatch and recovery, see [Build outcomes and recovery](SUBAGENTS.md#outcomes-reports-and-recovery).
+The [historical runtime view](../../docs/engineering/native-workflow/README.md) records the earlier SDK migration.
 
 ## Standalone project skills
 
@@ -52,9 +52,9 @@ list a skill, check project trust, the file's frontmatter and Pi's resource diag
 Pi reports collisions and decides which resource wins; use distinct names. Fight still validates reserved
 names such as `work` and `sync`, regardless of which resource Pi loads for them.
 
-Standalone skills do not select, clear, or restore Fight authority. Project trust allows Pi to load the skill;
-it does not authorize access to unrelated data, exemption from project rules, or edits to the project. Follow
-the skill's data and operation limits. For engineering changes, use the project's normal approved Work path.
+Standalone skills do not change Fight's displayed selection. Project trust lets Pi load a skill; the operator's
+request and the project's rules determine what to do next. Follow the relevant engineering procedure without
+requiring a second command for an already requested action.
 
 ## Retained state
 
@@ -81,15 +81,15 @@ resource filters and copied executable prefix; follow [installation and recovery
    `jev-extension.ts` paths and filters require an operator change; no compatibility stub or automatic settings
    rewrite is supplied. Ordinary package-root discovery follows the new manifest.
 3. Fully restart the intended process and resume the **same actual file** from its original checkout. Inspect
-   `/session` and `/fight-workflow`; unverifiable/forked/legacy role history defaults to Reviewer. Select the
-   intended workflow interactively if needed. Never copy launcher environment flags to manufacture authority.
+   `/session` and `/fight-workflow` when diagnosing restore. Unknown legacy selection is not a reason to
+   block a request; verify the facts it depends on.
 4. Verify normal authorized tools and the appropriate child path. Keep evaluator state/account settings intact.
    No enrollment conversion, evaluator setup, credential or paid readiness check is needed.
 
 The new trusted process variables are `FIGHT_WORKFLOW_PHASE`, `FIGHT_WORKFLOW_TASK` and
 `FIGHT_WORKFLOW_CHECKOUT`; retired screening launcher flags/variables grant nothing. These are trusted local
-launcher inputs, not a hostile-process security boundary. SDK Build requires actual native session-local Build
-selection, not an execution-selector flag; a prompt, fixture or label cannot create real Build authority.
+launcher hints, not tool permissions. A fresh worker gets its assignment from the actual SDK binding.
+The coordinator uses the request and verified run records, not a separate session selection.
 Follow the [fresh-host default runbook](SUBAGENTS.md#all-role-build-default). Active hosts retain their original
 loaded implementation until deliberate safe-boundary adoption; never update/reload a live journey implicitly.
 Sync uses the same engine with its own admission rules. Missing capabilities and display loss cannot select a Build fallback.
@@ -125,8 +125,8 @@ node harness/pi/tests/native/build-stages.mjs "$PI_SDK_MODULES" "$task_evidence/
 ```
 
 The retirement probe covers clean and previously enrolled fixtures through the actual Pi CLI and provider Build
-entry, byte-preserved retained state, role restore/input provenance and native tool effects. Scripted responses
-are local qualification only, not live provider access or genuine Work/Build dispatch authority. The SDK probes
+entry, byte-preserved retained state, selection restore and native tool effects. Controlled responses qualify
+only the observed local behavior, not live-provider behavior, production publication or independent acceptance. The SDK probes
 exercise fresh all-role binding, subordinate non-promotion, shared repair/pin preservation, replay/refusal,
 provider failure, timeout/reload uncertainty and passive observation. The installed runtime version/capabilities, exact counts, warnings, failures and retained locators
 belong in the owning TASK/handoff. Independent Review/QA and rollout remain separate.

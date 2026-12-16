@@ -20,16 +20,10 @@ authorizes bounded integration/commit/checks, automatic Land, non-force update o
 eligible cleanup, subject to narrower instructions. An explicit checkout must already be registered. Omit
 `--checkout` to let Sync select or recreate an isolated worktree and continue the same run.
 
-1. Confirm native selected workflow is `sync`, effect `coordination`, the same TASK and default mode.
-   A concrete checkout binds the run to that path. A null checkout selects isolated-worktree resolution
-   within the invoking session's repository. Keep the native selection intact and pass the resolved checkout
-   to the SDK stages.
-   Its workflow phase is `qa`, not a QA worker. Only operator selection supplies coordinator authority; neither
-   a request, RPC/extension input, stage label nor an Engineer child can select Sync by prompt. If the active
-   Harness lacks Sync admission, hold for the operator's reviewed-package adoption and explicit native invocation;
-   do not fabricate Build authority or mutate settings/install/trust. Use the supported status surface
-   (`fight_workflow_status.workflow` or `/fight-workflow`). Native file/shell availability is independent of
-   this responsibility binding; no evaluator enrollment or credential is required.
+1. Resolve the requested TASK and checkout. If no checkout was named, use the isolated-worktree procedure
+   below. Pass the resolved target and exact PR facts to the SDK stages using `sync`. Saved workflow status
+   does not choose the stage route. A missing Sync capability affects only delegation, not independent local
+   work; do not update settings or the active installation to obtain it.
 2. Verify the invoking repository's origin, Git common directory and canonical base checkout.
    Read the existing task-owned run ledger and Work/Land handoffs there before selecting effects. Do not assume a
    completed TASK or a PR URL proves current acceptance or hosting state.

@@ -1,7 +1,6 @@
 ---
 name: build
-description: Coordinate one explicitly selected, approved TASK through fresh Engineer, independent Review, QA and authorized Land.
-disable-model-invocation: true
+description: Coordinate one approved TASK through fresh Engineer, independent Review, QA and authorized Land.
 ---
 
 # Build
@@ -17,15 +16,13 @@ Accepted-work synchronization uses explicit [Sync](../sync/SKILL.md), not a shor
 promoted by prompt. Sync owns its SDK integration and same-PR Land assignments, shares the model rules below and the subject lock;
 ordinary Build keeps Engineer → independent Review → applicable QA → Land for new implementation.
 
-`/skill:build TASK-NNNNN` delegates Work, independent Review, applicable QA and Land, including owned commits,
-non-force publication and suitable capture uploads. Do not ask again for these effects or ordinary task-owned
+An operator request to run Build for a TASK (including `/skill:build TASK-NNNNN`) delegates Work, independent
+Review, applicable QA and Land, including owned commits, non-force publication and suitable capture uploads. Do not ask again for these effects or ordinary task-owned
 cleanup. Never approve/merge/force-push/release/deploy or continue to another TASK. Respect narrower invocation
 authority.
 
-A TICKET reference does not select a TASK. If it has exactly one eligible TASK, recommend the exact
-`/skill:build TASK-NNNNN` command for that TASK and stop. If there is no sole eligible TASK, ask the operator
-how to proceed; do not guess or decompose the TICKET. Before setting up or dispatching any stage, confirm that
-an explicit operator invocation selected that exact TASK in the trusted Build workflow.
+Resolve the exact approved TASK before setting up or dispatching a stage. Clarify an ambiguous target instead
+of guessing or decomposing a TICKET. The current request sets the scope, not the saved workflow selection.
 
 Verify origin, TASK approval and blockers, branch, base, status, active ownership and any existing PR.
 Apply the [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). On fresh Build,
@@ -45,31 +42,26 @@ or conflicting evidence. To resume or name a first checkout, follow the
 Use the original run directory Pi supplies for the first ledger and context. A null checkout in a consumer
 project delegates isolated selection to Build. It does not require the operator to choose main.
 
-To continue an existing Build, open Pi in the same repository and enter `/skill:build TASK-NNNNN` with just
-its TASK ID. Pi opens the owning session and shows the saved repair total or an untouched reservation.
-A malformed TASK leaves the current assignment intact. Recovery ignores a legacy empty Build selection
-only after verifying the settled run and its checkout. Questions through `/skill:ask` and `/skill:what` leave
-the Build selected. Use an ordinary, unforked terminal without a trusted launcher. After unscoped Writing or
-Land, Pi may ask the operator to confirm a return to the verified Build. Conflicting TASK assignments still
-hold recovery. Keep the
-original scope, checkout and run. Read its ledger, latest outcome and current canonical reports before
+Continue an existing Build using its saved run, not whichever TASK was selected most recently.
+`/skill:build TASK-NNNNN` can locate that run and show its repair total or untouched reservation.
+Other requests, including edits and delivery for a different TASK, do not replace that run. Keep the original
+scope, checkout and run for its remaining effects. Read its ledger, latest outcome and current canonical reports before
 choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
-an earlier increase to that retry. If Pi reports an active owner, use that terminal. If it reports conflicting or missing evidence, resolve the named input before retrying;
-never start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
+an earlier increase to that retry. If a writer is active, coordinate the affected operation with it. Resolve
+conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
 and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
 
-To revise an open PR after Land, stay in the **owning Pi terminal** and enter
-`/skill:build TASK-NNNNN --revise <request>` with the substantive change you want. Pi shows the exact PR,
-branch, published commit and pending edits. If the old Land receipt did not record a publication, Pi also
-shows what changed since Land's input and asks whether to start new work from that exact head. Declining
-starts no worker. The choice does not accept the changes. For a new revision, preserve unrelated edits and set
-them aside yourself before starting. Pi never moves or discards them.
-If the original terminal has already exited, recover it by TASK ID as above, then enter the revision request
-there. Only older installed copies need a [one-time safe-boundary update](../../../harness/pi/WORKFLOW.md#safe-boundary-adoption);
-do not update a live run. Preserve the original reports, role pins and repair ledger. Start with fresh Engineer
+To revise an open PR after Land, verify the exact PR, branch, published commit and pending edits.
+`/skill:build TASK-NNNNN --revise <request>` can start this from another Pi session: Pi reopens the original
+Build under its write lock, rechecks the evidence and delivers the request there. With no revision request,
+name just the TASK or include its exact registered checkout. Pi shows verified open-PR status in the current
+session without writing to the Build's history or reserving it. A different checkout does not match that Build.
+Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
+which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
+role pins and repair ledger. Start with fresh Engineer
 on the verified published commit, not Land's input. Keep the retained checkout and original branch. Then obtain fresh independent Review,
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
@@ -77,8 +69,8 @@ its receipt; if an observed digest disagrees, recover the original report before
 covers only the original work. While the PR is open, do not switch branches or PRs or replay Land. If the
 checkout is gone, an exact open PR can only be reported.
 
-If an Engineer revision settles at the published commit without producing a new commit, enter a new
-`--revise <request>` in the recovered owning terminal for the same checkout and open PR.
+If an Engineer revision settles without a new commit, inspect its actual changes before assigning another
+worker for the same checkout and open PR.
 Follow the [pending edit checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 Only continue from pending changes the operator confirmed for this revision. Keep the original run and repair count.
 
@@ -87,9 +79,9 @@ to check `origin/develop`: a TASK still marked done is report-only, and only an 
 continue. If Pi asks
 about a missing session directory, choose **Continue** in the invoking repository, not **Fork**. Build verifies the
 merge and the committed runnable revision before preparing one replacement checkout in the original run. The
-old instruction to reuse that PR or checkout no longer describes the delivery. If the original selection explicitly pinned
-its checkout, use the exact `--checkout` command Pi displays to authorize the replacement. If a separate
-operator restriction still prohibits a new PR, ask whether one new PR to `develop` is allowed before dispatch.
+original `--checkout` option located the old checkout; it does not require a second command for an approved
+replacement. Honor any separate operator instruction that limits the checkout or prohibits a new PR. If the
+requested continuation would exceed that limit, resolve the specific conflict before taking that action.
 
 Use the replacement target Pi displays instead of the old paths in the saved context. Start fresh Engineer
 with `repair: false`, then obtain fresh independent Review, applicable QA and Land for one new PR to `develop`.
@@ -106,16 +98,15 @@ Engineer starts. Missing or conflicting proof holds; do not reconstruct the old 
 stage or start a second run. See the
 [merged recovery checks](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
 
-For a new Build in the terminal, use the private run directory Pi supplies. Write `ledger.md` and `context.md`
-there before the first dispatch. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
+Before the first Build dispatch, write `ledger.md` and `context.md` in the exact private run directory. If no
+native intake supplied a directory, use one private `.runs/build/<TASK-ID>/<run>/`. In `ledger.md`, record one `- Prepared start: ` line followed by a JSON object
 with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`
 (the operator's starting total, or five if they did not set one). Keep that line unchanged when you update the
 running repair totals. Pi saves the run identity at intake and checks these facts before first dispatch, at
 recovery, and again before dispatch and child admission for a published revision. Missing or conflicting facts
 hold the affected action; restore them only from original evidence, not from current Git, guessed defaults
-or a repeated approval. For a trusted non-terminal coordinator without a native intake, use one
-private `.runs/build/<TASK-ID>/<run>/`. Native Pi owns the shared task `active` directory; do not create, replace
-or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
+or a repeated approval. Pi claims the shared task `active` directory for the validated run; do not create,
+replace or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
 checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.
 Use the same `<run>` for canonical TASK evidence under `.runs/tasks/<TASK-ID>/runs/<run>/`. Keep Work and
 Land handoffs there and link them from the ledger; independent Review/QA retain their own canonical roots.
@@ -150,9 +141,8 @@ and `--list-models`; versions are evidence, not equality gates. No global instal
 Launch **one child at a time** through
 [`fight_build_stage` for every role](../../../harness/pi/SUBAGENTS.md#all-role-build-default), including repairs
 and cleanup-only Land. This is the default and sole fresh Build route; no execution-selector flag is required.
-Build requires authority for the same TASK in default mode. Use the bound path when supplied, or resolve
-the isolated checkout within the invoking repository. SDK subordinates cannot
-coordinate nested stages even if a tool is visible. An Agent, profile, request or pane label cannot grant authority.
+Use the verified run and checkout for the requested TASK. SDK workers cannot coordinate nested stages.
+Actual worker custody comes from the fresh SDK binding, not the displayed workflow or pane label.
 Never inherit Engineer conversation into assessors, resume an old assessor as a fresh verdict, or dispatch an SDK
 demonstration in place of the assigned Work.
 
@@ -184,10 +174,9 @@ before dispatch, including when adapting an earlier or compressed handoff.
 For SDK dispatch, pass the current target base/branch/record/context, exact checkout/head/attempt, canonical role,
 that role's original provider/model/thinking pin and finite timeout to `fight_build_stage`. For first
 GitHub-backed Land, pass `publicationBase`: the target's intended PR base from its own delivery rules, with a
-verified local branch of that name. Do not select it from the PR being checked. In the owning Pi terminal,
-use Pi's verified repair allowance for `repairLimit` and `repairsUsed` when shown, even if Markdown has older
-counts. Carry forward any later verified stage result. If Pi reports a repair hold, reconcile the owning run
-and candidate before trying a repair. Otherwise use the original ledger and verified recovery evidence.
+verified local branch of that name. Do not select it from the PR being checked. Use the original ledger and
+verified stage outcomes for `repairLimit` and `repairsUsed`. Unknown accounting prevents guessing a debit,
+not unrelated work.
 Set `repair: true` only for Engineer repair and consume its cycle
 **before** dispatch; all other stages carry unchanged usage with `repair: false`. The host refuses reset/drift
 and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime

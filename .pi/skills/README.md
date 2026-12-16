@@ -46,10 +46,9 @@ does not need the same project substitutions repeated in each request.
 [Sync](sync/SKILL.md) is the explicit accepted-work coordinator: `/skill:sync TASK-NNNNN`, with an optional
 absolute `--checkout` for an already selected checkout. It requires current independent acceptance and the same
 existing open PR, merges `origin/develop` through fresh Engineer, then automatically delegates verified delivery
-to fresh Land. It reuses Build's process dispatch/model/observation and subject lock, not the Build-only SDK route.
+to fresh Land through the same SDK tool used by Build, with an explicit `sync` PR subject.
 Intent-preserving code conflicts alone do not require Review/QA again; defects, new behavior and failed checks
-stop the fast path. Original reports remain unchanged. Actual native Sync selection requires a Harness containing
-Sync admission; skill discovery alone does not update an installed copy or grant coordinator authority.
+stop the fast path. Original reports remain unchanged. Skill discovery does not update an installed Harness.
 The [source-traced role flow](../../docs/engineering/sync/README.md) separates current ownership from prior
 native-journey evidence; independent Review/QA of Sync itself remains required.
 
@@ -87,8 +86,8 @@ The local Pi suite also provides [what](what/SKILL.md) to re-explain a confusing
 [ask](ask/SKILL.md) for grounded project questions, [ci](ci/SKILL.md) for build diagnosis,
 [handoff](handoff/SKILL.md) for concise continuation, [learn](learn/SKILL.md) for lessons, and
 [simplify](simplify/SKILL.md) for scoped code, writing and test cleanup proposals. Plain-language output is
-always expected; `what` is a repair when an answer misses that standard. Simplify selects inspection and hands
-already-authorized source changes to Work. These skills live only in this repository's `.pi/skills/`;
+always expected; `what` helps when an answer misses that standard. A later request can ask for source changes
+in the same conversation; use the relevant implementation guidance. These skills live in this repository's `.pi/skills/`;
 consumer repositories receive guidance, not copied skills or new global installations. Reload skill discovery
 and restart an installed Harness only at a safe session boundary after deliberately updating its source;
 updating Markdown alone does not update a running extension's recognized skill list.

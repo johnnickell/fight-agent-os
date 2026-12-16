@@ -157,7 +157,9 @@ test('recovers the native intake without a stage receipt and holds conflicting e
   rmSync(context);
   await assert.rejects(resolve, /prepared ledger or project context is missing/);
   writeFileSync(context, 'Original prepared context.');
-  save(intake, attemptEntry({ task, executionSettled: false }));
+  save(intake, attemptEntry({ task: 'TASK-99999', workflow: 'build', executionSettled: false }));
+  assert.equal((await resolve()).checkpoint, intake.id);
+  save(intake, attemptEntry({ task, workflow: 'build', executionSettled: false }));
   await assert.rejects(resolve, /cannot verify.*attempt in this Build.*settled.*original Pi session/i);
   save(intake);
   mkdirSync(join(run, 'first', 'dispatch.lock'), { recursive: true });
@@ -278,30 +280,25 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   for (const path of paths) assert.ok(publicationDiff(row.base, a, b).includes(path));
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
   const request = { ...row, role: 'engineer', head: b, repair: false };
-  assert.throws(() => checkPublicationStage(ctx, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
+  assert.throws(() => checkPublicationStage(ctx, request, [entry]), /pending edits/i);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /Only a fresh Engineer/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, repair: true }, [entry]), /without a repair debit/);
   const native = { ...ctx, mode: 'tui' };
   publishWorkflow(native.sessionManager, { skill: 'build', launcher: null });
   claimBuild(taskDir, row.parent, recovered.run);
   try {
-    assert.throws(() => checkPublicationStage(native, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
-    const pin = { entry: entry.id, publication: recovered.publication, context: row.context, legacyInput: a, revision: true };
+    assert.throws(() => checkPublicationStage(native, request, [entry]), /pending edits/i);
+    const pin = { entry: entry.id, publication: recovered.publication, context: row.context, legacyInput: a };
     recoveredPublications.set(native.sessionManager, pin);
-    assert.throws(() => checkPublicationStage(native, request, [entry]), /Pending local edits/);
     for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
-    assert.throws(() => checkPublicationStage(native, request, [entry]), /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
     const nativeBinding = checkPublicationStage(native, request, [entry]);
     assert.equal(nativeBinding.publication.pr, pr);
     nativeBinding.check();
     setPR({ url: 'https://github.com/fixture/target/pull/50' });
     assert.throws(nativeBinding.check, /publication binding changed/);
     setPR();
-    pin.revision = true;
     for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
-    assert.throws(nativeBinding.check, /Pending local edits/);
-    assert.throws(nativeBinding.check, /enter \/skill:build TASK-00317 --revise/);
+    assert.throws(nativeBinding.check, /pending edits/i);
   } finally {
     recoveredPublications.delete(native.sessionManager);
     releaseBuilds(row.parent, taskDir);
@@ -341,7 +338,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     const proposed = await resolve();
     assert.deepEqual([proposed.legacyInput, proposed.publication.head], [a, wrongDelta]);
     assert.match(publicationDiff(row.base, a, wrongDelta), /unexpected\.mjs/);
-    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /enter \/skill:build TASK-00317 --revise/);
+    assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /pending edits/i);
   } finally { git('-C', checkout, 'update-ref', 'HEAD', b, wrongDelta); }
   setPR();
   assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()], original);
@@ -397,23 +394,18 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     [refusal, failed.id, recovered.publication, true, 1, 5]);
   const retryEntries = [landEntry, started, failed];
   const retryStage = () => checkPublicationStage(native, request, retryEntries);
-  assert.throws(() => checkPublicationStage(ctx, request, retryEntries), /enter \/skill:build TASK-00317 --revise/);
+  assert.throws(() => checkPublicationStage(ctx, request, retryEntries), /pending edits/i);
   claimBuild(taskDir, row.parent, recovered.run);
   try {
-    const pin = { entry: failed.id, publication: retry.publication, context: row.context, legacyInput: a, revision: false };
+    const pin = { entry: failed.id, publication: retry.publication, context: row.context, legacyInput: a };
     recoveredPublications.set(native.sessionManager, pin);
-    assert.throws(retryStage, /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
-    assert.throws(retryStage, /Pending local edits/);
+    assert.throws(retryStage, /pending edits/i);
     for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
-    pin.revision = true;
     const fresh = retryStage();
     setPR({ headRefOid: a });
     assert.throws(fresh.check, /published PR head disagree/);
     setPR();
-    assert.throws(fresh.check, /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
-    retryStage().check();
+    fresh.check();
     writeFileSync(receipt, JSON.stringify({ ...row, head: b }));
     assert.throws(retryStage, /outcome disagrees/);
     await assert.rejects(resolve, /outcomes disagree/);
@@ -428,15 +420,15 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   await assert.rejects(resolve, /outcomes disagree/);
   for (const [patch, reason] of [
     [{ executionSettled: false }, /cannot verify.*attempt.*settled.*original Pi session/i],
-    [{ admitted: true }, /Historical admission conflict/],
-    [{ reason: 'timeout' }, /Historical admission conflict/],
+    [{ admitted: true }, /no matching completed Land/],
+    [{ reason: 'timeout' }, /no matching completed Land/],
     [{ revisionPublication: { ...publication, head: a } }, /original publication/],
   ]) {
     saveRefusal({ ...refusal, ...patch });
     await assert.rejects(resolve, reason);
   }
   saveRefusal(refusal, dispatch({ ...refusal, attempt: join(recovered.run, 'unexpected') }));
-  await assert.rejects(resolve, /outcome disagrees with its original dispatch/);
+  await assert.rejects(resolve, /cannot verify.*unexpected settled/i);
   const unchanged = { ...request, attempt: refusal.attempt, state: 'completed', executionSettled: true,
     admitted: true, reason: null, revisionPublication: publication, settledCandidate: { head: b, branch: row.branch } };
   git('-C', checkout, 'restore', '--', ...paths);
@@ -449,23 +441,18 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   claimBuild(taskDir, row.parent, recovered.run);
   try {
     const pin = { entry: unchangedEnd.id, publication: resumed.publication, context: row.context,
-      legacyInput: a, revision: false };
+      legacyInput: a };
     recoveredPublications.set(native.sessionManager, pin);
     const resumeStage = (stage = request) => checkPublicationStage(native, stage, unchangedEntries);
-    assert.throws(resumeStage, /enter \/skill:build TASK-00317 --revise/);
-    pin.revision = true;
     assert.throws(() => resumeStage({ ...request, role: 'reviewer' }), /Only a fresh Engineer/);
-    pin.revision = true;
     assert.throws(() => resumeStage({ ...request, repair: true }), /without a repair debit/);
     const pending = join(checkout, 'pending-revision.txt');
     writeFileSync(pending, 'Uncommitted work');
     try {
-      pin.revision = true;
-      assert.throws(resumeStage, /Pending local edits/);
+      assert.throws(resumeStage, /pending edits/i);
       const deleted = join(checkout, paths[0]);
       rmSync(deleted);
       try {
-        pin.revision = true;
         const snapshot = pendingRevision(unchanged);
         assert.ok(snapshot.legacy && snapshot.files.includes(paths[0]) && snapshot.files.includes('pending-revision.txt'));
         pin.edits = snapshot.digest;
@@ -480,13 +467,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         writeFileSync(pending, 'Other local work');
         assert.throws(() => recorded(pin.edits), /Pending local edits/);
         assert.throws(approved.check, /Pending local edits/);
-        assert.equal(pin.revision, false);
       } finally {
         git('-C', checkout, 'restore', '--', paths[0]);
         delete pin.edits;
       }
     } finally { rmSync(pending); }
-    pin.revision = true;
     resumeStage().check();
     assert.doesNotThrow(() => stageHistory(unchangedEntries, request, row.parent));
   } finally {
@@ -544,7 +529,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   let release = () => {};
   t.after(() => release());
   const { resolve, build, checkout, git } = fixture(t);
-  const { row, receipt } = build('merged-land', { role: 'land', repairsUsed: 1, repairLimit: 5,
+  const { row, receipt, ledger, run } = build('merged-land', { role: 'land', repairsUsed: 1, repairLimit: 5,
     upstreamStatus: 'completed', reason: null, session: randomUUID(), acceptance: false });
   const pr = 'https://github.com/fixture/target/pull/49';
   const path = 'planning/tasks/00317-TASK.md';
@@ -569,8 +554,8 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const original = { ...row, head: a };
   const file = join(row.base, `${row.parent}.jsonl`);
   const entry = { id: randomUUID(), type: 'custom', customType: 'fight-build-sdk-attempt-v1', data: original };
-  const save = data => {
-    writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, { ...entry, data }]
+  const save = (data, prior = []) => {
+    writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, ...prior, { ...entry, data }]
       .map(value => JSON.stringify(value) + '\n').join(''));
     writeFileSync(receipt, JSON.stringify(data));
   };
@@ -700,9 +685,27 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.equal(git('worktree', 'list', '--porcelain').includes('after-pr-49'), false);
     } finally { rmSync(declaration); }
   });
-  save(recorded);
   entry.data = recorded;
+  const dispatchIdentity = { route: 'upstream-sdk-stage', provider: 'fixture', model: 'fixture', thinking: 'medium', requestDigest: 'a'.repeat(64) };
+  const first = { ...entry, id: randomUUID(), data: { ...row, ...dispatchIdentity, role: 'engineer', repairsUsed: 0, attempt: join(run, '01-engineer') } };
+  mkdirSync(first.data.attempt);
+  writeFileSync(join(first.data.attempt, 'sdk-outcome.json'), JSON.stringify(first.data));
+  const { row: sync } = build('earlier-sync', { parent: row.parent, workflow: 'sync', role: 'land', repairsUsed: 0, repairLimit: 5 });
+  const earlier = { ...entry, id: randomUUID(), data: sync };
+  const start = { checkout, branch: row.branch, head: row.head, repairsUsed: 0, repairLimit: 5 };
+  const preparedLedger = `- Prepared start: ${JSON.stringify(start)}\n`;
+  writeFileSync(ledger, preparedLedger);
+  save(recorded, [earlier, first]);
   const recordedRecovery = await resolve();
+  assert.equal(recordedRecovery.prepared, true);
+  await t.test('a settled earlier Sync does not block merged replacement preparation', () => {
+    const afterProof = new Error('reached replacement intent');
+    assert.throws(() => prepareReopening(recordedRecovery, (_type, next) => {
+      assert.equal(next.afterEntry, entry.id);
+      assert.equal(next.prepared, true);
+      throw afterProof; // This subtest must not save intent or create the replacement.
+    }, [earlier, first, entry]), error => error === afterProof);
+  });
   oldBranchOpen = true;
   try { await assert.rejects(resolve, conflict); }
   finally { oldBranchOpen = false; }
@@ -712,18 +715,32 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     appendFileSync(file, JSON.stringify(transition) + '\n');
     git('branch', data.branch, data.onto); // Simulate interruption after Git allocated the ref, before source exists.
     throw Error('interrupted after ref creation');
-  }), /interrupted/);
+  }, [first, entry]), /interrupted/);
   const resumed = await resolve();
   const { data } = transition;
   assert.deepEqual(resumed.reopening, data);
   writeFileSync(declaration, 'invalid\n');
-  try { assert.deepEqual(prepareReopening(resumed, assert.fail), data); }
+  const preparation = [first, entry, transition];
+  try { assert.deepEqual(prepareReopening(resumed, assert.fail, preparation), data); }
   finally { rmSync(declaration); }
-  assert.deepEqual(prepareReopening(resumed, assert.fail), data);
+  assert.deepEqual(prepareReopening(resumed, assert.fail, preparation), data);
   assert.equal(git('worktree', 'list', '--porcelain').match(new RegExp(`branch refs/heads/${data.branch}`, 'g')).length, 1);
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
-  const request = { ...original, ...data, record: join(data.checkout, data.record), head: merge, role: 'engineer', repair: false };
-  const entries = [entry, transition];
+  const request = { ...original, ...dispatchIdentity, ...data, record: join(data.checkout, data.record), head: merge, role: 'engineer', repair: false };
+  await t.test('merged stage preflight and admission use the prepared Build despite an earlier settled Sync', () => {
+    const mixed = [earlier, ...preparation];
+    assert.doesNotThrow(() => stageHistory(mixed, request, row.parent, undefined, data));
+    assert.throws(() => stageHistory([{ ...earlier, data: { ...sync, executionSettled: false } }, ...preparation],
+      request, row.parent, undefined, data), /stage-execution-unreconciled/);
+    const binding = checkPublicationStage(ctx, request, mixed);
+    binding.check();
+    writeFileSync(ledger, `- Prepared start: ${JSON.stringify({ ...start, head: a })}\n`);
+    try {
+      assert.throws(binding.check, /prepared ledger differs/);
+      assert.throws(() => prepareReopening(resumed, assert.fail, mixed), /prepared ledger differs/);
+    } finally { writeFileSync(ledger, preparedLedger); }
+  });
+  const entries = preparation;
   assert.doesNotThrow(() => stageHistory(entries, request, row.parent, undefined, data));
   assert.throws(() => stageHistory(entries, { ...request, repairsUsed: 0 }, row.parent, undefined, data), /accounting-changed/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'reviewer' }, entries), /fresh Engineer/);
@@ -734,7 +751,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     writeFileSync(untracked, 'Preserve this file.');
     try {
       assert.equal(git('-C', data.checkout, 'status', '--porcelain'), '');
-      assert.throws(() => prepareReopening(resumed, assert.fail), /saved clean preparation/);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), /saved clean preparation/);
       assert.throws(binding.check, /verified replacement base/);
       assert.equal(readFileSync(untracked, 'utf8'), 'Preserve this file.');
     } finally {
@@ -747,11 +764,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     try {
       assert.throws(binding.check, conflict);
       assert.throws(() => checkPublicationStage(ctx, request, entries), conflict);
-      assert.throws(() => prepareReopening(resumed, assert.fail), conflict);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), conflict);
     } finally { oldBranchOpen = false; }
     binding.check();
   });
-  const dispatchIdentity = { route: 'upstream-sdk-stage', provider: 'fixture', model: 'fixture', thinking: 'medium', requestDigest: 'a'.repeat(64) };
   await t.test('a settled replacement refusal is rechecked after restart without a repair debit', async () => {
     const attempt = join(resumed.run, 'replacement-refusal');
     mkdirSync(attempt);
@@ -805,7 +821,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       const namesBranch = error => error.message.includes(locator);
       assert.throws(binding.check, namesBranch);
       assert.throws(() => checkPublicationStage(ctx, request, entries), namesBranch);
-      assert.throws(() => prepareReopening(resumed, assert.fail), namesBranch);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), namesBranch);
     } finally { oldRemote = c; }
     binding.check(); // The verified historical remote head is safe; no new preparation is needed.
     oldRemote = undefined;

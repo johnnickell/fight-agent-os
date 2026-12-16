@@ -27,6 +27,12 @@ handoff; do not carry its unreadable wording into the next request or silently r
 
 ## Engineering handoffs
 
+A handoff records what was done, what remains and where to check it. It does not restrict a later request.
+Carry forward explicit limits and unresolved effects; name the exact operation each gap affects. Use a fresh
+independent assessor for acceptance, not a new session to clear an old role or selection. Agents run the checks
+and capture evidence, including interactive probes; report concrete missing prerequisites instead of asking the
+operator to run tests or waive a check.
+
 Apply current [review](REVIEW.md), [QA](QA.md) and [landing](LANDING.md) standards; this table summarizes routing,
 not new acceptance or publication authority.
 

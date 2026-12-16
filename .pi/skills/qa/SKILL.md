@@ -32,8 +32,8 @@ Include required release scenarios and return to that coordinator; TASK routing 
    the standards and [terminal capture procedure](../../../docs/engineering/TERMINAL_CAPTURE.md), preflight the
    bridge and inspect every comparable Before/After image. Missing required images remain a limitation/prerequisite,
    never fabricated evidence or a request for the user to manually take every screenshot. Logs stay human-only
-   unless separately supplied for this authorized investigation. Use the
-   [operator-only evidence checklist](#operator-only-evidence) before asking someone to perform a manual check.
+   unless separately supplied for this authorized investigation. QA owns verification, including interactive
+   probes in a disposable terminal. Report missing capabilities as INCOMPLETE rather than handing tests to the operator.
 4. **Judge without repairing.** Confirm defects; distinguish product failures from environment/tool prerequisites.
    Use PASS/FAIL/INCOMPLETE/criterion-specific N/A accurately. Give findings stable IDs, severity, criterion,
    exact steps, expected/actual effects and evidence for Work. Revalidate prior findings on repair, qualifying
@@ -53,24 +53,8 @@ Follow [handoff rules](../../../docs/engineering/HANDOFFS.md): confirmed defects
 Review, other INCOMPLETE to its exact prerequisite plus QA resume, and satisfied QA to authorized Land. Stop before
 source/test repair, TASK edits, commits, unauthorized publication, approval or merge. Technical ACCEPT is not QA PASS.
 
-## Operator-only evidence
+## Interactive evidence
 
-Start with the acceptance criterion. Use fresh or qualified existing evidence from the owning automated check
-where it covers the criterion. Ask the operator only for what automation cannot supply. A script can corroborate
-an outcome, but it cannot prove what happens when an operator types the command in Pi.
-
-Send one checklist before the session:
-
-- **Candidate and setup:** Give the exact commit, checkout and relevant runtime or session identity. State the
-  disposable fixture and starting conditions so the operator knows they are checking the right subject.
-- **Steps and expected result:** Give the commands to type and in what order. For a disposable Pi refusal, name
-  the expected notice and reason, and the state that must remain unchanged: for example, no new Git worktree or
-  Build run and no change to main. Separate what should appear on screen from what state checks should prove.
-- **What to return:** Ask the operator to confirm they typed the command and report the observed notice before
-  it disappears. Request a minimal, sanitized screenshot or transcript excerpt only if the criterion needs it;
-  do not request a full session log. Arrange any before-and-after state checks for the same attempt. Collect them
-  yourself when you have access; otherwise include the exact checks and the specific results the operator must
-  return. Keep the notice and resulting state together so neither needs a second attempt to match it to the other.
-
-Independent Review or QA decides whether the returned evidence satisfies its criteria. If required evidence is
-missing, name the gap and its owner; do not infer the notice from saved state or treat scripted input as typed input.
+Exercise the actual interface with a disposable fixture. Record the exact candidate, inputs, observations and
+resulting state from the same attempt. State which parts used a controlled provider, terminal driver or test
+service. Those fixtures do not establish live-provider behavior, production publication or operator authorization.
