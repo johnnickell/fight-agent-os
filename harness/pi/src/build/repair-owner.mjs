@@ -114,12 +114,24 @@ function untouchedReservation(run, intake) {
     readdirSync(run).length === 0;
 }
 
-export async function resolveBuild({ cwd, task, find, current, initialCheckout }) {
+const sameSyncPublication = (land, request) => completedLand(land) && land.publication &&
+  land.branch === request.branch && land.publication.branch === request.branch &&
+  ['pr', 'baseBranch'].every(key => land.publication[key] === request.sync[key]);
+
+export async function checkSyncRepairAccounting(ctx, request, find = () => undefined) {
+  const { repairsUsed, limit } = await resolveBuild({ cwd: ctx.cwd, task: request.task, find, sync: request });
+  if (limit === undefined) throw Error('No settled Build publication matches this TASK, branch and PR. Reconcile the original Build evidence before Sync.');
+  if (repairsUsed !== request.repairsUsed || limit !== request.repairLimit) {
+    throw Error(`stage-repair-accounting-changed: the original Build used ${repairsUsed} of ${limit} approved repairs. Carry both counts unchanged into Sync.`);
+  }
+}
+
+export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
   if (location !== taskDir) throw new Error(`Build folder is not canonical: ${taskDir}. Verify the original repository before retrying.`);
-  const runs = [];
+  const runs = [], syncAttempts = [];
   for (const dir of await list(taskDir)) {
     if (dir.name === 'active') continue;
     if (dir.isSymbolicLink()) throw new Error(`Non-canonical Build run: ${join(taskDir, dir.name)}. Verify the original run before retrying.`);
@@ -136,8 +148,21 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
         receipts.push(data);
       } catch (error) {
         if (!missing(error)) throw new Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
-        if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock')) uncertain = true;
+        if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock' || sync && entry.name === 'sessions')) uncertain = true;
       }
+    }
+    if (sync) {
+      if (uncertain || receipts.some(row => row.executionSettled !== true)) {
+        throw Error(`Sync cannot verify that an attempt in ${run} settled. Check its owning Pi session and effects before dispatch.`);
+      }
+      if (run === dirname(sync.context)) {
+        if (receipts.some(row => row.workflow !== 'sync' || row.context !== sync.context)) {
+          throw Error(`Sync attempts in ${run} do not match its run context. Reconcile the existing run before dispatch.`);
+        }
+        syncAttempts.push(...receipts);
+        continue; // A refused attempt may have only request.md. It is not an original Build.
+      }
+      if (!receipts.some(row => sameSyncPublication(row, sync))) continue;
     }
     const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
     const intake = sessionId.test(session) ? session : undefined;
@@ -150,7 +175,9 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   const exact = current && runs.filter(row => row.parent === current);
   if (runs.length > 1 && exact?.length !== 1) {
     const labels = runs.map(({ run, parent }) => `${run} (${parent ?? 'unknown Pi session'})`);
-    throw new Error(`Multiple Build runs match ${task}: ${labels.join(', ')}. Open the intended original session with /resume, then enter /skill:build ${task} there.`);
+    const next = sync ? 'Reconcile which original Build published this PR before Sync.' :
+      `Open the intended original session with /resume, then enter /skill:build ${task} there.`;
+    throw new Error(`Multiple Build runs match ${task}: ${labels.join(', ')}. ${next}`);
   }
   const [{ run, receipts, uncertain, intake, parent }] = exact?.length === 1 ? exact : runs;
   const hold = reason => { throw new Error(`${task}: ${reason} in ${run}. Reconcile the original Build evidence before retrying.`); };
@@ -238,6 +265,31 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       if (entry.data.checkout !== checkout) hold('a settled attempt changed checkout without a verified replacement');
       prior = entry;
     }
+  }
+  if (sync) {
+    // Do not run Build's checkout recovery: Sync may use a replacement worktree or have advanced HEAD.
+    if (!sameSyncPublication(previous, sync) || previous.publicationError || previous.publicationAdmissionError ||
+        !!active && active.data.afterEntry === latest.id || adoptedScope?.afterEntry === latest.id ||
+        previous.publicationBase !== undefined && previous.publicationBase !== sync.sync.baseBranch ||
+        approval?.branch && approval.branch !== sync.branch) hold('the latest settled Build stage does not verify the same PR publication');
+    try {
+      if (![previous.head, previous.publication.head].every(head => /^[a-f0-9]{40}$/.test(head))) throw Error();
+      git(base, '--no-replace-objects', 'merge-base', '--is-ancestor', previous.head, previous.publication.head);
+      // Sync intake separately checks acceptance of any intervening integration or closeout.
+      git(base, '--no-replace-objects', 'merge-base', '--is-ancestor', previous.publication.head, sync.sync.publishedHead);
+    } catch { hold('the requested published head does not descend from the original Build publication'); }
+    const limit = approval?.limit ?? repairLimit;
+    if (syncAttempts.some(row => row.repair !== false || row.repairsUsed !== repairsUsed || row.repairLimit !== limit ||
+        row.checkout !== sync.checkout || row.branch !== sync.branch ||
+        ['pr', 'baseBranch', 'baseHead', 'publishedHead'].some(key => row.sync?.[key] !== sync.sync[key]))) {
+      hold('existing Sync attempts disagree with the verified Build accounting or Sync subject');
+    }
+    const pin = related.find(({ data }) => data.role === sync.role)?.data;
+    const pinChanged = row => ['provider', 'model', 'thinking'].some(key => row[key] !== sync[key]);
+    if (pin && pinChanged(pin) || syncAttempts.some(row => row.role === sync.role && pinChanged(row))) {
+      hold('the Sync role model does not match the original pin');
+    }
+    return { repairsUsed, limit };
   }
   const evidence = recoverTaskEvidence(base, task, run);
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,

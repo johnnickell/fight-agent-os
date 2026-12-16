@@ -216,6 +216,16 @@ test('shared repairs and exact role pins survive assessor changes and reload ent
   assert.throws(() => stageHistory(entries, { ...request, checkout: '/other' }), /target-changed/);
 });
 
+test('first Sync stage carries the verified Build counts without a prior Sync record', () => {
+  const request = { workflow: 'sync', task: 'TASK-00561', role: 'engineer', checkout: '/target',
+    base: '/base', context: '/sync-run/context.md', repair: false, repairsUsed: 4, repairLimit: 5 };
+  // Build publication accounting is checked separately from the Sync attempt history.
+  for (const [repairsUsed, repairLimit] of [[0, 5], [4, 5], [5, 5], [11, 15]]) {
+    stageHistory([], { ...request, repairsUsed, repairLimit }, 'sync-session');
+  }
+  assert.throws(() => stageHistory([], { ...request, repair: true }, 'sync-session'), /Sync never spends a repair/);
+});
+
 test('only a native allowance for the last settled Build attempt extends the shared budget', t => {
   const f = fixture(t), manager = f.ctx.sessionManager;
   const previous = { ...f.request, role: 'reviewer', workflow: 'build', executionSettled: true,

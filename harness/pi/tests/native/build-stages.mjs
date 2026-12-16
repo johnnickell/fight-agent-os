@@ -1377,16 +1377,18 @@ if (!candidateScope) {
 await verifyPublishedLand();
 await verifyPublishedLand(true);
 await exerciseSync({
-  fixture, root, git, fresh, refuse: refused, candidateScope,
-  async start() {
+  fixture, root, git, refuse: refused, candidateScope,
+  buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),
+  async start(task) {
     const { session } = await create();
-    publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: 'TASK-00561', checkout: root }));
+    publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: task, checkout: root }));
     return session;
   },
   async stop(session) { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); },
   async dispatch(session, request, expectError = false) {
-    const result = await call(session, 'fight_build_stage', request);
+    const before = starts, result = await call(session, 'fight_build_stage', request);
     assert.equal(result.isError, expectError, text(result));
+    assert.equal(starts, before + 1);
     return JSON.parse(text(result));
   },
   respond: responses => faux.setResponses(responses),

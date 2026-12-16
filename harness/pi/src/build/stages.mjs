@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { activeScope, admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkScopeStage, checkPreparedStage, checkPublicationStage, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
+import { checkScopeStage, checkPreparedStage, checkPublicationStage, checkSyncRepairAccounting, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, initialPublication } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -251,6 +251,7 @@ export async function runStage(pi, ctx, request, options) {
   }
   const prepared = prepareStage(ctx, request, options);
   request = { ...request, role: prepared.role };
+  if (prepared.sync) await checkSyncRepairAccounting(ctx, request, options.findSession);
   const controller = new AbortController(), parent = ctx.sessionManager.getSessionId();
   const runDir = dirname(request.context), taskDir = dirname(runDir);
   const build = prepared.workflow === 'build', owned = build && ownsBuild(taskDir, parent);

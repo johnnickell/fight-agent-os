@@ -1,5 +1,5 @@
 import { dirname } from 'node:path';
-import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { SessionManager, type ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { Type } from 'typebox';
 import { runStage, type StageRequest } from './build/stages.mjs';
 import { isSdkSession } from './build/authority.mjs';
@@ -77,7 +77,9 @@ export default function installBuildStages(pi: ExtensionAPI) {
       if (isSdkSession(ctx.sessionManager)) throw new Error('stage-sdk-worker-cannot-dispatch');
       running = true;
       try {
+        const directory = ctx.sessionManager.getSessionDir();
         const outcome = await runStage(pi, ctx, request, { registry: (globalThis as Record<symbol, unknown>)[Symbol.for('pi-subagents:manager')], signal,
+          findSession: (cwd, id) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id),
           dispatched(identity: unknown) {
             pi.appendEntry('fight-build-sdk-attempt-v1', { ...(identity as object), executionSettled: false });
           },
