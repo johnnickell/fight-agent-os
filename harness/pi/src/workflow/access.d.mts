@@ -10,6 +10,12 @@ export declare class WorkflowAccess {
   nativeCheckout: 'default' | 'explicit' | null;
   readonly launcher: string | null;
   constructor(phase?: string, scope?: WorkflowScope);
+  static parseInput(text: string, source: string, hasSkill: (name: string) => boolean): {
+    skill: string;
+    taskId: string | null;
+    checkout: string | undefined;
+    buildScope: string | null | undefined;
+  } | undefined;
   static restore(options: { phase?: string; sessionId: string; entries: { type: string; customType?: string; data?: unknown }[]; taskId?: string; checkout?: string }): WorkflowAccess;
   checkpoint(sessionId: string, role?: string): { sessionId: string; role: string; launcher: string | null; skill?: string; taskId?: string | null; checkout?: string | null };
   select(value: string, persist?: (role: string) => void): void;

@@ -145,9 +145,11 @@ export class WorkflowAccess {
     const sync = skill === 'sync';
     const syncInput = sync ? /^\s*(TASK-\d{5})(?:\s+--checkout\s+("[^"\r\n]+"|'[^'\r\n]+'|\/[^\s"']+))?\s*$/.exec(args) : null;
     if (sync && !syncInput) throw new Unavailable('workflow-subject-required');
-    const checkoutOption = sync ? null : /(?:^|\s)--checkout\s+(.+)$/.exec(args);
-    if (['build', 'work'].includes(skill)) {
-      const options = args.match(/(?:^|\s)--checkout(?=\s|=|$)/g);
+    const build = skill === 'build';
+    const checkoutMarker = /(?:^|\s)--checkout(?=\s|=|$)/g;
+    const checkoutOption = sync ? null : build ? checkoutMarker.exec(args) : /(?:^|\s)--checkout\s+(.+)$/.exec(args);
+    if (skill === 'work') {
+      const options = args.match(checkoutMarker);
       if (options && (options.length !== 1 || !checkoutOption)) throw new Unavailable('workflow-checkout-required');
     }
     const releaseAssessment = releaseAssessor(skill) && /^\s*release(?:\s|$)/.test(args);
@@ -171,16 +173,21 @@ export class WorkflowAccess {
     })() : selectionText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ??
       (/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}(?:\s|$)/.exec(selectionText)?.[0].trim() ?? null);
     if (taskId !== null && !scopedSubject(skill, taskId)) throw new Unavailable('workflow-subject-required');
-    const value = sync ? syncInput[2] : skill === 'build' ? checkoutOption?.[1].trimEnd() : checkoutOption?.[1];
+    const value = sync ? syncInput[2] : checkoutOption?.[1];
     const quoted = value?.match(/^(?:"(.*)"|'(.*)')$/);
-    const path = quoted ? quoted[1] ?? quoted[2] : value;
+    let path = quoted ? quoted[1] ?? quoted[2] : value;
+    if (build && checkoutOption) {
+      // Consume one whole operand before normalization can erase trailing scope.
+      const tail = args.slice(checkoutOption.index + checkoutOption[0].length);
+      const operand = /^\s+(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^\s"']+))\s*$/.exec(tail);
+      if (!operand) throw new Unavailable('workflow-checkout-required');
+      path = operand[1] ?? operand[2] ?? operand[3];
+    }
     if (path !== undefined && (!isAbsolute(path) || /[\x00-\x1f\x7f]/.test(path))) throw new Unavailable('workflow-checkout-required');
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
     const checkout = path === undefined ? undefined : resolve(path);
     // Recovery scope: bare (null), explicit path, or unsupported (undefined).
-    // Detect extra options before path normalization can erase them.
-    const buildScope = skill === 'build' && taskId !== null && subjectText.trim() === taskId &&
-      (quoted || !/\s--/.test(value ?? '')) ? checkout ?? null : undefined;
+    const buildScope = build && taskId !== null && subjectText.trim() === taskId ? checkout ?? null : undefined;
     return { skill, taskId, checkout, buildScope };
   }
   input(text, source, hasSkill, persist, native = undefined) {

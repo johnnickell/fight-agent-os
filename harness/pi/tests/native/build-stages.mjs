@@ -951,6 +951,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
         `${statusCommand} --checkout "${checkout}"`,
         `${statusCommand} --checkout ${checkout}/`,
         `${statusCommand} --checkout  ${checkout}`,
+        `${statusCommand} --checkout "${checkout}/path with spaces/.."`,
         `/skill:build  ${task}\t--checkout\t'${checkout}/.'  `,
         `/skill:build  ${task}  `,
       ]) {
@@ -963,14 +964,23 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       await statusHost.session.prompt(`${statusCommand} --checkout "${root}"`);
       assert.ok(!hasStatus(statusNotices));
       assert.ok(statusNotices.some(message => message.includes(root) && message.includes(checkout)), 'a conflicting registered checkout identifies both paths');
+      const acceptedScope = [];
       for (const input of [
         `${statusCommand} --preview --checkout ${checkout}`,
         `${statusCommand} --checkout "${checkout}" --preview`,
         `${statusCommand} --checkout ${checkout}/ --preview/..`,
+        `${statusCommand} --checkout "${checkout}/." --preview "/.."`,
+        `${statusCommand} --checkout '${checkout}/.' '/..'`,
+        `${statusCommand} --checkout ${checkout}/ extra/..`,
+        `${statusCommand} --checkout "${checkout}" --checkout "${checkout}"`,
+        `${statusCommand} --checkout=${checkout} --checkout "${checkout}"`,
+        `${statusCommand} --checkout "${checkout}'`,
+        `${statusCommand} --checkout '${checkout}`,
+        `${statusCommand} --checkout ${checkout}/"`,
       ]) {
         statusNotices.length = 0;
         await statusHost.session.prompt(input);
-        assert.ok(statusNotices.length && !hasStatus(statusNotices), `unsupported scope reported status: ${input}`);
+        if (!statusNotices.length || hasStatus(statusNotices)) acceptedScope.push({ input, notices: [...statusNotices] });
       }
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(statusSwitch, undefined, 'status must not reopen the Build session');
@@ -992,6 +1002,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.ok(hasStatus(originalNotices));
       assert.deepEqual(readFileSync(originFile), savedBuild);
       assert.equal(starts, beforeStarts);
+      assert.deepEqual(acceptedScope, [], 'unsupported checkout scope must not report verified status');
       assert.deepEqual(missingStatus, [], 'equivalent status requests must report the same verified facts');
 
       writeFileSync(join(bin, 'published-head'), a);
