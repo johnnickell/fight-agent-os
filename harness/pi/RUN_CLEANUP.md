@@ -92,9 +92,11 @@ Only a local Unix-socket Docker engine is supported on Linux, or the local OrbSt
 Effects need native `lsof`, readable views, and an exclusive no-replace rename. Linux also needs
 `lsattr` for filesystem-flag checks. Incomplete checks,
 unknown volume backing, a consumer, aliases, hard links, unresolved locks, special files or a collision
-hold the affected evidence. No peer service is stopped. Observations and rechecks are point-in-time,
-not a filesystem freeze or proof that a non-cooperating consumer cannot arrive after the last check.
-Do not apply if the owner cannot keep the selection quiescent.
+hold the affected evidence. No peer service is stopped. Both directions check consumers again after
+refreshing project state, hashing the selection and saving the manifest if needed. They then check for
+late file changes and owner locks without rehashing. These are separate point-in-time observations,
+not an atomic check or a filesystem freeze. A consumer or writer can still arrive after its last
+check. Do not apply or undo if the owner cannot keep the selection quiescent.
 
 Before the first rename, the command saves the reviewed bytes as `manifest.json` in the batch. Leave
 it there. After an interruption, `inspect` compares both endpoints: `pending` means the exact original
@@ -113,6 +115,7 @@ source should not move. Keep the manifest as long as the mapping or recovery is 
 milliseconds for inventory, snapshots, host checks, Docker checks and renames are printed to standard
 error when measured; a held or interrupted attempt is not a completed timing sample.
 
-See the [pilot procedure](../../planning/tasks/00725-TASK.md#pilot-procedure),
-[scratch ownership rules](../../docs/engineering/SCRATCH.md#relocation-and-verification), and
-[local resource lifecycle](../../docs/engineering/RESOURCE_LIFECYCLE.md) for the wider boundary.
+See the [pilot procedure](https://github.com/johnnickell/fight-agent-os/blob/develop/planning/tasks/00725-TASK.md#pilot-procedure),
+[scratch ownership rules](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/SCRATCH.md#relocation-and-verification), and
+[local resource lifecycle](https://github.com/johnnickell/fight-agent-os/blob/develop/docs/engineering/RESOURCE_LIFECYCLE.md)
+in the canonical Agent OS repository for the wider boundary.

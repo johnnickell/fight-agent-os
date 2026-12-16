@@ -240,10 +240,13 @@ class Project:
                              dest.relative_to(self.main)), f'Tracked path: {name}')
         for path in (source, dest):
             require(not entry(path) or path.name in os.listdir(path.parent), f'Path spelling is aliased: {path}')
+        self.check_locks(name)
+        return source, dest
+
+    def check_locks(self, name):
         for lock in self.rules[name]['locks']:
             path = self.main / lock
             require(path.resolve() == path and entry(path) is None, f'Owner lock present or aliased: {lock}')
-        return source, dest
 
 
 def protections(path, info):
@@ -265,7 +268,7 @@ def protections(path, info):
         raise Hold('Filesystem protections are not qualified on this platform')
 
 
-def photograph(root, device):
+def photograph(root, device, versions=None):
     records = {}
     if sys.platform == 'linux':
         # st_dev cannot detect a same-device bind mount.
@@ -297,6 +300,8 @@ def photograph(root, device):
                 require(version(os.fstat(handle.fileno())) == version(info), f'File changed before digest: {path}')
                 row['sha256'] = hashlib.file_digest(handle, 'sha256').hexdigest()
         require(version(path.lstat()) == version(info), f'Path changed during snapshot: {path}')
+        if versions is not None:
+            versions[path] = version(info)
 
     with timed('snapshotMs'):
         visit(root, '.')
@@ -423,11 +428,11 @@ def save_manifest(path, raw, batch_fd):
     os.fsync(batch_fd)
 
 
-def state(source, dest, tree, device):
+def state(source, dest, tree, device, versions=None):
     at_source, at_dest = entry(source), entry(dest)
     require(bool(at_source) != bool(at_dest), 'Both endpoints exist or both are missing')
     found = source if at_source else dest
-    require(photograph(found, device) == tree, f'Endpoint differs from the reviewed snapshot: {found}')
+    require(photograph(found, device, versions) == tree, f'Endpoint differs from the reviewed snapshot: {found}')
     return 'pending' if at_source else 'parked'
 
 
@@ -493,7 +498,9 @@ def operate(project, batch, args):
                         'Project or recovery directory changed')
                 require(read_local(probe, private=True) == raw, 'Reviewed plan or manifest changed')
                 refreshed.eligible(name, action, batch)
-                require(state(source, dest, item['tree'], device) == current, 'Endpoint changed during checks')
+                versions = {}
+                require(state(source, dest, item['tree'], device, versions) == current,
+                        'Endpoint changed during checks')
                 with opened_dir(project.runs) as runs_fd, opened_dir(batch) as batch_fd:
                     fds = {project.runs: runs_fd, batch: batch_fd}
                     require(identity(os.fstat(runs_fd)) == binding['runsId'] and
@@ -501,8 +508,17 @@ def operate(project, batch, args):
                     if not exists:
                         save_manifest(batch, raw, batch_fd)
                         exists, probe = True, manifest
-                    require(identity(os.stat(old.name, dir_fd=fds[old.parent], follow_symlinks=False)) ==
-                            item['tree']['.']['id'], 'Source identity changed at rename')
+                    # Observe consumers again after Git, hashing and manifest sync. Check the
+                    # recorded stat versions afterward without reopening files or rehashing the tree.
+                    docker_check((source, dest))
+                    host_check(old, probe)
+                    with timed('snapshotMs'):
+                        for path, observed in versions.items():
+                            require(version(path.lstat()) == observed, f'Endpoint changed during checks: {path}')
+                    refreshed.check_locks(name)
+                    require(refreshed.binding(batch) == binding, 'Parent identity changed at rename')
+                    require(version(os.stat(old.name, dir_fd=fds[old.parent], follow_symlinks=False)) ==
+                            versions[old], 'Source changed at rename')
                     with timed('renameMs'):
                         rename_exclusive(fds[old.parent], old.name, fds[new.parent], new.name)
                         os.fsync(runs_fd)
