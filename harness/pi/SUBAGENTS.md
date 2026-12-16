@@ -300,7 +300,8 @@ switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run 
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
 An ordinary request such as “Revise the validation message on this PR” uses the just-inspected PR or an
-unambiguous Build in the owning session. Keep its explicit limits. If the original checkout is retired,
+unambiguous Build in the owning session. Pi asks before claiming the run for ordinary input or restoring
+an absent checkout. A request that forbids checkout changes does not start revision. If the original checkout is retired,
 Build compares the live PR with the exact `origin` branch and restores that branch at the published head in
 one isolated checkout. The original session records the replacement before Git allocation. A repeat revision
 request reuses it after checking registration, ownership and the exact candidate. On the verified clean

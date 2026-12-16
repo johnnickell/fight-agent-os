@@ -238,15 +238,15 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
-  let publication, revisionReady, legacyInput, retryWarning;
+  let publication, revisionReady, legacyInput, retryWarning, publicationRetry;
   try {
-    if (restoration) verifyRestoredPublication(retiredLand, restoration.checkout);
+    const restoredPublication = restoration && verifyRestoredPublication(retiredLand, restoration.checkout);
     if (active && previous.checkout === active.data.checkout && previous.publicationAdmissionError && !previous.revisionPublication) {
       const retry = checkReplacementRefusals(related, saved.evidence, active.data);
       verifyReplacement(retry.land, active.data);
       retryWarning = retry.warning;
-    } else ({ publication, revisionReady, legacyInput } = publicationCheckpoint(related, saved.evidence, cwd,
-      { allowMissing: true, restoration }));
+    } else ({ publication, revisionReady, legacyInput, publicationRetry } = publicationCheckpoint(related, saved.evidence, cwd,
+      { allowMissing: true, restoration, restoredPublication }));
   } catch (error) { hold(error.message); }
   if (publication?.removed || restoration?.afterEntry === latest.id) {
     return { ...recovery, publication, revisionReady, latest: latest.id, restoration,
@@ -270,10 +270,10 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       approval?.branch && approval.branch !== branch) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
-  const reviewHead = !refusal && (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
+  const reviewHead = !publicationRetry && !refusal && (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
-    context: previous.context, repairsUsed,
-    limit: refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
+    context: previous.context, repairsUsed, ...(publicationRetry && { publicationRetry }),
+    limit: publicationRetry || refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(retryWarning && { retryWarning }),
@@ -290,11 +290,12 @@ const unchangedRevision = row => row.executionSettled === true && row.admitted =
   !row.publicationError && !row.publicationAdmissionError && row.outputHead == null &&
   row.settledCandidate?.head === row.head && row.settledCandidate?.branch === row.branch;
 
-const replacementIdentity = (row, reopening) =>
+const dispatchIdentity = row =>
   ['workflow', 'context', 'route', 'parent', 'task', 'attempt', 'role', 'checkout', 'base', 'branch', 'head',
-    'provider', 'model', 'thinking', 'requestDigest'].every(key => typeof row[key] === 'string' && row[key].length > 0) &&
+    'provider', 'model', 'thinking', 'requestDigest'].every(key => printable(row[key]) && row[key].length > 0) &&
   row.route === 'upstream-sdk-stage' && /^[0-9a-f]{40}$/.test(row.head) && /^[0-9a-f]{64}$/.test(row.requestDigest) &&
-  typeof row.repair === 'boolean' && Number.isSafeInteger(row.repairsUsed) && Number.isSafeInteger(row.repairLimit) &&
+  typeof row.repair === 'boolean' && Number.isSafeInteger(row.repairsUsed) && Number.isSafeInteger(row.repairLimit);
+const replacementIdentity = (row, reopening) => dispatchIdentity(row) &&
   (row.role !== 'land' || row.publicationBase === reopening.merged.baseBranch);
 
 function replacementCandidate(stages, request, reopening) {
@@ -384,9 +385,36 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   return { land, warning };
 }
 
-function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, restoration } = {}) {
+function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, restoration, restoredPublication } = {}) {
   const previous = attempts.at(-1).data;
   if (previous.publicationError) throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
+  if (restoration && previous.publicationAdmissionError && ['reviewer', 'qa', 'land'].includes(previous.role)) {
+    const anchor = attempts.findIndex(entry => entry.id === restoration.afterEntry);
+    const land = attempts[anchor]?.data;
+    if (!validRestoration(land, restoration)) throw Error('The refusal has no matching restored publication');
+    const publication = restoredPublication;
+    const mismatch = () => Error('The restored publication refusal or dispatch does not match the unchanged candidate');
+    let index = attempts.length - 1;
+    while (index > anchor && attempts[index].data.publicationAdmissionError) {
+      const row = attempts[index].data, dispatch = attempts[index - 1].data;
+      if (index - 1 <= anchor || !unadmittedPublication(row) || !row.id || !printable(row.id) || row.upstreamStatus !== 'error' ||
+          row.publication != null || row.priorReport || !matchesDispatch(dispatch, row) || !dispatchIdentity(dispatch) ||
+          !isDeepStrictEqual(dispatch.revisionPublication, publication) || row.checkout !== restoration.checkout ||
+          ['workflow', 'parent', 'task', 'base', 'branch', 'context'].some(key => row[key] !== land[key]) ||
+          ['role', 'head', 'repairsUsed', 'repairLimit'].some(key => row[key] !== previous[key]) ||
+          dirname(row.attempt) !== dirname(land.attempt)) throw mismatch();
+      stageHistory(entries.slice(0, entries.indexOf(attempts[index - 1])), row, land.parent, () => publication);
+      checkReceipt(row);
+      index -= 2;
+    }
+    const preceding = attempts[index].data;
+    const { head, branch } = historyCandidate(preceding);
+    if (index <= anchor || preceding.executionSettled !== true || preceding.admitted !== true || preceding.state !== 'completed' ||
+        preceding.checkout !== restoration.checkout || !isDeepStrictEqual(preceding.revisionPublication, publication) ||
+        head === publication.head || head !== previous.head || branch !== previous.branch) throw mismatch();
+    checkReceipt(preceding);
+    return { publication, publicationRetry: true };
+  }
   const retries = [];
   let land = previous;
   const canRetry = row => row.role === 'engineer' && row.revisionPublication &&
@@ -672,7 +700,7 @@ export function checkPublicationStage(ctx, request, entries) {
     if (!isDeepStrictEqual(receipt, row)) throw new Error('The original SDK outcome disagrees with Pi history');
   };
   const check = () => {
-    let ledger, observed, revisionReady, legacyInput;
+    let ledger, observed, revisionReady, legacyInput, publicationRetry, restoredPublication;
     try { ledger = readDocument(join(run, 'ledger.md')); }
     catch { hold('The original ledger is missing or unreadable'); }
     try {
@@ -687,14 +715,19 @@ export function checkPublicationStage(ctx, request, entries) {
         }
         checkReceipt(retiredLand);
         requireRegisteredCheckout(request.base, request);
-        const exact = verifyRestoredPublication(retiredLand, request.checkout);
-        if (retiredLand !== previous && !isDeepStrictEqual(previous.revisionPublication, exact)) {
+        restoredPublication = verifyRestoredPublication(retiredLand, request.checkout);
+        if (retiredLand !== previous && !isDeepStrictEqual(previous.revisionPublication, restoredPublication)) {
           hold('The settled stage is not bound to the restored open PR');
         }
         const current = readCandidate(request.checkout);
-        if (current.branch !== exact.branch || current.head !== request.head) hold('The restored candidate changed');
+        if (current.branch !== restoredPublication.branch || current.head !== request.head) hold('The restored candidate changed');
       }
-      ({ publication: observed, revisionReady, legacyInput } = publicationCheckpoint(attempts, entries, ctx.cwd, { checkReceipt, restoration }));
+      ({ publication: observed, revisionReady, legacyInput, publicationRetry } = publicationCheckpoint(attempts, entries, ctx.cwd,
+        { checkReceipt, restoration, restoredPublication }));
+      if (publicationRetry && (!request.attempt || attempts.some(({ data }) => data.attempt === request.attempt) ||
+          ['role', 'repair', 'repairsUsed', 'repairLimit'].some(key => request[key] !== previous[key]))) {
+        throw Error(`Use a fresh ${previous.role} attempt only, with unchanged repair accounting`);
+      }
     } catch (error) { hold(error.message); }
     if (pinned?.entry === latest.id && (pinned.legacyInput !== legacyInput || !isDeepStrictEqual(pinned.publication, observed))) {
       hold('The recovered publication binding changed');

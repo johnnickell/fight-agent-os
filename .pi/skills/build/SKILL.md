@@ -56,9 +56,10 @@ and unchanged usage. Do not request a fresh approval or replay a possibly starte
 
 To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
 Pi uses the open PR just inspected or the unambiguous Build in this session. Name the TASK if needed.
-`/skill:build TASK-NNNNN --revise <request>` is an optional shortcut. Pi reopens the original Build under its
-write lock and rechecks the PR, branch, published commit and pending edits. A status request does not reserve
-the Build, write to its history or allocate a checkout.
+`/skill:build TASK-NNNNN --revise <request>` is an optional shortcut. Before claiming the original Build,
+Pi confirms the local effects of an ordinary request or restoration that needs a worktree. Status and
+requests that forbid checkout changes do not start a revision. Pi rechecks the PR, branch, published commit
+and pending edits after claiming the run.
 Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
@@ -66,7 +67,9 @@ the settled Land outcome and the exact live PR and `origin` branch before restor
 isolated checkout using the [target layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
 Preserve the original checkout record. Repeat the revision request after an interruption to reuse the same
 saved replacement. Pi rechecks the replacement and publication before dispatch and admission; changed refs,
-uncertain retirement or an occupied path hold work. Never reset the branch or fall back to main.
+uncertain retirement or an occupied path hold work. If a revised Review, QA or Land was refused before a
+worker bound, resume the original Build. Only a fresh attempt for that same role and candidate can retry,
+after Pi verifies the original PR and the settled refusal. Never reset the branch or fall back to main.
 Start with fresh Engineer on the published commit, not Land's input, without spending a repair. Obtain fresh independent Review,
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and

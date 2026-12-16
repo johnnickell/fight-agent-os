@@ -145,8 +145,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
     const published = !run.publication ? '' : ` Pi verified the original open PR ${run.publication.pr} into ${run.publication.baseBranch}, branch ${run.publication.branch}, at ${run.publication.head}. ${run.restoration ? `Use ${checkout ?? run.restoration.checkout}, not the retired checkout named in the original ledger and context. ` : ''}Keep all local edits. ${revision ? 'Start with a fresh Engineer in a new attempt on that head, with repair: false. ' : ''}A substantive revision needs fresh independent Review, applicable QA and exact revised-head hosted proof on this same PR.`;
-    const next = run.reviewHead
-      ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
+    const next = run.publicationRetry
+      ? `Pi rechecked the original publication and verified that the last worker never bound. Use a fresh ${run.previous.role} attempt only, on ${run.previous.branch} at ${run.previous.head}, with repair: false and unchanged accounting.`
+      : run.reviewHead ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
       : run.reopening && run.previous.publicationAdmissionError && !run.publication
         ? 'Pi rechecked the replacement and the previous Engineer never bound. Start a fresh Engineer attempt on this same replacement checkout with repair: false.'
         : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
@@ -325,6 +326,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const ordinaryRevision = /^(?:please\s+)?(?:revise|change|fix)\s+.+\bon this (?:PR|pull request)\b/i.test(text);
       if (ctx.mode === 'tui' && event.source === 'interactive' && (/^\/skill:build( |$)/.test(event.text) || ordinaryRevision)) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(text);
+        const revision = ordinaryRevision ? text : revise?.[2]?.trim();
+        if (revision && /\b(?:do not|don't|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b/i.test(revision)) {
+          // Leave a read-only ordinary request in the conversation, without selecting the Build.
+          if (ordinaryRevision) return;
+          ctx.ui.notify('Your request limits checkout changes or asks for an explanation only. No Build work started.', 'info');
+          return { action: 'handled' as const };
+        }
         const published = ordinaryRevision ? [...new Set(ctx.sessionManager.getEntries().filter(entry => attemptEntry(entry) &&
           completedLand(entry.data) && entry.data.publication?.pr).map(entry => entry.data.task))] : [];
         const namedTasks = ordinaryRevision ? [...new Set(text.match(/\bTASK-\d{5}\b/g))] : [];
@@ -334,7 +342,6 @@ export default function installWorkflow(pi: ExtensionAPI) {
           ctx.ui.notify('Name the TASK for this PR so Pi can verify the original Build.', 'warning');
           return { action: 'handled' as const };
         }
-        const revision = ordinaryRevision ? text : revise?.[2]?.trim();
         const selection = subject ? `/skill:build ${subject}` : event.text;
         let requested: ReturnType<typeof WorkflowAccess.parseInput>;
         try {
@@ -385,6 +392,14 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nTell Pi what to revise on this PR if you want to start work.`, 'info');
                 return { action: 'handled' as const };
               }
+              if (revision && (ordinaryRevision || run.publication.removed) && !await ctx.ui.confirm('Start this PR revision?',
+                `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
+                (run.publication.removed ? 'This can restore a local worktree on the original branch. ' : '') +
+                'Continue only if those local actions fit your request. Your stated limits still apply; this does not authorize publication.')) {
+                ctx.ui.notify('Revision paused. No Build work started.', 'info');
+                return { action: 'handled' as const };
+              }
+              if (!ctx.isIdle() || pendingBuild) throw Error('Wait for the current Pi operation to settle before resuming Build.');
               checkBuildOwner(run.taskDir, sessionId);
               const pending = { run, requestedCheckout, revision };
               if (run.parent === sessionId) {
