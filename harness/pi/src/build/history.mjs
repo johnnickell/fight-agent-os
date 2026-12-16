@@ -1,9 +1,32 @@
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
-import { readCandidate, requireRegisteredCheckout } from './target.mjs';
+import { legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
 import { completedLand, recoverPublication } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
+export const restorationType = 'fight-build-open-pr-restoration-v1';
+export const restorationEntry = entry => entry.type === 'custom' && entry.customType === restorationType;
+export const restorationSlug = land => `${land.task.toLowerCase()}-pr-${land.publication.head.slice(0, 12)}`;
+export function validRestoration(land, data) {
+  return completedLand(land) && land.publication && /^[0-9a-f]{40}$/.test(land.publication.head) &&
+    land.task === data.task && land.context === data.context && land.checkout !== data.checkout &&
+    [legacyWorktreeRoot(land.base), siblingWorktreeRoot(land.base)].some(root => data.checkout === join(root, restorationSlug(land)));
+}
+
+// A later retained Land ends active restoration, not the checkout transition in history.
+export function restorationTransition(entries, task, reopening) {
+  const index = entries.findLastIndex(entry => restorationEntry(entry) && entry.data.task === task);
+  if (index !== -1 && (!reopening || entries.findIndex(entry => entry.id === reopening.afterEntry) < index)) {
+    return entries[index].data;
+  }
+}
+
+export function activeRestoration(entries, task) {
+  const entry = entries.findLast(entry => entry.data?.task === task &&
+    (restorationEntry(entry) || attemptEntry(entry) && completedLand(entry.data)));
+  return entry && restorationEntry(entry) ? entry.data : undefined;
+}
 export const outstandingAttempt = entries => [...new Map(entries.filter(attemptEntry)
   .map(({ data }) => [data.attempt, data])).values()].find(row => row.executionSettled !== true);
 export const sdkTerminalStatus = status => ['completed', 'steered', 'aborted', 'stopped', 'error'].includes(status);
@@ -98,8 +121,20 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (pending) throw new Error(`stage-execution-unreconciled: ${reconcileStage(pending).message}`);
   const same = taskEntries.map(entry => entry.data);
   const latest = taskEntries.at(-1), previous = latest?.data;
-  const segment = reopening ? same.slice(taskEntries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : same;
-  const startingReopening = reopening && latest?.id === reopening.afterEntry;
+  const restoration = request.workflow === 'build' ? restorationTransition(entries, request.task, reopening) : undefined;
+  const replacement = restoration ?? reopening;
+  const anchor = replacement && taskEntries.findIndex(entry => entry.id === replacement.afterEntry);
+  const segment = replacement ? same.slice(anchor + 1) : same;
+  if (restoration) {
+    const land = same[anchor];
+    if (!validRestoration(land, restoration) || request.context !== restoration.context ||
+        request.checkout !== restoration.checkout || request.branch !== land.branch || segment.some(row =>
+          row.branch !== land.branch || completedLand(row) &&
+          ['pr', 'baseBranch', 'branch'].some(key => row.publication?.[key] !== land.publication[key]))) {
+      throw new Error('stage-target-changed');
+    }
+  }
+  const startingReopening = !restoration && reopening && latest?.id === reopening.afterEntry;
   // Keep the original intake across stage retries in this Sync run.
   const intake = same.find(entry => entry.workflow === 'sync' && entry.context === request.context);
   if (request.workflow === 'sync' && intake &&

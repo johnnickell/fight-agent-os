@@ -23,6 +23,8 @@ authority.
 
 Resolve the exact approved TASK before setting up or dispatching a stage. Clarify an ambiguous target instead
 of guessing or decomposing a TICKET. The current request sets the scope, not the saved workflow selection.
+Identify the deliverable and [translate inherited manual checks at intake](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
+without dropping a required outcome.
 
 Verify origin, TASK approval and blockers, branch, base, status, active ownership and any existing PR.
 Apply the [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). On fresh Build,
@@ -54,20 +56,30 @@ conflicting or missing evidence before retrying the operation; do not start a re
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
 and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
 
-To revise an open PR after Land, verify the exact PR, branch, published commit and pending edits.
-`/skill:build TASK-NNNNN --revise <request>` can start this from another Pi session: Pi reopens the original
-Build under its write lock, rechecks the evidence and delivers the request there. With no revision request,
-name just the TASK or include its exact registered checkout. Pi shows verified open-PR status in the current
-session without writing to the Build's history or reserving it. A different checkout does not match that Build.
+To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
+Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an
+ordinary request, add it in parentheses. `/skill:build TASK-NNNNN --revise <request>` is an optional shortcut.
+Automatic intake accepts a short, unqualified request about the copy on the PR. Status is read-only.
+Handle qualified, uncertain or read-only requests in conversation without claiming the Build or restoring source.
+If a limit conflicts with revision, resolve that specific limit before acting; a generic yes does not withdraw it.
+Before claiming the Build, Pi confirms the local effects of an ordinary request and asks for specific permission
+if restoration might be needed. Pi rechecks the PR, branch, published commit and pending edits after claiming the run.
 Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
-role pins and repair ledger. Start with fresh Engineer
-on the verified published commit, not Land's input. Keep the retained checkout and original branch. Then obtain fresh independent Review,
+role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
+the settled Land outcome and the exact live PR and `origin` branch before restoring the published head in an
+isolated checkout using the [target layout](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support).
+Preserve the original checkout record. Repeat the revision request after an interruption to reuse the same
+saved replacement. Pi rechecks the replacement and publication before dispatch and admission; changed refs,
+uncertain retirement or an occupied path hold work. If a revised Review, QA or Land was refused before a
+worker bound, resume the original Build. Only a fresh attempt for that same role and candidate can retry,
+after Pi verifies the original PR and the settled refusal. Never reset the branch or fall back to main.
+Start with fresh Engineer on the published commit, not Land's input, without spending a repair. Obtain fresh independent Review,
 applicable QA and hosted proof at the exact revised PR head. Before each revised assessor can replace its
 canonical report, Build retains the prior bytes in the private attempt's `prior-report.md`. Keep that copy and
 its receipt; if an observed digest disagrees, recover the original report before dispatch. Prior acceptance
-covers only the original work. While the PR is open, do not switch branches or PRs or replay Land. If the
-checkout is gone, an exact open PR can only be reported.
+covers only the original work. Land updates only that PR with a non-force push and applies ordinary cleanup.
+Do not switch branches or PRs or replay settled Land.
 
 If an Engineer revision settles without a new commit, inspect its actual changes before assigning another
 worker for the same checkout and open PR.
@@ -187,6 +199,10 @@ acceptance and the original invocation's publication scope. Cleanup-only scope r
 
 ## Advance by evidence
 
+In stage requests, carry the [deliverable and current checks](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
+separate future observations and name the agent responsible for any gap. Do not copy older manual test assignments
+into a request or turn an advisory suggestion into a condition of advancement.
+
 If a provider safeguard stops a stage, stop the affected activity and record the diagnostic and any partial
 effects in the ledger. When the maintainer explicitly withdraws that activity, check the revised TASK and
 record the decision alongside the original outcome. Carry the exclusion into Engineer, Review and QA,
@@ -213,6 +229,11 @@ ordering neither changes other TASKs nor permits advancement from a negative or 
   For UI/TUI carry the owning capture procedure,
   terminal authority and bridge prerequisites; inspect comparable real captures, never fabricate missing images.
 - Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge checks and complete eligible cleanup in the same run.
+
+For a settled QA INCOMPLETE, distinguish an actual evidence gap from a prior demand for an operator test.
+Send the original report and underlying criterion to fresh independent QA for
+[evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence) when there is a specific way to
+reassess it. Keep the same candidate and repair count. A confirmed defect still routes to Engineer.
 
 For a settled QA INCOMPLETE and a clear [operator-directed exclusion](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions),
 record the decision in the existing ledger and carry it, the original report and any separate limits in a fresh

@@ -17,16 +17,20 @@ Include required release scenarios and return to that coordinator; TASK routing 
    the reviewed subject and any proven bridge. Disclose contributions: implementers cannot independently pass
    their work. Publish initial INCOMPLETE at canonical base `.runs/qa/<TASK-ID>/qa.md` before runtime probes so
    interruption cannot leave an old PASS looking current. QA writes only its owned reports/evidence, not source/tests.
+   On [evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence), retain the prior report before
+   replacing it. Reassess the underlying requirement, not the previous demand for a particular tester or method.
    For a [scope reconciliation](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions), verify the
    exclusion and unchanged subject against the prior report. Preserve that report before replacing it, qualify
    applicable prior results, and assess the remaining scope without running the excluded scenario.
-2. **Select proportionate scenarios.** Apply standards' applicability/adversarial guidance: intended use plus
+2. **Select proportionate scenarios.** [Match verification to the current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+   Separate procedure walkthroughs from any required live observation. Apply standards' applicability/adversarial guidance: intended use plus
    likely/high-impact failures and forbidden effects, with independently derived expectations. No UI does not mean
    no QA. Reuse Work's one Compose project/native state (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
    Missing identity/prerequisites are INCOMPLETE, never another stack or shared/production fallback. Authorized
    disposable settings/credentials/terminals need no repeated permission. No global installation or shared stop.
-3. **Exercise actual behavior.** Use the real browser/API/CLI/PTY/library/worker interface, not source-only claims
-   or replayed logs. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) while still
+3. **Exercise the scoped change.** For changed behavior use the real browser/API/CLI/PTY/library/worker interface
+   or exercise executable guidance through its entrypoints. Do not use source-only claims or replayed logs as live proof.
+   For stale or missing evidence, run fresh focused checks yourself or use an Engineering fixture you can verify. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse) while still
    running independent focused probes. Use the target's
    [verification command](../../../docs/engineering/EXECUTION.md#verification-and-evidence) and distinguish
    fresh, reused and unaffected checks. Disposable probes, aliases,
@@ -54,11 +58,12 @@ Include required release scenarios and return to that coordinator; TASK routing 
    receives necessary outcomes before final temporary disposal; do not create a permanent fixture/source archive.
 
 Follow [handoff rules](../../../docs/engineering/HANDOFFS.md): confirmed defects to Work, missing acceptance to
-Review, other INCOMPLETE to its exact prerequisite plus QA resume, and satisfied QA to authorized Land. Stop before
+Review, other INCOMPLETE to the agent who can resolve the exact prerequisite plus QA resume, and satisfied QA
+to authorized Land. Stop before
 source/test repair, TASK edits, commits, unauthorized publication, approval or merge. Technical ACCEPT is not QA PASS.
 
 ## Interactive evidence
 
 Exercise the actual interface with a disposable fixture. Record the exact candidate, inputs, observations and
-resulting state from the same attempt. State which parts used a controlled provider, terminal driver or test
-service. Those fixtures do not establish live-provider behavior, production publication or operator authorization.
+resulting state from the same attempt. Compare relevant input origins in an actual terminal when provenance
+matters. State which parts used a controlled provider, terminal driver or test service; driver input is not human input. Those fixtures do not establish live-provider behavior, production publication or operator authorization.

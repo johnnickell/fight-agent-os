@@ -46,7 +46,9 @@ Ordinary new implementation and repairs retain the complete sequence below.
    Qualify genuinely missing capability/privilege and hold readiness honestly. On teardown remove the app route first;
    retain referenced leaves until verified scoped unload/reload. Report exact created/removed/held names and
    include digests independently of Docker/source cleanup.
-4. Implement only accepted behavior. Use [PHP backend engineering](../php-backend-engineering/SKILL.md) for PHP use cases and entry adapters. Use [React UI engineering](../react-ui-engineering/SKILL.md) for production React work. Apply each within the target's conventions. For Agent OS PHP work, apply the shared
+4. Implement only accepted behavior. At intake, [choose checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+   Translate inherited manual steps into agent-run checks without changing the required outcome or dropping live evidence.
+   Use [PHP backend engineering](../php-backend-engineering/SKILL.md) for PHP use cases and entry adapters. Use [React UI engineering](../react-ui-engineering/SKILL.md) for production React work. Apply each within the target's conventions. For Agent OS PHP work, apply the shared
    [architecture contract](../../../docs/engineering/STANDARDS.md#architecture) and explicit ADR amendments,
    distinguishing approved target, current source and qualified supplier capabilities. Do not copy a conflicting
    source pattern or silently weaken policy; name the scoped correction/supplier owner when blocked.
@@ -67,7 +69,7 @@ Ordinary new implementation and repairs retain the complete sequence below.
    repeating a passing suite for a role/commit/metadata change. Work cannot supply independent Review or QA.
 6. Record implementation/results in the TASK and a readable ignored handoff: branch/head, changed paths,
    fresh/reused evidence, Compose project/config and minimal teardown locator, removed/remaining native
-   resources, precise blockers and next action. These are TASK/handoff evidence, not an authored Board update;
+   resources, deliverable type, current versus future checks, precise blockers and the next agent-owned verification action. These are TASK/handoff evidence, not an authored Board update;
    follow the [routing boundary](../../../planning/CONVENTIONS.md#authored-routing-boundary). Do not add an assessment,
    acceptance or delivery-pending checkpoint to Board/Roadmap/README merely to record progress.
    Preserve evidence still needed by independent roles. Stage only owned paths, inspect the staged diff, commit

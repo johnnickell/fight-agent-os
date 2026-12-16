@@ -4,9 +4,9 @@ import { join, resolve } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
-import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
+import { buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
 import { admissionPrerequisite, approvalAfter, attemptEntry, matchesRepairApproval, outstandingAttempt } from './build/history.mjs';
-import { publicationDiff } from './build/publication.mjs';
+import { completedLand, publicationDiff } from './build/publication.mjs';
 import { requireRegisteredCheckout } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { agentOsBase, requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
@@ -117,6 +117,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
   type PendingBuild = { run: RecoveredBuild; requestedCheckout?: string; revision?: string };
   type Recovery = false | { run: RecoveredBuild; approvedEdits?: string };
   let pendingBuild: PendingBuild | undefined;
+  let inspectedPublication: { task: string; pr: string } | undefined;
   const counts = (run: RecoveredBuild) => `${run.repairsUsed} used, ${run.limit} approved, ${run.limit - run.repairsUsed} available`;
   const taskEvidenceDetails = (run: RecoveredBuild) => run.evidenceDir
     ? `Canonical TASK evidence: ${run.evidenceDir}. Follow the handoff links recorded in the ledger.`
@@ -125,7 +126,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     const { pr, baseBranch, branch, head } = run.publication;
     const rows = edits.split('\n'), limit = all ? rows.length : 12;
     const legacy = run.legacyInput ? `\nThe original Land receipt did not record a publication.\nChanges since Land input ${run.legacyInput}:\n${publicationDiff(run.previous.base, run.legacyInput, head)}\n` : '';
-    return `${run.task}: verified open ${pr}\n${branch} into ${baseBranch} at ${head}\nCheckout: ${run.previous.checkout}\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\n${counts(run)}.\n${legacy}` +
+    return `${run.task}: verified open ${pr}\n${branch} into ${baseBranch} at ${head}\nCheckout: ${run.checkout ?? run.previous.checkout}\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\n${counts(run)}.\n${legacy}` +
       (edits ? `Pending local edits:\n${rows.slice(0, limit).join('\n')}${rows.length > limit ? '\n… Use git status for the rest.' : ''}` : 'No pending local edits.');
   };
   const continuation = (run: RecoveredBuild, revision?: string, checkout?: string) => {
@@ -143,9 +144,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (run.reopening && !run.publication) return `${start} ${run.reopening.merged.pr} merged into develop. The old PR and retired checkout are historical, and prior acceptance does not cover the reopened TASK. Use ${run.reopening.checkout} on ${run.reopening.branch}, prepared from origin/develop at ${run.reopening.onto}. Repair accounting: ${counts(run)}; recovery debits nothing. The replacement branch is for one new PR to develop. Honor any separate operator limits on checkout or publication before dispatch. ${run.merged ? 'Start with fresh Engineer (not a repair), then obtain fresh independent Review, applicable QA and authorized Land.' : run.previous?.publicationAdmissionError ? `Request a fresh ${run.previous.role} attempt only, on the same candidate with no repair charge. Do not replay the earlier attempt.` : 'Read the last settled replacement attempt and continue from verified progress without replaying it.'} Keep the old reports and role pins.`;
     if (!run.previous) return `${start} The native intake has no SDK dispatch. Pi verified the prepared candidate and starting allowance: ${counts(run)}. Use the original target and accounting for the first stage. If the prepared evidence conflicts, stop and reconcile the original ledger; do not start a replacement Build.`;
     const settled = `Reconcile the original ledger and prior findings with the settled ${run.previous.role} outcome at ${run.previous.attempt} in ${run.previous.checkout}.`;
-    const published = !run.publication ? '' : ` Pi verified the original open PR ${run.publication.pr} into ${run.publication.baseBranch}, branch ${run.publication.branch}, at ${run.publication.head}. Keep all local edits. ${revision ? 'Start with a fresh Engineer in a new attempt on that head, with repair: false. ' : ''}A substantive revision needs fresh independent Review, applicable QA and exact revised-head hosted proof on this same PR.`;
-    const next = run.reviewHead
-      ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
+    const published = !run.publication ? '' : ` Pi verified the original open PR ${run.publication.pr} into ${run.publication.baseBranch}, branch ${run.publication.branch}, at ${run.publication.head}. ${run.restoration ? `Use ${checkout ?? run.restoration.checkout}, not the retired checkout named in the original ledger and context. ` : ''}Keep all local edits. ${revision ? 'Start with a fresh Engineer in a new attempt on that head, with repair: false. ' : ''}A substantive revision needs fresh independent Review, applicable QA and exact revised-head hosted proof on this same PR.`;
+    const next = run.publicationRetry
+      ? `Pi rechecked the original publication and verified that the last worker never bound. Use a fresh ${run.previous.role} attempt only, on ${run.previous.branch} at ${run.previous.head}, with repair: false and unchanged accounting.`
+      : run.reviewHead ? `${run.previous.admitted === false ? 'The previous stage did not bind to the candidate.' : 'The legacy Engineer did not record an output commit.'} Only fresh independent Review of current HEAD ${run.reviewHead} on the recorded branch can proceed, with the last stage's total, unchanged usage, and repair: false. Keep the old approval in history without applying it to this Review. After Review binds and settles, the operator can use /fight-repair-limit again.`
       : run.reopening && run.previous.publicationAdmissionError && !run.publication
         ? 'Pi rechecked the replacement and the previous Engineer never bound. Start a fresh Engineer attempt on this same replacement checkout with repair: false.'
         : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
@@ -157,7 +159,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
   };
   const selectRecovered = async (ctx: ExtensionContext, run: RecoveredBuild, requestedCheckout?: string,
-    { edits }: { edits?: string } = {}): Promise<boolean> => {
+    { edits, restore }: { edits?: string; restore?: boolean } = {}): Promise<boolean> => {
     const manager = ctx.sessionManager, entries = manager.getEntries();
     if (manager.getSessionId() !== run.parent || entries.findLast(entry => entry.type === 'custom' && buildCheckpoint(entry) && entry.data?.task === run.task && (!attemptEntry(entry) || entry.data.workflow === 'build'))?.id !== run.checkpoint ||
         !ownsBuild(run.taskDir, run.parent, run.run)) {
@@ -173,7 +175,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
       task: run.task, target: run.previous?.checkout ?? run.checkout,
       reserved: run.reserved, checkReserved: (checkout: string) => requireRegisteredCheckout(ctx.cwd, { checkout, base: run.base }),
       initialCheckout: run.initialCheckout,
-      ...(run.merged ? { requestedCheckout,
+      ...(restore ? { prepare: () => {
+        run.restoration = prepareRestoration(run, (type: string, data: unknown) => pi.appendEntry(type, data), entries);
+        run.checkout = run.restoration.checkout;
+        run.publication = { ...run.publication, removed: false };
+        return run.checkout;
+      } } : run.merged ? { requestedCheckout,
         prepare: (authorize: (checkout: string) => void) => {
           run.reopening = prepareReopening(run, (type: string, data: unknown) => pi.appendEntry(type, data), entries, authorize);
           return run.reopening?.checkout;
@@ -187,9 +194,18 @@ export default function installWorkflow(pi: ExtensionAPI) {
     publishWorkflow(manager, workflow);
     return true;
   };
+  const restorationPath = (run: RecoveredBuild) => run.publication?.removed ||
+    (run.restoration && run.restoration.afterEntry === run.latest);
   const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision }: PendingBuild): Promise<Recovery> => {
     let current = run;
     let approvedEdits: string | undefined;
+    if (revision && restorationPath(run)) {
+      current = await locateBuild(ctx, run.task);
+      if (!isDeepStrictEqual(current, run)) throw Error('The original Build or exact open publication changed while resuming.');
+      if (!await selectRecovered(ctx, current, requestedCheckout, { restore: true })) return false;
+      ctx.ui.notify(publicationDetails(current, ''), 'info');
+      return { run: current };
+    }
     if (revision) {
       recoveredPublications.delete(ctx.sessionManager);
       const edits = revisionEdits(run.previous.checkout);
@@ -308,10 +324,27 @@ export default function installWorkflow(pi: ExtensionAPI) {
           }
         }
       }
-      if (ctx.mode === 'tui' && event.source === 'interactive' && /^\/skill:build( |$)/.test(event.text)) {
-        const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(event.text.trim());
-        const revision = revise?.[2]?.trim();
-        const selection = revise ? `/skill:build ${revise[1]}` : event.text;
+      const text = event.text.trim();
+      // Only a complete, unqualified request can enter automatic revision intake.
+      const plainRevision = /^(?:please )?(?:revise|change|fix) the (?:(?:validation|error|warning|success|help|confirmation) )?(?:message|wording|copy|title|description|summary|text|label) on this (?:PR|pull request)(?: \((TASK-\d{5})\))?\.?$/i;
+      const ordinaryRevision = plainRevision.exec(text);
+      if (ctx.mode === 'tui' && event.source === 'interactive' && (/^\/skill:build( |$)/.test(event.text) || ordinaryRevision)) {
+        const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(text);
+        const revision = ordinaryRevision ? text : revise?.[2]?.trim();
+        if (revise && revision && /\b(?:do not|don't|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b/i.test(revision)) {
+          ctx.ui.notify('Your request limits checkout changes or asks for an explanation only. No Build work started.', 'info');
+          return { action: 'handled' as const };
+        }
+        const published = ordinaryRevision ? [...new Set(ctx.sessionManager.getEntries().filter(entry => attemptEntry(entry) &&
+          completedLand(entry.data) && entry.data.publication?.pr).map(entry => entry.data.task))] : [];
+        const namedTask = ordinaryRevision?.[1]?.toUpperCase();
+        const subject = revise?.[1] ?? (ordinaryRevision && (namedTask ?? inspectedPublication?.task ??
+          (published.length === 1 ? published[0] : undefined)));
+        if (ordinaryRevision && !subject) {
+          ctx.ui.notify('Name the TASK for this PR so Pi can verify the original Build.', 'warning');
+          return { action: 'handled' as const };
+        }
+        const selection = subject ? `/skill:build ${subject}` : event.text;
         let requested: ReturnType<typeof WorkflowAccess.parseInput>;
         try {
           requested = WorkflowAccess.parseInput(selection, event.source, hasSkill);
@@ -334,27 +367,45 @@ export default function installWorkflow(pi: ExtensionAPI) {
             const locate = () => locateBuild(ctx, task, explicit);
             const run = await locate();
             const merged = run.merged ?? (!run.revisionReady && run.reopening?.merged);
-            if (revise && merged) {
+            if ((revise || ordinaryRevision) && merged) {
               ctx.ui.notify(`${task}: ${merged.pr} is merged and cannot be updated. Enter /skill:build ${task} to check the current TASK and continue any approved revision. No work started.`, 'info');
               return { action: 'handled' as const };
             }
-            if (revise && (!revision || !run.revisionReady || run.publication.removed)) {
-              throw new Error(`${task}: this revision command needs a description and a settled open PR with its retained checkout. An ordinary local edit does not require this command.`);
+            if ((revise || ordinaryRevision) && (!revision || !run.revisionReady)) {
+              throw new Error(`${task}: revision needs a description and a verified, settled open PR. No work started.`);
+            }
+            if (ordinaryRevision && !namedTask && inspectedPublication && inspectedPublication.pr !== run.publication.pr) {
+              throw new Error('The inspected PR is no longer the Build’s current publication. No work started.');
             }
             if (run.file) {
-              if (run.revisionReady && !revise && !run.publication.removed && scope !== undefined) {
-                if (explicit && explicit !== run.previous.checkout) {
-                  throw new Error(`${task}: requested checkout ${explicit} does not match the verified Build checkout ${run.previous.checkout}.`);
+              if (run.revisionReady && !revision && !run.publication.removed && scope !== undefined) {
+                const checkout = run.checkout ?? run.previous.checkout;
+                if (explicit && explicit !== checkout) {
+                  throw new Error(`${task}: requested checkout ${explicit} does not match the verified Build checkout ${checkout}.`);
                 }
-                ctx.ui.notify(publicationDetails(run, revisionEdits(run.previous.checkout)), 'info');
+                inspectedPublication = { task, pr: run.publication.pr };
+                ctx.ui.notify(publicationDetails(run, revisionEdits(checkout)), 'info');
                 return { action: 'handled' as const };
               }
               const requestedCheckout = run.merged || run.initialCheckout ? explicit : undefined;
               if (scope !== null && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
-              if (run.publication?.removed) {
-                ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nReconcile the original checkout with its owner before requesting a revision.`, 'info');
+              if (run.publication?.removed && !revision) {
+                inspectedPublication = { task, pr: run.publication.pr };
+                ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nTell Pi what to revise on this PR if you want to start work.`, 'info');
                 return { action: 'handled' as const };
               }
+              const restoring = restorationPath(run);
+              if (revise && revision && (restoring || run.restorationTransition) && !plainRevision.test(revision)) return;
+              if (revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
+                run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
+                `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
+                (run.publication.removed ? 'This can restore a local worktree on the original branch. If you previously asked to keep it retired, confirm only if you now authorize restoring it for this revision. ' :
+                  restoring ? `Pi will reuse the restored checkout at ${run.checkout}. Confirm only if you authorize working there for this revision. ` : '') +
+                'Your other limits still apply; this does not authorize publication.')) {
+                ctx.ui.notify('Revision paused. No Build work started.', 'info');
+                return { action: 'handled' as const };
+              }
+              if (!ctx.isIdle() || pendingBuild) throw Error('Wait for the current Pi operation to settle before resuming Build.');
               checkBuildOwner(run.taskDir, sessionId);
               const pending = { run, requestedCheckout, revision };
               if (run.parent === sessionId) {

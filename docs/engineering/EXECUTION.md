@@ -55,6 +55,32 @@ own repaired behavior independently passed. Mechanical changes may reuse evidenc
 
 ## Verification and evidence
 
+### Choose checks for the deliverable
+
+At authoring and intake, identify what the TASK changes and which observations the current acceptance criteria
+require. Check each part of a mixed change, including behavior changed by executable Markdown instructions.
+Carry the distinction and evidence into Review, QA and Land.
+
+| Deliverable | What the team verifies |
+|---|---|
+| Plan or backlog edit | Compare requirements, ownership, dependencies and acceptance criteria with the approved scope. Check consistency and whether the next agent can act. |
+| Test procedure | Walk through success, failure and a missing prerequisite. Check setup, actions, expected results, evidence and who resolves gaps. |
+| Runtime behavior or executable instructions | Exercise the changed interface or workflow with concrete requests. Observe actual results and relevant failures. Label any simulated boundary. |
+| Authorized production deployment | Verify the deployed revision, live behavior and operational health within the approved scope. |
+
+Agents run checks, observe results and collect evidence. A person using the product in a use case is not the
+assigned tester. On intake, translate inherited manual steps into agent-run checks of the same outcome. Do not
+ask the operator to test, demonstrate, send evidence, sign off on a check or waive it. Ask only for a genuinely
+unresolved product or access decision. Human merge is separate from verification.
+
+A future test in a plan or procedure is not a live check of the edit that describes it. Preserve explicit live
+requirements for their owning TASK, and report live observations as unverified when not performed. If the current
+TASK explicitly requires live evidence, a walkthrough cannot satisfy it. Flag a conflict with the requested
+outcome; only an authorized scope change can remove a requirement. Record what is missing, its impact and the
+next agent-owned action. Continue checks and work that do not depend on that gap.
+
+### Run and report the checks
+
 Use focused owning checks while iterating. On the finished implementation and in later local roles, use the
 target's verification command. For Agent OS TASKs, run `./bin/verify --base refs/heads/develop` (or use the
 actual approved base ref); use `./bin/verify --full` when all passes are required. The runner validates reuse
