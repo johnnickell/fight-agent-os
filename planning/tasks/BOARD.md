@@ -21,13 +21,12 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| None | — | — | — | — | — | — |
+| 2 | [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | — (standalone chore) | in-progress | — | — |
 
 ## Ready Frontier
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | ready-for-agent | — | — |

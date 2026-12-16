@@ -98,3 +98,91 @@ qualification is recorded in TASK-00556; independent acceptance remains pending.
 This rollout uses isolated feature worktrees and existing engineering instructions without new TASK documents.
 It covers Common, Agent OS, AccessControl and the five starter projects. `epic-legacy` is excluded by the
 user's current scope. Implementation and direct qualification do not establish independent Review/QA acceptance.
+
+### Qualify a live Docker mount on OrbStack
+
+**The configured path can point to the wrong directory even when it exists.** On macOS 26.6.2 arm64,
+OrbStack 2.2.5 and Docker Engine 29.8.2 (Linux arm64), an independent observer distinguished the two
+controlled live backings for both direct binds and `local` volumes bound to a host directory. This is
+fixture evidence, not a new cleanup check or permission to probe peers or remove source.
+
+[SourceProtection](../../scripts/Runtime/SourceProtection.php) currently inventories running and stopped
+containers but checks only mounts of type `bind`. For an existing source it resolves the configured path
+and compares physical ancestors by device and inode. An exact or nested bind holds; a parent bind goes
+through a separate process-reference check. A currently disjoint path does not enter that parent check.
+The existing-path branch does not identify the live backing, and a host-backed `volume` does not enter it
+at all. For missing binds, the guard walks resolved ancestors, requires readable and searchable parents and
+a genuine missing component, and holds an unresolved running bind. Its stopped-bind exception does not
+apply to an unreadable path. The separate host reader check and other removal guards still apply.
+
+#### Repeat the fixture qualification
+
+Use a private scratch directory outside the checkout, separate source and runtime fixture roots, and a
+third sibling for unrelated data. Confirm `docker context show` is `orbstack`, and record `sw_vers`,
+`orb version` and `docker --context orbstack version`. Use only fresh names and tracked IDs for fixtures
+on that daemon. Use an already-local shell image with `--pull never`, no network, no added capabilities,
+no host PID namespace and no socket mounted into a container. If the selected daemon, image or ordinary
+permissions are unavailable, record **unknown** and stop rather than substituting a peer or adding privilege.
+
+1. Put a synthetic marker in the unrelated directory. Start an owned reader as a non-root user (the
+   probe used `65534:65534`) with a read-only destination `/probe`. For a direct bind use
+   `--mount "type=bind,src=$source,dst=/probe,readonly"`. For a host-backed directory volume first use
+   `docker --context orbstack volume create --driver local --opt type=none --opt o=bind --opt "device=$source" "$volume"`,
+   then use `--mount "type=volume,src=$volume,dst=/probe,readonly,volume-nocopy"`. Run both variants.
+   Have the reader open `/probe/marker` before the first observation. Check both a fresh pathname read and
+   the original open descriptor as fixture ground truth only; do not use their contents for the decision.
+2. Inspect the exact full container ID, state, PID, start time and mount at `/probe`. For a volume, also
+   record its driver and options; the inspected `_data` path and `device` option are not live backing proof.
+   Run a second container with `--pid "container:$id"` and the same numeric user, `--cap-drop ALL`,
+   `--security-opt no-new-privileges` and `--network none`. This joins only the owned fixture's PID namespace,
+   not its mount namespace. Read the subject's mount namespace link (`readlink /proc/1/ns/mnt`),
+   the exact `/probe` record in `/proc/1/mountinfo`, and `stat -Lc '%d:%i %F' /proc/1/root/probe`.
+   Reject an unavailable view, ambiguous destination or unaccounted nested mount. In the tested records,
+   Linux reported the backing path in the mount's root field on `virtiofs`. Independently mount each known
+   candidate path read-only in a fresh container on the same daemon and compare device, inode and type
+   there. In these fixtures the same `virtiofs` filesystem gave equal identities for the same object.
+   Don't compare Linux inode numbers directly with macOS numbers. On macOS resolve the candidate paths
+   and use `stat -Lf '%d:%i' "$path"` on the relevant entries and ancestors of both protected roots.
+3. Start another reader from a fresh unrelated path. Without restarting it, move its source directory
+   into the protected source root and put a new ordinary directory with a different marker at the old
+   path. Repeat step 2 against both host directories, then move the replacement aside and repeat with the
+   configured source missing. The live object matched the moved original in both states, not the
+   replacement. Restore the fixture replacement and restart only this owned reader: the full container ID
+   and its configuration stayed the same, but the start time, mount ID and backing changed. The fixture
+   then read the replacement. For the stopped control, stop a different owned unrelated reader before
+   removing its marker and directory; check that it has no running PID and that the missing component is
+   under a readable, searchable and physically disjoint parent.
+4. For a parent reader, bind through a symlink to a directory containing a protected child and keep an
+   open marker in the child. The live root and fresh reference matched the real parent, not a new object
+   at the alias. For a file bind, link the marker into the protected runtime root, start the reader, then
+   unlink only the outside name. The kernel printed `//deleted` but the live identity matched the surviving
+   link in a fresh reference bind. Compare that with a live bind whose host ancestor has mode `000`:
+   macOS reported permission denied even though the observer could still stat the live root. Restore only
+   the fixture's permission for teardown. Clean up only the named fixtures and their scratch files; verify
+   the containers and volumes are absent. Do not run guarded finish or remove any protected checkout in this probe.
+
+Docker's archive `HEAD` endpoint was not a substitute for the observer. For a direct bind it reported the
+replacement's metadata while the reader still saw the original, then returned `404` when the configured
+path went missing. For the running host-backed volume it reported the original's metadata even when its
+configured path was absent; it returned `500` for the stopped missing-volume fixture. These responses do
+not give a stable host identity or prove separation. The `/proc` observation also depends on ordinary
+access to the correct process and on a verified mapping from the live filesystem to macOS. This method
+has not been qualified for arbitrary peers, other users, mount namespaces, drivers or platforms.
+
+| Observation | Decision for that mount |
+|---|---|
+| Live object independently matched the unrelated fixture and all visible backing paths were physically outside both roots, with aliases and descendants accounted for | **Separate** in the controlled fixture. A different root inode alone does not rule out protected descendants, nested mounts or hard links. |
+| Live object matched the original moved inside either protected root, even though the configured path was replaced or missing | **Overlapping**. Retain the protected paths. |
+| Live backing was the parent of a protected child and the fixture had an open marker there; or the live file matched a surviving protected hard link | **Overlapping**. Resolve aliases by identity. A parent without qualified visibility into the protected subtree or live references is a hold, not evidence of separation. |
+| Exited fixture had no running mount, and an absent source or `local` device was proven disjoint by its resolved ancestors | **Separate** for that stopped fixture, not for any other consumer of the same volume. The existing guard's exception covers direct binds only. |
+| Unreadable or unsearchable ancestor, dangling alias, `//deleted` without independent identity, unaccounted hard links or mounts, or missing/inconsistent view | **Unknown**. Retain the protected paths; continue independently eligible scoped Docker teardown. |
+
+Recheck the entire comparison immediately before any authorized removal: selected daemon, inventory of
+running and stopped containers, exact container and start identity, mount namespace, destination, mount
+record and backing identities, aliases and protected roots. In the rename control the container, namespace,
+mount ID and backing inode stayed the same as the backing moved into a protected root. In the restart
+control the namespace number was reused. Compare the paths and physical relationships too; one unchanged
+ID or a successful repeat of `docker inspect` proves neither. Treat a changed or incomplete observation
+as **unknown** until requalified. A repeat is not a lock against subsequent changes; if stability through
+removal cannot be established, retain source. [Shared retirement](../../planning/tasks/00771-TASK.md) owns
+production behavior and carries this boundary to the [Symfony and Laravel pilot](../../planning/tasks/00772-TASK.md).
