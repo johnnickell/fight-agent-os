@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
-import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
+import { activeScope, scopeAnchor, scopeEntry, scopeType, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   activeRestoration, matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, restorationEntry, restorationSlug,
   restorationTransition, restorationType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration } from './history.mjs';
 
@@ -24,7 +24,7 @@ const readDocument = file => {
 export const intakeType = 'fight-build-intake-v1';
 export const reopeningType = 'fight-build-reopening-v1';
 export const reopeningEntry = entry => entry.type === 'custom' && entry.customType === reopeningType;
-export const buildCheckpoint = entry => attemptEntry(entry) || reopeningEntry(entry) || restorationEntry(entry) || entry.type === 'custom' &&
+export const buildCheckpoint = entry => attemptEntry(entry) || scopeEntry(entry) || reopeningEntry(entry) || restorationEntry(entry) || entry.type === 'custom' &&
   [intakeType, 'fight-build-repair-allowance-v1'].includes(entry.customType);
 
 function preparedStart(run) {
@@ -215,10 +215,17 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       approval && !matchesRepairApproval(approval, previous)) {
     hold('the repair allowance disagrees with the settled attempt');
   }
-  let active, prior, checkout = related[0].data.checkout;
+  let active, prior, adoptedScope, checkout = related[0].data.checkout;
   const checkpoints = saved.evidence.filter(entry => entry.data.task === task && (!attemptEntry(entry) || entry.data.workflow === 'build'));
   for (const entry of checkpoints) {
-    if (reopeningEntry(entry)) {
+    if (scopeEntry(entry)) {
+      const scope = entry.data;
+      if (prior?.id !== scope.afterEntry || adoptedScope?.afterEntry === scope.afterEntry ||
+          prior.data.checkout !== checkout || !scopeAnchor(prior.data, scope) || historyCandidate(prior.data).head !== scope.from) {
+        hold('the adopted TASK scope does not match its settled candidate');
+      }
+      adoptedScope = scope;
+    } else if (reopeningEntry(entry)) {
       if (!completedLand(prior?.data) || prior.id !== entry.data.afterEntry || prior.data.checkout !== checkout ||
           !validReopening(prior.data, entry.data)) hold('the merged revision checkpoint does not match the original settled Land');
       active = entry; checkout = entry.data.checkout;
@@ -264,13 +271,30 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   catch (error) { hold(error.message); }
   try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
-  const expected = revisionReady ? publication : historyCandidate(previous), branch = expected.branch ?? approval?.branch;
-  const legacyEngineer = !refusal && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
-  if (!branch || candidate.branch !== branch || candidate.head !== expected.head && !legacyEngineer ||
-      approval?.branch && approval.branch !== branch) {
+  const adopting = adoptedScope?.afterEntry === latest.id;
+  const expected = revisionReady ? publication : adopting ? adoptedScope : historyCandidate(previous), branch = expected.branch ?? approval?.branch;
+  const legacyEngineer = !adopting && !refusal && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
+  if (!branch || candidate.branch !== branch || approval?.branch && approval.branch !== branch) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
-  const reviewHead = !publicationRetry && !refusal && (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
+  let scope = adoptedScope, needsScopeCheckpoint = false;
+  try {
+    if (adoptedScope?.head === candidate.head) verifyScope(adoptedScope, candidate);
+    if (candidate.head !== expected.head && !legacyEngineer) {
+      if (adopting || refusal || active || related.some(({ data }) => data.role === 'land' || data.revisionPublication) ||
+          adoptedScope?.head !== expected.head && !related.some(({ data }) => data.role === 'engineer' &&
+            data.executionSettled === true && data.admitted === true && data.state === 'completed' &&
+            data.settledCandidate?.branch === branch && data.settledCandidate.head === expected.head)) {
+        throw Error(`checkout branch or HEAD differs from ${branch} at ${expected.head}`);
+      }
+      const decision = scopeDecision(ledgerText, expected.head, candidate.head);
+      scope = { ...decision, task, parent, checkout, branch, base, context: previous.context, afterEntry: latest.id };
+      verifyScope(scope, candidate);
+      needsScopeCheckpoint = true;
+    }
+  } catch (error) { hold(error.message); }
+  const reviewHead = !adopting && !needsScopeCheckpoint && !publicationRetry && !refusal &&
+    (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
   const transition = restorationTransition(checkpoints, task, active?.data);
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed, ...(publicationRetry && { publicationRetry }),
@@ -278,8 +302,88 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(transition && { restorationTransition: transition }),
-    ...(retryWarning && { retryWarning }),
+    ...(retryWarning && { retryWarning }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
     checkpoint: checkpoints.at(-1).id };
+}
+
+const scopePath = task => `planning/tasks/${task.slice(5)}-TASK.md`;
+function scopeDecision(ledger, from, head) {
+  const matching = [...ledger.matchAll(/^- Scope decision: (.+)$/gm)].map(([, value]) => {
+    try { return JSON.parse(value); } catch { throw Error('A Scope decision line in the original ledger is not valid JSON'); }
+  }).filter(row => row?.from === from && row.head === head);
+  if (matching.length !== 1) throw Error(`HEAD changed from ${from} to ${head} without one matching operator scope decision in the original ledger. Compare the actual diff with the operator’s decision before continuing`);
+  const { decision, edits } = matching[0];
+  return { from, head, decision, edits };
+}
+
+function verifyScope(scope, candidate = readCandidate(scope.checkout)) {
+  const { checkout, from, head, branch, task, decision, edits } = scope, path = scopePath(task);
+  if (candidate.head !== head || candidate.branch !== branch || revisionEdits(checkout)) {
+    throw Error('The scope commit must be the clean HEAD of the original branch; preserve pending changes and check for active writers');
+  }
+  if (git(checkout, '--no-replace-objects', 'rev-list', '--parents', '-n1', head) !== `${head} ${from}`) {
+    throw Error('The scope commit is not a direct child of the recorded candidate');
+  }
+  const [change, changedPath, end, extra] = gitOutput(checkout, '--no-replace-objects', 'diff-tree',
+    '--no-commit-id', '--no-renames', '-r', '-z', from, head).split('\0');
+  if (!/^:100644 100644 [a-f0-9]+ [a-f0-9]+ M$/.test(change) || changedPath !== path || end !== '' || extra !== undefined) {
+    throw Error(`The scope commit must modify only the regular TASK record ${path}; separate implementation or instruction changes`);
+  }
+  const original = gitOutput(checkout, '--no-replace-objects', 'show', `${from}:${path}`);
+  const header = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(original)?.[0];
+  let body = original.slice(header?.length);
+  if (!header?.split(/\r?\n/).includes(`id: ${task}`) || !printable(decision) || !decision.trim() ||
+      !Array.isArray(edits) || !edits.length) throw Error('The operator scope decision or original TASK record is incomplete');
+  for (const edit of edits) {
+    const { before, after } = edit ?? {};
+    const offset = typeof before === 'string' && before.length ? body.indexOf(before) : -1;
+    if (offset < 0 || body.indexOf(before, offset + 1) !== -1 || typeof after !== 'string' || before === after) {
+      throw Error('A recorded scope edit does not match exactly one passage in the TASK body');
+    }
+    body = body.slice(0, offset) + after + body.slice(offset + before.length);
+  }
+  if (header + body !== gitOutput(checkout, '--no-replace-objects', 'show', `${head}:${path}`)) {
+    throw Error('The TASK commit contains changes not explained by the recorded operator scope decision');
+  }
+}
+
+export function adoptScope(run, append, entries) {
+  if (!run.needsScopeCheckpoint) return;
+  if (!ownsBuild(run.taskDir, run.parent, run.run)) throw Error('The original Build lock is required to adopt the scope commit');
+  const { scope } = run;
+  if (activeScope(entries, run.task)?.afterEntry === scope.afterEntry) return;
+  const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
+    (entry.data.task === run.task || entry.data.checkout === scope.checkout)));
+  if (pending) throw unsettledAttempt(pending);
+  const anchor = entries.findLast(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build');
+  if (anchor?.id !== scope.afterEntry || !scopeAnchor(anchor.data, scope) || historyCandidate(anchor.data).head !== scope.from) {
+    throw Error('The settled Build candidate changed while adopting the TASK scope');
+  }
+  requireRegisteredCheckout(scope.base, scope);
+  if (!isDeepStrictEqual(scopeDecision(readDocument(run.ledger), scope.from, scope.head),
+    { from: scope.from, head: scope.head, decision: scope.decision, edits: scope.edits })) {
+    throw Error('The recorded scope decision changed while resuming');
+  }
+  verifyScope(scope);
+  append(scopeType, scope);
+}
+
+export function checkScopeStage(request, entries) {
+  if (request.workflow !== 'build') return;
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build');
+  const latest = attempts.at(-1), scope = activeScope(entries, request.task);
+  if (!latest || attempts.some(({ data }) => data.role === 'land' || data.revisionPublication)) return;
+  const adopting = scope?.afterEntry === latest.id;
+  const expected = adopting ? scope : historyCandidate(latest.data);
+  if ((scope || attempts.some(({ data }) => data.settledCandidate && data.role === 'engineer')) &&
+      (expected.head !== request.head || expected.branch !== request.branch)) {
+    throw Error('The Build candidate changed. Resume the original Build and reconcile the changed commit before dispatch.');
+  }
+  if (scope && request.record !== join(request.checkout, scopePath(request.task))) throw Error('The stage does not use the adopted TASK record');
+  if (scope?.head === request.head) {
+    verifyScope(scope);
+    return () => verifyScope(scope);
+  }
 }
 
 const unadmittedPublication = row => row.executionSettled === true && row.admitted === false &&

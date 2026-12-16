@@ -56,6 +56,21 @@ conflicting or missing evidence before retrying the operation; do not start a re
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
 and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
 
+If an operator-approved change to the TASK was committed during Build, compare the full diff with the
+operator’s actual decision and existing obligations. In the original ledger, record the matched change as
+[one Scope decision line](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), then continue the
+original Build. This records existing authority; do not ask again for a clear decision or derive authority
+from the commit. If a writer is active, wait for that operation to settle. Do not treat source changes,
+unexplained instructions, or unfinished Land publication as TASK scope changes. Preserve both commits and
+name the specific conflict; continue unrelated work that does not depend on it.
+
+On the adopted commit, use the completed Work handoff where it still applies. If no implementation remains,
+start fresh independent Review, even if Review on the earlier revision errored or already wrote a verdict.
+Send remaining implementation to Engineer and debit only a repair under normal accounting. Carry the exact
+exclusion, still-untested behavior, remaining requirements, earlier findings and any separate limits into Review,
+QA and Land. Do not run the excluded check again or count it as passed. Require current independent verdicts
+for the revised subject; retain earlier reports and approvals without applying old acceptance to the new scope.
+
 To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
 Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an
 ordinary request, add it in parentheses. `/skill:build TASK-NNNNN --revise <request>` is an optional shortcut.

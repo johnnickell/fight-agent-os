@@ -1082,7 +1082,120 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
   }
 };
 // The retained-installation bridge below is for publication compatibility, not the old intake wording.
-if (!candidateScope) await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
+async function qualifyScopeBuild(task, increase) {
+  const branch = `feature/${task.toLowerCase()}-scope`, path = `planning/tasks/${task.slice(5)}-TASK.md`;
+  const checkout = join(fixture, task), record = join(checkout, path), ledgerName = 'ledger.md';
+  const before = '- Run the optional preview check.', after = '- Optional preview check excluded by operator; not tested.';
+  const decision = 'Skip the optional preview check and continue.';
+  const original = `---\nid: ${task}\ntitle: Scope recovery fixture\nstatus: ready-for-agent\nblocked_by:\n---\n\n## Verification\n${before}\n`;
+  writeFileSync(join(root, path), original);
+  const commit = (target, message, paths) => {
+    git('-C', target, 'add', '--', ...paths);
+    git('-C', target, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
+    return git('-C', target, 'rev-parse', 'HEAD');
+  };
+  const from = commit(root, 'Original scope', [path]);
+  git('update-ref', 'refs/remotes/origin/develop', from);
+  git('worktree', 'add', '-b', branch, checkout);
+  git('remote', 'add', 'origin', join(fixture, 'unused-scope-remote.git'));
+  let { session: owner } = await create(undefined, { mode: 'tui' });
+  const parent = owner.sessionId, file = owner.sessionManager.getSessionFile();
+  const run = join(root, '.runs/build', task, `${parent}-build`), context = join(run, 'context.md');
+  const ledger = join(run, ledgerName);
+  const entries = () => owner.sessionManager.getEntries().filter(entry => entry.data?.task === task);
+  const reopen = async () => {
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir), { mode: 'tui' }));
+  };
+  let head = from, repairsUsed = 0, repairLimit = 5;
+  const request = (name, role, repair = false) => {
+    const attempt = join(run, name); mkdirSync(attempt);
+    writeFileSync(join(attempt, 'request.md'), 'Controlled assignment only; no production effects.');
+    return { checkout, base: root, head, branch, task, role, attempt, context, record,
+      provider: 'faux', model: role, thinking: 'high', timeout: 20, repairsUsed, repairLimit, repair };
+  };
+  const report = join(root, '.runs/reviews', task, 'review.md');
+  const prior = `Controlled old verdict at ${from}; preserve finding F-01.\n`;
+  try {
+    faux.setResponses([ai.fauxAssistantMessage('Controlled intake only.')]);
+    await owner.prompt(`/skill:build ${task} --checkout ${checkout}`, { source: 'interactive' });
+    git('remote', 'remove', 'origin'); // No remote can receive a publication from this fixture.
+    writeFileSync(context, 'Original TASK scope. No real hosting effects.');
+    writeFileSync(ledger, preparedStart({ checkout, branch, head: from, repairsUsed, repairLimit }));
+    faux.setResponses([ai.fauxAssistantMessage('Controlled Engineer handoff.')]);
+    assert.equal((await call(owner, 'fight_build_stage', request('01-engineer', 'engineer'))).isError, false);
+    mkdirSync(dirname(report), { recursive: true });
+    if (increase) {
+      faux.setResponses([() => { writeFileSync(report, prior); return ai.fauxAssistantMessage('Controlled historical report.'); }]);
+      assert.equal((await call(owner, 'fight_build_stage', request('02-review', 'reviewer'))).isError, false);
+      await owner.prompt(`/fight-repair-limit ${task} 7`, { source: 'interactive' });
+      repairLimit = 7; repairsUsed = 1;
+      faux.setResponses([ai.fauxAssistantMessage('Controlled repair handoff.')]);
+      assert.equal((await call(owner, 'fight_build_stage', request('03-repair', 'engineer', true))).isError, false);
+    }
+    faux.setResponses([ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled Review error without verdict' })]);
+    const failed = await call(owner, 'fight_build_stage', request('04-review-error', 'reviewer'));
+    assert.equal(failed.isError, true);
+    assert.deepEqual([JSON.parse(text(failed)).executionSettled, JSON.parse(text(failed)).reportObservation.changed], [true, false]);
+    const oldHistory = entries(), originalGit = git('rev-parse', branch);
+    writeFileSync(record, original.replace(before, after));
+    head = commit(checkout, 'Authorized probe exclusion only', [path]);
+    appendScopeDecision();
+    function appendScopeDecision() {
+      const proof = { from, head, decision, edits: [{ before, after }] };
+      writeFileSync(ledger, readFileSync(ledger, 'utf8') + `- Scope decision: ${JSON.stringify(proof)}\n`);
+    }
+    await reopen();
+    const resume = async () => {
+      faux.setResponses([({ messages }) => {
+        const last = messages.findLast(message => message.role === 'user');
+        const input = typeof last.content === 'string' ? last.content : last.content.map(block => block.text ?? '').join('\n');
+        for (const fact of [task, checkout, head, run, decision, `${repairsUsed} used, ${repairLimit} approved`]) assert.ok(input.includes(fact), input);
+        assert.ok(owner.resourceLoader.getSkills().skills.some(skill => skill.name === 'build' && readFileSync(skill.filePath, 'utf8').includes('Scope decision')));
+        return ai.fauxAssistantMessage('Controlled coordinator chose the next outstanding obligation.');
+      }]);
+      await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
+      assert.equal(owner.messages.at(-1).stopReason, 'stop');
+      assert.equal(entries().filter(entry => entry.customType === 'fight-build-task-scope-v1').length, 1);
+    };
+    await resume();
+    assert.deepEqual(entries().slice(0, oldHistory.length), oldHistory);
+    await reopen(); // Adopted, but no stage dispatched yet.
+    await resume();
+    await refused(owner, request('held-land', 'land'), /fresh independent Review/, 'prior verdict cannot accept revised scope');
+    for (const role of ['reviewer', 'qa', 'land']) {
+      const assignment = request(`scope-${role}`, role), beforeStarts = starts;
+      faux.setResponses([({ messages }) => {
+        const input = messages.flatMap(message => typeof message.content === 'string' ? [message.content] : message.content ?? [])
+          .map(block => typeof block === 'string' ? block : block.text ?? '').join('\n');
+        assert.ok(input.includes(decision) && input.includes(after) && input.includes(`Candidate: ${head}`));
+        if (role === 'reviewer') writeFileSync(report, `Controlled current Review on ${head}; not an independent verdict.\n`);
+        return ai.fauxAssistantMessage(`Controlled ${role} reachability. No real acceptance or publication.`);
+      }]);
+      const result = await call(owner, 'fight_build_stage', assignment);
+      assert.equal(result.isError, false, text(result));
+      const outcome = JSON.parse(text(result));
+      assert.deepEqual([outcome.head, outcome.role, outcome.repairsUsed, outcome.repairLimit, outcome.acceptance, starts - beforeStarts],
+        [head, role, repairsUsed, repairLimit, false, 1]);
+      if (role === 'reviewer') {
+        if (increase) assert.equal(readFileSync(outcome.priorReport.path, 'utf8'), prior);
+        await reopen();
+        await resume(); // Do not replay Review after its settlement.
+        assert.equal(entries().filter(entry => entry.data?.attempt === assignment.attempt).length, 2);
+      }
+    }
+    assert.equal(entries().filter(entry => entry.customType === 'fight-build-repair-allowance-v1').length, increase ? 1 : 0);
+    assert.equal(git('rev-parse', `${branch}^`), originalGit);
+    assert.equal(git('rev-parse', branch), head);
+    console.log(`PASS: native TASK scope commit ${from} -> ${head}; original run, Review/QA/Land, history and ${repairsUsed}/${repairLimit} preserved across reloads (controlled only)`);
+  } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
+}
+
+if (!candidateScope) {
+  await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
+  await qualifyScopeBuild('TASK-00318', false);
+  await qualifyScopeBuild('TASK-00319', true);
+}
 // The cross-TASK fixture retires its checkout; use a different TASK/run for the standalone recovery case.
 await verifyPublishedLand();
 await verifyPublishedLand(true);
