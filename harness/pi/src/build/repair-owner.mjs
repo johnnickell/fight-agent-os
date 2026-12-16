@@ -288,14 +288,17 @@ function replacementCandidate(stages, request, reopening) {
   const engineer = stages.findLast(row => row.role === 'engineer' && row.admitted === true);
   if (engineer?.executionSettled !== true || engineer.state !== 'completed' ||
       engineer.settledCandidate?.head !== request.head || engineer.settledCandidate?.branch !== request.branch ||
-      request.head === reopening.onto || request.role === 'engineer' && !request.repair) {
+      request.head === reopening.onto) {
     throw Error('Use the changed replacement candidate from the latest settled Engineer');
   }
-  const review = ['qa', 'land'].includes(request.role) ? stages.slice(stages.indexOf(engineer) + 1).findLast(row =>
+  // A settled non-repair assignment that leaves HEAD unchanged is not a new implementation.
+  const changedBy = stages.findLastIndex(row => row.role === 'engineer' && row.admitted === true &&
+    (row.repair || row.head !== row.settledCandidate?.head));
+  const review = ['qa', 'land'].includes(request.role) ? stages.slice(changedBy + 1).findLast(row =>
     row.role === 'reviewer' && row.admitted === true && row.executionSettled === true && row.state === 'completed' &&
     row.head === request.head && row.branch === request.branch) : undefined;
-  if (['qa', 'land'].includes(request.role) && !review) throw Error('The reopened TASK needs fresh independent Review of this candidate');
-  return [engineer, review];
+  if (request.role === 'land' && !review) throw Error('The reopened TASK needs fresh independent Review of this candidate');
+  return [engineer, stages[changedBy], review];
 }
 
 function settledAssessorFailure(row) {

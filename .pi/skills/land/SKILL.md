@@ -38,8 +38,11 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    owned files, non-force push, create/update the exact PR using its template and `TASK-NNNNN — <title>`. Verify
    current base/head/remote OID and audience-accessible applicable captures. Once local verification, independent
    acceptance and applicable QA pass, mark the TASK `done`, refresh planning and publish a non-draft PR.
-   Convert an existing subject draft to ready and verify its published head and ready state. Report merge checks at their
-   observed state and continue to eligible cleanup even while CI is pending. Verify final published
+   Reuse the exact subject draft if one exists. If target policy requires hosted proof before readiness, verify the
+   scoped run on Land's own final head, not just the implementation head; keep that PR in draft while required
+   proof is pending, failed or unverified. Verify live identity again before marking the same PR ready once. On
+   interruption inspect the existing remote ref, PR and run, and finish only missing effects. Report merge-only
+   checks at their observed state and continue to eligible cleanup even while those checks are pending. Verify final published
    diagrams under [PR diagram guidance](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions),
    including the rendered Mermaid body and linked source when present. Follow the standards'
    upload/partial-publication recovery and the [native attachment method](#github-native-artifact-attachments) below;

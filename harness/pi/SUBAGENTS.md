@@ -167,8 +167,9 @@ operations or widen its delivery scope.
 
 Build prepares and reads back a fresh canonical `.runs/build/<TASK-ID>/<run>/<attempt>/request.md` under its
 [owning request rules](../../.pi/skills/build/SKILL.md). Every request names absolute target/skill/context/evidence
-paths, exact candidate, permitted effects, pinned model and existing runtime. Review/QA never inherit Engineer
-conversation. Land receives current independent acceptance and the original invocation's exact publication or
+paths, exact candidate, permitted effects, pinned model and existing runtime. The tool executes one assigned
+worker; the coordinator chooses the next action from the actual result. A prerequisite assignment reuses its
+owning role without a repair debit or replacement acceptance. Review/QA never inherit Engineer conversation. Land receives current independent acceptance and the original invocation's exact publication or
 cleanup-only scope. Advice-only helpers are not substitutions for these fresh owners.
 
 Call `fight_build_stage` with:
@@ -271,7 +272,8 @@ host lacks them, follow [safe-boundary adoption](WORKFLOW.md#safe-boundary-adopt
 reconciles any conflict in the canonical report; the coordinator must not rewrite a verdict. The coordinator checks
 attempt storage: verify the exact backup path is vacant or that the retained bytes match the saved digest. Preserve
 existing evidence. Pi rechecks these facts before dispatch. Once verified, use a fresh attempt at the same stage
-and candidate, with the original repair flag and no extra debit. Reconcile any attempt that might have started before retrying.
+and candidate, with the original repair flag and no extra debit. Reconcile any attempt that might have started
+before retrying. Once the retry settles, read its new result and continue the original authorized scope.
 See the [recovery flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published

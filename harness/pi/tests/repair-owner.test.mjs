@@ -848,6 +848,19 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const review = { ...request, role: 'reviewer', head: candidate };
   const reviewBinding = checkPublicationStage(ctx, review, replacementEntries);
   reviewBinding.check();
+  await t.test('a prerequisite-only Engineer handoff preserves Review on the same replacement candidate', () => {
+    const settled = (request, extra = {}) => ({ ...entry, id: randomUUID(), data: {
+      ...request, admitted: true, state: 'completed', executionSettled: true, ...extra,
+    } });
+    const reviewed = [...replacementEntries, settled(review)];
+    const prerequisite = { ...review, role: 'engineer', repair: false };
+    checkPublicationStage(ctx, prerequisite, reviewed).check();
+    const supplied = settled(prerequisite, { settledCandidate: { branch: data.branch, head: candidate } });
+    const qa = { ...review, role: 'qa' }, land = { ...review, role: 'land' };
+    checkPublicationStage(ctx, qa, [...replacementEntries, supplied]).check(); // QA may gather evidence before acceptance.
+    checkPublicationStage(ctx, land, [...reviewed, supplied]).check();
+    assert.throws(() => checkPublicationStage(ctx, land, [...replacementEntries, supplied]), /needs fresh independent Review/);
+  });
   for (const role of ['reviewer', 'qa']) await t.test(`a refused replacement ${role} resumes on the settled Engineer candidate`, async t => {
     const before = readFileSync(file, 'utf8');
     const engineerAttempt = join(resumed.run, 'replacement-work');

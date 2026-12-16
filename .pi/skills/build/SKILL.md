@@ -14,10 +14,12 @@ Act as Team Lead, not implementer or independent acceptor. Resolve
 
 Accepted-work synchronization uses explicit [Sync](../sync/SKILL.md), not a shortened Build or an Engineer
 promoted by prompt. Sync owns its SDK integration and same-PR Land assignments, shares the model rules below and the subject lock;
-ordinary Build keeps Engineer → independent Review → applicable QA → Land for new implementation.
+for ordinary Build, Engineer → independent Review → applicable QA → Land is the usual route, not a fixed order.
 
 An operator request to run Build for a TASK (including `/skill:build TASK-NNNNN`) delegates Work, independent
-Review, applicable QA and Land, including owned commits, non-force publication and suitable capture uploads. Do not ask again for these effects or ordinary task-owned
+Review, applicable QA and Land, including owned commits, non-force publication and suitable capture uploads.
+If the target requires hosted evidence before readiness, that publication scope includes a matching draft to obtain it.
+Do not ask again for these effects or ordinary task-owned
 cleanup. Never approve/merge/force-push/release/deploy or continue to another TASK. Respect narrower invocation
 authority.
 
@@ -52,7 +54,8 @@ an earlier increase to that retry. If a writer is active, coordinate the affecte
 conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
-and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
+and unchanged usage. This limits the retry, not what follows it: after the retry settles, inspect its new result
+and continue within the operator's actual scope. Do not request a fresh approval or replay a possibly started attempt.
 
 To revise an open PR after Land, verify the exact PR, branch, published commit and pending edits.
 `/skill:build TASK-NNNNN --revise <request>` can start this from another Pi session: Pi reopens the original
@@ -182,8 +185,8 @@ Set `repair: true` only for Engineer repair and consume its cycle
 and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
 writer provenance. Missing/unchanged/wrong-candidate reports, negative verdicts and SDK completed/steered/error
-states cannot substitute for the report inspection below. Do not dispatch Land without current independent
-acceptance and the original invocation's publication scope. Cleanup-only scope remains narrower than Land's tools.
+states cannot substitute for the report inspection below. Do not assign ready publication to Land without current independent acceptance and the original invocation's
+publication scope. Separately authorized cleanup remains narrower than Land's tools.
 
 ## Advance by evidence
 
@@ -198,12 +201,11 @@ and repair accounting. If admission refuses or the provider flags the revised wo
 actual diagnostic. Name an administrator or provider clearance step only when a governing rule or the
 diagnostic requires one.
 
-When coordinating TASK-00561's replacement qualification, follow its
-[approved staged contract](../../../planning/tasks/00561-TASK.md#approved-staged-qualification--2026-11-07).
-Its bounded bootstrap Review/native QA does not accept the complete TASK or authorize Land. Carry later-stage
-obligations explicitly, then obtain fresh final Review/applicable QA after cutover before ordinary Land.
-Actual Land supplies delivery evidence, not a circular prerequisite for its own authorization. This TASK-specific
-ordering neither changes other TASKs nor permits advancement from a negative or missing in-scope verdict.
+At every settled handoff, read the actual report or handoff and live state. Identify what remains, what it depends
+on, and which next actions are authorized. Dispatch the appropriate fresh owner or satisfy a prerequisite directly
+when within your scope. A worker's `Next:` line, an SDK settlement, and a recovery instruction for one attempt
+are not stopping points for Build. Stop at an explicit operator boundary such as “Review only,” not at the end
+of the recovered Review in an otherwise authorized Build.
 
 - Engineer: committed implementation and truthful gate/resource handoff → fresh independent Review.
 - Review: current canonical ACCEPT with Standards/Spec passes → applicable independent QA. Findings → bounded
@@ -211,7 +213,18 @@ ordering neither changes other TASKs nor permits advancement from a negative or 
 - QA: current canonical PASS or justified criterion-specific N/A → authorized Land. FAIL → Engineer;
   INCOMPLETE → exact prerequisite. No UI does not mean no QA. For UI/TUI carry the owning capture procedure,
   terminal authority and bridge prerequisites; inspect comparable real captures, never fabricate missing images.
-- Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge checks and complete eligible cleanup in the same run.
+- Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge-only checks
+  and complete eligible cleanup in the same run.
+
+If QA or another required check needs hosted evidence, assign Work the exact authorized
+[publication prerequisite](../work/SKILL.md#supply-a-publication-prerequisite). Use the same Engineer role with
+`repair: false` and unchanged usage. Return the verified URL, base and head to the waiting owner. Do not order
+another Review solely because the unchanged commit was pushed or a draft opened. Do not open a draft if local
+verification suffices. “No push” holds publication, not independently permitted local work.
+
+When evidence is missing, return to its owner without a repair debit. Monitor a pending external prerequisite
+where possible and continue independent work. Do not retry without changed evidence. If nothing can advance,
+name the precise obstacle and next action; ask only for a decision, authority or resource the operator can supply.
 
 Match TASK/branch/base/head/status, independence, findings and limitations before advancement. Never select an
 older PASS over newer failure. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse):

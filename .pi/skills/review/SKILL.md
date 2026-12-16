@@ -31,7 +31,9 @@ and canonical version path. Never guess a TASK from recent history or use TASK r
    fresh, reused and unaffected checks. Run fresh focused checks for gaps, not a second full suite
    for independence or changed OIDs alone. Own [interactive probes](../qa/SKILL.md#interactive-evidence)
    and report missing prerequisites without asking the operator to run checks. Missing optional CI is not a blocker.
-   Required hosted-only gaps route to their authorized evidence owner, not manufactured code edits.
+   Return evidence-only gaps to Build with the exact missing proof and its owner; do not request a repair for
+   missing evidence. A recovered Review has the same handoff as any other: report current findings and exact
+   candidate. Only the original caller's scope determines whether work stops at Review.
    Give reproducible findings stable IDs,
    severity, criterion, expected/actual result and correction. `accept` requires sufficient evidence for all
    applicable criteria/IDs and no blockers; otherwise `revise`. Never fix findings yourself.

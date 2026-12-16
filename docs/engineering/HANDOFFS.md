@@ -38,8 +38,10 @@ not new acceptance or publication authority.
 
 The read-only [next skill](../../.pi/skills/next/SKILL.md) defaults new implementation and confirmed repair work
 to `/skill:build TASK-NNNNN`. An explicit [build invocation](../../.pi/skills/build/SKILL.md) delegates coordination
-through review, QA and land without another approval prompt; its Team Lead continues the stage routes below
-within that authority. Individual stage skills retain their narrower boundaries. Evidence-only, QA, delivery,
+through the authorized outcome without another approval prompt. Its Team Lead reads the actual result and uses
+these recommendations as defaults, not transitions. An evidence gap can return to its owner without a repair,
+and authorized prerequisite work can run while another action is held. Individual workers return to their
+coordinator; their `Next:` lines do not end a Build or widen an explicit operator limit. Evidence-only, QA, delivery,
 planning and human-prerequisite handoffs remain specific to the actual state; `next` never launches the workflow.
 
 | Completed state | Next recommendation |
@@ -49,7 +51,7 @@ planning and human-prerequisite handoffs remain specific to the actual state; `n
 | Review accepts and behavioral QA is applicable or applicability remains unresolved | `/skill:qa TASK-NNNNN` in an independent session |
 | Review accepts and applicable QA is satisfied, including justified overall N/A | `/skill:land TASK-NNNNN` when publication is authorized; otherwise name the missing authority |
 | QA confirms a defect | `/skill:work TASK-NNNNN`; material repair then returns through review and affected QA |
-| QA is incomplete | Name the actual missing prerequisite, then `/skill:qa TASK-NNNNN` to resume; missing technical acceptance first routes to independent review |
+| QA is incomplete | Name and resolve the actual prerequisite, then resume independent QA; missing technical acceptance routes to independent Review, while hosted evidence may require an authorized draft from Work |
 | QA passes or establishes justified N/A, with current technical acceptance | `/skill:land TASK-NNNNN` within publication authority |
 | Explicitly requested synchronization of an accepted TASK with an existing open PR | `/skill:sync TASK-NNNNN` coordinates fresh Engineer integration and automatic fresh Land; reuse original Review/QA only under advancing-base policy, never for new behavior |
 | Accepted candidate A has administrative closeout B, ready for publication | `/skill:land TASK-NNNNN` verifies closeout and ready publication, reports pending merge checks and finishes eligible cleanup; no additional independent review or canonical review update solely for delivery |

@@ -407,7 +407,7 @@ export async function runStage(pi, ctx, request, options) {
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
       next: unknown ? 'Reconcile this exact SDK attempt and external effects before replacement. No executor fallback.' :
-        'Read canonical evidence and verify candidate, report owner, verdict and limits. SDK completion is never acceptance.' };
+        'Read the actual handoff and live evidence. Verify candidate, report owner, verdict and limits, then continue the remaining authorized work. SDK completion is never acceptance.' };
     const prerequisite = admissionPrerequisite(outcome);
     if (prerequisite && executionSettled && !binding && record?.status === 'error') {
       outcome.next = `${refusalHold(outcome, prerequisite)} After correction, resume the original Build.`;
