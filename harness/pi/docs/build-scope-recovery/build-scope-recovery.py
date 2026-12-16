@@ -4,7 +4,7 @@ from pathlib import Path
 from diagrams import Diagram, Edge, Node
 
 with Diagram(
-    'Continue Build after an approved TASK scope commit\nExisting implementation · 41b6620d\n'
+    'Continue Build after an approved TASK scope commit\nExisting implementation · da5d58ae\n'
     'Dotted arrows show runtime steps, not automatic decisions',
     filename=str(Path(__file__).with_suffix('')), outformat='png', show=False, direction='TB',
     graph_attr={'fontname': 'DejaVu Sans', 'fontsize': '16', 'pad': '0.24', 'ranksep': '0.65',
@@ -17,7 +17,7 @@ with Diagram(
     adopt = Node('Verify scope · repair-owner.mjs\nMatch decision to the exact TASK-only change\nRequire clean direct child on original branch', nodeid='adopt')
     choose = Node('Original coordinator chooses remaining work\nIndependent Review or Engineer', nodeid='choose')
     preflight = Node('Preflight · stages.mjs / history.mjs\nVerify candidate, scope and repair accounting', nodeid='preflight')
-    admission = Node('SDK callback · stages.mjs\nRecheck candidate and scope before binding', nodeid='admission')
+    admission = Node('SDK callback · stages.mjs\nRecheck exact branch, HEAD and adopted scope', nodeid='admission')
     worker = Node('Fresh bound SDK worker\nOutcome is not acceptance', nodeid='worker')
     retry = Node('Proven non-start · history.mjs / repair-owner.mjs\nVerify history and outcomes\nFirst Land can have successive refusals for different reasons', nodeid='retry')
     hold = Node('Hold affected stage\nPreserve work and reconcile the evidence', nodeid='hold')
@@ -32,5 +32,5 @@ with Diagram(
     preflight >> Edge(label='Preflight records a non-start', style='dotted') >> retry
     admission >> Edge(label='Start or effects uncertain', style='dotted') >> hold
     fresh = Node('Coordinator retries via step 3; recheck scope at steps 3 and 5\nSame role, candidate, repair flag, usage and limit', nodeid='fresh')
-    retry >> Edge(label='6. Verify the failed prerequisite', style='dotted') >> fresh
+    retry >> Edge(label='6. Verify the correction and exact candidate', style='dotted') >> fresh
     retry >> Edge(label='Correction unverified', style='dotted') >> hold
