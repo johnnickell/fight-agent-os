@@ -437,6 +437,27 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.equal(existsSync(checkout), false);
   assert.deepEqual(pi.entries.slice(0, before.length), before);
   assert.equal(git(cwd, 'branch', '--show-current'), 'develop');
+  const { prepareStage, runStage } = await import('../src/build/stages.mjs');
+  const model = { provider: 'fixture', id: 'fixture' };
+  const dispatch = { ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
+    record: join(restored, 'planning/tasks/79111-TASK.md'), provider: model.provider, model: model.id, thinking: 'off', timeout: 10 };
+  const ctx = { modelRegistry: { find: () => model }, getSystemPrompt: () => 'Controlled fixture instructions' };
+  const sdk = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
+  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
+    getRecord: () => sdk, spawn(_pi, _ctx, _agent, _prompt, options) {
+      sdk.promise = Promise.resolve().then(() => {
+        advertised = 'f'.repeat(40);
+        assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
+        sdk.status = 'error';
+      });
+      return sdk.id;
+    } };
+  const firstEngineer = { ...dispatch, attempt: join(run, 'first-engineer-preflight') };
+  mkdirSync(firstEngineer.attempt);
+  writeFileSync(join(firstEngineer.attempt, 'request.md'), 'Controlled Engineer preflight after restoration.');
+  const immediate = prepareStage({ ...ctx, ...pi.ctx }, firstEngineer, { registry });
+  assert.deepEqual(immediate.publication.publication, publication);
+  assert.equal(immediate.publication.restoration.checkout, restored);
   await pi.close();
   const resumed = await adapter(cwd, pi.entries, pi.sessionId);
   const after = git(cwd, 'worktree', 'list', '--porcelain');
@@ -479,8 +500,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
   const { checkPublicationStage } = await import('../src/build/repair-owner.mjs');
   const { stageHistory } = await import('../src/build/history.mjs');
-  const dispatch = { ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
-    record: join(restored, 'planning/tasks/79111-TASK.md') };
+  assert.deepEqual(prepareStage({ ...ctx, ...resumed.ctx }, firstEngineer, { registry }).publication.publication, publication);
   assert.throws(() => checkPublicationStage(resumed.ctx, { ...dispatch, role: 'land' }, resumed.entries), /fresh Engineer/);
   assert.throws(() => checkPublicationStage(resumed.ctx, { ...dispatch, repair: true }, resumed.entries), /repair debit/);
   assert.doesNotThrow(() => stageHistory(resumed.entries, dispatch, pi.sessionId));
@@ -514,30 +534,17 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   advertised = 'f'.repeat(40);
   assert.throws(() => reviewBinding.check(), /exact open PR head changed/);
   advertised = head;
-  const { prepareStage, runStage } = await import('../src/build/stages.mjs');
-  const model = { provider: 'fixture', id: 'fixture' };
-  const ctx = { ...resumed.ctx, modelRegistry: { find: () => model }, getSystemPrompt: () => 'Controlled fixture instructions' };
   mkdirSync(review.attempt);
   writeFileSync(join(review.attempt, 'request.md'), 'Controlled Review; no genuine verdict.');
-  const sdk = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
-  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
-    getRecord: () => sdk, spawn(_pi, _ctx, _agent, _prompt, options) {
-      sdk.promise = Promise.resolve().then(() => {
-        advertised = 'f'.repeat(40);
-        assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
-        sdk.status = 'error';
-      });
-      return sdk.id;
-    } };
-  const pinnedReview = { ...review, provider: model.provider, model: model.id, thinking: 'off', timeout: 10 };
   const attemptType = 'fight-build-sdk-attempt-v1';
-  const refusal = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, pinnedReview,
+  const stagePi = { events: { on: () => () => {}, emit() {} } };
+  const refusal = await runStage(stagePi, { ...ctx, ...resumed.ctx }, review,
     { registry, dispatched: identity => resumed.append(attemptType, { ...identity, executionSettled: false }) });
   assert.deepEqual([refusal.reason, refusal.executionSettled, refusal.admitted, refusal.session],
     ['stage-publication-changed', true, false, null]);
   assert.deepEqual(JSON.parse(readFileSync(join(review.attempt, 'sdk-outcome.json'), 'utf8')), refusal);
   resumed.append(attemptType, refusal);
-  const retry = { ...pinnedReview, attempt: join(run, 'review-retry') };
+  const retry = { ...review, attempt: join(run, 'review-retry') };
   await resumed.close();
   const reopened = await adapter(cwd, resumed.entries, pi.sessionId);
   assert.deepEqual(await reopened.input(command), { action: 'handled' });
@@ -584,6 +591,51 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.equal((await retained.status()).workflow.checkout, restored);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), retainedRegistrations);
   assert.equal(retained.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
+  const nextEngineer = { ...dispatch, head: revised, attempt: join(run, 'next-engineer') };
+  mkdirSync(nextEngineer.attempt);
+  writeFileSync(join(nextEngineer.attempt, 'request.md'), 'Controlled retained revision at the latest published head.');
+  assert.equal(checkPublicationStage(retained.ctx, nextEngineer, retained.entries).publication.head, revised);
+  const nextCtx = { ...ctx, ...retained.ctx };
+  for (const [patch, error] of [[{ checkout }, /target-changed/], [{ thinking: 'low' }, /pin-changed/],
+    [{ repairsUsed: 1 }, /accounting-changed/], [{ repairLimit: 6 }, /accounting-changed/]]) {
+    assert.throws(() => prepareStage(nextCtx, { ...nextEngineer, ...patch }, { registry }), error);
+  }
+  const { publication: nextBinding } = prepareStage(nextCtx, nextEngineer, { registry });
+  assert.deepEqual(nextBinding.publication, { ...publication, head: revised });
+  assert.equal(nextBinding.restoration, undefined);
+  advertised = head;
+  assert.throws(() => nextBinding.check(), /exact open PR head changed/);
+  advertised = revised;
+  const retiredReceipt = join(attempt, 'sdk-outcome.json');
+  writeFileSync(retiredReceipt, '{}');
+  assert.throws(() => nextBinding.check(), /original SDK outcome disagrees/);
+  writeFileSync(retiredReceipt, JSON.stringify(land));
+
+  const { stageBinding } = await import('../src/build/authority.mjs');
+  const nextSdk = { id: randomUUID(), rootSessionId: retained.sessionId, status: 'running' };
+  const admission = { ...registry, getRecord: () => nextSdk, spawn(_pi, _ctx, _agent, _prompt, options) {
+    const id = randomUUID(), { cwd, sessionDir } = options;
+    const child = { messages: [], model: options.model, thinkingLevel: options.thinkingLevel, subscribe() {},
+      extensionRunner: { hasHandlers: () => true }, resourceLoader: { getExtensions: () => ({ errors: [],
+        extensions: ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) }) },
+      sessionManager: { getSessionId: () => id, getCwd: () => cwd, getSessionDir: () => sessionDir,
+        getSessionFile: () => join(sessionDir, id + '.jsonl'), getEntries: () => [] } };
+    nextSdk.promise = Promise.resolve().then(() => {
+      options.beforeSessionStart(child, options.signal);
+      stageBinding(child.sessionManager).admitted = true; // Controlled stand-in for child startup.
+      nextSdk.session = child;
+      nextSdk.status = 'completed';
+    }).catch(() => { nextSdk.status = 'error'; });
+    return nextSdk.id;
+  } };
+  const nextOutcome = await runStage(stagePi, nextCtx, nextEngineer, { registry: admission });
+  assert.deepEqual([nextOutcome.state, nextOutcome.admitted, nextOutcome.acceptance], ['completed', true, false]);
+  assert.deepEqual(nextOutcome.settledCandidate, { head: revised, branch, edits: null });
+  for (const key of ['checkout', 'context', 'head', 'branch', 'provider', 'model', 'thinking', 'repairsUsed', 'repairLimit']) {
+    assert.equal(nextOutcome[key], nextEngineer[key], key);
+  }
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), retainedRegistrations);
+  assert.equal(git(cwd, 'ls-remote', 'origin', ref), `${revised}\t${ref}`);
   await retained.close();
 });
 

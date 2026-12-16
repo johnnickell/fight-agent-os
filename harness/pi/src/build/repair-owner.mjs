@@ -7,8 +7,8 @@ import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requ
 import { revisionSnapshot } from './revision-edits.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
-  activeRestoration, matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, restorationEntry, restorationType,
-  sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
+  activeRestoration, matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, restorationEntry, restorationSlug,
+  restorationTransition, restorationType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -468,16 +468,6 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     legacyInput: publication && land.publication === undefined ? land.head : undefined };
 }
 
-function restorationSlug(land) {
-  return `${land.task.toLowerCase()}-pr-${land.publication.head.slice(0, 12)}`;
-}
-
-function validRestoration(land, data) {
-  return completedLand(land) && land.publication && /^[0-9a-f]{40}$/.test(land.publication.head) &&
-    land.task === data.task && land.context === data.context && land.checkout !== data.checkout &&
-    [legacyWorktreeRoot(land.base), siblingWorktreeRoot(land.base)].some(root => data.checkout === join(root, restorationSlug(land)));
-}
-
 export function prepareRestoration(run, append, entries) {
   const { previous: land, parent, taskDir, publication } = run;
   if (!ownsBuild(taskDir, parent, run.run)) throw Error('The original Build lock is required to restore the checkout');
@@ -683,8 +673,9 @@ export function checkPublicationStage(ctx, request, entries) {
   const hold = reason => {
     throw new Error(`${reason}. Reconcile the original Build and same open PR; do not replay a settled stage`);
   };
-  if (!restoration && !(previous.role === 'land' && previous.admitted === true || previous.revisionPublication || previous.publicationAdmissionError)) return;
-  const retiredLand = restoration && attempts.find(entry => entry.id === restoration.afterEntry)?.data;
+  const transition = restorationTransition(entries, request.task, reopening);
+  if (!transition && !(previous.role === 'land' && previous.admitted === true || previous.revisionPublication || previous.publicationAdmissionError)) return;
+  const retiredLand = transition && attempts.find(entry => entry.id === transition.afterEntry)?.data;
   if (previous.parent !== ctx.sessionManager.getSessionId() || dirname(previous.attempt) !== dirname(request.context) ||
       previous.context !== request.context || (restoration?.checkout ?? previous.checkout) !== request.checkout || previous.base !== request.base) {
     hold('The publication belongs to another attempt, session or checkout');
@@ -706,14 +697,17 @@ export function checkPublicationStage(ctx, request, entries) {
     try {
       checkReceipt(previous);
       required = reconcilePreparedStart(run, ledger, attempts, { native, required });
-      if (restoration) {
-        if (!validRestoration(retiredLand, restoration) || retiredLand.parent !== previous.parent || retiredLand.base !== request.base ||
-            retiredLand.context !== request.context || dirname(retiredLand.attempt) !== run ||
+      if (transition) {
+        if (!validRestoration(retiredLand, transition) || retiredLand.parent !== previous.parent || retiredLand.base !== request.base ||
+            retiredLand.context !== request.context || dirname(retiredLand.attempt) !== run || request.checkout !== transition.checkout ||
             !ownsBuild(dirname(run), previous.parent, run) ||
             request.record !== join(request.checkout, `planning/tasks/${request.task.slice(5)}-TASK.md`)) {
           hold('The restored checkout does not match the original settled Land and Build lock');
         }
         checkReceipt(retiredLand);
+        if (!restoration && !checkoutRemoved(retiredLand)) hold('The original checkout is not retired');
+      }
+      if (restoration) {
         requireRegisteredCheckout(request.base, request);
         restoredPublication = verifyRestoredPublication(retiredLand, request.checkout);
         if (retiredLand !== previous && !isDeepStrictEqual(previous.revisionPublication, restoredPublication)) {
@@ -724,6 +718,9 @@ export function checkPublicationStage(ctx, request, entries) {
       }
       ({ publication: observed, revisionReady, legacyInput, publicationRetry } = publicationCheckpoint(attempts, entries, ctx.cwd,
         { checkReceipt, restoration, restoredPublication }));
+      if (transition && (!observed || ['pr', 'baseBranch', 'branch'].some(key => observed[key] !== retiredLand.publication[key]))) {
+        throw Error('The revision no longer matches the restored open PR');
+      }
       if (publicationRetry && (!request.attempt || attempts.some(({ data }) => data.attempt === request.attempt) ||
           ['role', 'repair', 'repairsUsed', 'repairLimit'].some(key => request[key] !== previous[key]))) {
         throw Error(`Use a fresh ${previous.role} attempt only, with unchanged repair accounting`);
