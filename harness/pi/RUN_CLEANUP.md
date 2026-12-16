@@ -93,10 +93,12 @@ Effects need native `lsof`, readable views, and an exclusive no-replace rename. 
 `lsattr` for filesystem-flag checks. Incomplete checks,
 unknown volume backing, a consumer, aliases, hard links, unresolved locks, special files or a collision
 hold the affected evidence. No peer service is stopped. Both directions check consumers again after
-refreshing project state, hashing the selection and saving the manifest if needed. They then check for
-late file changes and owner locks without rehashing. These are separate point-in-time observations,
-not an atomic check or a filesystem freeze. A consumer or writer can still arrive after its last
-check. Do not apply or undo if the owner cannot keep the selection quiescent.
+refreshing project state, hashing the selection and saving the manifest if needed. After that scan,
+they recheck the committed rules, whether Git tracks either endpoint, and any overlap with a Git
+registration. They also check for late file changes and owner locks without rehashing. These are
+separate point-in-time observations, not an atomic check or a freeze. A Git change, consumer or
+writer can still arrive after its last check. Do not apply or undo if the owner cannot keep the
+selection quiescent.
 
 Before the first rename, the command saves the reviewed bytes as `manifest.json` in the batch. Leave
 it there. After an interruption, `inspect` compares both endpoints: `pending` means the exact original

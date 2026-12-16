@@ -140,15 +140,10 @@ class Project:
         self.checkout = Path(checkout).absolute()
         require(self.checkout.resolve(strict=True) == self.checkout, 'Use an unaliased checkout')
         self.checkout = self.root(self.checkout)
-        raw = self.git(self.checkout, 'worktree', 'list', '--porcelain', '-z')
-        fields = [block.split('\0')[0] for block in raw.split('\0\0') if block]
-        require(fields and all(field.startswith('worktree /') for field in fields),
-                'Git registrations unavailable')
-        self.roots = [Path(field.removeprefix('worktree ')) for field in fields]
+        self.roots = self.registered_roots()
         self.main = self.roots[0]
         self.common = self.common_dir(self.checkout)
-        require(self.checkout in self.roots and self.root(self.main) == self.main
-                and self.common_dir(self.main) == self.common, 'Canonical main is not registered')
+        self.check_registration(self.roots)
         self.id = {'main': str(self.main), 'git': str(self.common),
                    'identity': identity(directory(self.common))}
         self.runs = self.main / '.runs'
@@ -157,9 +152,7 @@ class Project:
         path = self.main / POLICY
         if entry(path):
             content, self.policy_version = read_local(path)
-            committed = command('git', '-C', self.main, '--no-replace-objects', 'show',
-                                f'HEAD:{POLICY}').stdout
-            require(content == committed, 'Use the committed canonical-main ownership rules')
+            require(content == self.committed_rules('HEAD'), 'Use the committed canonical-main ownership rules')
             self.policy = digest(content)
             self.rules = json.loads(content)
             require(isinstance(self.rules, dict), 'Ownership rules must be an object keyed by exact entry')
@@ -180,6 +173,20 @@ class Project:
     def common_dir(cls, cwd):
         return Path(cls.git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir')
                     .removesuffix('\n'))
+
+    def registered_roots(self):
+        raw = self.git(self.checkout, 'worktree', 'list', '--porcelain', '-z')
+        fields = [block.split('\0')[0] for block in raw.split('\0\0') if block]
+        require(fields and all(field.startswith('worktree /') for field in fields),
+                'Git registrations unavailable')
+        return [Path(field.removeprefix('worktree ')) for field in fields]
+
+    def check_registration(self, roots):
+        require(roots[0] == self.main and self.checkout in roots and self.root(self.main) == self.main
+                and self.common_dir(self.main) == self.common, 'Canonical main is not registered')
+
+    def committed_rules(self, head):
+        return command('git', '-C', self.main, '--no-replace-objects', 'show', f'{head}:{POLICY}').stdout
 
     def rule(self, name, rule):
         require(len(parts(name)) == 1 and isinstance(rule, dict) and set(rule) == {
@@ -224,10 +231,13 @@ class Project:
         for parent in (self.runs, path.parent, path):
             info = directory(parent, private=parent != path.parent)
             protections(parent, info)
-        require(self.git(self.main, 'check-ignore', '--no-index', '--', self.runs.relative_to(self.main))
-                and self.git(self.main, 'check-ignore', '--no-index', '--', path.relative_to(self.main)),
-                'Run and recovery directories must be ignored')
+        self.check_ignored(path)
         return path
+
+    def check_ignored(self, batch):
+        require(self.git(self.main, 'check-ignore', '--no-index', '--', self.runs.relative_to(self.main))
+                and self.git(self.main, 'check-ignore', '--no-index', '--', batch.relative_to(self.main)),
+                'Run and recovery directories must be ignored')
 
     def binding(self, batch):
         return {'project': self.id, 'policy': self.policy, 'batch': str(batch),
@@ -238,14 +248,32 @@ class Project:
         require(len(parts(name)) == 1 and name.casefold() not in PROTECTED, 'Protected or invalid source')
         source, dest = self.runs / name, batch / f'parked-{name}'
         require(self.policy and self.rules.get(name, {}).get('action') == action, f'No {action} rule: {name}')
-        require(not any(overlaps(path, root) for path in (source, dest) for root in self.roots[1:]),
-                f'Git worktree overlap: {name}')
-        require(not self.git(self.main, 'ls-files', '-z', '--', source.relative_to(self.main),
-                             dest.relative_to(self.main)), f'Tracked path: {name}')
+        self.check_git_paths(source, dest, self.roots, 'HEAD')
         for path in (source, dest):
             require(not entry(path) or path.name in os.listdir(path.parent), f'Path spelling is aliased: {path}')
         self.check_locks(name)
         return source, dest
+
+    def check_git_paths(self, source, dest, roots, head):
+        require(not any(overlaps(path, root) for path in (source, dest) for root in roots[1:]),
+                f'Git worktree overlap: {source.name}')
+        # Include paths staged for removal and case aliases on case-insensitive filesystems.
+        paths = [f':(icase,literal){path.relative_to(self.main)}' for path in (source, dest)]
+        require(not self.git(self.main, 'ls-files', '-z', f'--with-tree={head}', '--', *paths),
+                f'Tracked path: {source.name}')
+
+    def recheck_git(self, source, dest, batch):
+        roots = self.registered_roots()
+        self.check_registration(roots)
+        if self.checkout != self.main:
+            require(self.root(self.checkout) == self.checkout and self.common_dir(self.checkout) == self.common,
+                    'Selected checkout registration changed')
+        self.check_ignored(batch)
+        head = self.git(self.main, 'rev-parse', '--verify', 'HEAD^{commit}').strip()
+        require(digest(self.committed_rules(head)) == self.policy, 'Use the committed canonical-main ownership rules')
+        self.check_git_paths(source, dest, roots, head)
+        require(self.git(self.main, 'rev-parse', '--verify', 'HEAD^{commit}').strip() == head,
+                'Canonical HEAD changed during Git checks')
 
     def check_locks(self, name):
         for lock in self.rules[name]['locks']:
@@ -515,10 +543,10 @@ def operate(project, batch, args):
                         exists, probe = True, manifest
                         persisted, probe_version = read_local(manifest, private=True)
                         require(persisted == raw, 'Recovery manifest changed after publication')
-                    # After the slow observations, compare stat versions without reopening files
-                    # or rehashing the tree.
                     docker_check((source, dest))
                     host_check(old, probe)
+                    refreshed.recheck_git(source, dest, batch)
+                    # Catch changes during the observations without reopening files or rehashing.
                     with timed('snapshotMs'):
                         for path, observed in versions.items():
                             require(version(path.lstat()) == observed, f'Endpoint changed during checks: {path}')
