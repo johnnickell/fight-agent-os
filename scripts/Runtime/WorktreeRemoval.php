@@ -159,12 +159,22 @@ final class WorktreeRemoval
                 $installation->verifyTeardownIdentity();
             }
         };
+        $verifyFinishProof = static function () use ($installation, $qaRevision, &$finishDigest): void {
+            if ($finishDigest !== null || $qaRevision) {
+                $bytes = self::finishProof($installation);
+                Native::require(
+                    ($bytes === null ? null : hash('sha256', $bytes)) === $finishDigest,
+                    'Exact finish proof changed; cleanup retained'
+                );
+            }
+        };
         $complete = static function (string $result) use (
             $installation,
             $refOid,
             $teardown,
             $runtimeFreeFixture,
             $verifyIdentity,
+            $verifyFinishProof,
             $branch,
             $ref,
             $oid
@@ -189,17 +199,16 @@ final class WorktreeRemoval
             } else {
                 Teardown::requireAbsent($installation);
                 $verifyIdentity();
-            }
-            $state = $installation->state();
-            if (Native::exists($state)) {
+                $state = $installation->state();
                 SourceProtection::checkHostConsumers($installation->main, $state);
                 SourceProtection::checkBindConsumers($installation->main, $state);
                 Teardown::requireAbsent($installation);
                 $postconditions();
                 $verifyIdentity();
+                $verifyFinishProof();
                 Native::removeDirectory($state);
             }
-            Native::require(!Native::exists($state), 'Runtime configuration survived or reappeared');
+            Native::require(!Native::exists($installation->state()), 'Runtime configuration survived or reappeared');
             self::report($installation->project, $result, [
                 'ref'          => $ref,
                 'retained_oid' => $result === 'retained_unmerged' ? $oid : null
@@ -222,10 +231,8 @@ final class WorktreeRemoval
             $oid,
             $delivery,
             $qaRevision,
-            $mode,
-            $locatorDigest,
-            $finishDigest,
-            $verifyIdentity
+            $verifyIdentity,
+            $verifyFinishProof
         ): void {
             $entries = Native::registrations($main);
             $current = null;
@@ -278,18 +285,6 @@ final class WorktreeRemoval
                     'branch'
                 ), true), 'Surviving ref is checked out in a registered worktree; source/ref retained');
             }
-            if ($locatorDigest !== null && (!$present || $qaRevision)) {
-                $currentDigest = null;
-                self::finishBranch(
-                    $installation,
-                    $mode,
-                    $oid,
-                    $qaRevision ? $branch : null,
-                    $locatorDigest,
-                    $currentDigest
-                );
-                Native::require($currentDigest === $finishDigest, 'Exact finish proof changed; cleanup retained');
-            }
             if ($ref !== null) {
                 Native::require(
                     $refOid() === ($refAbsent ? '' : $oid),
@@ -301,6 +296,7 @@ final class WorktreeRemoval
                 Native::run(['git', 'merge-base', '--is-ancestor', $oid, 'HEAD'], $main);
             }
             $verifyIdentity();
+            $verifyFinishProof();
         };
         if ($prepareQaSource !== null) {
             if ($present) {
@@ -356,17 +352,19 @@ final class WorktreeRemoval
         }
         $sourceState();
         if ($present && !$runtimeFreeFixture) {
-            $state = $installation->state();
-            Native::writePrivate($state.'/finish.json', Native::json([
+            $proof = Native::json([
                 'locator' => $locatorDigest,
                 'mode'    => $mode,
                 'oid'     => $oid,
                 'branch'  => $branch
-            ])."\n");
+            ])."\n";
+            Native::writePrivate($installation->state().'/finish.json', $proof);
+            $finishDigest = hash('sha256', $proof);
             $verifyIdentity();
         }
         SourceProtection::release($installation, $targets);
         $verifyIdentity();
+        $verifyFinishProof();
         [
             $exit,
             $stdout
@@ -418,19 +416,16 @@ final class WorktreeRemoval
         string $locatorDigest,
         ?string &$finishDigest
     ): string {
-        $state = $installation->state();
-        $path = $state.'/finish.json';
-        if (!Native::exists($path) && $qa !== null) {
+        $bytes = self::finishProof($installation);
+        if ($bytes === null) {
             // Older QA sessions have an exact fixed-purpose ref in the validated locator.
+            Native::require($qa !== null, 'Exact finish ref is unproven; retain local ref and configuration');
+
             return $qa;
         }
-        Native::require(
-            is_file($path) && Native::canonical($path) === $path,
-            'Exact finish ref is unproven; retain local ref and configuration: '.$path
-        );
-        $bytes = Native::read($path);
         $finishDigest = hash('sha256', $bytes);
         $proof = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
+        $path = $installation->state().'/finish.json';
         Native::require(
             is_string($proof['branch'] ?? null) && ($qa === null || $proof['branch'] === $qa)
             && ($proof['mode'] ?? null) === $mode && ($proof['oid'] ?? null) === $oid
@@ -442,6 +437,23 @@ final class WorktreeRemoval
         }
 
         return $proof['branch'];
+    }
+
+    /**
+     * Reads the exact proof bytes or verifies that the proof is absent
+     */
+    private static function finishProof(Installation $installation): ?string
+    {
+        $path = $installation->state().'/finish.json';
+        if (!Native::exists($path) && !posix_access($path) && posix_get_last_error() === 2) {
+            return null;
+        }
+        Native::require(
+            !is_link($path) && is_file($path) && Native::canonical($path) === $path,
+            'Exact finish ref is unproven; retain local ref and configuration: '.$path
+        );
+
+        return Native::read($path);
     }
 
     /**
