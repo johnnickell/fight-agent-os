@@ -19,7 +19,7 @@ with Diagram(
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; check receipt, Git refs and live PR\nFor a legacy receipt, prove ancestry before trusting the head", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
         retained = Node("3a. Retained checkout\nClaim original Build; verify clean head\nor confirm matching pending edits", nodeid="retained")
-        restore = Node("3b. Retired checkout, open PR\nAsk permission to restore; claim original Build\nVerify retirement, exact PR and live origin ref\nSave path before restoring the published head", nodeid="restore")
+        restore = Node("3b. Open PR, restoration anchored to last Land\nConfirm permission to restore or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
         merged = Node("3c. Merged PR, reopened TASK\nVerify merge, runnable TASK and refs\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
         admission = Node("repair-owner.mjs + stages.mjs\n4. Recheck exact proof at preflight and worker binding\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
         hold = Node("Hold on changed proof or competing ownership\nIf a worker never bound, verify the settled refusal\nand current proof before retrying only that role", nodeid="hold")
@@ -27,12 +27,13 @@ with Diagram(
 
     sdk = Node("Bundled SDK\nFresh bound worker, not acceptance", nodeid="sdk")
 
-    intake >> Edge(label="Not a plain revision") >> conversation
+    intake >> Edge(label="Not a plain ordinary revision") >> conversation
     intake >> Edge(label="Check original Build") >> check
     land >> Edge(label="Retained receipt") >> check
     check >> Edge(label="Status or TASK still done") >> report
-    check >> Edge(label="Open PR") >> retained
-    check >> Edge(label="Open PR and retired source") >> restore
+    check >> Edge(label="Open PR, retained checkout") >> retained
+    check >> Edge(label="Restoration path, qualified shortcut") >> conversation
+    check >> Edge(label="Retired source or interrupted restoration; plain request") >> restore
     check >> Edge(label="Reopened after merge") >> merged
     check >> Edge(label="Unverified evidence") >> hold
     retained >> Edge(label="Verified candidate") >> admission
