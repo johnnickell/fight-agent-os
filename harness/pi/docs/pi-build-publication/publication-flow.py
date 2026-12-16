@@ -20,6 +20,7 @@ with Diagram(
         check = Node("publication.mjs\nVerify exact open PR head\nRetired at settlement: match origin-tracking ref\nLegacy: prove ancestry and summarize the diff", nodeid="check")
         report = Node("Report only; no stage", nodeid="report")
         revise = Node("Claim the exact Build for writing; reopen it if needed\nRecheck PR and checkout; confirm overlapping edits\nCarry the revision request and its limits into that run", nodeid="revise")
+        restore = Node("repair-owner.mjs | Retired checkout, open PR\nUnder the original Build lock, verify retirement, Land, PR and origin ref\nSave the replacement path before Git restores the published head", nodeid="restore")
         merged = Node("publication.mjs + repair-owner.mjs\nMatch prepared start to the exact Build, not a settled Sync\nProve merge, closeout and runnable TASK; check old refs\nUnder the lock, save before adding worktree", nodeid="merged")
         keep = Node("stages.mjs\nKeep prior canonical report bytes\nbefore a fresh assessor can write", nodeid="archive")
 
@@ -29,7 +30,12 @@ with Diagram(
 
     land >> Edge(label="1: check intended base and PR,\nthen observe settled head") >> check
     resume >> Edge(label="2: check recorded or\nlegacy publication") >> check
-    resume >> Edge(label="Open PR: report in current session\nNo write lock or history change") >> report
+    resume >> Edge(label="Status or read-only request\nNo lock, checkpoint or allocation") >> report
+    resume >> Edge(label="3: authorized revision after retirement\nConfirm local effects for ordinary input before claiming") >> restore
+    restore >> Edge(label="Check exact live open PR") >> github
+    restore >> Edge(label="Check live origin ref and retirement;\nregister once at published head after checkpoint") >> git
+    restore >> Edge(label="Fresh Engineer, then independent assessment\nLand updates only the same PR") >> admission
+    restore >> Edge(label="Changed proof or conflicting ownership") >> hold
     resume >> Edge(label="Retired checkout and merged PR") >> merged
     merged >> Edge(label="Verify the merge and check for open PRs\non the original branch") >> github
     merged >> Edge(label="Fetch origin/develop, verify ancestry\nand check the live original branch") >> git
@@ -39,9 +45,10 @@ with Diagram(
     resume >> Edge(label="3: requested revision on a retained checkout") >> revise
     revise >> Edge(label="Clean head or confirmed matching edits") >> admission
     revise >> Edge(label="Competing writer, changed proof or unconfirmed edits") >> hold
-    admission >> Edge(label="4: retained: recheck exact open PR") >> check
-    admission >> Edge(label="4: replacement: recheck exact merge\nand open PRs on original branch") >> github
-    admission >> Edge(label="4: replacement: check runnable TASK, live base\nand both live branch refs") >> git
+    admission >> Edge(label="4: retained or restored: recheck exact open PR") >> check
+    admission >> Edge(label="4: restored: recheck live origin ref and exact candidate") >> git
+    admission >> Edge(label="4: after merge: recheck exact merge\nand open PRs on original branch") >> github
+    admission >> Edge(label="4: after merge: check runnable TASK, live base\nand both live branch refs") >> git
     admission >> Edge(label="Stale base, changed TASK or conflicting evidence") >> hold
     hold >> Edge(label="Settled refusal before binding:\nrecheck current proof; retry only that stage", constraint="false") >> resume
     check >> Edge(label="Read Git evidence") >> git
