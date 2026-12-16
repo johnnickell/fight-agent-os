@@ -1166,6 +1166,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
     const oldHistory = entries(), originalGit = git('rev-parse', branch);
     writeFileSync(record, original.replace(before, after));
     head = commit(checkout, 'Authorized probe exclusion only', [path]);
+    const adoptedHead = head;
     appendScopeDecision();
     function appendScopeDecision() {
       const proof = { from, head, decision, edits: [{ before, after }] };
@@ -1176,7 +1177,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       faux.setResponses([({ messages }) => {
         const last = messages.findLast(message => message.role === 'user');
         const input = typeof last.content === 'string' ? last.content : last.content.map(block => block.text ?? '').join('\n');
-        for (const fact of [task, checkout, head, run, decision, `${repairsUsed} used, ${repairLimit} approved`, ...guidance]) assert.ok(input.includes(fact), input);
+        for (const fact of [task, checkout, adoptedHead, run, decision, `${repairsUsed} used, ${repairLimit} approved`, ...guidance]) assert.ok(input.includes(fact), input);
         assert.ok(owner.resourceLoader.getSkills().skills.some(skill => skill.name === 'build' && readFileSync(skill.filePath, 'utf8').includes('Scope decision')));
         return ai.fauxAssistantMessage('Controlled coordinator chose the next outstanding obligation.');
       }]);
@@ -1192,7 +1193,12 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
     if (remainingEngineering) {
       repairsUsed++;
       let engineerTurns = 0;
-      const engineerReply = () => { engineerTurns++; return ai.fauxAssistantMessage('Controlled Engineer completes remaining implementation.'); };
+      const engineerReply = () => {
+        engineerTurns++;
+        writeFileSync(join(checkout, 'implementation.txt'), 'Controlled remaining implementation.');
+        commit(checkout, 'Complete remaining implementation', ['implementation.txt']);
+        return ai.fauxAssistantMessage('Controlled Engineer completes remaining implementation.');
+      };
       faux.setResponses([engineerReply]);
       const assignment = request('scope-engineer-refused', 'engineer', true);
       await refuseBeforeBinding(assignment);
@@ -1214,6 +1220,9 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
         ['engineer', head, true, repairsUsed, repairLimit, true, 1]);
       assert.deepEqual(entries().slice(0, saved.length), saved);
       assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
+      head = git('rev-parse', branch);
+      assert.notEqual(head, adoptedHead);
+      assert.equal(row.settledCandidate.head, head);
       await reopen();
       await resume();
       await refused(owner, request('scope-engineer-replay', 'engineer', true), /accounting-changed/, 'bound repair cannot replay at the same count');
@@ -1230,12 +1239,64 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
         const denied = request('scope-land-refused', 'land');
         await refuseBeforeBinding(denied);
         assert.equal(landTurns, 0);
-        const saved = entries(), receipt = join(denied.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
+        const receipt = join(denied.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
         await refused(owner, request('scope-land-still-dirty', 'land'), /clean HEAD/, 'dirty checkout still holds first Land');
         unlinkSync(pending);
         await reopen();
         await resume('settled without starting its assignment', 'Keep repair: false');
         await refused(owner, { ...request('scope-land-wrong-head', 'land'), head: from }, /fresh independent Review/, 'Land retry cannot change candidate');
+        const missing = request('scope-land-missing-extension', 'land');
+        const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+        registry.spawn = function (pi, ctx, agent, prompt, options) {
+          const beforeSessionStart = (child, signal) => {
+            const loader = child.resourceLoader, getExtensions = loader.getExtensions;
+            loader.getExtensions = function () {
+              const loaded = getExtensions.call(this);
+              return { ...loaded, extensions: loaded.extensions.filter(extension =>
+                !extension.path.endsWith('/src/build-stages-extension.ts')) };
+            };
+            try { return options.beforeSessionStart(child, signal); }
+            finally { loader.getExtensions = getExtensions; }
+          };
+          return spawn.call(this, pi, ctx, agent, prompt, { ...options, beforeSessionStart });
+        };
+        try {
+          const result = await call(owner, 'fight_build_stage', missing);
+          assert.equal(result.isError, true, text(result));
+          const row = JSON.parse(text(result));
+          assert.deepEqual([row.reason, row.executionSettled, row.admitted, row.session, row.head, row.repair,
+            row.repairsUsed, row.repairLimit, landTurns],
+          ['stage-fight-extensions-unavailable', true, false, null, head, false, repairsUsed, repairLimit, 0]);
+        } finally { registry.spawn = spawn; }
+        const missingReceipt = join(missing.attempt, 'sdk-outcome.json'), missingBytes = readFileSync(missingReceipt, 'utf8');
+        await reopen();
+        await resume('settled without starting its assignment', 'Keep repair: false', 'at preflight and binding');
+        writeFileSync(pending, 'Controlled pending edit before preflight.');
+        await refused(owner, request('scope-land-extension-dirty', 'land'), /clean HEAD/, 'extension recovery does not skip scope preflight');
+        unlinkSync(pending);
+        renameSync(receipt, `${receipt}.held`);
+        try {
+          await refused(owner, request('scope-land-unproven-history', 'land'), /Reconcile the land SDK attempt/,
+            'a valid latest refusal cannot replace proof of an earlier non-start');
+        } finally { renameSync(`${receipt}.held`, receipt); }
+        const lateEdit = request('scope-land-edit-after-extension-refusal', 'land');
+        await refuseBeforeBinding(lateEdit);
+        assert.equal(landTurns, 0);
+        await refused(owner, request('scope-land-mixed-still-dirty', 'land'), /clean HEAD/, 'mixed refusals still hold while dirty');
+        unlinkSync(pending);
+        const lateReceipt = join(lateEdit.attempt, 'sdk-outcome.json'), lateBytes = readFileSync(lateReceipt, 'utf8');
+        const collision = request('scope-land-retention-collision', 'land');
+        const occupied = join(collision.attempt, 'prior-report.md');
+        writeFileSync(occupied, 'Controlled attempt storage collision.');
+        const blocked = await call(owner, 'fight_build_stage', collision);
+        assert.equal(blocked.isError, true, text(blocked));
+        const nonStart = JSON.parse(text(blocked));
+        assert.deepEqual([nonStart.reason, nonStart.state, nonStart.executionSettled, nonStart.admitted, nonStart.session, landTurns],
+          ['stage-report-retention-unverified', 'not-started', true, false, null, 0]);
+        unlinkSync(occupied);
+        const saved = entries();
+        await reopen();
+        await resume('settled without starting its assignment', 'Keep repair: false');
         faux.setResponses([landReply]);
         const retry = request('scope-land-retry', 'land');
         const retried = await call(owner, 'fight_build_stage', retry);
@@ -1246,10 +1307,17 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
           ['land', head, false, repairsUsed, repairLimit, true, true, 1]);
         assert.deepEqual(entries().slice(0, saved.length), saved);
         assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
+        assert.equal(readFileSync(missingReceipt, 'utf8'), missingBytes);
+        assert.equal(readFileSync(lateReceipt, 'utf8'), lateBytes);
         await reopen();
         await refused(owner, request('scope-land-replay', 'land'), /Land did not complete.*publication or cleanup/, 'bound Land with unverified effects cannot replay');
-        console.log(`PASS: native unbound scope refusal retried first Land once at ${repairsUsed}/${repairLimit}; admitted Land with unverified effects held`);
+        console.log(`PASS: native scope, extension and retention non-starts kept both scope checks; first Land bound once at ${repairsUsed}/${repairLimit}; admitted Land with unverified effects held`);
         continue;
+      }
+      if (role === 'land' && remainingEngineering) {
+        writeFileSync(pending, 'Controlled pending edit on the Engineer descendant.');
+        await refused(owner, request('scope-descendant-dirty', 'land'), /clean HEAD/, 'a later Engineer commit does not remove first Land scope preflight');
+        unlinkSync(pending);
       }
       const assignment = request(`scope-${role}`, role), beforeStarts = starts;
       faux.setResponses([({ messages }) => {
@@ -1272,7 +1340,8 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       }
     }
     assert.equal(entries().filter(entry => entry.customType === 'fight-build-repair-allowance-v1').length, increase ? 1 : 0);
-    assert.equal(git('rev-parse', `${branch}^`), originalGit);
+    assert.equal(git('rev-parse', `${adoptedHead}^`), originalGit);
+    if (remainingEngineering) assert.equal(git('rev-parse', `${head}^`), adoptedHead);
     assert.equal(git('rev-parse', branch), head);
     console.log(`PASS: native TASK scope commit ${from} -> ${head}; original run, Review/QA/Land, history and ${repairsUsed}/${repairLimit} preserved across reloads (controlled only)`);
   } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }

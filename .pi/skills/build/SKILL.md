@@ -55,8 +55,10 @@ conflicting or missing evidence before retrying the operation; do not start a re
 scope, extension, canonical report or report backup refusal before the worker bound, follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
-and unchanged usage. This includes a first Land stopped by the scope check before binding; it does not
-replace Land’s acceptance or publication checks. Do not request a fresh approval or replay a possibly started attempt.
+and unchanged usage. After scope adoption, keep the scope check at preflight and binding for first Land,
+even when successive proven non-starts have different causes. If the history does not prove Land never bound,
+reconcile publication and cleanup separately. This retry does not replace Land’s acceptance or publication checks.
+Do not request a fresh approval or replay a possibly started attempt.
 
 If an operator-approved change to the TASK was committed during Build, compare the full diff with the
 operator’s actual decision and existing obligations. In the original ledger, record the matched change as

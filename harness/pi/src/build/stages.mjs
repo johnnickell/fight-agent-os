@@ -76,13 +76,17 @@ export function prepareStage(ctx, request, { registry }) {
   requireCanonicalDirectories(evidenceDir, 'Task evidence directory');
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
   const scope = workflow === 'build' && activeScope(entries, request.task);
-  const checkScope = checkScopeStage(request, entries);
+  const publicationStage = checkPublication();
+  const separatePublication = publicationStage?.publication || publicationStage?.reopening;
+  const checkScope = separatePublication ? undefined : checkScopeStage(request, entries);
   const refusal = workflow === 'build' && refusedStage(entries, request.task);
-  if (admissionPrerequisite(refusal) === 'scope' && !checkScope) throw reconcileStage(refusal);
+  if (!checkScope) {
+    if (admissionPrerequisite(refusal) === 'scope') throw reconcileStage(refusal);
+    if (scope && role === 'land' && !separatePublication) fail('stage-task-scope-unverified');
+  }
   const definition = stageDefinition(workflow, role, sync?.action);
   if (!definition) fail('stage-assignment-invalid');
   checkPreparedStage(entries, request);
-  checkPublication();
   const context = document(request.context), task = document(request.record);
   if (git(dirname(request.context), 'rev-parse', '--show-toplevel') !== base ||
       git(dirname(request.record), 'rev-parse', '--show-toplevel') !== request.checkout) fail('stage-target-context-mismatch');

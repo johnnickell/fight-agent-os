@@ -55,12 +55,16 @@ export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK at
 
 export function refusedStage(entries, task) {
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
-  const row = attempts.at(-1)?.data;
+  return admissionRefusal(attempts);
+}
+
+export function admissionRefusal(attempts, index = attempts.length - 1) {
+  const row = attempts[index]?.data;
   const prerequisite = admissionPrerequisite(row);
   if (!prerequisite) return;
-  const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && matchesDispatch(attempts.at(-2)?.data, row);
+  const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && matchesDispatch(attempts[index - 1]?.data, row);
   const preflight = ['report', 'retention'].includes(prerequisite) && row.id === null && row.state === 'not-started' &&
-    row.upstreamStatus === null && !attempts.slice(0, -1).some(entry => entry.data.attempt === row.attempt);
+    row.upstreamStatus === null && !attempts.slice(0, index).some(entry => entry.data.attempt === row.attempt);
   if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
       row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||
       row.publicationAdmissionError || row.settledCandidate ||

@@ -7,7 +7,7 @@ import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requ
 import { revisionSnapshot } from './revision-edits.mjs';
 import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
 import { activeScope, scopeAnchor, scopeEntry, scopeType, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
-  activeRestoration, matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, restorationEntry, restorationSlug,
+  activeRestoration, admissionRefusal, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug,
   restorationTransition, restorationType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -316,10 +316,14 @@ function scopeDecision(ledger, from, head) {
   return { from, head, decision, edits };
 }
 
-function verifyScope(scope, candidate = readCandidate(scope.checkout)) {
+function verifyScope(scope, candidate = readCandidate(scope.checkout), expectedHead = scope.head) {
   const { checkout, from, head, branch, task, decision, edits } = scope, path = scopePath(task);
-  if (candidate.head !== head || candidate.branch !== branch || revisionEdits(checkout)) {
-    throw Error('The scope commit must be the clean HEAD of the original branch; preserve pending changes and check for active writers');
+  if (candidate.head !== expectedHead || candidate.branch !== branch || revisionEdits(checkout)) {
+    throw Error('The adopted scope requires a clean HEAD on the original branch; preserve pending changes and check for active writers');
+  }
+  if (expectedHead !== head) {
+    try { git(checkout, '--no-replace-objects', 'merge-base', '--is-ancestor', head, expectedHead); }
+    catch { throw Error('The Land candidate no longer descends from the adopted scope commit'); }
   }
   if (git(checkout, '--no-replace-objects', 'rev-list', '--parents', '-n1', head) !== `${head} ${from}`) {
     throw Error('The scope commit is not a direct child of the recorded candidate');
@@ -372,15 +376,26 @@ export function checkScopeStage(request, entries) {
   if (request.workflow !== 'build') return;
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build');
   const latest = attempts.at(-1), scope = activeScope(entries, request.task);
-  if (!latest || attempts.some(({ data }) => data.revisionPublication)) return;
+  if (!latest) return;
+  if (attempts.some(({ data }) => data.revisionPublication)) {
+    if (scope && request.role === 'land') throw reconcileStage(latest.data);
+    return;
+  }
   const firstLand = attempts.findIndex(({ data }) => data.role === 'land');
   if (firstLand !== -1) {
-    if (!scope || (attempts.length - firstLand) % 2 !== 0) return;
-    // Keep the publication boundary unless every Land dispatch settled at the scope check before binding.
-    for (let i = firstLand; i < attempts.length; i += 2) {
-      const { data } = attempts[i + 1];
-      if (data.role !== 'land' || data.reason !== 'stage-task-scope-changed' ||
-          !refusedStage(attempts.slice(i, i + 2), request.task)) return;
+    if (!scope || request.role !== 'land') return;
+    // First publication keeps its scope verifier until Land binds; any unproven start holds this dispatch.
+    for (let i = firstLand; i < attempts.length; i++) {
+      const { data } = attempts[i];
+      if (data.role !== 'land') continue;
+      if (matchesDispatch(data, attempts[i + 1]?.data ?? {})) continue;
+      const publicationRefusal = unadmittedPublication(data) && data.id && data.publication == null && data.upstreamStatus === 'error' &&
+        matchesDispatch(attempts[i - 1]?.data, data);
+      if (!scopeAnchor(data, scope) || !(publicationRefusal || admissionRefusal(attempts, i))) throw reconcileStage(data);
+      try {
+        if (dirname(data.attempt) !== dirname(scope.context) ||
+            !isDeepStrictEqual(JSON.parse(readDocument(join(data.attempt, 'sdk-outcome.json'))), data)) throw Error();
+      } catch { throw reconcileStage(data); }
     }
   }
   const adopting = scope?.afterEntry === latest.id;
@@ -390,9 +405,10 @@ export function checkScopeStage(request, entries) {
     throw Error('The Build candidate changed. Resume the original Build and reconcile the changed commit before dispatch.');
   }
   if (scope && request.record !== join(request.checkout, scopePath(request.task))) throw Error('The stage does not use the adopted TASK record');
-  if (scope?.head === request.head) {
-    verifyScope(scope);
-    return () => verifyScope(scope);
+  if (scope && (scope.head === request.head || request.role === 'land')) {
+    const check = () => verifyScope(scope, readCandidate(scope.checkout), request.head);
+    check();
+    return check;
   }
 }
 

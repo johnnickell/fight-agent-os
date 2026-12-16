@@ -263,12 +263,13 @@ read actual current verdicts before advancing. Source edits and publication or c
 through this path. Resolve a missing or conflicting decision from original evidence, not by editing receipts
 or starting a new Build.
 
-Pi rechecks adopted scope immediately before binding the SDK worker. If that check refused a settled attempt
-and Pi proves the worker never bound, preserve the attempt and its reservation. Once the original candidate
-and clean checkout are verified again, request one fresh attempt for the same role with the same `repair`
-flag, usage and approved total, even at the limit. Do not ask for another increase. This also applies to the
-first Land before binding. Land still needs fresh independent acceptance and its normal publication checks.
-If Land bound or its effects are uncertain, reconcile publication and cleanup instead of using the scope retry.
+Pi checks adopted scope before dispatch and again before binding the SDK worker. When a settled refusal
+proves the worker never bound, preserve the attempt and its reservation. Verify the failed prerequisite and
+retry only on the same candidate, with the same role, `repair` flag, usage and approved total, even at the limit.
+For first Land, these checks stay in place across successive proven non-starts, even if the refusal reason changes.
+Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate
+must still descend from the adopted scope commit and have fresh independent acceptance. If a prior Land start
+cannot be ruled out, reconcile publication and cleanup instead of using the scope retry.
 
 Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
 before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a
