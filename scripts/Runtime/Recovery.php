@@ -606,7 +606,7 @@ final class Recovery
                 ]),
                 'volume' => '{"identity":{{json .CreatedAt}},"driver":{{json .Driver}},"labels":{{json .Labels}}}',
                 'network' => '{"identity":{{json .Id}},"name":{{json .Name}},"labels":{{json .Labels}}}',
-                'image' => '{"identity":{{json .Id}},"labels":{{json .Config.Labels}}}'
+                'image' => '{"identity":{{json .Id}},"labels":{{json (index .Config "Labels")}}}'
             };
             foreach (self::inspectObjects($root, [$noun, 'inspect'], $filter, $ids) as $id => $item) {
                 Native::require(
