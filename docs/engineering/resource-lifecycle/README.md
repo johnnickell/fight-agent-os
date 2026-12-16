@@ -37,6 +37,23 @@ The arrows show ordered effects and continuations, not necessarily direct calls.
 host tooling source; it is not a runtime observation. It omits the application request path, shared ingress
 supply, main runtime, runtime-free fixtures, and detailed filesystem, publication and consumer guards.
 
+## Registered cleanup after interruption
+
+![Private recovery intent, observed Docker resources, and independent output retirement](cleanup-recovery.png)
+
+**Existing implementation at `fdf02c791566edd226df46a582fa05b44c22d42b`.**
+[Editable Python](cleanup-recovery.py) · [Recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
+
+| Steps | Source trace |
+|---|---|
+| 1–2 | [`Installation::resolve/recoveryIdentity`](../../../scripts/Runtime/Installation.php) verifies the exact Git and runtime paths. [`Recovery::reconcile`](../../../scripts/Runtime/Recovery.php) compares that allocation and its daemon with native Docker inventory. |
+| 3–4 | `Recovery::cleanup` writes or reuses the original intent under a checked lock. It does not use the generated Compose model for deletion. |
+| 5a–5b | [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) removes observed objects by their qualified identities, verifies absence, and checks host and bind consumers before retiring output. A live peer or a read-only output parent can hold that last effect independently. |
+| 6 | `Recovery::cleanup` closes the record only after verified Docker and output cleanup. A later process rereads the saved intent if an effect remains. |
+
+This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of
+live backing mounts whose configured paths have changed.
+
 ## Guarded finish and retry
 
 ![Guarded teardown, consumer checks, Worktrunk removal and saved-state retirement](guarded-finish.png)

@@ -58,7 +58,7 @@ Keep the original absolute checkout path, Compose project, published OID and PR,
 record in the existing handoff. Keep the runtime's `locator.json`, `down.json` and any `finish.json` in their
 original location until cleanup is verified. Record the last command and which effects are still unknown.
 
-From the canonical safe checkout, inspect the original path and project with
+Use a canonical safe checkout containing the recovery implementation. Inspect the original path and project with
 `./bin/runtime inspect --worktree "$checkout"`; check Git registration, the local ref, and the saved state too.
 If the path and project still match, resume with `./bin/down --worktree "$checkout"`, then repeat the
 [original guarded finish command](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) with the same
@@ -66,12 +66,27 @@ outcome, OID and PR. Use the original supplier's retirement proof for enrolled w
 with its original exact checkout using [its own down command](HUMAN_QA.md). For cancellation, run scoped
 down and retain unpublished or unclear source unless it qualifies under the existing source guards.
 
-A missing path, a matching Docker name or an exit code is not enough. If the source is already gone, a
-validated saved locator is required to remove surviving Docker resources. Without it, only verified native
-absence can close out; retain any unproven resources. A changed locator or runtime directory holds remaining
-cleanup. Report which identity changed and use the original saved state; do not accept replacement state based
-on its name. A stopped peer with a missing bind does not block cleanup if resolved path components prove
-it is outside the protected roots. A running peer with a missing bind holds deletion unless the engine or
+Setup saves one versioned allocation record in the native account's private `~/.fight-runtime-recovery/` store,
+not under `.runs/`, source, generated configuration or their configured Docker bind parents. It records physical
+Git and runtime identities, the Docker daemon, Compose project, and observed resource identities and mount
+paths. It contains no settings or credentials and grants no authority on its own. Main does not use it.
+Other repositories can use the same [registration and inspection code](../../scripts/Runtime/Recovery.php) with
+their own installation and Compose configuration; this does not adopt runtime tooling on their behalf.
+
+`inspect` is read-only. Its `recovery.phase` reports `preparing` for unfinished configuration, `changing` for an
+unsettled Docker operation, `ready` for an observed allocation (not HTTPS readiness), or `cleanup` for saved
+teardown intent. Use `bin/runtime setup` for unfinished configuration or repeat exact-path `bin/down` for
+retirement. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
+If down removes Docker resources but cannot retire output, the next invocation reconciles the remaining work. It does not rewrite generated configuration to save the first intent. A verified existing intent
+can be replayed while its private slot is read-only, but closing the record needs write access.
+
+A missing path, a matching Docker name or an exit code is not proof. Restore access to the original private store
+or select the original daemon when reported; do not replace the record, change permissions on a peer, or trust
+an aliased path. A changed Git, runtime or Docker identity holds dependent cleanup. `inspect` still gives native
+inventory when the recovery comparison reports a hold. A valid legacy locator can still locate an unversioned
+installation; unlabeled objects are not imported into a new record. Without matching evidence, retain surviving
+objects rather than sweeping by name. A stopped peer with a missing bind does not block cleanup if resolved
+path components prove it is outside the protected roots. A running peer with a missing bind holds deletion unless the engine or
 host can independently establish its live mount root. In that case, still retire eligible scoped Docker
 resources and report the retained paths and what would clear the hold. Verify stopped containers, volumes,
 networks, task image tags and builder resources, as well as source, Git registration and saved state. Do not

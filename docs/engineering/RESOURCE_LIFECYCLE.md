@@ -218,15 +218,17 @@ project worktree is still registered.
 
 Application roles and Worktrunk use the SAME `bin/down --worktree SELECTOR`. Only explicitly owned
 [runtime-free qualification fixtures](#runtime-free-qualification-fixtures) use native absence checks instead.
-The application command calls Compose
-`down --volumes --remove-orphans`, then removes remaining native project-labeled resources and task-specific
-image tags, plus a dedicated reserved project builder/backing volume if created. Native removal refuses foreign
-volume/network consumers. It never removes a shared immutable image ID to force task-tag cleanup. Real command
-failures and remaining resources produce nonzero/incomplete results; inventory failure is not absence.
-If the saved teardown model is invalid or aliased, task down does not pass it to Compose. It records the
-hold and uses an empty model and native project ownership to continue Docker cleanup. Output, configuration
-and source stay in place while the hold remains. After verifying and restoring trusted metadata, repeat the
-same exact task down.
+For a [registered recovery allocation](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup), task down saves intent
+outside generated configuration, then stops and removes the exact observed containers and removes their eligible
+project volumes, networks and image tags. A replacement or unobserved object is not adopted by name. A reserved
+builder or backing volume that the record cannot substantiate is held for its owner.
+
+For a legacy installation with its original locator, task down still calls Compose `down --volumes --remove-orphans`
+and sweeps the remaining project-labeled resources, task image tags and dedicated reserved builder/backing volume.
+An invalid or aliased legacy model is not passed to Compose: task down uses an empty model, continues the native
+sweep and reports the metadata hold. With either path, native removal refuses foreign volume/network consumers
+and never removes a shared immutable image ID to force task-tag cleanup. Real command failures and remaining
+resources are incomplete results; inventory failure is not absence.
 
 Ordinary stop or down keeps the worktree's saved Mailpit opt-in. For explicit retirement of an enrolled
 engineering or qualification worktree, follow the [scoped ingress retirement order](LOCAL_INGRESS.md#scoped-task-preparation-and-retirement):
@@ -275,7 +277,8 @@ role evidence only while consumed, then retire its exact execution cache after o
 TASK/PR. Legacy cache paths stay in `.runs/compose/<project>/`; the
 [sibling layout](LOCAL_TOOLING.md#worktree-layout-support) keeps its cache under the selected runtime. The small
 `locator.json` and secret-free `down.json` survive outside removable source while source remains registered or
-removal is incomplete. They locate Compose configuration, not resource inventories or admission receipts.
+removal is incomplete. They locate Compose configuration, not admission receipts. The private recovery record
+survives separately until native Docker absence and output retirement have been verified.
 After qualified source/registration/runtime retirement, the shared remover deletes the exact generated
 runtime directory (`var/worktrees/<project>/` or its pinned sibling location), including secret settings—even when Worktrunk intentionally retains the
 exact unchanged unmerged local ref. No configuration is kept merely to wait for human merge.
@@ -286,9 +289,10 @@ an active lifecycle or compatibility system.
 `.config/wt.toml` supplies a pre-remove hook that invokes this same command from the canonical main checkout,
 before source/config disappears. Routine owned cleanup includes unattended execution of this exact reviewed
 project hook; do not manufacture a human-approval hold. Land uses [`WorktreeRemoval::remove`](../../scripts/Runtime/WorktreeRemoval.php).
-It runs the same teardown used by `bin/down` before qualifying source/ref removal. Teardown pins the validated
-locator bytes and physical runtime directory before Docker effects. A still-registered checkout with no locator
-can create and pin its first one. A change holds remaining effects and preserves recovery state. See the
+It runs the same teardown used by `bin/down` before qualifying source/ref removal. Teardown pins existing locator
+bytes and the physical runtime directory before Docker effects. After down succeeds, a still-registered checkout
+with no locator can create and pin its first one for guarded source removal. A change holds remaining effects
+and preserves recovery state. See the
 [guarded finish flow](resource-lifecycle/README.md#guarded-finish-and-retry). Immediately before native removal the
 guarded remover inventories complete effective pre/post-remove
 hooks in canonical AND target contexts, including accumulated system/user/project sources. Only absent hooks or
@@ -377,10 +381,10 @@ with `--force-delete` while its ordinary clean-worktree and approved-hook checks
 The remote PR branch survives. Verify local branch, registration, checkout, runtime and config absence.
 Fixtures retain the existing non-force branch policy and may report `retained_unmerged`.
 
-If source is already gone but configuration remains, repeat through the exact original path. With a valid
-`locator.json`, down can stop the exact Docker project even if Git still lists a missing checkout, or if
-an ordinary directory reappeared after Git removed its entry. Down reports the mismatch and retains source,
-ref and configuration. Startup and source removal still require their own checks.
+If source is already gone but configuration remains, repeat through the exact original path. Down can reconcile
+recorded Docker resources through a verified recovery allocation, or use a valid legacy `locator.json` for the
+old project. A new directory at the original path is not the original allocation. Down reports a source or
+registration mismatch and retains the affected paths. Startup and source removal still require their own checks.
 Just before invoking Worktrunk, guarded removal writes `finish.json` beside the locator, with
 its qualified branch, expected revision and removal mode. The original locator is not rewritten after a rename.
 On retry, Worktrunk can handle that exact surviving branch under the usual delivery, QA or fixture checks.
@@ -390,7 +394,7 @@ registration are all absent, the guard completes public down and retires the rem
 publication again.
 After configuration retirement, repeat public down/finish with the **exact original absolute path**. Native
 inventory must verify absence without writing replacement configuration. A deterministic project name alone
-does not authorize removing surviving resources without a locator or Git registration. Only an absent original
+does not authorize removing surviving resources without matching recovery or legacy locator evidence. Only an absent original
 path and registration with no saved state or native resources is already completed; no branch discovery,
 deletion or publication is inferred. Unknown short/branch selectors refuse without a locator. Changed/recreated source,
 reattached refs and unavailable inventories retain their existing source/delivery guards. If an unregistered
