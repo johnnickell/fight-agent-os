@@ -31,11 +31,13 @@ Keep the remaining evidence, independence and disposition fields.
 
 ## Scenarios
 
-| ID / TASK criterion / failure hypothesis | Steps and inputs | Expected and contract source | Observed output and effects | PASS / FAIL / INCOMPLETE / N/A | Evidence |
+| ID / TASK criterion / failure hypothesis | Steps and inputs | Expected and contract source | Observed output and effects | PASS / FAIL / INCOMPLETE / N/A / SKIPPED BY DIRECTION | Evidence |
 |---|---|---|---|---|---|
 | Replace with actual scenarios | | | | | |
 
-Totals: passed / failed / incomplete / not applicable. Explain every omission and N/A.
+Totals: passed / failed / incomplete / not applicable / skipped by direction. Explain every omission and N/A.
+For each [operator-directed exclusion](QA.md#operator-directed-scenario-exclusions), record the decision,
+retained prior report and untested behavior.
 
 ## Findings and repair handoff
 

@@ -258,6 +258,13 @@ wrong-candidate, REVISE, FAIL or INCOMPLETE reports do not advance; no older PAS
 completed/steered/error labels, process exits and pane state never supply acceptance. Native tools are trusted-local
 responsibilities, not filesystem/OS isolation.
 
+A settled QA INCOMPLETE can return to fresh independent QA after an
+[operator-directed exclusion](../../docs/engineering/QA.md#operator-directed-scenario-exclusions). Use the
+[standard Build continuation](../../.pi/skills/build/SKILL.md#advance-by-evidence): put the bound decision and
+prior report in the next QA request, not a new dispatch flag or a replacement verdict written by Build. The QA
+owner preserves the old report and reconciles the same candidate's remaining scope. This is evidence recovery,
+not a repair or permission to advance to Land without current acceptance.
+
 Timeout, caller cancellation, settings change and parent shutdown/reload request cancellation and allow ten
 seconds for the original promise **and** actual streaming session to settle. Monotonic grace measurement avoids
 wall-clock jumps. Missing/replaced records, unsettled execution or possibly-started exceptions remain uncertain;

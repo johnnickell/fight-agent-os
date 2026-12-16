@@ -18,12 +18,18 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    [Publish planning and documentation](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
    then continue at step 4 for applicable owned resources and step 5 for the handoff. A Build or Sync worker
    stays bound to its assigned implementation. For implementation publication, check current independent Review and applicable QA
-   PASS/criterion-specific N/A. A current FAIL/INCOMPLETE cannot be replaced by an older pass.
+   PASS/criterion-specific N/A. A current FAIL/INCOMPLETE cannot be replaced by an older pass. For a PASS
+   with [authorized QA exclusions](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions),
+   carry the excluded scenarios and untested behavior into the delivery handoff and PR verification summary.
 2. **Bind the subject.** Verify target origin/live default/policy/base, exact checkout/ref/OIDs, canonical reports,
    independence and actual live PR. An advancing base follows the standards' behavior-preserving integration
    boundary, including code conflicts without routine Review/QA. A Sync assignment also requires its original
    reports, integration handoff and same existing OPEN PR; no replacement PR. Stop for concrete incompatible
-   intent, defects, new behavior or failed verification. Never rewrite acceptance or published history.
+   intent, defects, new behavior or failed verification. A scenario exclusion alone does not prohibit Land
+   from running applicable integration checks. Honor any separate instruction to perform no additional
+   testing: if integration requires a fresh check that the instruction prohibits and qualified evidence
+   cannot cover it, name the check and why it is required, and hold publication. Never rewrite acceptance or
+   published history.
 3. **Close out and publish only when authorized.** Reconcile applicable current TASK/parent/docs/handoffs;
    generated Board changes only here unless separate authored planning is approved. Apply the
    [authored routing boundary](../../../planning/CONVENTIONS.md#authored-routing-boundary): update/remove existing
