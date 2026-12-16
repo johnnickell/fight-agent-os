@@ -353,7 +353,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeHistory();
   setPR();
   const publication = capturePublication(row, { baseBranch: 'develop' });
-  await t.test('a settled closeout draft resumes the same Land on B, without a revision', async () => {
+  await t.test('a settled closeout draft holds readiness, not evidence or an authorized repair', async () => {
     setPR({ isDraft: true });
     try {
       const draft = capturePublication(row, { baseBranch: 'develop' });
@@ -366,9 +366,65 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
       checkPublicationStage(ctx, deliver, [entry]).check();
       assert.throws(() => checkPublicationStage(ctx, { ...deliver, head: a }, [entry]), /exact.*PR|draft/i);
-      assert.throws(() => checkPublicationStage(ctx, request, [entry]), /draft/i);
-      setPR({ isDraft: true, url: 'https://github.com/fixture/target/pull/50' });
-      await assert.rejects(resolve, /competing open PR/);
+      const anchor = entry, attempts = [anchor], created = [];
+      const record = (spec, extra = {}) => {
+        const attempt = join(recovered.run, `draft-continuation-${attempts.length}`);
+        mkdirSync(attempt); created.push(attempt);
+        const identity = { ...spec, attempt, deliveryPublication: draft };
+        const outcome = { ...identity, admitted: true, executionSettled: true, state: 'completed', ...extra };
+        attempts.push(attemptEntry({ ...identity, executionSettled: false }), attemptEntry(outcome));
+        writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+        writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, ...attempts]
+          .map(item => JSON.stringify(item) + '\n').join(''));
+      };
+      const admit = spec => {
+        stageHistory(attempts, spec, row.parent);
+        return checkPublicationStage(ctx, spec, attempts);
+      };
+      const qa = { ...request, role: 'qa' };
+      const repair = { ...request, repair: true, repairsUsed: 2 };
+      const product = join(checkout, 'product.mjs');
+      let repaired;
+      try {
+        admit(qa).check();
+        record(qa);
+        assert.deepEqual([(await resolve()).publication.head, (await resolve()).repairsUsed], [b, 1]);
+        assert.throws(() => admit({ ...repair, repairsUsed: 1 }), /repair-accounting-changed/);
+        admit(repair).check();
+        writeFileSync(product, 'export const repaired = true;\n');
+        repaired = commit('Repair the confirmed product defect');
+        record(repair, { settledCandidate: { head: repaired, branch: row.branch } });
+        const resumed = await resolve();
+        assert.deepEqual([resumed.publication.head, resumed.previous.settledCandidate.head, resumed.repairsUsed], [b, repaired, 2]);
+        const revised = { ...deliver, head: repaired, repairsUsed: 2 };
+        assert.throws(() => admit(revised), /fresh independent Review/);
+        const review = { ...revised, role: 'reviewer' };
+        admit(review).check();
+        record(review);
+        const revisedDelivery = admit(revised);
+        assert.equal(revisedDelivery.publication.pr, pr);
+        setPR({ isDraft: true, url: 'https://github.com/fixture/target/pull/50' });
+        await assert.rejects(resolve, /competing open PR/);
+        setPR({ isDraft: false });
+        await assert.rejects(resolve, /must stay in draft/);
+        setPR({ isDraft: true });
+        revisedDelivery.check();
+        assert.throws(() => capturePublication(revised, revisedDelivery.publication), /published PR head disagree/);
+        setPR({ isDraft: true, headRefOid: repaired });
+        const newDraft = capturePublication(revised, revisedDelivery.publication);
+        record(revised, { publication: newDraft });
+        const next = await resolve();
+        assert.deepEqual([next.delivery.pr, next.delivery.head, next.publication.draft, next.repairsUsed], [pr, repaired, true, 2]);
+        admit(revised).check();
+      } finally {
+        if (repaired) {
+          git('-C', checkout, 'update-ref', 'HEAD', b, repaired);
+          git('-C', checkout, 'reset', '--', 'product.mjs');
+          rmSync(product);
+        }
+        for (const attempt of created) rmSync(attempt, { recursive: true });
+      }
+      writeHistory({ ...row, publication: draft });
       setPR({ isDraft: false }); // Readiness already happened, but its acknowledgement was lost.
       assert.equal((await resolve()).revisionReady, false);
       assert.equal(checkPublicationStage(ctx, deliver, [entry]).publication.pr, pr);
@@ -899,32 +955,54 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     const saved = [];
     const settle = (label, changes = {}) => {
       const attempt = join(resumed.run, label);
-      const row = { ...engineer.data, attempt, reason: null, acceptance: false, ...changes };
+      const row = JSON.parse(JSON.stringify({ ...engineer.data, reason: null, acceptance: false, ...changes, attempt }));
       const result = { ...engineer, id: randomUUID(), data: row };
       mkdirSync(attempt); saved.push(attempt);
       writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
-      appendFileSync(file, JSON.stringify(result) + '\n');
-      return result;
+      const { settledCandidate, state, executionSettled, admitted, reason, acceptance, id, session, effective, upstreamStatus, ...identity } = row;
+      const dispatch = { ...result, id: randomUUID(), data: { ...identity, executionSettled: false } };
+      const pair = [dispatch, result];
+      appendFileSync(file, pair.map(value => JSON.stringify(value) + '\n').join(''));
+      return pair;
     };
     try {
       // Restart reads the same settlement receipts and Pi history, not the preceding API objects.
-      settle('replacement-candidate');
-      const qa = { ...review, role: 'qa' }, push = settle('replacement-push', { head: candidate });
-      const afterPush = [...replacementEntries, push];
+      const implemented = settle('replacement-candidate');
+      const reviewed = settle('replacement-review', { ...review, settledCandidate: undefined });
+      const effectsError = { head: candidate, state: 'error', reason: 'controlled-error', settledCandidate: undefined,
+        id: 'fixture-worker', upstreamStatus: 'error', session: randomUUID(), effective: {
+          provider: request.provider, model: request.model, thinking: request.thinking,
+        } };
+      const qa = { ...review, role: 'qa' }, push = settle('replacement-push', effectsError);
+      const afterPush = [...entries, ...implemented, ...reviewed, ...push];
       git('-C', data.checkout, 'push', bare, `HEAD:${replacementRef}`);
       assert.throws(() => prepareReopening(resumed, assert.fail, entries), /replacement branch changed/i);
       checkPublicationStage(ctx, review, replacementEntries).check(); // The coordinator can supply the exact ref directly.
-      assert.equal((await resolve()).previous.attempt, push.data.attempt);
+      const recovered = await resolve();
+      assert.deepEqual([recovered.previous.attempt, recovered.repairsUsed], [push.at(-1).data.attempt, 1]);
       checkPublicationStage(ctx, { ...review, role: 'engineer' }, afterPush).check();
+      const conflict = join(data.checkout, 'unexplained.txt');
+      writeFileSync(conflict, 'not verified\n');
+      try {
+        await assert.rejects(resolve, /reconcile.*checkout|checkout.*changed/i);
+        assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /reconcile.*checkout|checkout.*changed/i);
+      } finally { rmSync(conflict); }
+      assert.throws(() => checkPublicationStage(ctx, qa, afterPush.slice(0, -1)), /settled|unreconciled/i);
+      const moved = git('-C', data.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+        'commit-tree', `${candidate}^{tree}`, '-p', candidate, '-m', 'Unverified local commit');
+      git('-C', data.checkout, 'update-ref', 'HEAD', moved, candidate);
+      try { await assert.rejects(resolve, /checkout changed/i); }
+      finally { git('-C', data.checkout, 'update-ref', 'HEAD', candidate, moved); }
       replacementUnavailable = true;
       assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /could not be read/);
       replacementUnavailable = false;
       replacementPR = { url: openPR, state: 'OPEN', title: `${row.task} fixture`, isCrossRepository: false,
         isDraft: true, baseRefName: 'develop', headRefName: data.branch, headRefOid: candidate };
-      const draft = settle('replacement-draft', { head: candidate, replacementPublication: { head: candidate } });
-      assert.equal((await resolve()).previous.attempt, draft.data.attempt);
-      const binding = checkPublicationStage(ctx, qa, [...afterPush, draft]);
+      const draft = settle('replacement-draft', { ...effectsError, replacementPublication: { head: candidate } });
+      assert.equal((await resolve()).previous.attempt, draft.at(-1).data.attempt);
+      const binding = checkPublicationStage(ctx, qa, [...afterPush, ...draft]);
       binding.check();
+      checkPublicationStage(ctx, { ...review, role: 'land' }, [...afterPush, ...draft]).check();
       replacementPR = { ...replacementPR, url: 'https://github.com/fixture/target/pull/51' };
       assert.throws(binding.check, /publication changed/i);
       replacementPR = { ...replacementPR, headRefOid: data.onto };

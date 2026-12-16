@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
 import { readCandidate, requireRegisteredCheckout } from './target.mjs';
-import { completedLand, recoverPublication } from './publication.mjs';
+import { recoverPublication, settledLand } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 export const outstandingAttempt = entries => [...new Map(entries.filter(attemptEntry)
@@ -76,7 +76,7 @@ export function repairAllowance(ctx, task, limit) {
   const { entries, entry, previous, current } = repairOwner(ctx, task);
   if (refusedStage(entries, task)) throw new Error('build-repair-admission-held');
   if (previous.admitted === false) throw new Error('build-repair-review-retry');
-  const candidate = completedLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
+  const candidate = settledLand(previous) && recoverPublication(previous, current) || historyCandidate(previous);
   const approval = approvalAfter(entries, task, entry);
   const branch = candidate.branch ?? approval?.branch;
   if (!current.branch || (branch !== undefined && branch !== current.branch)) throw new Error('build-repair-candidate-changed');
@@ -135,7 +135,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
         previous.context !== request.context || !matchesRepairApproval(approval, previous)) throw new Error('stage-repair-accounting-changed');
     const { head, branch } = startingReopening ? { head: reopening.onto, branch: reopening.branch } :
-      completedLand(previous) && publication() || historyCandidate(previous);
+      settledLand(previous) && publication() || historyCandidate(previous);
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
