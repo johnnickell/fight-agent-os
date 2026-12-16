@@ -942,13 +942,27 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.deepEqual(identity(ownerFile), existingLock);
       await stop(owner); ownerStopped = true;
       statusNotices.length = 0;
-      await statusHost.session.prompt(statusCommand);
+      const viewerWorkflow = sessionWorkflow(viewerManager).checkpoint(viewerId);
+      const index = execFileSync('git', ['-C', checkout, 'rev-parse', '--path-format=absolute', '--git-path', 'index'], { encoding: 'utf8' }).trim();
+      const readIndex = () => [readFileSync(index), statSync(index, { bigint: true }).mtimeNs];
+      const savedIndex = readIndex(), savedLedger = readFileSync(ledger);
+      await statusHost.session.prompt(`${statusCommand} --checkout "${checkout}"`);
+      assert.ok(hasStatus(statusNotices) && observedWhileOwned, 'the matching checkout reports current status just like the bare command');
+      statusNotices.length = 0;
+      await statusHost.session.prompt(`${statusCommand} --checkout "${root}"`);
+      assert.ok(!hasStatus(statusNotices));
+      assert.ok(statusNotices.some(message => message.includes(root) && message.includes(checkout)), 'a conflicting registered checkout identifies both paths');
       await new Promise(resolve => setImmediate(resolve));
-      if (statusSwitch) await statusSwitch;
+      assert.equal(statusSwitch, undefined, 'status must not reopen the Build session');
       assert.equal(existsSync(ownerFile), false, 'cross-session status must not reserve the Build');
       assert.equal(statusHost.session.sessionId, viewerId, 'status keeps the viewer in its own conversation');
-      assert.ok(hasStatus(statusNotices) && observedWhileOwned, 'status works without touching an existing owner’s claim');
+      assert.deepEqual(sessionWorkflow(viewerManager).checkpoint(viewerId), viewerWorkflow);
       assert.deepEqual(readFileSync(viewerManager.getSessionFile()), savedViewer);
+      assert.deepEqual(readIndex(), savedIndex);
+      assert.deepEqual(readFileSync(ledger), savedLedger);
+      assert.equal(readFileSync(receipt, 'utf8'), original);
+      assert.equal(git('rev-parse', branch), head);
+      assert.equal(remoteRefs(), beforeRefs);
 
       const originalNotices = [];
       ({ session: originalViewer } = await create(sdk.SessionManager.open(originFile, settingsData.sessionDir),
@@ -1001,7 +1015,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.equal(remoteRefs(), beforeRefs);
       assert.equal(readFileSync(receipt, 'utf8'), original);
       assert.equal(statusHost.session.sessionId, viewerId, 'the status viewer stayed open during revision');
-      console.log('PASS: same-session and cross-session status left no reservation or history change; with both viewers open, one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
+      console.log('PASS: bare and matching-checkout status stayed read-only; a different registered path conflicted; with both viewers open, one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
     }
     const revisionOwner = revisionHost?.session ?? owner;
     for (const [role, path] of reports) {

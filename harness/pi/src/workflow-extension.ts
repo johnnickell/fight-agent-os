@@ -342,14 +342,17 @@ export default function installWorkflow(pi: ExtensionAPI) {
               throw new Error(`${task}: this revision command needs a description and a settled open PR with its retained checkout. An ordinary local edit does not require this command.`);
             }
             if (run.file) {
+              if (run.revisionReady && !revision && !run.publication.removed && (text === command || explicit)) {
+                if (explicit && explicit !== run.previous.checkout) {
+                  throw new Error(`${task}: requested checkout ${explicit} does not match the verified Build checkout ${run.previous.checkout}.`);
+                }
+                ctx.ui.notify(publicationDetails(run, revisionEdits(run.previous.checkout)), 'info');
+                return { action: 'handled' as const };
+              }
               const requestedCheckout = run.merged || run.initialCheckout ? explicit : undefined;
               if (text !== command && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
               if (run.publication?.removed) {
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nReconcile the original checkout with its owner before requesting a revision.`, 'info');
-                return { action: 'handled' as const };
-              }
-              if (run.revisionReady && !revision) {
-                ctx.ui.notify(publicationDetails(run, revisionEdits(run.previous.checkout)), 'info');
                 return { action: 'handled' as const };
               }
               checkBuildOwner(run.taskDir, sessionId);
