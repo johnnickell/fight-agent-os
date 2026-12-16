@@ -298,7 +298,9 @@ final class Teardown
         callable $verify,
         string $reason
     ): array {
-        [$removed, $failures] = self::removeObserved($installation, $resources, $verify);
+        // Without recovery evidence the tag prefix alone cannot substantiate partial fallback removal.
+        $owned = array_filter($resources, static fn (array $resource): bool => $resource['kind'] !== 'image_tags');
+        [$removed, $failures] = self::removeObserved($installation, $owned, $verify);
         try {
             $verify();
             self::requireAbsent($installation);

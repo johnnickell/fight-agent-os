@@ -481,7 +481,7 @@ final class Installation
     /**
      * Records the minimal locator needed after source has disappeared
      */
-    public function writeLocator(bool $recovery): void
+    public function writeLocator(bool $recovery = false): void
     {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
         if ($this->locator() !== null) {

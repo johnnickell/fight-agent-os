@@ -223,17 +223,24 @@ final class Recovery
                 throw $error;
             }
             $store = new self($installation);
-            WorktreeLayout::check($store->directory);
             // An otherwise valid slot could be locked by a concurrent registered operation.
-            $slot = self::info($store->directory);
-            if ($slot !== null && in_array($slot['mode'] & 0777, [0700, 0500], true)) {
-                throw $error;
-            }
+            $legacySlot = static function () use ($store): array {
+                WorktreeLayout::check($store->directory);
+                $slot = self::info($store->directory);
+                Native::require(
+                    $slot === null || !in_array($slot['mode'] & 0777, [0700, 0500], true),
+                    'Recovery slot may be in use; retry the original selection'
+                );
+
+                return $slot === null ? [] : [$slot['dev'], $slot['ino'], $slot['mode'], $slot['uid']];
+            };
+            $slot = $legacySlot();
             $daemon = $store->daemon();
-            $legacyInventory = static function () use ($installation, $store, $daemon): array {
+            $legacyInventory = static function () use ($installation, $store, $daemon, $legacySlot, $slot): array {
                 $installation->verifyTeardownIdentity();
                 Native::require(
                     $installation->hasLegacyLocator(pinned: true) && $store->daemon() === $daemon
+                    && $legacySlot() === $slot
                     && self::info($store->file()) === null
                     && self::info($store->directory.'/registration.next') === null,
                     'Cannot substantiate legacy Docker shutdown; restore the original recovery store'
