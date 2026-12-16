@@ -242,11 +242,15 @@ task-exclusive. Separate operator maintenance can inspect `docker system df -v` 
 an explicitly selected builder's `docker buildx prune --builder NAME` after reviewing shared consumers and cache
 policy. This is never invoked by task down/Land. Do not run machine-wide prune/reset or prune foreign projects.
 
-Docker inspection compares canonical bind sources with the exact source, output or configuration before
-requesting process details. A proven disjoint mount needs no container process probe. A direct or child
-bind, unresolved bind source, or overlapping parent without a qualified live process view still holds the
-affected deletion, including stopped containers that retain an overlapping mount. Host references are
-checked before retiring source or private runtime files.
+Docker inspection includes stopped containers. It compares each bind against the exact source, dependency
+install's checkout, runtime output or configuration before requesting process details. A stopped container's
+missing bind does not block deletion if lookup proves a component is absent under a readable, searchable
+resolved parent and the path stays outside the protected directory. For a running container, Docker's
+configured path and commands run inside the peer cannot prove the live mount root. Without qualified
+engine- or host-side evidence, retain the protected paths but still retire eligible scoped Docker resources. A direct or child bind, uncertain lookup (including a dangling
+alias or unreadable ancestor), or overlapping parent without a qualified live process view also holds the affected
+deletion. A different project label is not proof of separation. Host references are checked before retiring
+source or private runtime files.
 
 From a separate checkout, `./bin/runtime check-consumers --worktree "$checkout"` checks the selected
 registered source against Docker and host consumers. It is read-only and works with ignored output still
@@ -282,7 +286,10 @@ an active lifecycle or compatibility system.
 `.config/wt.toml` supplies a pre-remove hook that invokes this same command from the canonical main checkout,
 before source/config disappears. Routine owned cleanup includes unattended execution of this exact reviewed
 project hook; do not manufacture a human-approval hold. Land uses [`WorktreeRemoval::remove`](../../scripts/Runtime/WorktreeRemoval.php).
-It runs the same teardown used by `bin/down` before qualifying source/ref removal. Immediately before native removal the
+It runs the same teardown used by `bin/down` before qualifying source/ref removal. Teardown pins the validated
+locator bytes and physical runtime directory before Docker effects. A still-registered checkout with no locator
+can create and pin its first one. A change holds remaining effects and preserves recovery state. See the
+[guarded finish flow](resource-lifecycle/README.md#guarded-finish-and-retry). Immediately before native removal the
 guarded remover inventories complete effective pre/post-remove
 hooks in canonical AND target contexts, including accumulated system/user/project sources. Only absent hooks or
 project `pre-remove.runtime` with the exact template
@@ -381,12 +388,13 @@ Without exact finish proof, retain ref and config rather than guessing from the 
 sessions can still use the validated, fixed QA-purpose ref and full OID. If the proven source, ref and
 registration are all absent, the guard completes public down and retires the remaining config without requiring
 publication again.
-After configuration retirement, repeat public down/finish with the **exact original absolute path**. Successful
-native inventory still checks/disposes that path's deterministic Docker project without writing replacement
-configuration. Only an absent original path/registration is already completed; no branch discovery/deletion or
-publication is inferred. Unknown short/branch selectors refuse without a locator. Changed/recreated source,
-reattached refs and unavailable inventories retain their existing source/delivery guards; an unregistered
-recreated original path is held after Docker teardown. Never redirect the original path to another worktree
+After configuration retirement, repeat public down/finish with the **exact original absolute path**. Native
+inventory must verify absence without writing replacement configuration. A deterministic project name alone
+does not authorize removing surviving resources without a locator or Git registration. Only an absent original
+path and registration with no saved state or native resources is already completed; no branch discovery,
+deletion or publication is inferred. Unknown short/branch selectors refuse without a locator. Changed/recreated source,
+reattached refs and unavailable inventories retain their existing source/delivery guards. If an unregistered
+path reappears with no locator, down checks native absence but does not remove surviving resources. Never redirect the original path to another worktree
 by surviving ref, recreate source or publish again for cleanup.
 
 If Land's own session consumes source, the owning Build or Sync coordinator observes its real exit before

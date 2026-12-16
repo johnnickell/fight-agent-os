@@ -570,10 +570,11 @@ exact remaining effects to the owning coordinator. After observing worker exit, 
 existing authority. Do not dispatch that continuation from the removal candidate, terminate the active
 coordinator, or return an already-ended worker-cwd hold as a human prerequisite.
 Record exact publication/cancellation disposition in the existing TASK/PR and handoff, not a lifecycle ledger.
-Use the [shared resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task): task down first,
-then retire an enrolled binding while source is registered and run the source-qualified Worktrunk removal
-inside `with-retirement` from the safe checkout. Keep the guarded command and all of its exact target checks.
-There is no resource `complete` receipt.
+Use the [shared resource procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task): verify task
+down before source or Git removal, then retire an enrolled binding while source is registered and run the
+source-qualified Worktrunk removal inside `with-retirement` from the safe checkout. Failed or interrupted
+teardown is incomplete even for cancellation. [Resume with the original identity](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup);
+never substitute direct Git removal. There is no resource `complete` receipt.
 Only Worktrunk removes the qualified isolated checkout/local ref: the owning command uses explicit-target
 `wt remove --foreground --format=json --yes` with closed stdin ONLY through the shared guarded remover.
 Immediately before the effect it inspects complete effective pre/post-remove hooks in canonical AND target

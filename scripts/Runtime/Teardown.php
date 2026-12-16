@@ -33,28 +33,34 @@ final class Teardown
                 '--remove-orphans'
             ], $main, $environment)[0];
         }
-        $state = $locator = null;
+        $installation->verifyTeardownIdentity();
+        if ($installation->registration === null) {
+            self::requireAbsent($installation);
+            $installation->verifyTeardownIdentity();
+            Native::require(!Native::exists($installation->state()), 'Unlocated runtime configuration retained');
+            WorktreeLayout::requireSourceAbsent($checkout);
+            echo Native::json(['project' => $project, 'complete' => true, 'already_absent' => true])."\n";
+
+            return 0;
+        }
+        if (!$installation->teardownOnly) {
+            $installation->initializeTeardownLocator();
+        }
+        $state = $installation->state();
+        $locator = $state.'/locator.json';
+        $cleanup = $state.'/down.json';
         $model = self::EMPTY_MODEL;
         $failures = [];
         if ($installation->teardownOnly) {
             $failures[] = 'Source path/registration mismatch: '.$checkout.'; source, ref and configuration retained';
         }
         try {
-            $state = $installation->state();
-            if ($installation->registration !== null) {
-                $locator = $state.'/locator.json';
-                $cleanup = $state.'/down.json';
-                if (!$installation->teardownOnly) {
-                    if (!Native::exists($locator)) {
-                        $installation->writeLocator();
-                    }
-                    if (!Native::exists($cleanup)) {
-                        Native::writePrivate($cleanup, self::EMPTY_MODEL);
-                    }
-                }
-                Native::require(!is_link($cleanup) && is_file($cleanup), 'Runtime teardown model alias refused');
-                $model = self::validatedModel($cleanup, $project);
+            if (!$installation->teardownOnly && !Native::exists($cleanup)) {
+                $installation->verifyTeardownIdentity();
+                Native::writePrivate($cleanup, self::EMPTY_MODEL, exclusive: true);
             }
+            Native::require(!is_link($cleanup) && is_file($cleanup), 'Runtime teardown model alias refused');
+            $model = self::validatedModel($cleanup, $project);
         } catch (JsonException) {
             $failures[] = 'Invalid runtime teardown model JSON; saved model retained';
         } catch (RuntimeException $error) {
@@ -62,7 +68,16 @@ final class Teardown
         }
         // Refused metadata holds output and source retirement, not the native project sweep.
         $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0, 'builders' => 0];
-        $effect = static function (array $argv, ?string $input = null) use ($main, $environment, &$failures): bool {
+        $effect = static function (
+            array $argv,
+            ?string $input = null
+        ) use (
+            $installation,
+            $main,
+            $environment,
+            &$failures
+        ): bool {
+            $installation->verifyTeardownIdentity();
             try {
                 Native::run(array_values($argv), $main, $environment, input: $input);
 
@@ -93,15 +108,12 @@ final class Teardown
             '--volumes',
             '--remove-orphans'
         ], $model);
-        $builders = Native::lines(Native::text(['docker', 'buildx', 'ls', '--format', '{{.Name}}'], $main));
-        if (in_array($project, $builders, true) && $effect(['docker', 'buildx', 'rm', $project])) {
+        $installation->verifyTeardownIdentity();
+        if (self::hasBuilder($installation) && $effect(['docker', 'buildx', 'rm', $project])) {
             ++$removed['builders'];
         }
         $cache = 'buildx_buildkit_'.$project.'0_state';
-        if (
-            Native::text(['docker', 'volume', 'ls', '-q', '--filter', 'name=^'.$cache.'$'], $main) !== ''
-            && $effect(['docker', 'volume', 'rm', $cache])
-        ) {
+        if (self::hasBuilderCache($installation) && $effect(['docker', 'volume', 'rm', $cache])) {
             ++$removed['volumes'];
         }
         foreach ($kinds as $kind => $noun) {
@@ -116,38 +128,30 @@ final class Teardown
             }
             $after = Native::ids($main, $kind, $project);
             $removed[$kind] += count(array_diff($before[$kind], $after));
-            if ($after !== []) {
-                $failures[] = 'Remaining project '.$kind.': '.implode(', ', $after);
-            }
         }
         foreach (self::tags($installation) as $tag) {
             if ($effect(['docker', 'image', 'rm', $tag])) {
                 ++$removed['image_tags'];
             }
         }
-        $tags = self::tags($installation);
-        if ($tags !== []) {
-            $failures[] = 'Remaining task image tags: '.implode(', ', $tags);
+        try {
+            self::requireAbsent($installation);
+        } catch (RuntimeException $error) {
+            $failures[] = $error->getMessage();
         }
-        $output = $state === null ? null : $state.'/output';
-        if ($failures === [] && $output !== null && Native::exists($output)) {
-            if (self::hasBindConsumer($main, $output)) {
-                $failures[] = 'Task output still has a native bind consumer; output retained';
-            } else {
-                try {
-                    SourceProtection::checkHostConsumers($main, $output);
-                    Native::removeDirectory($output);
-                } catch (RuntimeException $error) {
-                    $failures[] = 'Task output retained: '.$error->getMessage();
-                }
+        $installation->verifyTeardownIdentity();
+        $output = $state.'/output';
+        if ($failures === [] && Native::exists($output)) {
+            try {
+                SourceProtection::checkHostConsumers($main, $output);
+                SourceProtection::checkBindConsumers($main, $output);
+                $installation->verifyTeardownIdentity();
+                Native::removeDirectory($output);
+            } catch (RuntimeException $error) {
+                $failures[] = 'Task output retained: '.$error->getMessage();
             }
         }
-        if (
-            $installation->registration === null
-            && (Native::exists($checkout) || Native::canonical($checkout) !== $checkout)
-        ) {
-            $failures[] = 'Unregistered/recreated/aliased original source path retained; Docker teardown attempted';
-        }
+        $installation->verifyTeardownIdentity();
         echo Native::json([
             'project'  => $project,
             'complete' => $failures === [],
@@ -160,41 +164,18 @@ final class Teardown
     }
 
     /**
-     * Finds native bind consumers or parent mounts that cannot be cleared
+     * Requires fresh native absence, including stopped containers and reserved builder resources
      */
-    public static function hasBindConsumer(string $main, string $directory): bool
+    public static function requireAbsent(Installation $installation): void
     {
-        $ids = Native::lines(Native::text(['docker', 'ps', '-aq'], $main));
-        foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $main) as $consumer) {
-            foreach ($consumer['Mounts'] as $mount) {
-                if ($mount['Type'] !== 'bind') {
-                    continue;
-                }
-                try {
-                    $source = SourceProtection::bindSource($mount['Source'] ?? null);
-                } catch (RuntimeException) {
-                    return true;
-                }
-                if (Native::beneath($source, $directory)) {
-                    return true;
-                }
-                if (Native::beneath($directory, $source)) {
-                    try {
-                        SourceProtection::checkParentMount(
-                            $main,
-                            $consumer,
-                            $mount['Destination'],
-                            $source,
-                            $directory
-                        );
-                    } catch (RuntimeException) {
-                        return true;
-                    }
-                }
-            }
+        foreach (['containers', 'volumes', 'networks'] as $kind) {
+            $ids = Native::ids($installation->main, $kind, $installation->project);
+            Native::require($ids === [], 'Remaining project '.$kind.': '.implode(', ', $ids));
         }
-
-        return false;
+        $tags = self::tags($installation);
+        Native::require($tags === [], 'Remaining task image tags: '.implode(', ', $tags));
+        Native::require(!self::hasBuilder($installation), 'Remaining project builder');
+        Native::require(!self::hasBuilderCache($installation), 'Remaining project builder backing volume');
     }
 
     /**
@@ -218,6 +199,27 @@ final class Teardown
         sort($matches);
 
         return $matches;
+    }
+
+    /**
+     * Checks for the dedicated builder by exact name
+     */
+    private static function hasBuilder(Installation $installation): bool
+    {
+        return in_array($installation->project, Native::lines(Native::text(
+            ['docker', 'buildx', 'ls', '--format', '{{.Name}}'],
+            $installation->main
+        )), true);
+    }
+
+    /**
+     * Checks for the exact reserved builder backing volume
+     */
+    private static function hasBuilderCache(Installation $installation): bool
+    {
+        return Native::text([
+            'docker', 'volume', 'ls', '-q', '--filter', 'name=^buildx_buildkit_'.$installation->project.'0_state$'
+        ], $installation->main) !== '';
     }
 
     /**

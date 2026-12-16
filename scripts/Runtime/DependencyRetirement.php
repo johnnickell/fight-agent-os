@@ -68,6 +68,7 @@ final class DependencyRetirement
                     'Dependency selection changed: '.$relative
                 );
                 SourceProtection::checkDependencyEntries($installation->main, array_keys($ancestors + $entries));
+                $installation->verifyTeardownIdentity();
                 self::removeRoot($installation->main, $root);
                 ++$removed;
             }

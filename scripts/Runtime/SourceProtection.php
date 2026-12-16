@@ -88,37 +88,59 @@ final class SourceProtection
      */
     public static function checkConsumers(Installation $installation): void
     {
-        $main = $installation->main;
-        $checkout = $installation->checkout;
-        $ids = Native::lines(Native::text(['docker', 'ps', '-aq'], $main));
-        foreach ($ids === [] ? [] : Native::query(['docker', 'inspect', ...$ids], $main) as $container) {
-            foreach ($container['Mounts'] as $mount) {
-                if ($mount['Type'] !== 'bind') {
-                    continue;
-                }
-                $source = self::bindSource($mount['Source'] ?? null);
-                Native::require(!Native::beneath(
-                    $source,
-                    $checkout
-                ), 'Source bind dependency remains; qualify the actual consumer before source removal');
-                if (Native::beneath($checkout, $source)) {
-                    self::checkParentMount($main, $container, $mount['Destination'], $source, $checkout);
-                }
-            }
-        }
-        self::checkHostConsumers($main, $checkout);
+        self::checkBindConsumers($installation->main, $installation->checkout);
+        self::checkHostConsumers($installation->main, $installation->checkout);
     }
 
     /**
-     * Resolves the host bind before allowing a disjoint-path decision
+     * Qualifies binds of running and stopped containers against one protected directory
      */
-    public static function bindSource(mixed $source): string
+    public static function checkBindConsumers(string $main, string $directory): void
     {
         clearstatcache(true);
-        $resolved = is_string($source) && str_starts_with($source, '/') ? realpath($source) : false;
-        Native::require($resolved !== false, 'Docker bind source cannot be resolved; consumer visibility unavailable');
-
-        return $resolved;
+        Native::require(realpath($directory) === $directory && is_dir($directory), 'Protected bind target changed');
+        $ancestors = self::bindAncestors($directory);
+        $directoryId = array_key_first($ancestors);
+        $ids = Native::lines(Native::text(['docker', 'ps', '-aq', '--no-trunc'], $main));
+        if ($ids === []) {
+            return;
+        }
+        $containers = Native::query(['docker', 'inspect', '--type', 'container', ...$ids], $main);
+        Native::require(
+            array_is_list($containers) && array_column($containers, 'Id') === $ids,
+            'Docker container inventory changed or is incomplete'
+        );
+        foreach ($containers as $container) {
+            Native::require(is_array($container['Mounts'] ?? null), 'Docker mount inventory unavailable');
+            foreach ($container['Mounts'] as $mount) {
+                Native::require(is_string($mount['Type'] ?? null), 'Docker mount type unavailable');
+                if ($mount['Type'] !== 'bind') {
+                    continue;
+                }
+                $source = self::bindSource($mount['Source'] ?? null, $directoryId);
+                if ($source === null) {
+                    Ingress::dockerSocket($main);
+                    $running = $container['State']['Running'] ?? null;
+                    Native::require(is_bool($running), 'Missing Docker bind has unknown container state');
+                    // Docker inspect shows the requested path, not the root of an existing live mount.
+                    Native::require(
+                        !$running,
+                        'Missing bind has no qualified engine/host live root: '.substr($container['Id'], 0, 12)
+                    );
+                    continue;
+                }
+                $sourceAncestors = self::bindAncestors($source);
+                Native::require(
+                    !isset($sourceAncestors[$directoryId]),
+                    'Docker bind consumes the protected directory: '.substr($container['Id'], 0, 12)
+                );
+                $parent = $ancestors[array_key_first($sourceAncestors)] ?? null;
+                if ($parent !== null) {
+                    Native::require(is_string($mount['Destination'] ?? null), 'Docker bind destination unavailable');
+                    self::checkParentMount($main, $container, $mount['Destination'], $parent, $directory);
+                }
+            }
+        }
     }
 
     /**
@@ -166,6 +188,7 @@ final class SourceProtection
         }
         foreach ($targets as $path => [$identity, $acl]) {
             $verify($path, $identity, $acl);
+            $installation->verifyTeardownIdentity();
             Native::run(['/bin/chmod', '-a#', '0', $path], $installation->main);
             Native::require(self::acl(
                 $installation->main,
@@ -408,6 +431,67 @@ final class SourceProtection
             $status === 0,
             'Parent-mounted container process visibility unavailable with configured identity: '.$id
         );
+    }
+
+    /**
+     * Resolves an existing bind or proves a missing component is outside the protected tree
+     */
+    private static function bindSource(mixed $source, string $directoryId): ?string
+    {
+        $uncertain = 'Docker bind source cannot be resolved; consumer visibility unavailable';
+        Native::require(
+            is_string($source) && str_starts_with($source, '/') && !str_contains($source, "\0"),
+            $uncertain
+        );
+        clearstatcache(true);
+        $resolved = realpath($source);
+        if ($resolved !== false) {
+            return $resolved;
+        }
+
+        $parent = '/';
+        $parts = explode('/', trim($source, '/'));
+        Native::require(array_intersect($parts, ['', '.', '..']) === [], $uncertain);
+        foreach ($parts as $part) {
+            Native::require(
+                !isset(self::bindAncestors($parent)[$directoryId]),
+                'Missing Docker bind overlaps the protected directory'
+            );
+            Native::require(is_dir($parent) && posix_access($parent, POSIX_R_OK | POSIX_X_OK), $uncertain);
+            $entry = rtrim($parent, '/').'/'.$part;
+            $resolved = realpath($entry);
+            if ($resolved === false) {
+                // PHP's file predicates alone cannot distinguish absent entries from failed lookup.
+                Native::require(
+                    @lstat($entry) === false && !posix_access($entry) && posix_get_last_error() === 2, // ENOENT
+                    $uncertain
+                );
+
+                return null;
+            }
+            $parent = $resolved;
+        }
+        throw new RuntimeException($uncertain);
+    }
+
+    /**
+     * Maps physical ancestors by identity, including case and Unicode aliases on macOS
+     *
+     * @return non-empty-array<string,string>
+     */
+    private static function bindAncestors(string $path): array
+    {
+        $ancestors = [];
+        while (true) {
+            clearstatcache(true, $path);
+            $entry = @stat($path);
+            Native::require(is_array($entry), 'Docker bind path identity unavailable');
+            $ancestors[$entry['dev'].':'.$entry['ino']] ??= $path;
+            if ($path === '/') {
+                return $ancestors;
+            }
+            $path = dirname($path);
+        }
     }
 
     /**

@@ -756,7 +756,7 @@
 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | ready-for-agent | — |
 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | done | — |
-| [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | ready-for-agent | — |
+| [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | done | — |
 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | done | — |
 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | ready-for-agent | — |
 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | ready-for-agent | — |

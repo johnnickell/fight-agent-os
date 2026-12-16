@@ -9,7 +9,6 @@ use Fight\Runtime\DomainBinding;
 use Fight\Runtime\Ingress;
 use Fight\Runtime\Installation;
 use Fight\Runtime\Native;
-use Fight\Runtime\SourceProtection;
 use Fight\Runtime\Teardown;
 use Fight\Runtime\WorktreeLayout;
 use Fight\Runtime\WorktreeRemoval;
@@ -625,21 +624,19 @@ final class Command
     private function dispose(array $entry): int
     {
         $installation = $this->installation($entry, teardown: true);
-        $checkout = $installation->checkout;
-        $cache = $installation->cache();
         if ($installation->registration === null) {
-            Native::require(!Native::exists($cache), 'Unowned QA execution cache retained; refusing teardown');
-            Native::require(!Native::exists($checkout) && !Native::exists($installation->state())
+            Native::require(
+                !Native::exists($installation->cache()),
+                'Unowned QA execution cache retained; refusing teardown'
+            );
+            Native::require(!Native::exists($installation->checkout) && !Native::exists($installation->state())
                 && $this->runtimeAbsent($installation), 'Unowned QA path or resources; refusing teardown');
-
-            return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
         }
-        Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
-        if (Native::exists($checkout)) {
-            $this->checkSource($entry);
-            DependencyRetirement::retire($installation, fn () => $this->checkSource($entry));
-            DomainBinding::locked($this->main, function () use ($installation, $entry): void {
-                $this->checkSource($entry);
+
+        $prepareSource = function (callable $checkSource) use ($installation, $entry): void {
+            DependencyRetirement::retire($installation, $checkSource);
+            DomainBinding::locked($this->main, function () use ($installation, $entry, $checkSource): void {
+                $checkSource();
                 $data = DomainBinding::inventory($this->main);
                 $project = $data['projects'][$this->main] ?? null;
                 if ($project === null || DomainBinding::native($installation)[2] === null) {
@@ -648,18 +645,13 @@ final class Command
                 $binding = DomainBinding::current($installation);
                 if ($binding !== null) {
                     Native::require($binding['task'] === $entry['task'], 'QA domain binding has a different owner');
+                    $checkSource();
                     DomainBinding::persist($this->main, $data, $installation, $project['namespace'], null);
                 }
             });
-        }
-        // Retire the cache before removal discards its ownership and retry locator.
-        if (Native::exists($cache)) {
-            Native::require(!Teardown::hasBindConsumer($this->main, $cache), 'QA execution cache still has a consumer');
-            SourceProtection::checkHostConsumers($this->main, $cache);
-            Native::removeDirectory($cache);
-        }
+        };
 
-        return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
+        return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], prepareQaSource: $prepareSource);
     }
 
     /**

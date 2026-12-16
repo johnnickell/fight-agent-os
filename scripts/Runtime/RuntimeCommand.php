@@ -114,6 +114,7 @@ final class RuntimeCommand
             $selector,
             implicit: !in_array($action, ['up', 'down', 'finish'], true),
             teardown: in_array($action, ['down', 'finish'], true)
+                || ($action === 'inspect' && $selector !== null && str_starts_with($selector, '/'))
         );
         switch ($action) {
             case 'setup':
