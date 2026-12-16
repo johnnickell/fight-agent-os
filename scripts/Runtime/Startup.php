@@ -107,7 +107,7 @@ final class Startup
         $apply = static fn (array $arguments, ?string $input = null): string => Recovery::change(
             $installation,
             static fn (): string => Native::run(
-                [...$composeArguments, ...$arguments],
+                [...$composeArguments, ...array_values($arguments)],
                 $checkout,
                 $environment,
                 input: $input

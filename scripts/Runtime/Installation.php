@@ -95,7 +95,10 @@ final class Installation
         $locator = $candidate->locator($bindingRemoval && $selector === $checkout && $entry !== null, $digest);
         $isRegistered = in_array($entry, $entries, true);
         $sourceExists = Native::exists($checkout);
-        if ($teardown && $selector === $checkout && ($locator !== null || $isRegistered) && $isRegistered !== $sourceExists) {
+        if (
+            $teardown && $selector === $checkout && ($locator !== null || $isRegistered)
+            && $isRegistered !== $sourceExists
+        ) {
             Native::require(
                 !$sourceExists || !Native::exists($checkout.'/.git'),
                 'Recreated source has a Git marker; refusing teardown: '.$checkout
@@ -277,6 +280,8 @@ final class Installation
 
     /**
      * Returns physical identities for the original Git and runtime allocation
+     *
+     * @return array<string,mixed>
      */
     public function recoveryIdentity(bool $allowMissingSource = false): array
     {
@@ -298,12 +303,12 @@ final class Installation
         }
 
         return [
-            'main' => [$this->main, WorktreeLayout::directoryIdentity($this->main, 'Recovery repository')],
-            'git' => [$common, WorktreeLayout::directoryIdentity($common, 'Recovery Git repository')],
+            'main'     => [$this->main, WorktreeLayout::directoryIdentity($this->main, 'Recovery repository')],
+            'git'      => [$common, WorktreeLayout::directoryIdentity($common, 'Recovery Git repository')],
             'checkout' => $this->checkout,
-            'source' => $source,
-            'runtime' => [$this->state(), $this->currentStateIdentity()],
-            'project' => $this->project
+            'source'   => $source,
+            'runtime'  => [$this->state(), $this->currentStateIdentity()],
+            'project'  => $this->project
         ];
     }
 
@@ -412,7 +417,7 @@ final class Installation
             return;
         }
         $file = $this->state().'/allocation.json';
-        Native::require(!is_link($file) && is_file($file), 'Run bin/runtime setup to restore the selected allocation model');
+        Native::require(!is_link($file) && is_file($file), 'Run bin/runtime setup to restore the allocation model');
         $model = json_decode(Native::read($file), true, flags: JSON_THROW_ON_ERROR);
         Native::require(!empty($model['services']), 'Missing recovery service labels; run bin/runtime setup');
         foreach (['services', 'networks', 'volumes'] as $group) {
@@ -458,92 +463,6 @@ final class Installation
         Recovery::register($this, function (?string $allocation) use ($state, $host, $initialize): void {
             $this->prepareConfiguration($state, $host, $initialize, $allocation);
         });
-    }
-
-    /**
-     * Writes generated configuration while the original allocation is selected
-     */
-    private function prepareConfiguration(string $state, string $host, bool $initialize, ?string $allocation): void
-    {
-        $this->writeLocator();
-        $private = $state.'/task.env';
-        Native::require(!is_link($private), 'Private environment alias refused');
-        if (!file_exists($private)) {
-            Native::require($initialize, 'Run bin/runtime setup explicitly before preparing this installation');
-            Secrets::worktree($state, $host);
-        }
-        foreach (['.runs', 'var', 'packages/react/dist'] as $relative) {
-            $mount = $this->checkout.'/'.$relative;
-            Native::require(
-                Native::canonical($mount) === $mount && !is_link($mount),
-                'Worktree mount target alias refused'
-            );
-            Native::mkdir($mount);
-        }
-        $output = $state.'/output';
-        $evidence = $this->cache();
-        foreach (
-            [
-            $output,
-            $output.'/client/build',
-            $output.'/client/shared-react',
-            $output.'/openapi',
-            $output.'/validations',
-            $evidence
-            ] as $path
-        ) {
-            Native::require(Native::canonical($path) === $path, 'Runtime output alias refused');
-            Native::mkdir($path);
-        }
-        $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->checkout);
-        $mounts = [
-            self::bind($output, '/app/var'),
-            self::bind($evidence, '/app/.runs'),
-            self::bind($common, $common, true) + ['bind' => ['create_host_path' => false]]
-        ];
-        $services = [
-            'web'         => [
-                'image'   => $this->project.'-web',
-                'volumes' => [
-                    ...$mounts,
-                    self::bind($output.'/client/shared-react', '/app/packages/react/dist')
-                ]
-            ],
-            'composer'    => ['image' => $this->project.'-web', 'volumes' => $mounts],
-            'https_php'   => [
-                'image'   => $this->project.'-https_php',
-                'volumes' => array_map(
-                    static fn (string $path): array => self::bind($output.'/'.$path, '/app/var/'.$path, true),
-                    ['client/build', 'openapi', 'validations']
-                )
-            ],
-            'https'       => ['volumes' => [self::bind($output.'/client/build', '/app/var/client/build', true)]],
-            'mailcatcher' => []
-        ];
-        foreach ($services as &$settings) {
-            $settings['labels'] = ['io.fight.checkout' => $this->checkout, 'io.fight.runtime' => 'worktree'];
-        }
-        unset($settings);
-        Native::writePrivate($state.'/override.yaml', self::override($services));
-        $model = Native::query([
-            ...$this->compose(allocation: false),
-            '--profile',
-            '*',
-            'config',
-            '--format',
-            'json'
-        ], $this->checkout, self::environment(true));
-        if ($allocation !== null) {
-            Native::writePrivate(
-                $state.'/allocation.json',
-                Native::json(Recovery::labels($this, $model, $allocation))."\n"
-            );
-        }
-        Native::writePrivate($state.'/down.json', Native::json([
-            'services' => (object) [],
-            'volumes'  => (object) ($model['volumes'] ?? []),
-            'networks' => (object) ($model['networks'] ?? [])
-        ])."\n");
     }
 
     /**
@@ -651,6 +570,92 @@ final class Installation
                     $entry['branch'],
                     'feature/'.$selector.'-'
                 )));
+    }
+
+    /**
+     * Writes generated configuration while the original allocation is selected
+     */
+    private function prepareConfiguration(string $state, string $host, bool $initialize, ?string $allocation): void
+    {
+        $this->writeLocator();
+        $private = $state.'/task.env';
+        Native::require(!is_link($private), 'Private environment alias refused');
+        if (!file_exists($private)) {
+            Native::require($initialize, 'Run bin/runtime setup explicitly before preparing this installation');
+            Secrets::worktree($state, $host);
+        }
+        foreach (['.runs', 'var', 'packages/react/dist'] as $relative) {
+            $mount = $this->checkout.'/'.$relative;
+            Native::require(
+                Native::canonical($mount) === $mount && !is_link($mount),
+                'Worktree mount target alias refused'
+            );
+            Native::mkdir($mount);
+        }
+        $output = $state.'/output';
+        $evidence = $this->cache();
+        foreach (
+            [
+            $output,
+            $output.'/client/build',
+            $output.'/client/shared-react',
+            $output.'/openapi',
+            $output.'/validations',
+            $evidence
+            ] as $path
+        ) {
+            Native::require(Native::canonical($path) === $path, 'Runtime output alias refused');
+            Native::mkdir($path);
+        }
+        $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->checkout);
+        $mounts = [
+            self::bind($output, '/app/var'),
+            self::bind($evidence, '/app/.runs'),
+            self::bind($common, $common, true) + ['bind' => ['create_host_path' => false]]
+        ];
+        $services = [
+            'web'         => [
+                'image'   => $this->project.'-web',
+                'volumes' => [
+                    ...$mounts,
+                    self::bind($output.'/client/shared-react', '/app/packages/react/dist')
+                ]
+            ],
+            'composer'    => ['image' => $this->project.'-web', 'volumes' => $mounts],
+            'https_php'   => [
+                'image'   => $this->project.'-https_php',
+                'volumes' => array_map(
+                    static fn (string $path): array => self::bind($output.'/'.$path, '/app/var/'.$path, true),
+                    ['client/build', 'openapi', 'validations']
+                )
+            ],
+            'https'       => ['volumes' => [self::bind($output.'/client/build', '/app/var/client/build', true)]],
+            'mailcatcher' => []
+        ];
+        foreach ($services as &$settings) {
+            $settings['labels'] = ['io.fight.checkout' => $this->checkout, 'io.fight.runtime' => 'worktree'];
+        }
+        unset($settings);
+        Native::writePrivate($state.'/override.yaml', self::override($services));
+        $model = Native::query([
+            ...$this->compose(allocation: false),
+            '--profile',
+            '*',
+            'config',
+            '--format',
+            'json'
+        ], $this->checkout, self::environment(true));
+        if ($allocation !== null) {
+            Native::writePrivate(
+                $state.'/allocation.json',
+                Native::json(Recovery::labels($this, $model, $allocation))."\n"
+            );
+        }
+        Native::writePrivate($state.'/down.json', Native::json([
+            'services' => (object) [],
+            'volumes'  => (object) ($model['volumes'] ?? []),
+            'networks' => (object) ($model['networks'] ?? [])
+        ])."\n");
     }
 
     /**

@@ -8,17 +8,30 @@ use JsonException;
 use RuntimeException;
 
 /**
+ * Class Recovery
+ *
  * Keeps one private, replaceable recovery record per isolated allocation
+ *
+ * @phpstan-type ObservedObject array{kind:'containers'|'networks'|'volumes'|'image_tags',
+ *     id:string, identity:string, mounts?:list<array{mixed,mixed,mixed}>, driver?:mixed}
+ * @phpstan-type Inventory array<string,ObservedObject>
+ * @phpstan-type CleanupResult array{project:string,complete:bool,removed:array<string,int>,
+ *     failures:list<string>,recovery:string}
  */
 final class Recovery
 {
     public const LABEL = 'io.fight.allocation';
 
     private readonly string $directory;
+    /** @var array{int,int}|null */
     private ?array $identity = null;
     private ?string $bytes = null;
+    /** @var array{int,int}|null */
     private ?array $fileIdentity = null;
 
+    /**
+     * Constructs Recovery
+     */
     private function __construct(private readonly Installation $installation)
     {
         $account = posix_getpwuid(posix_getuid());
@@ -42,6 +55,8 @@ final class Recovery
 
     /**
      * Reads and reconciles a saved record without creating or changing state
+     *
+     * @phpstan-return array{version: 1, phase: string, resources: Inventory}|null
      */
     public static function inspect(Installation $installation): ?array
     {
@@ -60,7 +75,7 @@ final class Recovery
      */
     public static function register(Installation $installation, callable $prepare): void
     {
-        $registered = self::access($installation, true, static function (self $store, ?array $record) use ($prepare): bool {
+        $register = static function (self $store, ?array $record) use ($prepare): bool {
             if ($record === null) {
                 if (!$store->canRegister()) {
                     return false;
@@ -77,14 +92,14 @@ final class Recovery
             $store->save($record);
 
             return true;
-        }, static fn (self $store): bool => $store->canRegister());
-        if (!$registered) {
+        };
+        if (!self::access($installation, true, $register, static fn (self $store): bool => $store->canRegister())) {
             $prepare(null);
         }
     }
 
     /**
-     * Brackets an authorized resource-changing command with an atomic intent and a live observation
+     * Records intent and live observations around an authorized Docker effect
      */
     public static function change(Installation $installation, callable $effect, bool $compose = false): mixed
     {
@@ -92,7 +107,7 @@ final class Recovery
             return $effect(null);
         }
 
-        return self::access($installation, true, static function (self $store, ?array $record) use ($effect, $compose): mixed {
+        $change = static function (self $store, ?array $record) use ($effect, $compose): mixed {
             if ($record === null) {
                 $store->inventory(null);
                 Native::require(
@@ -118,18 +133,23 @@ final class Recovery
             }
 
             return $result;
-        });
+        };
+
+        return self::access($installation, true, $change);
     }
 
     /**
      * Persists cleanup intent before native effects and clears it only after verified completion
+     *
+     * @phpstan-param callable(Inventory, callable(): Inventory): CleanupResult $effect
+     * @phpstan-return CleanupResult|null
      */
     public static function cleanup(Installation $installation, callable $effect): ?array
     {
         $needsSlot = static fn (self $store): bool => $store->inventory(null) === []
             && $store->installation->hasRegisteredSource() && !$store->hasLegacyBuilder();
 
-        return self::access($installation, true, static function (self $store, ?array $record) use ($effect, $needsSlot): ?array {
+        $cleanup = static function (self $store, ?array $record) use ($effect, $needsSlot): ?array {
             if ($record === null) {
                 if (!$needsSlot($store)) {
                     return null;
@@ -155,11 +175,16 @@ final class Recovery
             }
 
             return $result;
-        }, $needsSlot);
+        };
+
+        return self::access($installation, true, $cleanup, $needsSlot);
     }
 
     /**
      * Builds a non-secret Compose fragment carrying the allocation on owned native objects
+     *
+     * @phpstan-param array<string,mixed> $model
+     * @return array<string,mixed>
      */
     public static function labels(Installation $installation, array $model, string $allocation): array
     {
@@ -189,7 +214,7 @@ final class Recovery
     }
 
     /**
-     * Locks the physical slot and checks its preimage before writes
+     * Validates and locks the physical slot before accessing the record
      */
     private static function access(
         Installation $installation,
@@ -224,24 +249,29 @@ final class Recovery
             $lockedHere = flock($lock, ($write ? LOCK_EX : LOCK_SH) | LOCK_NB);
             Native::require($lockedHere, 'Recovery slot in use; retry the same selection');
             $locked = fstat($lock);
-            Native::require([$locked['dev'], $locked['ino']] === $store->identity, 'Recovery slot replaced during lock');
+            Native::require(
+                $locked !== false && [$locked['dev'], $locked['ino']] === $store->identity,
+                'Recovery slot replaced during lock'
+            );
             $store->checkSlot();
             [$store->bytes, $store->fileIdentity] = $store->read();
             try {
                 $record = $store->bytes === null ? null : json_decode($store->bytes, true, flags: JSON_THROW_ON_ERROR);
             } catch (JsonException $error) {
-                throw new RuntimeException('Invalid recovery record; restore the original state before retrying', previous: $error);
+                throw new RuntimeException('Invalid recovery record; restore the original state', previous: $error);
             }
             if ($store->bytes !== null) {
                 Native::require(
                     is_array($record) && ($record['version'] ?? null) === 1
                     && in_array($record['phase'] ?? null, ['preparing', 'ready', 'changing', 'cleanup'], true)
-                    && is_string($record['allocation'] ?? null) && preg_match('/^[a-f0-9]{32}$/D', $record['allocation']) === 1
+                    && is_string($record['allocation'] ?? null)
+                    && preg_match('/^[a-f0-9]{32}$/D', $record['allocation']) === 1
                     && is_array($record['resources'] ?? null),
                     'Invalid or unsupported recovery record; restore the original state before retrying'
                 );
                 $store->verifyAllocation($record);
             }
+
             return $operation($store, $record);
         } finally {
             if ($lockedHere && $write && !Native::exists($store->file()) && $store->slotUnchanged()) {
@@ -252,7 +282,76 @@ final class Recovery
     }
 
     /**
-     * Keeps legacy resources on their existing locator path rather than adopting them
+     * Reads a bounded batch of native observations in requested order
+     *
+     * @phpstan-param list<string> $command
+     * @phpstan-param list<string> $ids
+     * @return iterable<string,mixed>
+     */
+    private static function inspectObjects(string $root, array $command, string $format, array $ids): iterable
+    {
+        foreach (array_chunk($ids, 50) as $batch) {
+            $rows = Native::lines(Native::text(['docker', ...$command, '--format', $format, ...$batch], $root));
+            Native::require(count($batch) === count($rows), 'Docker inventory changed during inspection');
+            foreach ($rows as $index => $row) {
+                yield $batch[$index] => json_decode($row, true, flags: JSON_THROW_ON_ERROR);
+            }
+        }
+    }
+
+    /**
+     * Reads physical metadata or proves the entry absent
+     *
+     * @return array<string|int,int>|null
+     * @phpstan-impure
+     */
+    private static function info(string $path): ?array
+    {
+        clearstatcache(true, $path);
+        $info = @lstat($path);
+        if ($info === false) {
+            Native::require(!posix_access($path) && posix_get_last_error() === 2, 'Cannot inspect recovery location');
+
+            return null;
+        }
+
+        return $info;
+    }
+
+    /**
+     * Validates a private entry without accepting symlinks or file hard links
+     *
+     * @return array<string|int,int>
+     */
+    private static function privateEntry(string $path, int $type, int $mode): array
+    {
+        $info = self::info($path);
+        Native::require(
+            $info !== null && $info['uid'] === posix_getuid()
+            && in_array($info['mode'] & 0177777, [$type | $mode, $type | ($mode & ~0200)], true)
+            && ($type !== 0100000 || $info['nlink'] === 1),
+            'Unsafe recovery location; restore the original owner-only store without links'
+        );
+        self::checkAcl($path);
+
+        return $info;
+    }
+
+    /**
+     * Checks macOS access-control entries for additional writers
+     */
+    private static function checkAcl(string $path): void
+    {
+        if (PHP_OS_FAMILY === 'Darwin') {
+            foreach (array_slice(Native::lines(Native::text(['/bin/ls', '-lde', $path], '/')), 1) as $line) {
+                $denyOnly = str_contains($line, ' deny ') && !str_contains($line, ' allow ');
+                Native::require($denyOnly, 'Unsafe recovery ACL');
+            }
+        }
+    }
+
+    /**
+     * Checks whether the allocation needs registration rather than a legacy locator
      */
     private function canRegister(): bool
     {
@@ -269,7 +368,7 @@ final class Recovery
     }
 
     /**
-     * Recognizes the existing builder cleanup path without adopting its name into a new record
+     * Checks for an existing locator that can substantiate legacy builder cleanup
      */
     private function hasLegacyBuilder(): bool
     {
@@ -279,22 +378,28 @@ final class Recovery
     }
 
     /**
-     * Pins canonical Git, checkout, runtime and daemon identities before the first effect
+     * Builds the original Git, checkout, runtime and daemon identity record
+     *
+     * @return array<string,mixed>
      */
     private function initial(): array
     {
         return [
-            'version' => 1,
-            'allocation' => bin2hex(random_bytes(16)),
+            'version'      => 1,
+            'allocation'   => bin2hex(random_bytes(16)),
             'installation' => $this->installation->recoveryIdentity(),
-            'daemon' => $this->daemon(),
-            'phase' => 'preparing',
-            'resources' => []
+            'daemon'       => $this->daemon(),
+            'phase'        => 'preparing',
+            'resources'    => []
         ];
     }
 
     /**
      * Validates the saved allocation and lists only matching live objects
+     *
+     * @param array<string,mixed> $record
+     *
+     * @phpstan-return Inventory
      */
     private function reconcile(array $record, bool $observeChange = false): array
     {
@@ -305,7 +410,7 @@ final class Recovery
             $previous = $record['resources'][$key] ?? null;
             Native::require(
                 $previous === $resource || ($record['phase'] === 'changing' && ($previous === null || $observeChange)),
-                'Unobserved or replaced Docker '.$resource['kind'].'; retain this allocation and inspect its original state'
+                'Unobserved or replaced Docker '.$resource['kind'].'; inspect the original allocation'
             );
         }
         $this->verifyAllocation($record);
@@ -315,7 +420,9 @@ final class Recovery
     }
 
     /**
-     * Refuses an identity that now refers to another repository, checkout, runtime or Docker daemon
+     * Validates that the Git, runtime and Docker daemon identities still match
+     *
+     * @param array<string,mixed> $record
      */
     private function verifyAllocation(array $record): void
     {
@@ -325,12 +432,17 @@ final class Recovery
         if ($identity['source'] === null) {
             $saved['source'] = null;
         }
-        Native::require($saved === $identity, 'Recovery allocation identity changed; retain original source and runtime');
-        Native::require(($record['daemon'] ?? null) === $this->daemon(), 'Recovery Docker daemon changed; select the original daemon');
+        Native::require($saved === $identity, 'Recovery allocation changed; retain original source and runtime');
+        Native::require(
+            ($record['daemon'] ?? null) === $this->daemon(),
+            'Recovery Docker daemon changed; select the original daemon'
+        );
     }
 
     /**
-     * Inventories project-labeled objects and task image tags without storing environments or secrets
+     * Lists project-labeled objects and task image tags without reading settings or secrets
+     *
+     * @phpstan-return Inventory
      */
     private function inventory(?string $allocation): array
     {
@@ -339,25 +451,31 @@ final class Recovery
         $result = [];
         $kinds = ['containers' => 'container', 'networks' => 'network', 'volumes' => 'volume', 'image_tags' => 'image'];
         foreach ($kinds as $kind => $noun) {
-            $ids = $noun === 'image' ? Teardown::tags($this->installation) : Native::ids($root, $kind, $project);
+            $ids = $kind === 'image_tags' ? Teardown::tags($this->installation) : Native::ids($root, $kind, $project);
             $filter = match ($noun) {
-                'container' => '{"identity":{{json .Id}},"name":{{json .Name}},"mounts":{{json .Mounts}},"labels":{{json .Config.Labels}}}',
+                'container' => implode('', [
+                    '{"identity":{{json .Id}},"name":{{json .Name}},',
+                    '"mounts":{{json .Mounts}},"labels":{{json .Config.Labels}}}'
+                ]),
                 'volume' => '{"identity":{{json .CreatedAt}},"driver":{{json .Driver}},"labels":{{json .Labels}}}',
                 'network' => '{"identity":{{json .Id}},"name":{{json .Name}},"labels":{{json .Labels}}}',
                 'image' => '{"identity":{{json .Id}},"labels":{{json .Config.Labels}}}'
             };
             foreach (self::inspectObjects($root, [$noun, 'inspect'], $filter, $ids) as $id => $item) {
-                Native::require(is_string($item['identity'] ?? null) && $item['identity'] !== '', 'Docker identity unavailable');
+                Native::require(
+                    is_string($item['identity'] ?? null) && $item['identity'] !== '',
+                    'Docker identity unavailable'
+                );
                 $labels = $item['labels'] ?? [];
                 Native::require(
                     ($labels[self::LABEL] ?? null) === $allocation
                     && ($noun === 'image' || ($labels['com.docker.compose.project'] ?? null) === $project),
-                    'Docker '.$kind.' do not match the recovery allocation; restore original evidence before retrying'
+                    'Docker '.$kind.' do not match the recovery allocation; restore original evidence'
                 );
                 $key = $kind.':'.($item['name'] ?? $id);
                 $result[$key] = [
-                    'kind' => $kind,
-                    'id' => $noun === 'container' || $noun === 'network' ? $item['identity'] : $id,
+                    'kind'     => $kind,
+                    'id'       => $noun === 'container' || $noun === 'network' ? $item['identity'] : $id,
                     'identity' => $item['identity']
                 ];
                 if ($noun === 'container') {
@@ -380,20 +498,6 @@ final class Recovery
     }
 
     /**
-     * Reads a bounded batch of native observations in requested order
-     */
-    private static function inspectObjects(string $root, array $command, string $format, array $ids): iterable
-    {
-        foreach (array_chunk($ids, 50) as $batch) {
-            $rows = Native::lines(Native::text(['docker', ...$command, '--format', $format, ...$batch], $root));
-            Native::require(count($batch) === count($rows), 'Docker inventory changed during inspection');
-            foreach ($rows as $index => $row) {
-                yield $batch[$index] => json_decode($row, true, flags: JSON_THROW_ON_ERROR);
-            }
-        }
-    }
-
-    /**
      * Checks the recovery location against configured Docker bind sources before writing
      */
     private function checkMounts(): void
@@ -411,7 +515,8 @@ final class Recovery
                 }
             }
         }
-        foreach (self::inspectObjects($root, ['volume', 'inspect'], '{{json .Options}}', array_keys($localVolumes)) as $options) {
+        $volumes = self::inspectObjects($root, ['volume', 'inspect'], '{{json .Options}}', array_keys($localVolumes));
+        foreach ($volumes as $options) {
             $device = $options['device'] ?? null;
             if (is_string($device) && str_starts_with($device, '/')) {
                 $this->requireSeparate($device);
@@ -419,6 +524,9 @@ final class Recovery
         }
     }
 
+    /**
+     * Requires the configured mount to stay outside the recovery store
+     */
     private function requireSeparate(string $source): void
     {
         $physical = Native::canonical($source);
@@ -429,6 +537,9 @@ final class Recovery
         );
     }
 
+    /**
+     * Reads the selected daemon identity
+     */
     private function daemon(): string
     {
         $id = Native::text(['docker', 'info', '--format', '{{.ID}}'], $this->installation->main);
@@ -437,11 +548,19 @@ final class Recovery
         return $id;
     }
 
+    /**
+     * Returns the committed record path in the selected slot
+     */
     private function file(): string
     {
         return $this->directory.'/registration.json';
     }
 
+    /**
+     * Writes the complete record atomically after rechecking the original slot
+     *
+     * @param array<string,mixed> $record
+     */
     private function save(array $record): void
     {
         $this->checkMounts();
@@ -461,10 +580,14 @@ final class Recovery
         }
         Native::require(is_resource($stream), 'Cannot stage the recovery write; retain original state');
         try {
-            Native::require(fwrite($stream, $bytes) === strlen($bytes) && fflush($stream) && fsync($stream), 'Recovery write incomplete');
+            Native::require(
+                fwrite($stream, $bytes) === strlen($bytes) && fflush($stream) && fsync($stream),
+                'Recovery write incomplete'
+            );
             $info = fstat($stream);
+            Native::require($info !== false, 'Cannot identify the staged recovery record');
             $this->checkRecord();
-            Native::require(@rename($temporary, $this->file()), 'Cannot commit the recovery write; original record retained');
+            Native::require(@rename($temporary, $this->file()), 'Cannot commit recovery write; old record retained');
             $this->bytes = $bytes;
             $this->fileIdentity = [$info['dev'], $info['ino']];
             $this->checkRecord();
@@ -473,6 +596,11 @@ final class Recovery
         }
     }
 
+    /**
+     * Reads the private record and its file identity without following aliases
+     *
+     * @return array{?string, ?array{int,int}}
+     */
     private function read(): array
     {
         $file = $this->file();
@@ -482,21 +610,25 @@ final class Recovery
         $before = self::privateEntry($file, 0100000, 0600);
         $bytes = Native::read($file);
         $after = self::info($file);
-        Native::require(
-            $after !== null && [$before['dev'], $before['ino'], $before['size'], $before['mtime']]
-            === [$after['dev'], $after['ino'], $after['size'], $after['mtime']],
-            'Recovery file changed during read'
-        );
+        $keys = array_flip(['dev', 'ino', 'size', 'mtime']);
+        $unchanged = $after !== null && array_intersect_key($before, $keys) === array_intersect_key($after, $keys);
+        Native::require($unchanged, 'Recovery file changed during read');
 
         return [$bytes, [$before['dev'], $before['ino']]];
     }
 
+    /**
+     * Checks the record bytes and file identity against the admitted preimage
+     */
     private function checkRecord(): void
     {
         $this->checkSlot();
-        Native::require($this->read() === [$this->bytes, $this->fileIdentity], 'Recovery record was concurrently replaced');
+        Native::require($this->read() === [$this->bytes, $this->fileIdentity], 'Recovery record was replaced');
     }
 
+    /**
+     * Checks the owner, paths and original slot identity
+     */
     private function checkSlot(): void
     {
         WorktreeLayout::check($this->directory);
@@ -505,46 +637,13 @@ final class Recovery
         Native::require($this->slotUnchanged(), 'Original recovery slot changed');
     }
 
+    /**
+     * Checks whether the original physical slot is still at its path
+     */
     private function slotUnchanged(): bool
     {
         $info = self::info($this->directory);
 
         return $info !== null && [$info['dev'], $info['ino']] === $this->identity;
-    }
-
-    private static function info(string $path): ?array
-    {
-        clearstatcache(true, $path);
-        $info = @lstat($path);
-        if ($info === false) {
-            Native::require(!posix_access($path) && posix_get_last_error() === 2, 'Recovery location visibility unavailable');
-
-            return null;
-        }
-
-        return $info;
-    }
-
-    private static function privateEntry(string $path, int $type, int $mode): array
-    {
-        $info = self::info($path);
-        Native::require(
-            $info !== null && $info['uid'] === posix_getuid()
-            && in_array($info['mode'] & 0177777, [$type | $mode, $type | ($mode & ~0200)], true)
-            && ($type !== 0100000 || $info['nlink'] === 1),
-            'Unsafe recovery location; restore the original owner-only store without links'
-        );
-        self::checkAcl($path);
-
-        return $info;
-    }
-
-    private static function checkAcl(string $path): void
-    {
-        if (PHP_OS_FAMILY === 'Darwin') {
-            foreach (array_slice(Native::lines(Native::text(['/bin/ls', '-lde', $path], '/')), 1) as $line) {
-                Native::require(str_contains($line, ' deny ') && !str_contains($line, ' allow '), 'Unsafe recovery ACL');
-            }
-        }
     }
 }

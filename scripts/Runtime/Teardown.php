@@ -10,6 +10,9 @@ use stdClass;
 
 /**
  * Class Teardown
+ *
+ * @phpstan-import-type Inventory from Recovery
+ * @phpstan-import-type CleanupResult from Recovery
  */
 final class Teardown
 {
@@ -34,11 +37,12 @@ final class Teardown
             ], $main, $environment)[0];
         }
         $installation->verifyTeardownIdentity();
-        $result = Recovery::cleanup($installation, static fn (array $resources, callable $verify): array => self::registered(
+        $apply = static fn (array $resources, callable $verify): array => self::registered(
             $installation,
             $resources,
             $verify
-        ));
+        );
+        $result = Recovery::cleanup($installation, $apply);
         if ($result !== null) {
             echo Native::json($result)."\n";
 
@@ -175,66 +179,6 @@ final class Teardown
     }
 
     /**
-     * Sweeps the exact observed objects, then independently qualifies output retirement
-     */
-    private static function registered(Installation $installation, array $resources, callable $verify): array
-    {
-        $main = $installation->main;
-        $failures = [];
-        $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0];
-        foreach ($resources as $key => $resource) {
-            $installation->verifyTeardownIdentity();
-            if (!isset($verify()[$key])) {
-                continue;
-            }
-            $id = $resource['id'];
-            $kind = $resource['kind'];
-            try {
-                if ($kind === 'containers') {
-                    Native::run(['docker', 'stop', '--timeout', '20', $id], $main);
-                    $verify();
-                    Native::run(['docker', 'rm', '--volumes', $id], $main);
-                } else {
-                    $noun = match ($kind) {
-                        'volumes' => 'volume',
-                        'networks' => 'network',
-                        'image_tags' => 'image'
-                    };
-                    Native::run(['docker', $noun, 'rm', $id], $main);
-                }
-                ++$removed[$kind];
-            } catch (RuntimeException $error) {
-                $failures[] = $error->getMessage();
-            }
-        }
-        try {
-            self::requireAbsent($installation);
-            Native::require($verify() === [], 'Recovery inventory still contains Docker resources');
-            Native::require(!$installation->teardownOnly, 'Source path/registration mismatch; source and runtime files retained');
-            $output = $installation->state().'/output';
-            if ($failures === [] && WorktreeLayout::directoryIdentity($output, 'Recovery output') !== null) {
-                SourceProtection::checkHostConsumers($main, $output);
-                SourceProtection::checkBindConsumers($main, $output);
-                $installation->verifyTeardownIdentity();
-                Native::require($verify() === [], 'Docker resources reappeared before output retirement');
-                Native::require(is_writable(dirname($output)), 'Runtime output parent is read-only; restore access and retry down');
-                Native::removeDirectory($output);
-                WorktreeLayout::requireSourceAbsent($output);
-            }
-        } catch (RuntimeException $error) {
-            $failures[] = $error->getMessage();
-        }
-        $installation->verifyTeardownIdentity();
-        return [
-            'project' => $installation->project,
-            'complete' => $failures === [],
-            'removed' => $removed,
-            'failures' => $failures,
-            'recovery' => $failures === [] ? 'verified' : 'cleanup'
-        ];
-    }
-
-    /**
      * Requires fresh native absence, including stopped containers and reserved builder resources
      */
     public static function requireAbsent(Installation $installation): void
@@ -278,6 +222,76 @@ final class Teardown
         sort($matches);
 
         return $matches;
+    }
+
+    /**
+     * Removes the observed objects and independently qualifies output retirement
+     *
+     * @phpstan-param Inventory $resources
+     * @phpstan-param callable(): Inventory $verify
+     * @phpstan-return CleanupResult
+     */
+    private static function registered(Installation $installation, array $resources, callable $verify): array
+    {
+        $main = $installation->main;
+        $failures = [];
+        $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0];
+        foreach ($resources as $key => $resource) {
+            $installation->verifyTeardownIdentity();
+            if (!isset($verify()[$key])) {
+                continue;
+            }
+            $id = $resource['id'];
+            $kind = $resource['kind'];
+            try {
+                if ($kind === 'containers') {
+                    Native::run(['docker', 'stop', '--timeout', '20', $id], $main);
+                    $verify();
+                    Native::run(['docker', 'rm', '--volumes', $id], $main);
+                } else {
+                    $noun = match ($kind) {
+                        'volumes' => 'volume',
+                        'networks' => 'network',
+                        'image_tags' => 'image'
+                    };
+                    Native::run(['docker', $noun, 'rm', $id], $main);
+                }
+                ++$removed[$kind];
+            } catch (RuntimeException $error) {
+                $failures[] = $error->getMessage();
+            }
+        }
+        try {
+            self::requireAbsent($installation);
+            Native::require(
+                !$installation->teardownOnly,
+                'Source path/registration mismatch; source and runtime files retained'
+            );
+            $output = $installation->state().'/output';
+            if ($failures === [] && WorktreeLayout::directoryIdentity($output, 'Recovery output') !== null) {
+                SourceProtection::checkHostConsumers($main, $output);
+                SourceProtection::checkBindConsumers($main, $output);
+                $installation->verifyTeardownIdentity();
+                Native::require($verify() === [], 'Docker resources reappeared before output retirement');
+                Native::require(
+                    is_writable(dirname($output)),
+                    'Runtime output parent is read-only; restore access and retry'
+                );
+                Native::removeDirectory($output);
+                WorktreeLayout::requireSourceAbsent($output);
+            }
+        } catch (RuntimeException $error) {
+            $failures[] = $error->getMessage();
+        }
+        $installation->verifyTeardownIdentity();
+
+        return [
+            'project'  => $installation->project,
+            'complete' => $failures === [],
+            'removed'  => $removed,
+            'failures' => $failures,
+            'recovery' => $failures === [] ? 'verified' : 'cleanup'
+        ];
     }
 
     /**
