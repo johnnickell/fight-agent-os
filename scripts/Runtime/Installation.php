@@ -321,6 +321,19 @@ final class Installation
     }
 
     /**
+     * Identifies a locator-backed installation without registered-allocation evidence
+     *
+     * @phpstan-impure
+     */
+    public function hasLegacyLocator(bool $pinned = false): bool
+    {
+        $locator = $this->locator(legacyPin: $legacyPin);
+
+        return $locator !== null && ($legacyPin === true || (!$pinned && $legacyPin === false))
+            && !Native::exists($this->state().'/allocation.json');
+    }
+
+    /**
      * Resolves the installation state path without accepting aliases
      */
     public function state(): string
@@ -468,7 +481,7 @@ final class Installation
     /**
      * Records the minimal locator needed after source has disappeared
      */
-    public function writeLocator(): void
+    public function writeLocator(bool $recovery): void
     {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
         if ($this->locator() !== null) {
@@ -477,7 +490,7 @@ final class Installation
         Native::mkdir($this->state());
         Native::writePrivate(
             $this->state().'/locator.json',
-            $this->locatorContent($this->registration['branch'], $this->stateIdentity()),
+            $this->locatorContent($this->registration['branch'], $this->stateIdentity(), $recovery),
             exclusive: true
         );
     }
@@ -544,7 +557,8 @@ final class Installation
      * Qualifies the locator's required identity fields
      *
      * @return array{
-     *     path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed,enrolled?:mixed
+     *     path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed,
+     *     enrolled?:mixed,recovery?:mixed
      * }
      */
     private static function locatorEntry(mixed $data, string $path): array
@@ -577,7 +591,7 @@ final class Installation
      */
     private function prepareConfiguration(string $state, string $host, bool $initialize, ?string $allocation): void
     {
-        $this->writeLocator();
+        $this->writeLocator($allocation !== null);
         $private = $state.'/task.env';
         Native::require(!is_link($private), 'Private environment alias refused');
         if (!file_exists($private)) {
@@ -663,7 +677,7 @@ final class Installation
      *
      * @phpstan-param array{int,int} $identity
      */
-    private function locatorContent(string $branch, array $identity): string
+    private function locatorContent(string $branch, array $identity, bool $recovery = false): string
     {
         return Native::json([
             'path'     => $this->checkout,
@@ -672,7 +686,7 @@ final class Installation
             'main'     => $this->main,
             'runtime'  => $this->runtime,
             'identity' => $identity
-        ], JSON_PRETTY_PRINT)."\n";
+        ] + ($recovery ? ['recovery' => true] : []), JSON_PRETTY_PRINT)."\n";
     }
 
     /**
@@ -680,10 +694,11 @@ final class Installation
      *
      * @return array{path:string,branch:string,pin?:string}|null
      */
-    private function locator(bool $bindingRemoval = false, ?string &$digest = null): ?array
+    private function locator(bool $bindingRemoval = false, ?string &$digest = null, ?bool &$legacyPin = null): ?array
     {
         $file = $this->state().'/locator.json';
         $digest = null;
+        $legacyPin = null;
         if (!Native::exists($file)) {
             return null;
         }
@@ -712,6 +727,9 @@ final class Installation
                 && ($data['identity'] ?? null) === $this->stateIdentity(),
                 'Replaced or moved runtime state: '.$this->runtime
             );
+        }
+        if (!array_key_exists('recovery', $data)) {
+            $legacyPin = count($data) !== 3 || !$legacy;
         }
 
         return $entry;

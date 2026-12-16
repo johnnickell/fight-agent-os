@@ -71,11 +71,15 @@ final class Startup
         $composeArguments = $installation->compose();
         $environment = Installation::environment($isolated);
         if ($build) {
-            return Recovery::change($installation, static fn (): int => Native::process(
-                [...$composeArguments, '--profile', 'https', 'build'],
-                $checkout,
-                $environment
-            )[0], compose: true);
+            return Recovery::change(
+                $installation,
+                static fn (?string $allocation, array $proof): int => Native::process(
+                    [...$composeArguments, ...$proof, '--profile', 'https', 'build'],
+                    $checkout,
+                    $environment
+                )[0],
+                compose: true
+            );
         }
         if ($isolated || $shared) {
             Ingress::prepare($installation, $host, $registration['id'] ?? null, $mailpit);
@@ -106,8 +110,8 @@ final class Startup
         }
         $apply = static fn (array $arguments, ?string $input = null): string => Recovery::change(
             $installation,
-            static fn (): string => Native::run(
-                [...$composeArguments, ...array_values($arguments)],
+            static fn (?string $allocation, array $proof): string => Native::run(
+                [...$composeArguments, ...$proof, ...array_values($arguments)],
                 $checkout,
                 $environment,
                 input: $input

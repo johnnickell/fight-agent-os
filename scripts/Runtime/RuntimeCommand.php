@@ -256,8 +256,8 @@ final class RuntimeCommand
                 $installation->prepare($binding['host'] ?? $installation->project.'.localhost');
             }
 
-            $invoke = static fn (): int => Native::process(
-                [...$installation->compose(), ...array_slice($arguments, 1)],
+            $invoke = static fn (?string $allocation = null, array $proof = []): int => Native::process(
+                [...$installation->compose(), ...array_values($proof), ...array_slice($arguments, 1)],
                 $checkout,
                 $environment,
                 timeout: null

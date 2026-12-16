@@ -13,7 +13,7 @@ use RuntimeException;
  * Keeps one private, replaceable recovery record per isolated allocation
  *
  * @phpstan-type ObservedObject array{kind:'containers'|'networks'|'volumes'|'image_tags',
- *     id:string, identity:string, mounts?:list<array{mixed,mixed,mixed}>, driver?:mixed}
+ *     id:string, identity:string, mounts?:list<array{mixed,mixed,mixed}>, driver?:mixed, changed?:bool}
  * @phpstan-type Inventory array<string,ObservedObject>
  * @phpstan-type CleanupResult array{project:string,complete:bool,removed:array<string,int>,
  *     failures:list<string>,recovery:string}
@@ -40,15 +40,6 @@ final class Recovery
         $root = $home.'/.fight-runtime-recovery';
         foreach ([$installation->main, $installation->checkout, $installation->state()] as $path) {
             Native::require(!Native::beneath($root, $path), 'Recovery store overlaps the installation');
-        }
-        WorktreeLayout::check($root);
-        for ($path = $home; $path !== '/'; $path = dirname($path)) {
-            $info = self::info($path);
-            Native::require(
-                $info !== null && in_array($info['uid'], [0, posix_getuid()], true) && ($info['mode'] & 0022) === 0,
-                'Recovery store has an untrusted parent'
-            );
-            self::checkAcl($path);
         }
         $this->directory = $root.'/'.hash('sha256', $installation->main."\0".$installation->checkout);
     }
@@ -84,6 +75,7 @@ final class Recovery
             }
             Native::require($record['phase'] !== 'cleanup', 'Resume the selected down before starting this allocation');
             $record['resources'] = $store->reconcile($record);
+            $store->clearChange($record);
             $record['phase'] = 'preparing';
             $store->save($record);
             $prepare($record['allocation']);
@@ -100,11 +92,13 @@ final class Recovery
 
     /**
      * Records intent and live observations around an authorized Docker effect
+     *
+     * @phpstan-param callable(?string, list<string>): mixed $effect
      */
     public static function change(Installation $installation, callable $effect, bool $compose = false): mixed
     {
         if (!$installation->isolated) {
-            return $effect(null);
+            return $effect(null, []);
         }
 
         $change = static function (self $store, ?array $record) use ($effect, $compose): mixed {
@@ -115,19 +109,30 @@ final class Recovery
                     'Run bin/runtime setup to register this retired allocation before changing it'
                 );
 
-                return $effect(null);
+                return $effect(null, []);
             }
             Native::require($record['phase'] !== 'cleanup', 'Resume the selected down before changing this allocation');
             Native::require($record['phase'] !== 'preparing', 'Resume bin/runtime setup for the original allocation');
             $record['resources'] = $store->reconcile($record);
+            $store->clearChange($record);
             if ($compose) {
                 $store->installation->verifyRecoveryModel($record['allocation']);
+                $record['compose_change'] = bin2hex(random_bytes(16));
             }
             $record['phase'] = 'changing';
             $store->save($record);
-            $result = $effect($record['allocation']);
+            $proof = $store->composeProof($record);
+            if ($proof !== null) {
+                Native::writePrivate($proof, '{}', exclusive: true);
+            }
+            try {
+                $result = $effect($record['allocation'], $proof === null ? [] : ['--file', $proof]);
+            } finally {
+                $store->clearChange($record, forget: false);
+            }
             if (!is_int($result) || $result === 0) {
                 $record['resources'] = $store->reconcile($record, observeChange: true);
+                unset($record['compose_change']);
                 $record['phase'] = 'ready';
                 $store->save($record);
             }
@@ -141,35 +146,69 @@ final class Recovery
     /**
      * Persists cleanup intent before native effects and clears it only after verified completion
      *
-     * @phpstan-param callable(Inventory, callable(): Inventory): CleanupResult $effect
+     * @phpstan-param callable(Inventory, callable(): Inventory, array{int,int}|false|null): CleanupResult $effect
+     * @phpstan-param callable(Inventory, callable(): Inventory, string): CleanupResult $legacyDocker
      * @phpstan-return CleanupResult|null
      */
-    public static function cleanup(Installation $installation, callable $effect): ?array
+    public static function cleanup(Installation $installation, callable $effect, callable $legacyDocker): ?array
     {
-        $needsSlot = static fn (self $store): bool => $store->inventory(null) === []
-            && $store->installation->hasRegisteredSource() && !$store->hasLegacyBuilder();
+        $needsSlot = static function (self $store): bool {
+            $legacy = $store->installation->hasLegacyLocator();
+            $empty = $store->inventory(null) === [];
+            $state = $store->installation->state();
+            Native::require(
+                $legacy || !Native::exists($state.'/output')
+                || (!Native::exists($state.'/allocation.json') && !$store->installation->hasLocator()),
+                'Restore the original recovery record before retiring registered output'
+            );
 
-        $cleanup = static function (self $store, ?array $record) use ($effect, $needsSlot): ?array {
+            return $empty && !$legacy && $store->installation->hasRegisteredSource();
+        };
+        $entered = false;
+        $cleanup = static function (self $store, ?array $record) use ($effect, $needsSlot, &$entered): ?array {
+            $entered = true;
             if ($record === null) {
                 if (!$needsSlot($store)) {
                     return null;
                 }
                 $record = $store->initial();
             }
+            $output = $store->installation->state().'/output';
             $resources = $store->reconcile($record);
             if ($record['phase'] !== 'cleanup') {
                 $record['resources'] = $resources;
+                try {
+                    $record['output'] = WorktreeLayout::directoryIdentity($output, 'Recovery output');
+                } catch (RuntimeException) {
+                    $record['output'] = false;
+                }
+                $store->clearChange($record);
                 $record['phase'] = 'cleanup';
                 $store->save($record);
             } else {
                 $store->checkMounts();
             }
             $verify = static fn (): array => $store->reconcile($record);
-            $result = $effect($resources, $verify);
+            $outputIdentity = array_key_exists('output', $record) ? $record['output'] : false;
+            Native::require(
+                $outputIdentity === null || $outputIdentity === false
+                || (is_array($outputIdentity) && array_keys($outputIdentity) === [0, 1]
+                    && is_int($outputIdentity[0]) && is_int($outputIdentity[1])),
+                'Invalid saved output identity; restore the original recovery record'
+            );
+            $result = $effect(
+                $resources,
+                $verify,
+                is_array($outputIdentity) ? [$outputIdentity[0], $outputIdentity[1]] : $outputIdentity
+            );
             if ($result['complete']) {
                 Native::require($verify() === [], 'Recovery record retained: Docker resources remain');
                 Teardown::requireAbsent($store->installation);
                 $store->checkMounts();
+                Native::require(
+                    WorktreeLayout::directoryIdentity($output, 'Recovery output') === null,
+                    'Recovery record retained: output is still present'
+                );
                 $store->checkRecord();
                 Native::require(@unlink($store->file()), 'Docker cleanup verified; cannot close recovery record');
             }
@@ -177,7 +216,45 @@ final class Recovery
             return $result;
         };
 
-        return self::access($installation, true, $cleanup, $needsSlot);
+        try {
+            return self::access($installation, true, $cleanup, $needsSlot);
+        } catch (RuntimeException $error) {
+            if ($entered || !$installation->hasLegacyLocator(pinned: true)) {
+                throw $error;
+            }
+            $store = new self($installation);
+            WorktreeLayout::check($store->directory);
+            // An otherwise valid slot could be locked by a concurrent registered operation.
+            $slot = self::info($store->directory);
+            if ($slot !== null && in_array($slot['mode'] & 0777, [0700, 0500], true)) {
+                throw $error;
+            }
+            $daemon = $store->daemon();
+            $legacyInventory = static function () use ($installation, $store, $daemon): array {
+                $installation->verifyTeardownIdentity();
+                Native::require(
+                    $installation->hasLegacyLocator(pinned: true) && $store->daemon() === $daemon
+                    && self::info($store->file()) === null
+                    && self::info($store->directory.'/registration.next') === null,
+                    'Cannot substantiate legacy Docker shutdown; restore the original recovery store'
+                );
+
+                return $store->inventory(null);
+            };
+            $resources = $legacyInventory();
+            $verify = static function () use ($legacyInventory, $resources): array {
+                $remaining = $legacyInventory();
+                Native::require(
+                    array_diff_key($remaining, $resources) === []
+                    && $remaining === array_intersect_key($resources, $remaining),
+                    'Legacy Docker inventory changed; restore the original recovery store'
+                );
+
+                return $remaining;
+            };
+
+            return $legacyDocker($resources, $verify, $error->getMessage());
+        }
     }
 
     /**
@@ -223,6 +300,7 @@ final class Recovery
         ?callable $needsSlot = null
     ): mixed {
         $store = new self($installation);
+        $store->checkRoot();
         $directory = $store->directory;
         $root = dirname($directory);
         if (self::info($root) !== null) {
@@ -351,6 +429,23 @@ final class Recovery
     }
 
     /**
+     * Checks the private store and its native account parents
+     */
+    private function checkRoot(): void
+    {
+        $root = dirname($this->directory);
+        WorktreeLayout::check($root);
+        for ($path = dirname($root); $path !== '/'; $path = dirname($path)) {
+            $info = self::info($path);
+            Native::require(
+                $info !== null && in_array($info['uid'], [0, posix_getuid()], true) && ($info['mode'] & 0022) === 0,
+                'Recovery store has an untrusted parent'
+            );
+            self::checkAcl($path);
+        }
+    }
+
+    /**
      * Checks whether the allocation needs registration rather than a legacy locator
      */
     private function canRegister(): bool
@@ -372,8 +467,7 @@ final class Recovery
      */
     private function hasLegacyBuilder(): bool
     {
-        return $this->installation->hasLocator()
-            && !Native::exists($this->installation->state().'/allocation.json')
+        return $this->installation->hasLegacyLocator()
             && Teardown::hasReservedBuilder($this->installation);
     }
 
@@ -405,14 +499,21 @@ final class Recovery
     {
         $this->checkRecord();
         $this->verifyAllocation($record);
-        $live = $this->inventory($record['allocation']);
-        foreach ($live as $key => $resource) {
+        $proof = $record['phase'] === 'changing' ? $this->composeProof($record) : null;
+        $live = $this->inventory($record['allocation'], $proof);
+        foreach ($live as $key => &$resource) {
+            $proven = $resource['changed'] ?? false;
+            unset($resource['changed']);
             $previous = $record['resources'][$key] ?? null;
+            $changing = $record['phase'] === 'changing';
+            $needsProof = $proof !== null && $resource['kind'] === 'containers';
+            $observedChange = $needsProof ? $proven : ($previous === null || $observeChange);
             Native::require(
-                $previous === $resource || ($record['phase'] === 'changing' && ($previous === null || $observeChange)),
+                $previous === $resource || ($changing && $observedChange),
                 'Unobserved or replaced Docker '.$resource['kind'].'; inspect the original allocation'
             );
         }
+        unset($resource);
         $this->verifyAllocation($record);
         $this->checkRecord();
 
@@ -440,11 +541,50 @@ final class Recovery
     }
 
     /**
+     * Returns the unique no-op Compose input used to identify containers created by a pending command
+     *
+     * @param array<string,mixed> $record
+     */
+    private function composeProof(array $record): ?string
+    {
+        $change = $record['compose_change'] ?? null;
+        if ($change === null) {
+            return null;
+        }
+        Native::require(
+            is_string($change) && preg_match('/^[a-f0-9]{32}$/D', $change) === 1,
+            'Invalid Compose change identity; restore the original recovery record'
+        );
+
+        Native::require(!str_contains($this->directory, ','), 'Cannot verify Compose input paths containing commas');
+
+        return $this->directory.'/compose-'.$change.'.json';
+    }
+
+    /**
+     * Removes the no-op input without discarding its recorded path during an unsettled change
+     *
+     * @param array<string,mixed> $record
+     */
+    private function clearChange(array &$record, bool $forget = true): void
+    {
+        $path = $this->composeProof($record);
+        if ($path !== null && self::info($path) !== null) {
+            $this->checkRecord();
+            self::privateEntry($path, 0100000, 0600);
+            Native::require(@unlink($path), 'Cannot clear the pending Compose input');
+        }
+        if ($forget) {
+            unset($record['compose_change']);
+        }
+    }
+
+    /**
      * Lists project-labeled objects and task image tags without reading settings or secrets
      *
      * @phpstan-return Inventory
      */
-    private function inventory(?string $allocation): array
+    private function inventory(?string $allocation, ?string $proof = null): array
     {
         $root = $this->installation->main;
         $project = $this->installation->project;
@@ -467,9 +607,10 @@ final class Recovery
                     'Docker identity unavailable'
                 );
                 $labels = $item['labels'] ?? [];
+                $label = $labels[self::LABEL] ?? null;
+                $owned = $allocation === null ? !array_key_exists(self::LABEL, $labels) : $label === $allocation;
                 Native::require(
-                    ($labels[self::LABEL] ?? null) === $allocation
-                    && ($noun === 'image' || ($labels['com.docker.compose.project'] ?? null) === $project),
+                    $owned && ($noun === 'image' || ($labels['com.docker.compose.project'] ?? null) === $project),
                     'Docker '.$kind.' do not match the recovery allocation; restore original evidence'
                 );
                 $key = $kind.':'.($item['name'] ?? $id);
@@ -486,6 +627,11 @@ final class Recovery
                     }
                     sort($mounts);
                     $result[$key]['mounts'] = $mounts;
+                    if ($proof !== null) {
+                        // Compose records the input path without changing the merged service hash.
+                        $files = $labels['com.docker.compose.project.config_files'] ?? '';
+                        $result[$key]['changed'] = in_array($proof, explode(',', $files), true);
+                    }
                 }
                 if ($noun === 'volume') {
                     $result[$key]['driver'] = $item['driver'];
