@@ -440,7 +440,41 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   await pi.close();
   const resumed = await adapter(cwd, pi.entries, pi.sessionId);
   const after = git(cwd, 'worktree', 'list', '--porcelain');
-  assert.equal((await resumed.input(command + ' --revise ' + request))?.action, 'transform', resumed.notices.at(-1));
+  const active = join(run, '../active');
+  const resumedBefore = [...resumed.entries], resumedSelection = (await resumed.status()).workflow;
+  const restoredRefs = git(cwd, 'show-ref');
+  resumed.ui.confirm = () => assert.fail('A read-only shortcut must not prompt');
+  const readOnly = await resumed.input(command + ' --revise Just give me the proposed validation wording. No changes yet.');
+  assert.equal(existsSync(active), false, 'A read-only shortcut must not claim the Build');
+  assert.equal(readOnly, undefined, 'A read-only shortcut must stay in conversation, without an Engineer instruction');
+  assert.deepEqual(resumed.entries, resumedBefore);
+  assert.deepEqual((await resumed.status()).workflow, resumedSelection);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
+  assert.equal(git(cwd, 'show-ref'), restoredRefs);
+  assert.equal(git(remote, 'show-ref'), remoteRefs);
+  resumed.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Start this PR revision?');
+    assert.ok(message.includes(restored));
+    assert.equal(existsSync(active), false);
+    return false;
+  };
+  const shortcut = command + ' --revise ' + request;
+  assert.deepEqual(await resumed.input(shortcut), { action: 'handled' });
+  assert.match(resumed.notices.at(-1), /Revision paused/);
+  assert.equal(existsSync(active), false);
+  assert.deepEqual(resumed.entries, resumedBefore);
+  let confirmed = false;
+  resumed.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Start this PR revision?');
+    assert.ok(message.includes(restored));
+    assert.equal(existsSync(active), false);
+    confirmed = true;
+    return true;
+  };
+  const continued = await resumed.input(shortcut);
+  assert.equal(continued?.action, 'transform', resumed.notices.at(-1));
+  assert.match(continued.text, /fresh Engineer/);
+  assert.equal(confirmed, true);
   assert.equal((await resumed.status()).workflow.checkout, restored);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
   const { checkPublicationStage } = await import('../src/build/repair-owner.mjs');
@@ -465,8 +499,8 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const revised = git(restored, 'rev-parse', 'HEAD');
   assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');
   assert.throws(() => binding.check(), /candidate changed/);
-  const settle = (role, fields) => {
-    const attempt = join(run, role), row = { ...dispatch, ...fields, role, attempt, parent: pi.sessionId, executionSettled: true,
+  const settle = (role, fields, name = role) => {
+    const attempt = join(run, name), row = { ...dispatch, ...fields, role, attempt, parent: pi.sessionId, executionSettled: true,
       state: 'completed', admitted: true, revisionPublication: publication };
     mkdirSync(attempt);
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
@@ -534,7 +568,23 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const delivery = checkPublicationStage(reopened.ctx, deliver, reopened.entries);
   assert.deepEqual(delivery.publication, publication);
   delivery.check();
+  // A newer completed Land on the same branch ends the interrupted-restoration path.
+  git(restored, 'push', 'origin', branch);
+  advertised = revised;
+  settle('land', { head: revised, session: randomUUID(), upstreamStatus: 'completed', acceptance: false, reason: null,
+    publication: { ...publication, head: revised } }, 'revised-land');
   await reopened.close();
+  const retained = await adapter(cwd, reopened.entries, pi.sessionId);
+  const retainedRegistrations = git(cwd, 'worktree', 'list', '--porcelain');
+  retained.ui.confirm = () => assert.fail('A clean retained checkout does not require restoration confirmation');
+  const nextRevision = await retained.input(command + ' --revise Update the validation message and its help text');
+  assert.equal(nextRevision?.action, 'transform', retained.notices.at(-1));
+  assert.match(nextRevision.text, /fresh Engineer/);
+  assert.ok(nextRevision.text.includes(revised));
+  assert.equal((await retained.status()).workflow.checkout, restored);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), retainedRegistrations);
+  assert.equal(retained.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
+  await retained.close();
 });
 
 test('Return to Build uses its own checkout and accounting after other work in the same session', async t => {

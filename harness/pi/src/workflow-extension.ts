@@ -194,10 +194,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
     publishWorkflow(manager, workflow);
     return true;
   };
+  const restorationPath = (run: RecoveredBuild) => run.publication?.removed ||
+    (run.restoration && run.restoration.afterEntry === run.latest);
   const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision }: PendingBuild): Promise<Recovery> => {
     let current = run;
     let approvedEdits: string | undefined;
-    if (revision && (run.publication.removed || run.restoration && run.restoration.afterEntry === run.latest)) {
+    if (revision && restorationPath(run)) {
       current = await locateBuild(ctx, run.task);
       if (!isDeepStrictEqual(current, run)) throw Error('The original Build or exact open publication changed while resuming.');
       if (!await selectRecovered(ctx, current, requestedCheckout, { restore: true })) return false;
@@ -392,11 +394,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nTell Pi what to revise on this PR if you want to start work.`, 'info');
                 return { action: 'handled' as const };
               }
-              if (revise && revision && run.publication.removed && !plainRevision.test(revision)) return;
-              if (revision && (ordinaryRevision || run.publication.removed) && !await ctx.ui.confirm(
+              const restoring = restorationPath(run);
+              if (revise && revision && restoring && !plainRevision.test(revision)) return;
+              if (revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
                 run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
                 `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
-                (run.publication.removed ? 'This can restore a local worktree on the original branch. If you previously asked to keep it retired, confirm only if you now authorize restoring it for this revision. ' : '') +
+                (run.publication.removed ? 'This can restore a local worktree on the original branch. If you previously asked to keep it retired, confirm only if you now authorize restoring it for this revision. ' :
+                  restoring ? `Pi will reuse the restored checkout at ${run.checkout}. Confirm only if you authorize working there for this revision. ` : '') +
                 'Your other limits still apply; this does not authorize publication.')) {
                 ctx.ui.notify('Revision paused. No Build work started.', 'info');
                 return { action: 'handled' as const };
