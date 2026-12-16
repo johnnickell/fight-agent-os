@@ -23,6 +23,8 @@ authority.
 
 Resolve the exact approved TASK before setting up or dispatching a stage. Clarify an ambiguous target instead
 of guessing or decomposing a TICKET. The current request sets the scope, not the saved workflow selection.
+Identify the deliverable and [translate inherited manual checks at intake](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable)
+without dropping a required outcome.
 
 Verify origin, TASK approval and blockers, branch, base, status, active ownership and any existing PR.
 Apply the [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). On fresh Build,
@@ -187,6 +189,10 @@ acceptance and the original invocation's publication scope. Cleanup-only scope r
 
 ## Advance by evidence
 
+In stage requests, carry the [deliverable and current checks](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable),
+separate future observations and name the agent responsible for any gap. Do not copy older manual test assignments
+into a request or turn an advisory suggestion into a condition of advancement.
+
 If a provider safeguard stops a stage, stop the affected activity and record the diagnostic and any partial
 effects in the ledger. When the maintainer explicitly withdraws that activity, check the revised TASK and
 record the decision alongside the original outcome. Carry the exclusion into Engineer, Review and QA,
@@ -213,6 +219,11 @@ ordering neither changes other TASKs nor permits advancement from a negative or 
   For UI/TUI carry the owning capture procedure,
   terminal authority and bridge prerequisites; inspect comparable real captures, never fabricate missing images.
 - Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge checks and complete eligible cleanup in the same run.
+
+For a settled QA INCOMPLETE, distinguish an actual evidence gap from a prior demand for an operator test.
+Send the original report and underlying criterion to fresh independent QA for
+[evidence recovery](../../../docs/engineering/QA.md#recover-missing-evidence) when there is a specific way to
+reassess it. Keep the same candidate and repair count. A confirmed defect still routes to Engineer.
 
 For a settled QA INCOMPLETE and a clear [operator-directed exclusion](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions),
 record the decision in the existing ledger and carry it, the original report and any separate limits in a fresh

@@ -18,7 +18,10 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    [Publish planning and documentation](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
    then continue at step 4 for applicable owned resources and step 5 for the handoff. A Build or Sync worker
    stays bound to its assigned implementation. For implementation publication, check current independent Review and applicable QA
-   PASS/criterion-specific N/A. A current FAIL/INCOMPLETE cannot be replaced by an older pass. For a PASS
+   PASS/criterion-specific N/A against the [current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+   Do not turn future live checks in a plan into delivery conditions for the edit, or count a walkthrough as live proof.
+   A current FAIL/INCOMPLETE cannot be replaced by an older pass. Route required gaps to the agent who can resolve
+   them; neither an advisory suggestion nor a voluntary operator preview is a delivery condition. For a PASS
    with [authorized QA exclusions](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions),
    carry the excluded scenarios and untested behavior into the delivery handoff and PR verification summary.
 2. **Bind the subject.** Verify target origin/live default/policy/base, exact checkout/ref/OIDs, canonical reports,
