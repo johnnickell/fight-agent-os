@@ -18,10 +18,10 @@ with Diagram(
         conversation = Node("Qualified, uncertain or read-only request\nContinue in conversation without claiming\nthe Build or allocating a checkout", nodeid="conversation")
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; check receipt, Git refs and live PR\nFor a legacy receipt, prove ancestry before trusting the head", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
-        retained = Node("3a. Retained checkout\nClaim original Build; verify clean head\nor confirm matching pending edits", nodeid="retained")
+        retained = Node("3a. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
         restore = Node("3b. Open PR, restoration anchored to last Land\nConfirm permission to restore or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
         merged = Node("3c. Merged PR, reopened TASK\nVerify merge, runnable TASK and refs\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
-        admission = Node("repair-owner.mjs + stages.mjs\n4. Recheck exact proof at preflight and worker binding\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
+        admission = Node("history.mjs + repair-owner.mjs + stages.mjs\n4. Recheck proof at preflight and worker binding\nKeep the verified checkout change in stage history,\nwith the original model choices and repair counts\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
         hold = Node("Hold on changed proof or competing ownership\nIf a worker never bound, verify the settled refusal\nand current proof before retrying only that role", nodeid="hold")
         archive = Node("5. For revised Review or QA, retain\nand verify prior canonical report bytes", nodeid="archive")
 
