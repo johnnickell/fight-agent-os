@@ -1,7 +1,8 @@
 # Local Build SDK and retained Sync flow
 
-This diagram and the [Build recovery trace](build-recovery.md) are historical. For current procedures, see
-[Build recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery) and the
+This diagram and the [earlier Build recovery trace](build-recovery.md) are historical. See the
+[current TASK scope recovery flow](build-scope-recovery.md) for adoption, SDK admission and retry. For
+procedures, see [Build recovery](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery) and the
 [Sync SDK protocol](../../../.pi/skills/sync/SKILL.md#sdk-request-and-recovery).
 
 ![All-role SDK Build default and distinct Sync process path](workflow-flow.png)
