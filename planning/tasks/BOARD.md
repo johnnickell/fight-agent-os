@@ -502,7 +502,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00662](00662-TASK.md) | Prevent interrupted archive writes from truncating Markdown | — (standalone bug) | done | — | [PR #403](https://github.com/johnnickell/fight-agent-os/pull/403) |
 | 2 | [TASK-00702](00702-TASK.md) | Finish Project encapsulation and establish the PHP refactor rules | — (standalone chore) | done | — | [PR #443](https://github.com/johnnickell/fight-agent-os/pull/443) |
 | 2 | [TASK-00721](00721-TASK.md) | Allocate isolated Build and human QA checkouts outside the main mount | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #490](https://github.com/johnnickell/fight-agent-os/pull/490) |
-| 2 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | — (standalone bug) | done | — | — |
+| 2 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | — (standalone bug) | done | — | [PR #526](https://github.com/johnnickell/fight-agent-os/pull/526) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |
