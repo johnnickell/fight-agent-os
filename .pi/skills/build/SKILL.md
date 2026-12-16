@@ -209,9 +209,17 @@ ordering neither changes other TASKs nor permits advancement from a negative or 
 - Review: current canonical ACCEPT with Standards/Spec passes → applicable independent QA. Findings → bounded
   Engineer repair; evidence-only gaps → their owner, not speculative source edits.
 - QA: current canonical PASS or justified criterion-specific N/A → authorized Land. FAIL → Engineer;
-  INCOMPLETE → exact prerequisite. No UI does not mean no QA. For UI/TUI carry the owning capture procedure,
+  INCOMPLETE → exact prerequisite or independent QA scope reconciliation below. No UI does not mean no QA.
+  For UI/TUI carry the owning capture procedure,
   terminal authority and bridge prerequisites; inspect comparable real captures, never fabricate missing images.
 - Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge checks and complete eligible cleanup in the same run.
+
+For a settled QA INCOMPLETE and a clear [operator-directed exclusion](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions),
+record the decision in the existing ledger and carry it, the original report and any separate limits in a fresh
+QA request on the same candidate. Dispatch QA normally on the original Build run with `repair: false`, unchanged
+repair usage and the original pins. No second approval, manual rerun or Engineer repair is needed for a scope
+reconciliation. Build does not edit the QA report or advance to Land on INCOMPLETE. Require the new current
+independent disposition. Carry the excluded scenario, untested behavior and separate limits into authorized Land.
 
 Match TASK/branch/base/head/status, independence, findings and limitations before advancement. Never select an
 older PASS over newer failure. [Qualify gate reuse](../../../docs/engineering/EXECUTION.md#gate-evidence-reuse):
