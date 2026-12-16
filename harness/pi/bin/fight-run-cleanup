@@ -66,9 +66,9 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def entry(path):
+def entry(path, dir_fd=None):
     try:
-        return path.lstat()
+        return os.stat(path, dir_fd=dir_fd, follow_symlinks=False)
     except FileNotFoundError:
         return None
 
@@ -78,6 +78,8 @@ def identity(info):
 
 
 def version(info):
+    if info is None:
+        return None
     return (*identity(info), info.st_mode, info.st_uid, info.st_gid, info.st_nlink,
             info.st_size, info.st_mtime_ns, info.st_ctime_ns)
 
@@ -118,12 +120,14 @@ def open_file(path):
 def read_local(path, private=False):
     require(path.resolve(strict=True) == path, f'Aliased file: {path}')
     with open_file(path) as handle:
+        info = os.fstat(handle.fileno())
         if private:
-            require(stat.S_IMODE(os.fstat(handle.fileno()).st_mode) == 0o600,
-                    f'Use mode 0600: {path}')
+            require(stat.S_IMODE(info.st_mode) == 0o600, f'Use mode 0600: {path}')
+        observed = version(info)
         data = handle.read(32 * 1024 * 1024 + 1)
         require(len(data) <= 32 * 1024 * 1024, f'Local input is too large: {path}')
-        return data
+        require(version(entry(path)) == observed, f'Local input changed during read: {path}')
+        return data, observed
 
 
 class Project:
@@ -149,10 +153,10 @@ class Project:
                    'identity': identity(directory(self.common))}
         self.runs = self.main / '.runs'
         self.rules = {}
-        self.policy = None
+        self.policy = self.policy_version = None
         path = self.main / POLICY
         if entry(path):
-            content = read_local(path)
+            content, self.policy_version = read_local(path)
             committed = command('git', '-C', self.main, '--no-replace-objects', 'show',
                                 f'HEAD:{POLICY}').stdout
             require(content == committed, 'Use the committed canonical-main ownership rules')
@@ -461,7 +465,7 @@ def operate(project, batch, args):
     if args.command != 'apply':
         require(exists, 'No manifest: no reviewed batch has started')
     probe = manifest if exists else batch / 'plan.json'
-    raw = read_local(probe, private=True)
+    raw, probe_version = read_local(probe, private=True)
     require(digest(raw) == args.sha256, 'Reviewed plan or manifest digest does not match')
     plan = json.loads(raw)
     binding, action, items = (plan[key] for key in ('binding', 'action', 'items'))
@@ -496,7 +500,8 @@ def operate(project, batch, args):
                 refreshed = Project(project.checkout)
                 require(refreshed.binding(refreshed.batch(args.batch)) == binding,
                         'Project or recovery directory changed')
-                require(read_local(probe, private=True) == raw, 'Reviewed plan or manifest changed')
+                require(read_local(probe, private=True) == (raw, probe_version),
+                        'Reviewed plan or manifest changed')
                 refreshed.eligible(name, action, batch)
                 versions = {}
                 require(state(source, dest, item['tree'], device, versions) == current,
@@ -508,17 +513,24 @@ def operate(project, batch, args):
                     if not exists:
                         save_manifest(batch, raw, batch_fd)
                         exists, probe = True, manifest
-                    # Observe consumers again after Git, hashing and manifest sync. Check the
-                    # recorded stat versions afterward without reopening files or rehashing the tree.
+                        persisted, probe_version = read_local(manifest, private=True)
+                        require(persisted == raw, 'Recovery manifest changed after publication')
+                    # After the slow observations, compare stat versions without reopening files
+                    # or rehashing the tree.
                     docker_check((source, dest))
                     host_check(old, probe)
                     with timed('snapshotMs'):
                         for path, observed in versions.items():
                             require(version(path.lstat()) == observed, f'Endpoint changed during checks: {path}')
                     refreshed.check_locks(name)
+                    require(identity(directory(refreshed.common)) == binding['project']['identity'],
+                            'Git common directory changed at rename')
                     require(refreshed.binding(batch) == binding, 'Parent identity changed at rename')
-                    require(version(os.stat(old.name, dir_fd=fds[old.parent], follow_symlinks=False)) ==
-                            versions[old], 'Source changed at rename')
+                    require(version(entry(refreshed.main / POLICY)) == refreshed.policy_version,
+                            'Ownership rules changed at rename')
+                    require(version(entry(old.name, fds[old.parent])) == versions[old], 'Source changed at rename')
+                    require(version(entry(manifest.name, batch_fd)) == probe_version,
+                            'Recovery manifest changed at rename')
                     with timed('renameMs'):
                         rename_exclusive(fds[old.parent], old.name, fds[new.parent], new.name)
                         os.fsync(runs_fd)
