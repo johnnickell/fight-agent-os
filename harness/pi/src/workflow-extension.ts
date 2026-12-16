@@ -395,7 +395,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 return { action: 'handled' as const };
               }
               const restoring = restorationPath(run);
-              if (revise && revision && restoring && !plainRevision.test(revision)) return;
+              if (revise && revision && (restoring || run.restorationTransition) && !plainRevision.test(revision)) return;
               if (revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
                 run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
                 `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +

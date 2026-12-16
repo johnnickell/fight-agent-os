@@ -271,11 +271,13 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
   const reviewHead = !publicationRetry && !refusal && (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
+  const transition = restorationTransition(checkpoints, task, active?.data);
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed, ...(publicationRetry && { publicationRetry }),
     limit: publicationRetry || refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
+    ...(transition && { restorationTransition: transition }),
     ...(retryWarning && { retryWarning }),
     checkpoint: checkpoints.at(-1).id };
 }

@@ -390,6 +390,10 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   pi.ui.confirm = async () => { confirmations++; return true; };
   const selection = (await pi.status()).workflow;
   const remoteRefs = git(remote, 'show-ref');
+  const readOnlyShortcuts = [
+    command + ' --revise Just give me the proposed validation wording. No changes yet.',
+    command + ' --revise ' + request + ' but only as a proposal for now',
+  ];
   for (const input of [
     `${request}; do not create a worktree. Just tell me what would change.`,
     `${request}; leave the worktree retired.`,
@@ -400,6 +404,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     `${request}?`,
     'What would you change about the validation message on this PR?',
     command + ' --revise ' + request + '; leave the worktree retired.',
+    ...readOnlyShortcuts,
     'yes',
   ]) {
     assert.equal(await pi.input(input), undefined, input);
@@ -462,17 +467,26 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const resumed = await adapter(cwd, pi.entries, pi.sessionId);
   const after = git(cwd, 'worktree', 'list', '--porcelain');
   const active = join(run, '../active');
-  const resumedBefore = [...resumed.entries], resumedSelection = (await resumed.status()).workflow;
-  const restoredRefs = git(cwd, 'show-ref');
-  resumed.ui.confirm = () => assert.fail('A read-only shortcut must not prompt');
-  const readOnly = await resumed.input(command + ' --revise Just give me the proposed validation wording. No changes yet.');
-  assert.equal(existsSync(active), false, 'A read-only shortcut must not claim the Build');
-  assert.equal(readOnly, undefined, 'A read-only shortcut must stay in conversation, without an Engineer instruction');
-  assert.deepEqual(resumed.entries, resumedBefore);
-  assert.deepEqual((await resumed.status()).workflow, resumedSelection);
-  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
-  assert.equal(git(cwd, 'show-ref'), restoredRefs);
-  assert.equal(git(remote, 'show-ref'), remoteRefs);
+  const resumedBefore = [...resumed.entries];
+  const assertReadOnlyShortcuts = async pi => {
+    const entries = [...pi.entries], selection = (await pi.status()).workflow;
+    const registrations = git(cwd, 'worktree', 'list', '--porcelain');
+    const refs = git(cwd, 'show-ref'), publishedRefs = git(remote, 'show-ref');
+    const checkoutState = state(restored);
+    pi.ui.confirm = () => assert.fail('A read-only shortcut must not prompt');
+    for (const input of readOnlyShortcuts) {
+      const result = await pi.input(input);
+      assert.equal(existsSync(active), false, `A read-only shortcut must not claim the Build (result: ${result?.action})`);
+      assert.equal(result, undefined, 'A read-only shortcut must stay in conversation, without an Engineer instruction');
+      assert.deepEqual(pi.entries, entries);
+      assert.deepEqual((await pi.status()).workflow, selection);
+      assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+      assert.equal(git(cwd, 'show-ref'), refs);
+      assert.equal(git(remote, 'show-ref'), publishedRefs);
+      assert.deepEqual(state(restored), checkoutState);
+    }
+  };
+  await assertReadOnlyShortcuts(resumed);
   resumed.ui.confirm = async (title, message) => {
     assert.equal(title, 'Start this PR revision?');
     assert.ok(message.includes(restored));
@@ -583,8 +597,9 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   await reopened.close();
   const retained = await adapter(cwd, reopened.entries, pi.sessionId);
   const retainedRegistrations = git(cwd, 'worktree', 'list', '--porcelain');
+  await assertReadOnlyShortcuts(retained);
   retained.ui.confirm = () => assert.fail('A clean retained checkout does not require restoration confirmation');
-  const nextRevision = await retained.input(command + ' --revise Update the validation message and its help text');
+  const nextRevision = await retained.input(command + ' --revise Change the help text on this PR');
   assert.equal(nextRevision?.action, 'transform', retained.notices.at(-1));
   assert.match(nextRevision.text, /fresh Engineer/);
   assert.ok(nextRevision.text.includes(revised));
