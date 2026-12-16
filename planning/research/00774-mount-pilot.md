@@ -46,8 +46,7 @@ remain necessary. None of these observations authorize removal if backing or con
 2. Prepare locked dependencies, project images (`./bin/up --worktree "$PWD" --build-only`), the verified
    task HTTPS model and assets **before** starting the matched cold timer. Build baseline assets with
    `./bin/client build`. Keep the prepared ingress model in the selected runtime for both layouts. For the
-   matched cold boundary and common start sequence see step 5; the earlier warm baseline measurement used
-   another `./bin/up --worktree "$PWD"` on an already running, migrated stack. Fetch the script from
+   matched cold and warm boundaries and common start sequence see step 5. Fetch the script from
    `manifest.json` over verified HTTPS. Compare asset hashes, generated-file counts and `du -sk` and `du -sb`
    from the same CLI image. Check `./bin/client versions`, `vendor/autoload.php`, and that FPM can read but
    cannot write the build mount. Run the debugger check below. Restart only the task FPM and gateway and
@@ -94,10 +93,19 @@ remain necessary. None of these observations authorize removal if backing or con
    successful GET of `/api/v1/auth/csrf`. In both layouts allow up to 40 tries, waiting 250 ms after each
    miss. Stop at the first successful pair; check `./bin/https check-ingress` and inspect the live mounts
    separately afterward.
-   The earlier pilot warm sample repeated its start on a running stack, without migration. The matched pair
-   uses a prepared ingress model and prebuilt images in both layouts, not the full `bin/up` invocation,
-   which checks the image build and regenerates the default model. Do not apply the overlay blindly to
-   a checkout with custom runtime mounts.
+
+   For each matched **warm** sample, first confirm all seven task services are running and healthy, the
+   expected asset mount serves the matching script, and the same HTTPS root/CSRF check passes. Time the
+   same sequence as cold, starting at `./bin/database start`, but skip `./bin/database migrate` in both
+   layouts (keep the migration currency check). Stop at the first pair of HTTP 200 responses with verified
+   TLS and the root marker. Check that the service IDs are unchanged during the timer. Keep image and asset
+   builds, ingress preparation, mount switching, and the separate ingress check out of both timers. For a
+   warm-only recheck, switch only the three asset consumers outside the timer with
+   `--profile https --profile mail up -d --no-build --no-deps --wait --wait-timeout 120 web https_php https`
+   using the overlay to enter the pilot and no overlay to restore. This keeps the same disposable task
+   database and storage running. After restoring and verifying binds, host manifest and served asset hash,
+   check that no container mounts the owned volume, remove it and verify native absence. Do not apply the
+   overlay to a checkout with custom or unqualified runtime mounts.
 6. In each run, temporarily add a Twig `include ... ignore missing` of a new synthetic file to the client
    shell, keeping the original host bytes. Confirm via verified HTTPS that the response sees the newly
    created marker, its edited contents, its disappearance after rename, its return after rename back and
@@ -132,33 +140,39 @@ invocations in both task PHP containers. Remove only the unchanged synthetic hos
 
 ## Observed results
 
-macOS 26.6.2 (arm64), OrbStack 2.2.5, Docker Engine 29.8.2 and Compose 5.5.0. One successful sequential
-sample per variant and measured operation, baseline then pilot. In the matched pair, cold means no task
-containers, data volumes or private networks, not an empty image cache or a fresh dependency install.
-Warm means rechecking an already running stack; the separate FPM/gateway restart checked recovery.
-Both runs used existing locked dependencies and shared caches; the second could inherit warmer caches.
-These are wall-clock observations, not estimates or claims of speedup.
+macOS 26.6.2 (arm64), OrbStack 2.2.5, Docker Engine 29.8.2 and Compose 5.5.0. One successful sample per
+layout for each row, baseline then pilot. Matched cold means no task containers, data volumes or private
+networks, not an empty image cache or a fresh dependency install. Matched warm means rechecking an
+already running, healthy stack, not timing startup after a stop. The separate FPM/gateway restart checked
+recovery. The runs used existing locked dependencies and shared caches; the second layout could inherit
+warmer caches. These are wall-clock observations, not estimates or claims of speedup.
 
 | Measure | Baseline | Pilot |
 | --- | ---: | ---: |
 | Client build (s) | 12.59 | 12.93 |
 | Original startup observations, **not comparable** (s) | 33.43, database already running | 38.89, database created inside timer |
 | Matched cold service start through verified HTTPS root/CSRF (s) | 34.66 | 40.09 |
-| Warm running-stack check through HTTPS readiness (s) | 8.27 | 6.11 |
+| Original warm observations, **not comparable** (s) | 8.27, full `bin/up` | 6.11, scoped prebuilt startup |
+| Matched warm recheck through verified HTTPS root/CSRF (s) | 5.56 | 5.44 |
 | Host create, edit, rename away, rename back, delete (ms; one HTTP request each) | 82.0, 84.1, 87.9, 78.2, 88.7 | 96.2, 89.5, 82.8, 83.8, 89.2 |
 | Selected build directory, reported allocated KiB / apparent bytes | 3,092 / 3,063,804 | 3,092 / 3,065,252 |
 | Native cleanup, including exact external volume deletion for pilot (s) | 17.77 | 6.11 |
 
-The original baseline included `bin/up` and its cached image-build check; the original pilot used prebuilt
-images and the scoped Compose steps. Neither original startup figure includes the client build, and the
-baseline database had already started. The matched pair excludes image and asset build, volume seeding,
-certificate/model preparation, and post-readiness checks on both sides. The pilot alone parses the overlay
-on its application Compose calls. An initial attempt checked ingress before the task route was ready and
-failed TLS; it is not a timing sample. The matched pair used the same bounded application readiness check
-before the separate ingress probe. Both successful samples needed zero failed polls after gateway reload.
-The `du` figures are only for the selected build tree as seen from Linux, not host free space or total
-Docker VM allocation. No permission repair or data recovery was needed. The pilot adds three manual steps:
-seed the volume's ownership, supply the separate writer/reader mounts, and remove the external volume separately.
+The original baseline startup timers included `bin/up` and its cached image-build and ingress preparation;
+original pilot timers used prebuilt images, and its warm timer included a separate ingress probe. Neither
+original cold figure includes the client build, and the baseline database had already started. Keep those
+figures as history, not matched comparisons. Both matched pairs excluded image and asset builds, volume
+seeding, certificate/model preparation and post-readiness checks. Only the pilot parsed the extra Compose
+file. A cold rehearsal checked ingress before the task route was ready and failed TLS; it is not a sample.
+All four matched samples needed zero failed polls after gateway reload. For the warm pair, no task service
+was recreated inside either timer. PostgreSQL, the test database, SeaweedFS and Mailpit also kept their
+container IDs while switching layouts and restoring the ordinary binds.
+
+The timed client builds used the same dependency check, package build and client build, with the volume
+seed outside the timer. The original host edit probes used the same file operations and HTTPS checks in
+both layouts. The `du` figures cover only the selected build tree as seen from Linux, not host free space
+or total Docker VM allocation. No permission repair or data recovery was needed. The pilot adds three
+manual steps: seed ownership, supply the separate writer and reader mounts, and retire the external volume.
 
 Both runs generated 47 files with matching manifest and HTTPS JavaScript SHA-256s across builds and service
 restart. FPM read dependencies and the manifest but could not write the build mount. Composer autoload and
@@ -186,7 +200,11 @@ Source, installed dependencies, the runtime locator/configuration and tooling ca
 registered Build checkout. This is an actual scoped **runtime down**, not a
 source `finish` measurement. A source-consumer precheck already held on an active or unknown host cwd,
 writer or reader before the experiment; nothing here qualifies removal of the Build checkout. The cleanup
-delta is one sample with both output trees already small. It is not evidence of fewer source or runtime holds.
+comparison times the same scoped down with the pilot's required volume retirement included. The original
+pilot also had one tiny host sentinel in its output tree. One pair is not evidence of faster cleanup or fewer
+source or runtime holds. The warm-only recheck restored the ordinary bind model without tearing down the
+assessment stack. The host manifest and served asset hash stayed the same; the temporary volume and seed tag
+were absent afterward, and peer identities and front-door readiness were unchanged.
 
 ## Guarded finish on separate fixtures
 
