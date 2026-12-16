@@ -81,9 +81,9 @@ The next priority is finishing an isolated worktree without interrupting another
 stack behind. Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can
 start.
 
-1. [Qualify live mounts on OrbStack](tasks/00769-TASK.md) and independently
-   [preserve ownership and recovery](tasks/00770-TASK.md). A running container can still read the original
-   files after its configured path is replaced. Record a platform limit if the two cases cannot be distinguished.
+1. [Preserve ownership and recovery](tasks/00770-TASK.md). The [OrbStack runbook](../docs/engineering/LOCAL_TOOLING.md#qualify-a-live-docker-mount-on-orbstack)
+   explains why a running container can still read the original files after its configured path is replaced.
+   Keep source when the live backing or its relationship to a protected directory cannot be verified.
 2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
    before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
    state while completing safe shutdown. Recheck native ownership on resume.
