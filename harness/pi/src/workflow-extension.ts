@@ -312,10 +312,10 @@ export default function installWorkflow(pi: ExtensionAPI) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(event.text.trim());
         const revision = revise?.[2]?.trim();
         const selection = revise ? `/skill:build ${revise[1]}` : event.text;
-        const requested = new WorkflowAccess('local', { checkout: ctx.cwd });
+        let requested: ReturnType<typeof WorkflowAccess.parseInput>;
         try {
-          requested.input(selection, event.source, hasSkill);
-          if (!requested.taskId) {
+          requested = WorkflowAccess.parseInput(selection, event.source, hasSkill);
+          if (!requested?.taskId) {
             ctx.ui.notify('Select one TASK with /skill:build TASK-NNNNN. Your workflow is unchanged.', 'warning');
             return { action: 'handled' as const };
           }
@@ -329,8 +329,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if (!ctx.isIdle() || pendingBuild) throw new Error('Wait for the current Pi operation to settle before selecting Build.');
             if (!ctx.sessionManager.getSessionFile()) throw new Error('Build needs a saved Pi session. Restart Pi without --no-session.');
             const task = requested.taskId!, manager = ctx.sessionManager;
-            const command = `/skill:build ${task}`, text = selection.trim(), path = requested.checkout;
-            const explicit = path && [path, `"${path}"`, `'${path}'`].some(value => text === `${command} --checkout ${value}`) ? path : undefined;
+            const command = `/skill:build ${task}`, scope = requested.buildScope;
+            const explicit = scope ?? undefined;
             const locate = () => locateBuild(ctx, task, explicit);
             const run = await locate();
             const merged = run.merged ?? (!run.revisionReady && run.reopening?.merged);
@@ -342,7 +342,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               throw new Error(`${task}: this revision command needs a description and a settled open PR with its retained checkout. An ordinary local edit does not require this command.`);
             }
             if (run.file) {
-              if (run.revisionReady && !revision && !run.publication.removed && (text === command || explicit)) {
+              if (run.revisionReady && !revise && !run.publication.removed && scope !== undefined) {
                 if (explicit && explicit !== run.previous.checkout) {
                   throw new Error(`${task}: requested checkout ${explicit} does not match the verified Build checkout ${run.previous.checkout}.`);
                 }
@@ -350,7 +350,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 return { action: 'handled' as const };
               }
               const requestedCheckout = run.merged || run.initialCheckout ? explicit : undefined;
-              if (text !== command && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
+              if (scope !== null && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
               if (run.publication?.removed) {
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nReconcile the original checkout with its owner before requesting a revision.`, 'info');
                 return { action: 'handled' as const };

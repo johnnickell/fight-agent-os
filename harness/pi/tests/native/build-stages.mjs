@@ -946,12 +946,32 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       const index = execFileSync('git', ['-C', checkout, 'rev-parse', '--path-format=absolute', '--git-path', 'index'], { encoding: 'utf8' }).trim();
       const readIndex = () => [readFileSync(index), statSync(index, { bigint: true }).mtimeNs];
       const savedIndex = readIndex(), savedLedger = readFileSync(ledger);
-      await statusHost.session.prompt(`${statusCommand} --checkout "${checkout}"`);
-      assert.ok(hasStatus(statusNotices) && observedWhileOwned, 'the matching checkout reports current status just like the bare command');
+      const missingStatus = [];
+      for (const input of [
+        `${statusCommand} --checkout "${checkout}"`,
+        `${statusCommand} --checkout ${checkout}/`,
+        `${statusCommand} --checkout  ${checkout}`,
+        `/skill:build  ${task}\t--checkout\t'${checkout}/.'  `,
+        `/skill:build  ${task}  `,
+      ]) {
+        statusNotices.length = 0;
+        await statusHost.session.prompt(input);
+        if (!hasStatus(statusNotices)) missingStatus.push({ input, notices: [...statusNotices] });
+      }
+      assert.ok(observedWhileOwned, 'status reports current facts even with a live writer');
       statusNotices.length = 0;
       await statusHost.session.prompt(`${statusCommand} --checkout "${root}"`);
       assert.ok(!hasStatus(statusNotices));
       assert.ok(statusNotices.some(message => message.includes(root) && message.includes(checkout)), 'a conflicting registered checkout identifies both paths');
+      for (const input of [
+        `${statusCommand} --preview --checkout ${checkout}`,
+        `${statusCommand} --checkout "${checkout}" --preview`,
+        `${statusCommand} --checkout ${checkout}/ --preview/..`,
+      ]) {
+        statusNotices.length = 0;
+        await statusHost.session.prompt(input);
+        assert.ok(statusNotices.length && !hasStatus(statusNotices), `unsupported scope reported status: ${input}`);
+      }
       await new Promise(resolve => setImmediate(resolve));
       assert.equal(statusSwitch, undefined, 'status must not reopen the Build session');
       assert.equal(existsSync(ownerFile), false, 'cross-session status must not reserve the Build');
@@ -972,6 +992,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.ok(hasStatus(originalNotices));
       assert.deepEqual(readFileSync(originFile), savedBuild);
       assert.equal(starts, beforeStarts);
+      assert.deepEqual(missingStatus, [], 'equivalent status requests must report the same verified facts');
 
       writeFileSync(join(bin, 'published-head'), a);
       await revisionHost.session.prompt(command);
@@ -1015,7 +1036,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.equal(remoteRefs(), beforeRefs);
       assert.equal(readFileSync(receipt, 'utf8'), original);
       assert.equal(statusHost.session.sessionId, viewerId, 'the status viewer stayed open during revision');
-      console.log('PASS: bare and matching-checkout status stayed read-only; a different registered path conflicted; with both viewers open, one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
+      console.log('PASS: bare and normalized matching-checkout status stayed read-only; different registered path and unsupported scope rejected; one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
     }
     const revisionOwner = revisionHost?.session ?? owner;
     for (const [role, path] of reports) {

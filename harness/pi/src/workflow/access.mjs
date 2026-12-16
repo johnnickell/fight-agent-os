@@ -131,7 +131,7 @@ export class WorkflowAccess {
       Object.assign(this, next); this.revision++;
     }
   }
-  input(text, source, hasSkill, persist, native = undefined) {
+  static parseInput(text, source, hasSkill) {
     if (source !== 'interactive' || !text.startsWith('/skill:')) return;
     // Match Pi's expansion token: only a literal space separates the name from its arguments.
     const separator = text.indexOf(' ');
@@ -171,10 +171,23 @@ export class WorkflowAccess {
     })() : selectionText.match(/\b(?:TASK|TICKET|EPIC|WF)-\d{3,5}\b/)?.[0] ??
       (/^[A-Za-z0-9][A-Za-z0-9._-]{0,95}(?:\s|$)/.exec(selectionText)?.[0].trim() ?? null);
     if (taskId !== null && !scopedSubject(skill, taskId)) throw new Unavailable('workflow-subject-required');
-    const checkout = (sync ? syncInput[2] : checkoutOption?.[1])?.replace(/^(?:"(.*)"|'(.*)')$/, '$1$2');
-    if (checkout !== undefined && (!isAbsolute(checkout) || /[\x00-\x1f\x7f]/.test(checkout))) throw new Unavailable('workflow-checkout-required');
+    const value = sync ? syncInput[2] : skill === 'build' ? checkoutOption?.[1].trimEnd() : checkoutOption?.[1];
+    const quoted = value?.match(/^(?:"(.*)"|'(.*)')$/);
+    const path = quoted ? quoted[1] ?? quoted[2] : value;
+    if (path !== undefined && (!isAbsolute(path) || /[\x00-\x1f\x7f]/.test(path))) throw new Unavailable('workflow-checkout-required');
     if (!hasSkill(skill)) throw new Unavailable('workflow-skill-not-loaded');
-    this.requested = { taskId, checkout: native?.checkout ?? (checkout ? resolve(checkout) :
+    const checkout = path === undefined ? undefined : resolve(path);
+    // Recovery scope: bare (null), explicit path, or unsupported (undefined).
+    // Detect extra options before path normalization can erase them.
+    const buildScope = skill === 'build' && taskId !== null && subjectText.trim() === taskId &&
+      (quoted || !/\s--/.test(value ?? '')) ? checkout ?? null : undefined;
+    return { skill, taskId, checkout, buildScope };
+  }
+  input(text, source, hasSkill, persist, native = undefined) {
+    const parsed = WorkflowAccess.parseInput(text, source, hasSkill);
+    if (!parsed) return;
+    const { skill, taskId, checkout } = parsed;
+    this.requested = { taskId, checkout: native?.checkout ?? checkout ?? (
       resolvesCheckout(skill, taskId) && taskId !== null ? null : this.defaultCheckout),
       nativeCheckout: native?.kind ?? (taskCheckout(skill, taskId) && checkout ? 'explicit' : null) };
     try { this.select(skill, persist); } finally { this.requested = undefined; }
