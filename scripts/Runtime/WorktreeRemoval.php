@@ -44,15 +44,17 @@ final class WorktreeRemoval
      * Removes Docker before qualifying non-force Worktrunk source removal
      *
      * @phpstan-param (callable(string,string,?string): void)|null $delivery
+     * @phpstan-param (callable(callable(): void): void)|null $prepareQaSource
      */
     public static function remove(
         string $root,
         Installation $installation,
         string $oid,
         ?callable $delivery = null,
-        bool $qaRevision = false,
+        ?callable $prepareQaSource = null,
         bool $runtimeFreeFixture = false
     ): int {
+        $qaRevision = $prepareQaSource !== null;
         $main = $installation->main;
         $checkout = $installation->checkout;
         $project = $installation->project;
@@ -106,11 +108,19 @@ final class WorktreeRemoval
         Native::require($runtimeFreeFixture || $locatorDigest !== null, 'Missing original teardown locator');
         $mode = $delivery !== null ? 'delivery' : ($qaRevision ? 'qa' : 'fixture');
         $branch = $entry['branch'];
+        $finishDigest = null;
         if (!$present) {
             WorktreeLayout::requireSourceAbsent($checkout);
-            if ($locatorDigest !== null) {
-                $branch = self::finishBranch($installation, $mode, $oid, $qaRevision ? $branch : null, $locatorDigest);
-            }
+        }
+        if ($locatorDigest !== null && (!$present || $qaRevision)) {
+            $branch = self::finishBranch(
+                $installation,
+                $mode,
+                $oid,
+                $qaRevision ? $branch : null,
+                $locatorDigest,
+                $finishDigest
+            );
         }
         $retireDependencies = $delivery !== null && !$qaRevision && !$runtimeFreeFixture
             && str_starts_with($branch, 'feature/');
@@ -197,21 +207,24 @@ final class WorktreeRemoval
 
             return 0;
         };
-        if (!$present && $refOid() === '') {
-            return $complete('already_absent');
-        }
-        $sourceState = static function () use (
+        $refAbsent = !$present && $refOid() === '';
+        $sourceState = static function (bool $checkIgnored = true) use (
             $main,
             $checkout,
             $entry,
             $installation,
             $originalSource,
             $present,
+            $refOid,
             $ref,
+            $refAbsent,
             $branch,
             $oid,
             $delivery,
             $qaRevision,
+            $mode,
+            $locatorDigest,
+            $finishDigest,
             $verifyIdentity
         ): void {
             $entries = Native::registrations($main);
@@ -219,6 +232,11 @@ final class WorktreeRemoval
             foreach ($entries as $candidate) {
                 if ($candidate['path'] === $checkout) {
                     $current = $candidate;
+                } elseif ($qaRevision && $present) {
+                    Native::require(
+                        $candidate['branch'] !== $branch,
+                        'QA ref is checked out at a different registered path; cache and source retained'
+                    );
                 }
             }
             if ($present) {
@@ -242,7 +260,7 @@ final class WorktreeRemoval
                     '--porcelain',
                     '--untracked-files=all'
                 ], $checkout) === '', 'Dirty/unique source retained');
-                if ($delivery === null) {
+                if ($delivery === null && $checkIgnored) {
                     $ignored = Native::ignoredFiles($checkout);
                     Native::require(
                         $ignored === [],
@@ -260,12 +278,23 @@ final class WorktreeRemoval
                     'branch'
                 ), true), 'Surviving ref is checked out in a registered worktree; source/ref retained');
             }
+            if ($locatorDigest !== null && (!$present || $qaRevision)) {
+                $currentDigest = null;
+                self::finishBranch(
+                    $installation,
+                    $mode,
+                    $oid,
+                    $qaRevision ? $branch : null,
+                    $locatorDigest,
+                    $currentDigest
+                );
+                Native::require($currentDigest === $finishDigest, 'Exact finish proof changed; cleanup retained');
+            }
             if ($ref !== null) {
-                Native::require(Native::text([
-                    'git',
-                    'rev-parse',
-                    $ref
-                ], $main) === $oid, 'Exact source ref/OID changed; unique work retained');
+                Native::require(
+                    $refOid() === ($refAbsent ? '' : $oid),
+                    'Exact source ref/OID changed; unique work retained'
+                );
             }
             if ($delivery === null && !$qaRevision) {
                 Native::require(preg_match('/^[a-f0-9]{40}$/D', $oid) === 1, 'Exact fixture OID required');
@@ -273,6 +302,24 @@ final class WorktreeRemoval
             }
             $verifyIdentity();
         };
+        if ($prepareQaSource !== null) {
+            if ($present) {
+                $recheckSource = static fn () => $sourceState(checkIgnored: false);
+                $recheckSource();
+                $prepareQaSource($recheckSource);
+            }
+            $cache = $installation->cache();
+            if (Native::exists($cache)) {
+                SourceProtection::checkHostConsumers($main, $cache);
+                SourceProtection::checkBindConsumers($main, $cache);
+                Teardown::requireAbsent($installation);
+                $sourceState();
+                Native::removeDirectory($cache);
+            }
+        }
+        if ($refAbsent) {
+            return $complete('already_absent');
+        }
         $sourceState();
         if ($delivery !== null) {
             $delivery($main, $checkout, $ref);
@@ -368,7 +415,8 @@ final class WorktreeRemoval
         string $mode,
         string $oid,
         ?string $qa,
-        string $locatorDigest
+        string $locatorDigest,
+        ?string &$finishDigest
     ): string {
         $state = $installation->state();
         $path = $state.'/finish.json';
@@ -380,7 +428,9 @@ final class WorktreeRemoval
             is_file($path) && Native::canonical($path) === $path,
             'Exact finish ref is unproven; retain local ref and configuration: '.$path
         );
-        $proof = json_decode(Native::read($path), true, flags: JSON_THROW_ON_ERROR);
+        $bytes = Native::read($path);
+        $finishDigest = hash('sha256', $bytes);
+        $proof = json_decode($bytes, true, flags: JSON_THROW_ON_ERROR);
         Native::require(
             is_string($proof['branch'] ?? null) && ($qa === null || $proof['branch'] === $qa)
             && ($proof['mode'] ?? null) === $mode && ($proof['oid'] ?? null) === $oid

@@ -9,7 +9,6 @@ use Fight\Runtime\DomainBinding;
 use Fight\Runtime\Ingress;
 use Fight\Runtime\Installation;
 use Fight\Runtime\Native;
-use Fight\Runtime\SourceProtection;
 use Fight\Runtime\Teardown;
 use Fight\Runtime\WorktreeLayout;
 use Fight\Runtime\WorktreeRemoval;
@@ -625,37 +624,16 @@ final class Command
     private function dispose(array $entry): int
     {
         $installation = $this->installation($entry, teardown: true);
-        $checkout = $installation->checkout;
-        $cache = $installation->cache();
         if ($installation->registration === null) {
-            Native::require(!Native::exists($cache), 'Unowned QA execution cache retained; refusing teardown');
-            Native::require(!Native::exists($checkout) && !Native::exists($installation->state())
-                && $this->runtimeAbsent($installation), 'Unowned QA path or resources; refusing teardown');
-
-            return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
-        }
-        clearstatcache(true);
-        $originalSource = @lstat($checkout);
-        Native::require(Teardown::down($installation) === 0, 'Docker teardown incomplete; source retained');
-        $checkSource = function () use ($installation, $entry, $checkout, $originalSource): void {
-            $installation->verifyTeardownIdentity();
-            if (!is_array($originalSource)) {
-                WorktreeLayout::requireSourceAbsent($checkout);
-
-                return;
-            }
-            $installation->verifyLinkedCheckout();
-            $this->checkSource($entry);
-            clearstatcache(true);
-            $current = @lstat($checkout);
             Native::require(
-                is_array($current) && $current['dev'] === $originalSource['dev']
-                && $current['ino'] === $originalSource['ino'],
-                'QA source identity changed; cache and source retained'
+                !Native::exists($installation->cache()),
+                'Unowned QA execution cache retained; refusing teardown'
             );
-        };
-        $checkSource();
-        if (is_array($originalSource)) {
+            Native::require(!Native::exists($installation->checkout) && !Native::exists($installation->state())
+                && $this->runtimeAbsent($installation), 'Unowned QA path or resources; refusing teardown');
+        }
+
+        $prepareSource = function (callable $checkSource) use ($installation, $entry): void {
             DependencyRetirement::retire($installation, $checkSource);
             DomainBinding::locked($this->main, function () use ($installation, $entry, $checkSource): void {
                 $checkSource();
@@ -671,17 +649,9 @@ final class Command
                     DomainBinding::persist($this->main, $data, $installation, $project['namespace'], null);
                 }
             });
-        }
-        // Retire the cache before removal discards its ownership and retry locator.
-        if (Native::exists($cache)) {
-            SourceProtection::checkHostConsumers($this->main, $cache);
-            SourceProtection::checkBindConsumers($this->main, $cache);
-            Teardown::requireAbsent($installation);
-            $checkSource();
-            Native::removeDirectory($cache);
-        }
+        };
 
-        return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], qaRevision: true);
+        return WorktreeRemoval::remove($this->main, $installation, $entry['revision'], prepareQaSource: $prepareSource);
     }
 
     /**
