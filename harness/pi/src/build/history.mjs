@@ -4,6 +4,13 @@ import { readCandidate, requireRegisteredCheckout } from './target.mjs';
 import { completedLand, recoverPublication } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
+export const restorationType = 'fight-build-open-pr-restoration-v1';
+export const restorationEntry = entry => entry.type === 'custom' && entry.customType === restorationType;
+export function activeRestoration(entries, task) {
+  const entry = entries.findLast(entry => entry.data?.task === task &&
+    (restorationEntry(entry) || attemptEntry(entry) && completedLand(entry.data)));
+  return entry && restorationEntry(entry) ? entry.data : undefined;
+}
 export const outstandingAttempt = entries => [...new Map(entries.filter(attemptEntry)
   .map(({ data }) => [data.attempt, data])).values()].find(row => row.executionSettled !== true);
 export const sdkTerminalStatus = status => ['completed', 'steered', 'aborted', 'stopped', 'error'].includes(status);
@@ -98,8 +105,13 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (pending) throw new Error(`stage-execution-unreconciled: ${reconcileStage(pending).message}`);
   const same = taskEntries.map(entry => entry.data);
   const latest = taskEntries.at(-1), previous = latest?.data;
-  const segment = reopening ? same.slice(taskEntries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : same;
-  const startingReopening = reopening && latest?.id === reopening.afterEntry;
+  const restoration = request.workflow === 'build' ? activeRestoration(entries, request.task) : undefined;
+  const replacement = restoration ?? reopening;
+  const anchor = replacement && taskEntries.findIndex(entry => entry.id === replacement.afterEntry);
+  if (restoration && (anchor < 0 || !completedLand(same[anchor]) || request.checkout !== restoration.checkout ||
+      request.branch !== same[anchor].branch)) throw new Error('stage-target-changed');
+  const segment = replacement ? same.slice(anchor + 1) : same;
+  const startingReopening = !restoration && reopening && latest?.id === reopening.afterEntry;
   // Keep the original intake across stage retries in this Sync run.
   const intake = same.find(entry => entry.workflow === 'sync' && entry.context === request.context);
   if (request.workflow === 'sync' && intake &&

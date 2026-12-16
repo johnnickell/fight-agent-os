@@ -318,6 +318,127 @@ test('Published Build recovers across empty selections and confirms only unchang
   await resumed.close();
 });
 
+test('Ordinary revision restores a retired open-PR checkout in the same Build', async t => {
+  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  const remote = join(dirname(cwd), 'remote.git'), url = 'git@github.com:fixture/target.git';
+  git(cwd, 'init', '--bare', '-b', 'develop', remote);
+  git(cwd, 'remote', 'set-url', 'origin', url);
+  git(cwd, 'config', `url.${remote}.insteadOf`, url);
+  const checkout = join(cwd, '.runs/worktrees/retired');
+  git(cwd, 'worktree', 'add', '-b', branch, checkout);
+  const head = git(cwd, 'rev-parse', 'HEAD'), pr = 'https://github.com/fixture/target/pull/1';
+  git(cwd, 'push', 'origin', branch);
+  git(cwd, 'worktree', 'remove', checkout);
+  git(cwd, 'branch', '-D', branch);
+  const declaration = join(cwd, '.config/fight-worktree-layout');
+  mkdirSync(dirname(declaration));
+  writeFileSync(declaration, 'sibling-v1\n');
+  const publication = { pr, branch, head, baseBranch: 'develop' };
+  let advertised = head;
+  const exec = execFileSync;
+  const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
+    if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+      headRefName: branch, headRefOid: advertised, baseRefName: 'develop' }]);
+    // GitHub identity is controlled; the Git transport uses the disposable bare remote.
+    if (name === 'git' && args.slice(2).join(' ') === 'remote get-url origin') return url + '\n';
+    return exec(name, args, ...rest);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  const pi = await adapter(cwd);
+  await pi.input(command);
+  const { run } = pi.entries.at(-1).data;
+  const attempt = join(run, 'land'), context = join(run, 'context.md');
+  mkdirSync(attempt);
+  const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
+  writeFileSync(context, 'Original context');
+  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
+  const land = { ...facts, task, workflow: 'build', role: 'land', base: cwd, context, attempt, parent: pi.sessionId,
+    state: 'completed', executionSettled: true, admitted: true, session: randomUUID(), upstreamStatus: 'completed',
+    acceptance: false, reason: null, publication };
+  writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(land));
+  pi.append('fight-build-sdk-attempt-v1', land);
+  await pi.input('/skill:land TASK-79112');
+  const before = [...pi.entries], registrations = git(cwd, 'worktree', 'list', '--porcelain');
+  assert.deepEqual(await pi.input(command), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /Land removed/);
+  assert.equal((await pi.status()).workflow.taskId, 'TASK-79112');
+  assert.deepEqual(pi.entries, before);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+  assert.equal(git(cwd, 'branch', '--list', branch), '');
+  const request = 'Revise the validation message on this PR';
+  const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
+  mkdirSync(occupied, { recursive: true });
+  writeFileSync(join(occupied, 'foreign'), 'preserve');
+  assert.deepEqual(await pi.input(request), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /occupied/);
+  assert.equal(readFileSync(join(occupied, 'foreign'), 'utf8'), 'preserve');
+  assert.deepEqual(pi.entries, before);
+  rmSync(occupied, { recursive: true });
+  const ref = `refs/heads/${branch}`;
+  git(remote, 'update-ref', '-d', ref);
+  assert.deepEqual(await pi.input(request), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /origin branch does not match/);
+  assert.deepEqual(pi.entries, before);
+  assert.equal(existsSync(occupied), false);
+  git(remote, 'update-ref', ref, head);
+  const selected = await pi.input(request);
+  assert.equal(selected?.action, 'transform', pi.notices.at(-1));
+  assert.match(selected.text, /fresh Engineer/);
+  assert.ok(selected.text.includes(pr));
+  const restored = (await pi.status()).workflow.checkout;
+  assert.equal(restored, occupied);
+  assert.deepEqual(state(restored), [head, branch, '']);
+  assert.equal(existsSync(checkout), false);
+  assert.deepEqual(pi.entries.slice(0, before.length), before);
+  assert.equal(git(cwd, 'branch', '--show-current'), 'develop');
+  await pi.close();
+  const resumed = await adapter(cwd, pi.entries, pi.sessionId);
+  const after = git(cwd, 'worktree', 'list', '--porcelain');
+  assert.equal((await resumed.input(command + ' --revise ' + request))?.action, 'transform', resumed.notices.at(-1));
+  assert.equal((await resumed.status()).workflow.checkout, restored);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
+  const { checkPublicationStage } = await import('../src/build/repair-owner.mjs');
+  const { stageHistory } = await import('../src/build/history.mjs');
+  const dispatch = { ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
+    record: join(restored, 'planning/tasks/79111-TASK.md') };
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...dispatch, role: 'land' }, resumed.entries), /fresh Engineer/);
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...dispatch, repair: true }, resumed.entries), /repair debit/);
+  assert.doesNotThrow(() => stageHistory(resumed.entries, dispatch, pi.sessionId));
+  const binding = checkPublicationStage(resumed.ctx, dispatch, resumed.entries);
+  assert.deepEqual(binding.publication, publication);
+  assert.throws(() => stageHistory(resumed.entries, { ...dispatch, checkout }, pi.sessionId), /target-changed/);
+  advertised = 'f'.repeat(40);
+  assert.throws(() => binding.check(), /exact open PR head changed/);
+  assert.throws(() => checkPublicationStage(resumed.ctx, dispatch, resumed.entries), /exact open PR head changed/);
+  assert.deepEqual(state(restored), [head, branch, '']);
+  assert.equal(git(cwd, 'ls-remote', 'origin', `refs/heads/${branch}`), `${head}\trefs/heads/${branch}`);
+  assert.deepEqual(resumed.entries.filter(row => row.customType === 'fight-build-sdk-attempt-v1').map(row => row.data), [land]);
+  assert.equal(resumed.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
+  advertised = head;
+  git(restored, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Revision');
+  const revised = git(restored, 'rev-parse', 'HEAD');
+  assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');
+  assert.throws(() => binding.check(), /candidate changed/);
+  const settle = (role, fields) => {
+    const attempt = join(run, role), row = { ...dispatch, ...fields, role, attempt, parent: pi.sessionId, executionSettled: true,
+      state: 'completed', admitted: true, revisionPublication: publication };
+    mkdirSync(attempt);
+    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
+    resumed.append('fight-build-sdk-attempt-v1', row);
+  };
+  settle('engineer', { settledCandidate: { head: revised, branch } });
+  const deliver = { ...dispatch, head: revised, role: 'land' };
+  assert.throws(() => checkPublicationStage(resumed.ctx, deliver, resumed.entries), /fresh independent Review/);
+  const reviewer = randomUUID();
+  settle('reviewer', { head: revised, session: reviewer,
+    reportObservation: { changed: true, candidate: revised, ownerSession: reviewer } });
+  const delivery = checkPublicationStage(resumed.ctx, deliver, resumed.entries);
+  assert.deepEqual(delivery.publication, publication);
+  delivery.check();
+  await resumed.close();
+});
+
 test('Return to Build uses its own checkout and accounting after other work in the same session', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const pi = await adapter(cwd);

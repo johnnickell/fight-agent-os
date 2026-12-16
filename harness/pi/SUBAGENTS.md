@@ -291,7 +291,7 @@ local commit ancestry and the exact open PR; it does not need the deleted branch
 survive. A retained local branch must still match and must not be registered to another worktree.
 If the original checkout is gone and the PR is still open, Build reports the verified publication without
 selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
-holds. Reconcile the original evidence with its owner; do not recreate source or replay Land.
+holds. Reconcile competing evidence before writes. A status request never recreates source or replays Land.
 
 To revise an open PR, locate the original run and verify the PR URL, branch, published head and pending edits.
 The TASK-only Build command displays verified status in the current session without reserving the Build or
@@ -299,8 +299,12 @@ writing to its history. An open status viewer does not hold a revision. In a Pi 
 switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run for writing, reopens it from
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
-An ordinary request can also describe the revision. Keep its explicit limits. On the verified clean published
-head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
+An ordinary request such as “Revise the validation message on this PR” uses the just-inspected PR or an
+unambiguous Build in the owning session. Keep its explicit limits. If the original checkout is retired,
+Build compares the live PR with the exact `origin` branch and restores that branch at the published head in
+one isolated checkout. The original session records the replacement before Git allocation. A repeat revision
+request reuses it after checking registration, ownership and the exact candidate. On the verified clean
+published head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
 inspect the staged, unstaged, deleted and untracked files. Continue from them only when the operator confirms
 that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
 confirmed content again before dispatch and admission and never moves or discards files.

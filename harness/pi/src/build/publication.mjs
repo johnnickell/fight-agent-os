@@ -198,8 +198,34 @@ function exactRef(base, ref) {
     .find(line => line.startsWith(`${ref}\t`))?.split('\t')[1];
 }
 
-function branchRegistered(base, ref) {
-  return git(base, 'worktree', 'list', '--porcelain', '-z').split('\0').includes(`branch ${ref}`);
+function branchCheckouts(base, ref) {
+  return gitOutput(base, 'worktree', 'list', '--porcelain', '-z').split('\0\0')
+    .map(block => block.split('\0')).filter(rows => rows.includes(`branch ${ref}`))
+    .map(rows => rows[0].slice('worktree '.length));
+}
+
+const branchRegistered = (base, ref) => branchCheckouts(base, ref).length > 0;
+
+export function verifyRestoredPublication(land, replacement) {
+  if (!checkoutRemoved(land)) fail('The original checkout is not retired');
+  if (!land.publication || land.publicationBase !== undefined && land.publicationBase !== land.publication.baseBranch) {
+    fail('The settled Land base does not match its recorded publication');
+  }
+  const publication = verifyPublication(land, checkedBase(land, land.publication));
+  verifyPublishedCommit(land, publication);
+  const { base, branch } = land, ref = `refs/heads/${branch}`;
+  let remote;
+  try { remote = git(base, 'ls-remote', '--refs', 'origin', ref); }
+  catch { fail('Could not verify the original branch on origin'); }
+  if (remote !== `${publication.head}\t${ref}`) fail('The origin branch does not match the exact open PR head');
+  if (replacement && !checkoutRemoved({ base, checkout: replacement })) {
+    requireRegisteredCheckout(base, { base, checkout: replacement });
+    const checkouts = branchCheckouts(base, ref);
+    if (checkouts.length !== 1 || checkouts[0] !== replacement || readCandidate(replacement).branch !== branch) {
+      fail('The original publication branch is not exclusive to the replacement checkout');
+    }
+  } else verifyRetiredPublication(land, publication, true);
+  return publication;
 }
 
 function verifyRetiredPublication(row, publication, recorded) {
