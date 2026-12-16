@@ -6,6 +6,11 @@ This is local maintenance, not part of Land. The command never deletes data, mov
 opens transcript bodies for analysis, changes Git, or touches another repository. Keep its output and
 recovery files private.
 
+Before running the command, unset `GIT_LITERAL_PATHSPECS`, `GIT_GLOB_PATHSPECS`,
+`GIT_NOGLOB_PATHSPECS` and `GIT_ICASE_PATHSPECS` if present, even if set to `0`.
+The command refuses these overrides so Git can check both the index and commit for tracked paths,
+including names that differ only in case.
+
 ## Start with inventory
 
 ```sh

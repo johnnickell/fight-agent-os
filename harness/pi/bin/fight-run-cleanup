@@ -137,6 +137,9 @@ class Project:
             'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CONFIG_COUNT',
             'GIT_CONFIG_PARAMETERS', 'GIT_REPLACE_REF_BASE',
         )), 'Remove Git identity overrides before running cleanup')
+        require(not any(key in os.environ for key in (
+            'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS',
+        )), 'Unset Git path-matching overrides (GIT_*PATHSPECS) before running cleanup')
         self.checkout = Path(checkout).absolute()
         require(self.checkout.resolve(strict=True) == self.checkout, 'Use an unaliased checkout')
         self.checkout = self.root(self.checkout)
