@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | — (standalone chore) | ready-for-agent | — | — |
-| 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | — (standalone chore) | ready-for-agent | — | — |
@@ -505,6 +504,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | — (standalone bug) | done | — | [PR #527](https://github.com/johnnickell/fight-agent-os/pull/527) |
 | 2 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | — (standalone chore) | done | — | [PR #530](https://github.com/johnnickell/fight-agent-os/pull/530) |
 | 2 | [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | — (standalone chore) | done | — | [PR #537](https://github.com/johnnickell/fight-agent-os/pull/537) |
+| 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | done | — | — |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |

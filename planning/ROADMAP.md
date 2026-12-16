@@ -90,8 +90,10 @@ start.
 3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
    Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
    rollout. Compare time, holds and interventions while protecting peer data.
-4. [Evaluate fewer host binds](tasks/00774-TASK.md) using the mount findings. Measure editing, reload,
-   build and cleanup before proposing a change to defaults. This experiment can proceed alongside adoption.
+
+Keep host binds as the default. The [mount pilot](research/00774-mount-pilot.md) isolated one cleanup
+benefit for generated assets but left other binds in place, hid assets from ordinary host tools and did
+not establish a repeatable speed advantage.
 
 Keep local operation independent of hosted Planning. Future MCP coordination can request work and report
 outcomes while the local provider verifies actual resources. Existing run history stays with its
