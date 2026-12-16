@@ -56,7 +56,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00401](00401-TASK.md) | Administer the scoped starter catalog | [TICKET-00099 — Manage trusted immutable starter releases](../tickets/00099-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00673](00673-TASK.md) | Improve Roles and establish the pilot guide | [TICKET-00159 — Ship the Fight design system pilot on Roles, Users, and Permissions](../tickets/00159-TICKET.md) | ready-for-agent | — | — |
 | — | [TASK-00715](00715-TASK.md) | Persist the web theme choice per signed-in user | [TICKET-00166 — Save web appearance as a user preference](../tickets/00166-TICKET.md) | ready-for-agent | — | — |
-| — | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | — (standalone bug) | ready-for-agent | — | — |
 
 ## Waiting
 
@@ -817,6 +816,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00717](00717-TASK.md) | Resume a reopened Build after its PR merged and its worktree was retired | — (standalone bug) | done | — | [PR #480](https://github.com/johnnickell/fight-agent-os/pull/480) |
 | — | [TASK-00718](00718-TASK.md) | Preserve protected Role API admission and return the exact rename result | — (standalone bug) | done | — | [PR #477](https://github.com/johnnickell/fight-agent-os/pull/477) |
 | — | [TASK-00719](00719-TASK.md) | Continue an open-PR Build revision in the owning Pi session | — (standalone bug) | done | — | [PR #473](https://github.com/johnnickell/fight-agent-os/pull/473) |
+| — | [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | — (standalone bug) | done | — | — |
 | — | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #484](https://github.com/johnnickell/fight-agent-os/pull/484) |
 | — | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #485](https://github.com/johnnickell/fight-agent-os/pull/485) |
 | — | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | [TICKET-00168 — Explain execution and hand selected improvements to Planning](../tickets/00168-TICKET.md) | done | — | [PR #487](https://github.com/johnnickell/fight-agent-os/pull/487) |

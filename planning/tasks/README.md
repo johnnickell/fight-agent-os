@@ -736,7 +736,7 @@
 | [TASK-00731](00731-TASK.md) | Expose project and Planning operations to the custom harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00733](00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | ready-for-agent | — |
+| [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | done | — |
 | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | done | [TICKET-00168](../tickets/00168-TICKET.md) |
