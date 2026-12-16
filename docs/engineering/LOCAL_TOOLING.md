@@ -152,9 +152,15 @@ permissions are unavailable, record **unknown** and stop rather than substitutin
    then read the replacement. For the stopped control, stop a different owned unrelated reader before
    removing its marker and directory; check that it has no running PID and that the missing component is
    under a readable, searchable and physically disjoint parent.
-4. For a parent reader, bind through a symlink to a directory containing a protected child and keep an
-   open marker in the child. The live root and fresh reference matched the real parent, not a new object
-   at the alias. For a file bind, link the marker into the protected runtime root, start the reader, then
+4. For a parent reader, bind through a symlink to a directory containing a protected child. Match the
+   live root to a fresh reference of the real parent and resolve the child's host ancestry. Use the same
+   observer to verify that the protected child is visible at its relative path under `/proc/1/root/probe`:
+   compare its device, inode and type with a fresh reference to the child and rule out nested mounts.
+   The reader's pathname and open-descriptor marker reads only confirm ground truth. In the retained
+   controls, the live roots matched the real parents and no nested mounts were reported. The child was
+   beneath each parent on the host, and both readers could read its marker. The observer recorded the
+   parent identity, not a separate live child identity. For a file bind, link the marker into the protected
+   runtime root, start the reader, then
    unlink only the outside name. The kernel printed `//deleted` but the live identity matched the surviving
    link in a fresh reference bind. Compare that with a live bind whose host ancestor has mode `000`:
    macOS reported permission denied even though the observer could still stat the live root. Restore only
@@ -173,7 +179,8 @@ has not been qualified for arbitrary peers, other users, mount namespaces, drive
 |---|---|
 | Live object independently matched the unrelated fixture and all visible backing paths were physically outside both roots, with aliases and descendants accounted for | **Separate** in the controlled fixture. A different root inode alone does not rule out protected descendants, nested mounts or hard links. |
 | Live object matched the original moved inside either protected root, even though the configured path was replaced or missing | **Overlapping**. Retain the protected paths. |
-| Live backing was the parent of a protected child and the fixture had an open marker there; or the live file matched a surviving protected hard link | **Overlapping**. Resolve aliases by identity. A parent without qualified visibility into the protected subtree or live references is a hold, not evidence of separation. |
+| The live root independently matched the real parent and the protected child was verified visible under that mount | **Overlapping**. Resolve aliases by identity. If the child's relationship to the parent or its visibility is not established, classify as **unknown** and retain the protected paths. |
+| The live file independently matched a surviving protected hard link | **Overlapping**. Retain the protected paths. |
 | Exited fixture had no running mount, and an absent source or `local` device was proven disjoint by its resolved ancestors | **Separate** for that stopped fixture, not for any other consumer of the same volume. The existing guard's exception covers direct binds only. |
 | Unreadable or unsearchable ancestor, dangling alias, `//deleted` without independent identity, unaccounted hard links or mounts, or missing/inconsistent view | **Unknown**. Retain the protected paths; continue independently eligible scoped Docker teardown. |
 
