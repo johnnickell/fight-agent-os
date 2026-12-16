@@ -771,7 +771,7 @@
 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | ready-for-agent | — |
 | [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | done | — |
 | [TASK-00768](00768-TASK.md) | Preserve Build repair history when Sync updates an open PR | done | — |
-| [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | in-progress | — |
+| [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | done | — |
 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | ready-for-agent | — |
 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | ready-for-agent | — |
 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | ready-for-agent | — |
