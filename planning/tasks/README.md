@@ -759,7 +759,7 @@
 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | done | — |
 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | done | — |
 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | done | — |
-| [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | ready-for-agent | — |
+| [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | done | — |
 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | ready-for-agent | — |
 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | ready-for-agent | — |
 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
