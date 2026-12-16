@@ -36,7 +36,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | ready-for-agent | — | — |
-| 7 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 10 | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
@@ -552,6 +551,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 7 | [TASK-00640](00640-TASK.md) | Make Build's TICKET instructions match exact TASK selection | [TICKET-00155 — Make Build and Sync reliable during local delivery](../tickets/00155-TICKET.md) | done | — | [PR #368](https://github.com/johnnickell/fight-agent-os/pull/368) |
 | 7 | [TASK-00667](00667-TASK.md) | Parse Build mode separately from the checkout path | — (standalone bug) | done | — | [PR #411](https://github.com/johnnickell/fight-agent-os/pull/411) |
 | 7 | [TASK-00707](00707-TASK.md) | Finish PHP encapsulation in directory and installation reads | — (standalone chore) | done | — | [PR #468](https://github.com/johnnickell/fight-agent-os/pull/468) |
+| 7 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | — (standalone chore) | done | — | [PR #536](https://github.com/johnnickell/fight-agent-os/pull/536) |
 | 8 | [TASK-00008](00008-TASK.md) | Replace inherited receipts with the Agent OS smoke baseline | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | [PR #12](https://github.com/johnnickell/fight-agent-os/pull/12) |
 | 8 | [TASK-00571](00571-TASK.md) | Reconcile operations and architecture plans and close portfolio coverage | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #230](https://github.com/johnnickell/fight-agent-os/pull/230) |
 | 8 | [TASK-00596](00596-TASK.md) | Run white-label account journeys from the shared React package | [TICKET-00142 — Share white-label React and Bootstrap account journeys](../tickets/00142-TICKET.md) | done | — | [PR #311](https://github.com/johnnickell/fight-agent-os/pull/311) |
