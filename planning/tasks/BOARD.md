@@ -27,7 +27,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 1 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | — (standalone chore) | ready-for-agent | — | — |
 | 2 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | — (standalone bug) | ready-for-agent | — | — |
 | 2 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | — (standalone chore) | ready-for-agent | — | — |
@@ -486,6 +485,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00720](00720-TASK.md) | Resolve external worktrees and existing runtime locations before changing defaults | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #489](https://github.com/johnnickell/fight-agent-os/pull/489) |
 | 1 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | — (standalone chore) | done | — | [PR #510](https://github.com/johnnickell/fight-agent-os/pull/510) |
 | 1 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | — (standalone bug) | done | — | [PR #518](https://github.com/johnnickell/fight-agent-os/pull/518) |
+| 1 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | — (standalone chore) | done | — | — |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |
