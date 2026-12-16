@@ -106,8 +106,11 @@ final class WorktreeRemoval
         Native::require($runtimeFreeFixture || $locatorDigest !== null, 'Missing original teardown locator');
         $mode = $delivery !== null ? 'delivery' : ($qaRevision ? 'qa' : 'fixture');
         $branch = $entry['branch'];
-        if (!$present && $locatorDigest !== null) {
-            $branch = self::finishBranch($installation, $mode, $oid, $qaRevision ? $branch : null, $locatorDigest);
+        if (!$present) {
+            WorktreeLayout::requireSourceAbsent($checkout);
+            if ($locatorDigest !== null) {
+                $branch = self::finishBranch($installation, $mode, $oid, $qaRevision ? $branch : null, $locatorDigest);
+            }
         }
         $retireDependencies = $delivery !== null && !$qaRevision && !$runtimeFreeFixture
             && str_starts_with($branch, 'feature/');
@@ -158,10 +161,7 @@ final class WorktreeRemoval
         ): int {
             $postconditions = static function () use ($installation, $branch, $refOid, $result, $oid): void {
                 $entries = Native::registrations($installation->main);
-                Native::require(
-                    !Native::exists($installation->checkout),
-                    'Worktrunk retained or recreated source; inspect actual outcome, never force'
-                );
+                WorktreeLayout::requireSourceAbsent($installation->checkout);
                 foreach ($entries as $entry) {
                     Native::require(
                         $entry['path'] !== $installation->checkout && ($branch === '' || $entry['branch'] !== $branch),
@@ -253,10 +253,8 @@ final class WorktreeRemoval
                     );
                 }
             } else {
-                Native::require(
-                    $current === null && !Native::exists($checkout),
-                    'Absent source path/registration changed before removal'
-                );
+                Native::require($current === null, 'Absent source registration changed before removal');
+                WorktreeLayout::requireSourceAbsent($checkout);
                 Native::require(!in_array($branch, array_column(
                     $entries,
                     'branch'

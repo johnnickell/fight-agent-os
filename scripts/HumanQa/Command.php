@@ -656,6 +656,8 @@ final class Command
                     DomainBinding::persist($this->main, $data, $installation, $project['namespace'], null);
                 }
             });
+        } else {
+            WorktreeLayout::requireSourceAbsent($checkout);
         }
         // Retire the cache before removal discards its ownership and retry locator.
         if (Native::exists($cache)) {
