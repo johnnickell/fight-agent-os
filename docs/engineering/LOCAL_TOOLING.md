@@ -77,10 +77,15 @@ their own installation and Compose configuration; this does not adopt runtime to
 unsettled Docker operation, `ready` for an observed allocation (not HTTPS readiness), or `cleanup` for saved
 teardown intent. Use `bin/runtime setup` for unfinished configuration. If `changing` has no hold and you
 want to keep using the runtime, repeat the selected runtime command. If you want to retire it, run the
-exact-path `bin/down` instead. A pending Compose command saves the identity of a one-use, empty input file.
-A new container must carry that input's path in Compose's native labels as well as the allocation label.
-This distinguishes a container created by the pending command from another container with the same name.
-A pending record without that evidence cannot establish a changed container's identity.
+exact-path `bin/down` instead. If the interrupted Docker command is still running, let it finish before retrying.
+
+A pending Compose command saves the path of a one-use input. A changed container must carry that path in
+Compose's own labels as well as the allocation label. Compose builds and `bin/runtime docker build` also put a
+one-use build label on the resulting image. Even if Docker updates a tag before the wrapper can save the result,
+recovery can check that both labels match. The build label can change the image ID even when its layers are
+cached. A matching name or allocation label alone cannot prove that a changed object came from the pending
+command. Leave mismatches intact while you resolve ownership. The next authorized command discards only the
+recorded Compose input, even if the interrupted write left it incomplete.
 
 Down saves the original output directory's device and inode, or its absence, before Docker cleanup. If output
 is held, retrying never adopts another directory at that path. Keep a substitute intact; restore the exact

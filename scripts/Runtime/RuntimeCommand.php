@@ -291,17 +291,17 @@ final class RuntimeCommand
         }
 
         if ($installation->isolated && in_array($arguments[0], ['run', 'build'], true)) {
-            return Recovery::change($installation, static function (?string $allocation) use (
-                $arguments,
-                $checkout,
-                $environment
-            ): int {
-                if ($allocation !== null) {
-                    array_splice($arguments, 1, 0, ['--label', Recovery::LABEL.'='.$allocation]);
-                }
+            return Recovery::change(
+                $installation,
+                static function (?string $allocation, array $proof) use ($arguments, $checkout, $environment): int {
+                    if ($allocation !== null) {
+                        array_splice($arguments, 1, 0, ['--label', Recovery::LABEL.'='.$allocation, ...$proof]);
+                    }
 
-                return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
-            });
+                    return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
+                },
+                directBuild: $arguments[0] === 'build'
+            );
         }
 
         return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];

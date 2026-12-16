@@ -422,25 +422,34 @@ final class Installation
     }
 
     /**
-     * Requires the generated Compose fragment to carry the admitted allocation
+     * Checks the generated Compose allocation and lists its build services
+     *
+     * @return list<string>
      */
-    public function verifyRecoveryModel(?string $allocation): void
+    public function recoveryBuildServices(string $allocation): array
     {
-        if ($allocation === null) {
-            return;
-        }
         $file = $this->state().'/allocation.json';
         Native::require(!is_link($file) && is_file($file), 'Run bin/runtime setup to restore the allocation model');
         $model = json_decode(Native::read($file), true, flags: JSON_THROW_ON_ERROR);
         Native::require(!empty($model['services']), 'Missing recovery service labels; run bin/runtime setup');
+        $builds = [];
         foreach (['services', 'networks', 'volumes'] as $group) {
-            foreach ($model[$group] ?? [] as $resource) {
+            foreach ($model[$group] ?? [] as $name => $resource) {
                 Native::require(
                     ($resource['labels'][Recovery::LABEL] ?? null) === $allocation,
                     'Generated Compose allocation changed; rerun bin/runtime setup for the original checkout'
                 );
+                if ($group === 'services' && isset($resource['build'])) {
+                    Native::require(
+                        is_string($name) && ($resource['build']['labels'][Recovery::LABEL] ?? null) === $allocation,
+                        'Generated Compose build allocation changed; rerun bin/runtime setup for the original checkout'
+                    );
+                    $builds[] = $name;
+                }
             }
         }
+
+        return $builds;
     }
 
     /**

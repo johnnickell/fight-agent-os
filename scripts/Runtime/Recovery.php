@@ -22,6 +22,8 @@ final class Recovery
 {
     public const LABEL = 'io.fight.allocation';
 
+    private const BUILD_LABEL = 'io.fight.build-change';
+
     private readonly string $directory;
     /** @var array{int,int}|null */
     private ?array $identity = null;
@@ -95,13 +97,17 @@ final class Recovery
      *
      * @phpstan-param callable(?string, list<string>): mixed $effect
      */
-    public static function change(Installation $installation, callable $effect, bool $compose = false): mixed
-    {
+    public static function change(
+        Installation $installation,
+        callable $effect,
+        bool $compose = false,
+        bool $directBuild = false
+    ): mixed {
         if (!$installation->isolated) {
             return $effect(null, []);
         }
 
-        $change = static function (self $store, ?array $record) use ($effect, $compose): mixed {
+        $change = static function (self $store, ?array $record) use ($effect, $compose, $directBuild): mixed {
             if ($record === null) {
                 $store->inventory(null);
                 Native::require(
@@ -115,24 +121,32 @@ final class Recovery
             Native::require($record['phase'] !== 'preparing', 'Resume bin/runtime setup for the original allocation');
             $record['resources'] = $store->reconcile($record);
             $store->clearChange($record);
+            $arguments = [];
+            $fragment = [];
             if ($compose) {
-                $store->installation->verifyRecoveryModel($record['allocation']);
-                $record['compose_change'] = bin2hex(random_bytes(16));
+                $record['compose_change'] = $change = bin2hex(random_bytes(16));
+                foreach ($store->installation->recoveryBuildServices($record['allocation']) as $service) {
+                    $fragment['services'][$service]['build']['labels'][self::BUILD_LABEL] = $change;
+                }
+            } elseif ($directBuild) {
+                $record['build_change'] = $change = bin2hex(random_bytes(16));
+                $arguments = ['--label', self::BUILD_LABEL.'='.$change];
             }
             $record['phase'] = 'changing';
             $store->save($record);
             $proof = $store->composeProof($record);
             if ($proof !== null) {
-                Native::writePrivate($proof, '{}', exclusive: true);
+                $store->writeComposeProof($proof, $fragment === [] ? '{}' : Native::json($fragment));
+                $arguments = ['--file', $proof];
             }
             try {
-                $result = $effect($record['allocation'], $proof === null ? [] : ['--file', $proof]);
+                $result = $effect($record['allocation'], $arguments);
             } finally {
                 $store->clearChange($record, forget: false);
             }
             if (!is_int($result) || $result === 0) {
                 $record['resources'] = $store->reconcile($record, observeChange: true);
-                unset($record['compose_change']);
+                $store->clearChange($record);
                 $record['phase'] = 'ready';
                 $store->save($record);
             }
@@ -506,14 +520,19 @@ final class Recovery
     {
         $this->checkRecord();
         $this->verifyAllocation($record);
-        $proof = $record['phase'] === 'changing' ? $this->composeProof($record) : null;
-        $live = $this->inventory($record['allocation'], $proof);
+        $changing = $record['phase'] === 'changing';
+        $proof = $changing ? $this->composeProof($record) : null;
+        $imageChange = $changing ? ($record['compose_change'] ?? $record['build_change'] ?? null) : null;
+        Native::require(
+            $imageChange === null || (is_string($imageChange) && preg_match('/^[a-f0-9]{32}$/D', $imageChange) === 1),
+            'Invalid build change identity; restore the original recovery record'
+        );
+        $live = $this->inventory($record['allocation'], $proof, $imageChange);
         foreach ($live as $key => &$resource) {
             $proven = $resource['changed'] ?? false;
             unset($resource['changed']);
             $previous = $record['resources'][$key] ?? null;
-            $changing = $record['phase'] === 'changing';
-            $needsProof = $proof !== null && $resource['kind'] === 'containers';
+            $needsProof = $resource['kind'] === 'image_tags' || ($proof !== null && $resource['kind'] === 'containers');
             $observedChange = $needsProof ? $proven : ($previous === null || $observeChange);
             Native::require(
                 $previous === $resource || ($changing && $observedChange),
@@ -548,7 +567,7 @@ final class Recovery
     }
 
     /**
-     * Returns the unique no-op Compose input used to identify containers created by a pending command
+     * Returns the unique Compose input used to identify containers created by a pending command
      *
      * @param array<string,mixed> $record
      */
@@ -569,7 +588,30 @@ final class Recovery
     }
 
     /**
-     * Removes the no-op input without discarding its recorded path during an unsettled change
+     * Writes only at the recorded path so a killed writer does not leave untracked scratch
+     */
+    private function writeComposeProof(string $path, string $contents): void
+    {
+        $this->checkRecord();
+        $mask = umask(0077);
+        try {
+            $stream = @fopen($path, 'xb');
+        } finally {
+            umask($mask);
+        }
+        Native::require(is_resource($stream), 'Cannot create the pending Compose input');
+        try {
+            Native::require(
+                fwrite($stream, $contents) === strlen($contents) && fflush($stream),
+                'Cannot write the pending Compose input'
+            );
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /**
+     * Removes the input without discarding its recorded identity during an unsettled change
      *
      * @param array<string,mixed> $record
      */
@@ -582,7 +624,7 @@ final class Recovery
             Native::require(@unlink($path), 'Cannot clear the pending Compose input');
         }
         if ($forget) {
-            unset($record['compose_change']);
+            unset($record['compose_change'], $record['build_change']);
         }
     }
 
@@ -591,7 +633,7 @@ final class Recovery
      *
      * @phpstan-return Inventory
      */
-    private function inventory(?string $allocation, ?string $proof = null): array
+    private function inventory(?string $allocation, ?string $proof = null, ?string $imageChange = null): array
     {
         $root = $this->installation->main;
         $project = $this->installation->project;
@@ -642,6 +684,9 @@ final class Recovery
                 }
                 if ($noun === 'volume') {
                     $result[$key]['driver'] = $item['driver'];
+                }
+                if ($noun === 'image' && $imageChange !== null) {
+                    $result[$key]['changed'] = ($labels[self::BUILD_LABEL] ?? null) === $imageChange;
                 }
             }
         }
