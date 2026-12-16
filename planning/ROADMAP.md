@@ -79,6 +79,10 @@ Apply this rule to each follow-up below and reassess which changes the simpler h
 gaps. The operator can choose to preview a result. No task depends on the operator testing it, submitting
 proof or granting a waiver.
 
+- [Let the coordinator choose the next skill](tasks/00766-TASK.md) and keep going while authorized work
+  remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
+- [Resume after an approved scope change](tasks/00767-TASK.md) on the same branch. Retain the original
+  history and repair count, then reassess the changed requirements.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
 - [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout
@@ -141,9 +145,9 @@ instructions they are evaluating.
    still detects a known failure. Use [compare](tasks/00740-TASK.md) to identify transferable practices and
    [retro](tasks/00741-TASK.md) to revisit a problem, TASK, release or period.
 3. Start with a single auditor. Use [bounded explorers](tasks/00742-TASK.md) for distinct questions when the
-   extra time and usage are justified. Route only selected recommendations to [batch planning](tasks/00743-TASK.md)
-   in each owning repository. Keep implementation
-   separate. Revisit scheduling after the manual loop proves useful and production identity, memory and
+   extra time and usage are justified. Use [Writing for Agents](../.pi/skills/writing-for-agents/SKILL.md#batch-selected-assessment-findings)
+   to plan only the selected recommendations in their owning repositories. Keep implementation separate.
+   Revisit scheduling after the manual loop proves useful and production identity, memory and
    access controls are ready for a separate decision.
 
 **Aim for a 10× improvement every year.** Use a [monthly, operator-led retro](tasks/00744-TASK.md) to
@@ -564,7 +568,7 @@ The [external architecture study](research/atomic-lessons.md) remains evidence, 
 | [EPIC-00031](epics/00031-EPIC.md) | Match Fight Pi and agnoster themes to Herdr | herdr-companion-themes | done |
 | [EPIC-00032](epics/00032-EPIC.md) | Make Fight appearance easy to change and keep | coordinated-appearance-defaults | ready-for-agent |
 | [EPIC-00033](epics/00033-EPIC.md) | Finish isolated work without disturbing the main development stack | external-worktree-layout | done |
-| [EPIC-00034](epics/00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | continuous-engineering-improvement | ready-for-agent |
+| [EPIC-00034](epics/00034-EPIC.md) | Improve engineering work through operator-led audits and retrospectives | continuous-engineering-improvement | done |
 <!-- /planning:epics -->
 
 ## Planning Frontier

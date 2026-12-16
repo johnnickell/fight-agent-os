@@ -745,7 +745,7 @@
 | [TASK-00740](00740-TASK.md) | Extend compare to identify improvements that transfer across projects | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00741](00741-TASK.md) | Use retro to assess a problem, TASK, release or period | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00742](00742-TASK.md) | Coordinate bounded Pi explorers for read-only audits | done | [TICKET-00170](../tickets/00170-TICKET.md) |
-| [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | ready-for-agent | [TICKET-00170](../tickets/00170-TICKET.md) |
+| [TASK-00743](00743-TASK.md) | Write selected improvements in batches across owning repositories | done | [TICKET-00170](../tickets/00170-TICKET.md) |
 | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00745](00745-TASK.md) | Default Build and Work to isolated worktrees | done | — |
 | [TASK-00746](00746-TASK.md) | Integrate origin/develop and refresh the selected local environment | done | — |
@@ -768,4 +768,6 @@
 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | ready-for-agent | — |
 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | ready-for-agent | — |
 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | ready-for-agent | — |
+| [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | ready-for-agent | — |
+| [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | ready-for-agent | — |
 <!-- /planning:records -->
