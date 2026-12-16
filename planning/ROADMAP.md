@@ -68,6 +68,28 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ## Near-term delivery sequence
 
+### Shared worktree cleanup
+
+Keep [Build repair history in Sync](tasks/00768-TASK.md) first. The next priority is finishing an isolated
+worktree without interrupting another project or leaving a running stack behind. Keep the existing order of
+the remaining work. The [Board](tasks/BOARD.md) shows which parts can start.
+
+1. [Qualify live mounts on OrbStack](tasks/00769-TASK.md) and independently
+   [preserve ownership and recovery](tasks/00770-TASK.md). A running container can still read the original
+   files after its configured path is replaced. Record a platform limit if the two cases cannot be distinguished.
+2. [Use one local retirement procedure](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
+   before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
+   state while completing safe shutdown. Recheck native ownership on resume.
+3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+   Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
+   rollout. Compare time, holds and interventions while protecting peer data.
+4. [Evaluate fewer host binds](tasks/00774-TASK.md) using the mount findings. Measure editing, reload,
+   build and cleanup before proposing a change to defaults. This experiment can proceed alongside adoption.
+
+Keep local operation independent of hosted Planning. Future MCP coordination can request work and report
+outcomes while the local provider verifies actual resources. Existing run history stays with its
+[separate cleanup effort](tasks/00751-TASK.md).
+
 ### Carry operator decisions through Build
 
 Workflow history helps locate work; it does not decide whether an operator request can proceed.
