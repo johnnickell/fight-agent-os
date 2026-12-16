@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync } from 'node:fs';
 import { dirname, isAbsolute, normalize } from 'node:path';
 import { canonical, field, git, gitOutput, readCandidate, record, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
+import { revisionSnapshot } from './revision-edits.mjs';
 
 const oid = /^[0-9a-f]{40}$/;
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -143,10 +144,10 @@ export function verifyPublication(row, expected, allowMissing = false) {
   return actual;
 }
 
-export function reconcileDraft(row, recorded, supplied, allowReady = false) {
-  const actual = observeExactPR(row, recorded);
+export function reconcileDraft(row, recorded, supplied, allowReady = false, recovered = false) {
+  const actual = observeExactPR(row, recovered ? checkedBase(row, recorded) : recorded);
   if (actual.head !== recorded.head && actual.head !== supplied) fail('The exact open PR head changed');
-  if (actual.head !== row.publication.head || supplied) verifyDeliveryRef(row, actual);
+  if (recovered || actual.head !== row.publication.head || supplied) verifyDeliveryRef(row, actual);
   if (!actual.draft && !allowReady && actual.head !== row.publication.head) fail('The original PR must stay in draft until Land verifies readiness');
   return actual;
 }
@@ -159,21 +160,27 @@ function verifyDeliveryRef(row, publication) {
   if (remote !== `${publication.head}\t${ref}`) fail('The delivery PR and remote ref disagree');
 }
 
-export function retiredLandHead(row) {
-  if (!checkoutRemoved(row)) return;
-  const head = exactRef(row.base, `refs/heads/${row.branch}`) ?? exactRef(row.base, `refs/remotes/origin/${row.branch}`);
-  if (!oid.test(head)) return;
-  const publication = { head };
-  verifyRetiredPublication(row, publication, false);
-  verifyPublishedCommit(row, publication);
+export function landOutputHead(row, removed = checkoutRemoved(row)) {
+  const head = removed ? exactRef(row.base, `refs/heads/${row.branch}`) ?? exactRef(row.base, `refs/remotes/origin/${row.branch}`) :
+    publishedCandidate(row);
+  if (!oid.test(head)) fail('Land did not leave an exact local output commit');
+  verifyLandOutput(row, { head }, removed);
   return head;
 }
 
-export function recoverRetiredDraftDelivery(row, expected) {
-  const publication = verifyPublication(row, checkedBase(row, expected));
-  if (publication.draft) fail('The checkout was retired while delivery was still a draft');
-  verifyRetiredPublication(row, publication, false);
+function verifyLandOutput(row, publication, removed) {
+  if (removed) verifyRetiredPublication(row, publication, false);
+  else {
+    if (publishedCandidate(row) !== publication.head) fail('The retained checkout differs from the settled Land output');
+    if (revisionSnapshot(row.checkout).digest) fail('The retained Land checkout is not clean');
+  }
   verifyPublishedCommit(row, publication);
+}
+
+export function recoverDraftDelivery(row, expected, removed) {
+  const publication = verifyPublication(row, checkedBase(row, expected));
+  if (removed && publication.draft) fail('The checkout was retired while delivery was still a draft');
+  verifyLandOutput(row, publication, removed);
   verifyDeliveryRef(row, publication);
   return publication;
 }

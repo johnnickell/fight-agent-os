@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { checkoutRemoved, completedLand, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverPublication, recoverRetiredDraftDelivery, settledLand, verifyPublication } from './publication.mjs';
+import { checkoutRemoved, completedLand, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
@@ -402,12 +402,31 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   return { land, warning };
 }
 
+function firstLandDraft(attempts, index, checkReceipt) {
+  const row = attempts[index].data, dispatch = attempts[index - 1]?.data;
+  const { landAdmission: admission } = row;
+  if (!matchesDispatch(dispatch, row) || !isDeepStrictEqual(dispatch.landAdmission, admission)) {
+    throw Error('The Land outcome does not match its original dispatch and admission');
+  }
+  checkReceipt(row);
+  if (!admittedDraft(row, admission) || !admission.pr) {
+    throw Error('Land’s publication outcome is unknown: no exact draft at the Land input was bound at admission');
+  }
+  const head = row.landHead ?? row.retiredHead;
+  if (!/^[0-9a-f]{40}$/.test(head)) throw Error('Land did not record a verified local output commit');
+  const { pr, baseBranch, branch } = admission;
+  return { pr, baseBranch, branch, head, draft: true };
+}
+
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false } = {}) {
   const previous = attempts.at(-1).data;
   if (previous.publication?.draft || previous.deliveryPublication && !settledLand(previous)) {
-    const index = attempts.findLastIndex(({ data }) => settledLand(data) && data.publication?.draft);
-    const anchor = attempts[index]?.data;
-    if (!anchor || previous.executionSettled !== true) throw Error('The original closeout draft outcome is not settled');
+    const index = attempts.findLastIndex(({ data }) => settledLand(data) && data.publication?.draft ||
+      unverifiedLand(data) && !!data.landAdmission);
+    const row = attempts[index]?.data;
+    if (!row || previous.executionSettled !== true) throw Error('The original closeout draft outcome is not settled');
+    const recovered = !row.publication;
+    const anchor = recovered ? { ...row, publication: firstLandDraft(attempts, index, checkReceipt) } : row;
     // The published draft and local candidate can diverge while a confirmed defect is being repaired.
     // Recover both from the original draft and its matched settlements, never from live HEAD alone.
     let published = anchor.publication, supplied, readinessAttempted = false;
@@ -457,41 +476,38 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         deliveryReviewed = outcome.state === 'completed' && !outcome.reason;
       }
     }
-    checkReceipt(anchor);
+    if (!recovered) checkReceipt(anchor);
     const removed = checkoutRemoved(anchor);
     if (removed && previous.publicationError) {
       if (!unverifiedDraftLand(previous) || attempts.at(-2)?.data.publicationBase !== previous.publicationBase ||
           previous.head !== deliveryHead || !isDeepStrictEqual(previous.deliveryPublication, published)) {
         throw Error('The checkout disappeared before a verified delivery settlement');
       }
-      const publication = recoverRetiredDraftDelivery(previous, published);
+      const publication = recoverDraftDelivery(previous, published, true);
       return { publication: { ...publication, removed }, revisionReady: false, delivery: anchor.publication, deliveryHead, deliveryReviewed };
     }
     if (!removed) requireRegisteredCheckout(cwd, anchor);
     const candidate = !removed && readCandidate(anchor.checkout);
     if (candidate && candidate.branch !== anchor.branch) throw Error('The original closeout draft branch changed');
     const actual = removed && published.head === anchor.publication.head && !supplied ?
-      recoverPublication(anchor, candidate, true) : reconcileDraft(anchor, published, supplied, readinessAttempted);
+      recovered ? recoverDraftDelivery(anchor, published, true) : recoverPublication(anchor, candidate, true) :
+      reconcileDraft(anchor, published, supplied, readinessAttempted, recovered);
     if (removed && (actual.draft || actual.head !== anchor.publication.head)) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }
     if (deliveryHead !== actual.head && !actual.draft || candidate && (candidate.head !== deliveryHead ||
-        actual.head !== published.head && revisionEdits(anchor.checkout))) {
+        (recovered || actual.head !== published.head) && revisionEdits(anchor.checkout))) {
       throw Error('The original PR must stay in draft and the checkout must match the settled repair');
     }
     return { publication: { ...actual, removed }, revisionReady: false, delivery: anchor.publication, deliveryHead, deliveryReviewed };
   }
   if (previous.publicationError) {
-    if (unverifiedLand(previous) && previous.landAdmission && checkoutRemoved(previous)) {
-      const dispatch = attempts.at(-2)?.data, admission = previous.landAdmission;
-      if (!matchesDispatch(dispatch, previous)) throw Error('The retired Land outcome does not match its original dispatch');
-      checkReceipt(previous);
-      if (!admittedDraft(previous, admission) || !admission.pr) {
-        throw Error('Land’s publication outcome is unknown: no exact draft at the Land input was bound at admission');
-      }
-      if (!/^[0-9a-f]{40}$/.test(previous.retiredHead)) throw Error('Land did not record a verified retired output commit');
-      const publication = recoverRetiredDraftDelivery(previous, { ...admission, head: previous.retiredHead });
-      return { publication: { ...publication, removed: true }, revisionReady: false };
+    if (unverifiedLand(previous) && previous.landAdmission) {
+      const delivery = firstLandDraft(attempts, attempts.length - 1, checkReceipt);
+      const removed = checkoutRemoved(previous);
+      const publication = recoverDraftDelivery(previous, delivery, removed);
+      return { publication: { ...publication, removed }, revisionReady: false,
+        ...(!removed && { delivery, deliveryHead: delivery.head }) };
     }
     throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
   }
