@@ -86,7 +86,6 @@ proof or granting a waiver.
 - [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout
   decisions with the operator and preserve historical results.
 - [Remove manual test handoffs and keep reviewer suggestions advisory](tasks/00757-TASK.md).
-  [Honor a voluntary skip](tasks/00756-TASK.md) and disclose the remaining gap.
 - [Carry the original request across handoffs](tasks/00762-TASK.md). “Fix it and open a PR” should reach
   publication after acceptance without another permission prompt. Preserve narrower instructions too.
 - [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).

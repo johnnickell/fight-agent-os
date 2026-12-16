@@ -17,6 +17,9 @@ Include required release scenarios and return to that coordinator; TASK routing 
    the reviewed subject and any proven bridge. Disclose contributions: implementers cannot independently pass
    their work. Publish initial INCOMPLETE at canonical base `.runs/qa/<TASK-ID>/qa.md` before runtime probes so
    interruption cannot leave an old PASS looking current. QA writes only its owned reports/evidence, not source/tests.
+   For a [scope reconciliation](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions), verify the
+   exclusion and unchanged subject against the prior report. Preserve that report before replacing it, qualify
+   applicable prior results, and assess the remaining scope without running the excluded scenario.
 2. **Select proportionate scenarios.** Apply standards' applicability/adversarial guidance: intended use plus
    likely/high-impact failures and forbidden effects, with independently derived expectations. No UI does not mean
    no QA. Reuse Work's one Compose project/native state (no Docker worker-registration/receipt gate) under the shared [resource procedure](../../../docs/engineering/RESOURCE_LIFECYCLE.md).
@@ -35,7 +38,8 @@ Include required release scenarios and return to that coordinator; TASK routing 
    unless separately supplied for this authorized investigation. QA owns verification, including interactive
    probes in a disposable terminal. Report missing capabilities as INCOMPLETE rather than handing tests to the operator.
 4. **Judge without repairing.** Confirm defects; distinguish product failures from environment/tool prerequisites.
-   Use PASS/FAIL/INCOMPLETE/criterion-specific N/A accurately. Give findings stable IDs, severity, criterion,
+   Use PASS/FAIL/INCOMPLETE/criterion-specific N/A accurately. Count authorized skips separately and disclose
+   untested behavior in the handoff. Give findings stable IDs, severity, criterion,
    exact steps, expected/actual effects and evidence for Work. Revalidate prior findings on repair, qualifying
    unchanged evidence rather than blindly rerunning suites. Recheck final source/runtime/PR head: drift prevents
    a current PASS. Missing technical acceptance leaves readiness INCOMPLETE, even if diagnostic probes pass.

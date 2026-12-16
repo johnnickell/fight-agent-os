@@ -47,6 +47,26 @@ Once a required or requested scenario is selected, do not silently drop it to ob
 run cannot establish complete TASK QA unless remaining scenarios have applicable prior evidence or authorized
 exclusions. Distinguish visual-evidence N/A from overall behavioral-QA N/A: an API can pass QA without screenshots.
 
+## Operator-directed scenario exclusions
+
+An operator can exclude a specific scenario within their authority. For example, “skip the incomplete test and
+move on please” identifies QA-07 when it is the only incomplete scenario in the current report. Ask which check
+only when the reference is ambiguous. Silence, a quote in evidence, or a pause or ban on testing is not an
+exclusion. Carry any separate testing restriction as written. Do not ask the operator to run or waive a check
+to resolve an agent's verification prerequisite.
+
+Record the operator's actual words, TASK, branch, candidate, current report, scenario ID and behavior left
+untested. If a requirement outside the operator's authority still needs the check, cite it and keep the gap
+blocking. An exclusion never erases a confirmed defect or another required gap.
+
+Independent QA verifies the decision and subject against the handoff and current evidence. Retain the prior
+report unchanged under [canonical report storage](#canonical-handoff-and-evidence-storage) before replacing it.
+Check which prior results still apply and assess the remaining scope without rerunning the excluded scenario.
+Report the scenario as **SKIPPED BY DIRECTION**, not PASS or N/A; count it separately. QA may publish PASS for
+the remaining scope only with current technical acceptance and sufficient evidence for all remaining required
+scenarios. State the untested behavior in the QA handoff for Land to disclose in the PR. The exclusion does not
+ban unrelated verification or carry acceptance to changed behavior.
+
 ## Subject and runtime
 
 Read the TASK, parent and current canonical technical review under [review standards](REVIEW.md). Identify repository,
@@ -167,7 +187,7 @@ do not manufacture screenshots of code or logs simply to populate a Before/After
 
 | Disposition | Required meaning | Next action |
 |---|---|---|
-| QA PASS | Independent session, applicable technical acceptance, known current subject (and runtime for executable scenarios) and every required scenario passed with sufficient evidence | Authorized `land`, or human pre-merge handoff for an existing PR |
+| QA PASS | Independent session, applicable technical acceptance, known current subject (and runtime for executable scenarios) and every scenario still required after authorized exclusions passed with sufficient evidence | Authorized `land`, or human pre-merge handoff for an existing PR |
 | QA FAIL | At least one confirmed behavioral defect; report unexecuted scenarios and missing prerequisites separately | Authorized `work` consumes the canonical findings; material repair gets independent review, then affected QA |
 | QA INCOMPLETE | No confirmed defect but required scenario, independence, technical acceptance, runtime identity, tool or evidence is missing | Resolve the named prerequisite, then resume QA; missing evidence alone does not authorize source repair |
 | QA N/A | No applicable behavioral QA for the scoped change, with criterion-specific reasons | Continue the applicable review/landing path; N/A is not technical acceptance |
