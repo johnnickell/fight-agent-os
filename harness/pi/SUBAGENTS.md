@@ -266,8 +266,9 @@ or starting a new Build.
 Pi rechecks adopted scope immediately before binding the SDK worker. If that check refused a settled attempt
 and Pi proves the worker never bound, preserve the attempt and its reservation. Once the original candidate
 and clean checkout are verified again, request one fresh attempt for the same role with the same `repair`
-flag, usage and approved total, even at the limit. Do not ask for another increase. Bound or uncertain work
-is not eligible for this retry.
+flag, usage and approved total, even at the limit. Do not ask for another increase. This also applies to the
+first Land before binding. Land still needs fresh independent acceptance and its normal publication checks.
+If Land bound or its effects are uncertain, reconcile publication and cleanup instead of using the scope retry.
 
 Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
 before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a

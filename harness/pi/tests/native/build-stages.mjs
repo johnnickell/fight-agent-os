@@ -1114,6 +1114,24 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
     return { checkout, base: root, head, branch, task, role, attempt, context, record,
       provider: 'faux', model: role, thinking: 'high', timeout: 20, repairsUsed, repairLimit, repair };
   };
+  const pending = join(checkout, 'pending-writer.txt');
+  const refuseBeforeBinding = async assignment => {
+    const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+    registry.spawn = function (...args) {
+      // Preflight has passed, but the SDK has not started a child or bound the assignment.
+      writeFileSync(pending, 'Controlled pending edit. HEAD stays unchanged.');
+      return spawn.apply(this, args);
+    };
+    try {
+      const denied = await call(owner, 'fight_build_stage', assignment);
+      assert.equal(denied.isError, true, text(denied));
+      const row = JSON.parse(text(denied));
+      assert.deepEqual([row.role, row.state, row.reason, row.executionSettled, row.admitted, row.session,
+        row.head, row.repair, row.repairsUsed, row.repairLimit, row.publication, row.publicationError, row.publicationAdmissionError],
+      [assignment.role, 'error', 'stage-task-scope-changed', true, false, null,
+        head, assignment.repair, repairsUsed, repairLimit, undefined, undefined, undefined]);
+    } finally { registry.spawn = spawn; }
+  };
   const report = join(root, '.runs/reviews', task, 'review.md');
   const prior = `Controlled old verdict at ${from}; preserve finding F-01.\n`;
   try {
@@ -1173,25 +1191,12 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
     await refused(owner, request('held-land', 'land'), /fresh independent Review/, 'prior verdict cannot accept revised scope');
     if (remainingEngineering) {
       repairsUsed++;
-      const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
-      const pending = join(checkout, 'pending-writer.txt');
       let engineerTurns = 0;
       const engineerReply = () => { engineerTurns++; return ai.fauxAssistantMessage('Controlled Engineer completes remaining implementation.'); };
       faux.setResponses([engineerReply]);
       const assignment = request('scope-engineer-refused', 'engineer', true);
-      registry.spawn = function (...args) {
-        // Preflight has passed, but the SDK has not started a child or bound the assignment.
-        writeFileSync(pending, 'Controlled pending edit. HEAD stays unchanged.');
-        return spawn.apply(this, args);
-      };
-      let denied;
-      try { denied = await call(owner, 'fight_build_stage', assignment); }
-      finally { registry.spawn = spawn; }
-      assert.equal(denied.isError, true, text(denied));
-      const outcome = JSON.parse(text(denied));
-      assert.deepEqual([outcome.state, outcome.reason, outcome.executionSettled, outcome.admitted, outcome.session,
-        outcome.head, outcome.repair, outcome.repairsUsed, outcome.repairLimit, engineerTurns],
-      ['error', 'stage-task-scope-changed', true, false, null, head, true, repairsUsed, repairLimit, 0]);
+      await refuseBeforeBinding(assignment);
+      assert.equal(engineerTurns, 0);
       const saved = entries(), receipt = join(assignment.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
       await refused(owner, request('scope-still-dirty', 'engineer', true), /clean HEAD/, 'dirty checkout still holds a same-count retry');
       unlinkSync(pending);
@@ -1215,6 +1220,37 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       console.log(`PASS: native unbound scope refusal retried Engineer once at ${repairsUsed}/${repairLimit} with the original reservation`);
     }
     for (const role of ['reviewer', 'qa', 'land']) {
+      if (role === 'land' && increase) {
+        let landTurns = 0;
+        const landReply = () => {
+          landTurns++;
+          return ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled Land error after binding; no external effects' });
+        };
+        faux.setResponses([landReply]);
+        const denied = request('scope-land-refused', 'land');
+        await refuseBeforeBinding(denied);
+        assert.equal(landTurns, 0);
+        const saved = entries(), receipt = join(denied.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
+        await refused(owner, request('scope-land-still-dirty', 'land'), /clean HEAD/, 'dirty checkout still holds first Land');
+        unlinkSync(pending);
+        await reopen();
+        await resume('settled without starting its assignment', 'Keep repair: false');
+        await refused(owner, { ...request('scope-land-wrong-head', 'land'), head: from }, /fresh independent Review/, 'Land retry cannot change candidate');
+        faux.setResponses([landReply]);
+        const retry = request('scope-land-retry', 'land');
+        const retried = await call(owner, 'fight_build_stage', retry);
+        assert.equal(retried.isError, true, text(retried));
+        assert.ok(existsSync(join(retry.attempt, 'sdk-outcome.json')), text(retried));
+        const row = JSON.parse(text(retried));
+        assert.deepEqual([row.role, row.head, row.repair, row.repairsUsed, row.repairLimit, row.admitted, row.executionSettled, landTurns],
+          ['land', head, false, repairsUsed, repairLimit, true, true, 1]);
+        assert.deepEqual(entries().slice(0, saved.length), saved);
+        assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
+        await reopen();
+        await refused(owner, request('scope-land-replay', 'land'), /Land did not complete.*publication or cleanup/, 'bound Land with unverified effects cannot replay');
+        console.log(`PASS: native unbound scope refusal retried first Land once at ${repairsUsed}/${repairLimit}; admitted Land with unverified effects held`);
+        continue;
+      }
       const assignment = request(`scope-${role}`, role), beforeStarts = starts;
       faux.setResponses([({ messages }) => {
         const input = messages.flatMap(message => typeof message.content === 'string' ? [message.content] : message.content ?? [])

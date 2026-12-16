@@ -372,7 +372,17 @@ export function checkScopeStage(request, entries) {
   if (request.workflow !== 'build') return;
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build');
   const latest = attempts.at(-1), scope = activeScope(entries, request.task);
-  if (!latest || attempts.some(({ data }) => data.role === 'land' || data.revisionPublication)) return;
+  if (!latest || attempts.some(({ data }) => data.revisionPublication)) return;
+  const firstLand = attempts.findIndex(({ data }) => data.role === 'land');
+  if (firstLand !== -1) {
+    if (!scope || (attempts.length - firstLand) % 2 !== 0) return;
+    // Keep the publication boundary unless every Land dispatch settled at the scope check before binding.
+    for (let i = firstLand; i < attempts.length; i += 2) {
+      const { data } = attempts[i + 1];
+      if (data.role !== 'land' || data.reason !== 'stage-task-scope-changed' ||
+          !refusedStage(attempts.slice(i, i + 2), request.task)) return;
+    }
+  }
   const adopting = scope?.afterEntry === latest.id;
   const expected = adopting ? scope : historyCandidate(latest.data);
   if ((scope || attempts.some(({ data }) => data.settledCandidate && data.role === 'engineer')) &&
