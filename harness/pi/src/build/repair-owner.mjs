@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, settledLand, verifyPublication } from './publication.mjs';
+import { checkoutRemoved, completedLand, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverPublication, settledLand, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
@@ -243,7 +243,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       if (active && (delivery || !publication && !settledLand(previous))) {
         const stages = related.filter(({ data }) => data.checkout === active.data.checkout).map(({ data }) => data);
         const old = related.find(({ id }) => id === active.data.afterEntry).data;
-        verifyReplacement(old, active.data, delivery ? { prior: delivery, allowReady: true } : replacementProgress(stages, active.data));
+        verifyReplacement(old, active.data, delivery ? { prior: publication, allowReady: true } : replacementProgress(stages, active.data));
       }
     }
   } catch (error) { hold(error.message); }
@@ -287,12 +287,22 @@ const unchangedRevision = row => row.executionSettled === true && row.admitted =
   !row.publicationError && !row.publicationAdmissionError && row.outputHead == null &&
   row.settledCandidate?.head === row.head && row.settledCandidate?.branch === row.branch;
 
-const replacementIdentity = (row, reopening) =>
+const dispatchIdentity = row =>
   ['workflow', 'context', 'route', 'parent', 'task', 'attempt', 'role', 'checkout', 'base', 'branch', 'head',
     'provider', 'model', 'thinking', 'requestDigest'].every(key => typeof row[key] === 'string' && row[key].length > 0) &&
   row.route === 'upstream-sdk-stage' && /^[0-9a-f]{40}$/.test(row.head) && /^[0-9a-f]{64}$/.test(row.requestDigest) &&
-  typeof row.repair === 'boolean' && Number.isSafeInteger(row.repairsUsed) && Number.isSafeInteger(row.repairLimit) &&
+  typeof row.repair === 'boolean' && Number.isSafeInteger(row.repairsUsed) && Number.isSafeInteger(row.repairLimit);
+
+const replacementIdentity = (row, reopening) => dispatchIdentity(row) &&
   (row.role !== 'land' || row.publicationBase === reopening.merged.baseBranch);
+
+const boundSettlement = row => dispatchIdentity(row) && row.executionSettled === true && row.admitted === true &&
+  row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent &&
+  ['provider', 'model', 'thinking'].every(key => row.effective?.[key] === row[key]) &&
+  row.reason !== 'stage-final-identity-mismatch' && !row.publicationAdmissionError;
+
+const prerequisiteError = row => boundSettlement(row) && row.role === 'engineer' && !row.repair &&
+  row.state === 'error' && row.upstreamStatus === 'error' && !row.settledCandidate && !row.publicationError;
 
 function replacementCandidate(stages, request, reopening, engineer = replacementEngineer(stages, reopening)) {
   if (!engineer ||
@@ -391,7 +401,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (!anchor || previous.executionSettled !== true) throw Error('The original closeout draft outcome is not settled');
     // The published draft and local candidate can diverge while a confirmed defect is being repaired.
     // Recover both from the original draft and its matched settlements, never from live HEAD alone.
-    let deliveryHead = anchor.publication.head, deliveryReviewed = false, repairsUsed = anchor.repairsUsed;
+    let published = anchor.publication, supplied, readinessAttempted = false;
+    let deliveryHead = published.head, deliveryReviewed = false, repairsUsed = anchor.repairsUsed;
     for (let i = index + 1; i < attempts.length; i++) {
       const start = attempts[i], dispatch = start.data;
       const history = entries.slice(0, entries.indexOf(start));
@@ -400,12 +411,17 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       const outcome = preflightRefusal ? dispatch : attempts[++i]?.data;
       if (!outcome || outcome.executionSettled !== true || outcome.state === 'uncertain' ||
           !preflightRefusal && !matchesDispatch(dispatch, outcome) ||
-          !isDeepStrictEqual(outcome.deliveryPublication, anchor.publication) || outcome.head !== deliveryHead ||
+          !(isDeepStrictEqual(outcome.deliveryPublication, published) ||
+            supplied && isDeepStrictEqual(outcome.deliveryPublication, { ...published, head: supplied })) || outcome.head !== deliveryHead ||
           outcome.repairsUsed !== repairsUsed + (outcome.repair && !refusal ? 1 : 0) || outcome.repair && outcome.role !== 'engineer' ||
           ['parent', 'task', 'base', 'checkout', 'branch', 'context'].some(key => outcome[key] !== anchor[key])) {
         throw Error('The delivery attempt does not match the original closeout draft');
       }
       checkReceipt(outcome);
+      if (outcome.deliveryPublication.head !== published.head) {
+        published = outcome.deliveryPublication;
+        supplied = undefined;
+      }
       repairsUsed = outcome.repairsUsed;
       const output = outcome.settledCandidate;
       if (output) {
@@ -416,8 +432,18 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
           git(anchor.base, 'merge-base', '--is-ancestor', deliveryHead, output.head);
           deliveryHead = output.head;
           deliveryReviewed = false;
+          supplied = undefined;
+          readinessAttempted = false;
         }
       }
+      // A settled prerequisite can explain a matching draft update, not a verdict or permission to publish.
+      if (deliveryReviewed && deliveryHead !== published.head && outcome.role === 'engineer' && !outcome.repair &&
+          (prerequisiteError(outcome) || output?.head === outcome.head && boundSettlement(outcome) &&
+            outcome.upstreamStatus === 'completed' && !outcome.reason && !outcome.publicationError)) {
+        supplied = deliveryHead;
+      }
+      if (outcome.role === 'land' && outcome.head === published.head && boundSettlement(outcome) &&
+          outcome.upstreamStatus === 'completed' && outcome.publicationError) readinessAttempted = true;
       if (outcome.role === 'reviewer' && outcome.admitted === true) {
         deliveryReviewed = outcome.state === 'completed' && !outcome.reason;
       }
@@ -427,9 +453,13 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (!removed) requireRegisteredCheckout(cwd, anchor);
     const candidate = !removed && readCandidate(anchor.checkout);
     if (candidate && candidate.branch !== anchor.branch) throw Error('The original closeout draft branch changed');
-    const actual = deliveryHead === anchor.publication.head ? recoverPublication(anchor, candidate, removed) : verifyPublication(anchor, anchor.publication);
-    if (actual.draft && removed) throw Error('The checkout disappeared while the exact publication is still a draft');
-    if (deliveryHead !== actual.head && (!actual.draft || candidate?.head !== deliveryHead)) {
+    const actual = removed && published.head === anchor.publication.head && !supplied ?
+      recoverPublication(anchor, candidate, true) : reconcileDraft(anchor, published, supplied, readinessAttempted);
+    if (removed && (actual.draft || actual.head !== anchor.publication.head)) {
+      throw Error('The checkout disappeared before a verified delivery settlement');
+    }
+    if (deliveryHead !== actual.head && !actual.draft || candidate && (candidate.head !== deliveryHead ||
+        actual.head !== published.head && revisionEdits(anchor.checkout))) {
       throw Error('The original PR must stay in draft and the checkout must match the settled repair');
     }
     return { publication: { ...actual, removed }, revisionReady: false, delivery: anchor.publication, deliveryHead, deliveryReviewed };
@@ -529,11 +559,9 @@ function replacementEngineer(stages, reopening) {
       return row;
     }
     // Only a bound non-repair error on an unchanged implementation can leave the prior candidate in force.
-    if (!replacementIdentity(row, reopening) || row.repair !== false || row.state !== 'error' || row.upstreamStatus !== 'error' || row.settledCandidate ||
-        row.publicationError || row.publicationAdmissionError || row.acceptance !== false ||
-        row.reason === 'stage-final-identity-mismatch' || !sessionId.test(row.session) || row.session === row.parent ||
-        !['provider', 'model', 'thinking'].every(key => row.effective?.[key] === row[key]) ||
-        !matchesDispatch(stages[i - 1], row)) throw unsettledAttempt(row, 'The prior implementation cannot be reused. ');
+    if (!prerequisiteError(row) || !matchesDispatch(stages[i - 1], row)) {
+      throw unsettledAttempt(row, 'The prior implementation cannot be reused. ');
+    }
     checkOutcomeReceipt(row);
     failures.push(row);
   }
@@ -744,7 +772,7 @@ export function checkPublicationStage(ctx, request, entries) {
         const old = attempts.find(({ id }) => id === reopening.afterEntry)?.data;
         if (!completedLand(old) || !validReopening(old, reopening)) hold('The original merged publication is unverified');
         checkPriorLand(run, old, entries, reopening.prepared);
-        verifyReplacement(old, reopening, { prior: delivery, allowReady: true });
+        verifyReplacement(old, reopening, { prior: observed, allowReady: true });
       }
       if (request.head !== deliveryHead || observed.removed || revisionEdits(request.checkout)) {
         hold('Use the clean settled candidate and exact retained PR for unfinished delivery');

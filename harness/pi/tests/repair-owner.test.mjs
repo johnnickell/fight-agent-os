@@ -256,10 +256,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeFileSync(join(checkout, board), linkedBoard);
   const b = commit('Record the PR link');
   // Stub only GitHub CLI; Git is real, including the commits and worktree registration.
-  let rows;
+  let rows, draftRemote;
   const execute = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
-    if (command !== 'gh') return execute(command, args, ...options);
+    if (command !== 'gh') return execute(command, command === 'git' && draftRemote && args.includes('ls-remote') ?
+      args.map(arg => arg === 'origin' ? draftRemote : arg) : args, ...options);
     assert.deepEqual(args.slice(0, 10), ['pr', 'list', '--state', 'open', '--head', row.branch,
       '--limit', '2', '--repo', 'github.com/fixture/target']);
     return JSON.stringify(rows);
@@ -367,19 +368,31 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       checkPublicationStage(ctx, deliver, [entry]).check();
       assert.throws(() => checkPublicationStage(ctx, { ...deliver, head: a }, [entry]), /exact.*PR|draft/i);
       const anchor = entry, attempts = [anchor], created = [];
-      const record = (spec, extra = {}) => {
+      const remote = join(recovered.run, 'disposable.git');
+      git('init', '--bare', remote);
+      draftRemote = remote;
+      const push = head => git('push', remote, `${head}:refs/heads/${row.branch}`);
+      push(b);
+      const record = ({ role, head, repair, repairsUsed }, extra = {}, observed = draft) => {
         const attempt = join(recovered.run, `draft-continuation-${attempts.length}`);
         mkdirSync(attempt); created.push(attempt);
-        const identity = { ...spec, attempt, deliveryPublication: draft };
-        const outcome = { ...identity, admitted: true, executionSettled: true, state: 'completed', ...extra };
+        const { workflow, parent, task, base, context, branch, repairLimit } = row;
+        const identity = { workflow, parent, task, base, context, branch, checkout, repairLimit,
+          role, head, repair, repairsUsed, attempt, deliveryPublication: observed, route: 'upstream-sdk-stage',
+          provider: 'fixture', model: role, thinking: 'medium', requestDigest: 'd'.repeat(64) };
+        const outcome = { ...identity, admitted: true, executionSettled: true, state: 'completed', upstreamStatus: 'completed',
+          session: randomUUID(), reason: null, acceptance: false,
+          effective: { provider: identity.provider, model: identity.model, thinking: identity.thinking }, ...extra };
         attempts.push(attemptEntry({ ...identity, executionSettled: false }), attemptEntry(outcome));
         writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
         writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, ...attempts]
           .map(item => JSON.stringify(item) + '\n').join(''));
+        return outcome;
       };
       const admit = spec => {
-        stageHistory(attempts, spec, row.parent);
-        return checkPublicationStage(ctx, spec, attempts);
+        const pinned = spec.role === 'land' ? spec : { ...spec, provider: 'fixture', model: spec.role, thinking: 'medium' };
+        stageHistory(attempts, pinned, row.parent);
+        return checkPublicationStage(ctx, pinned, attempts);
       };
       const qa = { ...request, role: 'qa' };
       const repair = { ...request, repair: true, repairsUsed: 2 };
@@ -401,21 +414,48 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         const review = { ...revised, role: 'reviewer' };
         admit(review).check();
         record(review);
-        const revisedDelivery = admit(revised);
-        assert.equal(revisedDelivery.publication.pr, pr);
-        setPR({ isDraft: true, url: 'https://github.com/fixture/target/pull/50' });
-        await assert.rejects(resolve, /competing open PR/);
-        setPR({ isDraft: false });
-        await assert.rejects(resolve, /must stay in draft/);
-        setPR({ isDraft: true });
-        revisedDelivery.check();
-        assert.throws(() => capturePublication(revised, revisedDelivery.publication), /published PR head disagree/);
+        const prerequisite = { ...review, role: 'engineer' };
+        const hostedQA = { ...review, role: 'qa' };
+        admit(prerequisite).check();
+        const stopped = record(prerequisite, { state: 'error', upstreamStatus: 'error', reason: 'lost-acknowledgement' });
         setPR({ isDraft: true, headRefOid: repaired });
-        const newDraft = capturePublication(revised, revisedDelivery.publication);
-        record(revised, { publication: newDraft });
+        await assert.rejects(resolve, /remote ref disagree/);
+        assert.throws(() => admit(hostedQA), /remote ref disagree/);
+        push(repaired);
+        const advanced = { ...draft, head: repaired };
+        const resumedQA = await resolve();
+        assert.deepEqual([resumedQA.delivery, resumedQA.publication, resumedQA.repairsUsed], [draft, { ...advanced, removed: false }, 2]);
+        const qaBinding = admit(hostedQA);
+        assert.deepEqual(qaBinding.publication, advanced);
+        qaBinding.check();
+        setPR({ isDraft: true, headRefOid: repaired, url: 'https://github.com/fixture/target/pull/50' });
+        await assert.rejects(resolve, /competing open PR/);
+        setPR({ isDraft: false, headRefOid: repaired });
+        await assert.rejects(resolve, /must stay in draft/);
+        setPR({ isDraft: true, headRefOid: b });
+        await assert.rejects(resolve, /remote ref/);
+        rows = undefined; // The forge lookup returns no usable result, not authoritative absence.
+        await assert.rejects(resolve, /could not be read/);
+        rows = [];
+        await assert.rejects(resolve, /no longer the open PR/);
+        setPR({ isDraft: true, headRefOid: repaired });
+        draftRemote = join(remote, 'unavailable');
+        await assert.rejects(resolve, /could not verify the draft remote ref/i);
+        draftRemote = remote;
+        const prerequisiteReceipt = join(stopped.attempt, 'sdk-outcome.json');
+        writeFileSync(prerequisiteReceipt, JSON.stringify({ ...stopped, executionSettled: false }));
+        await assert.rejects(resolve, /cannot verify.*engineer.*settled/i);
+        writeFileSync(prerequisiteReceipt, JSON.stringify(stopped));
+        record(hostedQA, {}, advanced);
+        const revisedDelivery = admit(revised);
+        assert.deepEqual(revisedDelivery.publication, advanced);
+        revisedDelivery.check();
+        setPR({ isDraft: false, headRefOid: repaired });
+        const ready = capturePublication(revised, revisedDelivery.publication);
+        record(revised, { publication: ready }, advanced);
         const next = await resolve();
-        assert.deepEqual([next.delivery.pr, next.delivery.head, next.publication.draft, next.repairsUsed], [pr, repaired, true, 2]);
-        admit(revised).check();
+        assert.deepEqual([next.revisionReady, next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed],
+          [true, pr, repaired, undefined, 2]);
       } finally {
         if (repaired) {
           git('-C', checkout, 'update-ref', 'HEAD', b, repaired);
@@ -423,6 +463,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           rmSync(product);
         }
         for (const attempt of created) rmSync(attempt, { recursive: true });
+        draftRemote = undefined;
+        rmSync(remote, { recursive: true });
       }
       writeHistory({ ...row, publication: draft });
       setPR({ isDraft: false }); // Readiness already happened, but its acknowledgement was lost.

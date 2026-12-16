@@ -88,9 +88,11 @@ authorize a push or draft. Verify the registered checkout and clean committed su
 TASK status, consume a repair, mark ready, merge, or clean up the checkout.
 
 Read the live remote ref and exact open PR before writing, including after interruption. An unreadable lookup
-is not absence. Do not replace an unexpected branch head, PR, base or ready state. Push the exact commit without
-force only if the ref still needs it and the update is safe. After observing the matching remote head, create a
-draft only if an authoritative lookup proves there is no matching open PR; otherwise reuse the matching draft.
+is not absence. Do not replace an unexpected branch head, PR, base or ready state. If the prerequisite is for a
+repair on a held closeout draft, verify current independent Review and the exact existing draft URL, base and old
+head. Push the exact reviewed candidate without force only if the ref still needs it and the update is safe.
+Reuse that draft; never open a replacement. For an initial draft, create it only after observing the matching
+remote head and an authoritative lookup proving no matching open PR exists.
 After a lost response, read both effects again and finish only what is missing. Verify the same-repository PR's
 URL, branch, base, full head and draft state. Save the observed state in the existing Work handoff without replacing
 the original implementation proof. Return it and any remaining obstacle to Build for the waiting evidence owner.

@@ -223,9 +223,11 @@ of the recovered Review in an otherwise authorized Build.
 
 If QA or another required check needs hosted evidence, assign Work the exact authorized
 [publication prerequisite](../work/SKILL.md#supply-a-publication-prerequisite). Use the same Engineer role with
-`repair: false` and unchanged usage. Return the verified URL, base and head to the waiting owner. Do not order
-another Review solely because the unchanged commit was pushed or a draft opened. Do not open a draft if local
-verification suffices. “No push” holds publication, not independently permitted local work.
+`repair: false` and unchanged usage. After fresh independent Review of a repair on a held closeout draft, use
+this prerequisite to update that same draft if hosted QA needs it. Verify the live ref and PR after interruption;
+return the verified URL, base and head to the waiting owner. Do not repeat Review solely because the reviewed
+commit was pushed or put on a draft. Do not open a draft if local verification suffices. “No push” holds
+publication, not independently permitted local work.
 
 When evidence is missing, return to its owner without a repair debit. Monitor a pending external prerequisite
 where possible and continue independent work. Do not retry without changed evidence. If nothing can advance,

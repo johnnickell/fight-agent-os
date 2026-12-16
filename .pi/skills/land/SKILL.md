@@ -44,9 +44,10 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    interruption inspect the existing remote ref, PR and run, and finish only missing effects. If the exact
    closeout is already pushed, use the original implementation's acceptance evidence and the verified
    administrative delta. Do not recreate closeout or ask for fresh Review just to finish readiness. If required
-   checks reveal an in-scope defect, keep the same PR in draft while Work repairs it. Before updating it for
-   changed behavior, verify fresh independent Review and applicable QA; verify required hosted proof on the
-   resulting final head before readiness. Report merge-only checks at their observed state and complete
+   checks reveal an in-scope defect, keep the same PR in draft while Work repairs it. If QA needs a hosted run
+   on the repair, Build can assign [the draft update to Work](../work/SKILL.md#supply-a-publication-prerequisite)
+   after fresh independent Review. Land verifies that Review and applicable QA before finishing delivery.
+   Verify required hosted proof on the final head before readiness. Report merge-only checks and complete
    eligible cleanup. Verify final published
    diagrams under [PR diagram guidance](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions),
    including the rendered Mermaid body and linked source when present. Follow the standards'

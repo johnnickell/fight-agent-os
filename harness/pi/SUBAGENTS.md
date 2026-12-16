@@ -283,7 +283,10 @@ If cleanup retired both the worktree and local branch, settlement matches the ex
 local `origin` tracking ref left by publication and checks the commit's ancestry. No new ref or worktree
 is created. A verified closeout draft keeps its PR binding while Build investigates missing evidence or repairs
 an authorized, confirmed defect. Recovery distinguishes the published head from a newer settled local repair.
-Readiness for changed behavior requires fresh independent acceptance and required hosted proof on the final head.
+For hosted QA, Build may assign the authorized non-repair Work prerequisite on the independently reviewed
+candidate. After a bound settlement, including a lost response, recovery can observe the same draft at that
+candidate only when the live Git ref and PR agree. This is not acceptance or readiness. Land still verifies
+fresh independent acceptance and required hosted proof on the final head.
 On restart, the matching Pi history and SDK outcome carry the verified head. Build rechecks
 local commit ancestry and the exact open PR; it does not need the deleted branch or the tracking ref to
 survive. A retained local branch must still match and must not be registered to another worktree.

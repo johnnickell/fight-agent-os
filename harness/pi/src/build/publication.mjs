@@ -129,13 +129,31 @@ function legacyCloseout(row, publication, pendingPR = false) {
   })) unverified();
 }
 
-export function verifyPublication(row, expected, allowMissing = false) {
+function observeExactPR(row, expected, allowMissing) {
   if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
   }
-  const actual = observeOpen(row, expected, allowMissing);
+  return observeOpen(row, expected, allowMissing);
+}
+
+export function verifyPublication(row, expected, allowMissing = false) {
+  const actual = observeExactPR(row, expected, allowMissing);
   if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
+  return actual;
+}
+
+export function reconcileDraft(row, recorded, supplied, allowReady = false) {
+  const actual = observeExactPR(row, recorded);
+  if (actual.head !== recorded.head && actual.head !== supplied) fail('The exact open PR head changed');
+  if (actual.head !== row.publication.head || supplied) {
+    let remote;
+    const ref = `refs/heads/${row.branch}`;
+    try { remote = git(row.base, 'ls-remote', '--refs', 'origin', ref); }
+    catch { fail('Could not verify the draft remote ref'); }
+    if (remote !== `${actual.head}\t${ref}`) fail('The draft PR and remote ref disagree');
+  }
+  if (!actual.draft && !allowReady && actual.head !== row.publication.head) fail('The original PR must stay in draft until Land verifies readiness');
   return actual;
 }
 
