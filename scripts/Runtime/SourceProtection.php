@@ -236,7 +236,7 @@ final class SourceProtection
         }
         $mountCheck = <<<'SH'
             export LC_ALL=C
-            cover=$2
+            coveringMount=$2
             verify_mask() {
                 [ -n "$coveringMount" ] && [ "$(realpath -e "$coveringMount")" = "$coveringMount" ] || return 1
                 device=$(stat -c '%Hd:%Ld' -- "$coveringMount") || return 1
