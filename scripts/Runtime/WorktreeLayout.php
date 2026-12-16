@@ -64,6 +64,41 @@ final class WorktreeLayout
     }
 
     /**
+     * Reads physical directory identity or proves absence through the original path
+     *
+     * @return array{int,int}|null
+     */
+    public static function directoryIdentity(string $path, string $kind): ?array
+    {
+        clearstatcache(true);
+        $info = @lstat($path);
+        if ($info === false) {
+            // Only ENOENT proves traversal reached a missing component.
+            Native::require(
+                !posix_access($path) && posix_get_last_error() === 2,
+                $kind.' visibility unavailable: '.$path
+            );
+
+            return null;
+        }
+        Native::require(($info['mode'] & 0170000) === 0040000, $kind.' is not a directory: '.$path);
+
+        return [$info['dev'], $info['ino']];
+    }
+
+    /**
+     * Requires a fresh absence check of the canonical original source path
+     */
+    public static function requireSourceAbsent(string $checkout): void
+    {
+        self::check($checkout);
+        Native::require(
+            self::directoryIdentity($checkout, 'Original source path') === null,
+            'Unregistered original source path retained: '.$checkout
+        );
+    }
+
+    /**
      * Returns both state roots; existing legacy state or cache pins the legacy layout
      *
      * @return array{string,string}

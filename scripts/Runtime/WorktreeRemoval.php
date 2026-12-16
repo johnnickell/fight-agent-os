@@ -78,7 +78,7 @@ final class WorktreeRemoval
                 'Unlocated generated configuration remains; inspect exact state, never infer retirement'
             );
             Native::require(
-                !Native::exists($checkout) && !in_array($checkout, array_column(
+                !in_array($checkout, array_column(
                     Native::registrations($main),
                     'path'
                 ), true),
@@ -87,6 +87,7 @@ final class WorktreeRemoval
             if (!$runtimeFreeFixture) {
                 $installation->verifyTeardownIdentity();
             }
+            WorktreeLayout::requireSourceAbsent($checkout);
             self::report($project, 'not_observed', ['already_absent' => true]);
 
             return 0;

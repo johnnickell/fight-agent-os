@@ -38,7 +38,7 @@ final class Teardown
             self::requireAbsent($installation);
             $installation->verifyTeardownIdentity();
             Native::require(!Native::exists($installation->state()), 'Unlocated runtime configuration retained');
-            Native::require(!Native::exists($checkout), 'Unregistered original source path retained');
+            WorktreeLayout::requireSourceAbsent($checkout);
             echo Native::json(['project' => $project, 'complete' => true, 'already_absent' => true])."\n";
 
             return 0;

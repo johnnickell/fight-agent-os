@@ -642,16 +642,6 @@ final class Installation
      */
     private function currentStateIdentity(): ?array
     {
-        $state = $this->state();
-        clearstatcache(true, $state);
-        $info = @lstat($state);
-        if ($info === false) {
-            Native::require(!posix_access($state) && posix_get_last_error() === 2, 'Runtime visibility unavailable');
-
-            return null;
-        }
-        Native::require(($info['mode'] & 0170000) === 0040000, 'Runtime path is not a directory: '.$state);
-
-        return [$info['dev'], $info['ino']];
+        return WorktreeLayout::directoryIdentity($this->state(), 'Runtime path');
     }
 }
