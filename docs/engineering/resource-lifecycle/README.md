@@ -41,7 +41,7 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 
 ![Private recovery intent, observed Docker resources, and independent output retirement](cleanup-recovery.png)
 
-**Existing implementation at `19af40af82c50307664d0af164fc8748e6d06ccf`.**
+**Existing implementation at `db1310a1cbceed716b1eddf858d2e4a76568356a`.**
 [Editable Python](cleanup-recovery.py) · [Recovery procedure](../LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup).
 
 | Steps | Source trace |

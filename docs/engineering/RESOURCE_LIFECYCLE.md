@@ -229,8 +229,8 @@ and sweeps the remaining project-labeled resources, task image tags and dedicate
 An invalid or aliased legacy model is not passed to Compose: task down uses an empty model, continues the native
 sweep and reports the metadata hold. Empty Docker inventory does not clear that hold on retry. If the
 recovery store is unsafe, a pinned legacy locator and a verified unlabeled inventory can still admit exact
-container, volume, network and image tag removal. This path requires evidence that no recovery write is
-present and leaves output, configuration and unqualified builder resources for a later retry. Registered,
+container, volume and network removal. This path requires evidence that no recovery write is present and
+leaves output, configuration, task image tags and unqualified builder resources for a later retry. Registered,
 recovery-labeled or uncertain resources do not use it. With either path, native removal refuses foreign
 volume/network consumers and never removes a shared immutable image ID to force task-tag cleanup. Real
 command failures and remaining resources are incomplete results; inventory failure is not absence.
