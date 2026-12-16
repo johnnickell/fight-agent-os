@@ -146,15 +146,26 @@ export function verifyPublication(row, expected, allowMissing = false) {
 export function reconcileDraft(row, recorded, supplied, allowReady = false) {
   const actual = observeExactPR(row, recorded);
   if (actual.head !== recorded.head && actual.head !== supplied) fail('The exact open PR head changed');
-  if (actual.head !== row.publication.head || supplied) {
-    let remote;
-    const ref = `refs/heads/${row.branch}`;
-    try { remote = git(row.base, 'ls-remote', '--refs', 'origin', ref); }
-    catch { fail('Could not verify the draft remote ref'); }
-    if (remote !== `${actual.head}\t${ref}`) fail('The draft PR and remote ref disagree');
-  }
+  if (actual.head !== row.publication.head || supplied) verifyDeliveryRef(row, actual);
   if (!actual.draft && !allowReady && actual.head !== row.publication.head) fail('The original PR must stay in draft until Land verifies readiness');
   return actual;
+}
+
+function verifyDeliveryRef(row, publication) {
+  let remote;
+  const ref = `refs/heads/${row.branch}`;
+  try { remote = git(row.base, 'ls-remote', '--refs', 'origin', ref); }
+  catch { fail('Could not verify the delivery remote ref'); }
+  if (remote !== `${publication.head}\t${ref}`) fail('The delivery PR and remote ref disagree');
+}
+
+export function recoverRetiredDraftDelivery(row, expected) {
+  const publication = verifyPublication(row, checkedBase(row, expected));
+  if (publication.draft) fail('The checkout was retired while delivery was still a draft');
+  verifyRetiredPublication(row, publication, false);
+  verifyPublishedCommit(row, publication);
+  verifyDeliveryRef(row, publication);
+  return publication;
 }
 
 export function checkoutRemoved({ base, checkout }) {

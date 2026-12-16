@@ -354,7 +354,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeHistory();
   setPR();
   const publication = capturePublication(row, { baseBranch: 'develop' });
-  await t.test('a settled closeout draft holds readiness, not evidence or an authorized repair', async () => {
+  await t.test('a settled closeout draft holds readiness, not evidence or an authorized repair', async t => {
     setPR({ isDraft: true });
     try {
       const draft = capturePublication(row, { baseBranch: 'develop' });
@@ -378,7 +378,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         mkdirSync(attempt); created.push(attempt);
         const { workflow, parent, task, base, context, branch, repairLimit } = row;
         const identity = { workflow, parent, task, base, context, branch, checkout, repairLimit,
-          role, head, repair, repairsUsed, attempt, deliveryPublication: observed, route: 'upstream-sdk-stage',
+          role, head, repair, repairsUsed, attempt, deliveryPublication: observed, publicationBase: observed.baseBranch, route: 'upstream-sdk-stage',
           provider: 'fixture', model: role, thinking: 'medium', requestDigest: 'd'.repeat(64) };
         const outcome = { ...identity, admitted: true, executionSettled: true, state: 'completed', upstreamStatus: 'completed',
           session: randomUUID(), reason: null, acceptance: false,
@@ -440,7 +440,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         await assert.rejects(resolve, /no longer the open PR/);
         setPR({ isDraft: true, headRefOid: repaired });
         draftRemote = join(remote, 'unavailable');
-        await assert.rejects(resolve, /could not verify the draft remote ref/i);
+        await assert.rejects(resolve, /could not verify the delivery remote ref/i);
         draftRemote = remote;
         const prerequisiteReceipt = join(stopped.attempt, 'sdk-outcome.json');
         writeFileSync(prerequisiteReceipt, JSON.stringify({ ...stopped, executionSettled: false }));
@@ -450,7 +450,76 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         const revisedDelivery = admit(revised);
         assert.deepEqual(revisedDelivery.publication, advanced);
         revisedDelivery.check();
-        setPR({ isDraft: false, headRefOid: repaired });
+        const tracking = `refs/remotes/origin/${row.branch}`;
+        const setReady = changes => setPR({ isDraft: false, headRefOid: repaired, ...changes });
+        const savedBeforeLand = readFileSync(file, 'utf8');
+        const unresolvedPublication = { state: 'error', reason: 'stage-publication-unverified', publicationError: undefined };
+        rows = undefined;
+        assert.throws(() => capturePublication(revised, advanced, repaired), error => {
+          unresolvedPublication.publicationError = error.message;
+          return /could not be read/.test(error.message);
+        });
+        const lost = record(revised, unresolvedPublication, advanced);
+        setReady();
+        const stillLocal = await resolve();
+        assert.deepEqual([stillLocal.revisionReady, stillLocal.publication.draft], [false, undefined]);
+        git('update-ref', tracking, repaired);
+        git('worktree', 'remove', checkout);
+        git('branch', '-D', row.branch);
+        const history = readFileSync(file, 'utf8');
+        const [header, ...lines] = history.split('\n');
+        const canonicalHistory = [JSON.stringify({ ...JSON.parse(header), cwd: row.base }), ...lines].join('\n');
+        const fromRoot = cwd => resolveBuild({ cwd: row.base, task: row.task, current: row.parent,
+          find: (root, id) => root === cwd && id === row.parent ? file : undefined });
+        const expectRecovered = async recover => {
+          const next = await recover();
+          assert.deepEqual([next.parent, next.previous, next.checkout, next.publication, next.repairsUsed],
+            [row.parent, lost, undefined, { pr, baseBranch: 'develop', branch: row.branch, head: repaired, removed: true }, 2]);
+        };
+        try {
+          await t.test('recovers retired ready delivery from canonical-root history', async () => {
+            writeFileSync(file, canonicalHistory);
+            await expectRecovered(() => fromRoot(row.base));
+          });
+          writeFileSync(file, history);
+          await t.test('recovers retired ready delivery from the original checkout history', async () => {
+            await expectRecovered(() => fromRoot(checkout));
+            rows = undefined;
+            await assert.rejects(() => fromRoot(checkout), /could not be read/);
+            setReady({ isDraft: true });
+            await assert.rejects(() => fromRoot(checkout), /still a draft|before a verified delivery settlement/);
+            setReady({ baseRefName: 'delivery' });
+            await assert.rejects(() => fromRoot(checkout), /base.*changed/);
+            setReady({ url: 'https://github.com/fixture/target/pull/50' });
+            await assert.rejects(() => fromRoot(checkout), /competing open PR/);
+            setReady({ headRefOid: b });
+            await assert.rejects(() => fromRoot(checkout), /head changed|origin-tracking ref/);
+            setReady();
+            git('update-ref', '-d', tracking);
+            await assert.rejects(() => fromRoot(checkout), /origin-tracking ref/);
+            git('update-ref', tracking, repaired);
+            git('--git-dir', remote, 'update-ref', `refs/heads/${row.branch}`, b, repaired);
+            await assert.rejects(() => fromRoot(checkout), /ref disagree/);
+            push(repaired);
+            const receiptPath = join(lost.attempt, 'sdk-outcome.json');
+            writeFileSync(receiptPath, JSON.stringify({ ...lost, executionSettled: false }));
+            await assert.rejects(() => fromRoot(checkout), /cannot locate Pi session/);
+            writeFileSync(file, canonicalHistory);
+            await assert.rejects(() => fromRoot(row.base), /cannot verify.*land.*settled/i);
+            writeFileSync(receiptPath, JSON.stringify(lost));
+            writeFileSync(file, history);
+            await expectRecovered(() => fromRoot(checkout));
+            assert.equal(readFileSync(file, 'utf8'), history);
+            assert.deepEqual(JSON.parse(readFileSync(receiptPath, 'utf8')), lost);
+          });
+        } finally {
+          git('worktree', 'add', '-b', row.branch, checkout, repaired);
+          git('update-ref', '-d', tracking);
+          rmSync(created.pop(), { recursive: true });
+          attempts.splice(-2);
+          writeFileSync(file, savedBeforeLand);
+        }
+        setReady();
         const ready = capturePublication(revised, revisedDelivery.publication);
         record(revised, { publication: ready }, advanced);
         const next = await resolve();

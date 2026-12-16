@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { checkoutRemoved, completedLand, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverPublication, settledLand, verifyPublication } from './publication.mjs';
+import { checkoutRemoved, completedLand, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverPublication, recoverRetiredDraftDelivery, settledLand, verifyPublication } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
@@ -156,7 +156,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   if (uncertain) hold('a dispatch has no saved outcome');
   if (!parent || receipts.some(row => row.parent !== parent || row.workflow !== 'build')) hold('no single owning Pi session is recorded');
   // A settled Land may have removed the session's original cwd. Use it only to locate history, never source.
-  const lastCheckouts = receipts.filter(row => completedLand(row) && printable(row.checkout) && isAbsolute(row.checkout));
+  const lastCheckouts = receipts.filter(row => (completedLand(row) || unverifiedDraftLand(row)) && printable(row.checkout) && isAbsolute(row.checkout));
   const sessionRoots = [...new Set([...roots, ...lastCheckouts.map(row => row.checkout)])];
   const files = new Set(sessionRoots.map(root => find(root, parent)).filter(Boolean));
   if (files.size !== 1) hold(files.size ? `multiple files claim Pi session ${parent}` : `cannot locate Pi session ${parent}`);
@@ -304,6 +304,12 @@ const boundSettlement = row => dispatchIdentity(row) && row.executionSettled ===
 const prerequisiteError = row => boundSettlement(row) && row.role === 'engineer' && !row.repair &&
   row.state === 'error' && row.upstreamStatus === 'error' && !row.settledCandidate && !row.publicationError;
 
+const unverifiedDraftLand = row => row.workflow === 'build' && row.role === 'land' && !row.repair && boundSettlement(row) &&
+  row.state === 'error' && row.upstreamStatus === 'completed' && row.reason === 'stage-publication-unverified' &&
+  typeof row.publicationError === 'string' && !!row.publicationError && row.publication === undefined &&
+  row.deliveryPublication?.draft === true && row.deliveryPublication.head === row.head && row.deliveryPublication.branch === row.branch &&
+  !!row.publicationBase && row.deliveryPublication.baseBranch === row.publicationBase;
+
 function replacementCandidate(stages, request, reopening, engineer = replacementEngineer(stages, reopening)) {
   if (!engineer ||
       engineer.settledCandidate?.head !== request.head || engineer.settledCandidate?.branch !== request.branch ||
@@ -450,6 +456,14 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     }
     checkReceipt(anchor);
     const removed = checkoutRemoved(anchor);
+    if (removed && previous.publicationError) {
+      if (!unverifiedDraftLand(previous) || attempts.at(-2)?.data.publicationBase !== previous.publicationBase ||
+          previous.head !== deliveryHead || !isDeepStrictEqual(previous.deliveryPublication, published)) {
+        throw Error('The checkout disappeared before a verified delivery settlement');
+      }
+      const publication = recoverRetiredDraftDelivery(previous, published);
+      return { publication: { ...publication, removed }, revisionReady: false, delivery: anchor.publication, deliveryHead, deliveryReviewed };
+    }
     if (!removed) requireRegisteredCheckout(cwd, anchor);
     const candidate = !removed && readCandidate(anchor.checkout);
     if (candidate && candidate.branch !== anchor.branch) throw Error('The original closeout draft branch changed');

@@ -700,8 +700,8 @@ const recoverInterruptedBuild = async (between) => {
   console.log('PASS: model-visible Work and Build intake, B delivery, model-visible A resume, original checkout and 11/15 repairs; later stages reachable only');
 };
 // Land records the PR while settling the actual SDK worker, even if its checkout is gone.
-const verifyPublishedLand = async (retained = false, coordinator) => {
-  const task = coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : 'TASK-00716';
+const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCapture = false) => {
+  const task = coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00716';
   const branch = `feature/publication-${task.toLowerCase()}`;
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
   const baseBranch = git('branch', '--show-current');
@@ -753,7 +753,7 @@ const baseRefName = fs.existsSync(${JSON.stringify(join(bin, 'wrong-base'))}) ? 
 console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',isCrossRepository:false,
   baseRefName,headRefName:'${branch}',headRefOid,isDraft:${draftJourney} && !fs.existsSync(ready)}]));
 `, { mode: 0o700 });
-  const owner = coordinator ?? (await create()).session;
+  const owner = coordinator ?? (await create(loseRetiredCapture ? sdk.SessionManager.create(checkout, settingsData.sessionDir) : undefined)).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');
   let ownerStopped = false, revisionHost, statusHost, originalViewer;
   const stop = async session => {
@@ -808,8 +808,8 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       unlinkSync(wrongBase);
     }
     const { ownsBuild, resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
-    const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
-      find: (cwd, id) => sdk.SessionManager.findById(cwd, id, session.sessionManager.getSessionDir()) });
+    const recover = (session = owner) => resolveBuild({ cwd: root, task, current: session.sessionId,
+      find: (cwd, id) => sdk.SessionManager.findById(cwd, id, settingsData.sessionDir) });
     const taskDir = dirname(run), ledger = join(run, 'ledger.md');
     const evidenceDir = join(root, '.runs/tasks', task, 'runs', `land-run-${retained}`);
     const dispatchLock = join(attempt, 'dispatch.lock'), ownerFile = join(taskDir, 'active/owner.json');
@@ -1042,16 +1042,57 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       writeFileSync(join(evidenceDir, 'land.md'), `Candidate: ${c}\n${reports.map(([role, path]) => `[${role}](${path})`).join('\n')}\n`);
       before.handoff = readFileSync(join(evidenceDir, 'land.md'));
       before.reports = reports.map(([, path]) => readFileSync(path));
-      const interrupted = JSON.parse(text(await finish('ready-ack-lost',
-        `${fixtureGh} run watch ${before.head} && ${fixtureGh} pr ready '${pr}' && touch '${draft}-offline'`, true)));
-      assert.match(interrupted.publicationError, /could not be read/);
-      assert.equal(interrupted.executionSettled, true);
-      await owner.reload();
-      await assert.rejects(recover, /could not be read/);
-      unlinkSync(`${draft}-offline`);
-      assert.deepEqual([(await recover()).revisionReady, (await recover()).publication.draft], [false, undefined]);
-      result = await finish('cleanup-ready', `test "$(git rev-parse HEAD)" = ${before.head} && ${fixtureGh} run watch ${before.head} && ` +
-        `test "$(< '${draft}-ready')" = ${before.head} && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`);
+      const markReady = `${fixtureGh} run watch ${c} && ${fixtureGh} pr ready '${pr}'`;
+      const retire = `git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
+      const outage = `touch '${draft}-offline'`;
+      if (!loseRetiredCapture) {
+        const interrupted = JSON.parse(text(await finish('ready-ack-lost', `${markReady} && ${outage}`, true)));
+        assert.match(interrupted.publicationError, /could not be read/);
+        assert.equal(interrupted.executionSettled, true);
+        await owner.reload();
+        await assert.rejects(recover, /could not be read/);
+        unlinkSync(`${draft}-offline`);
+        const resumedReady = await recover();
+        assert.deepEqual([resumedReady.revisionReady, resumedReady.publication.draft], [false, undefined]);
+        result = await finish('cleanup-ready', `test "$(git rev-parse HEAD)" = ${c} && ${fixtureGh} run watch ${c} && ` +
+          `test "$(< '${draft}-ready')" = ${c} && ${retire}`);
+      } else {
+        const lost = JSON.parse(text(await finish('ready-retired-ack-lost', `${markReady} && ${retire} && ${outage}`, true)));
+        assert.deepEqual([lost.state, lost.upstreamStatus, lost.executionSettled, lost.publication, existsSync(checkout)],
+          ['error', 'completed', true, undefined, false]);
+        assert.match(lost.publicationError, /could not be read/);
+        const file = owner.sessionManager.getSessionFile(), receipt = join(finalAttempt, 'sdk-outcome.json');
+        const original = readFileSync(receipt), ready = identity(`${draft}-ready`), count = starts;
+        assert.equal(owner.sessionManager.getHeader().cwd, checkout);
+        await stop(owner); ownerStopped = true;
+        const notices = [], options = { mode: 'tui', notify: message => notices.push(message) };
+        const { session: reopened } = await create(sdk.SessionManager.open(file, settingsData.sessionDir), options);
+        const { session: restarted } = await create(undefined, options);
+        const publication = { pr, baseBranch, branch, head: c, removed: true };
+        try {
+          await assert.rejects(() => recover(restarted), /could not be read/);
+          unlinkSync(`${draft}-offline`);
+          for (const session of [reopened, restarted]) {
+            const recovered = await recover(session);
+            assert.deepEqual([recovered.parent, recovered.originalCwd, recovered.previous, recovered.checkout, recovered.publication, recovered.repairsUsed],
+              [parent, checkout, lost, undefined, publication, 3]);
+            await session.prompt(`/skill:build ${task}`);
+            for (const fact of [pr, c, '3 used, 5 approved', 'No checkout was selected']) assert.ok(notices.at(-1)?.includes(fact), notices.at(-1));
+          }
+          assert.equal(starts, count);
+          assert.equal(existsSync(checkout), false);
+          assert.equal(git('branch', '--list', branch), '');
+          assert.equal(git('rev-parse', `refs/remotes/origin/${branch}`), c);
+          assert.deepEqual(readFileSync(receipt), original);
+          assert.deepEqual(identity(`${draft}-ready`), ready);
+          assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
+          writeFileSync(join(evidence, 'retired-draft-recovery.json'), JSON.stringify({ task, parent, draftHead: b, publication,
+            finalCapture: lost.reason, settlement: lost.upstreamStatus, repairsUsed: lost.repairsUsed, addedDispatches: starts - count,
+            rootContexts: [reopened.sessionManager.getHeader().cwd, restarted.sessionManager.getHeader().cwd] }, null, 2) + '\n');
+        } finally { await stop(reopened); await stop(restarted); }
+        console.log('PASS: same-PR readiness and retirement followed by a lost final forge read; recovered the original checkout-root history from both Pi sessions');
+        return;
+      }
     }
     const outcome = JSON.parse(text(result)), head = retained ? git('rev-parse', branch) :
       readFileSync(draftJourney ? `${draft}-ready` : join(bin, 'published-head'), 'utf8');
@@ -1356,6 +1397,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
 if (!candidateScope) await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
 // The cross-TASK fixture retires its checkout; use a different TASK/run for the standalone recovery case.
 await verifyPublishedLand();
+await verifyPublishedLand(false, undefined, true);
 await verifyPublishedLand(true);
 await exerciseSync({
   fixture, root, git, fresh, refuse: refused, candidateScope,
