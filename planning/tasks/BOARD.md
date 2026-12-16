@@ -36,7 +36,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | ready-for-agent | — | — |
 | 4 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | — (standalone chore) | ready-for-agent | — | — |
 | 5 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | — (standalone chore) | ready-for-agent | — | — |
-| 6 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | — (standalone chore) | ready-for-agent | — | — |
+| 7 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | — (standalone chore) | ready-for-agent | — | — |
 | 8 | [TASK-00086](00086-TASK.md) | Complete Wayfinder decisions and handoff readiness | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 9 | [TASK-00088](00088-TASK.md) | Create and revise EPIC and TICKET artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | — | — |
 | 10 | [TASK-00321](00321-TASK.md) | Install and maintain exact Harness releases | [TICKET-00085 — Install and configure the versioned Harness](../tickets/00085-TICKET.md) | ready-for-agent | — | — |
@@ -64,7 +64,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | [TASK-00771](00771-TASK.md) | — |
 | 2 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
 | 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | ready-for-agent | [TASK-00769](00769-TASK.md) | — |
-| 7 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | — (standalone chore) | ready-for-agent | [TASK-00751](00751-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
 | 15 | [TASK-00089](00089-TASK.md) | Create and revise implementation TASK artifacts | [TICKET-00026 — Establish authoritative Planning artifacts and lifecycles](../tickets/00026-TICKET.md) | ready-for-agent | [TASK-00088](00088-TASK.md) | — |
 | 21 | [TASK-00523](00523-TASK.md) | Build and deliver the exact production candidate through GitHub CI | [TICKET-00121 — Build an immutable production application artifact](../tickets/00121-TICKET.md) | ready-for-agent | [TASK-00522](00522-TASK.md) | — |
@@ -545,6 +544,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 6 | [TASK-00666](00666-TASK.md) | Show unconfirmed server sign-out in other tabs | — (standalone bug) | done | — | [PR #409](https://github.com/johnnickell/fight-agent-os/pull/409) |
 | 6 | [TASK-00706](00706-TASK.md) | Give invitation admission and delivery clear CQRS owners | — (standalone chore) | done | — | [PR #462](https://github.com/johnnickell/fight-agent-os/pull/462) |
 | 6 | [TASK-00723](00723-TASK.md) | Use imports instead of inline fully qualified PHP class names | — (standalone chore) | done | — | [PR #502](https://github.com/johnnickell/fight-agent-os/pull/502) |
+| 6 | [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | — (standalone chore) | done | — | — |
 | 7 | [TASK-00007](00007-TASK.md) | Adopt and prove the stable dependency graph | [TICKET-00007 — Stabilize application dependencies and smoke baseline](../tickets/00007-TICKET.md) | done | — | — |
 | 7 | [TASK-00227](00227-TASK.md) | Accept the Agent persistence and restoration design | [TICKET-00059 — Persist and fence current Agent credential operations](../tickets/00059-TICKET.md) | done | — | [PR #507](https://github.com/johnnickell/fight-agent-os/pull/507) |
 | 7 | [TASK-00570](00570-TASK.md) | Reconcile execution and delivery-workflow plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #228](https://github.com/johnnickell/fight-agent-os/pull/228) |

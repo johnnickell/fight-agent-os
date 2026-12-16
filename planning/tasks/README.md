@@ -753,7 +753,7 @@
 | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | done | — |
 | [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | done | — |
-| [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | ready-for-agent | — |
+| [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | done | — |
 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | done | — |
 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | done | — |
