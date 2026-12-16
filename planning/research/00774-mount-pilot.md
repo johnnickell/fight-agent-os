@@ -1,9 +1,10 @@
 # TASK-00774: Keep host binds for isolated development
 
-**Retain the current layout.** A Docker-managed volume can hold the built client assets without losing live
-host edits, but it removes only the asset mounts. It does not remove the source, Git, dependency, tooling,
-or other runtime binds that can hold cleanup. It also takes the generated manifest and bundles out of reach
-of ordinary host tools. This run did not show a finish benefit that justifies that trade.
+**Retain the current layout.** A Docker-managed volume held the built client assets without losing live
+host edits. A controlled asset reader held guarded finish on the bind but not on the volume. The volume
+still needed separate cleanup, took the generated manifest and bundles out of reach of ordinary host tools,
+and did not remove the source, Git, dependency, tooling or other runtime binds. Use a volume only if a
+real asset reader repeatedly blocks retirement and the checkout can give up direct host access to those files.
 
 ## What changed in the pilot
 
@@ -42,14 +43,16 @@ remain necessary. None of these observations authorize removal if backing or con
    Bring up neither main nor shared infrastructure. Reuse the existing project certificate if valid; stop if
    supported exact-name HTTPS is unavailable. This run used the existing enrolled wildcard leaf and external
    loopback front door. No Herd include or new leaf was needed.
-2. Time the baseline `./bin/client build`, then `./bin/database start`, `./bin/database migrate` and
-   `./bin/up --worktree "$PWD"` as one cold-start interval. Time another `./bin/up --worktree "$PWD"`
-   with the same running containers for the warm check. Fetch `/`, `/api/v1/auth/csrf` and the script from
-   `manifest.json` over verified HTTPS. Compare asset hashes, generated-file counts and `du -sk` and
-   `du -sb` from the same CLI image. Check `./bin/client versions`, `vendor/autoload.php`, the FPM
-   Xdebug version, and that FPM can read but cannot write the build mount. Restart just the task FPM and
-   gateway, wait for readiness and repeat the checks. Keep the generated ingress model needed by the pilot
-   in the original runtime. Time the genuine `./bin/down --worktree "$PWD"` and check native absence.
+2. Prepare locked dependencies, project images (`./bin/up --worktree "$PWD" --build-only`), the verified
+   task HTTPS model and assets **before** starting the matched cold timer. Build baseline assets with
+   `./bin/client build`. Keep the prepared ingress model in the selected runtime for both layouts. For the
+   matched cold boundary and common start sequence see step 5; the earlier warm baseline measurement used
+   another `./bin/up --worktree "$PWD"` on an already running, migrated stack. Fetch the script from
+   `manifest.json` over verified HTTPS. Compare asset hashes, generated-file counts and `du -sk` and `du -sb`
+   from the same CLI image. Check `./bin/client versions`, `vendor/autoload.php`, and that FPM can read but
+   cannot write the build mount. Run the debugger check below. Restart only the task FPM and gateway and
+   recheck readiness and assets. Time the genuine `./bin/down --worktree "$PWD"` and verify native absence
+   before preparing the other layout.
 3. After down, build the same project images with `./bin/up --worktree "$PWD" --build-only`. Create a fresh
    Docker volume with `docker volume create --driver local NAME`; inspect that `Driver` is `local` and
    `Options` is empty. On this non-root fixture the blank volume needed initial directory ownership. Make a
@@ -78,15 +81,23 @@ remain necessary. None of these observations authorize removal if backing or con
    a switch for this, so the experiment passed the matching command through `./bin/runtime docker run`.
    Time the build. Place a synthetic hidden file in the original host output path; verify the pilot does not
    get that file and the host path does not get the generated manifest. Do not copy assets back.
-5. Start and migrate the new task database as before. Start `web postgres postgres_test seaweedfs` with
-   `./bin/runtime docker compose --file PILOT up -d --no-build --wait --wait-timeout 120`; check
-   `php vendor/bin/doctrine-migrations up-to-date --no-interaction` in `web`. Use the same Compose prefix
-   with `--profile https --profile mail up -d --no-build --wait --wait-timeout 120` for the remaining
-   services. Run `nginx -t` and `nginx -s reload` in only the task gateway, then `./bin/https check-ingress`
-   and the verified application requests above. For the warm measurement repeat the pilot start with existing
-   services and no migration. The extra overlay does not pass through `bin/up`, which regenerates the default
-   model; the pilot used the prepared ingress model. Do not use this procedure on a checkout with custom
-   runtime mounts, or count its start interval as an exact benchmark of `bin/up`.
+5. For each matched cold sample, use `./bin/runtime inspect` and native project-label inventory to verify
+   zero task containers (including stopped ones), data volumes and private networks after preparation.
+   The prebuilt pilot asset volume is external and already populated, just like the baseline output path.
+   Start the timer immediately before `./bin/database start`, then run `./bin/database migrate`. With
+   `./bin/runtime docker compose`, run `up -d --no-build --wait --wait-timeout 120 web postgres postgres_test seaweedfs`,
+   check `exec -T web php vendor/bin/doctrine-migrations up-to-date --no-interaction`, and run
+   `--profile https --profile mail up -d --no-build --wait --wait-timeout 120`. Only the pilot adds `--file PILOT`
+   to those Compose invocations; both use the same native database wrappers. Run `nginx -t` and
+   `nginx -s reload` in only the task gateway. Poll the existing canonical origin with default-trust curl
+   (`--noproxy '*' -fsS --max-time 2`) for the client shell marker (`Loading application`) at `/` and a
+   successful GET of `/api/v1/auth/csrf`. In both layouts allow up to 40 tries, waiting 250 ms after each
+   miss. Stop at the first successful pair; check `./bin/https check-ingress` and inspect the live mounts
+   separately afterward.
+   The earlier pilot warm sample repeated its start on a running stack, without migration. The matched pair
+   uses a prepared ingress model and prebuilt images in both layouts, not the full `bin/up` invocation,
+   which checks the image build and regenerates the default model. Do not apply the overlay blindly to
+   a checkout with custom runtime mounts.
 6. In each run, temporarily add a Twig `include ... ignore missing` of a new synthetic file to the client
    shell, keeping the original host bytes. Confirm via verified HTTPS that the response sees the newly
    created marker, its edited contents, its disappearance after rename, its return after rename back and
@@ -102,30 +113,52 @@ remain necessary. None of these observations authorize removal if backing or con
    ordinary baseline build and startup with no extra Compose file to check rollback. An active registered
    Build checkout is not eligible for source retirement: do not invoke `finish` against it.
 
+### Debug a mapped host file
+
+In each running layout, verify the tooling container's read-only `/app` source bind and actual asset mount.
+Exclusively create a new synthetic PHP file in the host `scripts/` directory: assign a harmless string on
+line 3, then exit successfully if it matches. Run a one-connection debugger client inside the task's `web`
+container, listening on an ephemeral `127.0.0.1` port there, with bounded accept/read timeouts. Run only
+that file in a child PHP CLI process with `XDEBUG_MODE=debug`, `XDEBUG_TRIGGER=1`, `-d auto_prepend_file=none`,
+`-d xdebug.client_host=127.0.0.1` and the selected `-d xdebug.client_port=PORT`. Disabling the prepend for
+this child keeps it out of application bootstrap and secrets. No host listener, published port, IDE setting
+or service setting is needed.
+
+Verify the debugger's `init` file URI under `/app/scripts/`, match the container and host file hashes, and
+set a DBGp line breakpoint at line 3. Send `run`, check the `break` response and exact file/line, then run
+again and detach to verify exit 0. Close the listener and check that `xdebug_info('mode')` is empty in fresh
+invocations in both task PHP containers. Remove only the unchanged synthetic host file. See
+[local debugging guidance](../../docs/engineering/LOCAL_PHP.md#trigger-an-ide-debugger) for normal IDE use.
+
 ## Observed results
 
-macOS 26.6.2 (arm64), OrbStack 2.2.5, Docker Engine 29.8.2 and Compose 5.5.0. One sequential sample per
-variant and operation in baseline-then-pilot order. Cold means no task containers or database volumes,
-not an empty Docker image/layer cache or a fresh dependency install. Warm means rechecking an already
-running stack, not waking a stopped one; the separate FPM/gateway restart checked recovery. Docker images,
-locked dependencies and existing shared caches were available, and the second run could inherit warmer
-filesystem and builder caches. These are wall-clock observations, not estimates or claims of speedup.
+macOS 26.6.2 (arm64), OrbStack 2.2.5, Docker Engine 29.8.2 and Compose 5.5.0. One successful sequential
+sample per variant and measured operation, baseline then pilot. In the matched pair, cold means no task
+containers, data volumes or private networks, not an empty image cache or a fresh dependency install.
+Warm means rechecking an already running stack; the separate FPM/gateway restart checked recovery.
+Both runs used existing locked dependencies and shared caches; the second could inherit warmer caches.
+These are wall-clock observations, not estimates or claims of speedup.
 
 | Measure | Baseline | Pilot |
 | --- | ---: | ---: |
 | Client build (s) | 12.59 | 12.93 |
-| Cold service start through HTTPS root/CSRF readiness (s) | 33.43 | 38.89 |
+| Original startup observations, **not comparable** (s) | 33.43, database already running | 38.89, database created inside timer |
+| Matched cold service start through verified HTTPS root/CSRF (s) | 34.66 | 40.09 |
 | Warm running-stack check through HTTPS readiness (s) | 8.27 | 6.11 |
 | Host create, edit, rename away, rename back, delete (ms; one HTTP request each) | 82.0, 84.1, 87.9, 78.2, 88.7 | 96.2, 89.5, 82.8, 83.8, 89.2 |
 | Selected build directory, reported allocated KiB / apparent bytes | 3,092 / 3,063,804 | 3,092 / 3,065,252 |
 | Native cleanup, including exact external volume deletion for pilot (s) | 17.77 | 6.11 |
 
-The baseline used `bin/up` including its cached image-build check; the pilot used the prebuilt images and
-scoped Compose/readiness steps. Both waited for the same services, schema currency, root and CSRF. Startup
-numbers reflect those command differences as well as normal run-to-run variation. The `du` figures are only
-for the selected build tree as seen from Linux, not host free space or total Docker VM allocation. No
-permission repair or data recovery was needed in either run. The pilot added three manual steps: seed the
-volume's ownership, supply the separate writer/reader mounts, and remove the external volume separately.
+The original baseline included `bin/up` and its cached image-build check; the original pilot used prebuilt
+images and the scoped Compose steps. Neither original startup figure includes the client build, and the
+baseline database had already started. The matched pair excludes image and asset build, volume seeding,
+certificate/model preparation, and post-readiness checks on both sides. The pilot alone parses the overlay
+on its application Compose calls. An initial attempt checked ingress before the task route was ready and
+failed TLS; it is not a timing sample. The matched pair used the same bounded application readiness check
+before the separate ingress probe. Both successful samples needed zero failed polls after gateway reload.
+The `du` figures are only for the selected build tree as seen from Linux, not host free space or total
+Docker VM allocation. No permission repair or data recovery was needed. The pilot adds three manual steps:
+seed the volume's ownership, supply the separate writer/reader mounts, and remove the external volume separately.
 
 Both runs generated 47 files with matching manifest and HTTPS JavaScript SHA-256s across builds and service
 restart. FPM read dependencies and the manifest but could not write the build mount. Composer autoload and
@@ -133,8 +166,11 @@ locked Node dependency checks worked; Xdebug 3.5.0 was present. The baseline had
 under the task runtime. In the pilot, the manifest was readable through CLI tooling but absent at that host
 path; the host-only marker did not cross into the volume. The writer and files had the same numeric owner;
 the inspected build directory mode was `0700` on the baseline bind and `0755` on the volume so the gateway
-could traverse it. The pilot did not qualify attached IDE debugging. The measured build does not generate
-source maps.
+could traverse it. The matched pair also stopped at line 3 in the same mapped synthetic host file in both
+CLI layouts, matched its SHA-256 and resumed to a successful exit. The listener closed; the service settings
+stayed unchanged and fresh CLI invocations in both containers verified debug off. Browser-triggered FPM and
+a desktop IDE were not exercised. The absence of client source maps and normal host access to volume assets
+remain separate limits.
 Chromium 149 opened `/login` on the pilot using only the existing public CA in a private profile, loaded the
 built JavaScript, rendered **Application access** for the fresh installation and fetched a same-origin CSRF
 proof. No login, account creation or visual change was tested.
@@ -152,8 +188,57 @@ source `finish` measurement. A source-consumer precheck already held on an activ
 writer or reader before the experiment; nothing here qualifies removal of the Build checkout. The cleanup
 delta is one sample with both output trees already small. It is not evidence of fewer source or runtime holds.
 
-The smallest useful follow-up, if a real generated-asset hold recurs, is an opt-in asset-volume trial on a
-single disposable checkout. First capture which live consumer actually prevents finish; repeat guarded finish
-on eligible disposable source with and without that output bind, and verify a supported host debugging/export
-path. Retain the baseline when host tools need the files or when the blocker is a source, ancestor, or
-unqualified live mount. Do not add source synchronization to address a hold this trial did not demonstrate.
+## Guarded finish on separate fixtures
+
+Use two fresh registered sibling checkouts at the same revision and clean fixture refs contained in canonical
+HEAD. Qualify the [layout and effective hooks](../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support)
+before allocation. These are runtime-backed, unenrolled qualification fixtures, not published branches or
+[runtime-free fixtures](../../docs/engineering/RESOURCE_LIFECYCLE.md#runtime-free-qualification-fixtures).
+Run public `bin/down --worktree "$fixture"` once to pin the native locator, then use `bin/runtime --worktree
+"$fixture" paths var/client/build` for the exact private output path. Use only a synthetic marker and the
+already-local pinned Node image. Do not start an application stack or create a domain binding or TLS leaf
+for this reduced finish check.
+
+For each variant, create one no-network project-labeled reader through `bin/runtime --worktree "$fixture"
+docker run` and a separate no-network reader outside its Compose project. Both read the same marker
+through read-only mounts: the runtime's asset directory in the baseline, or a fresh options-free `local`
+volume in the pilot (seed it as above). Check another reader on a disjoint private scratch bind as a
+control. Use exact IDs, non-root user, no added capabilities and no published ports. Save only identities,
+mount facts and the marker hashes. Confirm the original registry is available and look up the exact native
+registration with `DomainBinding::current`; require no binding. For an enrolled fixture, do not run this
+unenrolled procedure: use scoped down and the [binding retirement and lock procedure](../../docs/engineering/LOCAL_DOMAINS.md#retire-a-worktree-binding),
+which verifies the saved proof through the guarded effect. Never infer absence from missing inventory.
+
+Run the existing [guarded remover](../../scripts/Runtime/WorktreeRemoval.php) from canonical safe cwd using
+`Installation::resolve($root, $fixture, teardown: true)` and `WorktreeRemoval::remove($root, $installation,
+$fullOid)` through the pinned host PHP. This is the existing ancestry-qualified, non-force fixture route;
+leave all source, ref, hook, consumer and runtime checks enabled. The public delivery `finish` requires live
+publication and is not part of this test. Time the guarded call with the independent readers still running.
+If the owned asset bind holds, verify native project absence and retained source/runtime first, verify
+continued reads by exact ID, explicitly remove only that owned reader and time the same guarded retry. If
+finish succeeds with the volume reader still live, verify its identity and data before stopping it; then
+remove only the exact now-unused external volume. Check source, registration, ref, runtime/locator, tags,
+volumes, networks and containers for absence. Remove the separate control only after its preservation check.
+
+| One finish sample each, elapsed seconds | Baseline bind | Pilot volume |
+| --- | --- | --- |
+| First guarded call with asset reader live | 3.47; expected bind hold | 27.81; finished with reader live |
+| First call removed | Project reader | Project reader, source, registration, ref and saved runtime/config |
+| First call retained | Output/marker, saved runtime/locator, source, registration and exact ref | External asset volume and its reader, outside retired source/runtime |
+| Later owned cleanup | Stop/remove asset reader 0.44; guarded retry 24.22 | Stop/remove asset reader 1.69; remove exact volume 0.28 |
+
+Both ultimately reported `deleted` through non-force Worktrunk, with owned source, registration, ref,
+runtime and native resources absent. The bind hold named the live independent container; project teardown
+had already removed its own reader. Both independent asset and disjoint readers returned the same marker
+hash by exact container ID before and after the first call, until explicitly retired. The pilot also
+verified unchanged reader start times; the baseline mount-format probe could not print those fields for a
+bind and does not establish unchanged start time. Main/peer identities and the proxy config digest matched,
+and their HTTPS front doors still responded. No peer data stores were read. This tests one output-reader
+hold, not full application delivery, dependency retirement, or removal of the active assessment checkout.
+It shows that the volume can let source finish proceed independently of that asset reader, not that end-to-end
+cleanup is faster. A source, ancestor or unqualified live mount can still hold either layout.
+
+If the same asset hold recurs on a real checkout, the smallest rollout decision is a one-checkout opt-in,
+with a supported way for host tools to read or export the assets and a plan to retire the external volume.
+Retain the baseline when host tools need direct file access or a different mount blocks finish. Do not add
+source synchronization for a hold this trial did not demonstrate.
