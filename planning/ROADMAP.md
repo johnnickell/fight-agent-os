@@ -77,9 +77,9 @@ removing superseded tooling. Include Fight Common and Fight AccessControl in Doc
 from checkout selection and startup through verified teardown and recovery. Preserve each library's data
 and consumer protections. The other PHP command migrations apply to starters.
 
-Keep [Build repair history in Sync](tasks/00768-TASK.md) first. The next priority is finishing an isolated
-worktree without interrupting another project or leaving a running stack behind. Keep the existing order of
-the remaining work. The [Board](tasks/BOARD.md) shows which parts can start.
+The next priority is finishing an isolated worktree without interrupting another project or leaving a running
+stack behind. Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can
+start.
 
 1. [Qualify live mounts on OrbStack](tasks/00769-TASK.md) and independently
    [preserve ownership and recovery](tasks/00770-TASK.md). A running container can still read the original

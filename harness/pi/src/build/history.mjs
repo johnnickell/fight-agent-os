@@ -156,7 +156,11 @@ export function stageHistory(entries, request, parentSession, publication = () =
   if (!Number.isSafeInteger(request.repairLimit) || request.repairLimit < 1 ||
       !Number.isSafeInteger(request.repairsUsed) || request.repairsUsed < 0 || request.repairsUsed > request.repairLimit ||
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');
-  if (!previous && (request.repair || request.repairsUsed !== 0)) throw new Error('stage-repair-accounting-invalid: no prior repair record');
+  if (request.workflow === 'sync' && request.repair) throw new Error('stage-repair-accounting-invalid: Sync never spends a repair');
+  // Sync verifies the Build allowance independently of its own attempt history.
+  if (request.workflow !== 'sync' && !previous && (request.repair || request.repairsUsed !== 0)) {
+    throw new Error('stage-repair-accounting-invalid: no prior repair record');
+  }
   const scope = request.workflow === 'build' && !reopening && !restoration && activeScope(entries, request.task);
   const adopting = scope && latest?.id === scope.afterEntry;
   if (adopting && (!scopeAnchor(previous, scope) || request.head !== scope.head || request.branch !== scope.branch ||
@@ -177,7 +181,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
     throw new Error('stage-repair-accounting-changed');
   }
   // An extended total belongs to the owning Build, not to a fresh or forked coordinator.
-  if (request.repairLimit > startingRepairMaximum &&
+  if (request.workflow !== 'sync' && request.repairLimit > startingRepairMaximum &&
       (!previous || previous.parent !== parentSession || previous.context !== request.context)) {
     throw new Error('stage-repair-accounting-changed');
   }
