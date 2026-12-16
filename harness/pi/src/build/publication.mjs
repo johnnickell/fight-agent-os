@@ -227,13 +227,32 @@ export function capturePublication(row, expected, exactHead) {
     if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
     return null;
   }
-  if (checkoutRemoved(row)) {
-    if (publication.draft) fail('The checkout was retired while delivery was still a draft');
-    verifyRetiredPublication(row, publication, false);
-  } else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
+  const removed = checkoutRemoved(row);
+  if (removed && publication.draft) fail('The checkout was retired while delivery was still a draft');
   if (exactHead && exactHead !== publication.head) fail('The closeout draft head changed during delivery');
-  verifyPublishedCommit(row, publication);
+  if (expected?.draft || row.deliveryPublication?.draft) {
+    verifyLandOutput(row, publication, removed);
+    verifyDeliveryRef(row, publication);
+  } else {
+    if (removed) verifyRetiredPublication(row, publication, false);
+    else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
+    verifyPublishedCommit(row, publication);
+  }
+  if (expected?.draft || row.deliveryPublication?.draft || publication.draft) draftCloseoutHead(row, publication);
   return publication;
+}
+
+// Publication observation and ancestry do not prove the TASK was closed on that PR.
+export function draftCloseoutHead(row, publication) {
+  const path = row.landRecord ?? `planning/tasks/${row.task.slice(5)}-TASK.md`;
+  const committed = taskRecord(row.base, publication.head, path);
+  if (field(committed, 'id') === row.task && field(committed, 'status') === 'done' && field(committed, 'pr') === publication.pr) {
+    return publication.head;
+  }
+  if (publication.head !== row.head || !publication.draft || field(committed, 'id') !== row.task ||
+      !field(committed, 'status') || field(committed, 'status') === 'done') {
+    fail('The exact Land output does not establish the TASK closeout for this PR');
+  }
 }
 
 function verifyPublishedCommit(row, publication) {
@@ -363,6 +382,10 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
       verifyPublishedCommit(row, publication);
     } else if (publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
     if (publication.draft && !row.publication.draft) fail('The recorded ready publication reverted to a draft');
+    if (row.landAdmission?.draft || row.deliveryPublication?.draft) {
+      draftCloseoutHead(row, publication);
+      verifyDeliveryRef(row, publication);
+    }
     return publication;
   }
   if (row.publication === null) {

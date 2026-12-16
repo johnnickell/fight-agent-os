@@ -98,7 +98,7 @@ export function prepareStage(ctx, request, { registry }) {
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
   const refusal = workflow === 'build' && refusedStage(entries, request.task);
-  const { publication: original, reopening, delivery, replacementPublication } = publication ?? {};
+  const { publication: original, reopening, delivery, closeoutHead, replacementPublication } = publication ?? {};
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const initial = workflow === 'build' && role === 'land' && !original ?
     () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr,
@@ -106,7 +106,7 @@ export function prepareStage(ctx, request, { registry }) {
   const expectedPublication = original ?? initial?.();
   const reportEvidence = (original || reopening) && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = delivery ?
-    `\nUnfinished delivery: ${delivery.pr} into ${delivery.baseBranch}; original closeout ${delivery.head}, observed PR head ${original.head}. Keep the same PR and do not repeat closeout. ${request.head === delivery.head ? 'Verify the exact administrative delta before using the original implementation’s acceptance for delivery. A pending check or evidence gap does not authorize a repair.' : 'The candidate differs from the original closeout. Do not carry over acceptance. If explicitly assigned and authorized, Work may supply the reviewed candidate on this same draft for hosted QA without changing source or marking ready. Land still requires current independent acceptance, applicable QA and required hosted proof at the final head before readiness.'} If already ready, do not mark it ready again. Perform only the assigned, authorized effects.` : original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
+    `\nUnfinished delivery: ${delivery.pr} into ${delivery.baseBranch}; observed PR head ${original.head}. Keep the same PR. ${closeoutHead ? `Verified closeout ${closeoutHead}; do not repeat closeout. If already ready, do not mark it ready again.` : 'No verified closeout. Once acceptance and applicable prerequisites are verified, authorized Land may complete the missing closeout on this draft.'} ${request.head !== delivery.head ? 'The candidate differs from the original draft checkpoint. Do not carry over acceptance. If explicitly assigned and authorized, Work may supply the reviewed candidate on this same draft for hosted QA without changing source or marking ready.' : closeoutHead ? 'Verify the exact administrative delta before using the original implementation’s acceptance for delivery.' : 'Keep the independent reports for the unchanged implementation.'} A pending check or evidence gap does not authorize a repair. Land requires current independent acceptance, applicable QA and required hosted proof at the final head before readiness. Perform only the assigned, authorized effects.` : original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${replacementPublication ? `Verified replacement ref: ${replacementPublication.head}${replacementPublication.pr ? `; draft: ${replacementPublication.pr}` : ''}. Recheck before any effect. ` : ''}${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
@@ -268,6 +268,7 @@ export async function runStage(pi, ctx, request, options) {
     ...(prepared.publication?.delivery ? { deliveryPublication: { ...prepared.expectedPublication, draft: true } } :
       prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
     ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),
+    ...(build && prepared.role === 'land' && { landRecord: relative(request.checkout, request.record) }),
     ...(prepared.initial && prepared.expectedPublication && { landAdmission: prepared.expectedPublication }),
     ...(prepared.expectedPublication && { publicationBase: prepared.expectedPublication.baseBranch }) };
   const file = join(request.attempt, 'sdk-outcome.json');
@@ -389,14 +390,16 @@ export async function runStage(pi, ctx, request, options) {
     let publication, publicationError, landHead;
     if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
         prepared.workflow === 'build' && prepared.role === 'land') {
+      const closeout = prepared.publication?.closeoutHead;
+      const exactHead = request.head === closeout ? closeout : undefined;
       try {
-        const closeout = prepared.publication?.delivery?.head;
-        publication = capturePublication(identity, prepared.expectedPublication, request.head === closeout ? closeout : undefined);
+        publication = capturePublication(identity, prepared.expectedPublication, exactHead);
         if (prepared.publication?.reopening && !publication) fail('The replacement Land did not verify a new open PR');
       }
       catch (error) {
         publicationError = error.message;
-        if (identity.landAdmission?.draft && identity.landAdmission.head === identity.head) {
+        const draft = identity.landAdmission ?? identity.deliveryPublication;
+        if (!exactHead && draft?.draft && draft.head === identity.head) {
           // Retain the final local output independently of an unavailable or conflicting forge read.
           try { landHead = landOutputHead(identity); } catch { /* Recovery cannot use an unverified local output. */ }
         }
