@@ -144,11 +144,10 @@ export function verifyPublication(row, expected, allowMissing = false) {
   return actual;
 }
 
-export function reconcileDraft(row, recorded, supplied, allowReady = false, recovered = false) {
+export function reconcileDraft(row, recorded, supplied, recovered = false) {
   const actual = observeExactPR(row, recovered ? checkedBase(row, recorded) : recorded);
   if (actual.head !== recorded.head && actual.head !== supplied) fail('The exact open PR head changed');
   if (recovered || actual.head !== row.publication.head || supplied) verifyDeliveryRef(row, actual);
-  if (!actual.draft && !allowReady && actual.head !== row.publication.head) fail('The original PR must stay in draft until Land verifies readiness');
   return actual;
 }
 

@@ -397,11 +397,25 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       const qa = { ...request, role: 'qa' };
       const repair = { ...request, repair: true, repairsUsed: 2 };
       const product = join(checkout, 'product.mjs');
+      const mustStayDraft = /must stay in draft until Land verifies readiness/;
+      const expectUnexpectedReadyHeld = async (delivery = admit(deliver)) => {
+        setPR({ isDraft: false });
+        try {
+          await assert.rejects(resolve, mustStayDraft);
+          assert.throws(() => admit(deliver), mustStayDraft);
+          assert.throws(delivery.check, mustStayDraft);
+        } finally { setPR({ isDraft: true }); }
+      };
       let repaired;
       try {
+        await expectUnexpectedReadyHeld();
         admit(qa).check();
         record(qa);
         assert.deepEqual([(await resolve()).publication.head, (await resolve()).repairsUsed], [b, 1]);
+        await expectUnexpectedReadyHeld();
+        record(deliver, { state: 'error', admitted: false, upstreamStatus: 'error', id: 'fixture-refused',
+          session: null, effective: null, reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled lookup failure' });
+        await expectUnexpectedReadyHeld();
         assert.throws(() => admit({ ...repair, repairsUsed: 1 }), /repair-accounting-changed/);
         admit(repair).check();
         writeFileSync(product, 'export const repaired = true;\n');
@@ -463,6 +477,16 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         setReady();
         const stillLocal = await resolve();
         assert.deepEqual([stillLocal.revisionReady, stillLocal.publication.draft], [false, undefined]);
+        const cleanupAfterLostRead = admit(revised);
+        assert.equal(cleanupAfterLostRead.cleanupOnly, true);
+        cleanupAfterLostRead.check();
+        const mismatched = [...attempts];
+        mismatched[mismatched.length - 2] = attemptEntry({ ...attempts.at(-2).data, publicationBase: 'delivery' });
+        assert.throws(() => checkPublicationStage(ctx, revised, mismatched), /does not match the original draft/);
+        setReady({ headRefOid: b });
+        await assert.rejects(resolve, /head changed/);
+        assert.throws(cleanupAfterLostRead.check, /head changed/);
+        setReady();
         git('update-ref', tracking, repaired);
         git('worktree', 'remove', checkout);
         git('branch', '-D', row.branch);
@@ -477,6 +501,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             [row.parent, lost, undefined, { pr, baseBranch: 'develop', branch: row.branch, head: repaired, removed: true }, 2]);
         };
         try {
+          assert.throws(() => checkPublicationStage(ctx, revised, attempts.slice(0, -2)), mustStayDraft);
           await t.test('recovers retired ready delivery from canonical-root history', async () => {
             writeFileSync(file, canonicalHistory);
             await expectRecovered(() => fromRoot(row.base));
@@ -542,12 +567,6 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         draftRemote = undefined;
         rmSync(remote, { recursive: true });
       }
-      writeHistory({ ...row, publication: draft });
-      setPR({ isDraft: false }); // Readiness already happened, but its acknowledgement was lost.
-      assert.equal((await resolve()).revisionReady, false);
-      draftRemote = join(row.base, 'unavailable-fixture-remote');
-      try { assert.throws(() => checkPublicationStage(ctx, deliver, [entry]), /could not verify the delivery remote ref/i); }
-      finally { draftRemote = undefined; }
     } finally {
       for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
       setPR(); writeHistory();
@@ -1189,6 +1208,26 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         try {
           git('-C', data.checkout, 'push', bare, `HEAD:${replacementRef}`);
           replacementPR = { ...replacementPR, headRefOid: closed };
+          const beforeCapture = readFileSync(file);
+          const input = { ...land, landRecord: path, deliveryPublication: followup.publication };
+          const captured = settle('replacement-closeout-captured', { ...input, settledCandidate: undefined,
+            publication: capturePublication(input, followup.publication), id: 'fixture-captured-draft',
+            session: randomUUID(), upstreamStatus: 'completed', effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
+          const atCloseout = { ...land, head: closed };
+          try {
+            const admit = () => checkPublicationStage(ctx, atCloseout, [...history, ...captured]);
+            const binding = admit();
+            assert.equal(binding.cleanupOnly, false);
+            assert.equal((await resolve()).publication.draft, true);
+            replacementPR = { ...replacementPR, isDraft: false };
+            await assert.rejects(resolve, /must stay in draft until Land verifies readiness/);
+            assert.throws(admit, /must stay in draft until Land verifies readiness/);
+            assert.throws(binding.check, /must stay in draft until Land verifies readiness/);
+          } finally {
+            replacementPR = { ...replacementPR, isDraft: true };
+            writeFileSync(file, beforeCapture);
+            rmSync(saved.pop(), { recursive: true });
+          }
           history.push(...lostLand('replacement-closeout-lost', { deliveryPublication: followup.publication }));
           const pending = await expectDraft(closed, closed);
           for (const [patch, pattern] of [[{ url: `${openPR}1` }, /competing open PR/i],
@@ -1213,7 +1252,6 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           state = 'MERGED';
           replacementPR = { ...replacementPR, isDraft: false };
           assert.equal((await resolve()).publication.draft, undefined);
-          const atCloseout = { ...land, head: closed };
           const recoveredBinding = checkPublicationStage(ctx, atCloseout, history);
           assert.equal(recoveredBinding.closeoutHead, closed);
           recoveredBinding.check();

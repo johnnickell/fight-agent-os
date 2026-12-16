@@ -1185,6 +1185,25 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             const stillHeld = await recover(reopened);
             assert.deepEqual([stillHeld.publication, stillHeld.deliveryHead, stillHeld.repairsUsed], [observedPR, b, 2]);
             assert.equal(existsSync(`${draft}-ready`), false);
+            const unexpected = join(run, 'unexpected-ready');
+            mkdirSync(unexpected);
+            writeFileSync(join(unexpected, 'request.md'), 'Continue authorized delivery for the recorded draft.');
+            const beforeUnexpected = starts;
+            // The forge flag changes out of band, not through Land or after hosted proof.
+            writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
+            try {
+              for (const session of [reopened, restarted]) {
+                await assert.rejects(() => recover(session), /must stay in draft until Land verifies readiness/);
+              }
+              const held = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: unexpected });
+              assert.equal(held.isError, true, text(held));
+              assert.match(text(held), /must stay in draft until Land verifies readiness/);
+              assert.equal(existsSync(join(unexpected, 'sdk-outcome.json')), false);
+              assert.equal(starts, beforeUnexpected);
+              assert.equal(readFileSync(`${draft}-ready`, 'utf8'), b);
+              assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', b], { stdio: 'pipe' }));
+              console.log('PASS: an unexpected same-head ready flag neither recovers delivery nor admits cleanup');
+            } finally { unlinkSync(`${draft}-ready`); }
             writeFileSync(tested, b);
           }
           const cleanupRefusals = [];

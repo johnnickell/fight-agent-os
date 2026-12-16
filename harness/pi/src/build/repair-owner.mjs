@@ -494,7 +494,9 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     const closeoutHead = draftCloseoutHead(anchor, anchor.publication);
     // The published draft and local candidate can diverge while a confirmed defect is being repaired.
     // Recover both from the original draft and its matched settlements, never from live HEAD alone.
-    let published = anchor.publication, supplied, readinessAttempted = false;
+    let published = anchor.publication, supplied;
+    // Only a matched Land whose final read failed can explain ready after the last recorded draft.
+    let readinessHead = recovered ? published.head : undefined;
     let deliveryHead = published.head, deliveryReviewed = false, repairsUsed = anchor.repairsUsed;
     for (let i = index + 1; i < attempts.length; i++) {
       const start = attempts[i], dispatch = start.data;
@@ -511,6 +513,9 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         throw Error('The delivery attempt does not match the original draft');
       }
       checkReceipt(outcome);
+      readinessHead = !preflightRefusal && unverifiedDraftLand(outcome) && !outcome.cleanupOnly &&
+        dispatch.publicationBase === outcome.publicationBase && isDeepStrictEqual(dispatch.deliveryPublication, outcome.deliveryPublication) ?
+        outcome.head : undefined;
       if (outcome.deliveryPublication.head !== published.head) {
         published = outcome.deliveryPublication;
         supplied = undefined;
@@ -526,7 +531,6 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
           deliveryHead = output.head;
           deliveryReviewed = false;
           supplied = undefined;
-          readinessAttempted = false;
         }
       }
       // A settled prerequisite can explain a matching draft update, not a verdict or permission to publish.
@@ -535,8 +539,6 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
             outcome.upstreamStatus === 'completed' && !outcome.reason && !outcome.publicationError)) {
         supplied = deliveryHead;
       }
-      if (outcome.role === 'land' && outcome.head === published.head && boundSettlement(outcome) &&
-          outcome.upstreamStatus === 'completed' && outcome.publicationError) readinessAttempted = true;
       if (outcome.role === 'reviewer' && outcome.admitted === true) {
         deliveryReviewed = outcome.state === 'completed' && !outcome.reason;
       }
@@ -544,22 +546,19 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (!recovered) checkReceipt(anchor);
     const removed = checkoutRemoved(anchor);
     if (removed && !closeoutHead) throw Error('The checkout was retired without a verified TASK closeout');
-    if (removed && previous !== row && previous.publicationError) {
-      if (!unverifiedDraftLand(previous) || attempts.at(-2)?.data.publicationBase !== previous.publicationBase ||
-          previous.head !== deliveryHead || !isDeepStrictEqual(previous.deliveryPublication, published)) {
-        throw Error('The checkout disappeared before a verified delivery settlement');
-      }
-      const publication = recoverDraftDelivery(previous, published, true);
-      return { publication: { ...publication, removed }, revisionReady: false };
+    if (removed && previous !== row && previous.publicationError && readinessHead !== published.head) {
+      throw Error('The checkout disappeared before a verified delivery settlement');
     }
     if (!removed) requireRegisteredCheckout(cwd, anchor);
     const candidate = !removed && readCandidate(anchor.checkout);
     if (candidate && candidate.branch !== anchor.branch) throw Error('The original draft branch changed');
-    const actual = recovered && (previous === row || removed && published.head === anchor.publication.head && !supplied) ?
-      recoverDraftDelivery(anchor, published, removed) : removed && published.head === anchor.publication.head && !supplied ?
-      recoverPublication(anchor, candidate, true) : reconcileDraft(anchor, published, supplied, readinessAttempted, recovered || !closeoutHead);
-    if (!closeoutHead && !actual.draft) throw Error('The PR is ready without a verified TASK closeout');
-    if (removed && (actual.draft || actual.head !== anchor.publication.head)) {
+    const recoverLostRead = readinessHead === published.head;
+    const actual = recoverLostRead ? recoverDraftDelivery(previous, published, removed) :
+      removed && !recovered && published.head === anchor.publication.head && !supplied ? recoverPublication(anchor, candidate, true) :
+      reconcileDraft(anchor, published, supplied, recovered || !closeoutHead);
+    if (!actual.draft && !closeoutHead) throw Error('The PR is ready without a verified TASK closeout');
+    if (!actual.draft && !recoverLostRead) throw Error('The original PR must stay in draft until Land verifies readiness for the exact head');
+    if (removed && (actual.draft || !recoverLostRead && actual.head !== anchor.publication.head)) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }
     if (deliveryHead !== actual.head && !actual.draft || candidate && (candidate.head !== deliveryHead ||
