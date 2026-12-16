@@ -34,6 +34,16 @@ final class Teardown
             ], $main, $environment)[0];
         }
         $installation->verifyTeardownIdentity();
+        $result = Recovery::cleanup($installation, static fn (array $resources, callable $verify): array => self::registered(
+            $installation,
+            $resources,
+            $verify
+        ));
+        if ($result !== null) {
+            echo Native::json($result)."\n";
+
+            return $result['complete'] ? 0 : 1;
+        }
         if ($installation->registration === null) {
             self::requireAbsent($installation);
             $installation->verifyTeardownIdentity();
@@ -43,9 +53,10 @@ final class Teardown
 
             return 0;
         }
-        if (!$installation->teardownOnly) {
-            $installation->initializeTeardownLocator();
-        }
+        Native::require(
+            $installation->hasLocator(),
+            'Legacy resources require the original teardown locator; recover that locator without changing Docker'
+        );
         $state = $installation->state();
         $locator = $state.'/locator.json';
         $cleanup = $state.'/down.json';
@@ -164,6 +175,66 @@ final class Teardown
     }
 
     /**
+     * Sweeps the exact observed objects, then independently qualifies output retirement
+     */
+    private static function registered(Installation $installation, array $resources, callable $verify): array
+    {
+        $main = $installation->main;
+        $failures = [];
+        $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0];
+        foreach ($resources as $key => $resource) {
+            $installation->verifyTeardownIdentity();
+            if (!isset($verify()[$key])) {
+                continue;
+            }
+            $id = $resource['id'];
+            $kind = $resource['kind'];
+            try {
+                if ($kind === 'containers') {
+                    Native::run(['docker', 'stop', '--timeout', '20', $id], $main);
+                    $verify();
+                    Native::run(['docker', 'rm', '--volumes', $id], $main);
+                } else {
+                    $noun = match ($kind) {
+                        'volumes' => 'volume',
+                        'networks' => 'network',
+                        'image_tags' => 'image'
+                    };
+                    Native::run(['docker', $noun, 'rm', $id], $main);
+                }
+                ++$removed[$kind];
+            } catch (RuntimeException $error) {
+                $failures[] = $error->getMessage();
+            }
+        }
+        try {
+            self::requireAbsent($installation);
+            Native::require($verify() === [], 'Recovery inventory still contains Docker resources');
+            Native::require(!$installation->teardownOnly, 'Source path/registration mismatch; source and runtime files retained');
+            $output = $installation->state().'/output';
+            if ($failures === [] && WorktreeLayout::directoryIdentity($output, 'Recovery output') !== null) {
+                SourceProtection::checkHostConsumers($main, $output);
+                SourceProtection::checkBindConsumers($main, $output);
+                $installation->verifyTeardownIdentity();
+                Native::require($verify() === [], 'Docker resources reappeared before output retirement');
+                Native::require(is_writable(dirname($output)), 'Runtime output parent is read-only; restore access and retry down');
+                Native::removeDirectory($output);
+                WorktreeLayout::requireSourceAbsent($output);
+            }
+        } catch (RuntimeException $error) {
+            $failures[] = $error->getMessage();
+        }
+        $installation->verifyTeardownIdentity();
+        return [
+            'project' => $installation->project,
+            'complete' => $failures === [],
+            'removed' => $removed,
+            'failures' => $failures,
+            'recovery' => $failures === [] ? 'verified' : 'cleanup'
+        ];
+    }
+
+    /**
      * Requires fresh native absence, including stopped containers and reserved builder resources
      */
     public static function requireAbsent(Installation $installation): void
@@ -176,6 +247,14 @@ final class Teardown
         Native::require($tags === [], 'Remaining task image tags: '.implode(', ', $tags));
         Native::require(!self::hasBuilder($installation), 'Remaining project builder');
         Native::require(!self::hasBuilderCache($installation), 'Remaining project builder backing volume');
+    }
+
+    /**
+     * Checks the legacy reserved builder namespace without selecting any resource for removal
+     */
+    public static function hasReservedBuilder(Installation $installation): bool
+    {
+        return self::hasBuilder($installation) || self::hasBuilderCache($installation);
     }
 
     /**

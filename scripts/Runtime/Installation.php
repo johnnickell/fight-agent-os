@@ -95,7 +95,7 @@ final class Installation
         $locator = $candidate->locator($bindingRemoval && $selector === $checkout && $entry !== null, $digest);
         $isRegistered = in_array($entry, $entries, true);
         $sourceExists = Native::exists($checkout);
-        if ($teardown && $selector === $checkout && $locator !== null && $isRegistered !== $sourceExists) {
+        if ($teardown && $selector === $checkout && ($locator !== null || $isRegistered) && $isRegistered !== $sourceExists) {
             Native::require(
                 !$sourceExists || !Native::exists($checkout.'/.git'),
                 'Recreated source has a Git marker; refusing teardown: '.$checkout
@@ -267,6 +267,55 @@ final class Installation
     }
 
     /**
+     * Checks the current exact registration separately from a surviving teardown locator
+     */
+    public function hasRegisteredSource(): bool
+    {
+        return in_array($this->checkout, array_column(Native::registrations($this->main), 'path'), true)
+            && Native::exists($this->checkout);
+    }
+
+    /**
+     * Returns physical identities for the original Git and runtime allocation
+     */
+    public function recoveryIdentity(bool $allowMissingSource = false): array
+    {
+        $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->main);
+        WorktreeLayout::check($common);
+        WorktreeLayout::check($this->checkout);
+        $source = null;
+        if ($this->hasRegisteredSource()) {
+            $this->verifyLinkedCheckout();
+            $git = Native::text(['git', 'rev-parse', '--absolute-git-dir'], $this->checkout);
+            $source = [
+                WorktreeLayout::directoryIdentity($this->checkout, 'Recovery source'),
+                $git,
+                WorktreeLayout::directoryIdentity($git, 'Recovery Git worktree')
+            ];
+        } else {
+            Native::require($allowMissingSource, 'Recovery requires the original registered checkout');
+            WorktreeLayout::requireSourceAbsent($this->checkout);
+        }
+
+        return [
+            'main' => [$this->main, WorktreeLayout::directoryIdentity($this->main, 'Recovery repository')],
+            'git' => [$common, WorktreeLayout::directoryIdentity($common, 'Recovery Git repository')],
+            'checkout' => $this->checkout,
+            'source' => $source,
+            'runtime' => [$this->state(), $this->currentStateIdentity()],
+            'project' => $this->project
+        ];
+    }
+
+    /**
+     * Checks whether original generated locator evidence is available
+     */
+    public function hasLocator(): bool
+    {
+        return $this->locator() !== null;
+    }
+
+    /**
      * Resolves the installation state path without accepting aliases
      */
     public function state(): string
@@ -319,7 +368,7 @@ final class Installation
      *
      * @return list<string>
      */
-    public function compose(bool $shared = false): array
+    public function compose(bool $shared = false, bool $allocation = true): array
     {
         $composeArguments = [
             'docker',
@@ -333,12 +382,15 @@ final class Installation
         ];
         if ($this->isolated) {
             $state = $this->state();
-            foreach (['task.env', 'override.yaml', 'ingress.yaml'] as $name) {
+            foreach (['task.env', 'override.yaml', 'ingress.yaml', 'allocation.json'] as $name) {
                 Native::require(!is_link($state.'/'.$name), 'Aliased worktree Compose configuration refused');
             }
             array_push($composeArguments, '--env-file', $state.'/task.env', '--file', $state.'/override.yaml');
             if (is_file($state.'/ingress.yaml')) {
                 array_push($composeArguments, '--file', $state.'/ingress.yaml');
+            }
+            if ($allocation && is_file($state.'/allocation.json')) {
+                array_push($composeArguments, '--file', $state.'/allocation.json');
             }
         } else {
             $environmentPath = $this->checkout.'/.env';
@@ -349,6 +401,28 @@ final class Installation
         }
 
         return $composeArguments;
+    }
+
+    /**
+     * Requires the generated Compose fragment to carry the admitted allocation
+     */
+    public function verifyRecoveryModel(?string $allocation): void
+    {
+        if ($allocation === null) {
+            return;
+        }
+        $file = $this->state().'/allocation.json';
+        Native::require(!is_link($file) && is_file($file), 'Run bin/runtime setup to restore the selected allocation model');
+        $model = json_decode(Native::read($file), true, flags: JSON_THROW_ON_ERROR);
+        Native::require(!empty($model['services']), 'Missing recovery service labels; run bin/runtime setup');
+        foreach (['services', 'networks', 'volumes'] as $group) {
+            foreach ($model[$group] ?? [] as $resource) {
+                Native::require(
+                    ($resource['labels'][Recovery::LABEL] ?? null) === $allocation,
+                    'Generated Compose allocation changed; rerun bin/runtime setup for the original checkout'
+                );
+            }
+        }
     }
 
     /**
@@ -381,6 +455,16 @@ final class Installation
     {
         $state = $this->state();
         Native::mkdir($state);
+        Recovery::register($this, function (?string $allocation) use ($state, $host, $initialize): void {
+            $this->prepareConfiguration($state, $host, $initialize, $allocation);
+        });
+    }
+
+    /**
+     * Writes generated configuration while the original allocation is selected
+     */
+    private function prepareConfiguration(string $state, string $host, bool $initialize, ?string $allocation): void
+    {
         $this->writeLocator();
         $private = $state.'/task.env';
         Native::require(!is_link($private), 'Private environment alias refused');
@@ -442,13 +526,19 @@ final class Installation
         unset($settings);
         Native::writePrivate($state.'/override.yaml', self::override($services));
         $model = Native::query([
-            ...$this->compose(),
+            ...$this->compose(allocation: false),
             '--profile',
             '*',
             'config',
             '--format',
             'json'
         ], $this->checkout, self::environment(true));
+        if ($allocation !== null) {
+            Native::writePrivate(
+                $state.'/allocation.json',
+                Native::json(Recovery::labels($this, $model, $allocation))."\n"
+            );
+        }
         Native::writePrivate($state.'/down.json', Native::json([
             'services' => (object) [],
             'volumes'  => (object) ($model['volumes'] ?? []),

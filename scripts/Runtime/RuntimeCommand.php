@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use RuntimeException;
+
 /**
  * Class RuntimeCommand
  *
@@ -152,13 +154,23 @@ final class RuntimeCommand
                 foreach (['containers', 'volumes', 'networks'] as $kind) {
                     $resources[$kind] = Native::ids($installation->main, $kind, $installation->project);
                 }
+                $recovery = null;
+                $hold = null;
+                try {
+                    $recovery = $installation->isolated ? Recovery::inspect($installation) : null;
+                } catch (RuntimeException $error) {
+                    $hold = $error->getMessage();
+                }
                 echo Native::json([
                     'checkout'  => $installation->checkout,
                     'project'   => $installation->project,
                     'runtime'   => $installation->state(),
-                    'resources' => $resources
+                    'resources' => $resources,
+                    'recovery'  => $recovery,
+                    ...($hold === null ? [] : ['recovery_hold' => $hold])
                 ])."\n";
-                break;
+
+                return $hold === null ? 0 : 1;
             case 'storage-admit':
                 $installation->admitStorage();
                 break;
@@ -244,13 +256,23 @@ final class RuntimeCommand
                 $installation->prepare($binding['host'] ?? $installation->project.'.localhost');
             }
 
-            // The owning command controls its duration (for example, a full verification run).
-            return Native::process(
+            $invoke = static fn (): int => Native::process(
                 [...$installation->compose(), ...array_slice($arguments, 1)],
                 $checkout,
                 $environment,
                 timeout: null
             )[0];
+            // Only project resource-changing commands need the write intent, not test/exec or model queries.
+            foreach (array_slice($arguments, 1) as $argument) {
+                if (in_array($argument, ['up', 'create', 'run', 'build', 'down', 'rm', 'watch'], true)) {
+                    return Recovery::change($installation, $invoke, compose: true);
+                }
+                if (in_array($argument, ['exec', 'config', 'ps', 'logs', 'stop', 'start', 'restart', 'port'], true)) {
+                    break;
+                }
+            }
+
+            return $invoke();
         }
         if ($installation->isolated && $arguments[0] === 'run') {
             for ($index = 2, $count = count($arguments); $index < $count; ++$index) {
@@ -266,6 +288,20 @@ final class RuntimeCommand
                 }
             }
             array_splice($arguments, 1, 0, ['--label', 'com.docker.compose.project='.$installation->project]);
+        }
+
+        if ($installation->isolated && in_array($arguments[0], ['run', 'build'], true)) {
+            return Recovery::change($installation, static function (?string $allocation) use (
+                $arguments,
+                $checkout,
+                $environment
+            ): int {
+                if ($allocation !== null) {
+                    array_splice($arguments, 1, 0, ['--label', Recovery::LABEL.'='.$allocation]);
+                }
+
+                return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
+            });
         }
 
         return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];

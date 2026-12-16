@@ -104,6 +104,9 @@ final class WorktreeRemoval
             $present === is_array($originalSource) && $present === Native::exists($checkout) && !is_link($checkout),
             'Source path/registration changed or does not match; inspect partial effects'
         );
+        if (!$runtimeFreeFixture && $present) {
+            $installation->initializeTeardownLocator();
+        }
         $locatorDigest = $runtimeFreeFixture ? null : $installation->verifyTeardownIdentity();
         Native::require($runtimeFreeFixture || $locatorDigest !== null, 'Missing original teardown locator');
         $mode = $delivery !== null ? 'delivery' : ($qaRevision ? 'qa' : 'fixture');
