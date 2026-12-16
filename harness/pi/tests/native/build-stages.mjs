@@ -1187,6 +1187,37 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             assert.equal(existsSync(`${draft}-ready`), false);
             writeFileSync(tested, b);
           }
+          const cleanupRefusals = [];
+          if (capturedReady) {
+            const manager = globalThis[Symbol.for('pi-subagents:manager')], spawn = manager.spawn;
+            for (const number of [1, 2]) {
+              const rejected = join(run, `cleanup-no-start-${number}`), offline = `${draft}-offline`;
+              mkdirSync(rejected);
+              writeFileSync(join(rejected, 'request.md'), 'Finish eligible cleanup only; no publication writes.');
+              // Fail after successful preflight, but before the SDK can bind or prompt the worker.
+              manager.spawn = function (...args) {
+                writeFileSync(offline, 'controlled cleanup admission outage');
+                return Reflect.apply(spawn, this, args);
+              };
+              faux.setResponses([() => assert.fail('A refused cleanup must not prompt a worker')]);
+              try {
+                const result = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: rejected });
+                assert.equal(result.isError, true, text(result));
+                const row = JSON.parse(text(result));
+                assert.deepEqual([row.reason, row.admitted, row.executionSettled, row.session, row.effective, row.acceptance],
+                  ['stage-publication-changed', false, true, null, null, false]);
+                assert.deepEqual([row.cleanupOnly, row.head, row.landAdmission, row.repairsUsed], [true, b, expected, 2]);
+                cleanupRefusals.push(row.reason);
+                await assert.rejects(() => recover(restarted), /could not be read/);
+              } finally {
+                manager.spawn = spawn;
+                if (existsSync(offline)) unlinkSync(offline);
+              }
+              const recovered = await recover(restarted);
+              assert.deepEqual([recovered.previous.attempt, recovered.publication, recovered.repairsUsed], [rejected, observedPR, 2]);
+            }
+            await reopened.reload();
+          }
           const retire = `git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
           const proof = `${fixtureGh} run watch ${b}`;
           const readiness = heldDraft ? `${fixtureGh} pr ready '${pr}'` : `test "$(< '${draft}-ready')" = ${b}`;
@@ -1210,7 +1241,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
           writeFileSync(join(evidence, `first-land-${firstLand}.json`), JSON.stringify({ task, input: a, observedPR,
             publication: capturedReady ? expected : finished.publication, repairsUsed: finished.repairsUsed, followupDispatches: starts - count,
-            retired: !existsSync(checkout) }, null, 2) + '\n');
+            cleanupRefusals, retired: !existsSync(checkout) }, null, 2) + '\n');
           console.log(`PASS: recovered first Land with ${firstLand} and finished only missing effects on the same PR`);
           return;
         }

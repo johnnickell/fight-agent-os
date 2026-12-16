@@ -892,8 +892,9 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       assert.equal(git('worktree', 'list', '--porcelain').includes('after-pr-49'), false);
     } finally { rmSync(declaration); }
   });
-  entry.data = recorded;
   const dispatchIdentity = { route: 'upstream-sdk-stage', provider: 'fixture', model: 'fixture', thinking: 'medium', requestDigest: 'a'.repeat(64) };
+  Object.assign(recorded, dispatchIdentity);
+  entry.data = recorded;
   const first = { ...entry, id: randomUUID(), data: { ...row, ...dispatchIdentity, role: 'engineer', repairsUsed: 0, attempt: join(run, '01-engineer') } };
   mkdirSync(first.data.attempt);
   writeFileSync(join(first.data.attempt, 'sdk-outcome.json'), JSON.stringify(first.data));
@@ -1081,7 +1082,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       mkdirSync(attempt); saved.push(attempt);
       writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
       const { settledCandidate, state, executionSettled, admitted, reason, acceptance, id, session, effective, upstreamStatus,
-        publicationError, landHead, ...identity } = row;
+        publicationError, publicationAdmissionError, landHead, ...identity } = row;
       const dispatch = { ...result, id: randomUUID(), data: { ...identity, executionSettled: false } };
       const pair = [dispatch, result];
       appendFileSync(file, pair.map(value => JSON.stringify(value) + '\n').join(''));
@@ -1234,9 +1235,61 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
               state = 'CLOSED';
               await assert.rejects(resolve, /original merged publication changed/i);
               assert.throws(binding.check, /original merged publication changed/i);
+              state = 'MERGED';
+              const retryHistory = [...history, ...settledReady];
+              let retry = binding;
+              for (const number of [1, 2]) {
+                let publicationAdmissionError;
+                replacementUnavailable = true;
+                assert.throws(retry.check, error => {
+                  publicationAdmissionError = error.message;
+                  return /could not be read/i.test(error.message);
+                });
+                const refusal = settle(`replacement-cleanup-refused-${number}`, { ...atCloseout, landRecord: path,
+                  cleanupOnly: true, landAdmission: ready, settledCandidate: undefined, state: 'error',
+                  upstreamStatus: 'error', admitted: false, reason: 'stage-publication-changed', publicationAdmissionError,
+                  id: `fixture-refused-${number}`, session: null, effective: null });
+                retryHistory.push(...refusal);
+                const preflight = (patch = {}, entries = retryHistory) => checkPublicationStage(ctx, { ...atCloseout, ...patch }, entries);
+                replacementUnavailable = false;
+                const recovered = await resolve();
+                assert.deepEqual([recovered.publication, recovered.previous.checkout, recovered.repairsUsed],
+                  [{ ...ready, removed: false }, data.checkout, 1]);
+                retry = preflight();
+                assert.deepEqual([retry.cleanupOnly, retry.publication], [true, ready]);
+                retry.check();
+                assert.throws(() => preflight({ role: 'engineer' }), /only cleanup/i);
+                assert.throws(() => preflight({ head: candidate }), /only cleanup/i);
+                assert.throws(() => preflight({}, retryHistory.slice(0, -1)), /cannot verify.*settled/i);
+                assert.throws(() => preflight({}, [...entries, ...implemented, ...reviewed, ...retryHistory.slice(history.length + settledReady.length)]),
+                  /does not match the original ready publication/i);
+                replacementUnavailable = true;
+                await assert.rejects(resolve, /could not be read/i);
+                assert.throws(preflight, /could not be read/i);
+                replacementUnavailable = false;
+              }
+              const last = retryHistory.at(-1).data;
+              const receipt = join(last.attempt, 'sdk-outcome.json');
+              const bytes = readFileSync(receipt);
+              writeFileSync(receipt, JSON.stringify({ ...last, landAdmission: { ...ready, pr: `${openPR}1` } }));
+              try {
+                await assert.rejects(resolve, /outcomes disagree with Pi history/i);
+                assert.throws(retry.check, /outcome disagrees with Pi history/i);
+              } finally { writeFileSync(receipt, bytes); }
+              const dirty = join(data.checkout, 'cleanup-untracked');
+              writeFileSync(dirty, 'Preserve untracked work');
+              try {
+                await assert.rejects(resolve, /checkout is not clean/i);
+                assert.throws(retry.check, /checkout is not clean/i);
+              } finally { rmSync(dirty); }
+              state = 'CLOSED';
+              await assert.rejects(resolve, /original merged publication changed/i);
+              assert.throws(retry.check, /original merged publication changed/i);
             } finally {
               state = 'MERGED';
+              replacementUnavailable = false;
               writeFileSync(file, beforeReady);
+              while (saved.at(-1) !== settledReady.at(-1).data.attempt) rmSync(saved.pop(), { recursive: true, force: true });
               rmSync(saved.pop(), { recursive: true, force: true });
             }
           });
