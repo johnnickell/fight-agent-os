@@ -702,10 +702,11 @@ const recoverInterruptedBuild = async (between) => {
 // Land records the PR while settling the actual SDK worker, even if its checkout is gone.
 const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCapture = false, firstLand = false) => {
   const unchanged = ['unchanged-captured', 'unchanged-lost'].includes(firstLand);
-  const loseRead = firstLand && firstLand !== 'unchanged-captured';
-  const keepCheckout = unchanged || ['retained-draft', 'retained-ready'].includes(firstLand);
+  const capturedReady = firstLand === 'retained-ready-captured';
+  const loseRead = firstLand && firstLand !== 'unchanged-captured' && !capturedReady;
+  const keepCheckout = unchanged || capturedReady || ['retained-draft', 'retained-ready'].includes(firstLand);
   const heldDraft = firstLand === 'retained-draft';
-  const task = unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
+  const task = capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
     firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00716';
   const branch = `feature/publication-${task.toLowerCase()}`;
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
@@ -980,7 +981,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         if (firstLand) {
           writeFileSync(tested, head);
           const createDraft = firstLand === 'no-pr' ? ` && ${fixtureGh} pr create --draft --base ${baseBranch} --head ${branch}` : '';
-          return shell(`git push origin HEAD:refs/heads/${branch}${createDraft} && ${fixtureGh} run watch ${head} && ${fixtureGh} pr ready '${pr}'${keepCheckout ? '' : ` && ${retire}`} && touch '${draft}-offline'`);
+          return shell(`git push origin HEAD:refs/heads/${branch}${createDraft} && ${fixtureGh} run watch ${head} && ${fixtureGh} pr ready '${pr}'${keepCheckout ? '' : ` && ${retire}`}${loseRead ? ` && touch '${draft}-offline'` : ''}`);
         }
         return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}'${draftJourney ? '' : ` && ${retire}`}`);
       }],
@@ -1086,9 +1087,10 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     }
     if (firstLand) {
       const lost = JSON.parse(text(result));
+      const expectedReady = { pr, baseBranch, branch, head: before.head };
       assert.deepEqual([lost.state, lost.upstreamStatus, lost.executionSettled, lost.publication, existsSync(checkout)],
-        ['error', 'completed', true, undefined, keepCheckout]);
-      assert.match(lost.publicationError, /could not be read/);
+        [capturedReady ? 'completed' : 'error', 'completed', true, capturedReady ? expectedReady : undefined, keepCheckout]);
+      if (loseRead) assert.match(lost.publicationError, /could not be read/);
       const file = owner.sessionManager.getSessionFile(), receipt = join(attempt, 'sdk-outcome.json');
       const original = readFileSync(receipt), count = starts;
       const ready = heldDraft ? undefined : identity(`${draft}-ready`);
@@ -1113,10 +1115,12 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         assert.deepEqual(lost.landAdmission, { repo: 'fight-fixtures/publication', pr, baseBranch, branch, head: a, draft: true });
         if (keepCheckout) {
           const b = before.head;
-          assert.equal(lost.landHead, b);
+          if (loseRead) assert.equal(lost.landHead, b);
           assert.equal(git('diff', '--name-only', a, b), `planning/tasks/${task.slice(-5)}-TASK.md`);
-          await assert.rejects(() => recover(restarted), /could not be read/);
-          unlinkSync(`${draft}-offline`);
+          if (loseRead) {
+            await assert.rejects(() => recover(restarted), /could not be read/);
+            unlinkSync(`${draft}-offline`);
+          }
           const expected = { pr, baseBranch, branch, head: b };
           const delivery = { ...expected, draft: true };
           const observedPR = { ...(heldDraft ? delivery : expected), removed: false };
@@ -1144,12 +1148,12 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           for (const session of [reopened, restarted]) {
             const observed = await recover(session);
             assert.deepEqual([observed.previous.checkout, observed.delivery, observed.deliveryHead, observed.publication, observed.repairsUsed],
-              [checkout, delivery, b, observedPR, 2]);
+              [checkout, capturedReady ? undefined : delivery, capturedReady ? undefined : b, observedPR, 2]);
           }
           assert.equal(starts, count);
           assert.equal(existsSync(`${draft}-ready`), !heldDraft);
           if (heldDraft) assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', b], { stdio: 'pipe' }));
-          const next = async (role, label, command) => {
+          const next = async (role, label, command, loseCleanupRead = false) => {
             const nextAttempt = join(run, label); mkdirSync(nextAttempt);
             writeFileSync(join(nextAttempt, 'request.md'), 'Verify and finish only the missing effects for this exact published head.');
             faux.setResponses([context => {
@@ -1157,16 +1161,20 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               const skill = child.resourceLoader.getSkills().skills.find(item => item.name === role);
               assert.ok(skill);
               const prompt = JSON.stringify(context.messages.findLast(message => message.role === 'user'));
-              assert.match(prompt, /Unfinished delivery:.*do not repeat closeout/);
+              if (role === 'land' && !heldDraft) {
+                assert.match(prompt, /Cleanup only:.*Do not edit or close out the TASK, commit, push, change the PR/);
+                assert.deepEqual(stageBinding(child.sessionManager).effects, ['checks', 'owned-cleanup', 'task-handoff']);
+              } else assert.match(prompt, /Unfinished delivery:.*do not repeat closeout/);
               return ai.fauxAssistantMessage([ai.fauxToolCall('read', { path: skill.filePath })], { stopReason: 'toolUse' });
             }, () => shell(command), context => {
               assert.equal(context.messages.findLast(message => message.role === 'toolResult').isError, false);
               return ai.fauxAssistantMessage('Controlled evidence or cleanup only. No independent verdict.');
             }]);
             const result = await call(reopened, 'fight_build_stage', { ...stage, role, model: role, head: b, attempt: nextAttempt });
-            assert.equal(result.isError, false, text(result));
+            assert.equal(result.isError, loseCleanupRead, text(result));
             const row = JSON.parse(text(result));
-            assert.deepEqual([row.head, row.repairsUsed, row.repair, row.acceptance, row.deliveryPublication], [b, 2, false, false, delivery]);
+            assert.deepEqual([row.head, row.repairsUsed, row.repair, row.acceptance, row.deliveryPublication],
+              [b, 2, false, false, capturedReady ? undefined : delivery]);
             return row;
           };
           faux.setResponses([() => ai.fauxAssistantMessage('Controlled continuation using the verified publication.')]);
@@ -1182,8 +1190,17 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           const retire = `git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
           const proof = `${fixtureGh} run watch ${b}`;
           const readiness = heldDraft ? `${fixtureGh} pr ready '${pr}'` : `test "$(< '${draft}-ready')" = ${b}`;
-          const finished = await next('land', 'finish-retained-land', `${proof} && ${readiness} && ${retire}`);
-          assert.deepEqual(finished.publication, expected);
+          const finished = await next('land', 'finish-retained-land', `${proof} && ${readiness} && ${retire}${capturedReady ? ` && touch '${draft}-offline'` : ''}`, capturedReady);
+          if (capturedReady) {
+            assert.deepEqual(finished.landAdmission, expected);
+            assert.equal(finished.landHead, undefined);
+            await assert.rejects(() => recover(restarted), /could not be read/);
+            unlinkSync(`${draft}-offline`);
+            for (const session of [reopened, restarted]) {
+              const recovered = await recover(session);
+              assert.deepEqual([recovered.publication, recovered.repairsUsed], [{ ...expected, removed: true }, 2]);
+            }
+          } else assert.deepEqual(finished.publication, expected);
           assert.equal(existsSync(checkout), false);
           assert.equal(readFileSync(draft, 'utf8'), a);
           assert.equal(readFileSync(`${draft}-ready`, 'utf8'), b);
@@ -1192,7 +1209,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           assert.deepEqual(readFileSync(receipt), original);
           assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
           writeFileSync(join(evidence, `first-land-${firstLand}.json`), JSON.stringify({ task, input: a, observedPR,
-            publication: finished.publication, repairsUsed: finished.repairsUsed, followupDispatches: starts - count,
+            publication: capturedReady ? expected : finished.publication, repairsUsed: finished.repairsUsed, followupDispatches: starts - count,
             retired: !existsSync(checkout) }, null, 2) + '\n');
           console.log(`PASS: recovered first Land with ${firstLand} and finished only missing effects on the same PR`);
           return;
@@ -1271,7 +1288,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         finalAttempt = join(run, name); mkdirSync(finalAttempt);
         writeFileSync(join(finalAttempt, 'request.md'), 'Inspect the exact draft head; finish only missing delivery and cleanup effects; no revision.');
         faux.setResponses([context => {
-          assert.ok(context.messages.some(message => message.role === 'user' && JSON.stringify(message).includes('Unfinished delivery:')));
+          assert.ok(context.messages.some(message => message.role === 'user' &&
+            JSON.stringify(message).includes(name === 'cleanup-ready' ? 'Cleanup only:' : 'Unfinished delivery:')));
           return shell(command);
         }, () => ai.fauxAssistantMessage('Fixture delivery result. No real hosting.')]);
         const result = await call(owner, 'fight_build_stage', { ...stage, head: before.head, attempt: finalAttempt });
@@ -1695,6 +1713,7 @@ await verifyPublishedLand(false, undefined, true, 'draft');
 await verifyPublishedLand(false, undefined, true, 'no-pr');
 await verifyPublishedLand(false, undefined, true, 'retained-draft');
 await verifyPublishedLand(false, undefined, true, 'retained-ready');
+await verifyPublishedLand(false, undefined, true, 'retained-ready-captured');
 await verifyPublishedLand(true);
 await exerciseSync({
   fixture, root, git, fresh, refuse: refused, candidateScope,

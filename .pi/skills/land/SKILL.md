@@ -11,8 +11,9 @@ Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target 
 selected TASK. If an earlier publication is uncertain, verify it before retrying that publication; independent
 planning edits, local reconciliation and explicitly authorized delivery for other subjects may continue.
 
-1. **Choose the route.** Explicit `cleanup-only` enters
-   [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. An ended PR
+1. **Choose the route.** Explicit `cleanup-only` or a cleanup-only SDK assignment enters
+   [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. For the SDK assignment,
+   recheck the bound ready PR and head and finish only cleanup already authorized by the original request. An ended PR
    enters [ended-handoff recovery](../../../docs/engineering/LANDING.md#resume-an-ended-delivery-handoff).
    For interactive publication of planning or documentation, including cancellation, follow
    [Publish planning and documentation](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),

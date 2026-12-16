@@ -185,6 +185,12 @@ export function recoverDraftDelivery(row, expected, removed) {
   return publication;
 }
 
+export function verifyReadyCleanup(row, expected, removed = checkoutRemoved(row)) {
+  const publication = recoverDraftDelivery(row, expected, removed);
+  if (publication.draft) fail('The ready PR reverted to a draft');
+  return publication;
+}
+
 export function checkoutRemoved({ base, checkout }) {
   const roots = worktreeRoots(base);
   if (roots[0] !== base || !isAbsolute(checkout) || normalize(checkout) !== checkout) throw Error('Original checkout locator changed');
@@ -382,10 +388,9 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
       verifyPublishedCommit(row, publication);
     } else if (publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
     if (publication.draft && !row.publication.draft) fail('The recorded ready publication reverted to a draft');
-    if (row.landAdmission?.draft || row.deliveryPublication?.draft) {
-      draftCloseoutHead(row, publication);
-      verifyDeliveryRef(row, publication);
-    }
+    if (row.landAdmission?.draft || row.deliveryPublication?.draft) draftCloseoutHead(row, publication);
+    if (row.cleanupOnly && ![row.head, row.landAdmission?.head].every(head => publication.head === head)) fail('The ready cleanup head changed');
+    if (row.cleanupOnly || row.landAdmission?.draft || row.deliveryPublication?.draft) verifyDeliveryRef(row, publication);
     return publication;
   }
   if (row.publication === null) {

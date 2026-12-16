@@ -282,7 +282,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
   const request = { ...row, role: 'engineer', head: b, repair: false };
   assert.throws(() => checkPublicationStage(ctx, request, [entry]), /pending edits/i);
-  assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /Only a fresh Engineer/);
+  assert.throws(() => checkPublicationStage(ctx, { ...request, role: 'land' }, [entry]), /retained Land checkout is not clean/);
   assert.throws(() => checkPublicationStage(ctx, { ...request, repair: true }, [entry]), /without a repair debit/);
   const native = { ...ctx, mode: 'tui' };
   publishWorkflow(native.sessionManager, { skill: 'build', launcher: null });
@@ -525,6 +525,13 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         const next = await resolve();
         assert.deepEqual([next.revisionReady, next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed],
           [true, pr, repaired, undefined, 2]);
+        const cleanup = admit(revised);
+        assert.equal(cleanup.cleanupOnly, true);
+        assert.deepEqual(cleanup.publication, ready);
+        setReady({ isDraft: true });
+        assert.throws(cleanup.check, /draft/);
+        setReady();
+        cleanup.check();
       } finally {
         if (repaired) {
           git('-C', checkout, 'update-ref', 'HEAD', b, repaired);
@@ -538,7 +545,9 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       writeHistory({ ...row, publication: draft });
       setPR({ isDraft: false }); // Readiness already happened, but its acknowledgement was lost.
       assert.equal((await resolve()).revisionReady, false);
-      assert.equal(checkPublicationStage(ctx, deliver, [entry]).publication.pr, pr);
+      draftRemote = join(row.base, 'unavailable-fixture-remote');
+      try { assert.throws(() => checkPublicationStage(ctx, deliver, [entry]), /could not verify the delivery remote ref/i); }
+      finally { draftRemote = undefined; }
     } finally {
       for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
       setPR(); writeHistory();
@@ -1121,7 +1130,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
       replacementPR = { ...replacementPR, headRefOid: data.onto };
       assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /replacement.*head/i);
 
-      await t.test('a lost first Land read allows QA and the missing closeout on the same replacement draft', async () => {
+      await t.test('a lost first Land read allows QA and the missing closeout on the same replacement draft', async t => {
         replacementPR = { ...replacementPR, url: openPR, headRefOid: candidate };
         const land = { ...review, role: 'land', publicationBase: 'develop' };
         const history = [...afterPush, ...draft];
@@ -1203,8 +1212,54 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           state = 'MERGED';
           replacementPR = { ...replacementPR, isDraft: false };
           assert.equal((await resolve()).publication.draft, undefined);
-          checkPublicationStage(ctx, { ...land, head: closed }, history).check();
+          const atCloseout = { ...land, head: closed };
+          const recoveredBinding = checkPublicationStage(ctx, atCloseout, history);
+          assert.equal(recoveredBinding.closeoutHead, closed);
+          recoveredBinding.check();
+          await t.test('captured readiness allows authorized cleanup on the exact replacement', async () => {
+            const ready = capturePublication({ ...atCloseout, deliveryPublication: { ...recoveredBinding.publication, draft: true } },
+              recoveredBinding.publication, closed);
+            const beforeReady = readFileSync(file);
+            const settledReady = settle('replacement-ready-captured', { ...atCloseout, landRecord: path,
+              settledCandidate: undefined, publication: ready, deliveryPublication: { ...ready, draft: true },
+              state: 'completed', reason: null, id: 'fixture-ready', upstreamStatus: 'completed', session: randomUUID(),
+              effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
+            try {
+              const start = () => checkPublicationStage(ctx, atCloseout, [...history, ...settledReady]);
+              assert.equal((await resolve()).publication.head, closed);
+              const binding = start();
+              assert.equal(binding.cleanupOnly, true);
+              assert.deepEqual(binding.publication, ready);
+              binding.check();
+              state = 'CLOSED';
+              await assert.rejects(resolve, /original merged publication changed/i);
+              assert.throws(binding.check, /original merged publication changed/i);
+            } finally {
+              state = 'MERGED';
+              writeFileSync(file, beforeReady);
+              rmSync(saved.pop(), { recursive: true, force: true });
+            }
+          });
           git('worktree', 'remove', data.checkout);
+          await t.test('retired follow-up with a lost read rechecks the original merged publication', async () => {
+            const beforeCleanup = readFileSync(file);
+            settle('replacement-cleanup-lost', { ...atCloseout, landRecord: path, settledCandidate: undefined,
+              deliveryPublication: { ...recoveredBinding.publication, draft: true },
+              publicationError: 'Publication could not be read from GitHub', state: 'error', reason: 'stage-publication-unverified',
+              id: 'fixture-cleanup', upstreamStatus: 'completed', session: randomUUID(),
+              effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
+            try {
+              const recovered = await resolve();
+              assert.deepEqual(recovered.publication, { pr: openPR, baseBranch: 'develop', branch: data.branch, head: closed, removed: true });
+              assert.equal(recovered.repairsUsed, 1);
+              state = 'CLOSED';
+              await assert.rejects(resolve, /original merged publication changed/i);
+            } finally {
+              state = 'MERGED';
+              writeFileSync(file, beforeCleanup);
+              rmSync(saved.pop(), { recursive: true, force: true });
+            }
+          });
           replacementPR = { ...replacementPR, isDraft: true };
           await assert.rejects(resolve, /retired while delivery was still a draft/i);
           replacementPR = { ...replacementPR, isDraft: false };
