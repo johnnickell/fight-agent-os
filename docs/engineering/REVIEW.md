@@ -10,7 +10,9 @@ an explicit target policy or incompatible report consumer requires its named res
 
 ## Target and independence
 
-Read the TASK, its accepted decisions, the diff against the identified base, current status, and claimed tests. Disclose whether the reviewer authored, directed, repaired, or supplied evidence for the implementation. A material contributor cannot independently accept it. Include staged, unstaged, and untracked target changes in the reviewed scope; a clean committed target is preferable for a landing handoff.
+Read the TASK, its accepted decisions, the diff against the identified base, current status, and claimed tests.
+[Match verification to the deliverable](EXECUTION.md#choose-checks-for-the-deliverable); distinguish future tests
+specified by the change from checks that the team must perform now. Disclose whether the reviewer authored, directed, repaired, or supplied evidence for the implementation. A material contributor cannot independently accept it. Include staged, unstaged, and untracked target changes in the reviewed scope; a clean committed target is preferable for a landing handoff.
 
 A review of an integrated branch challenges the new base and effective diff, not just the old patch. Original
 acceptance can remain applicable through behavior-preserving integration under
@@ -97,7 +99,11 @@ enforces required hosted checks at merge.
 
 ## Findings and verdict
 
-A blocking finding is a traceable acceptance, correctness, security, data-integrity, scope, or evidence defect. Give severity (`critical`, `high`, `medium`, `low`), affected criterion, reproducible evidence, expected versus observed behavior, and correction. Separate non-blocking improvements from unproved residual risks. `accept` requires **Pass on every applicable Spec and Standards criterion**, every TASK acceptance criterion accounted for, and no blockers; any Fail or Unverified requires `revise`. Do not average away a missing requirement or score a N/A as a pass. Findings must identify which pass/ID and TASK criterion they affect. An independent review does not approve a PR or authorize merge.
+A blocking finding names an accepted requirement, an adopted rule or a demonstrated defect and the affected
+behavior that failed or lacks required evidence. Give severity (`critical`, `high`, `medium`, `low`), affected
+criterion, reproducible evidence, expected versus observed behavior, and correction or evidence owner.
+Preferred methods, personal replays and extra suggestions are advisory: they do not require another test,
+an Engineer repair or a delivery hold. Separate advice from actual evidence gaps. `accept` requires **Pass on every applicable Spec and Standards criterion**, every TASK acceptance criterion accounted for, and no blockers; any Fail or Unverified requires `revise`. Do not average away a missing requirement or score a N/A as a pass. Findings must identify which pass/ID and TASK criterion they affect. An independent review does not approve a PR or authorize merge.
 
 ## Missing hosted evidence and focused continuation
 

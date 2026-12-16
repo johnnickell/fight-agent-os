@@ -20,7 +20,9 @@ already given for the same work. A named branch or selected checkout can identif
    parent rollups and generated views with the target’s planning command. For cancellation, keep the approved
    terminal status and record what remains unresolved. Keep any implementation verdict attached to its original
    candidate. A planning decision needs no implementation ACCEPT or behavioral QA verdict for work it does
-   not ship. Apply review or checks specifically required for the planning change itself.
+   not ship. Use the [checks for the current deliverable](EXECUTION.md#choose-checks-for-the-deliverable).
+   Report future live observations as unverified unless they were made; preserve those checks in their owning
+   TASKs. If this change expressly requires live evidence, a procedure walkthrough cannot replace it.
 3. Inspect the staged and committed changes. Non-force push only the intended head, then create or update its
    PR using the target template and applicable title policy. Describe the decision and the checks actually run.
    Verify the PR base, head OID and ready state. Leave merge to the human. Apply normal guarded cleanup only
@@ -33,7 +35,9 @@ For implementation delivery, apply the following intake.
 Read the TASK, parent, decisions, Board, and canonical review report. Confirm independence, verdict, requirement coverage, findings and limitations, reviewed branch/base/head and status. Inspect local and remote branches, current base, PR, worktrees and unrelated changes. Choose the user's authorized checkout; preserve unrelated work. Confirm hosting credentials and push path before modifying the target. An explicit `land TASK-NNNNN` authorizes branch reconciliation, TASK/PR metadata, non-force push, PR publication and ownership-proven cleanup. It does not authorize implementation fixes, force push, approval, merge, remote-branch deletion, archive, release or deployment.
 
 Use the [local verification and independent review policy](REVIEW.md#local-gate-and-optional-hosted-checks)
-and applicable QA to assess the work. Mark the TASK `done`, refresh its planning views and publish its PR
+and applicable QA to assess the work. Verify current requirements, not a preferred test method or voluntary
+preview. Route a required evidence gap to its agent owner and keep the affected publication incomplete. Mark
+an accepted TASK `done`, refresh its planning views and publish its PR
 ready for human review. If the exact existing PR is a draft, mark it ready in the same session.
 Verify publication and retire eligible task resources and the worktree using the guarded procedure below.
 Report the observed hosted check state and run links when available. GitHub enforces required checks at merge.
