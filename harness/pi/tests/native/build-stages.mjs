@@ -1082,7 +1082,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
   }
 };
 // The retained-installation bridge below is for publication compatibility, not the old intake wording.
-async function qualifyScopeBuild(task, increase) {
+async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
   const branch = `feature/${task.toLowerCase()}-scope`, path = `planning/tasks/${task.slice(5)}-TASK.md`;
   const checkout = join(fixture, task), record = join(checkout, path), ledgerName = 'ledger.md';
   const before = '- Run the optional preview check.', after = '- Optional preview check excluded by operator; not tested.';
@@ -1133,6 +1133,14 @@ async function qualifyScopeBuild(task, increase) {
       faux.setResponses([ai.fauxAssistantMessage('Controlled repair handoff.')]);
       assert.equal((await call(owner, 'fight_build_stage', request('03-repair', 'engineer', true))).isError, false);
     }
+    if (remainingEngineering) {
+      while (repairsUsed < repairLimit - 1) {
+        repairsUsed++;
+        faux.setResponses([ai.fauxAssistantMessage('Controlled prior repair.')]);
+        const priorRepair = await call(owner, 'fight_build_stage', request(`prior-repair-${repairsUsed}`, 'engineer', true));
+        assert.equal(priorRepair.isError, false, text(priorRepair));
+      }
+    }
     faux.setResponses([ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled Review error without verdict' })]);
     const failed = await call(owner, 'fight_build_stage', request('04-review-error', 'reviewer'));
     assert.equal(failed.isError, true);
@@ -1146,11 +1154,11 @@ async function qualifyScopeBuild(task, increase) {
       writeFileSync(ledger, readFileSync(ledger, 'utf8') + `- Scope decision: ${JSON.stringify(proof)}\n`);
     }
     await reopen();
-    const resume = async () => {
+    const resume = async (...guidance) => {
       faux.setResponses([({ messages }) => {
         const last = messages.findLast(message => message.role === 'user');
         const input = typeof last.content === 'string' ? last.content : last.content.map(block => block.text ?? '').join('\n');
-        for (const fact of [task, checkout, head, run, decision, `${repairsUsed} used, ${repairLimit} approved`]) assert.ok(input.includes(fact), input);
+        for (const fact of [task, checkout, head, run, decision, `${repairsUsed} used, ${repairLimit} approved`, ...guidance]) assert.ok(input.includes(fact), input);
         assert.ok(owner.resourceLoader.getSkills().skills.some(skill => skill.name === 'build' && readFileSync(skill.filePath, 'utf8').includes('Scope decision')));
         return ai.fauxAssistantMessage('Controlled coordinator chose the next outstanding obligation.');
       }]);
@@ -1163,6 +1171,49 @@ async function qualifyScopeBuild(task, increase) {
     await reopen(); // Adopted, but no stage dispatched yet.
     await resume();
     await refused(owner, request('held-land', 'land'), /fresh independent Review/, 'prior verdict cannot accept revised scope');
+    if (remainingEngineering) {
+      repairsUsed++;
+      const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+      const pending = join(checkout, 'pending-writer.txt');
+      let engineerTurns = 0;
+      const engineerReply = () => { engineerTurns++; return ai.fauxAssistantMessage('Controlled Engineer completes remaining implementation.'); };
+      faux.setResponses([engineerReply]);
+      const assignment = request('scope-engineer-refused', 'engineer', true);
+      registry.spawn = function (...args) {
+        // Preflight has passed, but the SDK has not started a child or bound the assignment.
+        writeFileSync(pending, 'Controlled pending edit. HEAD stays unchanged.');
+        return spawn.apply(this, args);
+      };
+      let denied;
+      try { denied = await call(owner, 'fight_build_stage', assignment); }
+      finally { registry.spawn = spawn; }
+      assert.equal(denied.isError, true, text(denied));
+      const outcome = JSON.parse(text(denied));
+      assert.deepEqual([outcome.state, outcome.reason, outcome.executionSettled, outcome.admitted, outcome.session,
+        outcome.head, outcome.repair, outcome.repairsUsed, outcome.repairLimit, engineerTurns],
+      ['error', 'stage-task-scope-changed', true, false, null, head, true, repairsUsed, repairLimit, 0]);
+      const saved = entries(), receipt = join(assignment.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
+      await refused(owner, request('scope-still-dirty', 'engineer', true), /clean HEAD/, 'dirty checkout still holds a same-count retry');
+      unlinkSync(pending);
+      await reopen();
+      await resume('settled without starting its assignment', 'Keep repair: true', 'do not debit another repair');
+      await refused(owner, request('scope-wrong-role', 'reviewer'), /original Build candidate/, 'retry cannot change role');
+      await refused(owner, request('scope-wrong-flag', 'engineer'), /original Build candidate/, 'retry cannot drop the repair flag');
+      await refused(owner, { ...request('scope-wrong-count', 'engineer', true), repairsUsed: repairsUsed - 1 },
+        /accounting-changed/, 'retry cannot alter usage');
+      faux.setResponses([engineerReply]);
+      const retried = await call(owner, 'fight_build_stage', request('scope-engineer-retry', 'engineer', true));
+      assert.equal(retried.isError, false, text(retried));
+      const row = JSON.parse(text(retried));
+      assert.deepEqual([row.role, row.head, row.repair, row.repairsUsed, row.repairLimit, row.admitted, engineerTurns],
+        ['engineer', head, true, repairsUsed, repairLimit, true, 1]);
+      assert.deepEqual(entries().slice(0, saved.length), saved);
+      assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
+      await reopen();
+      await resume();
+      await refused(owner, request('scope-engineer-replay', 'engineer', true), /accounting-changed/, 'bound repair cannot replay at the same count');
+      console.log(`PASS: native unbound scope refusal retried Engineer once at ${repairsUsed}/${repairLimit} with the original reservation`);
+    }
     for (const role of ['reviewer', 'qa', 'land']) {
       const assignment = request(`scope-${role}`, role), beforeStarts = starts;
       faux.setResponses([({ messages }) => {
@@ -1195,6 +1246,7 @@ if (!candidateScope) {
   await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
   await qualifyScopeBuild('TASK-00318', false);
   await qualifyScopeBuild('TASK-00319', true);
+  await qualifyScopeBuild('TASK-00320', false, true);
 }
 // The cross-TASK fixture retires its checkout; use a different TASK/run for the standalone recovery case.
 await verifyPublishedLand();

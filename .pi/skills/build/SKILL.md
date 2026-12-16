@@ -51,7 +51,8 @@ scope, checkout and run for its remaining effects. Read its ledger, latest outco
 choosing the next unfinished step. Recovery preserves the repair allowance and spends no repair. If Pi shows
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
 an earlier increase to that retry. If a writer is active, coordinate the affected operation with it. Resolve
-conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
+conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled
+scope, extension, canonical report or report backup refusal before the worker bound, follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
 the correction; then request only the refused stage on the original candidate, with the original `repair` flag
 and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.

@@ -43,6 +43,7 @@ export const priorReportChangedError = 'Prior canonical report disagrees with or
 export function admissionPrerequisite(row) {
   if (row?.workflow !== 'build') return;
   if (row.reason === 'stage-fight-extensions-unavailable') return 'extensions';
+  if (row.reason === 'stage-task-scope-changed') return 'scope';
   if (row.reason === 'stage-report-retention-unverified') return 'retention';
   if (row.reason === 'stage-prior-report-unverified') {
     // Older receipts used one reason and field for canonical reads and retention writes.
@@ -58,11 +59,12 @@ export function refusedStage(entries, task) {
   const prerequisite = admissionPrerequisite(row);
   if (!prerequisite) return;
   const dispatched = row.id && row.state === 'error' && row.upstreamStatus === 'error' && matchesDispatch(attempts.at(-2)?.data, row);
-  const preflight = prerequisite !== 'extensions' && row.id === null && row.state === 'not-started' &&
+  const preflight = ['report', 'retention'].includes(prerequisite) && row.id === null && row.state === 'not-started' &&
     row.upstreamStatus === null && !attempts.slice(0, -1).some(entry => entry.data.attempt === row.attempt);
   if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
       row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||
-      row.publicationAdmissionError || row.settledCandidate) throw reconcileStage(row);
+      row.publicationAdmissionError || row.settledCandidate ||
+      prerequisite === 'scope' && !row.scopeAdmissionError) throw reconcileStage(row);
   return row;
 }
 

@@ -77,6 +77,8 @@ export function prepareStage(ctx, request, { registry }) {
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
   const scope = workflow === 'build' && activeScope(entries, request.task);
   const checkScope = checkScopeStage(request, entries);
+  const refusal = workflow === 'build' && refusedStage(entries, request.task);
+  if (admissionPrerequisite(refusal) === 'scope' && !checkScope) throw reconcileStage(refusal);
   const definition = stageDefinition(workflow, role, sync?.action);
   if (!definition) fail('stage-assignment-invalid');
   checkPreparedStage(entries, request);
@@ -99,7 +101,6 @@ export function prepareStage(ctx, request, { registry }) {
     .map(match => match[1].trim()).filter(Boolean);
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
-  const refusal = workflow === 'build' && refusedStage(entries, request.task);
   const original = publication?.publication, reopening = publication?.reopening;
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const initial = workflow === 'build' && role === 'land' && !original ?
@@ -162,6 +163,9 @@ function preserveReport(prepared, attempt, bytes) {
 
 function refusalHold(row, prerequisite) {
   const subject = `Hold ${row.role} on ${row.head} (${row.attempt})`;
+  if (prerequisite === 'scope') {
+    return `${subject}: ${row.scopeAdmissionError}. Preserve pending work. Retry only after Pi verifies the adopted scope on the original clean checkout.`;
+  }
   if (prerequisite === 'extensions') {
     return `${subject}: the current Pi process has not verified the Fight workflow and Build stage extensions for this role. Check the current host’s extension loading. Use safe-boundary adoption if the required extensions are missing; Pi verifies both load without errors. Do not dispatch again while this is unverified.`;
   }
@@ -196,7 +200,7 @@ export async function checkAdmissionRecovery(ctx, task, registry) {
     if (prerequisite === 'extensions') {
       await registry.checkExtensions(ctx, stageDefinition('build', row.role).agent, row.checkout,
         loaded => checkStageExtensions(loaded, requiredExtensions));
-    } else {
+    } else if (prerequisite !== 'scope') { // prepareStage verifies the adopted scope on the retry request.
       const report = reportPath(row);
       const owner = priorReportEvidence(entries, row, parent, report);
       const expected = owner?.reportObservation, before = row.priorReportExpected ?? expected;
