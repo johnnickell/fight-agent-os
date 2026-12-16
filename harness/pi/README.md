@@ -307,7 +307,7 @@ loads agnoster in `.zshrc`; remove that line to undo it for future shells. Do no
 
 Run these commands as your normal user with Node 22+, npm, Git and Pi. Use the same
 `PI_CODING_AGENT_DIR` as your terminal if you have a custom profile. The default is `~/.pi/agent`.
-The two commands on your PATH belong to one profile. The installer refuses other package sources,
+The commands on your PATH belong to one profile. The installer refuses other package sources,
 duplicate registrations and unrelated launchers. Inspect `pi list` before reconciling a conflict.
 
 ```sh
@@ -320,8 +320,8 @@ fight-workspace --help
 Each release lives under the selected agent directory in `fight-harness/releases/<sha256>/`.
 The digest covers the npm package files, executable bits and dependency lock. The installer stages
 a copy with locked dependencies, checks it and selects the exact directory in personal Pi settings.
-It preserves package filters and unrelated settings, and points `fight-workspace` and `fight-local`
-in `~/.local/bin` to the same copy. The previous npm installation stays in place for existing users.
+It preserves package filters and unrelated settings, and points `fight-workspace`, `fight-local` and
+[`fight-run-cleanup`](RUN_CLEANUP.md) in `~/.local/bin` to the same copy. The previous npm installation stays in place for existing users.
 Avoid running the old global npm installation command over these links.
 
 `--check` compares the checkout, installed bytes, launchers and registration without changing them.
@@ -357,7 +357,7 @@ copy, preserve it for inspection. The installer never repairs an installed relea
 Run `./bin/install-harness --prune` separately when Pi clients and other consumers of old copies
 have exited. Only this optional cleanup checks for running Pi clients. It retains the selected release,
 changed or unrecognized copies and the legacy npm package. Keep copies needed for offline rollback.
-For removal, inspect `pi list` and use `pi remove` with the exact personal source. Remove only the two
+For removal, inspect `pi list` and use `pi remove` with the exact personal source. Remove only the
 confirmed owned links and unused copies. Preserve sessions and personal settings.
 
 | Failure | Recovery |
