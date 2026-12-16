@@ -11,7 +11,7 @@ const root = resolve(__dirname, '..');
 const src = join(root, 'harness/pi');
 const prefix = join(homedir(), '.local');
 const name = '@fight/agent-os-pi';
-const commands = ['fight-workspace', 'fight-local'];
+const commands = ['fight-workspace', 'fight-local', 'fight-run-cleanup'];
 const legacy = join(prefix, 'lib/node_modules', name);
 const agent = resolve(process.env.PI_CODING_AGENT_DIR || join(homedir(), '.pi/agent'));
 const stat = p => fs.lstatSync(p, { throwIfNoEntry: false });
@@ -207,7 +207,7 @@ function prune() {
   const selected = registration()?.path;
   if (!selected || !managed(selected) || !verified(selected) ||
       inspectLinks().some(entry => entry.path !== selected)) fail('Verify the active installation before pruning.');
-  const pattern = '(^|/| )(pi|fight-workspace)( |$)|/pi-coding-agent/dist/(bundle/)?cli[.]js( |$)';
+  const pattern = '(^|/| )(pi|fight-workspace|fight-run-cleanup)( |$)|/pi-coding-agent/dist/(bundle/)?cli[.]js( |$)';
   const active = spawnSync('pgrep', ['-u', String(process.getuid()), '-f', pattern], { stdio: 'ignore' });
   if (active.status !== 1) fail('Retained old releases. Pi is running or process inspection is unavailable.');
   for (const id of fs.readdirSync(releases)) {
