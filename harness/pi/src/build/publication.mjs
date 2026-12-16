@@ -7,7 +7,7 @@ const oid = /^[0-9a-f]{40}$/;
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const prUrl = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/;
 const originUrl = /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
-const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRefOid';
+const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRefOid,isDraft';
 const fail = reason => { throw new Error(`${reason}. Reconcile the original Land attempt and exact open PR before dispatch; do not replay Land`); };
 const competingOpen = pr => fail(`Found a competing open PR ${pr} on the original branch`);
 const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
@@ -19,9 +19,10 @@ const repoFor = base => {
   catch { return; } // A local-only target cannot supply a GitHub publication binding.
   return originUrl.exec(origin)?.[1];
 };
-export const completedLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
+export const settledLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
   row.executionSettled === true && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason &&
   row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
+export const completedLand = row => settledLand(row) && row.publication?.draft !== true;
 
 function observeOpen({ base, branch, task }, expected, allowMissing = false) {
   const repo = repoFor(base);
@@ -40,14 +41,14 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false) {
     return null;
   }
   const pr = rows[0];
-  if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false ||
+  if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false || typeof pr.isDraft !== 'boolean' ||
       pr.headRefName !== branch || !pr.baseRefName || pr.baseRefName === branch || !oid.test(pr.headRefOid) ||
       !new RegExp(`\\b${task}\\b`).test(pr.title)) {
     fail('Publication PR, repository, base or branch changed');
   }
   if (expected?.pr && pr.url !== expected.pr) competingOpen(pr.url);
   if (expected?.baseBranch && pr.baseRefName !== expected.baseBranch) fail('Publication PR, repository, base or branch changed');
-  return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid };
+  return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid, ...(pr.isDraft === true && { draft: true }) };
 }
 
 const taskRecord = (base, head, path) => {
@@ -153,12 +154,12 @@ export function checkoutRemoved({ base, checkout }) {
   }
 }
 
-export function initialPublication(row, baseBranch, recordPath, historicalPR) {
+export function initialPublication(row, baseBranch, recordPath, historicalPR, expectedPR) {
   const repo = repoFor(row.base);
   if (!repo) return;
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
-  const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }) };
+  const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }), ...(expectedPR && { pr: expectedPR }) };
   return { ...expected, ...observeOpen(row, checkedBase(row, expected)) };
 }
 
@@ -173,15 +174,18 @@ function checkedBase(row, expected) {
   return expected;
 }
 
-export function capturePublication(row, expected) {
+export function capturePublication(row, expected, exactHead) {
   const publication = observeOpen(row, checkedBase(row, expected));
   if (!publication) {
     const head = checkoutRemoved(row) ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
     if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
     return null;
   }
-  if (checkoutRemoved(row)) verifyRetiredPublication(row, publication, false);
-  else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
+  if (checkoutRemoved(row)) {
+    if (publication.draft) fail('The checkout was retired while delivery was still a draft');
+    verifyRetiredPublication(row, publication, false);
+  } else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
+  if (exactHead && exactHead !== publication.head) fail('The closeout draft head changed during delivery');
   verifyPublishedCommit(row, publication);
   return publication;
 }
@@ -312,6 +316,7 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
       verifyRetiredPublication(row, publication, true);
       verifyPublishedCommit(row, publication);
     } else if (publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
+    if (publication.draft && !row.publication.draft) fail('The recorded ready publication reverted to a draft');
     return publication;
   }
   if (row.publication === null) {

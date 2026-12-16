@@ -41,8 +41,10 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    Reuse the exact subject draft if one exists. If target policy requires hosted proof before readiness, verify the
    scoped run on Land's own final head, not just the implementation head; keep that PR in draft while required
    proof is pending, failed or unverified. Verify live identity again before marking the same PR ready once. On
-   interruption inspect the existing remote ref, PR and run, and finish only missing effects. Report merge-only
-   checks at their observed state and continue to eligible cleanup even while those checks are pending. Verify final published
+   interruption inspect the existing remote ref, PR and run, and finish only missing effects. If the exact
+   closeout is already pushed, use the original implementation's acceptance evidence and the verified
+   administrative delta. Do not recreate closeout or ask for fresh Review just to finish readiness. Report
+   merge-only checks at their observed state and complete eligible cleanup. Verify final published
    diagrams under [PR diagram guidance](../../../docs/engineering/LANDING.md#architecture-diagrams-in-pr-descriptions),
    including the rendered Mermaid body and linked source when present. Follow the standards'
    upload/partial-publication recovery and the [native attachment method](#github-native-artifact-attachments) below;

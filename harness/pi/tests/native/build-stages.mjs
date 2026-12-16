@@ -706,7 +706,7 @@ const verifyPublishedLand = async (retained = false, coordinator) => {
   const checkout = join(fixture, `land-checkout-${task}`), bin = join(fixture, `land-bin-${task}`);
   const baseBranch = git('branch', '--show-current');
   const pr = 'https://github.com/fight-fixtures/publication/pull/48';
-  const a = git('rev-parse', 'HEAD');
+  let a = git('rev-parse', 'HEAD');
   git('worktree', 'add', '-b', branch, checkout);
   git('remote', 'add', 'origin', 'https://github.com/fight-fixtures/publication.git');
   const remote = join(fixture, `${task}-publication.git`), draftJourney = !retained && !coordinator;
@@ -730,6 +730,7 @@ if (${draftJourney}) {
     fs.writeFileSync(draft, remoteHead(), {flag:'wx'}); console.log('${pr}'); process.exit(0);
   }
   if (command === 'run watch' && args.length === 3) {
+    if (fs.existsSync(draft + '-failed')) process.exit(75);
     if (fs.readFileSync(tested, 'utf8') !== args[2] || args[2] !== remoteHead()) process.exit(73);
     console.log(args[2]); process.exit(0);
   }
@@ -770,10 +771,16 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       await owner.prompt(`Edit the ${task} planning record and deliver it to the disposable remote only; then return to TASK-00317.`);
       assert.equal(readFileSync(record, 'utf8'), planning);
     } else writeFileSync(record, planning);
+    if (draftJourney) {
+      git('-C', checkout, 'add', record);
+      git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', 'Prepare controlled TASK');
+      a = git('-C', checkout, 'rev-parse', 'HEAD');
+    }
     writeFileSync(join(attempt, 'request.md'), 'Controlled Land for this test checkout only.');
     const stage = { role: 'land', base: root, checkout, task, branch, head: a, context, publicationBase: baseBranch,
       record, attempt, provider: 'faux', model: 'land', thinking: 'high', timeout: 20, repair: false, repairsUsed: retained ? 1 : 0, repairLimit: 5 };
-    if (!retained) writeFileSync(join(run, 'ledger.md'), preparedStart(stage));
+    const originalStart = preparedStart(stage);
+    if (!retained) writeFileSync(join(run, 'ledger.md'), originalStart);
     const reports = [['reviewer', join(root, '.runs/reviews', task, 'review.md')], ['qa', join(root, '.runs/qa', task, 'qa.md')]];
     const reportText = (role, candidate) => role === 'reviewer' ? `---\nreview_handoff_version: 3\ntask: ${task}\nhead_commit: ${candidate}\nverdict: revise\n---\nControlled Review, not acceptance.\n` :
       `# QA report: ${task}\n- QA disposition: INCOMPLETE\n- Candidate: ${candidate}\nControlled QA, not acceptance.\n`;
@@ -794,6 +801,8 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       unlinkSync(wrongBase);
     }
     const { ownsBuild, resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
+    const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
+      find: (cwd, id) => sdk.SessionManager.findById(cwd, id, session.sessionManager.getSessionDir()) });
     const taskDir = dirname(run), ledger = join(run, 'ledger.md');
     const evidenceDir = join(root, '.runs/tasks', task, 'runs', `land-run-${retained}`);
     const dispatchLock = join(attempt, 'dispatch.lock'), ownerFile = join(taskDir, 'active/owner.json');
@@ -803,7 +812,93 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     const shell = command => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command })], { stopReason: 'toolUse' });
     const draft = join(bin, 'draft'), tested = `${draft}-tested`, fixtureGh = `'${join(bin, 'gh')}'`;
     if (draftJourney) {
+      const [reviewPath, qaPath] = reports.map(([, path]) => path);
       const list = `${fixtureGh} pr list --state open --head ${branch} --limit 2 --repo github.com/fight-fixtures/publication`;
+      const output = context => JSON.parse(context.messages.findLast(message => message.role === 'toolResult').content[0].text);
+      const dispatch = request => ai.fauxAssistantMessage([ai.fauxToolCall('fight_build_stage', request)], { stopReason: 'toolUse' });
+      const writeReport = (path, content) => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content })], { stopReason: 'toolUse' });
+      const prepare = (role, label, purpose, overrides = {}) => {
+        const attempt = join(run, label); mkdirSync(attempt);
+        writeFileSync(join(attempt, 'request.md'), purpose);
+        return { ...stage, role, model: role, attempt, ...overrides };
+      };
+      const response = () => ai.fauxAssistantMessage('Controlled worker settled its handoff.');
+      const readSkill = (name, use) => context => {
+        const session = use(context);
+        const skill = session.resourceLoader.getSkills().skills.find(skill => skill.name === name);
+        assert.ok(skill, name);
+        return ai.fauxAssistantMessage([ai.fauxToolCall('read', { path: skill.filePath })], { stopReason: 'toolUse' });
+      };
+      const child = () => globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session;
+      const reviewReport = (head, verdict, findings) => `---\nreview_handoff_version: 3\ntask: ${task}\ntarget_branch: ${branch}\nbase_commit: ${git('rev-parse', baseBranch)}\nhead_commit: ${head}\ntarget_status: clean\nverdict: ${verdict}\n---\n\n# Controlled Review (not an independent verdict)\n\n${findings}\n`;
+      const checkReport = row => {
+        const bytes = readFileSync(reviewPath);
+        assert.equal(row.reportObservation.ownerSession, row.session);
+        assert.equal(row.reportObservation.candidate, row.head);
+        assert.equal(row.reportObservation.digest, createHash('sha256').update(bytes).digest('hex'));
+        return bytes.toString();
+      };
+      owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_stage']);
+      const narrow = prepare('reviewer', 'review-only', 'Review only; no push or repair in this request.');
+      const beforeNarrow = starts;
+      faux.setResponses([readSkill('build', () => owner), model => {
+        assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Review only.*no push/i);
+        return dispatch(narrow);
+      }, readSkill('review', child), () => writeReport(reviewPath, reviewReport(a, 'revise', 'Open: R1 R2 R3 R4')), response,
+      model => {
+        assert.match(checkReport(output(model)), /Open: R1 R2 R3 R4/);
+        return ai.fauxAssistantMessage('Review-only request complete. No repair or push.');
+      }]);
+      await owner.prompt(`Controlled ${task}: Review only, no push or repair.`);
+      assert.equal(starts, beforeNarrow + 1);
+      assert.equal(execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' }), '');
+      const first = prepare('engineer', 'repair-four', 'Repair R1 through R4. No remote effects.', { repair: true, repairsUsed: 1 });
+      faux.setResponses([readSkill('work', child), () => shell("git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -m 'Repair the first four findings'"), response]);
+      const one = JSON.parse(text(await call(owner, 'fight_build_stage', first)));
+      assert.deepEqual([one.repairsUsed, one.state], [1, 'completed']);
+      const firstHead = one.settledCandidate.head;
+      const refusedReview = prepare('reviewer', 'refused-review', 'Review the first repair.', { head: firstHead, repairsUsed: 1 });
+      const collision = join(refusedReview.attempt, 'prior-report.md');
+      writeFileSync(collision, 'Controlled backup destination collision.');
+      const refusal = JSON.parse(text(await call(owner, 'fight_build_stage', refusedReview)));
+      assert.deepEqual([refusal.admitted, refusal.repairsUsed, refusal.reason], [false, 1, 'stage-report-retention-unverified']);
+      renameSync(collision, `${collision}.preserved`);
+      await owner.reload();
+      assert.deepEqual([(await recover()).previous.attempt, (await recover()).repairsUsed], [refusedReview.attempt, 1]);
+      const retry = prepare('reviewer', 'retry-review', 'Retry Review on the unchanged candidate after verifying the backup destination.', { head: firstHead, repairsUsed: 1 });
+      const fifth = prepare('engineer', 'repair-fifth', 'Repair the fifth in-scope finding only.', { head: firstHead, repairsUsed: 2, repair: true });
+      owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_stage']);
+      faux.setResponses([readSkill('build', () => owner), () => dispatch(retry), readSkill('review', child),
+        () => writeReport(reviewPath, reviewReport(firstHead, 'revise', 'Resolved: R1 R2 R3 R4\nOpen and in scope: R5')), response,
+        model => {
+          const row = output(model), report = checkReport(row);
+          assert.deepEqual([row.admitted, row.executionSettled, row.repairsUsed, row.repairLimit], [true, true, 1, 5]);
+          assert.match(report, /Resolved: R1 R2 R3 R4\nOpen and in scope: R5/);
+          return dispatch(fifth);
+        }, readSkill('work', child), () => shell("git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -m 'Repair fifth finding'"), response,
+        model => {
+          const row = output(model);
+          assert.deepEqual([row.repairsUsed, row.repairLimit, row.state], [2, 5, 'completed']);
+          a = row.settledCandidate.head;
+          Object.assign(stage, { head: a, repairsUsed: 2 });
+          return dispatch(prepare('reviewer', 'review-after-fifth', 'Fresh independent Review of A after the fifth repair.'));
+        }, readSkill('review', child), () => writeReport(reviewPath, reviewReport(a, 'accept', 'Resolved: R1 R2 R3 R4 R5')), response,
+        model => {
+          const reviewed = output(model);
+          assert.match(checkReport(reviewed), /verdict: accept/);
+          assert.equal(reviewed.head, a);
+          return dispatch(prepare('engineer', 'push-only', 'Push exact accepted A for hosted QA; simulate interruption after push.'));
+        }, readSkill('work', child), () => shell(`${list} && git push origin HEAD:refs/heads/${branch}`), response,
+        model => {
+          const pushed = output(model);
+          assert.deepEqual([pushed.settledCandidate.head, pushed.repairsUsed, pushed.repair], [a, 2, false]);
+          assert.equal(existsSync(draft), false);
+          return ai.fauxAssistantMessage('Push verified at A. Draft creation still needs reconciliation after interruption.');
+        }]);
+      await owner.prompt(`Continue controlled ${task} after the verified refusal: repair in scope and finish remaining authorized delivery. Push and draft authorized only against the disposable remote.`);
+      assert.equal(stage.repairsUsed, 2);
+      assert.equal(existsSync(join(run, 'review-after-fifth', 'sdk-outcome.json')), true);
+      assert.equal(existsSync(join(run, 'push-only', 'sdk-outcome.json')), true);
       const skillsForRole = { reviewer: 'review', engineer: 'work', qa: 'qa' };
       const doStage = async (role, label, purpose, command) => {
         const privateAttempt = join(run, label); mkdirSync(privateAttempt);
@@ -813,28 +908,22 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
           assert.ok(child.messages.some(message => message.role === 'user' && JSON.stringify(message).includes(purpose)));
           const skill = child.resourceLoader.getSkills().skills.find(skill => skill.name === skillsForRole[role]);
           assert.ok(skill);
-          return ai.fauxAssistantMessage([ai.fauxToolCall('read', { path: skill.filePath, limit: 12 })], { stopReason: 'toolUse' });
+          return ai.fauxAssistantMessage([ai.fauxToolCall('read', { path: skill.filePath })], { stopReason: 'toolUse' });
         }, context => {
           assert.equal(context.messages.findLast(message => message.role === 'toolResult').isError, false);
           return shell(command);
         }, context => {
           const result = context.messages.findLast(message => message.role === 'toolResult');
           assert.equal(result.isError, false, JSON.stringify(result));
-          return ai.fauxAssistantMessage('Controlled prerequisite or probe settled.');
-        }]);
+          if (role === 'qa') return writeReport(qaPath, `# Controlled QA (not an independent verdict)\n- QA disposition: PASS\n- Candidate: ${a}\n- Tested checkout: ${a}\n`);
+          return response();
+        }, ...role === 'qa' ? [response] : []]);
         const result = await call(owner, 'fight_build_stage', { ...stage, role, model: role, attempt: privateAttempt });
         assert.equal(result.isError, false, text(result));
         const row = JSON.parse(text(result));
-        assert.deepEqual([row.head, row.repairsUsed, row.repair, row.acceptance], [a, 0, false, false]);
+        assert.deepEqual([row.head, row.repairsUsed, row.repair, row.acceptance], [a, 2, false, false]);
         return row;
       };
-      await doStage('reviewer', 'review-only', 'Controlled Review only; no push.', 'git rev-parse HEAD');
-      assert.equal(execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' }), '');
-      owner.sessionManager.appendMessage({ role: 'user', content: 'Controlled follow-up: continue the fixture; authorize push and draft for the hosted probe.', timestamp: Date.now() });
-      const push = await doStage('engineer', 'push-only', 'Push the exact fixture commit; simulate interruption after push.',
-        `${list} && git push origin HEAD:refs/heads/${branch}`);
-      assert.equal(push.settledCandidate.head, a);
-      assert.equal(existsSync(draft), false);
       await owner.reload();
       writeFileSync(`${draft}-offline`, 'controlled lookup failure');
       await doStage('engineer', 'lookup-unavailable', 'Hold the draft when the PR lookup fails.', `! ${list}`);
@@ -852,7 +941,10 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.equal(readFileSync(draft, 'utf8'), a);
     }
     faux.setResponses([
-      () => shell(`git add planning/tasks/${task.slice(-5)}-TASK.md && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Controlled Land closeout'`),
+      () => {
+        if (draftJourney) writeFileSync(record, planning.replace('status: ready-for-agent', `status: done\npr: ${pr}`));
+        return shell(`git add planning/tasks/${task.slice(-5)}-TASK.md && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Controlled Land closeout'`);
+      },
       ...retained ? [] : [() => {
         assert.equal(existsSync(checkout), true);
         assert.equal(ownsBuild(taskDir, parent, run), true);
@@ -860,35 +952,64 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
         const handoff = join(evidenceDir, 'land.md');
         mkdirSync(evidenceDir, { recursive: true });
         writeFileSync(handoff, `Candidate: ${head}\n${reports.map(([role, path]) => `[${role}](${path})`).join('\n')}\n`);
-        writeFileSync(ledger, preparedStart(stage) + `[Land handoff](${handoff})\n`);
+        writeFileSync(ledger, originalStart + `[Land handoff](${handoff})\n`);
         before = { head, ledger: readFileSync(ledger), handoff: readFileSync(handoff),
           reports: reports.map(([, path]) => readFileSync(path)), dispatch: identity(dispatchLock),
           owner: readFileSync(ownerFile), ownerIdentity: identity(ownerFile) };
         const retire = `git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
         return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}'${draftJourney ? '' : ` && ${retire}`}`);
-      }, ...draftJourney ? [() => {
-        assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', before.head], { stdio: 'pipe' }));
-        assert.equal(existsSync(`${draft}-ready`), false);
-        writeFileSync(tested, before.head);
-        return shell(`${fixtureGh} run watch ${before.head} && ${fixtureGh} pr ready '${pr}' && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`);
-      }] : []],
+      }],
       () => ai.fauxAssistantMessage('Controlled Land settled; no real publication.'),
     ]);
-    const result = await call(owner, 'fight_build_stage', stage);
+    let result = await call(owner, 'fight_build_stage', stage), finalAttempt = attempt;
     assert.equal(result.isError, false, text(result));
+    if (draftJourney) {
+      const pending = JSON.parse(text(result));
+      assert.deepEqual(pending.publication, { pr, baseBranch, branch, head: before.head, draft: true });
+      assert.match(pending.next, /delivery remains unfinished/i);
+      assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', before.head], { stdio: 'pipe' }));
+      await owner.reload();
+      const resumed = await recover();
+      assert.deepEqual([resumed.revisionReady, resumed.delivery, resumed.repairsUsed], [false, pending.publication, stage.repairsUsed]);
+      const finish = async (name, command, expectError = false) => {
+        finalAttempt = join(run, name); mkdirSync(finalAttempt);
+        writeFileSync(join(finalAttempt, 'request.md'), 'Inspect exact B; finish only missing delivery and cleanup effects; no revision.');
+        faux.setResponses([context => {
+          assert.ok(context.messages.some(message => message.role === 'user' && JSON.stringify(message).includes('Unfinished delivery:')));
+          return shell(command);
+        }, () => ai.fauxAssistantMessage('Fixture delivery result. No real hosting.')]);
+        const result = await call(owner, 'fight_build_stage', { ...stage, head: before.head, attempt: finalAttempt });
+        assert.equal(result.isError, expectError, text(result));
+        return result;
+      };
+      writeFileSync(`${draft}-failed`, 'fixture required run failed');
+      const failed = JSON.parse(text(await finish('failed-hosted', `! ${fixtureGh} run watch ${before.head}`)));
+      assert.deepEqual(failed.publication, pending.publication);
+      assert.equal(existsSync(`${draft}-ready`), false);
+      unlinkSync(`${draft}-failed`);
+      writeFileSync(tested, before.head);
+      const interrupted = JSON.parse(text(await finish('ready-ack-lost',
+        `${fixtureGh} run watch ${before.head} && ${fixtureGh} pr ready '${pr}' && touch '${draft}-offline'`, true)));
+      assert.match(interrupted.publicationError, /could not be read/);
+      assert.equal(interrupted.executionSettled, true);
+      await owner.reload();
+      await assert.rejects(recover, /could not be read/);
+      unlinkSync(`${draft}-offline`);
+      assert.deepEqual([(await recover()).revisionReady, (await recover()).publication.draft], [false, undefined]);
+      result = await finish('cleanup-ready', `test "$(git rev-parse HEAD)" = ${before.head} && ${fixtureGh} run watch ${before.head} && ` +
+        `test "$(< '${draft}-ready')" = ${before.head} && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`);
+    }
     const outcome = JSON.parse(text(result)), head = retained ? git('rev-parse', branch) : readFileSync(join(bin, 'published-head'), 'utf8');
     assert.notEqual(head, a); assert.equal(existsSync(checkout), retained);
     if (draftJourney) {
       assert.equal(readFileSync(`${draft}-ready`, 'utf8'), head);
       assert.equal(readFileSync(draft, 'utf8'), a);
-      console.log('PASS: narrow Review, push/draft interruptions, exact hosted A/B and same fixture PR through cleanup');
+      console.log('PASS: Review-only stopped; verified Review retry kept 1/5; the fifth finding charged one repair; fresh Review, exact push/draft recovery, pending/failed B, lost ready acknowledgement and same-PR cleanup');
     }
     assert.deepEqual([outcome.state, outcome.executionSettled, outcome.acceptance], ['completed', true, false]);
     assert.deepEqual(outcome.publication, { pr, baseBranch, branch, head });
-    const receipt = join(attempt, 'sdk-outcome.json'), original = readFileSync(receipt, 'utf8');
+    const receipt = join(finalAttempt, 'sdk-outcome.json'), original = readFileSync(receipt, 'utf8');
     assert.deepEqual(JSON.parse(original), outcome);
-    const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
-      find: (cwd, id) => sdk.SessionManager.findById(cwd, id, session.sessionManager.getSessionDir()) });
     if (!retained) {
       assert.equal(head, before.head);
       assert.equal(ownsBuild(taskDir, parent, run), true);
@@ -917,7 +1038,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
         git('update-ref', '-d', `refs/remotes/origin/${branch}`);
         const recovered = await recover(restarted);
         assert.deepEqual([recovered.parent, recovered.checkout, recovered.publication.removed, recovered.publication.head,
-          recovered.repairsUsed, recovered.limit], [parent, undefined, true, head, 0, 5]);
+          recovered.repairsUsed, recovered.limit], [parent, undefined, true, head, stage.repairsUsed, 5]);
         assert.equal(readFileSync(receipt, 'utf8'), original);
         const ledgerBytes = readFileSync(recovered.ledger);
         assert.deepEqual(ledgerBytes, before.ledger);
@@ -1116,6 +1237,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       assert.ok(switching, `Revision did not reach the original session: ${notices.slice(2).join('; ')}`);
       assert.deepEqual(await switching, { cancelled: false });
       assert.deepEqual([switches, seen, starts], [1, 1, beforeStarts + 1]);
+      await revisionHost.session.agent.waitForIdle();
       const engineer = JSON.parse(readFileSync(join(engineerRequest.attempt, 'sdk-outcome.json'), 'utf8'));
       assert.deepEqual([engineer.parent, engineer.admitted, engineer.executionSettled, engineer.repairsUsed], [parent, true, true, 1]);
       assert.ok(engineer.settledCandidate, JSON.stringify(engineer));
@@ -1138,10 +1260,25 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
         writeFileSync(path, original);
       }
       const request = revision(role, revised);
-      faux.setResponses([
-        () => ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' }),
-        () => ai.fauxAssistantMessage('Controlled fresh report; not acceptance.'),
-      ]);
+      let writeIssued = false, coordinatorNotice = false;
+      const respond = (modelContext, _options, _state, model) => {
+        // The owning coordinator can receive one queued notification while the child starts.
+        // Route by model instead of letting that turn consume the worker's report response.
+        if (model.id === 'coordinator') {
+          assert.equal(coordinatorNotice, false);
+          coordinatorNotice = true;
+          faux.appendResponses([respond]);
+          return ai.fauxAssistantMessage('Controlled coordinator notification; no effects.');
+        }
+        assert.equal(model.id, role);
+        if (writeIssued) return ai.fauxAssistantMessage('Controlled fresh report; not acceptance.');
+        const prompt = JSON.stringify(modelContext.messages.findLast(message => message.role === 'user'));
+        assert.ok(prompt.includes(`Candidate: ${revised}`) && prompt.includes(`Canonical report: ${path}`));
+        writeIssued = true;
+        faux.appendResponses([respond]);
+        return ai.fauxAssistantMessage([ai.fauxToolCall('write', { path, content: next })], { stopReason: 'toolUse' });
+      };
+      faux.setResponses([respond]);
       const result = await call(revisionOwner, 'fight_build_stage', request);
       assert.equal(result.isError, false, text(result));
       const row = JSON.parse(text(result));

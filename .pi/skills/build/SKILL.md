@@ -57,7 +57,9 @@ the correction; then request only the refused stage on the original candidate, w
 and unchanged usage. This limits the retry, not what follows it: after the retry settles, inspect its new result
 and continue within the operator's actual scope. Do not request a fresh approval or replay a possibly started attempt.
 
-To revise an open PR after Land, verify the exact PR, branch, published commit and pending edits.
+If Land stopped with an exact closeout draft, use the TASK-only Build command to continue missing delivery
+steps. A draft does not start a revision. To revise a ready PR after completed Land, verify the exact PR,
+branch, published commit and pending edits.
 `/skill:build TASK-NNNNN --revise <request>` can start this from another Pi session: Pi reopens the original
 Build under its write lock, rechecks the evidence and delivers the request there. With no revision request,
 name just the TASK or include its exact registered checkout. Pi shows verified open-PR status in the current
@@ -213,8 +215,10 @@ of the recovered Review in an otherwise authorized Build.
 - QA: current canonical PASS or justified criterion-specific N/A → authorized Land. FAIL → Engineer;
   INCOMPLETE → exact prerequisite. No UI does not mean no QA. For UI/TUI carry the owning capture procedure,
   terminal authority and bridge prerequisites; inspect comparable real captures, never fabricate missing images.
-- Land: verify the exact ready PR, applicable capture access and current closeout. Report pending merge-only checks
-  and complete eligible cleanup in the same run.
+- Land: a verified closeout draft is unfinished delivery, not a revision. If required hosted checks are pending
+  or failed, keep the same PR in draft and monitor or resolve that prerequisite. When checks pass, finish only
+  missing effects on that exact closeout head and PR. If the PR is already ready, do not mark it ready again.
+  Verify applicable capture access, report merge-only checks and complete eligible cleanup in the same run.
 
 If QA or another required check needs hosted evidence, assign Work the exact authorized
 [publication prerequisite](../work/SKILL.md#supply-a-publication-prerequisite). Use the same Engineer role with

@@ -267,7 +267,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   git('remote', 'add', 'origin', 'git@github.com:fixture/target.git');
-  const live = { url: pr, title: 'TASK-00317 fixture', state: 'OPEN', isCrossRepository: false,
+  const live = { url: pr, title: 'TASK-00317 fixture', state: 'OPEN', isCrossRepository: false, isDraft: false,
     headRefName: row.branch, headRefOid: b, baseRefName: 'develop' };
   const setPR = changes => { rows = [{ ...live, ...changes }]; };
   setPR();
@@ -353,6 +353,30 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeHistory();
   setPR();
   const publication = capturePublication(row, { baseBranch: 'develop' });
+  await t.test('a settled closeout draft resumes the same Land on B, without a revision', async () => {
+    setPR({ isDraft: true });
+    try {
+      const draft = capturePublication(row, { baseBranch: 'develop' });
+      writeHistory({ ...row, publication: draft });
+      const run = await resolve();
+      assert.equal(run.revisionReady, false);
+      assert.equal(run.publication.draft, true);
+      assert.equal(run.publication.head, b);
+      const deliver = { ...request, role: 'land' };
+      for (const path of paths) writeFileSync(join(checkout, path), git('-C', checkout, 'show', `${b}:${path}`) + '\n');
+      checkPublicationStage(ctx, deliver, [entry]).check();
+      assert.throws(() => checkPublicationStage(ctx, { ...deliver, head: a }, [entry]), /exact.*PR|draft/i);
+      assert.throws(() => checkPublicationStage(ctx, request, [entry]), /draft/i);
+      setPR({ isDraft: true, url: 'https://github.com/fixture/target/pull/50' });
+      await assert.rejects(resolve, /competing open PR/);
+      setPR({ isDraft: false }); // Readiness already happened, but its acknowledgement was lost.
+      assert.equal((await resolve()).revisionReady, false);
+      assert.equal(checkPublicationStage(ctx, deliver, [entry]).publication.pr, pr);
+    } finally {
+      for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
+      setPR(); writeHistory();
+    }
+  });
   const c = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
     'commit-tree', tree, '-p', b, '-m', 'Engineer revision');
   git('-C', checkout, 'update-ref', 'HEAD', c, b);
@@ -565,21 +589,27 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
   const conflict = /competing open PR https:\/\/github\.com\/fixture\/target\/pull\/50/;
   const ref = `refs/heads/${row.branch}`, locator = `origin/${ref}`;
   let state = 'MERGED', remote = merge, oldBranchOpen = false, oldRemote, remoteUnavailable = false;
+  let replacementRemote, replacementPR, replacementUnavailable = false;
+  const replacementRef = `refs/heads/feature/${row.task.toLowerCase()}-after-pr-49`;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'git' && args[2] === 'fetch') return execute('git', ['-C', row.base, 'update-ref', 'refs/remotes/origin/develop', remote], ...options);
     if (command === 'git' && args[2] === 'ls-remote') {
       if (remoteUnavailable) throw Error('fixture remote unavailable');
-      return `${remote}\trefs/heads/develop\n` + (args.includes(ref) && oldRemote ? `${oldRemote}\t${ref}\n` : '');
+      return `${remote}\trefs/heads/develop\n` + (args.includes(ref) && oldRemote ? `${oldRemote}\t${ref}\n` : '') +
+        (args.includes(replacementRef) ? replacementRemote?.() ?? '' : '');
     }
     if (command !== 'gh') return execute(command, args, ...options);
     assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
-    const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false,
+    const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false, isDraft: false,
       headRefName: row.branch, headRefOid: c, baseRefName: 'develop', mergeCommit: { oid: merge } };
     if (args[1] === 'view') {
       assert.equal(args[2], pr);
       return JSON.stringify(publication);
     }
-    if (args[args.indexOf('--head') + 1] !== row.branch) return '[]';
+    if (args[args.indexOf('--head') + 1] !== row.branch) {
+      if (replacementUnavailable) throw Error('fixture lookup unavailable');
+      return JSON.stringify(replacementPR ? [replacementPR] : []);
+    }
     if (args.includes('merged')) return JSON.stringify(state === 'MERGED' ? [publication] : []);
     return JSON.stringify(oldBranchOpen ? [{ ...publication, url: openPR, state: 'OPEN', headRefOid: later }] : []);
   });
@@ -860,6 +890,52 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     checkPublicationStage(ctx, qa, [...replacementEntries, supplied]).check(); // QA may gather evidence before acceptance.
     checkPublicationStage(ctx, land, [...reviewed, supplied]).check();
     assert.throws(() => checkPublicationStage(ctx, land, [...replacementEntries, supplied]), /needs fresh independent Review/);
+  });
+  await t.test('a reopened Build recovers the exact pushed ref and draft against its settled candidate', async () => {
+    const bare = `${data.checkout}-remote.git`, before = readFileSync(file, 'utf8');
+    git('init', '--bare', bare);
+    const remoteGit = (...args) => git('--git-dir', bare, ...args);
+    replacementRemote = () => remoteGit('ls-remote', '--refs', bare, replacementRef);
+    const saved = [];
+    const settle = (label, changes = {}) => {
+      const attempt = join(resumed.run, label);
+      const row = { ...engineer.data, attempt, reason: null, acceptance: false, ...changes };
+      const result = { ...engineer, id: randomUUID(), data: row };
+      mkdirSync(attempt); saved.push(attempt);
+      writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
+      appendFileSync(file, JSON.stringify(result) + '\n');
+      return result;
+    };
+    try {
+      // Restart reads the same settlement receipts and Pi history, not the preceding API objects.
+      settle('replacement-candidate');
+      const qa = { ...review, role: 'qa' }, push = settle('replacement-push', { head: candidate });
+      const afterPush = [...replacementEntries, push];
+      git('-C', data.checkout, 'push', bare, `HEAD:${replacementRef}`);
+      assert.throws(() => prepareReopening(resumed, assert.fail, entries), /replacement branch changed/i);
+      checkPublicationStage(ctx, review, replacementEntries).check(); // The coordinator can supply the exact ref directly.
+      assert.equal((await resolve()).previous.attempt, push.data.attempt);
+      checkPublicationStage(ctx, { ...review, role: 'engineer' }, afterPush).check();
+      replacementUnavailable = true;
+      assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /could not be read/);
+      replacementUnavailable = false;
+      replacementPR = { url: openPR, state: 'OPEN', title: `${row.task} fixture`, isCrossRepository: false,
+        isDraft: true, baseRefName: 'develop', headRefName: data.branch, headRefOid: candidate };
+      const draft = settle('replacement-draft', { head: candidate, replacementPublication: { head: candidate } });
+      assert.equal((await resolve()).previous.attempt, draft.data.attempt);
+      const binding = checkPublicationStage(ctx, qa, [...afterPush, draft]);
+      binding.check();
+      replacementPR = { ...replacementPR, url: 'https://github.com/fixture/target/pull/51' };
+      assert.throws(binding.check, /publication changed/i);
+      replacementPR = { ...replacementPR, headRefOid: data.onto };
+      assert.throws(() => checkPublicationStage(ctx, qa, afterPush), /replacement.*head/i);
+    } finally {
+      replacementRemote = replacementPR = undefined;
+      replacementUnavailable = false;
+      writeFileSync(file, before);
+      for (const attempt of saved) rmSync(attempt, { recursive: true });
+      rmSync(bare, { recursive: true });
+    }
   });
   for (const role of ['reviewer', 'qa']) await t.test(`a refused replacement ${role} resumes on the settled Engineer candidate`, async t => {
     const before = readFileSync(file, 'utf8');

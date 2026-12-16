@@ -246,7 +246,7 @@ test('Published Build recovers across empty selections and confirms only unchang
   const publication = { pr, branch, baseBranch: 'develop', head };
   const execute = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, ...args) => name === 'gh'
-    ? JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+    ? JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false, isDraft: false,
       headRefName: branch, headRefOid: head, baseRefName: 'develop' }]) : execute(name, ...args));
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });

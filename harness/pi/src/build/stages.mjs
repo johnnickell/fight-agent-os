@@ -98,14 +98,16 @@ export function prepareStage(ctx, request, { registry }) {
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
   const refusal = workflow === 'build' && refusedStage(entries, request.task);
-  const original = publication?.publication, reopening = publication?.reopening;
+  const { publication: original, reopening, delivery, replacementPublication } = publication ?? {};
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const initial = workflow === 'build' && role === 'land' && !original ?
-    () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr) : null;
+    () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr,
+      replacementPublication?.pr) : null;
   const expectedPublication = original ?? initial?.();
   const reportEvidence = (original || reopening) && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
-  const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
-    `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
+  const publicationScope = delivery ?
+    `\nUnfinished delivery: ${delivery.pr} into ${delivery.baseBranch} at closeout ${delivery.head}. Verify the exact live PR and required checks. Preserve the original implementation acceptance and closeout; do not repeat either. If already ready, do not mark it ready again. Finish only authorized, eligible effects.` : original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying new independent acceptance and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
+    `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${replacementPublication ? `Verified replacement ref: ${replacementPublication.head}${replacementPublication.pr ? `; draft: ${replacementPublication.pr}` : ''}. Recheck before any effect. ` : ''}${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
@@ -263,7 +265,9 @@ export async function runStage(pi, ctx, request, options) {
     role: prepared.role, checkout: request.checkout, base: prepared.base, branch: request.branch, head: request.head,
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest,
-    ...(prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
+    ...(prepared.publication?.delivery ? { deliveryPublication: prepared.publication.delivery } :
+      prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
+    ...(prepared.publication?.replacementPublication && { replacementPublication: prepared.publication.replacementPublication }),
     ...(prepared.expectedPublication && { publicationBase: prepared.expectedPublication.baseBranch }) };
   const file = join(request.attempt, 'sdk-outcome.json');
   const save = (value, flag = 'w') => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag });
@@ -385,7 +389,7 @@ export async function runStage(pi, ctx, request, options) {
     if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
         prepared.workflow === 'build' && prepared.role === 'land') {
       try {
-        publication = capturePublication(identity, prepared.expectedPublication);
+        publication = capturePublication(identity, prepared.expectedPublication, prepared.publication?.delivery?.head);
         if (prepared.publication?.reopening && !publication) fail('The replacement Land did not verify a new open PR');
       }
       catch (error) { publicationError = error.message; }
@@ -407,6 +411,7 @@ export async function runStage(pi, ctx, request, options) {
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
       next: unknown ? 'Reconcile this exact SDK attempt and external effects before replacement. No executor fallback.' :
+        publication?.draft ? `Delivery remains unfinished: ${publication.pr} at ${publication.head} is still a draft. Read the handoff and exact hosted result. Continue only missing authorized delivery effects on this PR; do not start a revision.` :
         'Read the actual handoff and live evidence. Verify candidate, report owner, verdict and limits, then continue the remaining authorized work. SDK completion is never acceptance.' };
     const prerequisite = admissionPrerequisite(outcome);
     if (prerequisite && executionSettled && !binding && record?.status === 'error') {
