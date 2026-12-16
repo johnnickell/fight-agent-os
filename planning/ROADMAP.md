@@ -70,6 +70,13 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ### Shared worktree cleanup
 
+Standardize the five starters on one versioned PHP toolchain. Keep the existing local commands for runtime
+selection, startup, shutdown, execution, ingress, build orchestration, planning checks and archival. Each
+starter supplies its own framework settings and gates. Verify clean installation and CI without Python before
+removing superseded tooling. Include Fight Common and Fight AccessControl in Docker resource lifecycle management,
+from checkout selection and startup through verified teardown and recovery. Preserve each library's data
+and consumer protections. The other PHP command migrations apply to starters.
+
 Keep [Build repair history in Sync](tasks/00768-TASK.md) first. The next priority is finishing an isolated
 worktree without interrupting another project or leaving a running stack behind. Keep the existing order of
 the remaining work. The [Board](tasks/BOARD.md) shows which parts can start.
@@ -77,7 +84,7 @@ the remaining work. The [Board](tasks/BOARD.md) shows which parts can start.
 1. [Qualify live mounts on OrbStack](tasks/00769-TASK.md) and independently
    [preserve ownership and recovery](tasks/00770-TASK.md). A running container can still read the original
    files after its configured path is replaced. Record a platform limit if the two cases cannot be distinguished.
-2. [Use one local retirement procedure](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
+2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
    before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
    state while completing safe shutdown. Recheck native ownership on resume.
 3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).

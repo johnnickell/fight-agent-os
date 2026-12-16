@@ -62,9 +62,9 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00771](00771-TASK.md) | Share verified Docker teardown and guarded worktree retirement | — (standalone chore) | ready-for-agent | [TASK-00769](00769-TASK.md), [TASK-00770](00770-TASK.md) | — |
-| 2 | [TASK-00772](00772-TASK.md) | Pilot shared worktree cleanup with Symfony and Laravel | — (standalone chore) | ready-for-agent | [TASK-00771](00771-TASK.md) | — |
-| 2 | [TASK-00773](00773-TASK.md) | Roll out shared worktree cleanup to the remaining projects | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
+| 2 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | — (standalone chore) | ready-for-agent | [TASK-00769](00769-TASK.md), [TASK-00770](00770-TASK.md) | — |
+| 2 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | [TASK-00771](00771-TASK.md) | — |
+| 2 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
 | 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | ready-for-agent | [TASK-00769](00769-TASK.md) | — |
 | 7 | [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | — (standalone chore) | ready-for-agent | [TASK-00751](00751-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
