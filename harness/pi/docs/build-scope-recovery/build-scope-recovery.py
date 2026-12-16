@@ -4,7 +4,7 @@ from pathlib import Path
 from diagrams import Diagram, Edge, Node
 
 with Diagram(
-    'Continue Build after an approved TASK scope commit\nExisting implementation · 0eb53726\n'
+    'Continue Build after an approved TASK scope commit\nExisting implementation · b98919d5\n'
     'Dotted arrows show runtime steps, not automatic decisions',
     filename=str(Path(__file__).with_suffix('')), outformat='png', show=False, direction='TB',
     graph_attr={'fontname': 'DejaVu Sans', 'fontsize': '16', 'pad': '0.24', 'ranksep': '0.65',
@@ -19,7 +19,7 @@ with Diagram(
     preflight = Node('Preflight · stages.mjs / history.mjs\nVerify candidate, scope and repair accounting', nodeid='preflight')
     admission = Node('SDK callback · stages.mjs\nRecheck candidate and scope before binding', nodeid='admission')
     worker = Node('Fresh bound SDK worker\nOutcome is not acceptance', nodeid='worker')
-    retry = Node('Settled scope refusal · history.mjs\nMatch dispatch and outcome: no bound worker\nKeep the attempt and repair reservation', nodeid='retry')
+    retry = Node('Settled scope refusal · history.mjs\nMatch dispatch and outcome: no bound worker\nIncludes first Land stopped by scope check', nodeid='retry')
     hold = Node('Hold affected stage\nPreserve work and reconcile the evidence', nodeid='hold')
 
     resume >> Edge(label='1. Read Git, original ledger and Pi history', style='dotted') >> adopt
@@ -31,4 +31,5 @@ with Diagram(
     admission >> Edge(label='5b. Scope check fails; SDK settles unbound', style='dotted') >> retry
     admission >> Edge(label='Start or effects uncertain', style='dotted') >> hold
     fresh = Node('Coordinator requests a fresh attempt via step 3\nSame role, candidate, repair flag, usage and limit', nodeid='fresh')
-    retry >> Edge(label='6. Reverify after correction', style='dotted') >> fresh
+    retry >> Edge(label='6. Reverify clean checkout and scope', style='dotted') >> fresh
+    retry >> Edge(label='Correction unverified', style='dotted') >> hold
