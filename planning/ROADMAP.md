@@ -89,8 +89,7 @@ proof or granting a waiver.
   publication after acceptance without another permission prompt. Preserve narrower instructions too.
 - [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
   Keep five as the default and preserve repairs already spent.
-- [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) and
-  [restore a removed checkout to revise an open PR](tasks/00761-TASK.md) without duplicating work.
+- [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.
 
 These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
 to reduce conflicts in shared files.
