@@ -386,18 +386,42 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.equal(existsSync(occupied), false);
   git(remote, 'update-ref', ref, head);
   const refs = git(cwd, 'show-ref');
-  pi.ui.confirm = () => assert.fail('Do not offer a worktree when the operator forbids one');
-  await pi.input(`${request}; do not create a worktree. Just tell me what would change.`);
+  let confirmations = 0;
+  pi.ui.confirm = async () => { confirmations++; return true; };
+  const selection = (await pi.status()).workflow;
+  const remoteRefs = git(remote, 'show-ref');
+  for (const input of [
+    `${request}; do not create a worktree. Just tell me what would change.`,
+    `${request}; leave the worktree retired.`,
+    `${request} but leave the worktree retired`,
+    'Revise only the validation message on this PR if a checkout already exists.',
+    'Revise nothing yet on this PR',
+    'Fix just the plan for the validation message on this PR',
+    `${request}?`,
+    'What would you change about the validation message on this PR?',
+    command + ' --revise ' + request + '; leave the worktree retired.',
+    'yes',
+  ]) {
+    assert.equal(await pi.input(input), undefined, input);
+    assert.equal(confirmations, 0, input);
+    assert.deepEqual((await pi.status()).workflow, selection, input);
+    assert.deepEqual(pi.entries, before, input);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations, input);
+    assert.equal(git(cwd, 'show-ref'), refs, input);
+    assert.equal(git(remote, 'show-ref'), remoteRefs, input);
+    assert.equal(existsSync(join(run, '../active')), false, input);
+    assert.equal(existsSync(occupied), false, input);
+  }
+  pi.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Authorize local worktree restoration?');
+    assert.match(message, /confirm only if you now authorize restoring it/);
+    return false;
+  };
+  assert.deepEqual(await pi.input(`Please change the error wording on this pull request (${task}).`), { action: 'handled' });
   assert.deepEqual(pi.entries, before);
-  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
-  assert.equal(git(cwd, 'show-ref'), refs);
-  assert.equal(existsSync(join(run, '../active')), false);
   assert.equal(existsSync(occupied), false);
-  pi.ui.confirm = async () => false;
-  assert.deepEqual(await pi.input(request), { action: 'handled' });
-  assert.deepEqual(pi.entries, before);
-  assert.equal(existsSync(occupied), false);
-  pi.ui.confirm = async (_title, message) => {
+  pi.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Authorize local worktree restoration?');
     assert.ok(message.includes(request));
     assert.ok(message.includes(pr));
     assert.equal(existsSync(join(run, '../active')), false);

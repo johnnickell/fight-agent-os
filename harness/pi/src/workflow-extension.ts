@@ -323,21 +323,21 @@ export default function installWorkflow(pi: ExtensionAPI) {
         }
       }
       const text = event.text.trim();
-      const ordinaryRevision = /^(?:please\s+)?(?:revise|change|fix)\s+.+\bon this (?:PR|pull request)\b/i.test(text);
+      // Only a complete, unqualified request can enter automatic revision intake.
+      const plainRevision = /^(?:please )?(?:revise|change|fix) the (?:(?:validation|error|warning|success|help|confirmation) )?(?:message|wording|copy|title|description|summary|text|label) on this (?:PR|pull request)(?: \((TASK-\d{5})\))?\.?$/i;
+      const ordinaryRevision = plainRevision.exec(text);
       if (ctx.mode === 'tui' && event.source === 'interactive' && (/^\/skill:build( |$)/.test(event.text) || ordinaryRevision)) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(text);
         const revision = ordinaryRevision ? text : revise?.[2]?.trim();
-        if (revision && /\b(?:do not|don't|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b/i.test(revision)) {
-          // Leave a read-only ordinary request in the conversation, without selecting the Build.
-          if (ordinaryRevision) return;
+        if (revise && revision && /\b(?:do not|don't|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b/i.test(revision)) {
           ctx.ui.notify('Your request limits checkout changes or asks for an explanation only. No Build work started.', 'info');
           return { action: 'handled' as const };
         }
         const published = ordinaryRevision ? [...new Set(ctx.sessionManager.getEntries().filter(entry => attemptEntry(entry) &&
           completedLand(entry.data) && entry.data.publication?.pr).map(entry => entry.data.task))] : [];
-        const namedTasks = ordinaryRevision ? [...new Set(text.match(/\bTASK-\d{5}\b/g))] : [];
-        const subject = revise?.[1] ?? (ordinaryRevision && (namedTasks.length === 1 ? namedTasks[0] : !namedTasks.length &&
-          (inspectedPublication?.task ?? (published.length === 1 ? published[0] : undefined))));
+        const namedTask = ordinaryRevision?.[1]?.toUpperCase();
+        const subject = revise?.[1] ?? (ordinaryRevision && (namedTask ?? inspectedPublication?.task ??
+          (published.length === 1 ? published[0] : undefined)));
         if (ordinaryRevision && !subject) {
           ctx.ui.notify('Name the TASK for this PR so Pi can verify the original Build.', 'warning');
           return { action: 'handled' as const };
@@ -372,7 +372,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if ((revise || ordinaryRevision) && (!revision || !run.revisionReady)) {
               throw new Error(`${task}: revision needs a description and a verified, settled open PR. No work started.`);
             }
-            if (ordinaryRevision && !namedTasks.length && inspectedPublication && inspectedPublication.pr !== run.publication.pr) {
+            if (ordinaryRevision && !namedTask && inspectedPublication && inspectedPublication.pr !== run.publication.pr) {
               throw new Error('The inspected PR is no longer the Build’s current publication. No work started.');
             }
             if (run.file) {
@@ -392,10 +392,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nTell Pi what to revise on this PR if you want to start work.`, 'info');
                 return { action: 'handled' as const };
               }
-              if (revision && (ordinaryRevision || run.publication.removed) && !await ctx.ui.confirm('Start this PR revision?',
+              if (revise && revision && run.publication.removed && !plainRevision.test(revision)) return;
+              if (revision && (ordinaryRevision || run.publication.removed) && !await ctx.ui.confirm(
+                run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
                 `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
-                (run.publication.removed ? 'This can restore a local worktree on the original branch. ' : '') +
-                'Continue only if those local actions fit your request. Your stated limits still apply; this does not authorize publication.')) {
+                (run.publication.removed ? 'This can restore a local worktree on the original branch. If you previously asked to keep it retired, confirm only if you now authorize restoring it for this revision. ' : '') +
+                'Your other limits still apply; this does not authorize publication.')) {
                 ctx.ui.notify('Revision paused. No Build work started.', 'info');
                 return { action: 'handled' as const };
               }

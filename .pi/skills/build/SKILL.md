@@ -55,11 +55,13 @@ the correction; then request only the refused stage on the original candidate, w
 and unchanged usage. Do not request a fresh approval or replay a possibly started attempt.
 
 To revise an open PR after Land, say what to change, for example, “Revise the validation message on this PR.”
-Pi uses the open PR just inspected or the unambiguous Build in this session. Name the TASK if needed.
-`/skill:build TASK-NNNNN --revise <request>` is an optional shortcut. Before claiming the original Build,
-Pi confirms the local effects of an ordinary request or restoration that needs a worktree. Status and
-requests that forbid checkout changes do not start a revision. Pi rechecks the PR, branch, published commit
-and pending edits after claiming the run.
+Pi uses the open PR just inspected or the unambiguous Build in this session. To name the TASK in an
+ordinary request, add it in parentheses. `/skill:build TASK-NNNNN --revise <request>` is an optional shortcut.
+Automatic intake accepts a short, unqualified request about the copy on the PR. Status is read-only.
+Handle qualified, uncertain or read-only requests in conversation without claiming the Build or restoring source.
+If a limit conflicts with revision, resolve that specific limit before acting; a generic yes does not withdraw it.
+Before claiming the Build, Pi confirms the local effects of an ordinary request and asks for specific permission
+if restoration might be needed. Pi rechecks the PR, branch, published commit and pending edits after claiming the run.
 Follow the request's limits, including local-only work. If local edits overlap the proposed worker assignment, establish
 which changes belong to the revision and preserve the rest before dispatch. Preserve the original reports,
 role pins and repair ledger. Keep the original branch. If Land removed the checkout, Pi verifies retirement,
