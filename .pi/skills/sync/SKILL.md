@@ -25,8 +25,11 @@ eligible cleanup, subject to narrower instructions. An explicit checkout must al
    does not choose the stage route. A missing Sync capability affects only delegation, not independent local
    work; do not update settings or the active installation to obtain it.
 2. Verify the invoking repository's origin, Git common directory and canonical base checkout.
-   Read the existing task-owned run ledger and Work/Land handoffs there before selecting effects. Do not assume a
-   completed TASK or a PR URL proves current acceptance or hosting state.
+   Read the original Build ledger, settled Land outcome and Work/Land handoffs before selecting effects.
+   The harness checks the original Pi session and saved outcomes for the Build that published this PR.
+   Keep the verified repairs used and effective approved total, including recorded increases. Do not infer
+   either count from the TASK, copy a different run's budget or reset an exhausted Build. A completed TASK
+   or PR URL does not prove current acceptance or hosting state.
 3. Bind the exact existing PR using Land's [target binder](../../../docs/engineering/LANDING.md#bind-the-publication-target)
    from the canonical checkout with actual origin, accepted base policy, PR URL and feature branch. Require
    OPEN, correct TASK/title, repository/base/head identity and exact remote OID. No silent retargeting or
@@ -118,8 +121,10 @@ Inspect `fight_workflow_status.stage.sync` in the worker. Its action binds the a
 Read the exact SDK outcome and handoff before advancing. Keep the exclusive TASK lock until worker settlement.
 For a stale Land hold after verified cleanup, follow the
 [original host exit and ledger recovery procedure](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery).
-An unknown worker lifetime holds replacement. Resuming a settled previous process attempt uses the original
-ledger, reports, candidate and repair count. Read the integration handoff at the bound `stage.sync.handoff`
+An unknown worker lifetime holds replacement. An old refusal with only `request.md` and no dispatch lock
+or worker evidence did not start a worker. Recheck the counts and PR against the original Build, then use a
+fresh attempt in the same Sync run. Resuming after a settled attempt uses the original ledger, reports,
+candidate and repair counts. Read the integration handoff at the bound `stage.sync.handoff`
 path. The installed Harness can read an older task-wide handoff only for a matching settled old Engineer attempt;
 missing or unverified evidence needs Engineer verification before Land. Never populate the old path for a new run.
 

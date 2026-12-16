@@ -68,6 +68,35 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ## Near-term delivery sequence
 
+### Shared worktree cleanup
+
+Standardize the five starters on one versioned PHP toolchain. Keep the existing local commands for runtime
+selection, startup, shutdown, execution, ingress, build orchestration, planning checks and archival. Each
+starter supplies its own framework settings and gates. Verify clean installation and CI without Python before
+removing superseded tooling. Include Fight Common and Fight AccessControl in Docker resource lifecycle management,
+from checkout selection and startup through verified teardown and recovery. Preserve each library's data
+and consumer protections. The other PHP command migrations apply to starters.
+
+The next priority is finishing an isolated worktree without interrupting another project or leaving a running
+stack behind. Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can
+start.
+
+1. [Qualify live mounts on OrbStack](tasks/00769-TASK.md) and independently
+   [preserve ownership and recovery](tasks/00770-TASK.md). A running container can still read the original
+   files after its configured path is replaced. Record a platform limit if the two cases cannot be distinguished.
+2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
+   before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
+   state while completing safe shutdown. Recheck native ownership on resume.
+3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+   Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
+   rollout. Compare time, holds and interventions while protecting peer data.
+4. [Evaluate fewer host binds](tasks/00774-TASK.md) using the mount findings. Measure editing, reload,
+   build and cleanup before proposing a change to defaults. This experiment can proceed alongside adoption.
+
+Keep local operation independent of hosted Planning. Future MCP coordination can request work and report
+outcomes while the local provider verifies actual resources. Existing run history stays with its
+[separate cleanup effort](tasks/00751-TASK.md).
+
 ### Carry operator decisions through Build
 
 Workflow history helps locate work; it does not decide whether an operator request can proceed.
@@ -79,8 +108,6 @@ proof or granting a waiver.
 
 - [Let the coordinator choose the next skill](tasks/00766-TASK.md) and keep going while authorized work
   remains. For example, an Engineer can open a reviewed draft when QA needs a hosted run.
-- [Resume after an approved scope change](tasks/00767-TASK.md) on the same branch. Retain the original
-  history and repair count, then reassess the changed requirements.
 - [Finish unpublished delivery](tasks/00763-TASK.md) when Land left local commits and an upstream planning
   change interrupted publication. Preserve completed work and continue only the steps that remain.
 - [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout

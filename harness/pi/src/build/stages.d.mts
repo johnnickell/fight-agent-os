@@ -9,6 +9,7 @@ export type StageRequest = {
 };
 export type StageOptions = {
   registry: unknown; signal?: AbortSignal;
+  findSession?: (cwd: string, id: string) => string | undefined;
   dispatched?: (identity: unknown) => void; onShutdown?: (cancel: () => void) => () => void; progress?: (value: unknown) => void;
 };
 export type StageOutcome = {

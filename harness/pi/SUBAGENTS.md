@@ -239,10 +239,39 @@ prevents this first selection. Never remove evidence to make a run look empty.
 A prepared run without SDK outcomes needs its saved intake, context and the original [prepared start facts](../../.pi/skills/build/SKILL.md#bound-one-delivery)
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
-recorded candidate matches the registered checkout, except for the legacy Review-only path above. Pi shows
+recorded candidate matches the registered checkout, except for an adopted TASK scope commit or the legacy
+Review-only path above. Pi shows
 used, approved and available repairs. Recovery spends none and preserves the original history, findings,
 role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
 without Build evidence starts normally; a known run missing preparation facts does not.
+
+For a committed TASK scope change before Land, record the operator’s actual decision in the **original**
+`ledger.md` after checking the full diff. Do not record a decision based only on the changed TASK, a commit
+message, or a quoted example. Use one line beginning `- Scope decision: ` followed by a JSON object with
+`from` (full prior candidate), `head` (full scope commit), `decision` (the operator’s words on one line), and
+`edits` (ordered `{ "before": "…", "after": "…" }` replacements). Use JSON-escaped newlines for multiple
+lines. Each `before` must be a non-empty, unique passage in the TASK body; `after` can be empty. Record only
+passages explained by the decision, not a blanket replacement of the file. Keep the original preparation
+facts and all prior evidence unchanged.
+
+Use the TASK-only Build command from the repository. Pi checks the saved run and its lock, original branch,
+clean checkout, direct parent, exact record path, unchanged frontmatter and exact resulting TASK text. It
+appends the verified adoption once to the original Pi history without a new approval or repair debit. If no
+implementation remains, send the adopted commit straight to fresh independent Review. Otherwise send only
+remaining work to Engineer. Prior report bytes are retained before replacement; the coordinator must still
+read actual current verdicts before advancing. Source edits and publication or cleanup uncertainty do not go
+through this path. Resolve a missing or conflicting decision from original evidence, not by editing receipts
+or starting a new Build.
+
+Pi checks adopted scope before dispatch and again before binding the SDK worker. A branch or HEAD mismatch
+at that binding check is a scope refusal, not a new candidate. When a settled refusal proves the worker never
+bound, preserve the attempt and its reservation. Verify the failed prerequisite, including the exact original
+branch and HEAD in the clean checkout, before retrying. Keep the same role, `repair` flag, usage and approved
+total, even at the limit.
+For first Land, these checks stay in place across successive proven non-starts, even if the refusal reason changes.
+Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate
+must still descend from the adopted scope commit and have fresh independent acceptance. If a prior Land start
+cannot be ruled out, reconcile publication and cleanup instead of using the scope retry.
 
 Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
 before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a
