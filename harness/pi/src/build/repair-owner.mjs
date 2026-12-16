@@ -241,10 +241,12 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       retryWarning = retry.warning;
     } else {
       ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead } = publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true }));
-      if (active && (delivery || !publication && !settledLand(previous))) {
+      if (active && publication && (delivery || lostDraftOutput(previous))) {
+        verifyReplacementPublication(related, active.data, publication);
+      } else if (active && !publication && !settledLand(previous)) {
         const stages = related.filter(({ data }) => data.checkout === active.data.checkout).map(({ data }) => data);
         const old = related.find(({ id }) => id === active.data.afterEntry).data;
-        verifyReplacement(old, active.data, delivery ? { prior: publication, allowReady: true } : replacementProgress(stages, active.data));
+        verifyReplacement(old, active.data, replacementProgress(stages, active.data));
       }
     }
   } catch (error) { hold(error.message); }
@@ -618,7 +620,7 @@ function replacementProgress(stages, reopening, engineer = replacementEngineer(s
   return { prior, supplied };
 }
 
-function verifyReplacementRemote(row, data, onto, { prior, supplied, allowReady = false } = {}) {
+function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = false } = {}) {
   const baseRef = 'refs/heads/develop', branchRef = `refs/heads/${data.branch}`, originalRef = `refs/heads/${row.branch}`;
   const locator = `origin/${originalRef}`;
   if (branchRef === originalRef) throw Error(`The replacement branch matches the original remote branch ${locator}; reconcile before retrying`);
@@ -637,7 +639,8 @@ function verifyReplacementRemote(row, data, onto, { prior, supplied, allowReady 
     throw Error('Origin develop or the replacement branch changed; reconcile and retry the same Build');
   }
   const open = initialPublication({ ...row, head: data.onto, branch: data.branch }, 'develop', data.record, data.merged.pr, prior?.pr);
-  if (open?.pr && (!head || !open.draft && !allowReady || open.head !== head)) {
+  const draft = exact ? !!prior.draft : true;
+  if (open?.pr && (!head || !!open.draft !== draft || open.head !== head)) {
     throw Error(`The replacement PR ${open.pr} does not match the verified draft and remote head; reconcile before dispatch`);
   }
   return head && { head, ...(open?.pr && { pr: open.pr }) };
@@ -653,6 +656,15 @@ function verifyReplacement(land, reopening, progress) {
   const publication = verifyReplacementRemote(land, reopening, proof.onto, progress);
   git(land.base, 'merge-base', '--is-ancestor', reopening.onto, proof.onto);
   return publication;
+}
+
+function verifyReplacementPublication(attempts, reopening, publication, checkOriginal = () => {}) {
+  const old = attempts.find(({ id }) => id === reopening.afterEntry)?.data;
+  if (!completedLand(old) || !validReopening(old, reopening) || publication.branch !== reopening.branch) {
+    throw Error('The original merged publication or replacement branch is unverified');
+  }
+  checkOriginal(old);
+  verifyReplacement(old, reopening, { prior: publication, exact: true });
 }
 
 export function prepareReopening(run, append, entries = [], authorizeCheckout) {
@@ -740,9 +752,8 @@ export function checkPublicationStage(ctx, request, entries) {
   const previous = latest.data;
   const pinned = recoveredPublications.get(ctx.sessionManager);
   const reopening = entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
-  if (reopening && !attempts.some(({ data }) => data.checkout === reopening.checkout && settledLand(data))) {
-    if (previous.checkout === reopening.checkout && (previous.publicationError ||
-        previous.role === 'land' && previous.admitted === true)) throw Error('Replacement Land may have changed publication; reconcile its effects before replay');
+  // Once Land could affect the replacement PR, reconcile its outcome like any other publication.
+  if (reopening && !attempts.some(({ data }) => data.checkout === reopening.checkout && data.role === 'land' && data.admitted === true)) {
     const old = attempts.find(entry => entry.id === reopening.afterEntry)?.data;
     const stages = attempts.filter(entry => entry.data.checkout === reopening.checkout).map(entry => entry.data);
     const run = dirname(request.context), taskDir = dirname(run);
@@ -812,10 +823,9 @@ export function checkPublicationStage(ctx, request, entries) {
     }
     if (delivery) {
       if (reopening) {
-        const old = attempts.find(({ id }) => id === reopening.afterEntry)?.data;
-        if (!completedLand(old) || !validReopening(old, reopening)) hold('The original merged publication is unverified');
-        checkPriorLand(run, old, entries, reopening.prepared);
-        verifyReplacement(old, reopening, { prior: observed, allowReady: true });
+        if (request.checkout !== reopening.checkout || request.record !== join(request.checkout, reopening.record) ||
+            !ownsBuild(dirname(run), previous.parent, run)) hold('The reopened TASK does not match the lock and recorded replacement target');
+        verifyReplacementPublication(attempts, reopening, observed, old => checkPriorLand(run, old, entries, reopening.prepared));
       }
       if (request.head !== deliveryHead || observed.removed || revisionEdits(request.checkout)) {
         hold('Use the clean settled candidate and exact retained PR for unfinished delivery');
