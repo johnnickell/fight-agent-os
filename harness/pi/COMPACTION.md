@@ -137,7 +137,7 @@ event store. See
 ## Selective source repair
 
 After an exact resume or compaction, first follow the [continuation checks](WORKFLOW_RULE.md#compaction-and-verified-continuation).
-For a missing fact or changed ordinary source, `fight_resume_repair` takes one question and up to three
+Use ordinary native tools to re-read changed source. The optional `fight_resume_repair` helper takes one question and up to three
 exact files in the selected checkout. For each file, ask for at most 80 lines, or a literal search of that
 file (up to eight matches) when the exact line is unknown and native `grep` is available. Only regular files
 up to 64 KiB each are eligible. The visible evidence result is limited to 12 KiB, including its metadata.
@@ -159,11 +159,9 @@ file size matches Pi's already-loaded JSON Lines entries and reads back just the
 reloads transcript text for repair. Noncanonical, unreadable, inconsistent or over-4-MiB native session files
 hold when persistence cannot be confirmed; the extension does not rewrite them. This check is for Pi's normal
 single-writer append format, not tamper detection, recovery of a replaced file, or crash-durable storage.
-Native reload, tree navigation, compaction, denial or interruption do not reset a confirmed allowance.
-A fork cannot reuse the original pass. After a spent
-pass, only explicit operator input `/fight-retry-repair <what changed>` in the native TUI opens another pass;
-a headless or independent child cannot do that. The owner must supply new grounds, not just repeat an old
-request. The entry stores only session identity, the allowance state and a hash of retry grounds, not a copy
+Native reload, tree navigation, compaction, denial or interruption do not reset a confirmed helper allowance.
+If the helper is spent or its history cannot be verified, use ordinary native tools. The optional
+`/fight-retry-repair <what changed>` command records a new helper pass; it does not approve any other action. The entry stores only session identity, the allowance state and a hash of retry grounds, not a copy
 of the recovered facts. Results stay subject to normal private Pi session history. This does not make Pi JSONL
 a tamper-proof journal. Repair is not an operating-system sandbox or a guarantee of semantic recall. Current
 approvals, exact unanswered questions and uncertain effects still belong to their original owners.

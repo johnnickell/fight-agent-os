@@ -19,7 +19,9 @@ Apply the guidance below where relevant to the material. Preserve the author’s
    rule's rationale and exceptions beside it. Do not add companion files merely to fill a template.
 4. **Write actionable boundaries.** Name inputs, expected output, source ownership, failure/uncertainty handling
    and the next permitted action. Preserve existing user authorization; ask only for genuinely missing decisions
-   or effects outside it. A Skill is guidance, never a source of Permissions or independent acceptance.
+   or effects outside it. Skills guide the requested action. Do not require a mode, role, slash command,
+   previous session, or repeated approval to honor a clear follow-up. Keep blockers tied to the specific
+   effect that needs the missing fact; verification belongs to the agent. Preserve independent acceptance.
 5. **Validate the instruction.** Walk a realistic normal request and a relevant failure/ambiguity case. Check
    that the reader reaches the needed reference, knows when to stop, and cannot mistake a proposal for execution.
    Validate metadata and relative links directly; remove placeholders, duplication and unsupported tool commands.
@@ -97,18 +99,14 @@ owner, target or prerequisite cannot be resolved; continue unrelated authorized 
 within the operator's write request and the target's planning rules. Use shareable facts and target-owned TASK
 IDs in plans and delivery text. Keep report/finding IDs and private references out of tracked and public material.
 
-Before each project's writes, refresh or Git delivery, check `fight_workflow_status` for an active interactive
-writing assignment: `writing-for-agents`, effect `instructions`, the exact verified destination checkout,
-and no trusted launcher or stage binding. Only one checkout is selected at a time. Finding a checkout,
-ordinary chat and a request forwarded to another session do not select it. Hold that project's pending effects
-if it is not selected; continue unrelated authorized work in the selected checkout.
+Before each project's writes, refresh or Git delivery, verify the exact destination checkout and the effects the
+operator requested there. Use that checkout for those files and Git commands. A displayed selection can help
+locate a destination; it does not grant or restrict permission. Preserve independent report custody: a batch
+request does not allow replacing another stage owner's report.
 
 Finish all authorized edits for each project before its single refresh, read-only validation and diff inspection.
 When PR publication is requested, use one scoped commit and one PR per changed repository under the delivery
 rules above. Report each finding's disposition and each target's actual result, including what is held and why.
-For an unselected destination, give the operator `Next: /skill:writing-for-agents --checkout "/absolute/registered/checkout"`
-with the actual path. The operator enters that command in native Pi, then asks to resume the same batch for
-that checkout. Recheck the live selection; the command selects the checkout, not new write or publication scope.
 
 On repeat or resume, check current records, generated views and any requested delivery state against the reported
 results. Resume only unfinished targets and effects; verify uncertain outcomes before retrying. Do not replay a

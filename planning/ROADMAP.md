@@ -70,10 +70,8 @@ Wayfinder decisions merely because their downstream delivery remains unimplement
 
 ### Carry operator decisions through Build
 
-**Next selection — [delete workflow warnings and stops](tasks/00764-TASK.md).** The operator can change
-direction in the current session. Delete code that treats a selected task, Build, Land attempt or agent
-mode as permission to act. Remove equivalent instructions from skills, worker profiles and handoffs.
-Apply this rule to each follow-up below and reassess which changes the simpler harness still needs.
+Workflow history helps locate work; it does not decide whether an operator request can proceed.
+Apply that rule to the follow-ups below and reassess which changes the simpler harness still needs.
 
 **Agents own verification for every TASK, starting now.** They run checks, collect evidence and resolve
 gaps. The operator can choose to preview a result. No task depends on the operator testing it, submitting

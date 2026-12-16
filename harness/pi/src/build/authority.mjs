@@ -69,13 +69,12 @@ export function bindStageSession(session, assignment) {
   return binding;
 }
 
-/** Return identity only for this live binding and its initialized workflow */
+/** Observe the bound SDK session, independently of its displayed workflow */
 export function stageIdentity(session, parent, { settledLand = false } = {}) {
-  const binding = stageBinding(session.sessionManager), workflow = sessionWorkflow(session.sessionManager);
+  const binding = stageBinding(session.sessionManager);
   if (!binding?.live || binding.parent !== parent || binding.sessionId !== session.sessionManager.getSessionId() ||
       binding.checkout !== session.sessionManager.getCwd() ||
-      session.model?.provider !== binding.provider || session.model?.id !== binding.model || session.thinkingLevel !== binding.thinking ||
-      workflow?.skill !== binding.skill || workflow.role !== binding.role || workflow.taskId !== binding.task || workflow.checkout !== binding.checkout) return null;
+      session.model?.provider !== binding.provider || session.model?.id !== binding.model || session.thinkingLevel !== binding.thinking) return null;
   // An admitted Land worker can retire its own cwd. After it stops, the
   // session still owns that exact binding; final observation grants no effects.
   try { if (realpathSync(binding.checkout) !== binding.checkout) return null; }

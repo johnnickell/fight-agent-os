@@ -77,7 +77,7 @@ async function locate(root: string, path: string) {
 }
 
 /** Use Pi's permission-checked tools and consume the allowance before the first read */
-export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: ExtensionContext) => string | undefined,
+export function installResumeRepair(pi: ExtensionAPI, checkout: (ctx: ExtensionContext) => string,
   operator: (ctx: ExtensionContext) => boolean) {
   let continuation = false;
   let appendFailed = false;
@@ -90,8 +90,6 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
 
   const hold = (ctx: ExtensionContext) => {
     if (!ctx.sessionManager.getSessionFile()) return 'persistent-session-required';
-    if (ctx.sessionManager.getHeader()?.parentSession) return 'original-session-required';
-    if (!admission(ctx)) return 'workflow-unavailable';
     if (appendFailed) return 'repair-persistence-failed';
   };
   const append = (ctx: ExtensionContext, stored: NonNullable<ReturnType<typeof sessionFileInfo>>, state: 'spent' | 'retry', grounds?: string) => {
@@ -135,12 +133,12 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
   });
 
   pi.registerTool({ name: 'fight_resume_repair', label: 'Recover resume evidence',
-    description: 'Spend one resume repair pass on a missing fact or changed supporting evidence using exact authorized sources in the selected checkout. Does not validate authority, answer pending questions, or replay effects.',
+    description: 'Optional bounded evidence reader after resume. Its allowance applies only to this helper. Use ordinary native tools when this helper is unavailable.',
     parameters,
     reachesTools: () => ['read', 'grep'],
     async execute(_id, { question, sources }, signal, _update, ctx) {
       const held = (reason: string, filesAttempted = 0) => ({
-        content: [{ type: 'text' as const, text: `Resume repair held: ${reason}. Keep dependent work paused.` }],
+        content: [{ type: 'text' as const, text: `Evidence helper unavailable: ${reason}. Use ordinary native tools to check the source.` }],
         details: { state: 'held', reason, filesAttempted },
       });
       const deadline = performance.now() + timeoutMs;
@@ -153,7 +151,7 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
       if (prior.last === 'spent') return held('repair-pass-spent');
       if (signal?.aborted) return held('repair-interrupted');
       if (typeof ctx.executeTool !== 'function') return held('native-nested-tools-unavailable');
-      const selected = admission(ctx)!;
+      const selected = checkout(ctx);
       if (!append(ctx, prior.stored, 'spent')) return held('repair-persistence-failed');
 
       const timeout = new AbortController();
@@ -162,7 +160,6 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
       const abortReason = () => timeout.signal.aborted || performance.now() >= deadline ? 'repair-time-limit' : 'repair-interrupted';
       const check = () => {
         if (bounded.aborted || performance.now() >= deadline) throw new Error(abortReason());
-        if (admission(ctx) !== selected) throw new Error('workflow-changed');
       };
       let filesAttempted = 0;
       let bytes = 0;
@@ -217,7 +214,7 @@ export function installResumeRepair(pi: ExtensionAPI, admission: (ctx: Extension
         return await Promise.race([repair(), onAbort.promise]);
       } catch (error) {
         const code = error instanceof Error ? error.message : '';
-        return held(['outside-checkout', 'not-a-regular-file', 'source-byte-limit', 'repair-time-limit', 'repair-interrupted', 'workflow-changed'].includes(code)
+        return held(['outside-checkout', 'not-a-regular-file', 'source-byte-limit', 'repair-time-limit', 'repair-interrupted'].includes(code)
           ? code : 'source-inaccessible-or-missing', filesAttempted);
       } finally {
         clearTimeout(timer);
