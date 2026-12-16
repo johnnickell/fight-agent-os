@@ -486,7 +486,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 1 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | — (standalone chore) | done | — | [PR #510](https://github.com/johnnickell/fight-agent-os/pull/510) |
 | 1 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | — (standalone bug) | done | — | [PR #518](https://github.com/johnnickell/fight-agent-os/pull/518) |
 | 1 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | — (standalone chore) | done | — | [PR #525](https://github.com/johnnickell/fight-agent-os/pull/525) |
-| 1 | [TASK-00768](00768-TASK.md) | Preserve Build repair history when Sync updates an open PR | — (standalone bug) | done | — | — |
+| 1 | [TASK-00768](00768-TASK.md) | Preserve Build repair history when Sync updates an open PR | — (standalone bug) | done | — | [PR #534](https://github.com/johnnickell/fight-agent-os/pull/534) |
 | 2 | [TASK-00002](00002-TASK.md) | Establish and prove safe TASK execution | [TICKET-00002 — Establish safe TASK execution](../tickets/00002-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 2 | [TASK-00130](00130-TASK.md) | Strengthen engineering guidance and TASK delivery conventions | — (standalone chore) | done | — | [PR #33](https://github.com/johnnickell/fight-agent-os/pull/33) |
 | 2 | [TASK-00136](00136-TASK.md) | Design the project-local security audit skill | — (standalone chore) | done | — | — |
