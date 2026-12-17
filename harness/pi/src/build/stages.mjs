@@ -409,16 +409,21 @@ export async function runStage(pi, ctx, request, options) {
         catch { settledCandidate.edits = 'unavailable'; }
       }
     }
-    let publication, publicationError, localLand;
+    let publication, publicationError, localLand, draft;
     if (executionSettled && binding?.admitted && !binding.failure && prepared.workflow === 'build' && prepared.role === 'land') {
       if (!reason && record?.status === 'completed') {
         try {
           const captured = capturePublication(identity, prepared.expectedPublication);
           if (prepared.publication?.reopening && !captured) fail('The replacement Land did not verify a new open PR');
-          if (identity.closeoutFrom) {
+          if (identity.closeoutFrom || captured?.isDraft) {
             if (!captured) fail('Land did not verify the outstanding PR');
-            const live = observeCloseout({ ...identity, head: prepared.publication.closeout.input }, prepared.expectedPublication.repo, captured.head);
-            if (live.state !== 'open' || live.isDraft || live.pr !== captured.pr || live.prHead !== captured.head) {
+            const live = observeCloseout({ ...identity, head: prepared.publication?.closeout?.input ?? identity.head,
+              publicationPR: captured.pr }, prepared.expectedPublication.repo, captured.head, { settled: true });
+            if (live.state === 'open' && live.isDraft && live.pr === captured.pr && live.prHead === captured.head) {
+              draft = live.pr;
+              fail('Land has an exact draft PR that is not ready');
+            }
+            if (live.state !== 'open' || live.isDraft || captured.isDraft || live.pr !== captured.pr || live.prHead !== captured.head) {
               fail('Land did not verify the exact ready PR and origin head');
             }
           }
@@ -426,11 +431,11 @@ export async function runStage(pi, ctx, request, options) {
         } catch (error) { publicationError = error.message; }
       }
       if (!publication && !prepared.publication?.reopening && !identity.revisionPublication) {
-        try { localLand = recordLocalLand(identity); }
+        try { localLand = recordLocalLand(identity, draft); }
         catch (error) { publicationError ??= error.message; }
       }
     }
-    const outcome = { ...identity, ...(settledCandidate && { settledCandidate }), ...(localLand && { localLand }),
+    const outcome = { ...identity, ...(draft && { publicationPR: draft }), ...(settledCandidate && { settledCandidate }), ...(localLand && { localLand }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
       ...(publicationAdmissionError && { publicationAdmissionError }), ...(scopeAdmissionError && { scopeAdmissionError }),
       ...(priorReport && { priorReport }),

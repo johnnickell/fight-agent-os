@@ -26,13 +26,13 @@ export const recoverableCloseout = row => boundLand(row) && row.route === 'upstr
   !row.publication && !row.publicationAdmissionError && !row.revisionPublication && (row.localLand ||
     row.state === 'error' && row.upstreamStatus === 'completed' && row.reason === 'stage-publication-unverified' && !!row.publicationError);
 
-function observeOpen({ base, branch, task }, expected, allowMissing = false) {
+function observeOpen({ base, branch, task }, expected, allowMissing = false, readDraft = false) {
   const repo = repoFor(base);
   if (!repo && !expected) return null;
   if (!repo || expected?.repo && expected.repo !== repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) {
     fail('Publication repository changed');
   }
-  const options = ['--repo', `github.com/${repo}`, '--json', fields];
+  const options = ['--repo', `github.com/${repo}`, '--json', readDraft ? `${fields},isDraft` : fields];
   let rows;
   try {
     rows = gh(base, 'pr', 'list', '--state', 'open', '--head', branch, '--limit', '2', ...options);
@@ -50,7 +50,8 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false) {
   }
   if (expected?.pr && pr.url !== expected.pr) competingOpen(pr.url);
   if (expected?.baseBranch && pr.baseRefName !== expected.baseBranch) fail('Publication PR, repository, base or branch changed');
-  return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid };
+  if (readDraft && typeof pr.isDraft !== 'boolean') fail('Publication PR readiness could not be verified');
+  return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid, ...(readDraft && pr.isDraft && { isDraft: true }) };
 }
 
 const taskRecord = (base, head, path) => {
@@ -177,7 +178,7 @@ function checkedBase(row, expected) {
 }
 
 export function capturePublication(row, expected) {
-  const publication = observeOpen(row, checkedBase(row, expected));
+  const publication = observeOpen(row, checkedBase(row, expected), false, true);
   if (!publication) {
     const head = checkoutRemoved(row) ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
     if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
@@ -213,25 +214,28 @@ export function cleanLandCheckout(checkout) {
   }
 }
 
-export function recordLocalLand(row) {
+export function recordLocalLand(row, draft) {
   const repo = repoFor(row.base);
   if (!repo || checkoutRemoved(row)) return;
   const { head } = landCheckout(row, row.base);
-  if (head === row.head && !row.closeoutFrom) return;
+  if (head === row.head && !row.closeoutFrom && !draft) return;
   ancestor(row.base, row.head, head);
   return { repo, head };
 }
 
 /** Observe effects without fetching, mutating GitHub, or inferring acceptance from a commit. */
-export function observeCloseout(row, repo, head) {
+export function observeCloseout(row, repo, head, { settled = false } = {}) {
   const { base, branch, task, publicationBase: baseBranch } = row;
   if (!repo || repoFor(base) !== repo) throw Error('The original publication repository is missing or changed');
-  const push = git(base, 'remote', 'get-url', '--push', '--all', 'origin');
-  if (originUrl.exec(push)?.[1] !== repo) throw Error('The origin push destination does not match the original publication repository');
+  // Settlement can observe a ready PR after Land has already retired its checkout.
+  const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
+  if (repoFor(cwd) !== repo) throw Error('The Land checkout origin does not match the original publication repository');
+  const push = git(cwd, 'remote', 'get-url', '--push', '--all', 'origin');
+  if (originUrl.exec(push)?.[1] !== repo) throw Error('The Land checkout origin push destination does not match the original publication repository');
   checkedBase(row, { baseBranch });
   const ref = `refs/heads/${branch}`, baseRef = `refs/heads/${baseBranch}`;
   let remote;
-  try { remote = git(base, 'ls-remote', '--refs', 'origin', ref, baseRef); }
+  try { remote = git(cwd, 'ls-remote', '--refs', 'origin', ref, baseRef); }
   catch { throw Error(`Could not verify origin/${branch} and origin/${baseBranch}`); }
   const refs = new Map();
   for (const line of remote ? remote.split('\n') : []) {
