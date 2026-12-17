@@ -917,22 +917,54 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           assert.deepEqual([row.role, row.admitted, row.reason, row.head, row.repairsUsed],
             ['qa', false, 'stage-report-retention-unverified', a, 2]);
           qaReceipt = readFileSync(join(qaHeld.attempt, 'sdk-outcome.json'));
-          return dispatch(prepare('engineer', 'push-only', 'Push exact accepted A for hosted QA; simulate interruption after push.'));
-        }, context => {
-          assert.match(JSON.stringify(context.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only.*no-push limits/);
-          assert.deepEqual([stageBinding(child().sessionManager).role, stageBinding(child().sessionManager).head], ['engineer', a]);
-          return readSkill('work', child)(context);
-        }, () => shell(`${list} && git push origin HEAD:refs/heads/${branch}`), response,
-        model => {
-          const pushed = output(model);
-          assert.deepEqual([pushed.settledCandidate.head, pushed.repairsUsed, pushed.repair], [a, 2, false]);
-          assert.equal(existsSync(draft), false);
-          return ai.fauxAssistantMessage('Push verified at A. Draft creation still needs reconciliation after interruption.');
+          return ai.fauxAssistantMessage('QA’s backup is occupied; continue only authorized same-head Work.');
         }]);
       await owner.prompt(`Continue controlled ${task} after the verified refusal: repair in scope and finish remaining authorized delivery. Push and draft authorized only against the disposable remote.`);
       assert.equal(stage.repairsUsed, 2);
       assert.equal(existsSync(join(run, 'review-after-fifth', 'sdk-outcome.json')), true);
-      assert.equal(existsSync(join(run, 'push-only', 'sdk-outcome.json')), firstLand !== 'no-pr');
+      if (firstLand !== 'no-pr') {
+        const dirty = join(checkout, 'transient-prebind-fixture'), manager = globalThis[Symbol.for('pi-subagents:manager')];
+        const { spawn } = manager;
+        const blocked = prepare('engineer', 'dirty-before-binding', 'Supply only the exact A hosted subject for QA.');
+        const startCount = starts;
+        manager.spawn = function (pi, ctx, agent, prompt, options) {
+          const before = options.beforeSessionStart;
+          return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+            writeFileSync(dirty, 'Appeared after preflight; no worker may bind.');
+            return before(child, signal);
+          } }]);
+        };
+        try {
+          faux.setResponses([]);
+          const result = JSON.parse(text(await call(owner, 'fight_build_stage', blocked)));
+          assert.deepEqual([result.reason, result.admitted, result.executionSettled, result.session, result.head, result.repairsUsed],
+            ['stage-hosted-prerequisite-needs-clean-checkout', false, true, null, a, 2]);
+          assert.equal(starts, startCount + 1); // SDK startup is observable even though the worker did not bind.
+          assert.equal(execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' }), '');
+          await assert.rejects(recover(), /needs-clean-checkout/);
+        } finally {
+          manager.spawn = spawn;
+          if (existsSync(dirty)) unlinkSync(dirty);
+        }
+        const receipt = join(blocked.attempt, 'sdk-outcome.json'), original = readFileSync(receipt);
+        await owner.reload();
+        const resumed = await recover();
+        assert.deepEqual([resumed.previous.attempt, resumed.refusals[0].attempt, resumed.repairsUsed], [blocked.attempt, qaHeld.attempt, 2]);
+        faux.setResponses([context => {
+          assert.match(JSON.stringify(context.messages.findLast(message => message.role === 'user')), /Same-head prerequisite only.*no-push limits/);
+          assert.deepEqual([stageBinding(child().sessionManager).role, stageBinding(child().sessionManager).head], ['engineer', a]);
+          return readSkill('work', child)(context);
+        }, () => shell(`${list} && git push origin HEAD:refs/heads/${branch}`), response]);
+        const pushed = JSON.parse(text(await call(owner, 'fight_build_stage',
+          prepare('engineer', 'push-only', 'Push exact accepted A for hosted QA; simulate interruption after push.'))));
+        assert.deepEqual([pushed.settledCandidate.head, pushed.repairsUsed, pushed.repair], [a, 2, false]);
+        assert.equal(starts, startCount + 2);
+        assert.equal(existsSync(draft), false);
+        assert.deepEqual(readFileSync(receipt), original);
+        assert.deepEqual(readFileSync(join(qaHeld.attempt, 'sdk-outcome.json')), qaReceipt);
+        assert.deepEqual(readFileSync(qaPath), qaPrior);
+        console.log('PASS: a dirty checkout refused before binding; after restart, exact Work bound without clearing QA or charging a repair');
+      }
       const skillsForRole = { reviewer: 'review', engineer: 'work', qa: 'qa' };
       const doStage = async (role, label, purpose, command) => {
         const privateAttempt = join(run, label); mkdirSync(privateAttempt);

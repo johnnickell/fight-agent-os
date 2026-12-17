@@ -111,6 +111,66 @@ test('before a draft, a QA backup refusal holds QA but not independent same-head
   assert.deepEqual(readFileSync(receipt), bytes);
 });
 
+test('a pre-bind dirty checkout refusal preserves QA’s hold and allows fresh same-head work after restoration', async t => {
+  const { request, ctx, entries, options, registry } = fixture(t, 'engineer', true);
+  const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', data });
+  const fresh = (role, name) => {
+    const attempt = join(dirname(request.attempt), name);
+    mkdirSync(attempt);
+    writeFileSync(join(attempt, 'request.md'), 'Check the exact subject without changing source or publication.');
+    return { ...request, role, attempt };
+  };
+  const qa = fresh('qa', 'blocked-qa'), backup = join(qa.attempt, 'prior-report.md');
+  writeFileSync(backup, 'Existing QA backup');
+  const refusedQA = await runStage({}, ctx, qa, options);
+  append(refusedQA);
+  const qaReceipt = readFileSync(join(qa.attempt, 'sdk-outcome.json'));
+  const dirty = join(request.checkout, 'transient-edit');
+  let sdkRecord;
+  registry.getRecord = () => sdkRecord;
+  registry.spawn = (_pi, _ctx, _profile, _prompt, { beforeSessionStart, signal }) => {
+    sdkRecord = { id: 'refused-before-binding', rootSessionId: refusedQA.parent, status: 'running',
+      startedAt: 1, abortController: new AbortController() };
+    sdkRecord.promise = Promise.resolve().then(() => {
+      writeFileSync(dirty, 'Appeared after preflight');
+      try { beforeSessionStart({}, signal); }
+      catch (error) { sdkRecord.status = 'error'; sdkRecord.error = error.message; }
+      finally { rmSync(dirty); }
+    });
+    return sdkRecord.id;
+  };
+  const shape = { ...options, dispatched: identity => append({ ...identity, executionSettled: false }) };
+  const stopped = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, request, shape);
+  append(stopped);
+  assert.deepEqual([stopped.reason, stopped.state, stopped.upstreamStatus, stopped.executionSettled, stopped.admitted,
+    stopped.session, stopped.effective, stopped.head, stopped.repairsUsed],
+  ['stage-hosted-prerequisite-needs-clean-checkout', 'error', 'error', true, false, null, null, request.head, 0]);
+  const work = fresh('engineer', 'fresh-work'), review = fresh('reviewer', 'fresh-review'), retryQA = fresh('qa', 'qa-retry');
+  assert.equal(prepareStage(ctx, work, options).sameHeadPrerequisite, true);
+  assert.equal(prepareStage(ctx, review, options).refusal, undefined);
+  await assert.rejects(runStage({}, ctx, retryQA, options), /backup.*occupied/);
+  writeFileSync(dirty, 'Do not proceed while subject is dirty');
+  try {
+    for (const stage of [work, review, retryQA]) assert.throws(() => prepareStage(ctx, stage, options), /needs-clean-checkout/);
+  } finally { rmSync(dirty); }
+  assert.throws(() => prepareStage(ctx, { ...work, head: 'f'.repeat(40) }, options), /original Build candidate/);
+  const saved = join(request.attempt, 'sdk-outcome.json'), bytes = readFileSync(saved);
+  for (const patch of [{ executionSettled: false }, { upstreamStatus: 'aborted' }, { session: randomUUID() },
+    { reason: 'stage-candidate-changed' }, { reportObservation: { changed: true } }, { requestDigest: '0'.repeat(64) }]) {
+    const altered = { ...stopped, ...patch };
+    entries.at(-1).data = altered;
+    writeFileSync(saved, JSON.stringify(altered));
+    assert.throws(() => prepareStage(ctx, work, options), /Reconcile the engineer SDK attempt/);
+  }
+  entries.at(-1).data = stopped;
+  assert.throws(() => prepareStage(ctx, work, options), /Reconcile the engineer SDK attempt/);
+  writeFileSync(saved, bytes);
+  rmSync(backup);
+  assert.equal(prepareStage(ctx, retryQA, options).refusal, refusedQA);
+  assert.deepEqual(readFileSync(join(qa.attempt, 'sdk-outcome.json')), qaReceipt);
+  assert.deepEqual(readFileSync(saved), bytes);
+});
+
 test('native first dispatch refuses a changed HEAD even when the proposed commit matches live Git', t => {
   const f = fixture(t, 'engineer', true);
   const { task, checkout, branch, head, repairsUsed, repairLimit, context } = f.request;

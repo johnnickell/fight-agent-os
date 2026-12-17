@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { checkoutRemoved, completedLand, draftCloseoutHead, draftReadinessHold, initialPublication, observeMerged, readinessObservation, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyPublication, verifyReadyCleanup } from './publication.mjs';
-import { admissionRefusals, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
+import { admissionRefusals, approvalAfter, approvalRequiresReview, attemptEntry, dirtyPrerequisiteCheckout, historyCandidate, legacyReviewRequired,
   matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum, unadmittedPublication } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -259,11 +259,12 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     if (previous.publication) hold('The original PR is no longer the open PR and no verified merge was found');
   }
 
-  let candidate, refusals;
-  try { refusals = [...admissionRefusals(saved.evidence, task, active?.data).values()]; }
+  let candidate, refusals, checkoutRefusal;
+  try { refusals = [...admissionRefusals(saved.evidence, task, active?.data, row => { checkoutRefusal = row; }).values()]; }
   catch (error) { hold(error.message); }
   try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
+  if (checkoutRefusal && revisionEdits(previous.checkout)) hold(dirtyPrerequisiteCheckout);
   const expected = delivery ? { branch: delivery.branch, head: deliveryHead } : revisionReady ? publication : historyCandidate(previous);
   const branch = expected.branch ?? approval?.branch;
   const legacyEngineer = !refusals.length && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);

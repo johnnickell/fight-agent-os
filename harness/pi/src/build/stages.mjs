@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
-import { admissionPrerequisite, admissionRefusals, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, sdkTerminalStatus, stageHistory } from './history.mjs';
+import { admissionPrerequisite, admissionRefusals, attemptEntry, dirtyPrerequisiteCheckout, priorReportChangedError, priorReportReadError, reconcileStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkOutcomeReceipt, checkPreparedStage, checkPublicationStage, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, initialPublication, landOutputHead, readinessObservation, verifyReadyCleanup } from './publication.mjs';
@@ -57,10 +57,15 @@ export function prepareStage(ctx, request, { registry }) {
   request = { ...request, role, workflow };
   const entries = ctx.sessionManager.getEntries();
   const reopened = workflow === 'build' && entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
-  let publication, refusals;
+  let publication, refusals, checkoutRefusal;
   const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries);
   const refusal = stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication,
-    reopened, checkPublication, holds => { refusals = [...holds.values()]; refusals.forEach(checkAdmissionReceipt); });
+    reopened, checkPublication, (holds, stopped) => {
+      refusals = [...holds.values()];
+      checkoutRefusal = stopped;
+      refusals.forEach(checkAdmissionReceipt);
+      if (checkoutRefusal) checkAdmissionReceipt(checkoutRefusal);
+    });
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
@@ -112,7 +117,7 @@ export function prepareStage(ctx, request, { registry }) {
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${replacementPublication ? `Verified replacement ref: ${replacementPublication.head}${replacementPublication.pr ? `; draft: ${replacementPublication.pr}` : ''}. Recheck before any effect. ` : ''}${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const sameHeadPrerequisite = workflow === 'build' && role === 'engineer' && !request.repair && refusals.some(row => row !== refusal);
   const checkPrerequisiteCheckout = () => {
-    if (sameHeadPrerequisite && revisionSnapshot(request.checkout).digest) fail('stage-hosted-prerequisite-needs-clean-checkout');
+    if ((sameHeadPrerequisite || checkoutRefusal && !request.repair) && revisionSnapshot(request.checkout).digest) fail(dirtyPrerequisiteCheckout);
   };
   checkPrerequisiteCheckout();
   const prerequisiteScope = sameHeadPrerequisite ? '\nSame-head prerequisite only. Keep source, reports and repair usage unchanged. Only verify the hosted subject or supply the exact missing non-force push or matching draft already authorized in the original request. Honor Review-only and no-push limits. Do not close out, mark ready, or clean up.' : '';
@@ -121,9 +126,12 @@ export function prepareStage(ctx, request, { registry }) {
     if (workflow !== 'build') return;
     const current = ctx.sessionManager.getEntries();
     const next = current.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
-    if (!isDeepStrictEqual(next, reopened || undefined) ||
-        !isDeepStrictEqual([...admissionRefusals(current, request.task, next).values()], refusals)) fail('stage-admission-evidence-changed');
+    let stopped;
+    const holds = admissionRefusals(current, request.task, next, row => { stopped = row; });
+    if (!isDeepStrictEqual(next, reopened || undefined) || !isDeepStrictEqual([...holds.values()], refusals) ||
+        !isDeepStrictEqual(stopped, checkoutRefusal)) fail('stage-admission-evidence-changed');
     refusals.forEach(checkAdmissionReceipt);
+    if (checkoutRefusal) checkAdmissionReceipt(checkoutRefusal);
     if (refusal) checkReportRecovery(current, refusal);
   };
   const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
@@ -317,7 +325,7 @@ export async function runStage(pi, ctx, request, options) {
   }
   let id, session, binding, observedRecord, run, watchedPromise, terminalSeen = false;
   let executionSettled = false, publicationAdmissionError, priorReport, priorReportError, retentionError, extensionRefusal = false;
-  let reason = null, settled = false, unknown = false, spawnCalled = false;
+  let reason = null, settled = false, unknown = false, spawnCalled = false, dirtyAtBinding = false;
   const cancel = code => { reason ??= code; controller.abort(); };
   const currentRun = record => record === observedRecord && !!run && record?.startedAt === run.startedAt &&
     record?.abortController === run.abortController && record?.promise === run.promise;
@@ -359,8 +367,9 @@ export async function runStage(pi, ctx, request, options) {
             if (prepared.initial && !isDeepStrictEqual(prepared.initial(), prepared.expectedPublication)) fail('Initial Land publication changed since preflight');
           } catch (error) { publicationAdmissionError = error.message; fail('stage-publication-changed'); }
           candidate(request);
-          prepared.checkPrerequisiteCheckout();
           prepared.checkRefusals();
+          try { prepared.checkPrerequisiteCheckout(); }
+          catch (error) { dirtyAtBinding = error.message === dirtyPrerequisiteCheckout; throw error; }
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
           let bytes;
           try {
@@ -454,7 +463,8 @@ export async function runStage(pi, ctx, request, options) {
       reason: binding?.failure ?? reason ?? (publicationError ? 'stage-publication-unverified' : null) ??
         (publicationAdmissionError ? 'stage-publication-changed' : null) ?? (priorReportError ? 'stage-prior-report-unverified' : null) ??
         (retentionError ? 'stage-report-retention-unverified' : null) ??
-        (extensionRefusal ? 'stage-fight-extensions-unavailable' : null) ?? (record?.error ? /^[a-z-]{1,100}$/.test(record.error) ? record.error : 'upstream-execution-error' : null),
+        (extensionRefusal ? 'stage-fight-extensions-unavailable' : null) ?? (dirtyAtBinding ? dirtyPrerequisiteCheckout : null) ??
+        (record?.error ? /^[a-z-]{1,100}$/.test(record.error) && record.error !== dirtyPrerequisiteCheckout ? record.error : 'upstream-execution-error' : null),
       executionSettled, acceptance: false,
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
@@ -465,6 +475,8 @@ export async function runStage(pi, ctx, request, options) {
     const prerequisite = admissionPrerequisite(outcome);
     if (prerequisite && executionSettled && !binding && record?.status === 'error') {
       outcome.next = `${refusalHold(outcome, prerequisite)} After correction, resume the original Build.`;
+    } else if (outcome.reason === dirtyPrerequisiteCheckout && executionSettled && !binding && record?.status === 'error') {
+      outcome.next = 'The worker did not bind. Preserve the edits and restore the exact clean checkout before continuing. Existing role prerequisites still apply.';
     }
     save(outcome); return outcome;
   } catch (error) {

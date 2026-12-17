@@ -436,9 +436,18 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             priorReportExpected: { path: join(row.base, '.runs/qa', row.task, 'qa.md'), digest: null } });
           writeFileSync(join(blocked.attempt, 'prior-report.md'), 'Keep original QA backup');
           try {
+            const stopped = record(engineer, { state: 'error', upstreamStatus: 'error', admitted: false,
+              session: null, effective: null, reason: 'stage-hosted-prerequisite-needs-clean-checkout' });
             const held = await resolve();
-            assert.deepEqual([held.deliveryHead, held.repairsUsed], [b, 1]);
+            assert.deepEqual([held.deliveryHead, held.repairsUsed, held.refusals[0].attempt], [b, 1, blocked.attempt]);
+            assert.deepEqual(held.previous, stopped);
             admit(engineer).check();
+            setPR({ isDraft: false });
+            try {
+              assert.match((await resolve()).readinessHold, mustStayDraft);
+              admit({ ...qa, role: 'reviewer' }).check();
+              assert.throws(() => admit(engineer), mustStayDraft);
+            } finally { setPR({ isDraft: true }); }
             record(engineer, { settledCandidate: { head: b, branch: row.branch } });
             assert.deepEqual([(await resolve()).deliveryHead, (await resolve()).repairsUsed], [b, 1]);
             assert.throws(() => admit(repair), /fresh qa attempt/);
