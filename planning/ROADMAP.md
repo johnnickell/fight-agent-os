@@ -82,16 +82,15 @@ stack behind. Keep the existing order of the remaining work. The [Board](tasks/B
 start.
 
 Use the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
-to recover the selected allocation without writing generated configuration. The [OrbStack runbook](../docs/engineering/LOCAL_TOOLING.md#qualify-a-live-docker-mount-on-orbstack)
-explains why a running container can still read the original files after its configured path is replaced.
-Keep source when the live backing or its relationship to a protected directory cannot be verified.
+to recover the selected allocation without writing generated configuration. In trusted local development, follow the
+[configured mount checks](../docs/engineering/RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task).
 
-1. [Finish beside running OrbStack projects](tasks/00779-TASK.md). Verify live separation on the shared
-   engine with ordinary host binds and preserve a reader of the original directory after path replacement.
+1. [Finish beside running OrbStack projects](tasks/00779-TASK.md). Verify stock finish on the shared engine
+   with unrelated configured mounts and check that overlapping or unresolved mounts still hold removal.
    Run alongside the [PHP security update](tasks/00778-TASK.md).
 2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
-   before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
-   state while completing safe shutdown. Recheck native ownership on resume.
+   before removing source. When the configured mount checks hold removal, keep the checkout, Git registration
+   and recovery state while completing safe shutdown. Recheck native ownership on resume.
 3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
    Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
    rollout. Compare time, holds and interventions while protecting peer data.

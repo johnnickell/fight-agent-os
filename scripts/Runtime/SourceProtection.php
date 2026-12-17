@@ -93,7 +93,7 @@ final class SourceProtection
     }
 
     /**
-     * Qualifies binds of running and stopped containers against one protected directory
+     * Qualifies configured host mounts of running and stopped containers against one protected directory
      */
     public static function checkBindConsumers(string $main, string $directory): void
     {
@@ -110,22 +110,51 @@ final class SourceProtection
             array_is_list($containers) && array_column($containers, 'Id') === $ids,
             'Docker container inventory changed or is incomplete'
         );
+        $volumeNames = [];
         foreach ($containers as $container) {
             Native::require(is_array($container['Mounts'] ?? null), 'Docker mount inventory unavailable');
             foreach ($container['Mounts'] as $mount) {
                 Native::require(is_string($mount['Type'] ?? null), 'Docker mount type unavailable');
-                if ($mount['Type'] !== 'bind') {
+                if ($mount['Type'] === 'volume') {
+                    $name = $mount['Name'] ?? null;
+                    Native::require(
+                        is_string($name) && preg_match('/^[A-Za-z0-9][A-Za-z0-9_.-]*$/D', $name) === 1,
+                        'Docker volume name unavailable'
+                    );
+                    $volumeNames[$name] = $name;
+                }
+            }
+        }
+        $volumes = [];
+        if ($volumeNames !== []) {
+            $inventory = Native::query(['docker', 'volume', 'inspect', ...array_values($volumeNames)], $main);
+            Native::require(
+                array_is_list($inventory) && array_column($inventory, 'Name') === array_values($volumeNames),
+                'Docker volume inventory changed or is incomplete'
+            );
+            $volumes = array_column($inventory, null, 'Name');
+        }
+        foreach ($containers as $container) {
+            foreach ($container['Mounts'] as $mount) {
+                if ($mount['Type'] === 'tmpfs') {
                     continue;
                 }
-                $source = self::bindSource($mount['Source'] ?? null, $directoryId);
+                $configured = match ($mount['Type']) {
+                    'bind' => $mount['Source'] ?? null,
+                    'volume' => self::volumeSource($mount, $volumes[$mount['Name']]),
+                    default => throw new RuntimeException('Unknown Docker mount storage ownership')
+                };
+                if ($mount['Type'] === 'volume' && $configured === false) {
+                    continue;
+                }
+                $source = self::bindSource($configured, $directoryId);
                 if ($source === null) {
                     Ingress::dockerSocket($main);
                     $running = $container['State']['Running'] ?? null;
                     Native::require(is_bool($running), 'Missing Docker bind has unknown container state');
-                    // Docker inspect shows the requested path, not the root of an existing live mount.
                     Native::require(
                         !$running,
-                        'Missing bind has no qualified engine/host live root: '.substr($container['Id'], 0, 12)
+                        'Unresolved running Docker mount source: '.substr($container['Id'], 0, 12)
                     );
                     continue;
                 }
@@ -139,7 +168,64 @@ final class SourceProtection
                     Native::require(is_string($mount['Destination'] ?? null), 'Docker bind destination unavailable');
                     self::checkParentMount($main, $container, $mount['Destination'], $parent, $directory);
                 }
+                self::checkFileAlias($source, $directory, $container['Id']);
             }
+        }
+    }
+
+    /**
+     * Returns a configured host path or false for ordinary Docker-managed storage
+     *
+     * @param array<string,mixed> $mount
+     * @param array<string,mixed> $volume
+     */
+    private static function volumeSource(array $mount, array $volume): string|false
+    {
+        $uncertain = 'Unknown Docker volume storage ownership: '.$volume['Name'];
+        Native::require(
+            ($mount['Driver'] ?? null) === 'local' && ($volume['Driver'] ?? null) === 'local'
+            && ($volume['Scope'] ?? null) === 'local' && array_key_exists('Options', $volume)
+            && is_string($volume['Mountpoint'] ?? null) && str_starts_with($volume['Mountpoint'], '/')
+            && ($mount['Source'] ?? null) === $volume['Mountpoint'],
+            $uncertain
+        );
+        $options = $volume['Options'];
+        if ($options === null || $options === []) {
+            return false;
+        }
+        Native::require(
+            is_array($options) && count($options) === 3 && ($options['type'] ?? null) === 'none'
+            && is_string($options['device'] ?? null) && is_string($options['o'] ?? null),
+            $uncertain
+        );
+        $flags = explode(',', $options['o']);
+        Native::require(
+            array_intersect($flags, ['bind', 'rbind']) !== []
+            && array_diff($flags, ['bind', 'rbind', 'ro', 'rw']) === [],
+            $uncertain
+        );
+
+        return $options['device'];
+    }
+
+    /**
+     * Checks a multiply linked mount source for aliases in the protected tree
+     */
+    private static function checkFileAlias(string $source, string $directory, string $container): void
+    {
+        $sourceMetadata = @stat($source);
+        Native::require(is_array($sourceMetadata), 'Docker bind path identity unavailable');
+        if (($sourceMetadata['mode'] & 0170000) === 0040000 || $sourceMetadata['nlink'] < 2) {
+            return;
+        }
+        foreach (self::tree($directory) as $path) {
+            clearstatcache(true, $path);
+            $entry = @lstat($path);
+            Native::require(is_array($entry), 'Docker bind alias check unavailable');
+            Native::require(
+                $entry['dev'] !== $sourceMetadata['dev'] || $entry['ino'] !== $sourceMetadata['ino'],
+                'Docker bind aliases the protected directory contents: '.substr($container, 0, 12)
+            );
         }
     }
 
