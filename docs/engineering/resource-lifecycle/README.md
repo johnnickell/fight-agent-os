@@ -54,7 +54,24 @@ supply, main runtime, runtime-free fixtures, and detailed filesystem, publicatio
 This source trace covers registered down, not legacy Compose cleanup, source/ref removal, or qualification of
 live backing mounts whose configured paths have changed.
 
-## Guarded finish and retry
+## Shared tooling at the removal boundary
+
+![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
+
+**Existing implementation at `4729666972f95b54dbfb5aa6eaa27d1f46eb9e1b`.**
+[Editable Python](shared-tooling-removal.py) · [Provider interface](../LOCAL_TOOLING.md#shared-php-tooling-api-1).
+
+| Step | Source trace at that revision |
+|---|---|
+| 1 | [`WorktreeRemoval::remove` and `Teardown::down`](../../../scripts/Runtime/WorktreeRemoval.php) select the exact Agent OS allocation and retain recovery intent through [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php). [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) calls [`DockerRetirement::remove`](../../../scripts/Tooling/DockerRetirement.php) with admitted object identities. Docker cleanup does not require source removal to be eligible. |
+| 2 | Agent OS checks actual absence, handles output holds in `Teardown::registered`, and retains the distinct publication and QA checks in `WorktreeRemoval`. |
+| 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and host checks to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). Host and selected-resource checks run between the native Docker snapshots. A stopped bind is checked by physical ancestry; unknown live backing is a hold. |
+| 4 | `WorktreeRemoval` checks source identity, invokes Worktrunk and verifies the actual path, registration and ref outcomes. Before retiring the saved directory it rechecks the original proof, resource absence and current consumers. A hold preserves the remaining state; it does not undo earlier effects. |
+
+This trace covers registered worktree retirement. It omits startup, legacy teardown, hook internals and detailed
+Git admission. The diagram is a source reading, not a live outcome. No inventory snapshot makes deletion atomic.
+
+## Guarded finish and retry (historical)
 
 ![Guarded teardown, consumer checks, Worktrunk removal and saved-state retirement](guarded-finish.png)
 

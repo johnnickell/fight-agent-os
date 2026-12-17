@@ -32,7 +32,9 @@ git archive --format=tar --mtime="$mtime" "$reviewed_commit:scripts/Tooling" > p
 
 Obtain the full commit and SHA-256 of the exact archive from the reviewed distribution;
 do not trust an unreviewed digest supplied with unknown bytes. Install the archive into an existing private,
-canonical, owner-only directory:
+canonical directory owned by the invoking account, with no group or other permissions (for example, `0700`).
+Its ancestors must be owned by that account or root and must not be group- or world-writable. On macOS,
+only the standard home-directory deny-delete rule is allowed on an ancestor; other ACLs are refused.
 
 ```sh
 provider=$(sh scripts/install-tooling provider.tar "$reviewed_sha256" "$private_store")
@@ -42,11 +44,17 @@ export FIGHT_PHP_TOOLING="$provider"
 ```
 
 `install-tooling` operates only on the supplied private store. It verifies the archive before extraction and
-writes to a new digest directory; it does not activate a global version, edit Git registrations, or start Docker.
-The existing Agent OS entrypoints honor the explicit absolute provider path. Consumers can require the
-same API by loading `bootstrap.php` and calling `Fight\Tooling\Provider::require(1, $capabilities)`.
-The selected provider must also be visible at the same path in the runtime if passed into a containerized
-build. The project owns that mount; the provider does not mount paths from the host on demand.
+writes the flat provider tree and an installation receipt under a new digest directory. It does not activate a
+global version, edit Git registrations, or start Docker. The entrypoints check the store, private digest and
+provider directories, receipt and owned regular files again before loading an explicit pin. The archive checksum
+establishes the installed bytes; the private store protects them afterward. This does not protect against the
+store owner or root rewriting the installation. Consumers must qualify their pin before loading `bootstrap.php`
+and calling `Fight\Tooling\Provider::require(1, $capabilities)`.
+
+For `./bin/build`, the project must make that installation visible to `web`. If the project mount gives it a
+different absolute path inside `web`, set `FIGHT_PHP_TOOLING_WEB` to that path alongside the host pin in
+`FIGHT_PHP_TOOLING`. Both must select the same digest and independently pass the store checks. The provider
+does not mount paths from the host.
 
 To upgrade, install a new reviewed archive and set the consumer's pin to the returned exact path. To roll
 back, select the previous retained installation and check its capabilities. Do not move or rewrite a locator,
@@ -58,15 +66,17 @@ in starters are separate actions.
 
 | Project entrypoints | Provider interface | Keep in the project |
 |---|---|---|
-| `runtime`, `up`, `down`, `exec` | `CheckoutSelection`, `MountGuard`, `DockerRetirement` and native command execution | Compose services, locators, resource admission, readiness, storage and checkout policy |
-| `ingress` | `IngressSupplier` resolves the explicit supplier's native Git root | Original supplier registry, proof, hosts, routes, certificate and enrollment decisions |
-| `build` | `BuildPhases` records a named phase and exact exit; qualifies stable success receipts | Gate inputs, evidence schema selection, required phases, tests, artifacts and coverage |
+| `runtime`, `up`, `down`, `exec` | `CheckoutSelection`, `RuntimeWorkflow`, `MountGuard` and `DockerRetirement`: select, prepare, inspect and retire | Compose services, locators, resource admission, readiness, storage and checkout policy |
+| `ingress` | `IngressSupplier` finds the original checkout, orders readiness, leaf, deployment and live checks, and retires an unused leaf | Supplier registry, proof, approved hosts and routes, release of the route, certificates and enrollment |
+| `build` | `BuildPhases` runs the project phase list in order, stops on the first failure or signaled child, and qualifies stable success receipts | Gate inputs, evidence schema selection, required phases, tests, artifacts and coverage |
 | `planning-check`, `archive-planning` | `PlanningCommand` dispatches offline validation, explicit `--write` and exact archive selections | Planning metadata, generated views, archive eligibility, link repairs and write policy |
 
 Do not use a capability check as authority. A project passes exact protected paths to `MountGuard` and
 only supplies already-admitted resources to `DockerRetirement`, with a fresh identity callback. Keep
 intent and recovery in the original store and use the existing guarded Worktrunk path for source and refs.
 The common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
+At the removal boundary, host checks run between two Docker inventories, after slow Git and proof checks.
+This is a fresh snapshot, not an atomic check and delete. See the [runtime ownership trace](resource-lifecycle/README.md#shared-tooling-at-the-removal-boundary).
 
 The existing wrapper arguments still apply. Runtime usage is in `./bin/runtime --help`; an invalid or
 ambiguous checkout returns nonzero without switching to main. Planning and archive return `2` for invalid
