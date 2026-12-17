@@ -583,16 +583,16 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   setPR();
   assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()], original);
   setPR({ baseRefName: 'other-base' });
-  assert.throws(() => capturePublication(row, { baseBranch: 'develop' }), /Publication PR.*base/);
+  assert.throws(() => capturePublication(row, { pr, baseBranch: 'develop' }), /Publication PR.*base/);
   git('branch', 'delivery');
   setPR({ baseRefName: 'delivery' });
-  assert.equal(capturePublication(row, { baseBranch: 'delivery' }).baseBranch, 'delivery');
+  assert.equal(capturePublication(row, { pr, baseBranch: 'delivery' }).baseBranch, 'delivery');
   assert.equal((await resolve()).publication.baseBranch, 'delivery');
   writeHistory({ ...row, publicationBase: 'develop' });
   await assert.rejects(resolve, /Publication PR.*base/);
   writeHistory();
   setPR();
-  const publication = capturePublication(row, { baseBranch: 'develop' });
+  const publication = capturePublication(row, { pr, baseBranch: 'develop' });
   const c = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
     'commit-tree', tree, '-p', b, '-m', 'Engineer revision');
   git('-C', checkout, 'update-ref', 'HEAD', c, b);
@@ -727,7 +727,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   await assert.rejects(resolve, /Recorded publication is missing its exact PR/);
   writeHistory({ ...row, publication });
   assert.equal((await resolve()).publication.head, b);
-  writeHistory({ ...row, head: b, publication: capturePublication({ ...row, head: b }, { baseBranch: 'develop' }) });
+  writeHistory({ ...row, head: b, publication: capturePublication({ ...row, head: b }, { pr, baseBranch: 'develop' }) });
   assert.equal((await resolve()).publication.head, b);
   git('worktree', 'remove', '--force', checkout); // Only this disposable test checkout.
   const cleaned = await resolve();
@@ -737,11 +737,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   await assert.rejects(resolve, /retained local branch differs from the published head/);
   assert.equal(git('rev-parse', `refs/heads/${row.branch}`), c);
   git('branch', '-D', row.branch); // Only the disposable test branch.
-  assert.throws(() => capturePublication(row, { baseBranch: 'develop' }), /origin-tracking ref/);
+  assert.throws(() => capturePublication(row, { pr, baseBranch: 'develop' }), /origin-tracking ref/);
   git('update-ref', `refs/remotes/origin/${row.branch}`, a);
-  assert.throws(() => capturePublication(row, { baseBranch: 'develop' }), /origin-tracking ref/);
+  assert.throws(() => capturePublication(row, { pr, baseBranch: 'develop' }), /origin-tracking ref/);
   git('update-ref', `refs/remotes/origin/${row.branch}`, b);
-  assert.deepEqual(capturePublication(row, { baseBranch: 'develop' }), publication);
+  assert.deepEqual(capturePublication(row, { pr, baseBranch: 'develop' }), publication);
   git('update-ref', '-d', `refs/remotes/origin/${row.branch}`);
   const retired = await resolve(); // The matched history and receipt already identify the verified output.
   assert.deepEqual([retired.checkout, retired.publication.head, retired.publication.removed, retired.repairsUsed],

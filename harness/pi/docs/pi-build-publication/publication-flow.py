@@ -13,12 +13,12 @@ with Diagram(
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10", "style": "dotted"},
 ):
     with Cluster("Fight provider | Coordinating Pi session"):
-        land = Node("stages.mjs + publication.mjs\n1. First Land: bind repository at dispatch; recheck at settlement\nExact ready PR is delivery evidence if the destination matches.\nRetain local closeout with the dispatch repository, even on drift.", nodeid="land")
-        intake = Node("workflow-extension.ts | Terminal input\nRoute a plain revision or Build command", nodeid="intake")
+        land = Node("stages.mjs + publication.mjs\n1. First Land: check original repository at preflight and admission\nCheck fetch and push destinations again at settlement.\nRetain local closeout with the original repository, even on drift.", nodeid="land")
+        intake = Node("workflow-extension.ts | Terminal input\nNew Build: record original GitHub repository\nRoute a plain revision or Build command", nodeid="intake")
         conversation = Node("Qualified, uncertain or read-only request\nContinue in conversation without claiming\nthe Build or allocating a checkout", nodeid="conversation")
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; check receipt, Git refs and live PR\nFor a legacy receipt, prove ancestry before trusting the head", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
-        closeout = Node("3a. Retained closeout | Keep commit and repair count\nMatch effective origin and push URL to the saved repository;\nthen check exact origin refs and all PR states", nodeid="closeout")
+        closeout = Node("3a. Retained closeout | Keep commit and repair count\nCompare receipt with original intake or legacy context.\nCheck fetch and push destinations before refs and PR history.", nodeid="closeout")
         pending = Node("4a. Land continuation | Recheck at worker binding\nUse only missing authorized publication effects;\nthen qualify outstanding cleanup separately", nodeid="pending")
         local = Node("Hold the affected delivery step only\nContinue independently authorized local work", nodeid="local")
         retained = Node("3b. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
@@ -32,6 +32,7 @@ with Diagram(
 
     intake >> Edge(label="Not a plain ordinary revision") >> conversation
     intake >> Edge(label="Check original Build") >> check
+    intake >> Edge(label="New Build: repository for first Land") >> land
     land >> Edge(label="Retained receipt with original repository") >> check
     check >> Edge(label="Status or TASK still done") >> report
     check >> Edge(label="Settled, unfinished Land") >> closeout

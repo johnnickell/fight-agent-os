@@ -13,12 +13,12 @@ const competingOpen = pr => fail(`Found a competing open PR ${pr} on the origina
 const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
   cwd, encoding: 'utf8', timeout: 10000, maxBuffer: 128 * 1024, stdio: ['ignore', 'pipe', 'pipe'],
 }));
+export const githubOriginRepo = origin => originUrl.exec(origin)?.[1];
 const repoFor = base => {
-  let origin;
-  try { origin = git(base, 'remote', 'get-url', 'origin'); }
+  try { return githubOriginRepo(git(base, 'remote', 'get-url', 'origin')); }
   catch { return; } // A local-only target cannot supply a GitHub publication binding.
-  return originUrl.exec(origin)?.[1];
 };
+export { repoFor as originRepo };
 const boundLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
   row.executionSettled === true && row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
 export const completedLand = row => boundLand(row) && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason;
@@ -158,16 +158,21 @@ export function checkoutRemoved({ base, checkout }) {
 }
 
 function checkDestination({ base }, repo, cwd) {
-  if (!repo || repoFor(base) !== repo) throw Error('The original publication repository is missing or changed');
-  if (cwd !== base && repoFor(cwd) !== repo) throw Error('The Land checkout origin does not match the original publication repository');
+  const fetchRepo = path => githubOriginRepo(git(path, 'remote', 'get-url', '--all', 'origin'));
+  if (!repo || !repoFor(base) || fetchRepo(base) !== repo) throw Error('The original publication repository is missing or changed');
+  if (cwd !== base && (!repoFor(cwd) || fetchRepo(cwd) !== repo)) throw Error('The Land checkout origin does not match the original publication repository');
   const push = git(cwd, 'remote', 'get-url', '--push', '--all', 'origin');
   if (originUrl.exec(push)?.[1] !== repo) throw Error('The Land checkout origin push destination does not match the original publication repository');
 }
 
-export function initialPublication(row, baseBranch, recordPath, historicalPR) {
-  const repo = repoFor(row.base);
-  if (!repo) return;
-  if (!checkoutRemoved(row)) checkDestination(row, repo, row.checkout);
+export function initialPublication(row, baseBranch, recordPath, historicalPR, originalRepo) {
+  const retired = checkoutRemoved(row), cwd = retired ? row.base : row.checkout;
+  const repo = originalRepo === undefined ? prUrl.exec(historicalPR)?.[1] : originalRepo;
+  if (!repo) {
+    if (repoFor(row.base) || repoFor(cwd)) throw Error('The original Build repository is missing or changed');
+    return;
+  }
+  checkDestination(row, repo, cwd);
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
   const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }) };
@@ -187,7 +192,10 @@ function checkedBase(row, expected) {
 
 export function capturePublication(row, expected) {
   const retired = checkoutRemoved(row);
-  if (expected?.repo) checkDestination(row, expected.repo, retired ? row.base : row.checkout);
+  const cwd = retired ? row.base : row.checkout;
+  const repo = expected?.repo ?? prUrl.exec(expected?.pr)?.[1];
+  if (repo) checkDestination(row, repo, cwd);
+  else if (repoFor(row.base) || repoFor(cwd)) throw Error('The original Build repository is missing or changed');
   const publication = observeOpen(row, checkedBase(row, expected), false, true);
   if (!publication) {
     const head = retired ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);

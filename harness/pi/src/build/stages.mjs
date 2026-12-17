@@ -6,7 +6,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { activeScope, admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkScopeStage, checkPreparedStage, checkPublicationStage, checkSyncRepairAccounting, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
+import { checkScopeStage, checkPreparedStage, checkPublicationStage, checkSyncRepairAccounting, claimBuild, originalBuildRepo, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, initialPublication, observeCloseout, recordLocalLand } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -111,7 +111,8 @@ export function prepareStage(ctx, request, { registry }) {
   const original = publication?.publication, reopening = publication?.reopening, closeout = publication?.closeout;
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const initial = workflow === 'build' && role === 'land' && !original && !closeout ?
-    () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr) : null;
+    () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr,
+      originalBuildRepo(request, ctx.sessionManager.getEntries())) : null;
   const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
   const retainReport = !!(original || reopening || scope || closeout);
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;

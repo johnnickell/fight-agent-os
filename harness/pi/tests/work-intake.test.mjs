@@ -170,9 +170,12 @@ test('Ask and What inspect one turn without replacing the selected workflow or i
 
 test('TASK-only recovery continues an untouched reservation after shell inspection and a legacy What', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/original.git');
   const initial = await adapter(cwd);
   await initial.input(command);
-  const { run } = initial.entries.at(-1).data;
+  const { run, publicationRepo } = initial.entries.at(-1).data;
+  assert.equal(publicationRepo, 'fixture/original');
+  git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/replacement.git');
   initial.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash' }] } });
   initial.append('fight-workflow-role-v3', { ...initial.entries[0].data, role: 'reviewer', skill: 'what', taskId: 'what' });
   await initial.close();
@@ -181,7 +184,8 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   assert.equal(result.action, 'transform', pi.notices.at(-1));
   assert.ok(result.text.includes(run));
   assert.match(result.text, /initial preparation/i);
-  assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
+  assert.deepEqual(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').map(e => e.data),
+    [{ task, run, publicationRepo }]);
   assert.equal(pi.entries.at(-1).data.skill, 'build');
   assert.equal(pi.entries.at(-1).data.checkout, null);
   assert.equal(existsSync(join(run, 'ledger.md')), false);

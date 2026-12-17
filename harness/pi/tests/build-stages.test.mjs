@@ -455,7 +455,11 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   git(root, 'init', '--bare', 'remote.git');
   const remote = join(root, 'remote.git');
   git(root, 'push', remote, 'develop');
-  git(root, 'remote', 'add', 'origin', 'git@github.com:fixture/target.git');
+  const original = 'git@github.com:fixture/target.git', replacement = 'git@github.com:fixture/other.git';
+  git(root, 'remote', 'add', 'origin', original);
+  writeFileSync(request.context, `- Target: \`fixture/target\`; origin \`${original}\`.\n`);
+  if (pushDrift) entries.push({ type: 'custom', customType: 'fight-build-intake-v1',
+    data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target' } });
   request.publicationBase = 'develop';
   request.record = join(request.checkout, 'planning/tasks/00561-TASK.md');
   mkdirSync(dirname(request.record), { recursive: true });
@@ -467,7 +471,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   preparedLedger(request);
   let prs = [];
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
-    if (command === 'gh') return JSON.stringify(prs);
+    if (command === 'gh') {
+      assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
+      return JSON.stringify(prs);
+    }
     if (command === 'git' && args[2] === 'ls-remote') return execute(command, args.map(arg => arg === 'origin' ? remote : arg), ...options);
     return execute(command, args, ...options);
   });
@@ -489,6 +496,29 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       headRefName: request.branch, headRefOid: git(request.checkout, 'rev-parse', 'HEAD'), baseRefName: 'develop' });
     creates++;
   };
+  if (sharedDrift || pushDrift) {
+    git(root, 'remote', 'set-url', 'origin', replacement);
+    if (pushDrift) writeFileSync(request.context, `- Target: \`fixture/other\`; origin \`${replacement}\`.\n`);
+    assert.throws(() => prepareStage(ctx, request, f.options), /original (?:Build|publication) repository.*(?:changed|disagrees)/i);
+    git(root, 'remote', 'set-url', 'origin', original);
+    writeFileSync(request.context, `- Target: \`fixture/target\`; origin \`${original}\`.\n`);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).role, 'reviewer');
+    const attempt = request.attempt;
+    request.attempt = join(dirname(request.context), 'first-admission-drift');
+    mkdirSync(request.attempt);
+    writeFileSync(join(request.attempt, 'request.md'), 'Check the original publication destination.');
+    if (pushDrift) git(root, 'config', 'extensions.worktreeConfig', 'true');
+    const e = engine(f, () => assert.fail('destination drift reached the worker'));
+    const refused = await runStage(e.pi, ctx, request, { registry: e.registry, dispatched() {
+      if (pushDrift) git(request.checkout, 'config', '--worktree', 'remote.origin.pushurl', replacement);
+      else git(root, 'remote', 'set-url', 'origin', replacement);
+    } });
+    assert.deepEqual([refused.reason, refused.admitted, refused.repairsUsed], ['stage-publication-changed', false, 0]);
+    assert.match(refused.publicationAdmissionError, pushDrift ? /push destination/ : /publication repository.*changed/);
+    if (pushDrift) git(request.checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl');
+    else git(root, 'remote', 'set-url', 'origin', original);
+    request.attempt = attempt;
+  }
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done'));
     commit('Close the accepted TASK locally');
@@ -521,6 +551,22 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     assert.throws(() => prepareStage(ctx, { ...review, repairsUsed: 1 }, f.options), /repair-accounting-changed/);
     if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
     else git(request.checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl');
+  }
+  if (sharedDrift) {
+    // Simulate a trusted older settlement that pinned the wrong repo, then restore the fixture for the control.
+    const bad = { ...first, localLand: { ...first.localLand, repo: 'fixture/other' } };
+    const index = entries.findIndex(({ data }) => data === first);
+    const receipt = join(first.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+    entries[index].data = bad;
+    writeFileSync(receipt, JSON.stringify(bad));
+    git(root, 'remote', 'set-url', 'origin', replacement);
+    assert.throws(() => prepareStage(ctx, request, f.options), /original Build repository.*disagrees/i);
+    const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+    assert.equal(local.localHead, head);
+    assert.match(local.issue, /original Build repository.*disagrees/i);
+    entries[index].data = first;
+    writeFileSync(receipt, bytes);
+    git(root, 'remote', 'set-url', 'origin', original);
   }
   if (!firstDraft && !pushDrift) {
     const interrupted = await run(({ record, settle }) => {

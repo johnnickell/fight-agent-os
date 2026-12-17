@@ -161,8 +161,11 @@ native intake supplied a directory, use one private `.runs/build/<TASK-ID>/<run>
 with `checkout` (absolute worktree path), `branch`, `head` (full commit), `repairsUsed` (zero) and `repairLimit`
 (the operator's starting total, or five if they did not set one). Keep that line unchanged when you update the
 running repair totals. Pi saves the run identity at intake and checks these facts before first dispatch, at
-recovery, and again before dispatch and child admission for a published revision. Missing or conflicting facts
-hold the affected action; restore them only from original evidence, not from current Git, guessed defaults
+recovery, and again before dispatch and child admission for a published revision. Native intake also records
+the GitHub repository for publication. In `context.md`, record `origin: ` followed by the resolved URL so an
+older run without the intake field can verify the same repository. If the original destination and current
+fetch or push destination disagree, hold publication only; keep verified local work and the recorded repair count.
+Missing or conflicting facts hold the affected action; restore them only from original evidence, not from current Git, guessed defaults
 or a repeated approval. Pi claims the shared task `active` directory for the validated run; do not create,
 replace or delete it yourself. One concise `ledger.md` records the operator's request and later scoped changes,
 permitted and excluded effects, project/TASK, checkout choice and resolved path, comparison base/head and PR

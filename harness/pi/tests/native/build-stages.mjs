@@ -708,13 +708,10 @@ const verifyPublishedLand = async (retained = false, coordinator) => {
   const pr = 'https://github.com/fight-fixtures/publication/pull/48';
   const a = git('rev-parse', 'HEAD');
   git('worktree', 'add', '-b', branch, checkout);
-  git('remote', 'add', 'origin', 'https://github.com/fight-fixtures/publication.git');
-  if (!retained) {
-    const remote = join(fixture, `${task}-publication.git`);
-    git('init', '--bare', remote);
-    git('remote', 'set-url', '--push', 'origin', remote);
-    assert.equal(git('remote', 'get-url', '--push', 'origin'), remote);
-  }
+  const origin = 'https://github.com/fight-fixtures/publication.git';
+  const remote = join(fixture, `${task}-publication.git`);
+  git('remote', 'add', 'origin', origin);
+  if (!retained) git('init', '--bare', remote);
   mkdirSync(bin);
   const originalPath = process.env.PATH;
   process.env.PATH = `${bin}:${originalPath}`;
@@ -740,7 +737,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     const context = join(run, 'context.md'), record = join(checkout, 'planning', 'tasks', `${task.slice(-5)}-TASK.md`);
     mkdirSync(attempt, { recursive: true });
     mkdirSync(dirname(record), { recursive: true });
-    writeFileSync(context, 'Controlled publication observation; no hosting writes.');
+    writeFileSync(context, `Controlled origin: \`${origin}\`. No hosting writes.`);
     writeFileSync(join(run, 'ledger.md'), 'Controlled original scope and publication.');
     const planning = `---\nid: ${task}\nkind: chore\ntitle: Disposable target record\nstatus: ready-for-agent\n---\n`;
     if (coordinator) {
@@ -796,7 +793,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
         before = { head, ledger: readFileSync(ledger), handoff: readFileSync(handoff),
           reports: reports.map(([, path]) => readFileSync(path)), dispatch: identity(dispatchLock),
           owner: readFileSync(ownerFile), ownerIdentity: identity(ownerFile) };
-        return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}' && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`);
+        return shell(`git -c remote.origin.pushurl='${remote}' push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}' && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`);
       }],
       () => ai.fauxAssistantMessage('Controlled Land settled; no real publication.'),
     ]);

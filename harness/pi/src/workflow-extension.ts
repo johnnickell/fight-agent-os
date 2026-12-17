@@ -6,8 +6,8 @@ import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
 import { admissionPrerequisite, approvalAfter, attemptEntry, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
-import { completedLand, publicationDiff } from './build/publication.mjs';
-import { requireRegisteredCheckout } from './build/target.mjs';
+import { completedLand, originRepo, publicationDiff } from './build/publication.mjs';
+import { requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { agentOsBase, requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
 import { inChildSessionContext } from '../vendor/pi-subagents/src/child-context.ts';
@@ -454,7 +454,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               workflow.input(event.text, event.source, hasSkill, persistRole, target ? { checkout: target.checkout,
                 kind: requested.checkout ? 'explicit' : 'default' } : undefined);
               mkdirSync(preparedRun, { mode: 0o700 });
-              pi.appendEntry(intakeType, { task, run: preparedRun });
+              pi.appendEntry(intakeType, { task, run: preparedRun, publicationRepo: originRepo(worktreeRoots(ctx.cwd)[0]) ?? null });
               publishWorkflow(manager, workflow);
             } catch (error) { releaseBuilds(sessionId, run.taskDir); throw error; }
             return { action: 'transform' as const, text: `${event.text}\n\n${target ? `${selectedCheckout(task, target)}\n` : ''}Native Pi reserved this Build's run at ${preparedRun}. Use that exact directory for the ledger, context and attempts.` };
