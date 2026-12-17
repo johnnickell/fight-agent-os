@@ -60,7 +60,7 @@ export function prepareStage(ctx, request, { registry }) {
   const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries);
   const refusal = stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication,
     workflow === 'build' ? entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data : undefined,
-    () => checkPublication()?.landRefusal);
+    checkPublication);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');

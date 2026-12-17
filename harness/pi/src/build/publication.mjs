@@ -147,7 +147,7 @@ export function verifyPublication(row, expected, allowMissing = false) {
 export function reconcileDraft(row, recorded, supplied, recovered = false) {
   const actual = observeExactPR(row, recovered ? checkedBase(row, recorded) : recorded);
   if (actual.head !== recorded.head && actual.head !== supplied) fail('The exact open PR head changed');
-  if (!actual.draft || recovered || actual.head !== row.publication.head || supplied) verifyDeliveryRef(row, actual);
+  verifyDeliveryRef(row, actual);
   return actual;
 }
 

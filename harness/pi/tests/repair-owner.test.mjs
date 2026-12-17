@@ -5,7 +5,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { prepareStage, runStage } from '../src/build/stages.mjs';
@@ -364,6 +364,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     try {
       const draft = capturePublication(row, { baseBranch: 'develop' });
       writeHistory({ ...row, publication: draft, provider: 'fixture', model: 'land', thinking: 'medium' });
+      const remote = join(recovered.run, 'disposable.git');
+      git('init', '--bare', remote);
+      draftRemote = remote;
+      const push = head => git('push', remote, `${head}:refs/heads/${row.branch}`);
+      push(b);
       const run = await resolve();
       assert.equal(run.revisionReady, false);
       assert.equal(run.publication.draft, true);
@@ -373,11 +378,6 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       checkPublicationStage(ctx, deliver, [entry]).check();
       assert.throws(() => checkPublicationStage(ctx, { ...deliver, head: a }, [entry]), /exact.*PR|draft/i);
       const anchor = entry, attempts = [anchor], created = [];
-      const remote = join(recovered.run, 'disposable.git');
-      git('init', '--bare', remote);
-      draftRemote = remote;
-      const push = head => git('push', remote, `${head}:refs/heads/${row.branch}`);
-      push(b);
       const record = ({ role, head, repair, repairsUsed }, extra = {}, observed = draft) => {
         const attempt = join(recovered.run, `draft-continuation-${attempts.length}`);
         mkdirSync(attempt); created.push(attempt);
@@ -400,7 +400,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         const pinned = { ...spec, provider: 'fixture', model: spec.role, thinking: 'medium' };
         let binding;
         const publication = () => binding ??= checkPublicationStage(ctx, pinned, attempts);
-        stageHistory(attempts, pinned, row.parent, () => publication()?.publication, undefined, () => publication()?.landRefusal);
+        stageHistory(attempts, pinned, row.parent, () => publication()?.publication, undefined, publication);
         return publication();
       };
       const qa = { ...request, role: 'qa' };
@@ -428,7 +428,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       let repaired;
       try {
         await expectUnexpectedReadyHeld();
-        await t.test('a verified Land no-start survives restart and same-head assessment', async () => {
+        await t.test('a verified Land no-start survives restart and same-head assessment', async t => {
           const before = readFileSync(file);
           const refused = record(deliver, { admitted: false, state: 'error', upstreamStatus: 'error',
             session: null, effective: null, reason: 'stage-fight-extensions-unavailable' });
@@ -470,10 +470,65 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             await assert.rejects(runStage({}, stageContext, stage('land'), { registry }), /extensions/i);
             assert.equal(checks, 1);
             assert.deepEqual(readFileSync(refusalPath), original);
-            record(qa, { admitted: false, state: 'error', upstreamStatus: 'error', session: null, effective: null,
+            const occupied = (stage, priorReportExpected) => record(stage, { state: 'not-started', admitted: false,
+              id: null, upstreamStatus: null, session: null, effective: null, reason: 'stage-report-retention-unverified',
+              reportRetentionCode: 'EEXIST', priorReportExpected });
+            const laterLand = occupied(deliver, null);
+            const landBackup = join(laterLand.attempt, 'prior-report.md');
+            writeFileSync(landBackup, 'Preserve the Land slot');
+            await t.test('every captured draft needs the exact live Git ref', async () => {
+              const admitted = ['reviewer', 'qa', 'land'].map(role => prepare(role).publication);
+              const ref = `refs/heads/${row.branch}`;
+              git('--git-dir', remote, 'update-ref', ref, a, b);
+              try {
+                await assert.rejects(resolve, /remote ref disagree/);
+                for (const role of ['reviewer', 'qa', 'land']) assert.throws(() => prepare(role), /remote ref disagree/);
+                for (const binding of admitted) assert.throws(binding.check, /remote ref disagree/);
+              } finally { git('--git-dir', remote, 'update-ref', ref, b, a); }
+              draftRemote = join(remote, 'unreadable');
+              try {
+                await assert.rejects(resolve, /Could not verify the delivery remote ref/);
+                for (const role of ['reviewer', 'qa', 'land']) assert.throws(() => prepare(role), /Could not verify the delivery remote ref/);
+                for (const binding of admitted) assert.throws(binding.check, /Could not verify the delivery remote ref/);
+              } finally { draftRemote = remote; }
+              for (const binding of admitted) binding.check();
+            });
+            await t.test('ordered role refusals preserve the original QA report snapshot and retention gate', async () => {
+              const later = await resolve();
+              assert.deepEqual([later.deliveryHead, later.repairsUsed, later.landRefusal], [b, 1, laterLand]);
+              const qaReceipt = join(blockedQA.attempt, 'sdk-outcome.json');
+              const saved = readFileSync(qaReceipt);
+              const qaBackup = join(blockedQA.attempt, 'prior-report.md');
+              const backup = readFileSync(qaBackup);
+              await assert.rejects(runStage({}, stageContext, stage('land'), { registry }), /backup.*occupied/i);
+              assert.equal(prepare('reviewer').refusal, undefined);
+              assert.equal(prepare('qa').refusal, blockedQA);
+              await assert.rejects(runStage({}, stageContext, stage('qa'), { registry }), /backup.*occupied/i);
+              const qaPath = blockedQA.priorReportExpected.path;
+              mkdirSync(dirname(qaPath), { recursive: true });
+              writeFileSync(qaPath, 'Changed bytes after the refused QA pinned an absent report');
+              try {
+                assert.throws(() => prepare('qa'), /cannot verify the prior canonical report/);
+                prepare('reviewer').publication.check();
+              } finally { rmSync(qaPath); }
+              assert.deepEqual(readFileSync(qaReceipt), saved);
+              assert.deepEqual(readFileSync(qaBackup), backup);
+              rmSync(qaBackup); // Restore QA's own prerequisite, independently of Land.
+              record(qa);
+              assert.equal(prepare('qa').refusal, undefined, 'settled QA ends only its own refusal');
+              assert.equal(prepare('land').refusal, laterLand);
+            });
+            const reviewer = { ...qa, role: 'reviewer' };
+            const blockedReview = occupied(reviewer, { path: join(row.base, '.runs/reviews', row.task, 'review.md'), digest: null });
+            rmSync(landBackup);
+            record(deliver, { publication: draft }); // Land settles at the same draft; Review still never started.
+            assert.equal((await resolve()).landRefusal, undefined);
+            assert.equal(prepare('reviewer').refusal, blockedReview);
+            assert.equal(prepare('qa').refusal, undefined);
+            record(reviewer, { admitted: false, state: 'error', upstreamStatus: 'error', session: null, effective: null,
               reason: 'unexplained-sdk-result' });
-            await assert.rejects(resolve, /verify.*qa.*settled/i);
-            assert.throws(() => prepare('reviewer'), /verify.*qa.*settled/i);
+            await assert.rejects(resolve, /verify.*reviewer.*settled/i);
+            assert.throws(() => prepare('qa'), /verify.*reviewer.*settled/i);
           } finally {
             setPR({ isDraft: true });
             writeFileSync(file, before);
@@ -1403,7 +1458,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             const attempts = [...history, ...captured, ...refused];
             const assessor = { ...qa, head: closed };
             const evidenceQA = checkPublicationStage(ctx, assessor, attempts);
-            assert.equal(stageHistory(attempts, assessor, row.parent, undefined, data, () => evidenceQA.landRefusal), undefined);
+            assert.equal(stageHistory(attempts, assessor, row.parent, undefined, data, () => evidenceQA), undefined);
             evidenceQA.check();
             assert.throws(admit, /must stay in draft until Land verifies readiness/);
             assert.throws(binding.check, /must stay in draft until Land verifies readiness/);

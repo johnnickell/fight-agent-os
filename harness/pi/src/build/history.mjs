@@ -23,9 +23,9 @@ export function admissionPrerequisite(row) {
 }
 export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK attempt at ${row.attempt} with its owning Pi session ${row.parent}. Verify whether it started and settle its effects before any replacement.`);
 
-export function refusedStage(entries, task, role) {
+export function refusedStage(entries, task) {
   const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
-  const index = role ? attempts.findLastIndex(({ data }) => data.role === role) : attempts.length - 1;
+  const index = attempts.length - 1;
   const row = attempts[index]?.data;
   const prerequisite = admissionPrerequisite(row);
   if (!prerequisite) return;
@@ -94,7 +94,7 @@ export function repairAllowance(ctx, task, limit) {
 
 // Admission guards over Build's existing append-only session evidence. This is
 // not a workflow scheduler: Build still inspects reports and chooses every stage.
-export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening, deliveryRefusal = () => undefined) {
+export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening, deliveryState = () => undefined) {
   const taskEntries = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task &&
     entry.data.workflow === request.workflow && (request.workflow !== 'sync' || entry.data.context === request.context));
   const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
@@ -115,20 +115,15 @@ export function stageHistory(entries, request, parentSession, publication = () =
       typeof request.repair !== 'boolean' || request.repair && request.role !== 'engineer') throw new Error('stage-repair-accounting-invalid');
   if (!previous && (request.repair || request.repairsUsed !== 0)) throw new Error('stage-repair-accounting-invalid: no prior repair record');
   let refusal = request.workflow === 'build' && refusedStage(entries, request.task);
-  const land = previous?.deliveryPublication && deliveryRefusal();
+  const delivery = previous?.deliveryPublication && deliveryState();
+  const land = delivery?.landRefusal;
   const freshFor = (row, keys) => keys.every(key => row[key] === request[key]) &&
     row.attempt !== request.attempt && row.parent === parentSession;
   const hold = row => new Error(`Use only a fresh ${row.role} attempt for the original Build candidate ${row.head} and unchanged repair accounting, after Pi verifies the prerequisite.`);
   const subject = ['head', 'branch', 'checkout', 'context', 'base', 'repair', 'repairLimit'];
-  if (land) {
-    if (!['land', 'reviewer', 'qa'].includes(request.role) || !freshFor(land, [...subject, 'repairsUsed'])) throw hold(land);
-    // The verified draft permits assessment while Land waits. Keep each role's own refusal in force.
-    if (request.role === 'land') refusal = land;
-    else {
-      const afterLand = entries.slice(entries.findIndex(entry => attemptEntry(entry) && entry.data === land) + 1);
-      refusal = refusedStage(afterLand, request.task, request.role);
-    }
-  }
+  const evidenceRole = ['land', 'reviewer', 'qa'].includes(request.role);
+  if (land && (!evidenceRole || !freshFor(land, [...subject, 'repairsUsed']))) throw hold(land);
+  if (evidenceRole && delivery?.refusals) refusal = delivery.refusals.get(request.role);
   if (refusal && !freshFor(refusal, [...subject, 'role'])) throw hold(refusal);
   if (previous && request.repairsUsed !== previous.repairsUsed + (request.repair && !refusal ? 1 : 0)) {
     throw new Error('stage-repair-accounting-changed');

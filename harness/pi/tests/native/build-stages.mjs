@@ -727,7 +727,10 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   if (draftJourney) writeFileSync(join(bin, 'git'), `#!${process.execPath}
 const {spawnSync} = require('node:child_process');
 const args = process.argv.slice(2);
-if (args.includes('ls-remote') && args.includes('origin')) args[args.indexOf('origin')] = ${JSON.stringify(remote)};
+if (args.includes('ls-remote') && args.includes('origin')) {
+  if (require('node:fs').existsSync(${JSON.stringify(join(bin, 'git-unavailable'))})) process.exit(72);
+  args[args.indexOf('origin')] = ${JSON.stringify(remote)};
+}
 const result = spawnSync('git', args, {stdio:'inherit',env:{...process.env,PATH:${JSON.stringify(originalPath)}}});
 process.exit(result.status ?? 1);
 `, { mode: 0o700 });
@@ -1178,7 +1181,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             writeFileSync(join(nextAttempt, 'request.md'), 'Verify and finish only the missing effects for this exact published head.');
             faux.setResponses([context => {
               const child = globalThis[Symbol.for('pi-subagents:manager')].getRecord(currentId).session;
-              const skill = child.resourceLoader.getSkills().skills.find(item => item.name === role);
+              const skill = child.resourceLoader.getSkills().skills.find(item => item.name === (role === 'reviewer' ? 'review' : role));
               assert.ok(skill);
               const prompt = JSON.stringify(context.messages.findLast(message => message.role === 'user'));
               if (role === 'land' && !heldDraft) {
@@ -1328,6 +1331,83 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               assert.equal(prerequisiteChecks, 1);
               assert.deepEqual(readFileSync(join(refusedLand, 'sdk-outcome.json')), originalRefusal);
             } finally { restoreRetryExtensions(); }
+            const makeAttempt = (label, role) => {
+              const attempt = join(run, label);
+              mkdirSync(attempt);
+              writeFileSync(join(attempt, 'request.md'), 'Check the exact candidate on the retained draft.');
+              return { ...stage, role, model: role, head: b, attempt };
+            };
+            const refuseRetention = async (label, role) => {
+              const request = makeAttempt(label, role);
+              const backup = join(request.attempt, 'prior-report.md');
+              writeFileSync(backup, `Controlled ${role} retention collision`);
+              const result = await call(reopened, 'fight_build_stage', request);
+              assert.equal(result.isError, true, text(result));
+              assert.equal(JSON.parse(text(result)).reason, 'stage-report-retention-unverified');
+              return { attempt: request.attempt, backup, receipt: readFileSync(join(request.attempt, 'sdk-outcome.json')) };
+            };
+            const blockedQA = await refuseRetention('draft-qa-retention-refusal', 'qa');
+            await next('reviewer', 'draft-review-during-qa-refusal', 'git rev-parse HEAD');
+            const blockedLand = await refuseRetention('draft-land-retention-refusal', 'land');
+            await reopened.reload();
+            const mixed = await recover(restarted);
+            assert.deepEqual([mixed.publication, mixed.repairsUsed, mixed.landRefusal.attempt], [observedPR, 2, blockedLand.attempt]);
+            const qaRetry = makeAttempt('draft-qa-held-after-land', 'qa');
+            const noBind = starts;
+            const expectHold = async (request, pattern) => {
+              const held = await call(reopened, 'fight_build_stage', request);
+              assert.equal(held.isError, true, text(held));
+              assert.match(text(held), pattern);
+              assert.equal(existsSync(join(request.attempt, 'sdk-outcome.json')), false);
+              assert.equal(starts, noBind);
+            };
+            await expectHold(qaRetry, /backup.*occupied/i);
+            const qaReport = reports[1][1];
+            writeFileSync(qaReport, 'Different bytes after the original QA refusal.');
+            try { await expectHold(qaRetry, /cannot verify the prior canonical report/i); }
+            finally { writeFileSync(qaReport, before.reports[1]); }
+            await expectHold({ ...stage, head: b, attempt: unexpected }, /backup.*occupied/i);
+
+            const remoteRef = `refs/heads/${branch}`, pinned = join(bin, 'published-head');
+            writeFileSync(pinned, b);
+            git('--git-dir', remote, 'update-ref', remoteRef, a, b);
+            try {
+              await assert.rejects(() => recover(restarted), /remote ref disagree/);
+              await expectHold(qaRetry, /remote ref disagree/);
+            } finally { git('--git-dir', remote, 'update-ref', remoteRef, b, a); }
+            const gitUnavailable = join(bin, 'git-unavailable');
+            writeFileSync(gitUnavailable, 'Controlled Git lookup failure');
+            try {
+              await assert.rejects(() => recover(restarted), /Could not verify the delivery remote ref/);
+              await expectHold(qaRetry, /Could not verify the delivery remote ref/);
+            } finally { unlinkSync(gitUnavailable); unlinkSync(pinned); }
+            const active = globalThis[Symbol.for('pi-subagents:manager')], spawnWithRef = active.spawn;
+            const prebind = makeAttempt('draft-review-ref-changes-before-binding', 'reviewer');
+            active.spawn = function (pi, ctx, agent, prompt, options) {
+              const before = options.beforeSessionStart;
+              return Reflect.apply(spawnWithRef, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+                writeFileSync(pinned, b);
+                git('--git-dir', remote, 'update-ref', remoteRef, a, b);
+                try { return before(child, signal); }
+                finally { git('--git-dir', remote, 'update-ref', remoteRef, b, a); unlinkSync(pinned); }
+              } }]);
+            };
+            try {
+              faux.setResponses([() => assert.fail('A stale draft cannot bind Review')]);
+              const held = await call(reopened, 'fight_build_stage', prebind);
+              assert.equal(held.isError, true, text(held));
+              const outcome = JSON.parse(text(held));
+              assert.deepEqual([outcome.reason, outcome.admitted, outcome.executionSettled], ['stage-publication-changed', false, true]);
+              assert.match(outcome.publicationAdmissionError, /remote ref disagree/);
+            } finally { active.spawn = spawnWithRef; }
+            for (const blocked of [blockedQA, blockedLand]) {
+              assert.deepEqual(readFileSync(join(blocked.attempt, 'sdk-outcome.json')), blocked.receipt);
+              renameSync(blocked.backup, `${blocked.backup}.preserved`);
+            }
+            const resumedQA = await next('qa', 'draft-qa-after-own-prerequisite-restored', 'git rev-parse HEAD');
+            assert.deepEqual(readFileSync(join(resumedQA.attempt, 'prior-report.md')), before.reports[1]);
+            assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
+            console.log('PASS: mixed no-start receipts preserve each role’s report and Git holds a stale draft at restart, admission and SDK binding');
             const pending = await next('land', 'pending-land-lost-read', `! ${fixtureGh} run watch ${b} && touch '${draft}-offline'`, true);
             assert.match(pending.publicationError, /could not be read/);
             assert.equal(pending.landReadiness, undefined);
