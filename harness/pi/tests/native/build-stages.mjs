@@ -1071,7 +1071,9 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             assert.equal(starts, before);
           } finally { unlinkSync(`${draft}-competing`); }
           assert.deepEqual(readFileSync(receipt), bytes);
-          assert.equal((await recover()).retryWarning, undefined);
+          const restoredDraft = await recover();
+          assert.equal(restoredDraft.retryWarning, undefined);
+          assert.equal(restoredDraft.landRefusal, undefined, 'A verified draft pin is not an active Land prerequisite');
           console.log('PASS: first Land could not bind to a substitute draft; QA extension refusal did not change the report or delay authorized Work');
           if (advancedDraft) {
             const after = async (spec, ...actions) => {
@@ -1105,7 +1107,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             const b = repaired.settledCandidate.head;
             assert.notEqual(a, b);
             await after(assign('reviewer', 'review-repaired-draft', 'Assess the revised implementation.', { head: b }),
-              () => writeReport(reviewPath, reportText('reviewer', b)));
+              () => writeReport(reviewPath, reviewReport(b, 'accept', 'Controlled repaired implementation.')));
             assert.equal(git('--git-dir', remote, 'rev-parse', `refs/heads/${branch}`), a);
             await after(assign('engineer', 'supply-revised-draft', 'Push only the reviewed candidate without force to the existing draft.', { head: b }),
               () => shell(`git push origin HEAD:refs/heads/${branch}`));
@@ -1115,7 +1117,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', b], { stdio: 'pipe' }));
             writeFileSync(tested, b);
             await after(assign('qa', 'hosted-qa-of-repair', 'Verify the actual hosted subject on the same draft.', { head: b }),
-              () => shell(`${fixtureGh} run watch ${b}`), () => writeReport(qaPath, reportText('qa', b)));
+              () => shell(`${fixtureGh} run watch ${b}`),
+              () => writeReport(qaPath, `# Controlled QA (not an independent verdict)\n- QA disposition: PASS\n- Candidate: ${b}\n- Tested checkout: ${b}\n`));
             const close = assign('land', 'close-after-repair', 'Close out the same draft, without claiming readiness for this head yet.', { head: b });
             const closed = await after(close, () => {
               writeFileSync(record, planning.replace('status: ready-for-agent', `status: done\npr: ${pr}`));

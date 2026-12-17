@@ -716,6 +716,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       prs[0].url = pr.replace('/71', '/72');
       assert.throws(() => prepareStage(ctx, next, f.options), /competing open PR.*\/72/);
       prs[0].url = pr;
+      assert.equal(prepareStage(ctx, next, f.options).publication.landRefusal, undefined);
     }
     const completed = ({ record, settle }) => { record.status = 'completed'; settle(); };
     let otherRefusal;

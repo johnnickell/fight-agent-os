@@ -1021,9 +1021,9 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (firstDraft) {
       // Verify destination and TASK identity as at first admission; the draft history owns its allowed heads.
       try {
-        if (draftRepo !== originalBuildRepo(anchor, entries)) throw Error('The original draft repository changed');
-        const { repo: _repo, ...live } = initialPublication({ ...anchor, head: deliveryHead }, published.baseBranch,
-          anchor.landRecord, reopening?.merged.pr, draftRepo, published.pr);
+        const { repo, ...live } = initialPublication({ ...anchor, head: deliveryHead }, published.baseBranch,
+          anchor.landRecord, reopening?.merged.pr, originalBuildRepo(anchor, entries), published.pr) ?? {};
+        if (repo !== draftRepo) throw Error('The original draft repository changed');
         if (!live.head || live.head !== published.head && live.head !== supplied) throw Error('The exact open PR head changed');
         actual = live;
       } catch (error) {
@@ -1064,7 +1064,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       }
     }
     return { publication: { ...actual, removed }, revisionReady: false, delivery: anchor.publication,
-      deliveryHead, deliveryReviewed, closeoutHead, readinessHold, landRefusal: landRefusal ?? firstDraft };
+      deliveryHead, deliveryReviewed, closeoutHead, readinessHold, landRefusal };
   }
   if (previous.publicationError) {
     throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
@@ -1532,7 +1532,9 @@ export function checkPublicationStage(ctx, request, entries) {
       verifyReplacementPublication(attempts, reopening, observed, old => checkPriorLand(run, old, entries, reopening.prepared));
     }
     if (readinessHold && (observed.removed || request.repair || !['reviewer', 'qa'].includes(request.role))) hold(readinessHold);
-    if (landRefusal?.landRecord && request.record !== join(request.checkout, landRefusal.landRecord)) hold('Use the original TASK record from the Land refusal');
+    if ([firstDraft, landRefusal].some(row => row?.landRecord && request.record !== join(request.checkout, row.landRecord))) {
+      hold('Use the original TASK record from the Land refusal');
+    }
     // For evidence work, a flag-only change does not replace the recovered PR or candidate.
     const matchesPinned = isDeepStrictEqual(pinned?.publication, observed) ||
       readinessHold && isDeepStrictEqual(pinned?.publication, { ...observed, draft: true });

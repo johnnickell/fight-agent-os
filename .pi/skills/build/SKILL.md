@@ -60,8 +60,8 @@ an earlier increase to that retry. If a writer is active, coordinate the affecte
 conflicting or missing evidence before retrying the operation; do not start a replacement Build. Follow
 [recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). An exact SDK
 no-start preserves the candidate, model, `repair` flag and usage. Reverify the refused operation's own
-prerequisite before retrying it; a different role neither acquires nor clears that obligation. Separately
-authorized same-head work can continue. For example, while QA reconciles its report backup, Work can supply
+prerequisite before retrying it. A separate assignment neither inherits nor clears that hold, even when the
+same role owns both assignments. For example, while QA reconciles its report backup, Work can supply
 the exact hosted subject without source changes or a repair debit. The no-start record grants no publication
 or cleanup authority. Do not replay a possibly started assignment.
 
@@ -295,8 +295,9 @@ of the recovered Review in an otherwise authorized Build.
 
 If QA or another required check needs hosted evidence, assign Work the exact authorized
 [publication prerequisite](../work/SKILL.md#supply-a-publication-prerequisite). Use the same Engineer role with
-`repair: false` and unchanged usage. After fresh independent Review of a repair on a held closeout draft, use
-this prerequisite to update that same draft if hosted QA needs it. Verify the live ref and PR after interruption;
+`repair: false` and unchanged usage. After fresh independent Review of a repair on a verified draft, including
+one pinned by a first Land refusal, use this prerequisite to update that same draft if hosted QA needs it.
+Verify the live ref and PR after interruption;
 return the verified URL, base and head to the waiting owner. Do not repeat Review solely because the reviewed
 commit was pushed or put on a draft. Do not open a draft if local verification suffices. “No push” holds
 publication, not independently permitted local work.
