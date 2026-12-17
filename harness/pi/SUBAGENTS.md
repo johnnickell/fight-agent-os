@@ -181,8 +181,9 @@ Call `fight_build_stage` with:
   delivery rules, not from the PR lookup. The branch must exist locally; a revision uses the original PR binding;
 - exact original per-role `provider`, `model`, `thinking`; finite `timeout` seconds, at most 21600;
 - `repairLimit` and `repairsUsed` from Pi's verified Build counts when shown, otherwise from the existing ledger
-  and verified recovery evidence. Only an Engineer repair sets `repair: true` and increments usage. Initial Work,
-  assessors and Land carry unchanged usage and `repair: false`.
+  and verified recovery evidence. Only an Engineer repair sets `repair: true`. The first dispatch reserves
+  one repair; a verified no-start can retry the same assignment without another debit under the
+  [Build rules](../../.pi/skills/build/SKILL.md#pin-models-then-launch-fresh-roles). Other stages carry unchanged usage and `repair: false`.
 
 Once the worker has settled, the operator can enter `/fight-repair-limit TASK-NNNNN TOTAL` in the owning
 Pi Build session. If it is closed, open Pi in the same repository and enter `/skill:build TASK-NNNNN` first.

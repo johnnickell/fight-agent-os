@@ -137,7 +137,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       ` ${row.role} did not start at ${row.attempt}. Before retrying that role, verify its original prerequisite and use ${row.branch} at ${row.head}, repair: ${row.repair}, with unchanged usage.`).join('') ?? '';
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}${landHold}${holds}${holds ? ' Continue separately authorized work on the same head under its own admission rules; keep prior reports and acceptance unchanged by the refusal.' : ''}`;
     if (run.readinessHold) return `${start} ${run.readinessHold} The exact retained candidate is ${run.deliveryHead} in ${run.previous.checkout}. Continue authorized independent evidence work on it under the normal report rules. No source changes, PR writes, closeout or cleanup; do not infer delivery. Keep ${counts(run)} unchanged.`;
-    if (!revision && run.publication && !run.publication.draft && (run.revisionReady || run.delivery || run.previous.cleanupOnly)) {
+    if (!revision && !run.restoration && run.publication && !run.publication.draft && (run.revisionReady || run.delivery || run.previous.cleanupOnly)) {
       return `${start} Pi verified that ${run.publication.pr} into ${run.publication.baseBranch} is ready at ${run.publication.head}. Check the remaining cleanup. If needed, finish it directly or assign cleanup-only Land within the original authority. Do not repeat closeout, push, readiness or independent assessment for cleanup. Keep ${counts(run)} unchanged.`;
     }
     if (run.closeout) {

@@ -487,7 +487,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.deepEqual(immediate.publication.publication, publication);
   assert.equal(immediate.publication.restoration.checkout, restored);
   await pi.close();
-  const resumed = await adapter(cwd, pi.entries, pi.sessionId);
+  let resumed = await adapter(cwd, pi.entries, pi.sessionId);
   const after = git(cwd, 'worktree', 'list', '--porcelain');
   const active = join(run, '../active');
   const resumedBefore = [...resumed.entries];
@@ -552,6 +552,23 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.deepEqual(resumed.entries.filter(row => row.customType === 'fight-build-sdk-attempt-v1').map(row => row.data), [land]);
   assert.equal(resumed.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
   advertised = head;
+  const refusedType = 'fight-build-sdk-attempt-v1';
+  const stopped = await runStage({ events: { on: () => () => {}, emit() {} } }, { ...ctx, ...resumed.ctx }, firstEngineer,
+    { registry, dispatched: identity => resumed.append(refusedType, { ...identity, executionSettled: false }) });
+  assert.deepEqual([stopped.reason, stopped.executionSettled, stopped.admitted, stopped.session, stopped.repairsUsed],
+    ['stage-publication-changed', true, false, null, 0]);
+  resumed.append(refusedType, stopped);
+  const freshEngineer = { ...firstEngineer, attempt: join(run, 'fresh-engineer-after-refusal') };
+  assert.throws(() => checkPublicationStage(resumed.ctx, freshEngineer, resumed.entries), /exact open PR head changed/);
+  advertised = head;
+  assert.deepEqual(checkPublicationStage(resumed.ctx, freshEngineer, resumed.entries).publication, publication);
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...freshEngineer, role: 'land' }, resumed.entries), /fresh Engineer/);
+  await resumed.close();
+  resumed = await adapter(cwd, resumed.entries, pi.sessionId);
+  const restoredRetry = await resumed.input(command);
+  assert.equal(restoredRetry?.action, 'transform', resumed.notices.at(-1));
+  assert.equal((await resumed.status()).workflow.checkout, restored);
+  assert.match(restoredRetry.text, /0 used, 5 approved/);
   git(restored, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Revision');
   const revised = git(restored, 'rev-parse', 'HEAD');
   assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');

@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
-import { legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
+import { canonical, legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
 import { completedLand, recoverableCloseout, recoverPublication, settledLand } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
@@ -68,6 +70,27 @@ export const reconcileStage = row => new Error(`Reconcile the ${row.role} SDK at
 
 const buildAttempts = (entries, task) => entries.filter(entry => attemptEntry(entry) && entry.data.task === task && entry.data.workflow === 'build');
 
+function retainedBeforeBinding(row) {
+  const copy = row.priorReport, observation = row.reportObservation;
+  const report = row.role === 'qa' ? join(row.base, '.runs/qa', row.task, 'qa.md') :
+    row.role === 'reviewer' ? join(row.base, '.runs/reviews', row.task, 'review.md') : undefined;
+  return !!report && /^TASK-\d{5}$/.test(row.task) && copy.path === join(row.attempt, 'prior-report.md') && copy.canonical === report &&
+    /^[a-f0-9]{64}$/.test(copy.digest) && observation?.path === report && observation.digest === copy.digest &&
+    observation.changed === false && observation.ownerSession === null && observation.candidate === row.head;
+}
+
+function verifyRetainedBeforeBinding(row) {
+  if (!row.priorReport) return;
+  try {
+    const { path, canonical: report, digest } = row.priorReport;
+    for (const file of [path, report]) {
+      const stat = lstatSync(file);
+      if (!stat.isFile() || stat.size < 1 || stat.size > 128 * 1024 || !canonical(file) ||
+          createHash('sha256').update(readFileSync(file)).digest('hex') !== digest) throw reconcileStage(row);
+    }
+  } catch { throw reconcileStage(row); }
+}
+
 function noStart(row, prior, previous) {
   const prerequisite = admissionPrerequisite(row);
   const checkout = row?.workflow === 'build' && row.reason === dirtyPrerequisiteCheckout;
@@ -79,11 +102,12 @@ function noStart(row, prior, previous) {
     row.upstreamStatus === null && prior === 0;
   if (row.route !== 'upstream-sdk-stage' || !(dispatched || preflight) || row.executionSettled !== true || row.admitted !== false ||
       row.acceptance !== false || row.session !== null || row.effective !== null || row.publication || row.publicationError ||
-      row.settledCandidate || row.landHead || row.retiredHead || row.landReadiness || row.localLand || row.outputHead || row.priorReport ||
+      row.settledCandidate || row.landHead || row.retiredHead || row.landReadiness || row.localLand || row.outputHead ||
+      row.priorReport && !(dispatched && prerequisite === 'extensions' && dispatchIdentity(row) && retainedBeforeBinding(row)) ||
       row.reportObservation?.changed || (publication ? !printable(row.publicationAdmissionError) : row.publicationAdmissionError) ||
       (prerequisite === 'scope' ? !row.scopeAdmissionError : row.scopeAdmissionError) ||
-      (checkout || publication) && (row.repair !== false || !dispatchIdentity(row) ||
-        row.priorReportError || row.reportRetentionError)) throw reconcileStage(row);
+      (checkout || publication) && (!dispatchIdentity(row) || row.priorReportError || row.reportRetentionError ||
+        row.repair && (!publication || row.role !== 'engineer' || row.repairsUsed < 1 || row.repairsUsed > row.repairLimit))) throw reconcileStage(row);
   return row;
 }
 
@@ -113,16 +137,16 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
           throw reconcileStage(row);
         }
         checkoutRefusal = row;
-      } else if (refusal && admissionPrerequisite(refusal)) {
-        if (held && !sameRefusalSubject(held, row)) throw reconcileStage(held);
+      } else if (refusal && (admissionPrerequisite(refusal) || refusal.repair)) {
+        if (held && (!sameRefusalSubject(held, row) || held.repair && held.requestDigest !== row.requestDigest)) throw reconcileStage(held);
         holds.set(row.role, row);
       } else if (!refusal && holds.size) {
         const bound = count === 1 && matchesDispatch(previous, row) && boundSettlement(row) &&
           sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus);
-        if (bound && held && sameRefusalSubject(held, row)) {
+        if (bound && held && sameRefusalSubject(held, row) && (!held.repair || held.requestDigest === row.requestDigest)) {
           verifyResolution(held, row);
           holds.delete(row.role);
-        } else if (!(bound && !held)) throw reconcileStage(row);
+        } else if (!(bound && (!held || held.repair && !row.repair))) throw reconcileStage(row);
       }
       if ([...holds.values()].some(hold => !sameCandidate(hold, historyCandidate(row), row))) throw reconcileStage(row);
       if (!holds.size) checkoutRefusal = undefined;
@@ -131,6 +155,7 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
     seen.set(row.attempt, count + 1);
   }
   if (checkoutRefusal) verifyCheckoutRefusal(checkoutRefusal);
+  for (const row of holds.values()) verifyRetainedBeforeBinding(row);
   return holds;
 }
 
@@ -251,7 +276,8 @@ export function stageHistory(entries, request, parentSession, publication = () =
   let checkoutRefusal;
   const holds = request.workflow === 'build' ? admissionRefusals(entries, request.task, replacement,
     row => { checkoutRefusal = row; }, verifyResolution) : new Map();
-  const refusal = holds.get(request.role);
+  const heldRole = holds.get(request.role);
+  const refusal = heldRole?.repair && !request.repair ? undefined : heldRole;
   const hold = row => new Error(`Use a fresh ${row.role} attempt for the original Build candidate ${row.head} and unchanged repair accounting after Pi verifies its prerequisite.`);
   const subject = { ...request, parent: parentSession };
   for (const row of holds.values()) {

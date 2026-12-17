@@ -254,6 +254,7 @@ export function initialPublication(row, baseBranch, recordPath, historicalPR, or
   checkDestination(row, repo, cwd);
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
+  if (expectedPR && pr && pr !== historicalPR && pr !== expectedPR) fail('The TASK record names a different PR from the verified draft');
   const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }), ...(expectedPR && { pr: expectedPR }) };
   const live = observeOpen(row, checkedBase(row, expected));
   if (live) verifyOriginHead(row, live);

@@ -247,9 +247,11 @@ GitHub-backed Land, pass `publicationBase`: the target's intended PR base from i
 verified local branch of that name. Do not select it from the PR being checked. Use the original ledger and
 verified stage outcomes for `repairLimit` and `repairsUsed`. Unknown accounting prevents guessing a debit,
 not unrelated work.
-Set `repair: true` only for Engineer repair and consume its cycle
-**before** dispatch; all other stages carry unchanged usage with `repair: false`. The host refuses reset/drift
-and unresolved execution across reloads; fresh host creation does not reset the original ledger. Runtime
+Set `repair: true` only for Engineer repair and reserve its cycle **before** dispatch. If Pi verifies that
+Engineer never bound, retry the original repair on the same candidate in a fresh attempt. Copy the original
+`request.md` unchanged and use the reserved count, even if no further repairs are available. Other stages
+carry unchanged usage with `repair: false`. A fresh host does not reset the ledger, and an uncertain attempt
+cannot reuse a reservation. Runtime
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
 writer provenance. Missing/unchanged/wrong-candidate reports, negative verdicts and SDK completed/steered/error
 states cannot substitute for the report inspection below. Do not assign ready publication to Land without current independent acceptance and the original invocation's

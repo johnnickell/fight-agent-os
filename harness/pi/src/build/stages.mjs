@@ -6,9 +6,9 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { activeScope, admissionPrerequisite, admissionRefusals, attemptEntry, dirtyPrerequisiteCheckout, priorReportChangedError, priorReportReadError, reconcileStage, restorationTransition, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkOutcomeReceipt, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, originalBuildRepo, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
+import { checkOutcomeReceipt, checkPreparedStage, checkPublicationStage, checkScopeStage, checkSyncRepairAccounting, claimBuild, initialLandPublication, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, initialPublication, landOutputHead, observeCloseout, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
+import { capturePublication, landOutputHead, observeCloseout, readinessObservation, recordLocalLand, verifyOriginHead, verifyReadyCleanup } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
@@ -102,7 +102,8 @@ export function prepareStage(ctx, request, { registry }) {
       !['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(request.thinking) ||
       request.thinking !== 'off' && !model.reasoning) fail('stage-model-unavailable');
   if (!Number.isSafeInteger(request.timeout) || request.timeout < 1 || request.timeout > 21600) fail('stage-timeout-invalid');
-  const requestFile = join(request.attempt, 'request.md'), assignment = document(requestFile);
+  const requestFile = join(request.attempt, 'request.md'), assignment = document(requestFile), requestDigest = digest(assignment);
+  if (refusal?.repair && refusal.requestDigest !== requestDigest) fail('Use the original reserved repair assignment on the exact candidate');
   if (['sdk-outcome.json', 'events.jsonl', 'sessions', 'pi-exit-code', 'exit-code', 'process.json', 'progress.log']
     .some(path => existsSync(join(request.attempt, path)))) fail('stage-attempt-not-fresh');
   const governing = ctx.getSystemPrompt?.()?.trim();
@@ -117,8 +118,8 @@ export function prepareStage(ctx, request, { registry }) {
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
   const closeout = publication?.closeout;
   const initial = workflow === 'build' && role === 'land' && !original && !closeout ?
-    () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr,
-      originalBuildRepo(request, ctx.sessionManager.getEntries()), replacementPublication?.pr) : null;
+    () => initialLandPublication(request, ctx.sessionManager.getEntries(), ctx.sessionManager.getSessionId(),
+      relative(request.checkout, request.record), reopening?.merged.pr, replacementPublication?.pr) : null;
   const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
   const retainReport = !!(original || reopening || scope || closeout || refusal);
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
@@ -150,7 +151,7 @@ export function prepareStage(ctx, request, { registry }) {
     if (refusal) checkReportRecovery(current, refusal);
   };
   const prepared = { workflow, sync, evidenceDir, publication, checkScope, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
-    definition, report, reportBefore, reportEvidence, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest: digest(assignment) };
+    definition, report, reportBefore, reportEvidence, refusal, checkRefusals, checkPrerequisiteCheckout, sameHeadPrerequisite, requestDigest };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
   }
@@ -407,17 +408,19 @@ export async function runStage(pi, ctx, request, options) {
           try { prepared.checkPrerequisiteCheckout(); }
           catch (error) { dirtyAtBinding = error.message === dirtyPrerequisiteCheckout; throw error; }
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
-          let bytes;
-          try {
-            bytes = priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, prepared.retainReport);
-          } catch (error) { priorReportError = error.message; fail('stage-prior-report-unverified'); }
-          try { priorReport = preserveReport(prepared, request.attempt, bytes); }
-          catch (error) { retentionError = error; fail('stage-report-retention-unverified'); }
           if (prepared.sync && !isDeepStrictEqual(syncScope(request, prepared.evidenceDir), prepared.sync)) fail('sync-pr-subject-changed');
           observedRecord = record;
           if (!watchRun(record)) fail('stage-run-changed');
-          try { binding = bindStageSession(child, assignment); session = child; }
-          catch (error) { extensionRefusal = error.message === 'stage-fight-extensions-unavailable'; throw error; }
+          try {
+            binding = bindStageSession(child, assignment, () => {
+              let bytes;
+              try { bytes = priorReportBytes(prepared.report, prepared.reportBefore, prepared.reportEvidence, prepared.retainReport); }
+              catch (error) { priorReportError = error.message; fail('stage-prior-report-unverified'); }
+              try { priorReport = preserveReport(prepared, request.attempt, bytes); }
+              catch (error) { retentionError = error; fail('stage-report-retention-unverified'); }
+            });
+            session = child;
+          } catch (error) { extensionRefusal = error.message === 'stage-fight-extensions-unavailable'; throw error; }
         },
       });
     save({ ...identity, id, state: 'dispatched', acceptance: false });

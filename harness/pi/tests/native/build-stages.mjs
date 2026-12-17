@@ -1013,12 +1013,66 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         assert.deepEqual(readFileSync(join(qaHeld.attempt, 'sdk-outcome.json')), qaReceipt);
         assert.deepEqual(readFileSync(qaPath), qaPrior);
         renameSync(qaBackup, `${qaBackup}.preserved`);
+        const interruptStartup = async (request, interrupt) => {
+          const manager = globalThis[Symbol.for('pi-subagents:manager')], { spawn } = manager;
+          manager.spawn = function (pi, ctx, agent, prompt, options) {
+            return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+              return interrupt(child, () => options.beforeSessionStart(child, signal));
+            } }]);
+          };
+          try {
+            faux.setResponses([() => assert.fail('A refused worker must not bind')]);
+            const outcome = await call(owner, 'fight_build_stage', request);
+            assert.equal(outcome.isError, true, text(outcome));
+            const row = JSON.parse(text(outcome));
+            assert.deepEqual([row.admitted, row.executionSettled, row.session, row.repairsUsed], [false, true, null, 2]);
+            return row;
+          } finally { manager.spawn = spawn; }
+        };
+        if (heldDraft) {
+          const retry = prepare('qa', 'qa-backup-then-extensions', 'Retry hosted QA after restoring its report storage.');
+          const blocked = await interruptStartup(retry, (child, start) => {
+            const loader = child.resourceLoader, { getExtensions } = loader;
+            loader.getExtensions = () => ({ ...getExtensions.call(loader), extensions: [] });
+            try { return start(); } finally { loader.getExtensions = getExtensions; }
+          });
+          assert.equal(blocked.reason, 'stage-fight-extensions-unavailable');
+          assert.equal(existsSync(join(retry.attempt, 'prior-report.md')), false);
+          await owner.reload();
+          assert.equal((await recover()).refusals[0].attempt, retry.attempt);
+          const observed = await doStage('engineer', 'verify-after-qa-extension-stop', 'Read the exact draft without changing any files.', list);
+          assert.equal(observed.admitted, true);
+          assert.deepEqual(readFileSync(qaPath), qaPrior);
+        }
         writeFileSync(tested, '0'.repeat(40));
         assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', a], { stdio: 'pipe' }));
         assert.equal(existsSync(`${draft}-ready`), false);
         writeFileSync(tested, a);
         await doStage('qa', 'hosted-qa', 'Probe the already open draft; require a hosted result at A.', `${list} && ${fixtureGh} run watch ${a}`);
         assert.equal(readFileSync(draft, 'utf8'), a);
+        if (heldDraft) {
+          const first = prepare('land', 'first-land-before-bind-failure', 'Close out only the exact existing draft.');
+          const unavailable = join(bin, 'git-unavailable');
+          const blocked = await interruptStartup(first, (_child, start) => {
+            writeFileSync(unavailable, 'controlled binding refusal');
+            try { return start(); } finally { unlinkSync(unavailable); }
+          });
+          assert.equal(blocked.reason, 'stage-publication-changed');
+          assert.deepEqual([blocked.landAdmission.pr, blocked.landAdmission.draft], [pr, true]);
+          const receipt = join(first.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+          await owner.reload();
+          assert.equal((await recover()).previous.attempt, first.attempt);
+          writeFileSync(`${draft}-competing`, 'same head; different PR');
+          try {
+            assert.match((await recover()).retryWarning, /Hold Land.*pull\/48.*competing.*pull\/49/);
+            const before = starts;
+            await refused(owner, stage, /competing open PR.*\/49/, 'first Land cannot bind to a substitute draft');
+            assert.equal(starts, before);
+          } finally { unlinkSync(`${draft}-competing`); }
+          assert.deepEqual(readFileSync(receipt), bytes);
+          assert.equal((await recover()).retryWarning, undefined);
+          console.log('PASS: first Land could not bind to a substitute draft; QA extension refusal did not change the report or delay authorized Work');
+        }
       }
     }
     const readinessEvidence = (attempt, head) => ({ attempt, pr, baseBranch, head, action: 'mark-ready-attempted',

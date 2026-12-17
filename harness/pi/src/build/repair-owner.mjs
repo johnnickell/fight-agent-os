@@ -318,6 +318,14 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
         verifyReplacement(old, active.data, replacementProgress(stages, active.data));
       }
     }
+    if (!publication) {
+      const firstDraft = firstLandAdmission(related, previous);
+      if (firstDraft) {
+        try { verifyInitialLand(previous, saved.evidence, firstDraft.landRecord, firstDraft.publicationBase,
+          active?.data.merged.pr, undefined, firstDraft); }
+        catch (error) { retryWarning = `Hold Land on ${firstDraft.landAdmission.pr}: ${error.message}`; }
+      }
+    }
   } catch (error) { hold(error.message); }
   if (publication?.removed || restoration?.afterEntry === latest.id) {
     return { ...recovery, publication, revisionReady, latest: latest.id, restoration,
@@ -364,7 +372,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed,
     limit: refusals.length || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
-    ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, ...(delivery && { delivery, deliveryHead, closeoutHead }), latest: latest.id }),
+    ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady: revisionReady && !restoration, legacyInput,
+      ...(delivery && { delivery, deliveryHead, closeoutHead }), latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(transition && { restorationTransition: transition }),
     ...(refusals.length && { refusals }), ...(readinessHold && { readinessHold }), ...(landRefusal && { landRefusal }),
@@ -598,6 +607,45 @@ export function originalBuildRepo(row, entries) {
     throw Error('The original Build repository disagrees with the saved project context');
   }
   return pin === undefined ? legacy : pin;
+}
+
+// A settled no-start can pin the first draft without establishing any Land output.
+function firstLandAdmission(attempts, subject) {
+  const start = attempts.findLastIndex(({ data }) => data.role === 'land' && data.admitted === true);
+  let original;
+  for (let index = start + 1; index < attempts.length; index++) {
+    const row = attempts[index].data, dispatch = attempts[index - 1]?.data;
+    const draft = row.landAdmission;
+    const dispatchedDraft = dispatch?.attempt === row.attempt && dispatch.landAdmission?.draft === true;
+    if (row.role !== 'land' || row.executionSettled !== true || row.admitted === true || row.cleanupOnly || row.revisionPublication ||
+        row.deliveryPublication || row.closeoutFrom || !(draft?.draft === true || dispatchedDraft)) continue;
+    if (!admissionRefusal(attempts, index) || !dispatchIdentity(row) || !draft?.repo || !draft.pr ||
+        draft.baseBranch !== row.publicationBase || draft.pr !== row.publicationPR || draft.branch !== row.branch ||
+        !['parent', 'task', 'base', 'context', 'checkout', 'branch'].every(key => row[key] === subject[key]) ||
+        dirname(row.attempt) !== dirname(row.context) || !printable(row.landRecord) || !row.landRecord ||
+        original && (!isDeepStrictEqual(original.landAdmission, draft) || original.landRecord !== row.landRecord)) {
+      throw Error('The first Land refusal does not match the exact admitted draft');
+    }
+    checkOutcomeReceipt(row);
+    original ??= row;
+  }
+  return original;
+}
+
+function verifyInitialLand(row, entries, record, baseBranch, historicalPR, replacementPR, firstDraft) {
+  const pinned = firstDraft?.landAdmission;
+  if (pinned && (record !== firstDraft.landRecord || baseBranch !== pinned.baseBranch || replacementPR && replacementPR !== pinned.pr)) {
+    throw Error('Use the original TASK record, publication base and exact draft verified at first Land');
+  }
+  const actual = initialPublication(row, baseBranch, record, historicalPR, originalBuildRepo(row, entries), pinned?.pr ?? replacementPR);
+  if (pinned && !isDeepStrictEqual(actual, pinned)) throw Error('The exact draft recorded at first Land changed');
+  return actual;
+}
+
+export function initialLandPublication(row, entries, parent, record, historicalPR, replacementPR) {
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.workflow === 'build' && entry.data.task === row.task);
+  const firstDraft = firstLandAdmission(attempts, { ...row, parent });
+  return verifyInitialLand(row, entries, record, row.publicationBase, historicalPR, replacementPR, firstDraft);
 }
 
 function legacyLocalHead(row) {
@@ -1000,32 +1048,37 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   if (previous.publicationError) {
     throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
   }
-  if (restoration && previous.publicationAdmissionError) {
+  if (restoration && previous.admitted === false) {
     const anchor = attempts.findIndex(entry => entry.id === restoration.afterEntry);
     const land = attempts[anchor]?.data;
     if (!validRestoration(land, restoration)) throw Error('The refusal has no matching restored publication');
     const publication = restoredPublication;
     const mismatch = () => Error('The restored publication refusal or dispatch does not match the unchanged candidate');
     let index = attempts.length - 1;
-    while (index > anchor && attempts[index].data.publicationAdmissionError) {
-      const row = attempts[index].data, dispatch = attempts[index - 1].data;
-      if (index - 1 <= anchor || !admissionRefusal(attempts, index) || !row.id || !printable(row.id) || row.upstreamStatus !== 'error' ||
-          row.publication != null || row.priorReport || !matchesDispatch(dispatch, row) || !dispatchIdentity(dispatch) ||
-          !isDeepStrictEqual(dispatch.revisionPublication, publication) || row.checkout !== restoration.checkout ||
+    while (index > anchor && attempts[index].data.admitted === false) {
+      const row = attempts[index].data, start = index - (row.state === 'not-started' ? 0 : 1);
+      if (start <= anchor || !admissionRefusal(attempts, index) ||
+          !isDeepStrictEqual(row.revisionPublication, publication) || row.checkout !== restoration.checkout ||
           ['workflow', 'parent', 'task', 'base', 'branch', 'context'].some(key => row[key] !== land[key]) ||
           ['head', 'repairsUsed', 'repairLimit'].some(key => row[key] !== previous[key]) ||
           dirname(row.attempt) !== dirname(land.attempt)) throw mismatch();
-      stageHistory(entries.slice(0, entries.indexOf(attempts[index - 1])), row, land.parent, () => publication);
+      stageHistory(entries.slice(0, entries.indexOf(attempts[start])), row, land.parent, () => publication);
       checkReceipt(row);
-      index -= 2;
+      index = start - 1;
+    }
+    if (revisionEdits(restoration.checkout)) throw Error('The restored checkout is not clean');
+    if (index === anchor) {
+      if (previous.head !== publication.head || readCandidate(restoration.checkout).head !== publication.head ||
+          attempts.slice(anchor + 1).some(({ data }) => data.role !== 'engineer' || data.repair)) throw mismatch();
+      checkReceipt(land);
+      return { publication, revisionReady: true };
     }
     const preceding = attempts[index].data;
     const { head, branch } = historyCandidate(preceding);
-    if (index <= anchor || preceding.executionSettled !== true || preceding.admitted !== true || preceding.state !== 'completed' ||
+    if (preceding.executionSettled !== true || preceding.admitted !== true || preceding.state !== 'completed' ||
         preceding.checkout !== restoration.checkout || !isDeepStrictEqual(preceding.revisionPublication, publication) ||
         head === publication.head || head !== previous.head || branch !== previous.branch) throw mismatch();
     checkReceipt(preceding);
-    if (revisionEdits(restoration.checkout)) throw Error('The restored checkout is not clean');
     return { publication };
   }
   const retries = [];

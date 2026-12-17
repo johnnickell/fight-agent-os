@@ -122,6 +122,60 @@ test('before a draft, a QA backup refusal holds QA but not independent same-head
   assert.equal(prepareStage(ctx, review, options).refusal, undefined);
 });
 
+test('QA extension refusal does not block same-head work, including an older verified backup', async t => {
+  const f = fixture(t, 'engineer', true), { request, ctx, entries, options, registry } = f;
+  const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', data });
+  const fresh = name => {
+    const attempt = join(dirname(request.attempt), name);
+    mkdirSync(attempt); writeFileSync(join(attempt, 'request.md'), 'Assess the same candidate.');
+    return { ...request, role: 'qa', attempt };
+  };
+  const qa = fresh('blocked-qa'), occupied = join(qa.attempt, 'prior-report.md');
+  const report = join(request.base, '.runs/qa', request.task, 'qa.md');
+  mkdirSync(dirname(report), { recursive: true });
+  const bytes = 'Original canonical QA bytes.';
+  writeFileSync(report, bytes);
+  writeFileSync(occupied, 'Unrelated retained evidence.');
+  append(await runStage({}, ctx, qa, options));
+  rmSync(occupied);
+  const retry = fresh('qa-extension-refusal');
+  let record;
+  registry.getRecord = () => record;
+  registry.spawn = (_pi, _ctx, _profile, _prompt, { beforeSessionStart, signal }) => {
+    record = { id: 'refused-by-extensions', rootSessionId: 'actual-parent', status: 'running', startedAt: 1,
+      abortController: new AbortController() };
+    record.promise = Promise.resolve().then(() => {
+      const child = f.child(retry.attempt);
+      child.resourceLoader.getExtensions = () => ({ errors: [new Error('controlled loader error')], extensions: [] });
+      assert.throws(() => beforeSessionStart(child, signal), /stage-fight-extensions-unavailable/);
+      record.status = 'error';
+    });
+    return record.id;
+  };
+  const stopped = await runStage({ events: { on: () => () => {}, emit() {} } }, ctx, retry,
+    { ...options, dispatched: identity => append({ ...identity, executionSettled: false }) });
+  append(stopped);
+  assert.deepEqual([stopped.reason, stopped.executionSettled, stopped.admitted, stopped.session, stopped.repairsUsed],
+    ['stage-fight-extensions-unavailable', true, false, null, 0]);
+  const next = fresh('qa-after-extension'), backup = join(retry.attempt, 'prior-report.md');
+  assert.equal(prepareStage(ctx, request, options).refusal, undefined);
+  assert.equal(existsSync(backup), false);
+  assert.equal(prepareStage(ctx, next, options).refusal, stopped);
+  const legacy = { ...stopped, priorReport: { path: backup, canonical: report,
+    digest: createHash('sha256').update(bytes).digest('hex') } };
+  writeFileSync(backup, bytes);
+  writeFileSync(join(retry.attempt, 'sdk-outcome.json'), JSON.stringify(legacy));
+  entries.at(-1).data = legacy;
+  assert.equal(prepareStage(ctx, next, options).refusal, legacy);
+  assert.equal(prepareStage(ctx, request, options).refusal, undefined);
+  for (const path of [backup, report]) {
+    writeFileSync(path, 'Conflicting bytes.');
+    assert.throws(() => prepareStage(ctx, request, options), /Reconcile the qa SDK attempt/);
+    writeFileSync(path, bytes);
+  }
+  assert.equal(readFileSync(report, 'utf8'), bytes);
+});
+
 test('a pre-bind dirty checkout refusal preserves QA’s hold and allows fresh same-head work after restoration', async t => {
   const { request, ctx, entries, options, registry } = fixture(t, 'engineer', true);
   const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', data });
@@ -546,7 +600,7 @@ test('Land settles after retiring its own linked checkout', async t => {
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
-  'conflicting committed PR', 'interrupted PR checkpoint']) test(`Land settlement records local output: ${scenario}`, async t => {
+  'conflicting committed PR', 'interrupted PR checkpoint', 'first draft refusal', 'reserved repair refusal']) test(`Land settlement and admission: ${scenario}`, async t => {
   const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
@@ -626,6 +680,80 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     if (pushDrift) git(request.checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl');
     else git(root, 'remote', 'set-url', 'origin', original);
     request.attempt = attempt;
+  }
+  if (scenario.endsWith('refusal')) {
+    push(); create(true);
+    const repair = scenario === 'reserved repair refusal';
+    const fresh = (role, name, repairsUsed = request.repairsUsed, repair = false) => {
+      const attempt = join(dirname(request.context), name);
+      mkdirSync(attempt);
+      writeFileSync(join(attempt, 'request.md'), 'Continue only the original assignment.');
+      return { ...request, role, attempt, repair, repairsUsed };
+    };
+    if (repair) {
+      request.repairLimit = 1;
+      preparedLedger(request);
+      const land = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+      assert.equal(land.publication?.pr, pr);
+      Object.assign(request, fresh('engineer', 'reserve-repair', 1, true));
+    }
+    const tryBinding = async (spec, beforeBinding, complete) => {
+      const e = engine({ ...f, request: spec }, complete);
+      const outcome = await runStage(e.pi, ctx, spec, { registry: e.registry, dispatched(identity) {
+        append({ ...identity, executionSettled: false }); beforeBinding();
+      } });
+      append(outcome);
+      return outcome;
+    };
+    const refused = await tryBinding(request, () => { remoteUnavailable = true; }, () => assert.fail('Worker bound with unknown live ref'));
+    assert.deepEqual([refused.reason, refused.executionSettled, refused.admitted, refused.session, refused.repairsUsed],
+      ['stage-publication-changed', true, false, null, repair ? 1 : 0]);
+    remoteUnavailable = false;
+    const receipt = join(refused.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+    const next = fresh(request.role, 'retry-same-assignment', request.repairsUsed, repair);
+    if (!repair) {
+      assert.equal(refused.landAdmission?.pr, pr);
+      prs[0].url = pr.replace('/71', '/72');
+      assert.throws(() => prepareStage(ctx, next, f.options), /competing open PR.*\/72/);
+      prs[0].url = pr;
+    }
+    const review = fresh('reviewer', 'independent-review');
+    const assessed = await tryBinding(review, () => {}, ({ record, settle }) => { record.status = 'completed'; settle(); });
+    assert.equal(assessed.admitted, true);
+    if (repair) {
+      writeFileSync(receipt, JSON.stringify({ ...refused, session: randomUUID() }));
+      assert.throws(() => prepareStage(ctx, next, f.options), /Reconcile the engineer SDK attempt/);
+      writeFileSync(receipt, bytes);
+      assert.throws(() => prepareStage(ctx, { ...next, repairsUsed: 2 }, f.options), /accounting|unchanged repair/);
+      const other = fresh('engineer', 'changed-assignment', 1, true);
+      writeFileSync(join(other.attempt, 'request.md'), 'Replace the original assignment.');
+      assert.throws(() => prepareStage(ctx, other, f.options), /original.*repair|repair.*assignment/i);
+    } else {
+      prs[0].url = pr.replace('/71', '/72');
+      assert.throws(() => prepareStage(ctx, next, f.options), /competing open PR.*\/72/);
+      prs[0].url = pr;
+      const stopped = await tryBinding(next, () => { prs[0].url = pr.replace('/71', '/72'); },
+        () => assert.fail('Land bound on a substitute PR'));
+      assert.equal(stopped.reason, 'stage-publication-changed');
+      prs[0].url = pr;
+      next.attempt = fresh('land', 'restored-draft-retry').attempt;
+    }
+    const admitted = await tryBinding(next, () => {}, ({ record, settle }) => {
+      if (repair) git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+        'commit', '--allow-empty', '-m', 'Complete the reserved repair');
+      record.status = 'completed'; settle();
+    });
+    assert.equal(admitted.admitted, true);
+    assert.equal(admitted.repairsUsed, refused.repairsUsed);
+    assert.equal((repair ? admitted.deliveryPublication : admitted.landAdmission)?.pr, pr);
+    if (repair) {
+      const revised = { ...fresh('reviewer', 'review-repair'), head: admitted.settledCandidate.head };
+      assert.notEqual(revised.head, next.head);
+      assert.equal(prepareStage(ctx, revised, f.options).refusal, undefined);
+    }
+    assert.deepEqual(readFileSync(receipt), bytes);
+    assert.deepEqual([pushes, creates], [1, 1]);
+    return;
   }
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));

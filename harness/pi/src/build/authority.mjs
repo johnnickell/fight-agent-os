@@ -50,7 +50,7 @@ export function checkStageExtensions(loaded, requiredExtensions) {
 }
 
 /** Bind one actual fresh stage before upstream initializes its extensions */
-export function bindStageSession(session, assignment) {
+export function bindStageSession(session, assignment, beforeBind) {
   const manager = session.sessionManager;
   const definition = stageDefinition(assignment.workflow ?? 'build', assignment.role, assignment.cleanupOnly ? 'cleanup-only' : assignment.sync?.action);
   if (!manager || state.stages.has(manager) || session.messages?.length !== 0 ||
@@ -68,6 +68,7 @@ export function bindStageSession(session, assignment) {
       !session.extensionRunner?.hasHandlers('session_start')) fail('stage-session-api-unavailable');
   checkStageExtensions(session.resourceLoader.getExtensions(), assignment.requiredExtensions);
   if (!assignment.instructions.every(content => content && session.systemPrompt.includes(content))) fail('stage-governing-context-missing');
+  beforeBind?.();
   rememberSdkSession(manager);
   const binding = { ...assignment, sessionId: manager.getSessionId(), live: true };
   state.stages.set(manager, binding);
