@@ -101,14 +101,32 @@ final class Recovery
      *
      * @phpstan-param Operation $operation
      * @phpstan-param callable(?string, list<string>): mixed $effect
+     * @phpstan-param list<string> $tags Explicit direct-build destinations
+     * @phpstan-param list<string> $composeOptions Global options of the actual Compose command
+     * @phpstan-param list<string>|null $composeBuild Arguments to the read-only Compose build plan, if supported
      */
-    public static function change(Installation $installation, string $operation, callable $effect): mixed
-    {
+    public static function change(
+        Installation $installation,
+        string $operation,
+        callable $effect,
+        array $tags = [],
+        array $composeOptions = [],
+        ?array $composeBuild = null
+    ): mixed {
         if (!$installation->isolated) {
             return $effect(null, []);
         }
 
-        $change = static function (self $store, ?array $record) use ($effect, $operation): mixed {
+        $change = static function (
+            self $store,
+            ?array $record
+        ) use (
+            $effect,
+            $operation,
+            $tags,
+            $composeOptions,
+            $composeBuild
+        ): mixed {
             if ($record === null) {
                 $store->inventory(null);
                 Native::require(
@@ -130,8 +148,11 @@ final class Recovery
             if ($operation === 'compose-build' || $operation === 'compose-start') {
                 $record['compose_change'] = $change;
                 $fragment = $store->composeFragment($record['allocation'], $change, $storageLabels);
+                if ($composeBuild !== null) {
+                    $record['build_tags'] = $store->composeBuildTags($fragment, $composeOptions, $composeBuild);
+                }
             } elseif ($operation === 'docker-build') {
-                $record['build_change'] = $change;
+                $record['build_tags'] = [$change => $store->localTags($tags)];
                 $arguments = ['--label', self::BUILD_LABEL.'='.$change];
             } elseif ($operation === 'docker-run') {
                 $record['run_change'] = $change;
@@ -545,16 +566,16 @@ final class Recovery
         $operation = $record['operation'] ?? null;
         $compose = $changing ? $this->composeProof($record) : null;
         $composeChange = $compose === null ? null : $record['compose_change'];
-        // Older pending Compose records still have container and image evidence, but no storage evidence.
+        // Older pending Compose records can prove containers, but cannot prove tag destinations.
         $proof = $changing ? match ($operation) {
-            'compose-build' => ['build' => $composeChange],
-            'compose-start' => ['build' => $composeChange, 'compose' => $compose, 'storage' => $composeChange],
-            'docker-build' => ['build' => self::changeIdentity($record['build_change'] ?? null)],
-            'docker-run' => ['run' => self::changeIdentity($record['run_change'] ?? null)],
-            null => [
+            'compose-build', 'docker-build' => ['builds' => $record['build_tags'] ?? []],
+            'compose-start' => [
+                'builds'  => $record['build_tags'] ?? [],
                 'compose' => $compose,
-                'build'   => $composeChange ?? self::changeIdentity($record['build_change'] ?? null)
+                'storage' => $composeChange
             ],
+            'docker-run' => ['run' => self::changeIdentity($record['run_change'] ?? null)],
+            null => ['compose' => $compose],
             default => []
         } : [];
         $live = $this->inventory($record['allocation'], $proof, $storageLabels);
@@ -621,7 +642,12 @@ final class Recovery
         $owned = $this->installation->recoveryDeclarations($allocation);
         $fragment = [];
         foreach ($owned['builds'] as $service) {
-            $fragment['services'][$service]['build']['labels'][self::BUILD_LABEL] = $change;
+            // An image built for one service must not authorize another service's tags.
+            $fragment['services'][$service]['build']['labels'][self::BUILD_LABEL] = substr(
+                hash('sha256', $change."\0".$service),
+                0,
+                32
+            );
         }
         if ($storageLabels !== null) {
             foreach (['networks', 'volumes'] as $kind) {
@@ -636,6 +662,84 @@ final class Recovery
         }
 
         return $fragment;
+    }
+
+    /**
+     * Maps the selected Compose build targets' exact tags to their service-specific proof
+     *
+     * @phpstan-param array<string,mixed> $fragment
+     * @phpstan-param list<string> $options
+     * @phpstan-param list<string> $selection
+     *
+     * @return array<string,list<string>>
+     */
+    private function composeBuildTags(array $fragment, array $options, array $selection): array
+    {
+        if (!isset($fragment['services'])) {
+            return [];
+        }
+        $installation = $this->installation;
+        for ($i = 0; isset($options[$i]); ++$i) {
+            [$option, $value] = array_pad(explode('=', $options[$i], 2), 2, null);
+            $value ??= $options[++$i] ?? '';
+            if ($option === '--profile' && $value !== '') {
+                continue;
+            }
+            if (!in_array($option, ['-f', '--file'], true) || $value === '-') {
+                return [];
+            }
+            $file = str_starts_with($value, '/') ? $value : $installation->checkout.'/'.$value;
+            // Do not read a stream twice or use a partial model to predict its possible outputs.
+            if (!is_file($file) || is_link($file)) {
+                return [];
+            }
+        }
+        [$exit, $json] = Native::process(
+            [...$installation->compose(), ...$options, 'build', '--print', ...$selection],
+            $installation->checkout,
+            Installation::environment(true),
+            capture: true,
+            input: ''
+        );
+        $plan = $exit === 0 ? json_decode($json, true) : null;
+        $builds = [];
+        foreach ($plan['group']['default']['targets'] ?? [] as $name) {
+            $target = $plan['target'][$name] ?? [];
+            $service = $target['labels']['com.docker.compose.service'] ?? '';
+            $label = $fragment['services'][$service]['build']['labels'][self::BUILD_LABEL] ?? null;
+            if (
+                $label !== null && ($target['labels']['com.docker.compose.project'] ?? null) === $installation->project
+                && ($target['output'] ?? null) === ['type=docker']
+            ) {
+                $builds[$label] = $this->localTags($target['tags'] ?? []);
+            }
+        }
+
+        return $builds;
+    }
+
+    /**
+     * Normalizes supported destinations to the spelling in Docker's local tag inventory
+     *
+     * @phpstan-param list<string> $destinations
+     *
+     * @return list<string>
+     */
+    private function localTags(array $destinations): array
+    {
+        $tags = [];
+        $prefix = preg_quote($this->installation->project.'-', '~');
+        $pattern = sprintf(
+            '~^(?:(?:docker\.io|index\.docker\.io)/(?:library/)?)?(%s[a-z0-9_.-]+)(?::([\w][\w.-]*))?$~D',
+            $prefix
+        );
+        foreach ($destinations as $destination) {
+            if (preg_match($pattern, $destination, $parts) === 1) {
+                $tags[] = $parts[1].':'.($parts[2] ?? 'latest');
+            }
+        }
+
+        return array_values(array_unique($tags));
     }
 
     /**
@@ -675,14 +779,20 @@ final class Recovery
             Native::require(@unlink($path), 'Cannot clear the pending Compose input');
         }
         if ($forget) {
-            unset($record['operation'], $record['compose_change'], $record['build_change'], $record['run_change']);
+            unset(
+                $record['operation'],
+                $record['compose_change'],
+                $record['build_change'],
+                $record['build_tags'],
+                $record['run_change']
+            );
         }
     }
 
     /**
      * Lists project-labeled objects and task image tags without reading settings or secrets
      *
-     * @phpstan-param array<string,?string> $proof
+     * @phpstan-param array{builds?:array<string,list<string>>,compose?:?string,run?:?string,storage?:?string} $proof
      * @phpstan-param StorageLabels|null $storageLabels
      *
      * @phpstan-return Inventory
@@ -736,8 +846,8 @@ final class Recovery
                     $fromRun = isset($proof['run']) && ($labels[self::RUN_LABEL] ?? null) === $proof['run'];
                     $result[$key]['changed'] = $fromCompose || $fromRun;
                 } elseif ($noun === 'image') {
-                    $result[$key]['changed'] = isset($proof['build'])
-                        && ($labels[self::BUILD_LABEL] ?? null) === $proof['build'];
+                    $build = $labels[self::BUILD_LABEL] ?? '';
+                    $result[$key]['changed'] = in_array($id, $proof['builds'][$build] ?? [], true);
                 } else {
                     if ($noun === 'volume') {
                         $result[$key]['driver'] = $item['driver'];

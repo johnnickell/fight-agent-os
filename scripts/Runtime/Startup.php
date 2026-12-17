@@ -70,15 +70,18 @@ final class Startup
         }
         $composeArguments = $installation->compose();
         $environment = Installation::environment($isolated);
+        $buildProfile = ['--profile', 'https'];
         if ($build) {
             return Recovery::change(
                 $installation,
                 'compose-build',
                 static fn (?string $allocation, array $proof): int => Native::process(
-                    [...$composeArguments, ...$proof, '--profile', 'https', 'build'],
+                    [...$composeArguments, ...$proof, ...$buildProfile, 'build'],
                     $checkout,
                     $environment
-                )[0]
+                )[0],
+                composeOptions: $buildProfile,
+                composeBuild: []
             );
         }
         if ($isolated || $shared) {
@@ -120,9 +123,11 @@ final class Startup
                 $checkout,
                 $environment,
                 input: $input
-            )
+            ),
+            composeOptions: $buildOnly ? $buildProfile : [],
+            composeBuild: $buildOnly ? [] : null
         );
-        $apply(['--profile', 'https', 'build'], buildOnly: true);
+        $apply([...$buildProfile, 'build'], buildOnly: true);
         if ($prepareOutputs !== null) {
             $prepareOutputs();
         }

@@ -79,10 +79,14 @@ teardown intent. Use `bin/runtime setup` for unfinished configuration. If `chang
 want to keep using the runtime, repeat the selected runtime command. If you want to retire it, run the
 exact-path `bin/down` instead. If the interrupted Docker command is still running, let it finish before retrying.
 
-Recovery checks the same evidence after a successful command and after an interruption. A build can add or
-replace image tags only; the resulting image must carry the pending build's one-use label. This can change an
-image ID even when its layers are cached. A direct `bin/runtime docker run` can add a container only if it carries
-that run's one-use label. Compose startup can also build images and create containers, networks and volumes.
+Recovery checks the same evidence after a successful command and after an interruption. A new or changed
+image tag needs both an exact destination saved before Docker ran and the pending build's label on the image.
+Direct builds use explicit `-t` or `--tag` destinations. Compose uses the local outputs in its read-only build
+plan for the selected services and checks the matching service's label. A separate tag on the same image does
+not qualify. Unsupported build syntax and older pending records without exact destinations cannot establish
+ownership of a changed tag. Keep the tag and the record for the original owner to resolve; do not retry by
+removing tags by prefix. A direct `bin/runtime docker run` can add a container only if it carries that run's
+one-use label. Compose startup can also build images and create containers, networks and volumes.
 Changed containers must carry the pending Compose input path in Compose's own labels. New Compose networks and
 volumes must carry the pending command's label. Already observed networks and volumes keep their existing labels
 so an ordinary retry does not recreate them. If Compose replaces one of those objects in place, recovery holds
