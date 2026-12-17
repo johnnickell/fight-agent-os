@@ -16,7 +16,7 @@ with Diagram(
         land = Node("stages.mjs + publication.mjs\n1. First Land: check original repository at preflight and admission\nAt settlement, check destinations and match the ready PR to the live origin ref.\nIf the checkout is retired, read origin from the canonical checkout.\nIf publication is uncertain, keep any verified local closeout.", nodeid="land")
         intake = Node("workflow-extension.ts | Terminal input\nNew Build: record original GitHub repository\nRoute a plain revision or Build command", nodeid="intake")
         conversation = Node("Qualified, uncertain or read-only request\nContinue in conversation without claiming\nthe Build or allocating a checkout", nodeid="conversation")
-        check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; check receipt and current PR readiness\nMatch the open PR to the live origin ref; verify ancestry for legacy receipts", nodeid="check")
+        check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; resolve the PR from the receipt or committed TASK\nCheck PR identity before readiness; match its head to the live origin ref", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
         closeout = Node("3a. Retained closeout | Keep commit and repair count\nCompare receipt with original intake or legacy context.\nCheck fetch and push destinations before refs and PR history.", nodeid="closeout")
         pending = Node("4a. Land continuation | Recheck at worker binding\nUse only missing authorized effects. For a redrafted PR,\nkeep the exact PR and head; only readiness can change.\nQualify outstanding cleanup separately.", nodeid="pending")
@@ -25,7 +25,7 @@ with Diagram(
         restore = Node("3c. Open PR, restoration anchored to last Land\nConfirm permission to restore or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
         merged = Node("3d. Merged PR, reopened TASK\nVerify merge, runnable TASK and refs\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
         admission = Node("history.mjs + repair-owner.mjs + stages.mjs\n4b. Recheck proof at preflight and worker binding\nKeep the verified checkout change in stage history,\nwith the original model choices and repair counts\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
-        hold = Node("Hold on changed proof or competing ownership\nIf a worker never bound, verify the settled refusal\nand current proof before retrying only that role", nodeid="hold")
+        hold = Node("Hold on changed proof or competing ownership\nA PR hold does not block independent local work.\nIf a worker never bound, verify the settled refusal\nand current proof before retrying only that role", nodeid="hold")
         archive = Node("5. For revised Review or QA, retain\nand verify prior canonical report bytes", nodeid="archive")
 
     sdk = Node("Bundled SDK\nFresh bound worker, not acceptance", nodeid="sdk")
@@ -44,7 +44,7 @@ with Diagram(
     check >> Edge(label="Retired or restored source, including later Land:\nqualified shortcut") >> conversation
     check >> Edge(label="Retired source or interrupted restoration; plain request") >> restore
     check >> Edge(label="Reopened after merge") >> merged
-    check >> Edge(label="Unverified evidence") >> hold
+    check >> Edge(label="Missing or conflicting proof") >> hold
     retained >> Edge(label="Verified candidate") >> admission
     restore >> Edge(label="One verified replacement") >> admission
     merged >> Edge(label="One verified replacement") >> admission

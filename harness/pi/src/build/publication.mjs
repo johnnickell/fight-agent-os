@@ -27,7 +27,7 @@ export const recoverableCloseout = row => boundLand(row) && row.route === 'upstr
   !row.publication && !row.publicationAdmissionError && !row.revisionPublication && (row.localLand ||
     row.state === 'error' && row.upstreamStatus === 'completed' && row.reason === 'stage-publication-unverified' && !!row.publicationError);
 
-function observeOpen({ base, branch, task }, expected, allowMissing = false) {
+function observeOpen({ base, branch, task }, expected, allowMissing = false, requireIdentity = false) {
   const repo = repoFor(base);
   if (!repo && !expected) return null;
   if (!repo || expected?.repo && expected.repo !== repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) {
@@ -50,6 +50,7 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false) {
     fail('Publication PR, repository, base or branch changed');
   }
   if (expected?.pr && pr.url !== expected.pr) competingOpen(pr.url);
+  if (requireIdentity && !expected?.pr) fail('The original PR identity is missing from the Land receipt and committed TASK');
   if (expected?.baseBranch && pr.baseRefName !== expected.baseBranch) fail('Publication PR, repository, base or branch changed');
   if (typeof pr.isDraft !== 'boolean') fail(`Publication PR readiness could not be verified for ${pr.url}`);
   return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid, ...(pr.isDraft && { isDraft: true }) };
@@ -63,6 +64,19 @@ export function requireReadyPublication(publication) {
 const taskRecord = (base, head, path) => {
   try { return record(base, head, path); } catch { return null; }
 };
+
+function originalPR(row, commits, continuedPR) {
+  const { base, task } = row;
+  const path = `planning/tasks/${task.slice(5)}-TASK.md`;
+  const pins = new Set([row.publication?.pr, row.publicationPR, continuedPR].filter(Boolean));
+  for (const commit of new Set(commits)) {
+    if (!oid.test(commit)) continue;
+    const doc = taskRecord(base, commit, path), pr = field(doc, 'pr');
+    if (field(doc, 'id') === task && pr) pins.add(pr);
+  }
+  if (pins.size > 1) fail('The Land receipt and committed TASK contain conflicting original PR identities');
+  return pins.values().next().value;
+}
 
 export const publicationDiff = (base, input, head) => git(base, '-c', 'core.quotePath=true', 'diff',
   '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--stat=90,60,8', input, head, '--') || 'No file changes.';
@@ -142,7 +156,9 @@ function observeRecordedPublication(row, expected, allowMissing) {
   if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
   }
-  const actual = observeOpen(row, checkedBase(row, expected), allowMissing);
+  // The input to a reopened TASK's Land can still name the historical PR.
+  const pr = originalPR(row, [expected.head], expected.pr);
+  const actual = observeOpen(row, checkedBase(row, { ...expected, pr }), allowMissing);
   if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
   verifyOriginHead(row, actual);
@@ -283,7 +299,7 @@ export function verifyOriginHead(row, publication) {
 }
 
 /** Observe effects without fetching, mutating GitHub, or inferring acceptance from a commit. */
-export function observeCloseout(row, repo, head, { settled = false } = {}) {
+export function observeCloseout(row, repo, head, { settled = false, continuedPR } = {}) {
   const { base, branch, task, publicationBase: baseBranch } = row;
   // Settlement can observe a ready PR after Land has already retired its checkout.
   const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
@@ -306,14 +322,14 @@ export function observeCloseout(row, repo, head, { settled = false } = {}) {
   } catch { throw Error(`Could not read PR history for ${branch} in ${repo}`); }
   if (!Array.isArray(rows) || rows.length > 1) throw Error('PR history for the original branch is ambiguous');
   const pr = rows[0], binding = { repo, branch, baseBranch, baseHead, remoteHead };
-  const path = `planning/tasks/${task.slice(5)}-TASK.md`;
-  const recorded = new Set([row.publicationPR, field(taskRecord(base, head, path), 'pr'),
-    field(taskRecord(base, row.head, path), 'pr')].filter(Boolean));
-  if (!pr && !recorded.size) {
+  const recorded = originalPR(row, [row.head, head], continuedPR);
+  if (!pr && !recorded) {
     if (!remoteHead && row.closeoutRemoteHead) throw Error('The origin branch verified in the earlier Land attempt is now missing');
     return { ...binding, state: remoteHead ? 'branch-only' : 'unpublished' };
   }
-  if (!pr || recorded.size > 1 || recorded.size && !recorded.has(pr.url) || prUrl.exec(pr.url)?.[1] !== repo ||
+  if (recorded && !pr) throw Error(`PR history is missing the recorded PR ${recorded}`);
+  if (recorded && recorded !== pr.url) throw Error(`PR history reports ${pr.url} instead of the recorded PR ${recorded}`);
+  if (prUrl.exec(pr.url)?.[1] !== repo ||
       pr.isCrossRepository !== false || pr.headRefName !== branch || pr.baseRefName !== baseBranch ||
       !new RegExp(`\\b${task}\\b`).test(pr.title) || !['OPEN', 'CLOSED', 'MERGED'].includes(pr.state) ||
       typeof pr.isDraft !== 'boolean' || (pr.state === 'MERGED' ? !oid.test(pr.mergeCommit?.oid) : pr.mergeCommit != null)) {
@@ -480,9 +496,12 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
     if (candidate?.head !== row.head || observeOpen(row)) fail('Land did not record publication of the current head');
     return null;
   }
-  // A legacy receipt can locate a candidate, not prove Land published it. Only the native owner can choose it.
-  const expected = row.publicationBase === undefined ? undefined : checkedBase(row, { baseBranch: row.publicationBase });
-  const publication = observeOpen(row, expected);
+  // Bind legacy candidates from committed evidence, not live PR metadata or pending edits.
+  const head = candidate?.head;
+  if (head && head !== row.head) verifyPublishedCommit(row, { head });
+  const pr = originalPR(row, [row.head, head]);
+  const expected = row.publicationBase !== undefined ? checkedBase(row, { baseBranch: row.publicationBase, pr }) : pr ? { pr } : undefined;
+  const publication = observeOpen(row, expected, false, true);
   if (!publication) {
     if (candidate?.head !== row.head) fail('No open PR proves the changed checkout head');
     return null;
@@ -490,7 +509,6 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
   if (publication.head !== candidate?.head) fail('Original checkout and published PR head disagree');
   checkedBase(row, publication);
   if (!oid.test(row.head)) fail('The legacy Land input is not an exact commit ID');
-  verifyPublishedCommit(row, publication);
   verifyOriginHead(row, publication);
   return publication;
 }

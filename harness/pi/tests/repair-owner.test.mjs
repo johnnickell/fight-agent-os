@@ -214,6 +214,17 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   assert.deepEqual([after.closeout.state, after.closeout.isDraft, after.repairsUsed, after.limit, pushes, creates],
     ['open', false, 3, 5, 1, 1]);
   assert.deepEqual(retained.map(path => readFileSync(path, 'utf8')), original);
+  const pinnedEntries = saveOutcome({ ...row, publicationPR: pr.url }, prior);
+  for (const isDraft of [false, true]) {
+    history = [{ ...pr, url: 'https://github.com/fixture/target/pull/94', isDraft }];
+    const conflict = await resolve();
+    assert.deepEqual([conflict.closeout.state, conflict.closeout.localHead, conflict.repairsUsed, conflict.limit],
+      ['uncertain', closed, 3, 5]);
+    assert.match(conflict.closeout.issue, /recorded PR/i);
+    assert.throws(() => checkPublicationStage(ctx, request, pinnedEntries), /recorded PR/i);
+    checkPublicationStage(ctx, review, pinnedEntries).check();
+  }
+  saveOutcome(row, prior);
   for (const state of ['CLOSED', 'MERGED']) {
     history = [{ ...pr, state, ...(state === 'MERGED' && { mergeCommit: { oid: onto } }) }];
     assert.equal((await resolve()).closeout.state, state.toLowerCase());
@@ -491,7 +502,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   const boardPR = `[PR #49](${pr})`;
   writeFileSync(join(checkout, taskPath), closed.replace(pr, ''));
   for (const path of paths.slice(1)) writeFileSync(join(checkout, path), view(path, 'done').replace(boardPR, '—'));
-  commit('Administrative closeout');
+  const unlinked = commit('Administrative closeout');
   writeFileSync(join(checkout, taskPath), closed);
   writeFileSync(join(checkout, board), linkedBoard);
   const b = commit('Record the PR link');
@@ -542,7 +553,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     assert.equal(nativeBinding.publication.pr, pr);
     nativeBinding.check();
     setPR({ url: 'https://github.com/fixture/target/pull/50' });
-    assert.throws(nativeBinding.check, /publication binding changed/);
+    assert.throws(nativeBinding.check, /competing open PR.*pull\/50/i);
     setPR();
     for (const [index, path] of paths.entries()) writeFileSync(join(checkout, path), original[2][index]);
     assert.throws(nativeBinding.check, /pending edits/i);
@@ -741,7 +752,18 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     writeHistory({ ...row, publicationBase: 'develop', ...(savedPublication && { publication: savedPublication }) });
     const saved = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8')];
     const preflight = checkPublicationStage(ctx, request, [entry]);
-    assert.equal((await resolve()).revisionReady, true);
+    const exact = await resolve();
+    assert.deepEqual([exact.publication.pr, exact.revisionReady, exact.repairsUsed, exact.limit], [pr, true, 1, 5]);
+    const substitute = 'https://github.com/fixture/target/pull/50';
+    for (const isDraft of [false, true]) {
+      setPR({ url: substitute, isDraft });
+      await assert.rejects(resolve, /competing open PR.*pull\/50/i);
+      assert.throws(() => checkPublicationStage(ctx, request, [entry]), /competing open PR.*pull\/50/i);
+      assert.throws(() => checkPublicationStage(ctx, readyRequest, [entry]), /competing open PR.*pull\/50/i);
+      assert.throws(preflight.check, /competing open PR.*pull\/50/i);
+    }
+    rows = [];
+    await assert.rejects(resolve, /original PR.*no longer.*open/i);
     setPR({ isDraft: true });
     assert.throws(preflight.check, /draft/i);
     const draft = await resolve();
@@ -753,6 +775,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     assert.throws(() => checkPublicationStage(ctx, { ...readyRequest, role: 'engineer' }, [entry]), /draft/i);
     const land = checkPublicationStage(ctx, readyRequest, [entry]);
     land.check();
+    setPR({ url: 'https://github.com/fixture/target/pull/50', isDraft: true });
+    assert.throws(land.check, /competing open PR.*pull\/50/i);
     setPR({ isDraft: undefined });
     await assert.rejects(resolve, /readiness could not be verified/i);
     assert.throws(land.check, /readiness could not be verified/i);
@@ -760,6 +784,25 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     assert.throws(land.check, /changed since dispatch preflight/i);
     assert.equal((await resolve()).revisionReady, true);
     assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8')], saved);
+  }
+  for (const pin of [{ publicationPR: 'https://github.com/fixture/target/pull/50' },
+    { publication: { ...publication, pr: 'https://github.com/fixture/target/pull/50' } }]) {
+    writeHistory({ ...row, publicationBase: 'develop', ...pin });
+    await assert.rejects(resolve, /conflicting.*PR identit/i);
+  }
+  writeHistory({ ...row, publicationBase: 'develop' });
+  git('-C', checkout, 'update-ref', 'HEAD', unlinked, b);
+  setRemoteHead(unlinked);
+  try {
+    for (const isDraft of [false, true]) {
+      setPR({ headRefOid: unlinked, isDraft });
+      await assert.rejects(resolve, /original PR identity.*missing/i);
+      assert.throws(() => checkPublicationStage(ctx, { ...request, head: unlinked }, [entry]), /original PR identity.*missing/i);
+    }
+  } finally {
+    git('-C', checkout, 'update-ref', 'HEAD', b, unlinked);
+    setRemoteHead(b);
+    setPR();
   }
   writeHistory({ ...row, publication });
   const interrupted = { ...readyRequest, admitted: true, state: 'error', executionSettled: true, upstreamStatus: 'completed',

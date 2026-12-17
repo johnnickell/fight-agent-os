@@ -646,7 +646,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
       Object.assign(result, { localHead: head, repo, input: land.head, baseBranch, pr });
       try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
       if (!remote) return { ...result, state: 'open', isDraft: observed.isDraft === true };
-      const live = observeCloseout({ ...land, publicationBase: baseBranch, publicationPR: pr }, repo, head);
+      const live = observeCloseout({ ...land, publicationBase: baseBranch }, repo, head, { continuedPR: pr });
       if (live.state !== 'open' || live.pr !== pr || live.prHead !== head) {
         throw Error(`Cannot continue readiness: ${pr} is no longer the exact open PR at ${head}`);
       }
@@ -672,9 +672,8 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
     const continuation = attempts.findLast(({ data }) => data.closeoutFrom === land.attempt &&
       data.executionSettled === true && data.role === 'land')?.data;
     if (continuation) checkReceipt(continuation);
-    return { ...result, ...observeCloseout({ ...land,
-      publicationPR: continuation?.publicationPR ?? land.publicationPR, closeoutRemoteHead: continuation?.closeoutRemoteHead,
-    }, local.repo, head) };
+    return { ...result, ...observeCloseout({ ...land, closeoutRemoteHead: continuation?.closeoutRemoteHead },
+      local.repo, head, { continuedPR: continuation?.publicationPR }) };
   } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
 }
 
