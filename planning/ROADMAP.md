@@ -123,6 +123,12 @@ proof or granting a waiver.
 These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
 to reduce conflicts in shared files.
 
+**High priority after [flexible sequencing](tasks/00766-TASK.md).** Give the coordinator
+[one consistent set of facts for choosing work](tasks/00776-TASK.md), then
+[resume only unfinished publication and cleanup](tasks/00777-TASK.md). A temporary failure should
+delay only the actions that depend on it. Preserve independent verification, protection of unique work
+and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks these dependencies.
+
 ### Parallel foundation work
 
 **December 13 priority.** Deliver external workspaces and fresh hosted Planning alongside the existing
