@@ -20,6 +20,18 @@ const repoFor = base => {
   catch { return; } // A local-only target cannot supply a GitHub publication binding.
 };
 export { repoFor as originRepo };
+
+// Identify the TASK for an explicit PR; Build recovery still verifies its full publication.
+export function simplifyPR(base, url) {
+  const repo = repoFor(base);
+  if (!repo || prUrl.exec(url)?.[1] !== repo) throw Error('Select a PR in the verified origin repository');
+  const pr = gh(base, 'pr', 'view', url, '--repo', `github.com/${repo}`, '--json', fields);
+  const tasks = pr.title?.match(/\bTASK-\d{5}\b/g);
+  if (pr.url !== url || pr.isCrossRepository !== false || !oid.test(pr.headRefOid) || tasks?.length !== 1 ||
+      !pr.headRefName?.startsWith(`feature/${tasks[0].toLowerCase()}-`)) throw Error('The PR does not identify one owned Build TASK and head');
+  if (!['OPEN', 'MERGED'].includes(pr.state)) throw Error('The PR is closed without a verified merge; no work started');
+  return { task: tasks[0], branch: pr.headRefName, head: pr.headRefOid, baseBranch: pr.baseRefName };
+}
 export const boundLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
   row.executionSettled === true && row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
 export const completedLand = row => boundLand(row) && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason;

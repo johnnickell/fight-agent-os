@@ -5,7 +5,7 @@ import { exerciseSync } from './sync-stages.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -890,6 +890,48 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
         writeFileSync(join(bin, 'published-head'), a);
         await assert.rejects(() => recover(restarted), /exact open PR head changed/);
       } finally { await stop(restarted); }
+      if (!candidateScope) {
+        writeFileSync(join(bin, 'published-head'), head);
+        const manager = sdk.SessionManager.open(owner.sessionManager.getSessionFile(), settingsData.sessionDir);
+        const phase = process.env.FIGHT_WORKFLOW_PHASE;
+        delete process.env.FIGHT_WORKFLOW_PHASE;
+        const { session: cleanup } = await create(manager, { mode: 'tui' });
+        try {
+          const discovered = new Set(cleanup.resourceLoader.getSkills().skills.map(skill => skill.name));
+          assert.ok(discovered.has('audit-simplify') && discovered.has('simplify'));
+          const refs = git(`--git-dir=${remote}`, 'show-ref'), beforeStarts = starts;
+          faux.setResponses([ctx => {
+            assert.match(ctx.messages.at(-1).content[0].text, /Start fresh Engineer.*repair: false/);
+            assert.match(ctx.messages.at(-1).content[0].text, /Publication is excluded/);
+            return ai.fauxAssistantMessage('Controlled routing observation; no publication.');
+          }]);
+          await cleanup.prompt(`/skill:simplify ${task} --no-push`);
+          const restored = sessionWorkflow(manager).checkout;
+          assert.notEqual(restored, checkout);
+          assert.equal(git('-C', restored, 'rev-parse', 'HEAD'), head);
+          const cleanupAttempt = join(run, 'cleanup-engineer'); mkdirSync(cleanupAttempt);
+          writeFileSync(join(cleanupAttempt, 'request.md'), 'Controlled no-op: do not change anything or publish.');
+          const request = { ...subject, checkout: restored, record: join(restored, 'planning', 'tasks', `${task.slice(-5)}-TASK.md`),
+            role: 'engineer', model: 'engineer', head, attempt: cleanupAttempt };
+          faux.setResponses([() => ai.fauxAssistantMessage('Controlled clean no-op.')]);
+          const result = await call(cleanup, 'fight_build_stage', request);
+          assert.equal(result.isError, false, text(result));
+          const outcome = JSON.parse(text(result));
+          assert.deepEqual([outcome.settledCandidate.head, outcome.repairsUsed, starts - beforeStarts], [head, 0, 1]);
+          const reviewAttempt = join(run, 'cleanup-review'); mkdirSync(reviewAttempt);
+          await refused(cleanup, { ...request, role: 'reviewer', model: 'reviewer', attempt: reviewAttempt }, /fresh Engineer|No verified cleanup/, 'clean no-op cannot start Review');
+          assert.equal(git(`--git-dir=${remote}`, 'show-ref'), refs);
+          assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
+          assert.equal(readFileSync(receipt, 'utf8'), original);
+          git('worktree', 'remove', restored);
+          git('update-ref', '-d', `refs/heads/${branch}`, head);
+          if (!readdirSync(dirname(restored)).length) rmdirSync(dirname(restored));
+          console.log('PASS: packaged simplify restored a retired open PR from one request, preserved history and stopped at unchanged Engineer');
+        } finally {
+          if (phase !== undefined) process.env.FIGHT_WORKFLOW_PHASE = phase;
+          await stop(cleanup);
+        }
+      }
       console.log(`PASS: SDK Land settled ${a} -> ${head}; second Pi followed the original ledger, handoff and report links without the source or branch; dispatch lock retained, TASK lock released at shutdown, 0/5, changed PR held`);
       return;
     }
@@ -1047,7 +1089,8 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       await new Promise(resolve => setImmediate(resolve));
       assert.ok(switching, `Revision did not reach the original session: ${notices.slice(2).join('; ')}`);
       assert.deepEqual(await switching, { cancelled: false });
-      assert.deepEqual([switches, seen, starts], [1, 1, beforeStarts + 1]);
+      await revisionHost.session.waitForIdle();
+      assert.deepEqual([switches, seen, starts], [1, 1, beforeStarts + 1], notices.at(-1));
       const engineer = JSON.parse(readFileSync(join(engineerRequest.attempt, 'sdk-outcome.json'), 'utf8'));
       assert.deepEqual([engineer.parent, engineer.admitted, engineer.executionSettled, engineer.repairsUsed], [parent, true, true, 1]);
       assert.ok(engineer.settledCandidate, JSON.stringify(engineer));

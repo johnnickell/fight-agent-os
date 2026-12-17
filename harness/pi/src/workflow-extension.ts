@@ -5,8 +5,9 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
-import { admissionPrerequisite, approvalAfter, attemptEntry, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
-import { completedLand, originRepo, publicationDiff } from './build/publication.mjs';
+import { admissionPrerequisite, approvalAfter, attemptEntry, historyCandidate, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
+import { activeSimplify, simplifyAttempt, simplifyType } from './build/simplify.mjs';
+import { completedLand, originRepo, publicationDiff, simplifyPR } from './build/publication.mjs';
 import { requireRegisteredCheckout, worktreeRoots } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
 import { agentOsBase, requireCanonicalRunRoot, selectTaskCheckout } from './workflow/task-checkout.mjs';
@@ -111,7 +112,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
     }
   });
   type RecoveredBuild = Awaited<ReturnType<typeof resolveBuild>>;
-  type PendingBuild = { run: RecoveredBuild; requestedCheckout?: string; revision?: string };
+  type SimplifyRequest = { text: string; noPush: boolean };
+  type PendingBuild = { run: RecoveredBuild; requestedCheckout?: string; revision?: string; simplify?: SimplifyRequest };
   type Recovery = false | { run: RecoveredBuild; approvedEdits?: string };
   let pendingBuild: PendingBuild | undefined;
   let inspectedPublication: { task: string; pr: string } | undefined;
@@ -167,9 +169,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
           : 'Choose the next unfinished step from current evidence. Reconcile the ledger with the saved approval; do not seek it again.';
     return `${start} ${settled} Repair accounting for continuation: ${counts(run)}. Recovery does not debit a repair.${scope}${published} ${next} Never replay a settled stage or infer acceptance.${revision ? `\n\nOperator's requested revision:\n${revision}` : ''}`;
   };
-  const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string) => {
+  const locateBuild = (ctx: ExtensionContext, task: string, initialCheckout?: string, simplify = false) => {
     const directory = ctx.sessionManager.getSessionDir();
-    return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout,
+    return resolveBuild({ cwd: ctx.cwd, task, current: sessionId, initialCheckout, simplify,
       find: (cwd: string, id: string) => SessionManager.findById(cwd, id, directory) ?? SessionManager.findById(cwd, id) });
   };
   const selectRecovered = async (ctx: ExtensionContext, run: RecoveredBuild, requestedCheckout?: string,
@@ -186,7 +188,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       }
     }
     const proceed = workflow.resumeBuild({ entries, sessionId, checkpoint: run.reopening?.afterEntry && run.merged ? run.reopening.afterEntry : run.checkpoint,
-      task: run.task, target: run.previous?.checkout ?? run.checkout,
+      task: run.task, target: run.checkout ?? run.previous?.checkout,
       reserved: run.reserved, checkReserved: (checkout: string) => requireRegisteredCheckout(ctx.cwd, { checkout, base: run.base }),
       initialCheckout: run.initialCheckout,
       ...(restore ? { prepare: () => {
@@ -211,13 +213,27 @@ export default function installWorkflow(pi: ExtensionAPI) {
   };
   const restorationPath = (run: RecoveredBuild) => run.publication?.removed ||
     (run.restoration && run.restoration.afterEntry === run.latest);
-  const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision }: PendingBuild): Promise<Recovery> => {
+  const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision, simplify }: PendingBuild): Promise<Recovery> => {
+    const saveSimplify = (verified: RecoveredBuild) => {
+      if (!simplify) return;
+      const entries = ctx.sessionManager.getEntries();
+      const active = activeSimplify(entries, verified.task);
+      if (active) {
+        if (simplify.noPush && !active.scope.noPush) pi.appendEntry(simplifyType, { ...active.scope, ...simplify });
+        return;
+      }
+      const { head, branch } = verified.publication ?? historyCandidate(verified.previous);
+      const afterEntry = entries.findLast(entry => simplifyAttempt(entry, verified.task))?.id;
+      if (!afterEntry) throw Error('The original Build attempt is missing');
+      pi.appendEntry(simplifyType, { task: verified.task, context: verified.context, head, branch, afterEntry, ...simplify });
+    };
     let current = run;
     let approvedEdits: string | undefined;
     if (revision && restorationPath(run)) {
       current = await locateBuild(ctx, run.task);
       if (!isDeepStrictEqual(current, run)) throw Error('The original Build or exact open publication changed while resuming.');
       if (!await selectRecovered(ctx, current, requestedCheckout, { restore: true })) return false;
+      saveSimplify(current);
       ctx.ui.notify(publicationDetails(current, ''), 'info');
       return { run: current };
     }
@@ -234,7 +250,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         : (edits ? 'Set pending edits aside yourself without discarding them. Pi will recheck for a clean checkout.\n' : '') +
           (run.legacyInput ? 'Start new work from this exact head? Prior acceptance will not carry forward.' : 'Recheck the checkout?');
       const summary = pending ? publicationDetails(run, pending.files, true) : publicationDetails(run, edits);
-      if ((run.legacyInput || edits) && !await ctx.ui.confirm(title, summary + '\n' + question)) {
+      if ((!simplify && run.legacyInput || edits) && !await ctx.ui.confirm(title, summary + '\n' + question)) {
         ctx.ui.notify('Revision paused. No worker started and Pi did not change your edits.', 'info');
         return false;
       }
@@ -252,12 +268,27 @@ export default function installWorkflow(pi: ExtensionAPI) {
       }
       ctx.ui.notify(publicationDetails(current, approvedEdits ? edits : ''), 'info');
     }
+    if (simplify && !revision && !activeSimplify(ctx.sessionManager.getEntries(), run.task)) {
+      current = await locateBuild(ctx, run.task);
+      if (!isDeepStrictEqual(current, run) || revisionEdits(run.previous.checkout)) {
+        throw Error('The original Build or checkout changed. Preserve pending work and verify the cleanup subject.');
+      }
+    }
     if (!await selectRecovered(ctx, current, requestedCheckout, { edits: approvedEdits })) return false;
+    saveSimplify(current);
     return { run: current, approvedEdits };
   };
-  const recoveryPrompt = ({ run, approvedEdits }: Exclude<Recovery, false>, revision?: string, checkout?: string) =>
-    continuation(run, revision, checkout) +
-    (approvedEdits ? ' The operator confirmed the pending edits for this revision. Continue from them in place.' : '');
+  const recoveryPrompt = (ctx: ExtensionContext, { run, approvedEdits }: Exclude<Recovery, false>, revision?: string) => {
+    const active = activeSimplify(ctx.sessionManager.getEntries(), run.task);
+    const start = continuation(run, revision, sessionWorkflow(ctx.sessionManager)?.checkout) +
+      (approvedEdits ? ' The operator confirmed the pending edits for this revision. Continue from them in place.' : '');
+    if (!active) return start;
+    const { scope, stages, engineer } = active;
+    const next = engineer ? 'Continue only unfinished effects from the verified cleanup attempt. An unchanged clean Engineer result stops without Review, QA or Land.' :
+      stages.length ? 'Reconcile the last attempt; retry only a proven admission refusal after its prerequisite is verified.' :
+        'Start fresh Engineer at this head with repair: false, even if the old candidate was already accepted.';
+    return `${start}\n\nRead the loaded simplify skill for this operator request: ${JSON.stringify(scope.text)}. Cleanup input: ${scope.head}. ${next} Keep original evidence, pins and accounting. ${scope.noPush ? 'Publication is excluded. Do not dispatch Land or push.' : 'Carry all existing limits from the ledger. Publish only within the operator’s authority.'}`;
+  };
   const showRecovered = (ctx: ExtensionContext, run: RecoveredBuild) => {
     if (run.reserved) {
       ctx.ui.setStatus('fight-build-resume', `${run.task}: reserved, before first preparation`);
@@ -289,7 +320,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if (!recovered) throw new Error(`${run.task}: Pi did not reopen the recorded run checkpoint.`);
             adopted = true;
             showRecovered(next, recovered.run);
-            await next.sendUserMessage(recoveryPrompt(recovered, revision, sessionWorkflow(next.sessionManager)?.checkout));
+            await next.sendUserMessage(recoveryPrompt(next, recovered, revision));
           } catch (error) { next.ui.notify(error instanceof Error ? error.message : 'Build continuation unavailable.', 'warning'); }
         } });
       } catch (error) { if (!adopted) ctx.ui.notify(error instanceof Error ? error.message : 'Pi session switch unavailable.', 'warning'); }
@@ -343,18 +374,31 @@ export default function installWorkflow(pi: ExtensionAPI) {
       // Only a complete, unqualified request can enter automatic revision intake.
       const plainRevision = /^(?:please )?(?:revise|change|fix) the (?:(?:validation|error|warning|success|help|confirmation) )?(?:message|wording|copy|title|description|summary|text|label) on this (?:PR|pull request)(?: \((TASK-\d{5})\))?\.?$/i;
       const ordinaryRevision = plainRevision.exec(text);
-      if (ctx.mode === 'tui' && event.source === 'interactive' && (/^\/skill:build( |$)/.test(event.text) || ordinaryRevision)) {
+      // Only these unambiguous forms enter native Build recovery. Pi expands other explicit
+      // selectors and qualified requests for conversational intake without a native write.
+      const simplifyInput = /^\/skill:simplify(?: (TASK-\d{5}|feature\/task-\d{5}-[\w.-]+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/[1-9]\d*))?( --no-push)?$/.exec(text) ??
+        /^(?:please )?simplify (?:what we just shipped|the PR we just opened|this merged PR)(?: \((TASK-\d{5})\))?(?:[.;,] ((?:no push|do not push|don't push)))?\.?$/i.exec(text);
+      const simplify = simplifyInput && hasSkill('simplify') ? { text, noPush: !!simplifyInput[2] } : undefined;
+      if (ctx.mode === 'tui' && event.source === 'interactive' && (/^\/skill:build( |$)/.test(event.text) || ordinaryRevision || simplify)) {
         const revise = /^\/skill:build (TASK-\d{5}) --revise(?:\s+([\s\S]*))?$/.exec(text);
-        const revision = ordinaryRevision ? text : revise?.[2]?.trim();
+        let revision = ordinaryRevision ? text : revise?.[2]?.trim();
         if (revise && revision && /\b(?:do not|don't|never|without)\s+(?:create|allocate|restore|add|recreate)\b[^.!?;\n]*\b(?:worktree|checkout)\b|\b(?:just|only)\s+(?:tell|explain|describe)\b/i.test(revision)) {
           ctx.ui.notify('Your request limits checkout changes or asks for an explanation only. No Build work started.', 'info');
           return { action: 'handled' as const };
         }
         const published = ordinaryRevision ? [...new Set(ctx.sessionManager.getEntries().filter(entry => attemptEntry(entry) &&
           completedLand(entry.data) && entry.data.publication?.pr).map(entry => entry.data.task))] : [];
-        const namedTask = ordinaryRevision?.[1]?.toUpperCase();
-        const subject = revise?.[1] ?? (ordinaryRevision && (namedTask ?? inspectedPublication?.task ??
-          (published.length === 1 ? published[0] : undefined)));
+        const selector = simplify ? simplifyInput?.[1] : undefined;
+        const explicitPR = selector?.startsWith('https://') ? selector : undefined;
+        const prTarget = explicitPR ? simplifyPR(worktreeRoots(ctx.cwd)[0], explicitPR) : undefined;
+        const explicitBranch = selector?.startsWith('feature/') ? selector : undefined;
+        const namedTask = prTarget?.task ?? (ordinaryRevision?.[1] ?? explicitBranch?.slice(8, 18) ?? selector)?.toUpperCase();
+        const completed = simplify ? [...new Set(ctx.sessionManager.getEntries().filter(entry => attemptEntry(entry) &&
+          entry.data.workflow === 'build' && entry.data.executionSettled && entry.data.admitted &&
+          entry.data.state === 'completed').map(entry => entry.data.task))] : [];
+        const subject = simplify ? namedTask ?? inspectedPublication?.task ?? (completed.length === 1 ? completed[0] : undefined) :
+          revise?.[1] ?? (ordinaryRevision && (namedTask ?? inspectedPublication?.task ?? (published.length === 1 ? published[0] : undefined)));
+        if (simplify && !subject) return;
         if (ordinaryRevision && !subject) {
           ctx.ui.notify('Name the TASK for this PR so Pi can verify the original Build.', 'warning');
           return { action: 'handled' as const };
@@ -379,9 +423,42 @@ export default function installWorkflow(pi: ExtensionAPI) {
             const task = requested.taskId!, manager = ctx.sessionManager;
             const command = `/skill:build ${task}`, scope = requested.buildScope;
             const explicit = scope ?? undefined;
-            const locate = () => locateBuild(ctx, task, explicit);
+            const locate = () => locateBuild(ctx, task, explicit, !!simplify);
             const run = await locate();
             const merged = run.merged ?? (!run.revisionReady && run.reopening?.merged);
+            if (simplify && !run.file) return;
+            if (simplify && (/simplify this merged PR\b/i.test(text) && !merged ||
+                /simplify the PR we just opened\b/i.test(text) && !run.publication)) {
+              throw Error('The requested publication does not match the current Build. Resolve the exact PR before work.');
+            }
+            if (prTarget) {
+              const verified = run.publication ?? merged;
+              if (verified?.pr !== explicitPR || ['head', 'branch', 'baseBranch'].some(key => verified[key] !== prTarget[key])) {
+                throw Error('The requested PR does not match the verified Build publication');
+              }
+            }
+            if (explicitBranch && explicitBranch !== (run.publication ?? merged ?? run.previous)?.branch) {
+              throw Error('The requested branch does not match the verified Build');
+            }
+            if (simplify && merged && !run.reopening) {
+              return { action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nVerified original merge: ${JSON.stringify(merged)}. Read the simplify skill and use a linked follow-up, not a reopening of ${task}.` };
+            }
+            if (run.simplification && (revise || ordinaryRevision)) {
+              throw Error('Reconcile the current cleanup attempt before starting a different revision.');
+            }
+            const cleanup = simplify ?? run.simplification?.scope;
+            if (simplify) {
+              if (!namedTask && inspectedPublication && inspectedPublication.pr !== run.publication?.pr) {
+                throw Error('The inspected PR is not the Build’s current open publication. Resolve the exact PR before work.');
+              }
+              const active = run.simplification;
+              if (!active && (run.reserved || !run.previous || run.closeout || run.reopening || run.reviewHead || run.needsScopeCheckpoint ||
+                  !run.revisionReady && (run.previous.role === 'land' || !run.previous.admitted || run.previous.state !== 'completed' ||
+                    run.previous.role === 'engineer' && !run.previous.settledCandidate || revisionEdits(run.previous.checkout)))) {
+                throw Error('Resolve the unfinished Build, pending edits or publication before starting simplification.');
+              }
+            }
+            if (!revision && cleanup && run.revisionReady && !run.simplification?.engineer) revision = cleanup.text;
             if ((revise || ordinaryRevision) && merged) {
               ctx.ui.notify(`${task}: ${merged.pr} is merged and cannot be updated. Enter /skill:build ${task} to check the current TASK and continue any approved revision. No work started.`, 'info');
               return { action: 'handled' as const };
@@ -395,7 +472,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               throw new Error('The inspected PR is no longer the Build’s current publication. No work started.');
             }
             if (run.file) {
-              if (run.revisionReady && !revision && !run.publication.removed && scope !== undefined) {
+              if (!simplify && !run.simplification && run.revisionReady && !revision && !run.publication.removed && scope !== undefined) {
                 const checkout = run.checkout ?? run.previous.checkout;
                 if (explicit && explicit !== checkout) {
                   throw new Error(`${task}: requested checkout ${explicit} does not match the verified Build checkout ${checkout}.`);
@@ -406,14 +483,14 @@ export default function installWorkflow(pi: ExtensionAPI) {
               }
               const requestedCheckout = run.merged || run.initialCheckout ? explicit : undefined;
               if (scope !== null && !requestedCheckout) throw new Error(`Use ${command} without scope or checkout options to recover the original Build.`);
-              if (run.publication?.removed && !revision) {
+              if (run.publication?.removed && !revision && !cleanup) {
                 inspectedPublication = { task, pr: run.publication.pr };
                 ctx.ui.notify(`${task}: verified ${run.publication.pr} at ${run.publication.head}; ${counts(run)}. Land removed ${run.previous.checkout}. No checkout was selected.\nLedger: ${run.ledger}\n${taskEvidenceDetails(run)}\nTell Pi what to revise on this PR if you want to start work.`, 'info');
                 return { action: 'handled' as const };
               }
               const restoring = restorationPath(run);
               if (revise && revision && (restoring || run.restorationTransition) && !plainRevision.test(revision)) return;
-              if (revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
+              if (!cleanup && revision && (ordinaryRevision || restoring) && !await ctx.ui.confirm(
                 run.publication.removed ? 'Authorize local worktree restoration?' : 'Start this PR revision?',
                 `Request: ${revision}\n\nPi will claim the original Build for ${run.publication.pr}. ` +
                 (run.publication.removed ? 'This can restore a local worktree on the original branch. If you previously asked to keep it retired, confirm only if you now authorize restoring it for this revision. ' :
@@ -424,7 +501,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
               }
               if (!ctx.isIdle() || pendingBuild) throw Error('Wait for the current Pi operation to settle before resuming Build.');
               checkBuildOwner(run.taskDir, sessionId);
-              const pending = { run, requestedCheckout, revision };
+              const pending = { run, requestedCheckout, revision, simplify: cleanup };
               if (run.parent === sessionId) {
                 const owned = ownsBuild(run.taskDir, sessionId, run.run);
                 claimBuild(run.taskDir, sessionId, run.run);
@@ -435,7 +512,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
                     return { action: 'handled' as const };
                   }
                   showRecovered(ctx, recovered.run);
-                  const prompt = recoveryPrompt(recovered, revision, workflow.checkout);
+                  const prompt = recoveryPrompt(ctx, recovered, revision);
                   return { action: 'transform' as const, text: recovered.run.reserved ? `${selection}\n\n${prompt}` : prompt };
                 } catch (error) {
                   if (!owned) releaseBuilds(sessionId, run.taskDir);
@@ -476,7 +553,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         publishWorkflow(ctx.sessionManager, workflow);
       }
     } catch (error) {
-      if (ctx.mode === 'tui' && event.source === 'interactive' && /^\/skill:(work|build)( |$)/.test(event.text)) {
+      if (ctx.mode === 'tui' && event.source === 'interactive' && /^\/skill:(work|build|simplify)( |$)/.test(event.text)) {
         ctx.ui.notify(error instanceof Error ? error.message : 'Could not resolve the requested target.', 'warning');
         return { action: 'handled' as const };
       }
@@ -518,7 +595,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
   pi.on('message_start', ({ message }, ctx) => {
     if (message.role !== 'user') return;
     const text = typeof message.content === 'string' ? message.content : message.content.find(part => part.type === 'text')?.text;
-    const name = /^<skill name="(ask|what)" location="/.exec(text ?? '')?.[1] ?? /^\/skill:(ask|what)( |$)/.exec(text ?? '')?.[1];
+    const name = /^<skill name="(ask|what|audit-simplify)" location="/.exec(text ?? '')?.[1] ?? /^\/skill:(ask|what|audit-simplify)( |$)/.exec(text ?? '')?.[1];
     if (!name) return;
     question = name;
   });

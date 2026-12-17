@@ -6,7 +6,8 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, stageIdentity } from './authority.mjs';
 import { activeScope, admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
-import { checkScopeStage, checkPreparedStage, checkPublicationStage, checkSyncRepairAccounting, claimBuild, originalBuildRepo, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
+import { checkScopeStage, checkPreparedStage, checkPublicationStage, checkSyncRepairAccounting, claimBuild, originalBuildRepo, ownsBuild, reopeningEntry, releaseBuilds, revisionEdits } from './repair-owner.mjs';
+import { checkSimplifyStage } from './simplify.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { capturePublication, initialPublication, observeCloseout, recordLocalLand, verifyOriginHead } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
@@ -80,6 +81,10 @@ export function prepareStage(ctx, request, { registry }) {
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
   const scope = workflow === 'build' && activeScope(entries, request.task);
   const publicationStage = checkPublication();
+  const checkSimplify = () => checkSimplifyStage(entries, request, () => {
+    if (revisionEdits(request.checkout)) fail('Simplify requires a clean checkout; preserve pending edits');
+  }, publicationStage?.closeout);
+  const simplification = checkSimplify();
   const separatePublication = publicationStage?.publication || publicationStage?.reopening || publicationStage?.closeout;
   const checkScope = separatePublication ? undefined : checkScopeStage(request, entries);
   const refusal = workflow === 'build' && refusedStage(entries, request.task);
@@ -114,14 +119,14 @@ export function prepareStage(ctx, request, { registry }) {
     () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr,
       originalBuildRepo(request, ctx.sessionManager.getEntries())) : null;
   const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
-  const retainReport = !!(original || reopening || scope || closeout);
+  const retainReport = !!(original || reopening || scope || closeout || simplification);
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.restoration ? 'Use the restored target above, not the retired path in the saved project context. ' : ''}${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying fresh independent Review, applicable QA and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const closeoutScope = closeout ? `\nRetained Land closeout: ${closeout.localHead}; current candidate: ${closeout.head}. Original attempt: ${closeout.attempt}. ${role === 'land' ? `Publication observation: ${JSON.stringify(closeout)}. Verify the acceptance bridge and continue only missing authorized effects. ${closeout.readinessOnly ? 'Keep the exact head and PR; make the PR ready if still draft and finish only eligible unfinished cleanup. Do not commit, push or create a PR.' : 'Reuse any existing origin branch and exact PR; do not repeat commits, push the same head, recreate a PR or repeat verified cleanup.'}` : 'Keep the original acceptance reports as historical evidence; assess or repair only this assignment.'}` : '';
   const revisedScope = scope ? `\nRecorded TASK scope change (${scope.from} to ${scope.head}): ${JSON.stringify(scope.decision)}. Read the revised TASK and carry forward outstanding obligations and findings. Excluded checks remain untested, not passed. Prior verdicts alone do not cover revised requirements.` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}${closeoutScope}${revisedScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
-  const prepared = { workflow, sync, evidenceDir, publication, checkScope, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
+  const prepared = { workflow, sync, evidenceDir, publication, checkScope, checkSimplify, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
@@ -352,6 +357,7 @@ export async function runStage(pi, ctx, request, options) {
           }
           try { prepared.checkScope?.(); }
           catch (error) { scopeAdmissionError = error.message; fail('stage-task-scope-changed'); }
+          prepared.checkSimplify();
           requireCanonicalDirectories(prepared.evidenceDir, 'Task evidence directory');
           let bytes;
           try {

@@ -5,6 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
+import { activeSimplify, simplifyType } from './simplify.mjs';
 import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, recoverableCloseout, reopenedTask, recoverPublication, requireReadyPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
 import { activeScope, scopeAnchor, scopeEntry, scopeType, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   activeRestoration, admissionRefusal, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug,
@@ -83,7 +84,7 @@ async function savedHistory(file, parent, roots) {
         if (header.type !== 'session' || header.id !== parent || !roots.includes(header.cwd)) return;
       } else if (line.includes('fight-build-')) {
         const entry = JSON.parse(line);
-        if (buildCheckpoint(entry)) evidence.push(entry);
+        if (buildCheckpoint(entry) || entry.type === 'custom' && entry.customType === simplifyType) evidence.push(entry);
       }
     }
     return { file, evidence, cwd: header.cwd };
@@ -126,7 +127,7 @@ export async function checkSyncRepairAccounting(ctx, request, find = () => undef
   }
 }
 
-export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync }) {
+export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync, simplify }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
@@ -291,8 +292,10 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     return { repairsUsed, limit };
   }
   const evidence = recoverTaskEvidence(base, task, run);
+  const simplification = activeSimplify(saved.evidence, task);
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
-    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id };
+    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id,
+    ...(simplification && { simplification }) };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
   const closeout = closeoutCheckpoint(related, cwd, saved.evidence);
   if (closeout) return { ...recovery, checkout: previous.checkout, closeout };
@@ -307,13 +310,13 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
       verifyReplacement(retry.land, active.data);
       retryWarning = retry.warning;
     } else ({ publication, revisionReady, legacyInput, publicationRetry } = publicationCheckpoint(related, saved.evidence, cwd,
-      { allowMissing: true, restoration, restoredPublication }));
+      { allowMissing: true, simplify, restoration, restoredPublication }));
   } catch (error) { hold(error.message); }
   if (publication?.removed || restoration?.afterEntry === latest.id) {
     return { ...recovery, publication, revisionReady, latest: latest.id, restoration,
       ...(restoration && { checkout: restoration.checkout }) };
   }
-  if (completedLand(previous) && checkoutRemoved(previous)) {
+  if (completedLand(previous) && (checkoutRemoved(previous) || simplify && previous.publication && !publication)) {
     let merged;
     try { merged = observeMerged(previous); } catch (error) { hold(error.message); }
     if (merged) return { ...recovery, merged, latest: latest.id };
@@ -357,7 +360,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(transition && { restorationTransition: transition }),
     ...(retryWarning && { retryWarning }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
-    checkpoint: checkpoints.at(-1).id };
+    checkpoint: checkpoints.at(-1).id, ...(simplification && { simplification }) };
 }
 
 const scopePath = task => `planning/tasks/${task.slice(5)}-TASK.md`;
@@ -753,7 +756,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
   } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
 }
 
-function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, restoration, restoredPublication } = {}) {
+function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false, restoration, restoredPublication } = {}) {
   const previous = attempts.at(-1).data;
   if (previous.publicationError) throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
   if (restoration && previous.publicationAdmissionError && ['reviewer', 'qa', 'land'].includes(previous.role)) {
@@ -829,7 +832,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     candidate = readCandidate(target.checkout);
     if (candidate.branch !== land.branch) throw new Error(`the original checkout branch changed from ${land.branch}`);
   }
-  const publication = requireReadyPublication(recoverPublication(land, candidate, removed, removed && allowMissing && !restoration));
+  const publication = requireReadyPublication(recoverPublication(land, candidate, removed, (removed || simplify) && allowMissing && !restoration));
   if (retries.some(row => !publication || row.head !== publication.head || !isDeepStrictEqual(row.revisionPublication, publication))) {
     throw new Error('The revision attempt disagrees with the original publication');
   }

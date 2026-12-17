@@ -66,7 +66,7 @@ async function adapter(cwd, entries = [], sessionId = randomUUID()) {
     getSessionDir: () => directory, getSessionFile: () => file };
   const ctx = { cwd, mode: 'tui', isIdle: () => true, getContextUsage: () => undefined, sessionManager: manager,
     ui: { notify: message => notices.push(message), setStatus() {}, setFooter() {} } };
-  runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
+  runtime.getCommands = () => ['ask', 'what', 'work', 'build', 'writing-for-agents', 'land', 'audit-simplify', 'simplify'].map(skill => ({ source: 'skill', name: `skill:${skill}` }));
   runtime.appendEntry = (customType, data) => {
     entries.push({ type: 'custom', customType, data, id: randomUUID(), timestamp: new Date().toISOString() });
     const header = { type: 'session', version: 3, id: sessionId, cwd, timestamp: new Date().toISOString() };
@@ -341,6 +341,70 @@ test('Published Build recovers across empty selections and confirms only unchang
   await resumed.close();
 });
 
+test('Simplify resumes a completed local candidate without resetting the Build or its limits', async t => {
+  const cwd = gitFixture(t, false), build = `/skill:build ${task}`;
+  let pi = await adapter(cwd);
+  await pi.input(build);
+  const { run } = pi.entries.at(-1).data;
+  const checkout = join(cwd, '.runs/worktrees/local'), context = join(run, 'context.md');
+  git(cwd, 'worktree', 'add', '-b', branch, checkout);
+  const base = git(checkout, 'rev-parse', 'HEAD');
+  const facts = { checkout, branch, head: base, repairLimit: 5, repairsUsed: 0 };
+  const ledger = '- Prepared start: ' + JSON.stringify(facts);
+  writeFileSync(join(run, 'ledger.md'), ledger);
+  writeFileSync(context, 'Controlled local context');
+  const commit = (contents, message) => {
+    writeFileSync(join(checkout, 'change'), contents);
+    git(checkout, 'add', 'change');
+    git(checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
+    return git(checkout, 'rev-parse', 'HEAD');
+  };
+  const head = commit('original scaffolding\n', 'Original implementation');
+  const stage = { ...facts, task, role: 'engineer', workflow: 'build', parent: pi.sessionId, repair: false, base: cwd, context };
+  const settle = (name, input, output) => {
+    const attempt = join(run, name);
+    mkdirSync(attempt);
+    const row = { ...stage, attempt, head: input, session: randomUUID(), admitted: true, executionSettled: true,
+      state: 'completed', settledCandidate: { branch, head: output } };
+    pi.append('fight-build-sdk-attempt-v1', row);
+    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
+  };
+  settle('work', base, head);
+  pi.append('fight-workflow-role-v3', { sessionId: pi.sessionId, launcher: null, role: 'reviewer', taskId: task, checkout, skill: 'simplify' });
+  await pi.close();
+  pi = await adapter(cwd, pi.entries, pi.sessionId);
+  assert.equal((await pi.status()).workflow.skill, 'audit-simplify');
+  const prior = [...pi.entries];
+  await pi.input('/skill:audit-simplify');
+  assert.deepEqual(pi.entries, prior);
+  assert.equal((await pi.status()).workflow.effect, 'inspect');
+  const cleanup = await pi.input('/skill:simplify --no-push');
+  assert.equal(cleanup.action, 'transform', pi.notices.at(-1));
+  assert.match(cleanup.text, /fresh Engineer.*repair: false/);
+  assert.match(cleanup.text, /Publication is excluded/);
+  assert.ok(cleanup.text.includes(head));
+  assert.deepEqual(pi.entries.slice(0, prior.length), prior);
+  const { checkSimplifyStage } = await import('../src/build/simplify.mjs');
+  assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head }, () => {}), /fresh Engineer/);
+  assert.equal(checkSimplifyStage(pi.entries, { ...stage, head }, () => {}), true);
+  const revised = commit('original\n', 'Remove scaffolding');
+  settle('cleanup', head, revised);
+  await pi.close();
+  pi = await adapter(cwd, pi.entries, pi.sessionId);
+  const resumed = await pi.input(build);
+  assert.equal(resumed.action, 'transform', pi.notices.at(-1));
+  assert.match(resumed.text, /Continue only unfinished effects/);
+  assert.match(resumed.text, /Publication is excluded/);
+  assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'land', head: revised }, () => {}), /local only/);
+  assert.throws(() => checkSimplifyStage(pi.entries, { ...stage, role: 'qa', head: revised }, () => {}), /fresh independent Review/);
+  assert.equal(checkSimplifyStage(pi.entries, { ...stage, role: 'reviewer', head: revised }, () => {}), true);
+  assert.equal(pi.entries.filter(entry => entry.customType === 'fight-build-simplify-v1').length, 1);
+  assert.deepEqual(pi.entries.slice(0, prior.length), prior);
+  assert.equal(readFileSync(join(run, 'ledger.md'), 'utf8'), ledger);
+  assert.equal(git(checkout, 'rev-parse', 'HEAD^'), head);
+  await pi.close();
+});
+
 test('Ordinary revision restores a retired open-PR checkout in the same Build', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const remote = join(dirname(cwd), 'remote.git'), url = 'git@github.com:fixture/target.git';
@@ -357,11 +421,14 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   mkdirSync(dirname(declaration));
   writeFileSync(declaration, 'sibling-v1\n');
   const publication = { pr, branch, head, baseBranch: 'develop' };
-  let advertised = head;
+  let advertised = head, prState = 'OPEN';
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
-    if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-      headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false }]);
+    if (name === 'gh') {
+      const row = { url: pr, title: task, state: prState, isCrossRepository: false,
+        headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false, mergeCommit: { oid: head } };
+      return JSON.stringify(args[1] === 'view' ? row : prState === 'OPEN' ? [row] : []);
+    }
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
     if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
     return exec(name, args, ...rest);
@@ -391,6 +458,22 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.deepEqual(pi.entries, before);
   assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
   assert.equal(git(cwd, 'branch', '--list', branch), '');
+  for (const state of ['CLOSED', 'MERGED']) {
+    prState = state;
+    const result = await pi.input(`/skill:simplify ${pr}`);
+    if (state === 'CLOSED') {
+      assert.deepEqual(result, { action: 'handled' });
+      assert.match(pi.notices.at(-1), /closed without a verified merge/);
+    } else {
+      assert.equal(result.action, 'transform', pi.notices.at(-1));
+      assert.match(result.text, /use a linked follow-up, not a reopening/);
+      assert.ok(result.text.includes(pr));
+    }
+    assert.deepEqual(pi.entries, before);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+    assert.equal(existsSync(join(run, '../active')), false);
+  }
+  prState = 'OPEN';
   const request = 'Revise the validation message on this PR';
   pi.ui.confirm = async () => true;
   const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
