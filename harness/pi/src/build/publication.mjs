@@ -147,7 +147,7 @@ export function verifyPublication(row, expected, allowMissing = false) {
 export function reconcileDraft(row, recorded, supplied, recovered = false) {
   const actual = observeExactPR(row, recovered ? checkedBase(row, recorded) : recorded);
   if (actual.head !== recorded.head && actual.head !== supplied) fail('The exact open PR head changed');
-  if (recovered || actual.head !== row.publication.head || supplied) verifyDeliveryRef(row, actual);
+  if (!actual.draft || recovered || actual.head !== row.publication.head || supplied) verifyDeliveryRef(row, actual);
   return actual;
 }
 
@@ -236,6 +236,8 @@ export function readinessObservation(evidenceDir) {
 
 // Land owns the policy and action evidence. A forge flag can confirm the result, not supply that evidence.
 export function draftReadinessHold(row, publication, evidenceDir) {
+  const required = 'The original PR must stay in draft until Land verifies readiness for the exact head. Hold delivery and cleanup';
+  if (!row) return `${required}: the recorded draft ${publication.pr} at ${publication.head} now appears ready without a matching Land outcome. Reconcile the unexpected ready state read-only; do not replay Land or change the PR`;
   const { attempt, pr, baseBranch, head, action, hosted } = row.landReadiness ?? {};
   const proof = hosted?.status === 'passed' && Array.isArray(hosted.runs) && hosted.runs.length > 0 &&
     hosted.runs.every(run => run?.head === head && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/[1-9]\d*$/.test(run.url)) ||
@@ -243,7 +245,7 @@ export function draftReadinessHold(row, publication, evidenceDir) {
   if (!row.attempt || attempt !== row.attempt || action !== 'mark-ready-attempted' ||
       pr !== publication.pr || baseBranch !== publication.baseBranch || head !== publication.head || !proof) {
     const next = evidenceDir ? `. Read-only: check the original Land attempt, hosted proof and ${join(evidenceDir, 'land.md')}. If the exact original handoff was unavailable, restore it and rerun /skill:build ${row.task} to recheck. Do not replace recorded proof or dispatch a worker to replay the action` : '';
-    return `The original PR must stay in draft until Land verifies readiness for the exact head. Hold delivery and cleanup: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR${next}`;
+    return `${required}: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR${next}`;
   }
 }
 
@@ -420,7 +422,9 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
       if (!row.cleanupOnly && !publication.draft && !row.publication.draft) verifyDraftReadiness(row, publication);
     }
     if (row.cleanupOnly && ![row.head, row.landAdmission?.head].every(head => publication.head === head)) fail('The ready cleanup head changed');
-    if (row.cleanupOnly || row.landAdmission?.draft || row.deliveryPublication?.draft) verifyDeliveryRef(row, publication);
+    if (row.cleanupOnly || row.landAdmission?.draft || row.deliveryPublication?.draft || row.publication.draft && !publication.draft) {
+      verifyDeliveryRef(row, publication);
+    }
     return publication;
   }
   if (row.publication === null) {

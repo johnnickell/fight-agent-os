@@ -575,21 +575,26 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     const actual = unread ? recoverDraftDelivery(unread, published, removed) :
       removed && !recovered && published.head === anchor.publication.head && !supplied ? recoverPublication(anchor, candidate, true) :
       reconcileDraft(anchor, published, supplied, recovered || !closeoutHead);
-    if (!actual.draft && !closeoutHead) throw Error('The PR is ready without a verified TASK closeout');
-    if (!actual.draft && !unread) throw Error('The original PR must stay in draft until Land verifies readiness for the exact head');
     if (removed && (actual.draft || !unread && actual.head !== anchor.publication.head)) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }
-    if (deliveryHead !== actual.head && !actual.draft || candidate && (candidate.head !== deliveryHead ||
-        (recovered || !closeoutHead || actual.head !== published.head) && revisionEdits(anchor.checkout))) {
+    if (deliveryHead !== actual.head && !actual.draft || candidate && candidate.head !== deliveryHead) {
       throw Error('The original PR must stay in draft and the checkout must match the settled repair');
+    }
+    if (candidate && (!actual.draft || recovered || !closeoutHead || actual.head !== published.head) && revisionEdits(anchor.checkout)) {
+      throw Error('The retained Land checkout is not clean');
     }
     let readinessHold;
     if (!actual.draft) {
-      const evidenceDir = taskEvidenceDir(unread.base, unread.task, dirname(unread.context));
-      // Fill a missing observation from the original handoff, never override conflicting saved proof.
-      const evidence = Object.hasOwn(unread, 'landReadiness') ? unread : { ...unread, landReadiness: readinessObservation(evidenceDir) };
-      readinessHold = draftReadinessHold(evidence, actual, evidenceDir);
+      if (unread && closeoutHead) {
+        const evidenceDir = taskEvidenceDir(unread.base, unread.task, dirname(unread.context));
+        // Fill a missing observation from the original handoff, never override conflicting saved proof.
+        const evidence = Object.hasOwn(unread, 'landReadiness') ? unread : { ...unread, landReadiness: readinessObservation(evidenceDir) };
+        readinessHold = draftReadinessHold(evidence, actual, evidenceDir);
+      } else {
+        readinessHold = draftReadinessHold(undefined, actual);
+        if (!closeoutHead) readinessHold += '. The PR appears ready without a verified TASK closeout';
+      }
     }
     return { publication: { ...actual, removed }, revisionReady: false, delivery: anchor.publication,
       deliveryHead, deliveryReviewed, closeoutHead, readinessHold };
@@ -904,9 +909,6 @@ export function checkPublicationStage(ctx, request, entries) {
       ({ publication: observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold } =
         publicationCheckpoint(attempts, entries, ctx.cwd, { checkReceipt: checkOutcomeReceipt }));
     } catch (error) { hold(error.message); }
-    if (pinned?.entry === latest.id && (pinned.legacyInput !== legacyInput || !isDeepStrictEqual(pinned.publication, observed))) {
-      hold('The recovered publication binding changed');
-    }
     if (observed && (request.branch !== observed.branch || !observed.removed && readCandidate(request.checkout).branch !== observed.branch)) {
       hold(`The checkout must stay on the original publication branch ${observed.branch}`);
     }
@@ -916,6 +918,12 @@ export function checkPublicationStage(ctx, request, entries) {
       verifyReplacementPublication(attempts, reopening, observed, old => checkPriorLand(run, old, entries, reopening.prepared));
     }
     if (readinessHold && (observed.removed || request.repair || !['reviewer', 'qa'].includes(request.role))) hold(readinessHold);
+    // For evidence work, a flag-only change does not replace the recovered PR or candidate.
+    const matchesPinned = isDeepStrictEqual(pinned?.publication, observed) ||
+      readinessHold && isDeepStrictEqual(pinned?.publication, { ...observed, draft: true });
+    if (pinned?.entry === latest.id && (pinned.legacyInput !== legacyInput || !matchesPinned)) {
+      hold('The recovered publication binding changed');
+    }
     const cleanupOnly = !!observed && !observed.draft && !observed.removed && request.role === 'land' && !request.repair &&
       request.head === observed.head && (revisionReady || !!delivery || cleanupPending);
     if (cleanupPending && !cleanupOnly) hold('Only cleanup on the exact ready PR can follow the previous cleanup attempt');

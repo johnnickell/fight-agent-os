@@ -704,9 +704,9 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const unchanged = ['unchanged-captured', 'unchanged-lost'].includes(firstLand);
   const capturedReady = firstLand === 'retained-ready-captured';
   const lateFirst = firstLand === 'retained-ready';
-  const loseRead = firstLand && firstLand !== 'unchanged-captured' && !capturedReady && !lateFirst;
-  const keepCheckout = unchanged || capturedReady || ['retained-draft', 'retained-ready'].includes(firstLand);
   const heldDraft = firstLand === 'retained-draft';
+  const loseRead = firstLand && firstLand !== 'unchanged-captured' && !heldDraft && !capturedReady && !lateFirst;
+  const keepCheckout = unchanged || capturedReady || heldDraft || lateFirst;
   const task = capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
     firstLand ? 'TASK-00721' : loseRetiredCapture ? 'TASK-00719' : 'TASK-00716';
   const branch = `feature/publication-${task.toLowerCase()}`;
@@ -984,7 +984,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           reports: reports.map(([, path]) => readFileSync(path)), dispatch: identity(dispatchLock),
           owner: readFileSync(ownerFile), ownerIdentity: identity(ownerFile) };
         const retire = `git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
-        if (heldDraft) return shell(`git push origin HEAD:refs/heads/${branch} && touch '${draft}-offline'`);
+        if (heldDraft) return shell(`git push origin HEAD:refs/heads/${branch}`);
         if (firstLand) {
           writeFileSync(tested, head);
           const createDraft = firstLand === 'no-pr' ? ` && ${fixtureGh} pr create --draft --base ${baseBranch} --head ${branch}` : '';
@@ -1024,7 +1024,9 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           try { await assert.rejects(() => recover(restarted), message); }
           finally { unlinkSync(file); }
         };
-        await rejectWhile(`${draft}-ready`, a, /ready without a verified TASK closeout/);
+        writeFileSync(`${draft}-ready`, a, { flag: 'wx' });
+        try { assert.match((await recover(restarted)).readinessHold, /without a verified TASK closeout/); }
+        finally { unlinkSync(`${draft}-ready`); }
         await rejectWhile(`${draft}-competing`, 'competing', /competing open PR/);
         await rejectWhile(`${draft}-offline`, 'unreadable', /could not be read/);
         const dirty = join(checkout, 'untracked');
@@ -1096,7 +1098,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       const lost = JSON.parse(text(result));
       const expectedReady = { pr, baseBranch, branch, head: before.head };
       assert.deepEqual([lost.state, lost.upstreamStatus, lost.executionSettled, lost.publication, existsSync(checkout)],
-        [capturedReady ? 'completed' : 'error', 'completed', true, capturedReady ? expectedReady : undefined, keepCheckout]);
+        [capturedReady || heldDraft ? 'completed' : 'error', 'completed', true,
+          heldDraft ? { ...expectedReady, draft: true } : capturedReady ? expectedReady : undefined, keepCheckout]);
       if (loseRead) assert.match(lost.publicationError, /could not be read/);
       const file = owner.sessionManager.getSessionFile(), receipt = join(attempt, 'sdk-outcome.json');
       const original = readFileSync(receipt), count = starts;
@@ -1139,10 +1142,11 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           if (heldDraft) {
             const dirty = join(checkout, 'untracked');
             writeFileSync(dirty, 'controlled local changes');
-            await assert.rejects(() => recover(restarted), /not clean/);
-            unlinkSync(dirty);
+            writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
+            try { await assert.rejects(() => recover(restarted), /not clean/); }
+            finally { unlinkSync(dirty); unlinkSync(`${draft}-ready`); }
             git('-C', checkout, 'reset', '--keep', a);
-            await assert.rejects(() => recover(restarted), /differs from the settled Land output/);
+            await assert.rejects(() => recover(restarted), /checkout must match the settled repair/);
             git('-C', checkout, 'reset', '--keep', b);
             writeFileSync(`${draft}-competing`, 'controlled competing PR');
             await assert.rejects(() => recover(restarted), /competing open PR/);
@@ -1150,9 +1154,13 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             const remoteRef = `refs/heads/${branch}`, pinned = join(bin, 'published-head');
             writeFileSync(pinned, b);
             git('--git-dir', remote, 'update-ref', remoteRef, a, b);
-            await assert.rejects(() => recover(restarted), /remote ref disagree/);
-            git('--git-dir', remote, 'update-ref', remoteRef, b, a);
-            unlinkSync(pinned);
+            writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
+            try { await assert.rejects(() => recover(restarted), /remote ref disagree/); }
+            finally {
+              git('--git-dir', remote, 'update-ref', remoteRef, b, a);
+              unlinkSync(pinned);
+              unlinkSync(`${draft}-ready`);
+            }
             writeFileSync(receipt, JSON.stringify({ ...lost, executionSettled: false }));
             await assert.rejects(() => recover(restarted), /Cannot verify that the land attempt .* settled/);
             writeFileSync(receipt, original);
@@ -1176,7 +1184,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               if (role === 'land' && !heldDraft) {
                 assert.match(prompt, /Cleanup only:.*Do not edit or close out the TASK, commit, push, change the PR/);
                 assert.deepEqual(stageBinding(child.sessionManager).effects, ['checks', 'owned-cleanup', 'task-handoff']);
-              } else if (lateFirst && role === 'qa') {
+              } else if ((lateFirst || heldDraft && existsSync(`${draft}-ready`)) && role === 'qa') {
                 assert.match(prompt, /Evidence only.*Hold delivery and cleanup.*Do not infer or certify delivery/);
                 assert.deepEqual(stageBinding(child.sessionManager).effects, ['inspect', 'checks', 'qa-report']);
               } else assert.match(prompt, /Unfinished delivery:.*do not repeat closeout/);
@@ -1233,11 +1241,6 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             console.log('PASS: bound QA verified the same head while readiness and cleanup stayed held across restart');
           }
           if (heldDraft) {
-            await next('qa', 'diagnose-retained-draft', `! ${fixtureGh} run watch ${b}`);
-            await reopened.reload();
-            const stillHeld = await recover(reopened);
-            assert.deepEqual([stillHeld.publication, stillHeld.deliveryHead, stillHeld.repairsUsed], [observedPR, b, 2]);
-            assert.equal(existsSync(`${draft}-ready`), false);
             const unexpected = join(run, 'unexpected-ready');
             mkdirSync(unexpected);
             writeFileSync(join(unexpected, 'request.md'), 'Continue authorized delivery for the recorded draft.');
@@ -1253,10 +1256,26 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               assert.match(text(held), /must stay in draft until Land verifies readiness/);
               assert.equal(existsSync(join(unexpected, 'sdk-outcome.json')), false);
               assert.equal(starts, beforeUnexpected);
+              const qa = await next('qa', 'qa-during-captured-draft-hold', `! ${fixtureGh} run watch ${b}`);
+              assert.deepEqual([qa.admitted, qa.executionSettled, qa.reportObservation.changed, qa.reportObservation.candidate],
+                [true, true, false, b]);
+              assert.deepEqual(readFileSync(join(qa.attempt, 'prior-report.md')), before.reports[1]);
+              await reopened.reload();
+              for (const session of [reopened, restarted]) {
+                const held = await recover(session);
+                assert.match(held.readinessHold, /without a matching Land outcome/);
+                assert.deepEqual([held.deliveryHead, held.publication.removed, held.repairsUsed], [b, false, 2]);
+              }
+              assert.equal(starts, beforeUnexpected + 1);
               assert.equal(readFileSync(`${draft}-ready`, 'utf8'), b);
+              assert.deepEqual(readFileSync(receipt), original);
+              assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
               assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', b], { stdio: 'pipe' }));
-              console.log('PASS: an unexpected same-head ready flag reports a hold and does not admit cleanup');
+              console.log('PASS: a captured draft with an unexpected same-head ready flag admits evidence-only QA across restart, not Land');
             } finally { unlinkSync(`${draft}-ready`); }
+            const stillHeld = await recover(reopened);
+            assert.deepEqual([stillHeld.publication, stillHeld.deliveryHead, stillHeld.repairsUsed], [observedPR, b, 2]);
+            assert.equal(stillHeld.readinessHold, undefined);
             const pending = await next('land', 'pending-land-lost-read', `! ${fixtureGh} run watch ${b} && touch '${draft}-offline'`, true);
             assert.match(pending.publicationError, /could not be read/);
             assert.equal(pending.landReadiness, undefined);

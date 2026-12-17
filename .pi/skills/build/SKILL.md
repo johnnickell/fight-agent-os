@@ -57,11 +57,12 @@ the correction; then request only the refused stage on the original candidate, w
 and unchanged usage. This limits the retry, not what follows it: after the retry settles, inspect its new result
 and continue within the operator's actual scope. Do not request a fresh approval or replay a possibly started attempt.
 
-If Land stopped with an exact closeout draft, use the TASK-only Build command to continue the original run.
-A ready flag alone does not establish delivery. If Build cannot match it to the
-[bound Land readiness evidence](../land/SKILL.md#record-the-build-readiness-attempt), hold publication and cleanup
-on that PR. Inspect the original attempt, exact hosted result and canonical `land.md` read-only; do not dispatch
-another Land to establish what the original worker did. Recheck the original Build once that evidence is restored.
+If Land stopped with an exact draft, use the TASK-only Build command to continue the original run.
+A ready flag alone does not establish delivery, even if Land previously captured the PR as a draft. If Build
+cannot verify closeout and match the flag to the [bound Land readiness evidence](../land/SKILL.md#record-the-build-readiness-attempt),
+hold publication and cleanup on that PR. Inspect the recorded state read-only. If Land lost its final observation,
+inspect the original attempt, exact hosted result and canonical `land.md`; recheck Build once that evidence is
+restored. Do not replay Land or infer a readiness attempt from the flag.
 If the original Land settlement, exact PR and live ref still match and the clean checkout remains,
 continue authorized Review or QA on that same candidate under the normal independent report rules.
 Do not change source, close out the TASK, write to the PR or clean up while readiness is unverified.

@@ -403,13 +403,22 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       const repair = { ...request, repair: true, repairsUsed: 2 };
       const product = join(checkout, 'product.mjs');
       const mustStayDraft = /must stay in draft until Land verifies readiness/;
-      const expectUnexpectedReadyHeld = async (delivery = admit(deliver), settledLand = false) => {
+      const expectUnexpectedReadyHeld = async (delivery = admit(deliver)) => {
         setPR({ isDraft: false });
         try {
-          if (settledLand) assert.match((await resolve()).readinessHold, mustStayDraft);
-          else await assert.rejects(resolve, mustStayDraft);
-          assert.throws(() => admit(deliver), mustStayDraft);
+          const held = await resolve();
+          assert.match(held.readinessHold, mustStayDraft);
+          assert.deepEqual([held.publication.pr, held.deliveryHead, held.repairsUsed], [pr, b, 1]);
+          for (const role of ['qa', 'reviewer']) admit({ ...qa, role }).check();
+          assert.throws(() => admit({ ...qa, head: a }), /clean settled candidate/);
+          for (const spec of [deliver, repair, { ...qa, role: 'engineer' }]) assert.throws(() => admit(spec), mustStayDraft);
           assert.throws(delivery.check, mustStayDraft);
+          const dirty = join(checkout, 'untracked-ready');
+          writeFileSync(dirty, 'Unrelated source');
+          try {
+            await assert.rejects(resolve, /checkout is not clean/);
+            assert.throws(() => admit(qa), /checkout is not clean/);
+          } finally { rmSync(dirty); }
         } finally { setPR({ isDraft: true }); }
       };
       let repaired;
@@ -429,7 +438,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           assert.equal((await resolve()).publication.draft, true);
           assert.equal(admit(deliver).cleanupOnly, false);
           // The flag changes externally. Land stopped without a readiness attempt.
-          await expectUnexpectedReadyHeld(delivery, true);
+          await expectUnexpectedReadyHeld(delivery);
           setPR({ isDraft: false });
           const { attempt } = attempts.at(-1).data;
           const valid = readiness(attempt, draft);
@@ -481,7 +490,9 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         setPR({ isDraft: true, headRefOid: repaired, url: 'https://github.com/fixture/target/pull/50' });
         await assert.rejects(resolve, /competing open PR/);
         setPR({ isDraft: false, headRefOid: repaired });
-        await assert.rejects(resolve, /must stay in draft/);
+        assert.match((await resolve()).readinessHold, mustStayDraft);
+        admit(hostedQA).check();
+        assert.throws(() => admit(revised), mustStayDraft);
         setPR({ isDraft: true, headRefOid: b });
         await assert.rejects(resolve, /remote ref/);
         rows = undefined; // The forge lookup returns no usable result, not authoritative absence.
@@ -585,7 +596,16 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
             [row.parent, lost, undefined, { pr, baseBranch: 'develop', branch: row.branch, head: repaired, removed: true }, 2]);
         };
         try {
-          assert.throws(() => checkPublicationStage(ctx, revised, attempts.slice(0, -2)), mustStayDraft);
+          assert.throws(() => checkPublicationStage(ctx, revised, attempts.slice(0, -2)), /disappeared before a verified delivery settlement/);
+          const ref = `refs/heads/${row.branch}`;
+          git('--git-dir', remote, 'update-ref', ref, b, repaired);
+          setPR({ isDraft: false });
+          try {
+            for (const spec of [qa, deliver]) assert.throws(() => checkPublicationStage(ctx, spec, [anchor]), mustStayDraft);
+          } finally {
+            git('--git-dir', remote, 'update-ref', ref, repaired, b);
+            setReady();
+          }
           await t.test('recovers retired ready delivery from canonical-root history', async () => {
             writeFileSync(file, canonicalHistory);
             await expectRecovered(() => fromRoot(row.base));
@@ -1275,8 +1295,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         };
         const evidence = await expectDraft(candidate, undefined);
         replacementPR = { ...replacementPR, isDraft: false };
-        await assert.rejects(resolve, /ready without a verified TASK closeout/i);
-        assert.throws(evidence.check, /ready without a verified TASK closeout/i);
+        assert.match((await resolve()).readinessHold, /without a verified TASK closeout/i);
+        checkPublicationStage(ctx, qa, history).check();
+        assert.throws(() => checkPublicationStage(ctx, land, history), /without a verified TASK closeout/i);
+        assert.throws(evidence.check, /changed since dispatch preflight/i);
         replacementPR = { ...replacementPR, isDraft: true };
         writeFileSync(outcome, JSON.stringify({ ...lost.at(-1).data, landHead: data.onto }));
         try {
@@ -1310,9 +1332,16 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             assert.equal(binding.cleanupOnly, false);
             assert.equal((await resolve()).publication.draft, true);
             replacementPR = { ...replacementPR, isDraft: false };
-            await assert.rejects(resolve, /must stay in draft until Land verifies readiness/);
+            assert.match((await resolve()).readinessHold, /must stay in draft until Land verifies readiness/);
+            const evidenceQA = checkPublicationStage(ctx, { ...atCloseout, role: 'qa' }, [...history, ...captured]);
+            evidenceQA.check();
             assert.throws(admit, /must stay in draft until Land verifies readiness/);
             assert.throws(binding.check, /must stay in draft until Land verifies readiness/);
+            state = 'CLOSED';
+            try {
+              await assert.rejects(resolve, /original merged publication changed/i);
+              assert.throws(evidenceQA.check, /original merged publication changed/i);
+            } finally { state = 'MERGED'; }
           } finally {
             replacementPR = { ...replacementPR, isDraft: true };
             writeFileSync(file, beforeCapture);
