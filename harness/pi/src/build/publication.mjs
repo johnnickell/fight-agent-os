@@ -47,7 +47,7 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false, req
     return null;
   }
   const pr = rows[0];
-  if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false || typeof pr.isDraft !== 'boolean' ||
+  if (prUrl.exec(pr.url)?.[1] !== repo || pr.state !== 'OPEN' || pr.isCrossRepository !== false ||
       pr.headRefName !== branch || !pr.baseRefName || pr.baseRefName === branch || !oid.test(pr.headRefOid) ||
       !new RegExp(`\\b${task}\\b`).test(pr.title)) {
     fail('Publication PR, repository, base or branch changed');
@@ -55,7 +55,12 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false, req
   if (expected?.pr && pr.url !== expected.pr) competingOpen(pr.url);
   if (requireIdentity && !expected?.pr) fail('The original PR identity is missing from the Land receipt and committed TASK');
   if (expected?.baseBranch && pr.baseRefName !== expected.baseBranch) fail('Publication PR, repository, base or branch changed');
+  requireReadinessFlag(pr);
   return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid, ...(pr.isDraft && { draft: true }) };
+}
+
+function requireReadinessFlag(pr) {
+  if (typeof pr.isDraft !== 'boolean') throw Error('PR readiness could not be verified');
 }
 
 export function requireReadyPublication(publication) {
@@ -433,9 +438,10 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR 
   if (prUrl.exec(pr.url)?.[1] !== repo ||
       pr.isCrossRepository !== false || pr.headRefName !== branch || pr.baseRefName !== baseBranch ||
       !new RegExp(`\\b${task}\\b`).test(pr.title) || !['OPEN', 'CLOSED', 'MERGED'].includes(pr.state) ||
-      typeof pr.isDraft !== 'boolean' || (pr.state === 'MERGED' ? !oid.test(pr.mergeCommit?.oid) : pr.mergeCommit != null)) {
+      (pr.state === 'MERGED' ? !oid.test(pr.mergeCommit?.oid) : pr.mergeCommit != null)) {
     throw Error('PR history does not match the original repository, TASK, branch, base or recorded PR');
   }
+  requireReadinessFlag(pr);
   related(pr.headRefOid);
   if (pr.state === 'OPEN') requireOpenHead(remoteHead, pr.headRefOid);
   return { ...binding, state: pr.state.toLowerCase(), pr: pr.url, prHead: pr.headRefOid, isDraft: pr.isDraft,
