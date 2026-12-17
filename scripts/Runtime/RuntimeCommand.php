@@ -401,16 +401,20 @@ final class RuntimeCommand
                 } elseif (!in_array($option, $flags, true)) {
                     // Includes --no-build and unknown syntax: do not predict image outputs.
                     return null;
-                } elseif ($option === '--with-dependencies') {
-                    $withDependencies = $value === null || $value === 'true';
-                } elseif ($option === '--no-deps') {
-                    $runtimeDependencies = match ($value) {
-                        null, '1', 't', 'T', 'true', 'TRUE', 'True' => false,
-                        '0', 'f', 'F', 'false', 'FALSE', 'False' => true,
+                } elseif ($option === '--with-dependencies' || $option === '--no-deps') {
+                    // Compose uses Go's Boolean spellings; a bare flag means true.
+                    $enabled = match ($value) {
+                        null, '1', 't', 'T', 'true', 'TRUE', 'True' => true,
+                        '0', 'f', 'F', 'false', 'FALSE', 'False' => false,
                         default => null
                     };
-                    if ($runtimeDependencies === null) {
+                    if ($enabled === null) {
                         return null;
+                    }
+                    if ($option === '--with-dependencies') {
+                        $withDependencies = $enabled;
+                    } else {
+                        $runtimeDependencies = !$enabled;
                     }
                 }
             } elseif (preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $argument) !== 1) {
