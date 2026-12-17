@@ -778,4 +778,8 @@
 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
 | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | ready-for-agent | — |
+| [TASK-00776](00776-TASK.md) | Let the Build coordinator choose work from verified facts | ready-for-agent | — |
+| [TASK-00777](00777-TASK.md) | Resume only unfinished publication and cleanup work | ready-for-agent | — |
+| [TASK-00778](00778-TASK.md) | Patch Agent OS PHP images and native tooling to 8.5.14 | ready-for-agent | — |
+| [TASK-00779](00779-TASK.md) | Finish a worktree on OrbStack while unrelated bind-mounted projects keep running | ready-for-agent | — |
 <!-- /planning:records -->

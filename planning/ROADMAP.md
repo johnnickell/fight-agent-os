@@ -86,10 +86,13 @@ to recover the selected allocation without writing generated configuration. The 
 explains why a running container can still read the original files after its configured path is replaced.
 Keep source when the live backing or its relationship to a protected directory cannot be verified.
 
-1. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
+1. [Finish beside running OrbStack projects](tasks/00779-TASK.md). Verify live separation on the shared
+   engine with ordinary host binds and preserve a reader of the original directory after path replacement.
+   Run alongside the [PHP security update](tasks/00778-TASK.md).
+2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
    before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
    state while completing safe shutdown. Recheck native ownership on resume.
-2. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
    Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
    rollout. Compare time, holds and interventions while protecting peer data.
 
@@ -122,6 +125,12 @@ proof or granting a waiver.
 
 These are independent selections on the [Board](tasks/BOARD.md). Run the two repair changes in sequence
 to reduce conflicts in shared files.
+
+**High priority after [flexible sequencing](tasks/00766-TASK.md).** Give the coordinator
+[one consistent set of facts for choosing work](tasks/00776-TASK.md), then
+[resume only unfinished publication and cleanup](tasks/00777-TASK.md). A temporary failure should
+delay only the actions that depend on it. Preserve independent verification, protection of unique work
+and automatic retirement of eligible resources. The [Board](tasks/BOARD.md) tracks these dependencies.
 
 ### Parallel foundation work
 
