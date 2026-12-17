@@ -725,7 +725,7 @@ const fs = require('node:fs'), pinned = ${JSON.stringify(join(bin, 'published-he
 const headRefOid = fs.existsSync(pinned) ? fs.readFileSync(pinned, 'utf8') : execFileSync('git', ['rev-parse', 'refs/heads/${branch}'], { encoding:'utf8' }).trim();
 const baseRefName = fs.existsSync(${JSON.stringify(join(bin, 'wrong-base'))}) ? 'other-base' : '${baseBranch}';
 console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',isCrossRepository:false,
-  baseRefName,headRefName:'${branch}',headRefOid}]));
+  baseRefName,headRefName:'${branch}',headRefOid,isDraft:false}]));
 `, { mode: 0o700 });
   const owner = coordinator ?? (await create()).session;
   const parent = owner.sessionId, run = join(root, '.runs/build', task, `land-run-${retained}`), attempt = join(run, '01-land');

@@ -13,15 +13,18 @@ with Diagram(
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10", "style": "dotted"},
 ):
     with Cluster("Fight provider | Coordinating Pi session"):
-        land = Node("stages.mjs + publication.mjs\n1. First Land verifies the open PR head\nand records it in the settled outcome", nodeid="land")
+        land = Node("stages.mjs + publication.mjs\n1. Land settles: exact ready PR is delivery evidence;\nlocal closeout or verified draft remains unfinished", nodeid="land")
         intake = Node("workflow-extension.ts | Terminal input\nRoute a plain revision or Build command", nodeid="intake")
         conversation = Node("Qualified, uncertain or read-only request\nContinue in conversation without claiming\nthe Build or allocating a checkout", nodeid="conversation")
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; check receipt, Git refs and live PR\nFor a legacy receipt, prove ancestry before trusting the head", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
-        retained = Node("3a. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
-        restore = Node("3b. Open PR, restoration anchored to last Land\nConfirm permission to restore or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
-        merged = Node("3c. Merged PR, reopened TASK\nVerify merge, runnable TASK and refs\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
-        admission = Node("history.mjs + repair-owner.mjs + stages.mjs\n4. Recheck proof at preflight and worker binding\nKeep the verified checkout change in stage history,\nwith the original model choices and repair counts\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
+        closeout = Node("3a. Retained closeout | Keep commit and repair count\nCheck the worker checkout’s effective origin and push URL,\nexact origin refs and all PR states", nodeid="closeout")
+        pending = Node("4a. Land continuation | Recheck at worker binding\nUse only missing authorized publication effects;\nthen qualify outstanding cleanup separately", nodeid="pending")
+        local = Node("Hold the affected delivery step only\nContinue independently authorized local work", nodeid="local")
+        retained = Node("3b. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
+        restore = Node("3c. Open PR, restoration anchored to last Land\nConfirm permission to restore or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
+        merged = Node("3d. Merged PR, reopened TASK\nVerify merge, runnable TASK and refs\nClaim original Build; save replacement path\nbefore creating one worktree", nodeid="merged")
+        admission = Node("history.mjs + repair-owner.mjs + stages.mjs\n4b. Recheck proof at preflight and worker binding\nKeep the verified checkout change in stage history,\nwith the original model choices and repair counts\nOpen PR: fresh Engineer, then independent assessment\nLand can update only the same open PR", nodeid="admission")
         hold = Node("Hold on changed proof or competing ownership\nIf a worker never bound, verify the settled refusal\nand current proof before retrying only that role", nodeid="hold")
         archive = Node("5. For revised Review or QA, retain\nand verify prior canonical report bytes", nodeid="archive")
 
@@ -31,6 +34,11 @@ with Diagram(
     intake >> Edge(label="Check original Build") >> check
     land >> Edge(label="Retained receipt") >> check
     check >> Edge(label="Status or TASK still done") >> report
+    check >> Edge(label="Settled, unfinished Land") >> closeout
+    closeout >> Edge(label="Known outstanding effect") >> pending
+    closeout >> Edge(label="Uncertain or ended publication") >> local
+    pending >> Edge(label="Identity or effects changed") >> local
+    pending >> Edge(label="Unchanged evidence") >> sdk
     check >> Edge(label="Open PR, retained checkout") >> retained
     check >> Edge(label="Retired or restored source, including later Land:\nqualified shortcut") >> conversation
     check >> Edge(label="Retired source or interrupted restoration; plain request") >> restore

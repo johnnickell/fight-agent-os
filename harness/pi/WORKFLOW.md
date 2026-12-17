@@ -130,3 +130,13 @@ only the observed local behavior, not live-provider behavior, production publica
 exercise fresh all-role binding, subordinate non-promotion, shared repair/pin preservation, replay/refusal,
 provider failure, timeout/reload uncertainty and passive observation. The installed runtime version/capabilities, exact counts, warnings, failures and retained locators
 belong in the owning TASK/handoff. Independent Review/QA and rollout remain separate.
+
+On a host with the target's PHP, local Docker and Worktrunk, run the retained-closeout journey as well:
+
+```sh
+node harness/pi/tests/native/unpublished-land.mjs "$PI_SDK_MODULES" "$task_evidence" "$candidate_harness" "$PWD"
+```
+
+Run from the selected Agent OS checkout. This probe uses real Build input, SDK Land admission, planning validation,
+Git and guarded finish. The model responses, prior verdicts and GitHub effects are scripted fixtures. It starts no
+app services and sends no requests to GitHub. The report records fixture commits and cleanup; it is not independent acceptance.

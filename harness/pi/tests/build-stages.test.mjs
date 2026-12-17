@@ -443,7 +443,7 @@ test('Land settles after retiring its own linked checkout', async t => {
   assert.equal(outcome.reason, null);
 });
 
-test('Land settlement records local output separately and binds a continuation to only the outstanding publication', async t => {
+for (const firstDraft of [false, true]) test(`Land settlement records local output and continues ${firstDraft ? 'a first-settlement draft' : 'outstanding publication'}`, async t => {
   const f = fixture(t, 'land', true), { root, request, entries, ctx } = f;
   const execute = execFileSync;
   const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -479,9 +479,18 @@ test('Land settlement records local output separately and binds a continuation t
     append(outcome);
     return outcome;
   };
+  const pr = 'https://github.com/fixture/target/pull/71';
+  let pushes = 0, creates = 0;
+  const push = () => { git(request.checkout, 'push', remote, `HEAD:refs/heads/${request.branch}`); pushes++; };
+  const create = isDraft => {
+    prs.push({ url: pr, title: `${request.task} Fixture task`, state: 'OPEN', isDraft, isCrossRepository: false,
+      headRefName: request.branch, headRefOid: git(request.checkout, 'rev-parse', 'HEAD'), baseRefName: 'develop' });
+    creates++;
+  };
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done'));
     commit('Close the accepted TASK locally');
+    if (firstDraft) { push(); create(true); }
     record.status = 'completed'; settle();
   });
   const head = git(request.checkout, 'rev-parse', 'HEAD');
@@ -495,25 +504,31 @@ test('Land settlement records local output separately and binds a continuation t
     request.head = head;
   };
   freshLand('continue-after-closeout');
-  const interrupted = await run(({ record, settle }) => {
-    git(request.checkout, 'push', remote, `HEAD:refs/heads/${request.branch}`);
-    record.status = 'aborted'; settle();
-  });
-  assert.deepEqual(interrupted.closeoutLocal, first.localLand);
-  assert.equal(interrupted.closeoutFrom, first.attempt);
-  assert.equal(interrupted.state, 'aborted');
-  freshLand('continue-after-push');
-  assert.equal(prepareStage(ctx, request, f.options).publication.closeout.state, 'branch-only');
-  const pr = 'https://github.com/fixture/target/pull/71';
+  if (!firstDraft) {
+    const interrupted = await run(({ record, settle }) => {
+      push();
+      record.status = 'aborted'; settle();
+    });
+    assert.deepEqual(interrupted.closeoutLocal, first.localLand);
+    assert.equal(interrupted.closeoutFrom, first.attempt);
+    assert.equal(interrupted.state, 'aborted');
+    assert.deepEqual([interrupted.repairsUsed, interrupted.repairLimit], [0, 5]);
+    freshLand('continue-after-push');
+  }
+  const closeout = prepareStage(ctx, request, f.options).publication.closeout;
+  assert.equal(closeout.state, firstDraft ? 'open' : 'branch-only');
+  assert.equal(closeout.pr, firstDraft ? pr : undefined);
+  assert.equal(closeout.isDraft, firstDraft ? true : undefined);
   const delivered = await run(({ record, settle }) => {
-    prs = [{ url: pr, title: `${request.task} Fixture task`, state: 'OPEN', isDraft: false, isCrossRepository: false,
-      headRefName: request.branch, headRefOid: head, baseRefName: 'develop' }];
+    if (firstDraft) prs[0].isDraft = false;
+    else create(false);
     record.status = 'completed'; settle();
   });
+  assert.deepEqual([pushes, creates], [1, 1]);
   assert.equal(delivered.publication?.pr, pr);
   assert.equal(delivered.publication?.head, head);
   assert.equal(delivered.acceptance, false);
-  assert.deepEqual([first, interrupted, delivered].map(row => [row.repairsUsed, row.repairLimit]), Array(3).fill([0, 5]));
+  assert.deepEqual([first, delivered].map(row => [row.repairsUsed, row.repairLimit]), [[0, 5], [0, 5]]);
   freshLand('do-not-replay');
   assert.throws(() => prepareStage(ctx, request, f.options), /Only a fresh Engineer revision/);
   assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), head);

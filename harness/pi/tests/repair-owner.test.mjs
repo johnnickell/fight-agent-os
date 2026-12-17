@@ -181,6 +181,18 @@ test('reconciles a legacy unpublished Land closeout without losing three of five
   const preflight = checkPublicationStage(ctx, request, entries);
   assert.equal(preflight.closeout.state, 'unpublished');
   preflight.check();
+  git('config', 'extensions.worktreeConfig', 'true');
+  work('config', '--worktree', 'remote.origin.pushurl', 'https://github.com/fixture/other.git');
+  assert.equal(git('remote', 'get-url', '--push', 'origin'), 'git@github.com:fixture/target.git');
+  assert.equal(work('remote', 'get-url', '--push', 'origin'), 'https://github.com/fixture/other.git');
+  const wrongTarget = await resolve();
+  assert.deepEqual([wrongTarget.closeout.state, wrongTarget.repairsUsed, wrongTarget.limit], ['uncertain', 3, 5]);
+  assert.match(wrongTarget.closeout.issue, /push destination/);
+  assert.throws(preflight.check, /push destination/);
+  assert.throws(() => checkPublicationStage(ctx, request, entries), /push destination/);
+  checkPublicationStage(ctx, review, entries).check();
+  work('config', '--worktree', '--unset', 'remote.origin.pushurl');
+  preflight.check();
   let pushes = 0, creates = 0;
   const publishBranch = () => { work('push', remote, `HEAD:refs/heads/${row.branch}`); pushes++; };
   publishBranch();
@@ -496,7 +508,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   git('remote', 'add', 'origin', 'git@github.com:fixture/target.git');
   const live = { url: pr, title: 'TASK-00317 fixture', state: 'OPEN', isCrossRepository: false,
-    headRefName: row.branch, headRefOid: b, baseRefName: 'develop' };
+    headRefName: row.branch, headRefOid: b, baseRefName: 'develop', isDraft: false };
   const setPR = changes => { rows = [{ ...live, ...changes }]; };
   setPR();
   for (const path of paths) appendFileSync(join(checkout, path), 'Pending edit\n');
