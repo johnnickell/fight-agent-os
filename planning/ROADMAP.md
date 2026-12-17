@@ -114,8 +114,6 @@ proof or granting a waiver.
   change interrupted publication. Preserve completed work and continue only the steps that remain.
 - [Assign every outstanding test in existing TASKs to QA](tasks/00765-TASK.md). Keep product and rollout
   decisions with the operator and preserve historical results.
-- [Carry the original request across handoffs](tasks/00762-TASK.md). “Fix it and open a PR” should reach
-  publication after acceptance without another permission prompt. Preserve narrower instructions too.
 - [Allow a chosen starting repair total](tasks/00758-TASK.md) and [accept increases in ordinary language](tasks/00759-TASK.md).
   Keep five as the default and preserve repairs already spent.
 - [Continue an unstarted stage after its prerequisite is fixed](tasks/00760-TASK.md) without duplicating work.
