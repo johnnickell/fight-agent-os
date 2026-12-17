@@ -58,7 +58,7 @@ live backing mounts whose configured paths have changed.
 
 ![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
 
-**Existing implementation at `4729666972f95b54dbfb5aa6eaa27d1f46eb9e1b`.**
+**Existing implementation at `fe0249565840db109856c6c564455d38543db93c`.**
 [Editable Python](shared-tooling-removal.py) · [Provider interface](../LOCAL_TOOLING.md#shared-php-tooling-api-1).
 
 | Step | Source trace at that revision |

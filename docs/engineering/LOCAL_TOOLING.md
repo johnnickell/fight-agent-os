@@ -60,7 +60,9 @@ To upgrade, install a new reviewed archive and set the consumer's pin to the ret
 back, select the previous retained installation and check its capabilities. Do not move or rewrite a locator,
 registration, ingress proof or saved cleanup intent. An explicit bad pin fails; it does not select the bundled
 copy. Only the provider checkout defaults to bundled code. Distributing a published archive and adopting it
-in starters are separate actions.
+in starters are separate actions. An older pin may still support offline Planning or checkout selection; commands
+that need the `runtime-workflow`, `ingress-workflow`, `build-workflow` or `consumer-recheck` capability stop
+when the pin does not advertise it. In particular, an older mount check cannot stand in for the host recheck.
 
 ### Command and effects boundary
 
