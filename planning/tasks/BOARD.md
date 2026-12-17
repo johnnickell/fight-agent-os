@@ -27,7 +27,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | — (standalone chore) | ready-for-agent | — | — |
+| 2 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | ready-for-agent | — | — |
@@ -56,7 +56,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
-| 2 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | — (standalone chore) | ready-for-agent | [TASK-00770](00770-TASK.md) | — |
 | 2 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | — (standalone chore) | ready-for-agent | [TASK-00771](00771-TASK.md) | — |
 | 2 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | — (standalone chore) | ready-for-agent | [TASK-00772](00772-TASK.md) | — |
 | 12 | [TASK-00498](00498-TASK.md) | Grant and revoke Project access for Users and Agents | [TICKET-00024 — Register Projects and designated checkouts](../tickets/00024-TICKET.md) | ready-for-agent | [TASK-00242](00242-TASK.md) | — |
@@ -503,6 +502,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | — (standalone bug) | done | — | [PR #527](https://github.com/johnnickell/fight-agent-os/pull/527) |
 | 2 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | — (standalone chore) | done | — | [PR #530](https://github.com/johnnickell/fight-agent-os/pull/530) |
 | 2 | [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | — (standalone chore) | done | — | [PR #537](https://github.com/johnnickell/fight-agent-os/pull/537) |
+| 2 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | — (standalone chore) | done | — | [PR #542](https://github.com/johnnickell/fight-agent-os/pull/542) |
 | 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | done | — | [PR #538](https://github.com/johnnickell/fight-agent-os/pull/538) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |

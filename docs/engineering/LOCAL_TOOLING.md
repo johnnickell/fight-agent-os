@@ -58,7 +58,7 @@ Keep the original absolute checkout path, Compose project, published OID and PR,
 record in the existing handoff. Keep the runtime's `locator.json`, `down.json` and any `finish.json` in their
 original location until cleanup is verified. Record the last command and which effects are still unknown.
 
-From the canonical safe checkout, inspect the original path and project with
+Use a canonical safe checkout containing the recovery implementation. Inspect the original path and project with
 `./bin/runtime inspect --worktree "$checkout"`; check Git registration, the local ref, and the saved state too.
 If the path and project still match, resume with `./bin/down --worktree "$checkout"`, then repeat the
 [original guarded finish command](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) with the same
@@ -66,12 +66,55 @@ outcome, OID and PR. Use the original supplier's retirement proof for enrolled w
 with its original exact checkout using [its own down command](HUMAN_QA.md). For cancellation, run scoped
 down and retain unpublished or unclear source unless it qualifies under the existing source guards.
 
-A missing path, a matching Docker name or an exit code is not enough. If the source is already gone, a
-validated saved locator is required to remove surviving Docker resources. Without it, only verified native
-absence can close out; retain any unproven resources. A changed locator or runtime directory holds remaining
-cleanup. Report which identity changed and use the original saved state; do not accept replacement state based
-on its name. A stopped peer with a missing bind does not block cleanup if resolved path components prove
-it is outside the protected roots. A running peer with a missing bind holds deletion unless the engine or
+Setup saves one versioned allocation record in the native account's private `~/.fight-runtime-recovery/` store,
+not under `.runs/`, source, generated configuration or their configured Docker bind parents. It records physical
+Git and runtime identities, the Docker daemon, Compose project, and observed resource identities and mount
+paths. It contains no settings or credentials and grants no authority on its own. Main does not use it.
+Other repositories can use the same [registration and inspection code](../../scripts/Runtime/Recovery.php) with
+their own installation and Compose configuration; this does not adopt runtime tooling on their behalf.
+
+`inspect` is read-only. Its `recovery.phase` reports `preparing` for unfinished configuration, `changing` for an
+unsettled Docker operation, `ready` for an observed allocation (not HTTPS readiness), or `cleanup` for saved
+teardown intent. Use `bin/runtime setup` for unfinished configuration. If `changing` has no hold and you
+want to keep using the runtime, repeat the selected runtime command. If you want to retire it, run the
+exact-path `bin/down` instead. If the interrupted Docker command is still running, let it finish before retrying.
+
+Recovery checks the same evidence after a successful command and after an interruption. A new or changed
+image tag needs both an exact destination saved before Docker ran and the pending build's label on the image.
+Direct builds use explicit `-t` or `--tag` destinations. Compose uses the local outputs in its read-only build
+plan and checks the matching service's label. For `run` and `up`, Compose first resolves the selected runtime
+services, including their dependencies unless `--no-deps` is set. A service image used as a build context can
+still be built with `--no-deps`; that flag skips runtime dependencies, not build inputs. A separate tag on the
+same image does not qualify. Unsupported build syntax and older pending records without exact destinations
+cannot establish ownership of a changed tag. Keep the tag and the record for the original owner to resolve; do not retry by
+removing tags by prefix. A direct `bin/runtime docker run` can add a container only if it carries that run's
+one-use label. Compose startup can also build images and create containers, networks and volumes.
+Changed containers must carry the pending Compose input path in Compose's own labels. New Compose networks and
+volumes must carry the pending command's label. Already observed networks and volumes keep their existing labels
+so an ordinary retry does not recreate them. If Compose replaces one of those objects in place, recovery holds
+it rather than adopting it; use verified down before a planned storage reconfiguration.
+
+A remove command cannot establish ownership of a new object. A matching name or allocation label alone is never
+proof of a change. Leave mismatches and pending evidence intact while the original owner resolves them. The next
+authorized command discards only the recorded Compose input, even if the interrupted write left it incomplete.
+
+Down saves the original output directory's device and inode, or its absence, before Docker cleanup. If output
+is held, retrying never adopts another directory at that path. Keep a substitute intact; restore the exact
+original directory only if you can do so without displacing any data. If the record never established its
+identity, leave surviving output for its owner. The first cleanup intent does not require writing generated
+configuration. An existing intent can be replayed while its private slot is read-only, but closing it needs
+write access. See [what down checks and when](resource-lifecycle/README.md#registered-cleanup-after-interruption).
+
+A missing path, a matching Docker name or an exit code is not proof. Restore access to the original private store
+or select the original daemon when reported; do not replace the record, change permissions on a peer, or trust
+an aliased path. A changed Git, runtime or Docker identity holds dependent cleanup. `inspect` still gives native
+inventory when the recovery comparison reports a hold. A pinned legacy locator can still substantiate scoped
+Docker shutdown when an unsafe store has no evidence of a pending registration and the selected inventory is
+independently verified as unversioned. Restore the original store before retrying the retained effects.
+An invalid legacy model keeps holding output even after Docker is empty; restore the original valid model
+before retrying. See [legacy retirement](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task). Without
+matching evidence, retain surviving objects rather than sweeping by name. A stopped peer with a missing bind does not block cleanup if resolved
+path components prove it is outside the protected roots. A running peer with a missing bind holds deletion unless the engine or
 host can independently establish its live mount root. In that case, still retire eligible scoped Docker
 resources and report the retained paths and what would clear the hold. Verify stopped containers, volumes,
 networks, task image tags and builder resources, as well as source, Git registration and saved state. Do not

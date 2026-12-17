@@ -70,8 +70,19 @@ final class Startup
         }
         $composeArguments = $installation->compose();
         $environment = Installation::environment($isolated);
+        $buildProfile = ['--profile', 'https'];
         if ($build) {
-            return Native::process([...$composeArguments, '--profile', 'https', 'build'], $checkout, $environment)[0];
+            return Recovery::change(
+                $installation,
+                'compose-build',
+                static fn (?string $allocation, array $proof): int => Native::process(
+                    [...$composeArguments, ...$proof, ...$buildProfile, 'build'],
+                    $checkout,
+                    $environment
+                )[0],
+                composeOptions: $buildProfile,
+                composeBuild: ['services' => []]
+            );
         }
         if ($isolated || $shared) {
             Ingress::prepare($installation, $host, $registration['id'] ?? null, $mailpit);
@@ -100,12 +111,27 @@ final class Startup
         ) {
             Native::mkdir($checkout.'/'.$path);
         }
-        Native::run([...$composeArguments, '--profile', 'https', 'build'], $checkout, $environment);
+        $apply = static fn (
+            array $arguments,
+            ?string $input = null,
+            bool $buildOnly = false
+        ): string => Recovery::change(
+            $installation,
+            $buildOnly ? 'compose-build' : 'compose-start',
+            static fn (?string $allocation, array $proof): string => Native::run(
+                [...$composeArguments, ...$proof, ...array_values($arguments)],
+                $checkout,
+                $environment,
+                input: $input
+            ),
+            composeOptions: $buildOnly ? $buildProfile : [],
+            composeBuild: $buildOnly ? ['services' => []] : null
+        );
+        $apply([...$buildProfile, 'build'], buildOnly: true);
         if ($prepareOutputs !== null) {
             $prepareOutputs();
         }
-        Native::run([
-            ...$composeArguments,
+        $apply([
             'up',
             '--detach',
             '--no-build',
@@ -116,7 +142,7 @@ final class Startup
             'postgres',
             'postgres_test',
             'seaweedfs'
-        ], $checkout, $environment);
+        ]);
         if ($maintainApi === null) {
             Native::run([
                 ...$composeArguments,
@@ -133,6 +159,7 @@ final class Startup
             ?string $model,
             callable $observe
         ) use (
+            $apply,
             $composeArguments,
             $checkout,
             $environment,
@@ -143,15 +170,12 @@ final class Startup
                 $approved = $model === null ? [] : ['--file', '-'];
                 if ($maintainApi !== null) {
                     $startApi = static function (bool $recreate = false) use (
-                        $composeArguments,
+                        $apply,
                         $approved,
-                        $checkout,
-                        $environment,
                         $model,
                         $observe
                     ): void {
-                        Native::run([
-                            ...$composeArguments,
+                        $apply([
                             ...$approved,
                             '--profile',
                             'https',
@@ -163,7 +187,7 @@ final class Startup
                             '--wait-timeout',
                             '120',
                             'https_php'
-                        ], $checkout, $environment, input: $model);
+                        ], $model);
                         $observe();
                     };
                     $startApi();
@@ -172,8 +196,7 @@ final class Startup
                         $startApi(true);
                     });
                 }
-                Native::run([
-                    ...$composeArguments,
+                $apply([
                     ...$approved,
                     '--profile',
                     'https',
@@ -185,7 +208,7 @@ final class Startup
                     '--wait',
                     '--wait-timeout',
                     '120'
-                ], $checkout, $environment, input: $model);
+                ], $model);
                 $started = true;
                 $observe();
             } catch (RuntimeException | JsonException | ValueError | TypeError $error) {

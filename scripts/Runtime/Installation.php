@@ -95,7 +95,10 @@ final class Installation
         $locator = $candidate->locator($bindingRemoval && $selector === $checkout && $entry !== null, $digest);
         $isRegistered = in_array($entry, $entries, true);
         $sourceExists = Native::exists($checkout);
-        if ($teardown && $selector === $checkout && $locator !== null && $isRegistered !== $sourceExists) {
+        if (
+            $teardown && $selector === $checkout && ($locator !== null || $isRegistered)
+            && $isRegistered !== $sourceExists
+        ) {
             Native::require(
                 !$sourceExists || !Native::exists($checkout.'/.git'),
                 'Recreated source has a Git marker; refusing teardown: '.$checkout
@@ -267,6 +270,70 @@ final class Installation
     }
 
     /**
+     * Checks the current exact registration separately from a surviving teardown locator
+     */
+    public function hasRegisteredSource(): bool
+    {
+        return in_array($this->checkout, array_column(Native::registrations($this->main), 'path'), true)
+            && Native::exists($this->checkout);
+    }
+
+    /**
+     * Returns physical identities for the original Git and runtime allocation
+     *
+     * @return array<string,mixed>
+     */
+    public function recoveryIdentity(bool $allowMissingSource = false): array
+    {
+        $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->main);
+        WorktreeLayout::check($common);
+        WorktreeLayout::check($this->checkout);
+        $source = null;
+        if ($this->hasRegisteredSource()) {
+            $this->verifyLinkedCheckout();
+            $git = Native::text(['git', 'rev-parse', '--absolute-git-dir'], $this->checkout);
+            $source = [
+                WorktreeLayout::directoryIdentity($this->checkout, 'Recovery source'),
+                $git,
+                WorktreeLayout::directoryIdentity($git, 'Recovery Git worktree')
+            ];
+        } else {
+            Native::require($allowMissingSource, 'Recovery requires the original registered checkout');
+            WorktreeLayout::requireSourceAbsent($this->checkout);
+        }
+
+        return [
+            'main'     => [$this->main, WorktreeLayout::directoryIdentity($this->main, 'Recovery repository')],
+            'git'      => [$common, WorktreeLayout::directoryIdentity($common, 'Recovery Git repository')],
+            'checkout' => $this->checkout,
+            'source'   => $source,
+            'runtime'  => [$this->state(), $this->currentStateIdentity()],
+            'project'  => $this->project
+        ];
+    }
+
+    /**
+     * Checks whether original generated locator evidence is available
+     */
+    public function hasLocator(): bool
+    {
+        return $this->locator() !== null;
+    }
+
+    /**
+     * Identifies a locator-backed installation without registered-allocation evidence
+     *
+     * @phpstan-impure
+     */
+    public function hasLegacyLocator(bool $pinned = false): bool
+    {
+        $locator = $this->locator(legacyPin: $legacyPin);
+
+        return $locator !== null && ($legacyPin === true || (!$pinned && $legacyPin === false))
+            && !Native::exists($this->state().'/allocation.json');
+    }
+
+    /**
      * Resolves the installation state path without accepting aliases
      */
     public function state(): string
@@ -319,7 +386,7 @@ final class Installation
      *
      * @return list<string>
      */
-    public function compose(bool $shared = false): array
+    public function compose(bool $shared = false, bool $allocation = true): array
     {
         $composeArguments = [
             'docker',
@@ -333,12 +400,15 @@ final class Installation
         ];
         if ($this->isolated) {
             $state = $this->state();
-            foreach (['task.env', 'override.yaml', 'ingress.yaml'] as $name) {
+            foreach (['task.env', 'override.yaml', 'ingress.yaml', 'allocation.json'] as $name) {
                 Native::require(!is_link($state.'/'.$name), 'Aliased worktree Compose configuration refused');
             }
             array_push($composeArguments, '--env-file', $state.'/task.env', '--file', $state.'/override.yaml');
             if (is_file($state.'/ingress.yaml')) {
                 array_push($composeArguments, '--file', $state.'/ingress.yaml');
+            }
+            if ($allocation && is_file($state.'/allocation.json')) {
+                array_push($composeArguments, '--file', $state.'/allocation.json');
             }
         } else {
             $environmentPath = $this->checkout.'/.env';
@@ -349,6 +419,39 @@ final class Installation
         }
 
         return $composeArguments;
+    }
+
+    /**
+     * Checks the generated Compose allocation and lists its owned declarations
+     *
+     * @return array{builds:list<string>,networks:list<string>,volumes:list<string>}
+     */
+    public function recoveryDeclarations(string $allocation): array
+    {
+        $file = $this->state().'/allocation.json';
+        Native::require(!is_link($file) && is_file($file), 'Run bin/runtime setup to restore the allocation model');
+        $model = json_decode(Native::read($file), true, flags: JSON_THROW_ON_ERROR);
+        Native::require(!empty($model['services']), 'Missing recovery service labels; run bin/runtime setup');
+        $owned = ['builds' => [], 'networks' => [], 'volumes' => []];
+        foreach (['services', 'networks', 'volumes'] as $group) {
+            foreach ($model[$group] ?? [] as $name => $resource) {
+                Native::require(
+                    is_string($name) && ($resource['labels'][Recovery::LABEL] ?? null) === $allocation,
+                    'Generated Compose allocation changed; rerun bin/runtime setup for the original checkout'
+                );
+                if ($group !== 'services') {
+                    $owned[$group][] = $name;
+                } elseif (isset($resource['build'])) {
+                    Native::require(
+                        ($resource['build']['labels'][Recovery::LABEL] ?? null) === $allocation,
+                        'Generated Compose build allocation changed; rerun bin/runtime setup for the original checkout'
+                    );
+                    $owned['builds'][] = $name;
+                }
+            }
+        }
+
+        return $owned;
     }
 
     /**
@@ -381,85 +484,15 @@ final class Installation
     {
         $state = $this->state();
         Native::mkdir($state);
-        $this->writeLocator();
-        $private = $state.'/task.env';
-        Native::require(!is_link($private), 'Private environment alias refused');
-        if (!file_exists($private)) {
-            Native::require($initialize, 'Run bin/runtime setup explicitly before preparing this installation');
-            Secrets::worktree($state, $host);
-        }
-        foreach (['.runs', 'var', 'packages/react/dist'] as $relative) {
-            $mount = $this->checkout.'/'.$relative;
-            Native::require(
-                Native::canonical($mount) === $mount && !is_link($mount),
-                'Worktree mount target alias refused'
-            );
-            Native::mkdir($mount);
-        }
-        $output = $state.'/output';
-        $evidence = $this->cache();
-        foreach (
-            [
-            $output,
-            $output.'/client/build',
-            $output.'/client/shared-react',
-            $output.'/openapi',
-            $output.'/validations',
-            $evidence
-            ] as $path
-        ) {
-            Native::require(Native::canonical($path) === $path, 'Runtime output alias refused');
-            Native::mkdir($path);
-        }
-        $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->checkout);
-        $mounts = [
-            self::bind($output, '/app/var'),
-            self::bind($evidence, '/app/.runs'),
-            self::bind($common, $common, true) + ['bind' => ['create_host_path' => false]]
-        ];
-        $services = [
-            'web'         => [
-                'image'   => $this->project.'-web',
-                'volumes' => [
-                    ...$mounts,
-                    self::bind($output.'/client/shared-react', '/app/packages/react/dist')
-                ]
-            ],
-            'composer'    => ['image' => $this->project.'-web', 'volumes' => $mounts],
-            'https_php'   => [
-                'image'   => $this->project.'-https_php',
-                'volumes' => array_map(
-                    static fn (string $path): array => self::bind($output.'/'.$path, '/app/var/'.$path, true),
-                    ['client/build', 'openapi', 'validations']
-                )
-            ],
-            'https'       => ['volumes' => [self::bind($output.'/client/build', '/app/var/client/build', true)]],
-            'mailcatcher' => []
-        ];
-        foreach ($services as &$settings) {
-            $settings['labels'] = ['io.fight.checkout' => $this->checkout, 'io.fight.runtime' => 'worktree'];
-        }
-        unset($settings);
-        Native::writePrivate($state.'/override.yaml', self::override($services));
-        $model = Native::query([
-            ...$this->compose(),
-            '--profile',
-            '*',
-            'config',
-            '--format',
-            'json'
-        ], $this->checkout, self::environment(true));
-        Native::writePrivate($state.'/down.json', Native::json([
-            'services' => (object) [],
-            'volumes'  => (object) ($model['volumes'] ?? []),
-            'networks' => (object) ($model['networks'] ?? [])
-        ])."\n");
+        Recovery::register($this, function (?string $allocation) use ($state, $host, $initialize): void {
+            $this->prepareConfiguration($state, $host, $initialize, $allocation);
+        });
     }
 
     /**
      * Records the minimal locator needed after source has disappeared
      */
-    public function writeLocator(): void
+    public function writeLocator(bool $recovery = false): void
     {
         Native::require($this->registration !== null, 'Runtime locator requires an exact registered checkout');
         if ($this->locator() !== null) {
@@ -468,7 +501,7 @@ final class Installation
         Native::mkdir($this->state());
         Native::writePrivate(
             $this->state().'/locator.json',
-            $this->locatorContent($this->registration['branch'], $this->stateIdentity()),
+            $this->locatorContent($this->registration['branch'], $this->stateIdentity(), $recovery),
             exclusive: true
         );
     }
@@ -535,7 +568,8 @@ final class Installation
      * Qualifies the locator's required identity fields
      *
      * @return array{
-     *     path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed,enrolled?:mixed
+     *     path:string,branch:string,project?:mixed,main?:mixed,runtime?:mixed,identity?:mixed,
+     *     enrolled?:mixed,recovery?:mixed
      * }
      */
     private static function locatorEntry(mixed $data, string $path): array
@@ -564,11 +598,97 @@ final class Installation
     }
 
     /**
+     * Writes generated configuration while the original allocation is selected
+     */
+    private function prepareConfiguration(string $state, string $host, bool $initialize, ?string $allocation): void
+    {
+        $this->writeLocator($allocation !== null);
+        $private = $state.'/task.env';
+        Native::require(!is_link($private), 'Private environment alias refused');
+        if (!file_exists($private)) {
+            Native::require($initialize, 'Run bin/runtime setup explicitly before preparing this installation');
+            Secrets::worktree($state, $host);
+        }
+        foreach (['.runs', 'var', 'packages/react/dist'] as $relative) {
+            $mount = $this->checkout.'/'.$relative;
+            Native::require(
+                Native::canonical($mount) === $mount && !is_link($mount),
+                'Worktree mount target alias refused'
+            );
+            Native::mkdir($mount);
+        }
+        $output = $state.'/output';
+        $evidence = $this->cache();
+        foreach (
+            [
+            $output,
+            $output.'/client/build',
+            $output.'/client/shared-react',
+            $output.'/openapi',
+            $output.'/validations',
+            $evidence
+            ] as $path
+        ) {
+            Native::require(Native::canonical($path) === $path, 'Runtime output alias refused');
+            Native::mkdir($path);
+        }
+        $common = Native::text(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'], $this->checkout);
+        $mounts = [
+            self::bind($output, '/app/var'),
+            self::bind($evidence, '/app/.runs'),
+            self::bind($common, $common, true) + ['bind' => ['create_host_path' => false]]
+        ];
+        $services = [
+            'web'         => [
+                'image'   => $this->project.'-web',
+                'volumes' => [
+                    ...$mounts,
+                    self::bind($output.'/client/shared-react', '/app/packages/react/dist')
+                ]
+            ],
+            'composer'    => ['image' => $this->project.'-web', 'volumes' => $mounts],
+            'https_php'   => [
+                'image'   => $this->project.'-https_php',
+                'volumes' => array_map(
+                    static fn (string $path): array => self::bind($output.'/'.$path, '/app/var/'.$path, true),
+                    ['client/build', 'openapi', 'validations']
+                )
+            ],
+            'https'       => ['volumes' => [self::bind($output.'/client/build', '/app/var/client/build', true)]],
+            'mailcatcher' => []
+        ];
+        foreach ($services as &$settings) {
+            $settings['labels'] = ['io.fight.checkout' => $this->checkout, 'io.fight.runtime' => 'worktree'];
+        }
+        unset($settings);
+        Native::writePrivate($state.'/override.yaml', self::override($services));
+        $model = Native::query([
+            ...$this->compose(allocation: false),
+            '--profile',
+            '*',
+            'config',
+            '--format',
+            'json'
+        ], $this->checkout, self::environment(true));
+        if ($allocation !== null) {
+            Native::writePrivate(
+                $state.'/allocation.json',
+                Native::json(Recovery::labels($this, $model, $allocation))."\n"
+            );
+        }
+        Native::writePrivate($state.'/down.json', Native::json([
+            'services' => (object) [],
+            'volumes'  => (object) ($model['volumes'] ?? []),
+            'networks' => (object) ($model['networks'] ?? [])
+        ])."\n");
+    }
+
+    /**
      * Encodes the locator for one qualified runtime directory
      *
      * @phpstan-param array{int,int} $identity
      */
-    private function locatorContent(string $branch, array $identity): string
+    private function locatorContent(string $branch, array $identity, bool $recovery = false): string
     {
         return Native::json([
             'path'     => $this->checkout,
@@ -577,7 +697,7 @@ final class Installation
             'main'     => $this->main,
             'runtime'  => $this->runtime,
             'identity' => $identity
-        ], JSON_PRETTY_PRINT)."\n";
+        ] + ($recovery ? ['recovery' => true] : []), JSON_PRETTY_PRINT)."\n";
     }
 
     /**
@@ -585,10 +705,11 @@ final class Installation
      *
      * @return array{path:string,branch:string,pin?:string}|null
      */
-    private function locator(bool $bindingRemoval = false, ?string &$digest = null): ?array
+    private function locator(bool $bindingRemoval = false, ?string &$digest = null, ?bool &$legacyPin = null): ?array
     {
         $file = $this->state().'/locator.json';
         $digest = null;
+        $legacyPin = null;
         if (!Native::exists($file)) {
             return null;
         }
@@ -617,6 +738,9 @@ final class Installation
                 && ($data['identity'] ?? null) === $this->stateIdentity(),
                 'Replaced or moved runtime state: '.$this->runtime
             );
+        }
+        if (!array_key_exists('recovery', $data)) {
+            $legacyPin = count($data) !== 3 || !$legacy;
         }
 
         return $entry;

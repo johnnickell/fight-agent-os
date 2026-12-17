@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use RuntimeException;
+
 /**
  * Class RuntimeCommand
  *
@@ -152,13 +154,23 @@ final class RuntimeCommand
                 foreach (['containers', 'volumes', 'networks'] as $kind) {
                     $resources[$kind] = Native::ids($installation->main, $kind, $installation->project);
                 }
+                $recovery = null;
+                $hold = null;
+                try {
+                    $recovery = $installation->isolated ? Recovery::inspect($installation) : null;
+                } catch (RuntimeException $error) {
+                    $hold = $error->getMessage();
+                }
                 echo Native::json([
                     'checkout'  => $installation->checkout,
                     'project'   => $installation->project,
                     'runtime'   => $installation->state(),
-                    'resources' => $resources
+                    'resources' => $resources,
+                    'recovery'  => $recovery,
+                    ...($hold === null ? [] : ['recovery_hold' => $hold])
                 ])."\n";
-                break;
+
+                return $hold === null ? 0 : 1;
             case 'storage-admit':
                 $installation->admitStorage();
                 break;
@@ -244,13 +256,30 @@ final class RuntimeCommand
                 $installation->prepare($binding['host'] ?? $installation->project.'.localhost');
             }
 
-            // The owning command controls its duration (for example, a full verification run).
-            return Native::process(
-                [...$installation->compose(), ...array_slice($arguments, 1)],
+            $invoke = static fn (?string $allocation = null, array $proof = []): int => Native::process(
+                [...$installation->compose(), ...array_values($proof), ...array_slice($arguments, 1)],
                 $checkout,
                 $environment,
                 timeout: null
             )[0];
+            $position = self::composeSubcommand($arguments);
+            $command = $arguments[$position] ?? '';
+            $operation = match ($command) {
+                'up', 'create', 'run', 'watch', 'scale' => 'compose-start',
+                'build' => 'compose-build',
+                'down', 'rm' => 'compose-remove',
+                default => null,
+            };
+
+            $optionsEnd = ($arguments[$position - 1] ?? '') === '--' ? $position - 1 : $position;
+
+            return $operation === null ? $invoke() : Recovery::change(
+                $installation,
+                $operation,
+                $invoke,
+                composeOptions: array_slice($arguments, 1, $optionsEnd - 1),
+                composeBuild: self::composeBuildSelection($command, array_slice($arguments, $position + 1))
+            );
         }
         if ($installation->isolated && $arguments[0] === 'run') {
             for ($index = 2, $count = count($arguments); $index < $count; ++$index) {
@@ -268,6 +297,186 @@ final class RuntimeCommand
             array_splice($arguments, 1, 0, ['--label', 'com.docker.compose.project='.$installation->project]);
         }
 
+        if ($installation->isolated && in_array($arguments[0], ['run', 'build'], true)) {
+            return Recovery::change(
+                $installation,
+                $arguments[0] === 'build' ? 'docker-build' : 'docker-run',
+                static function (?string $allocation, array $proof) use ($arguments, $checkout, $environment): int {
+                    if ($allocation !== null) {
+                        array_splice($arguments, 1, 0, ['--label', Recovery::LABEL.'='.$allocation, ...$proof]);
+                    }
+
+                    return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
+                },
+                tags: $arguments[0] === 'build' ? self::directBuildTags($arguments) : []
+            );
+        }
+
         return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
+    }
+
+    /**
+     * Finds the Compose subcommand position without treating global option values as commands
+     *
+     * @phpstan-param list<string> $arguments
+     */
+    private static function composeSubcommand(array $arguments): int
+    {
+        $values = [
+            '-f', '-p', '--file', '--project-name', '--project-directory', '--profile',
+            '--env-file', '--ansi', '--parallel', '--progress'
+        ];
+        for ($i = 1; isset($arguments[$i]); ++$i) {
+            $argument = $arguments[$i];
+            if ($argument === '--') {
+                return $i + 1;
+            }
+            if (!str_starts_with($argument, '-')) {
+                return $i;
+            }
+            if (in_array($argument, $values, true)) {
+                ++$i;
+            }
+        }
+
+        return $i;
+    }
+
+    /**
+     * Finds build plan arguments only for supported Compose commands and service arguments
+     *
+     * @phpstan-param list<string> $arguments
+     *
+     * @return array{services:list<string>,runtimeDependencies:bool,withDependencies:bool}|null
+     */
+    private static function composeBuildSelection(string $command, array $arguments): ?array
+    {
+        [$values, $flags] = match ($command) {
+            'build' => [
+                ['--build-arg', '--builder', '-m', '--memory', '--provenance', '--sbom', '--ssh'],
+                ['--no-cache', '--pull', '-q', '--quiet', '--with-dependencies']
+            ],
+            'up', 'create' => [
+                [
+                    '--attach', '--no-attach', '--exit-code-from', '--pull', '--scale', '-t', '--timeout',
+                    '--wait-timeout'
+                ],
+                [
+                    '--abort-on-container-exit', '--abort-on-container-failure', '--always-recreate-deps',
+                    '--attach-dependencies', '--build', '-d', '--detach', '--force-recreate', '--menu', '--no-color',
+                    '--no-deps', '--no-log-prefix', '--no-recreate', '--no-start', '--quiet-build', '--quiet-pull',
+                    '--remove-orphans', '-V', '--renew-anon-volumes', '--timestamps', '--wait', '-y', '--yes'
+                ]
+            ],
+            'run' => [
+                [
+                    '--cap-add', '--cap-drop', '--entrypoint', '-e', '--env', '--env-from-file', '-l', '--label',
+                    '--name', '-p', '--publish', '--pull', '-u', '--user', '-v', '--volume', '-w', '--workdir'
+                ],
+                [
+                    '--build', '-d', '--detach', '-i', '--interactive', '--no-deps', '-T', '--no-tty', '-q',
+                    '--quiet', '--quiet-build', '--quiet-pull', '--remove-orphans', '--rm', '-P', '--service-ports',
+                    '--use-aliases'
+                ]
+            ],
+            default => [[], []]
+        };
+        if ($flags === []) {
+            return null;
+        }
+        $runtimeDependencies = in_array($command, ['run', 'up'], true);
+        $withDependencies = false;
+        $services = [];
+        $options = true;
+        for ($i = 0; isset($arguments[$i]); ++$i) {
+            $argument = $arguments[$i];
+            if ($options && $argument === '--') {
+                $options = false;
+            } elseif ($options && str_starts_with($argument, '-')) {
+                [$option, $value] = array_pad(explode('=', $argument, 2), 2, null);
+                if (in_array($option, $values, true)) {
+                    if ($value === null) {
+                        ++$i;
+                    }
+                } elseif (!in_array($option, $flags, true)) {
+                    // Includes --no-build and unknown syntax: do not predict image outputs.
+                    return null;
+                } elseif ($option === '--with-dependencies' || $option === '--no-deps') {
+                    // Compose uses Go's Boolean spellings; a bare flag means true.
+                    $enabled = match ($value) {
+                        null, '1', 't', 'T', 'true', 'TRUE', 'True' => true,
+                        '0', 'f', 'F', 'false', 'FALSE', 'False' => false,
+                        default => null
+                    };
+                    if ($enabled === null) {
+                        return null;
+                    }
+                    if ($option === '--with-dependencies') {
+                        $withDependencies = $enabled;
+                    } else {
+                        $runtimeDependencies = !$enabled;
+                    }
+                }
+            } elseif (preg_match('/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/D', $argument) !== 1) {
+                return null;
+            } else {
+                $services[] = $argument;
+                if ($command === 'run') {
+                    // Everything after the service is the container's command, not Compose arguments.
+                    break;
+                }
+            }
+        }
+
+        return [
+            'services'            => $services,
+            'runtimeDependencies' => $runtimeDependencies,
+            'withDependencies'    => $withDependencies || ($command === 'up' && $runtimeDependencies)
+        ];
+    }
+
+    /**
+     * Reads explicit tag flags without mistaking another option's value for a destination
+     *
+     * @phpstan-param list<string> $arguments
+     *
+     * @return list<string>
+     */
+    private static function directBuildTags(array $arguments): array
+    {
+        $values = [
+            '-f', '--file', '--add-host', '--allow', '--annotation', '--attest', '--build-arg', '--build-context',
+            '--builder', '--cache-from', '--cache-to', '--cgroup-parent', '--iidfile', '--label', '--metadata-file',
+            '--network', '--no-cache-filter', '--platform', '--policy', '--progress', '--provenance', '--resource',
+            '--sbom', '--secret', '--shm-size', '--ssh', '--target', '--ulimit'
+        ];
+        $flags = ['-D', '--debug', '--load', '--no-cache', '--pull', '-q', '--quiet'];
+        $tags = [];
+        for ($i = 1; isset($arguments[$i]); ++$i) {
+            $argument = $arguments[$i];
+            if ($argument === '--') {
+                break;
+            }
+            if ($argument === '-' || !str_starts_with($argument, '-')) {
+                continue;
+            }
+            if (preg_match('/^(-[tf])=?(.+)$/D', $argument, $parts) === 1 && !str_starts_with($argument, '--')) {
+                [, $option, $value] = $parts;
+            } else {
+                [$option, $value] = array_pad(explode('=', $argument, 2), 2, null);
+            }
+            if (in_array($option, ['-t', '--tag'], true)) {
+                $tags[] = $value ?? $arguments[++$i] ?? '';
+            } elseif (in_array($option, $values, true)) {
+                if ($value === null) {
+                    ++$i;
+                }
+            } elseif (!in_array($option, $flags, true)) {
+                // Unknown or alternate export syntax is not evidence of a local destination.
+                return [];
+            }
+        }
+
+        return $tags;
     }
 }
