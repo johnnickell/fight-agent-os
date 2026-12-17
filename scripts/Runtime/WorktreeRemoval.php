@@ -276,6 +276,8 @@ final class WorktreeRemoval
                     && WorktreeLayout::directoryIdentity($state, 'Runtime configuration') === $identity,
                     'Runtime configuration changed before removal'
                 );
+                $verifyIdentity();
+                $verifyFinishProof();
                 Native::removeDirectory($state);
             }
             Native::require(!Native::exists($installation->state()), 'Runtime configuration survived or reappeared');
@@ -451,6 +453,8 @@ final class WorktreeRemoval
         } elseif ($verifyAbsent !== null) {
             $verifyAbsent();
         }
+        $verifyIdentity();
+        $verifyFinishProof();
         [
             $exit,
             $stdout
