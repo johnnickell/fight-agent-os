@@ -569,6 +569,59 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   assert.equal(restoredRetry?.action, 'transform', resumed.notices.at(-1));
   assert.equal((await resumed.status()).workflow.checkout, restored);
   assert.match(restoredRetry.text, /0 used, 5 approved/);
+  const { stageBinding: boundStage } = await import('../src/build/authority.mjs');
+  const runEngineer = async (spec, unchanged) => {
+    mkdirSync(spec.attempt);
+    writeFileSync(join(spec.attempt, 'request.md'), 'Controlled same-head Work.');
+    const worker = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
+    const controlled = { ...registry, getRecord: () => worker, spawn(_pi, _ctx, _agent, _prompt, options) {
+      worker.promise = Promise.resolve().then(() => {
+        if (!unchanged) {
+          advertised = 'f'.repeat(40);
+          assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
+          worker.status = 'error';
+          return;
+        }
+        const id = randomUUID(), dir = join(spec.attempt, 'sessions');
+        const child = { messages: [], model, thinkingLevel: 'off', systemPrompt: 'Controlled governing instructions',
+          subscribe: () => () => {}, extensionRunner: { hasHandlers: () => true },
+          resourceLoader: { getExtensions: () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
+            .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) }) },
+          sessionManager: { getSessionId: () => id, getCwd: () => restored, getSessionDir: () => dir,
+            getSessionFile: () => join(dir, id + '.jsonl'), getEntries: () => [] } };
+        options.beforeSessionStart(child, options.signal);
+        boundStage(child.sessionManager).admitted = true;
+        worker.session = child;
+        worker.status = 'completed';
+      }).catch(error => { worker.status = 'error'; throw error; });
+      return worker.id;
+    } };
+    const outcome = await runStage({ events: { on: () => () => {}, emit() {} } }, { ...ctx, ...resumed.ctx }, spec,
+      { registry: controlled, dispatched: identity => resumed.append(refusedType, { ...identity, executionSettled: false }) });
+    resumed.append(refusedType, outcome);
+    return outcome;
+  };
+  const unchanged = await runEngineer(freshEngineer, true);
+  assert.deepEqual([unchanged.admitted, unchanged.state, unchanged.settledCandidate], [true, 'completed', { head, branch, edits: null }]);
+  const secondStop = await runEngineer({ ...dispatch, attempt: join(run, 'revision-refused-after-unchanged') }, false);
+  assert.deepEqual([secondStop.reason, secondStop.admitted, secondStop.session, secondStop.repairsUsed], ['stage-publication-changed', false, null, 0]);
+  advertised = head;
+  const revision = { ...dispatch, attempt: join(run, 'revision-after-unchanged-refusal') };
+  assert.deepEqual(checkPublicationStage(resumed.ctx, revision, resumed.entries).publication, publication);
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...revision, role: 'land' }, resumed.entries), /fresh Engineer/);
+  const unchangedReceipt = join(unchanged.attempt, 'sdk-outcome.json'), unchangedBytes = readFileSync(unchangedReceipt);
+  writeFileSync(unchangedReceipt, JSON.stringify({ ...unchanged, settledCandidate: { ...unchanged.settledCandidate, edits: 'unavailable' } }));
+  assert.throws(() => checkPublicationStage(resumed.ctx, revision, resumed.entries), /outcome disagrees/);
+  writeFileSync(unchangedReceipt, unchangedBytes);
+  const pending = join(restored, 'pending-edit');
+  writeFileSync(pending, 'unknown edit');
+  assert.throws(() => checkPublicationStage(resumed.ctx, revision, resumed.entries), /checkout is not clean/);
+  rmSync(pending);
+  await resumed.close();
+  resumed = await adapter(cwd, resumed.entries, pi.sessionId);
+  const afterUnchanged = await resumed.input(command);
+  assert.equal(afterUnchanged?.action, 'transform', resumed.notices.at(-1));
+  assert.match(afterUnchanged.text, /0 used, 5 approved/);
   git(restored, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Revision');
   const revised = git(restored, 'rev-parse', 'HEAD');
   assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');

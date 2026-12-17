@@ -121,8 +121,11 @@ export function refusedStage(entries, task) {
   return admissionRefusal(buildAttempts(entries, task));
 }
 
+// A reserved repair and a same-head Work prerequisite are different assignments.
+export const admissionAssignment = row => row.repair ? 'repair' : row.role;
+
 // Project outstanding admission prerequisites from the existing attempt history. An unrelated
-// attempt cannot resolve them; the role must bind and settle on that subject before its hold ends.
+// attempt cannot resolve them; its owner must bind and settle on that subject before its hold ends.
 export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusal = () => {}, verifyResolution = () => {}) {
   const segment = reopening ? entries.slice(entries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : entries;
   const holds = new Map(), seen = new Map();
@@ -130,23 +133,34 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
   for (const { data: row } of buildAttempts(segment, task)) {
     const count = seen.get(row.attempt) ?? 0;
     if (row.executionSettled === true) {
-      const refusal = noStart(row, count, previous), held = holds.get(row.role);
+      const refusal = noStart(row, count, previous);
+      const assignment = admissionAssignment(row), held = holds.get(assignment);
       if (refusal?.reason === dirtyPrerequisiteCheckout) {
-        // No worker bound, so this does not supersede any role’s original refusal.
-        if (!holds.size || !(checkoutRefusal || row.role === 'engineer' && [...holds.keys()].some(role => role !== row.role))) {
+        // No worker bound, so this does not supersede any original refusal.
+        if (!holds.size || !(checkoutRefusal || row.role === 'engineer' && [...holds.keys()].some(key => key !== assignment))) {
           throw reconcileStage(row);
         }
         checkoutRefusal = row;
       } else if (refusal && (admissionPrerequisite(refusal) || refusal.repair)) {
-        if (held && (!sameRefusalSubject(held, row) || held.repair && held.requestDigest !== row.requestDigest)) throw reconcileStage(held);
-        holds.set(row.role, row);
+        if (held && !sameRefusalAssignment(held, row)) throw reconcileStage(held);
+        if (held) verifyResolution(held, row);
+        holds.set(assignment, row);
       } else if (!refusal && holds.size) {
-        const bound = count === 1 && matchesDispatch(previous, row) && boundSettlement(row) &&
-          sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus);
-        if (bound && held && sameRefusalSubject(held, row) && (!held.repair || held.requestDigest === row.requestDigest)) {
+        if (count !== 1 || !matchesDispatch(previous, row) || !boundSettlement(row) ||
+            !sdkTerminalStatus(row.state) || !sdkTerminalStatus(row.upstreamStatus) ||
+            held && !sameRefusalAssignment(held, row)) throw reconcileStage(row);
+        if (held) {
           verifyResolution(held, row);
-          holds.delete(row.role);
-        } else if (!(bound && (!held || held.repair && !row.repair))) throw reconcileStage(row);
+          holds.delete(assignment);
+          const prerequisite = held.repair && holds.get('engineer');
+          // Keep the other assignment on the unchanged head; a proven new commit makes that subject obsolete.
+          if (prerequisite && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason &&
+              row.settledCandidate?.branch === row.branch && /^[a-f0-9]{40}$/.test(row.settledCandidate.head) &&
+              row.settledCandidate.head !== row.head) {
+            verifyResolution(prerequisite, row);
+            holds.delete('engineer');
+          }
+        }
       }
       if ([...holds.values()].some(hold => !sameCandidate(hold, historyCandidate(row), row))) throw reconcileStage(row);
       if (!holds.size) checkoutRefusal = undefined;
@@ -161,8 +175,9 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
 
 const sameCandidate = (hold, candidate, subject) => hold.head === candidate.head && hold.branch === candidate.branch &&
   ['parent', 'task', 'checkout', 'context', 'base', 'repairLimit', 'repairsUsed'].every(key => hold[key] === subject[key]);
-const sameRefusalSubject = (hold, row) => sameCandidate(hold, row, row) && hold.repair === row.repair &&
+const sameRefusalSubject = (hold, row) => sameCandidate(hold, row, row) && admissionAssignment(hold) === admissionAssignment(row) &&
   ['provider', 'model', 'thinking'].every(key => hold[key] === row[key]);
+const sameRefusalAssignment = (hold, row) => sameRefusalSubject(hold, row) && (!hold.repair || hold.requestDigest === row.requestDigest);
 
 const allowanceType = 'fight-build-repair-allowance-v1';
 export const startingRepairMaximum = 10;
@@ -276,12 +291,13 @@ export function stageHistory(entries, request, parentSession, publication = () =
   let checkoutRefusal;
   const holds = request.workflow === 'build' ? admissionRefusals(entries, request.task, replacement,
     row => { checkoutRefusal = row; }, verifyResolution) : new Map();
-  const heldRole = holds.get(request.role);
-  const refusal = heldRole?.repair && !request.repair ? undefined : heldRole;
+  const refusal = holds.get(admissionAssignment(request));
   const hold = row => new Error(`Use a fresh ${row.role} attempt for the original Build candidate ${row.head} and unchanged repair accounting after Pi verifies its prerequisite.`);
   const subject = { ...request, parent: parentSession };
   for (const row of holds.values()) {
-    if (!sameCandidate(row, request, subject) || row.attempt === request.attempt || request.repair && row !== refusal) throw hold(row);
+    const separatePrerequisite = refusal?.repair && row.role === 'engineer' && !row.repair;
+    if (!sameCandidate(row, request, subject) || row.attempt === request.attempt ||
+        request.repair && row !== refusal && !separatePrerequisite) throw hold(row);
   }
   if (refusal && !sameRefusalSubject(refusal, subject)) throw hold(refusal);
   verifyRefusals(holds, checkoutRefusal);

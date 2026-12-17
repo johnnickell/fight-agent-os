@@ -436,7 +436,7 @@ function engine(f, behavior = 'completed', deferPromise = false) {
     calls++; assert.equal(type, stageDefinitions[f.request.role].agent); assert.equal(options.inheritContext, false);
     assert.equal(options.cwd, f.request.checkout); assert.ok(!prompt.includes('Parent transcript'));
     const session = f.child(f.request.attempt); signal = options.signal;
-    session.resourceLoader.getExtensions = () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
+    session.resourceLoader.getExtensions = () => ({ errors: [], extensions: (f.failExtensions ? [] : ['workflow-extension.ts', 'build-stages-extension.ts'])
       .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) });
     let settle, reject;
     const promise = new Promise((resolve, fail) => { settle = resolve; reject = fail; });
@@ -697,8 +697,8 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       assert.equal(land.publication?.pr, pr);
       Object.assign(request, fresh('engineer', 'reserve-repair', 1, true));
     }
-    const tryBinding = async (spec, beforeBinding, complete) => {
-      const e = engine({ ...f, request: spec }, complete);
+    const tryBinding = async (spec, beforeBinding, complete, omitExtensions = false) => {
+      const e = engine({ ...f, request: spec, ...(omitExtensions && { failExtensions: true }) }, complete);
       const outcome = await runStage(e.pi, ctx, spec, { registry: e.registry, dispatched(identity) {
         append({ ...identity, executionSettled: false }); beforeBinding();
       } });
@@ -717,6 +717,14 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       assert.throws(() => prepareStage(ctx, next, f.options), /competing open PR.*\/72/);
       prs[0].url = pr;
     }
+    const completed = ({ record, settle }) => { record.status = 'completed'; settle(); };
+    let otherRefusal;
+    if (repair) {
+      const prerequisite = fresh('engineer', 'same-head-prerequisite');
+      otherRefusal = await tryBinding(prerequisite, () => {}, () => assert.fail('Work bound without extensions'), true);
+      assert.deepEqual([otherRefusal.reason, otherRefusal.session, otherRefusal.repair, otherRefusal.repairsUsed],
+        ['stage-fight-extensions-unavailable', null, false, 1]);
+    }
     const review = fresh('reviewer', 'independent-review');
     const assessed = await tryBinding(review, () => {}, ({ record, settle }) => { record.status = 'completed'; settle(); });
     assert.equal(assessed.admitted, true);
@@ -724,6 +732,10 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
       writeFileSync(receipt, JSON.stringify({ ...refused, session: randomUUID() }));
       assert.throws(() => prepareStage(ctx, next, f.options), /Reconcile the engineer SDK attempt/);
       writeFileSync(receipt, bytes);
+      const prerequisiteReceipt = join(otherRefusal.attempt, 'sdk-outcome.json'), prerequisiteBytes = readFileSync(prerequisiteReceipt);
+      writeFileSync(prerequisiteReceipt, JSON.stringify({ ...otherRefusal, repairsUsed: 0 }));
+      assert.throws(() => prepareStage(ctx, next, f.options), /Reconcile the engineer SDK attempt/);
+      writeFileSync(prerequisiteReceipt, prerequisiteBytes);
       assert.throws(() => prepareStage(ctx, { ...next, repairsUsed: 2 }, f.options), /accounting|unchanged repair/);
       const other = fresh('engineer', 'changed-assignment', 1, true);
       writeFileSync(join(other.attempt, 'request.md'), 'Replace the original assignment.');
@@ -736,21 +748,64 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
         () => assert.fail('Land bound on a substitute PR'));
       assert.equal(stopped.reason, 'stage-publication-changed');
       prs[0].url = pr;
-      next.attempt = fresh('land', 'restored-draft-retry').attempt;
+      const change = await tryBinding(fresh('engineer', 'draft-repair', 1, true), () => {}, sdk => {
+        git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+          'commit', '--allow-empty', '-m', 'Repair pinned draft');
+        completed(sdk);
+      });
+      const head = change.settledCandidate.head;
+      const atRepair = (role, name) => ({ ...fresh(role, name, 1), head });
+      const reviewed = await tryBinding(atRepair('reviewer', 'review-draft-repair'), () => {}, completed);
+      assert.equal(reviewed.admitted, true);
+      const readyLand = atRepair('land', 'land-pinned-draft');
+      const publish = atRepair('engineer', 'supply-draft-repair');
+      const initialHead = request.head, ref = `refs/heads/${request.branch}`;
+      git(remote, 'fetch', '--no-write-fetch-head', request.checkout, head);
+      git(remote, 'update-ref', ref, head, initialHead);
+      assert.throws(() => prepareStage(ctx, readyLand, f.options), /PR head disagrees with the exact origin branch/);
+      prs[0].headRefOid = head;
+      assert.throws(() => prepareStage(ctx, readyLand, f.options), /exact open PR head changed/);
+      git(remote, 'update-ref', ref, initialHead, head);
+      prs[0].headRefOid = initialHead;
+      const supplied = await tryBinding(publish, () => {}, sdk => {
+        push(); prs[0].headRefOid = head;
+        completed(sdk);
+      });
+      assert.deepEqual([supplied.admitted, supplied.settledCandidate.head, supplied.repairsUsed], [true, head, 1]);
+      const qa = await tryBinding(atRepair('qa', 'check-draft-repair'), () => {}, completed);
+      assert.equal(qa.admitted, true);
+      const advanced = prepareStage(ctx, readyLand, f.options);
+      assert.equal(advanced.expectedPublication.pr, pr);
+      assert.equal(advanced.expectedPublication.head, head);
+      advanced.publication.check();
+      prs[0].url = pr.replace('/71', '/72');
+      assert.throws(() => advanced.publication.check(), /competing open PR.*\/72/);
+      prs[0].url = pr;
+      prs[0].isDraft = false;
+      assert.throws(() => prepareStage(ctx, readyLand, f.options), /without a matching Land outcome/);
+      assert.match(prepareStage(ctx, atRepair('qa', 'readiness-evidence-only'), f.options).prompt, /Evidence only/);
+      prs[0].isDraft = true;
+      assert.throws(() => prepareStage(ctx, { ...readyLand, publicationBase: request.branch }, f.options), /original publication base/);
+      const workFile = join(supplied.attempt, 'sdk-outcome.json'), workBytes = readFileSync(workFile);
+      writeFileSync(workFile, JSON.stringify({ ...supplied, head: initialHead }));
+      assert.throws(() => advanced.publication.check(), /outcome disagrees/);
+      writeFileSync(workFile, workBytes);
+      assert.deepEqual(readFileSync(receipt), bytes);
+      assert.deepEqual([pushes, creates], [2, 1]);
+      return;
     }
-    const admitted = await tryBinding(next, () => {}, ({ record, settle }) => {
-      if (repair) git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    const admitted = await tryBinding(next, () => {}, sdk => {
+      git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
         'commit', '--allow-empty', '-m', 'Complete the reserved repair');
-      record.status = 'completed'; settle();
+      completed(sdk);
     });
     assert.equal(admitted.admitted, true);
     assert.equal(admitted.repairsUsed, refused.repairsUsed);
-    assert.equal((repair ? admitted.deliveryPublication : admitted.landAdmission)?.pr, pr);
-    if (repair) {
-      const revised = { ...fresh('reviewer', 'review-repair'), head: admitted.settledCandidate.head };
-      assert.notEqual(revised.head, next.head);
-      assert.equal(prepareStage(ctx, revised, f.options).refusal, undefined);
-    }
+    assert.equal(admitted.deliveryPublication?.pr, pr);
+    const revised = { ...fresh('reviewer', 'review-repair'), head: admitted.settledCandidate.head };
+    assert.notEqual(revised.head, next.head);
+    assert.equal(prepareStage(ctx, revised, f.options).refusal, undefined);
+    assert.deepEqual(JSON.parse(readFileSync(join(otherRefusal.attempt, 'sdk-outcome.json'))), otherRefusal);
     assert.deepEqual(readFileSync(receipt), bytes);
     assert.deepEqual([pushes, creates], [1, 1]);
     return;
