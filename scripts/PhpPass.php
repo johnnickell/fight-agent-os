@@ -14,9 +14,11 @@ use RuntimeException;
 final class PhpPass
 {
     /**
-     * Runs the PHP checks using the caller's phase and evidence writer
+     * Describes the required PHP phases in their project-owned order
+     *
+     * @return iterable<array{string,list<string>,string,array<string,string>}>
      */
-    public static function run(string $root, callable $execute): int
+    public static function phases(string $root): iterable
     {
         if (!extension_loaded('xdebug')) {
             throw new RuntimeException('PHP verification requires installed Xdebug. See docs/engineering/BUILD.md.');
@@ -45,14 +47,7 @@ final class PhpPass
                 $environment['APP_ENV'] = 'test';
                 $environment['XDEBUG_MODE'] = 'coverage';
             }
-            $exit = $execute($name, $command, $root, $environment);
-            if ($exit !== 0) {
-                fwrite(STDERR, 'PHP verification failed during '.$name.".\n");
-
-                return $exit;
-            }
+            yield [$name, $command, $root, $environment];
         }
-
-        return 0;
     }
 }

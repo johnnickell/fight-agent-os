@@ -261,15 +261,21 @@ final class WorktreeRemoval
             if ($runtimeFreeFixture) {
                 $teardown();
             } else {
-                Teardown::requireAbsent($installation);
-                $verifyIdentity();
                 $state = $installation->state();
-                SourceProtection::checkHostConsumers($installation->main, $state);
-                SourceProtection::checkBindConsumers($installation->main, $state);
-                Teardown::requireAbsent($installation);
+                $identity = WorktreeLayout::directoryIdentity($state, 'Runtime configuration');
                 $postconditions();
                 $verifyIdentity();
                 $verifyFinishProof();
+                SourceProtection::checkRoots(
+                    $installation->main,
+                    [$state],
+                    static fn () => Teardown::requireAbsent($installation)
+                );
+                Native::require(
+                    $identity !== null
+                    && WorktreeLayout::directoryIdentity($state, 'Runtime configuration') === $identity,
+                    'Runtime configuration changed before removal'
+                );
                 Native::removeDirectory($state);
             }
             Native::require(!Native::exists($installation->state()), 'Runtime configuration survived or reappeared');
@@ -370,10 +376,13 @@ final class WorktreeRemoval
             }
             $cache = $installation->cache();
             if (Native::exists($cache)) {
-                SourceProtection::checkHostConsumers($main, $cache);
-                SourceProtection::checkBindConsumers($main, $cache);
-                Teardown::requireAbsent($installation);
+                $identity = WorktreeLayout::directoryIdentity($cache, 'QA cache');
                 $sourceState();
+                SourceProtection::checkRoots($main, [$cache], static fn () => Teardown::requireAbsent($installation));
+                Native::require(
+                    $identity !== null && WorktreeLayout::directoryIdentity($cache, 'QA cache') === $identity,
+                    'QA cache changed before removal'
+                );
                 Native::removeDirectory($cache);
             }
         }
@@ -428,13 +437,20 @@ final class WorktreeRemoval
             $verifyIdentity();
         }
         SourceProtection::release($installation, $targets);
-        if ($present) {
-            SourceProtection::checkConsumers($installation);
-        }
-        if (!$runtimeFreeFixture) {
-            Teardown::requireAbsent($installation);
-        }
         $sourceState();
+        $verifyAbsent = $runtimeFreeFixture ? null : static fn () => Teardown::requireAbsent($installation);
+        if ($present) {
+            SourceProtection::checkConsumers($installation, $verifyAbsent);
+            clearstatcache(true, $checkout);
+            $identity = @lstat($checkout);
+            Native::require(
+                is_array($originalSource) && is_array($identity)
+                && $originalSource['dev'] === $identity['dev'] && $originalSource['ino'] === $identity['ino'],
+                'Source identity changed before removal'
+            );
+        } elseif ($verifyAbsent !== null) {
+            $verifyAbsent();
+        }
         [
             $exit,
             $stdout

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\RuntimeWorkflow;
 use JsonException;
 use RuntimeException;
 use TypeError;
@@ -62,12 +63,17 @@ final class Startup
             'Authorize this inbox with local-domain plan --mailpit on and apply first'
         );
         $shared = isset($options['--shared-ingress']) || (!$isolated && $registration !== null);
-        $installation->admitStorage();
         $fallback = ($isolated ? $installation->project : 'fight-agent-os').'.localhost';
         $host = $registration['host'] ?? $fallback;
-        if ($isolated) {
-            $installation->prepare($host);
-        }
+        RuntimeWorkflow::prepare($installation->admitStorage(...), static function () use (
+            $isolated,
+            $installation,
+            $host
+        ): void {
+            if ($isolated) {
+                $installation->prepare($host);
+            }
+        });
         $composeArguments = $installation->compose();
         $environment = Installation::environment($isolated);
         $buildProfile = ['--profile', 'https'];

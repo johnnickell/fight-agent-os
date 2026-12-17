@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\IngressSupplier;
 use FilesystemIterator;
 use RuntimeException;
 
@@ -84,9 +85,12 @@ final class IngressCertificate
                 echo "Restored prior leaf pair; explicitly refresh the supplier and affected app gateways.\n";
                 break;
             case 'status':
-                Ingress::checkLeaf($supplier, $host);
-                Ingress::ready($supplier);
-                Ingress::live($supplier, $host, preview: $consumer !== null, retry: false);
+                IngressSupplier::https(
+                    static fn () => Ingress::ready($supplier),
+                    static fn (): string => Ingress::checkLeaf($supplier, $host),
+                    null,
+                    static fn () => Ingress::live($supplier, $host, preview: $consumer !== null, retry: false)
+                );
                 $scope = $consumer === null ? 'root/CSRF' : 'root';
                 echo "Verified exact-name HTTPS $scope with curl default trust: https://$host\n";
                 break;
@@ -230,6 +234,23 @@ final class IngressCertificate
      */
     private static function remove(string $supplier, string $host, string $directory): void
     {
+        $prior = $directory.'/previous';
+        IngressSupplier::retireLeaf(
+            static fn () => self::requireUnused($supplier, $host),
+            [...self::pairPaths($directory), ...self::pairPaths($prior)]
+        );
+        foreach ([$prior, $directory] as $path) {
+            if (is_dir($path) && !(new FilesystemIterator($path))->valid()) {
+                Native::require(rmdir($path), 'Cannot remove empty certificate directory');
+            }
+        }
+    }
+
+    /**
+     * Rejects suppliers with a consumer still attached to the exact name or its wildcard leaf
+     */
+    private static function requireUnused(string $supplier, string $host): void
+    {
         [$network] = Ingress::owned($supplier);
         $zone = DomainBinding::namespace($host);
         $ids = [];
@@ -246,15 +267,6 @@ final class IngressCertificate
                         'Stop all consumers of this leaf before removing it'
                     );
                 }
-            }
-        }
-        $prior = $directory.'/previous';
-        foreach ([...self::pairPaths($directory), ...self::pairPaths($prior)] as $file) {
-            Native::require(!file_exists($file) || unlink($file), 'Cannot remove owned leaf/key');
-        }
-        foreach ([$prior, $directory] as $path) {
-            if (is_dir($path) && !(new FilesystemIterator($path))->valid()) {
-                Native::require(rmdir($path), 'Cannot remove empty certificate directory');
             }
         }
     }

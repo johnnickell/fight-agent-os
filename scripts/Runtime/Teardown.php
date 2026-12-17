@@ -179,9 +179,13 @@ final class Teardown
         $output = $state.'/output';
         if ($failures === [] && Native::exists($output)) {
             try {
-                SourceProtection::checkHostConsumers($main, $output);
-                SourceProtection::checkBindConsumers($main, $output);
+                $identity = WorktreeLayout::directoryIdentity($output, 'Runtime output');
                 $installation->verifyTeardownIdentity();
+                SourceProtection::checkRoots($main, [$output], static fn () => self::requireAbsent($installation));
+                Native::require(
+                    $identity !== null && WorktreeLayout::directoryIdentity($output, 'Runtime output') === $identity,
+                    'Runtime output changed before removal'
+                );
                 Native::removeDirectory($output);
             } catch (RuntimeException $error) {
                 $failures[] = 'Task output retained: '.$error->getMessage();
@@ -326,14 +330,14 @@ final class Teardown
                     $current === $originalOutput,
                     'Output identity not established or changed; retain it and recover the original output'
                 );
-                SourceProtection::checkHostConsumers($main, $output);
-                SourceProtection::checkBindConsumers($main, $output);
                 $installation->verifyTeardownIdentity();
-                Native::require($verify() === [], 'Docker resources reappeared before output retirement');
                 Native::require(
                     is_writable(dirname($output)),
                     'Runtime output parent is read-only; restore access and retry'
                 );
+                SourceProtection::checkRoots($main, [$output], static function () use ($verify): void {
+                    Native::require($verify() === [], 'Docker resources reappeared before output retirement');
+                });
                 Native::require(
                     WorktreeLayout::directoryIdentity($output, 'Recovery output') === $originalOutput,
                     'Output identity changed during cleanup; retain it and recover the original output'

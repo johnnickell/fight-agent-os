@@ -173,11 +173,11 @@ $execute = static function (
     ];
     $process = new Process($command, $workingDirectory, $environment);
     $process->setTimeout(null);
-    $runProcess = static function (callable $write) use ($process): int {
+    $runProcess = static function (callable $write) use ($process): int|array {
         try {
             return $process->run(static fn (string $type, string $output) => $write($type === Process::ERR, $output));
         } catch (ProcessSignaledException $error) {
-            return 128 + $error->getSignal();
+            return ['signal' => $error->getSignal()];
         }
     };
     $phase = BuildPhases::run($name, array_values($command), $path, $runProcess);
@@ -197,21 +197,15 @@ try {
         );
     }
 
-    $exitCode = PhpPass::run($root, $execute);
+    $phases = static function () use ($root, $cache, $run): iterable {
+        yield from PhpPass::phases($root);
+        // Frontend tools receive no application, database, provider or host credential environment.
+        yield ['Client checks', ['npm', 'run', 'check'], $root.'/client', $cache->frontendEnvironment($run.'/home')];
+        yield ['Critical browser smoke (HTTPS continuity)', ['php', 'scripts/browser_smoke.php'], $root, []];
+    };
+    $exitCode = BuildPhases::sequence($phases(), $execute);
     if ($exitCode !== 0) {
-        throw new RuntimeException('Build failed during the PHP pass.');
-    }
-
-    // Frontend tools receive no application, database, provider or host credential environment.
-    // Explicit runner setup may select tool/browser paths without inheriting its ambient PATH or HOME.
-    $frontendEnvironment = $cache->frontendEnvironment($run.'/home');
-    $exitCode = $execute('Client checks', ['npm', 'run', 'check'], $root.'/client', $frontendEnvironment);
-    if ($exitCode !== 0) {
-        throw new RuntimeException('Build failed during client checks.');
-    }
-    $exitCode = $execute('Critical browser smoke (HTTPS continuity)', ['php', 'scripts/browser_smoke.php'], $root);
-    if ($exitCode !== 0) {
-        throw new RuntimeException('Build failed during critical browser smoke.');
+        throw new RuntimeException('Required build phases did not complete.');
     }
     // Counts, coverage and explicit exclusions remain in the owning tools' reports.
     $reports = [

@@ -14,7 +14,19 @@ fi
 
 ./bin/runtime storage-admit
 set -- web php scripts/tooling-run.php build "$@"
+if [ "${FIGHT_PHP_TOOLING_WEB+x}" = x ]; then
+    if [ "${FIGHT_PHP_TOOLING+x}" != x ]; then
+        echo 'A web pin requires an installed host tooling pin.' >&2
+        exit 1
+    fi
+    host_release=${FIGHT_PHP_TOOLING%/provider}
+    web_release=${FIGHT_PHP_TOOLING_WEB%/provider}
+    if [ "${host_release##*/}" != "${web_release##*/}" ] || [ "$web_release/provider" != "$FIGHT_PHP_TOOLING_WEB" ]; then
+        echo 'Select the same installed tooling digest at the project-owned web mount.' >&2
+        exit 1
+    fi
+fi
 if [ "${FIGHT_PHP_TOOLING+x}" = x ]; then
-    set -- --env "FIGHT_PHP_TOOLING=$FIGHT_PHP_TOOLING" "$@"
+    set -- --env "FIGHT_PHP_TOOLING=${FIGHT_PHP_TOOLING_WEB-$FIGHT_PHP_TOOLING}" "$@"
 fi
 exec ./bin/runtime docker compose exec -T "$@"

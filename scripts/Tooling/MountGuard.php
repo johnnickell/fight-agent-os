@@ -40,12 +40,16 @@ final class MountGuard
      * Requires a complete, stable native inventory and separation from every protected root
      *
      * @phpstan-param non-empty-list<string> $directories
+     * @phpstan-param (callable(): void)|null $checkHost
      */
-    public static function check(string $root, array $directories): void
+    public static function check(string $root, array $directories, ?callable $checkHost = null): void
     {
         $protected = self::protected($directories);
         $before = self::inventory($root);
         $paths = self::qualify($before, $protected);
+        if ($checkHost !== null) {
+            $checkHost();
+        }
         $after = self::inventory($root);
         $current = self::protected($directories);
         Native::require(

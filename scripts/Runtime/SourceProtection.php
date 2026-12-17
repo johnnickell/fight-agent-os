@@ -87,24 +87,31 @@ final class SourceProtection
     /**
      * Qualifies Docker and host consumers of the exact checkout
      */
-    public static function checkConsumers(Installation $installation): void
+    public static function checkConsumers(Installation $installation, ?callable $verify = null): void
     {
         $roots = [$installation->checkout];
         if (WorktreeLayout::directoryIdentity($installation->state(), 'Runtime configuration') !== null) {
             $roots[] = $installation->state();
         }
-        MountGuard::check($installation->main, $roots);
-        foreach ($roots as $root) {
-            self::checkHostConsumers($installation->main, $root);
-        }
+        self::checkRoots($installation->main, $roots, $verify);
     }
 
     /**
-     * Qualifies native Docker consumers of one protected directory
+     * Checks host consumers between Docker snapshots at the removal boundary
+     *
+     * @phpstan-param non-empty-list<string> $roots
+     * @phpstan-param (callable(): void)|null $verify
      */
-    public static function checkBindConsumers(string $main, string $directory): void
+    public static function checkRoots(string $main, array $roots, ?callable $verify = null): void
     {
-        MountGuard::check($main, [$directory]);
+        MountGuard::check($main, $roots, static function () use ($main, $roots, $verify): void {
+            if ($verify !== null) {
+                $verify();
+            }
+            foreach ($roots as $root) {
+                self::checkHostConsumers($main, $root);
+            }
+        });
     }
 
     /**
