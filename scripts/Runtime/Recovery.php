@@ -533,7 +533,10 @@ final class Recovery
             unset($resource['changed']);
             $previous = $record['resources'][$key] ?? null;
             $needsProof = $resource['kind'] === 'image_tags' || ($proof !== null && $resource['kind'] === 'containers');
-            $observedChange = $needsProof ? $proven : ($previous === null || $observeChange);
+            // A direct build can change image tags, not containers, networks or volumes.
+            $observedChange = $needsProof
+                ? $proven
+                : !isset($record['build_change']) && ($previous === null || $observeChange);
             Native::require(
                 $previous === $resource || ($changing && $observedChange),
                 'Unobserved or replaced Docker '.$resource['kind'].'; inspect the original allocation'
