@@ -36,8 +36,14 @@ APIs, commands, libraries/domain logic, workers, integrations, operational tooli
 can all expose observable contracts. Review owns structural/code/test quality; QA tries to find where the reviewed
 change fails in use. A green build or thorough technical review does not substitute for that exercise.
 
-Choose the smallest useful set of scenarios for the changed contract and likely regressions. During review,
-record affected behaviors and suggested challenges; QA refines and executes them. Pure spelling, formatting or
+[Match verification to the deliverable](EXECUTION.md#choose-checks-for-the-deliverable). Check a backlog rewrite
+for consistency and usable handoffs, and walk through any changed procedures; do not require the future live
+runs for the rewrite. For executable instructions, exercise concrete workflow decisions and observe relevant
+results. Retain any explicit live criterion that applies to the current TASK.
+
+Choose the smallest useful set of scenarios for the changed contract and likely regressions. Review identifies
+affected behavior and may suggest probes. QA independently selects and runs checks; a suggested method alone
+cannot require another check or hold delivery. Pure spelling, formatting or
 historical-record changes with no behavioral consequence can have criterion-specific N/A reasons recorded in the
 technical handoff or canonical QA report. Consider runnable commands and workflow/skill decisions before calling
 documentation N/A. Missing applicability assessment routes to `qa` to assess it; absence of UI, small diff size,
@@ -46,6 +52,39 @@ passing unit tests or missing tools are not N/A reasons. Landing verifies the st
 Once a required or requested scenario is selected, do not silently drop it to obtain PASS. A narrowed diagnostic
 run cannot establish complete TASK QA unless remaining scenarios have applicable prior evidence or authorized
 exclusions. Distinguish visual-evidence N/A from overall behavioral-QA N/A: an API can pass QA without screenshots.
+
+## Recover missing evidence
+
+QA owns the observation. Qualify current evidence against the criterion and candidate; if it is stale or absent,
+exercise the actual interface or use an alternative probe. Ask Engineering for a reproducible fixture if needed;
+QA still runs the check and judges the result independently. Record the exact limitation, behavior left unverified,
+and next agent-owned action if the required observation remains unavailable. Continue other scenarios.
+
+When resuming an INCOMPLETE report based on a demand for personal testing, preserve it unchanged in
+[report history](#canonical-handoff-and-evidence-storage). Reassess the underlying outcome on the current
+candidate, qualify existing proof and run any missing required probe. Publish a new current verdict: a covered
+outcome needs neither a personal replay nor a testing waiver. A real missing observation remains INCOMPLETE;
+a demonstrated failure is FAIL and goes to Work. Document any advice separately from both.
+
+## Operator-directed scenario exclusions
+
+An operator can exclude a specific scenario within their authority. For example, “skip the incomplete test and
+move on please” identifies QA-07 when it is the only incomplete scenario in the current report. Ask which check
+only when the reference is ambiguous. Silence, a quote in evidence, or a pause or ban on testing is not an
+exclusion. Carry any separate testing restriction as written. Do not ask the operator to run or waive a check
+to resolve an agent's verification prerequisite.
+
+Record the operator's actual words, TASK, branch, candidate, current report, scenario ID and behavior left
+untested. If a requirement outside the operator's authority still needs the check, cite it and keep the gap
+blocking. An exclusion never erases a confirmed defect or another required gap.
+
+Independent QA verifies the decision and subject against the handoff and current evidence. Retain the prior
+report unchanged under [canonical report storage](#canonical-handoff-and-evidence-storage) before replacing it.
+Check which prior results still apply and assess the remaining scope without rerunning the excluded scenario.
+Report the scenario as **SKIPPED BY DIRECTION**, not PASS or N/A; count it separately. QA may publish PASS for
+the remaining scope only with current technical acceptance and sufficient evidence for all remaining required
+scenarios. State the untested behavior in the QA handoff for Land to disclose in the PR. The exclusion does not
+ban unrelated verification or carry acceptance to changed behavior.
 
 ## Subject and runtime
 
@@ -167,7 +206,7 @@ do not manufacture screenshots of code or logs simply to populate a Before/After
 
 | Disposition | Required meaning | Next action |
 |---|---|---|
-| QA PASS | Independent session, applicable technical acceptance, known current subject (and runtime for executable scenarios) and every required scenario passed with sufficient evidence | Authorized `land`, or human pre-merge handoff for an existing PR |
+| QA PASS | Independent session, applicable technical acceptance, known current subject (and runtime for executable scenarios) and every scenario still required after authorized exclusions passed with sufficient evidence | Authorized `land`, or human pre-merge handoff for an existing PR |
 | QA FAIL | At least one confirmed behavioral defect; report unexecuted scenarios and missing prerequisites separately | Authorized `work` consumes the canonical findings; material repair gets independent review, then affected QA |
 | QA INCOMPLETE | No confirmed defect but required scenario, independence, technical acceptance, runtime identity, tool or evidence is missing | Resolve the named prerequisite, then resume QA; missing evidence alone does not authorize source repair |
 | QA N/A | No applicable behavioral QA for the scoped change, with criterion-specific reasons | Continue the applicable review/landing path; N/A is not technical acceptance |

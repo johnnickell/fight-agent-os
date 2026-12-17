@@ -30,8 +30,9 @@ handoff; do not carry its unreadable wording into the next request or silently r
 A handoff records what was done, what remains and where to check it. It does not restrict a later request.
 Carry forward explicit limits and unresolved effects; name the exact operation each gap affects. Use a fresh
 independent assessor for acceptance, not a new session to clear an old role or selection. Agents run the checks
-and capture evidence, including interactive probes; report concrete missing prerequisites instead of asking the
-operator to run tests or waive a check.
+and capture evidence, including interactive probes. Name the current deliverable and checks, future observations,
+any uncovered requirement and the agent who owns the next action. Keep suggestions advisory. Do not assign the
+operator a test, request for evidence or waiver.
 
 Apply current [review](REVIEW.md), [QA](QA.md) and [landing](LANDING.md) standards; this table summarizes routing,
 not new acceptance or publication authority.
@@ -48,6 +49,7 @@ planning and human-prerequisite handoffs remain specific to the actual state; `n
 |---|---|
 | Work implemented or repaired the TASK, required checks passed and committed evidence is ready | `/skill:review TASK-NNNNN` in an independent session |
 | Review says revise for implementation defects | `/skill:work TASK-NNNNN` with the canonical findings |
+| Review lacks required evidence but found no defect | Name the evidence owner and next check, then return to independent Review |
 | Review accepts and behavioral QA is applicable or applicability remains unresolved | `/skill:qa TASK-NNNNN` in an independent session |
 | Review accepts and applicable QA is satisfied, including justified overall N/A | `/skill:land TASK-NNNNN` when publication is authorized; otherwise name the missing authority |
 | QA confirms a defect | `/skill:work TASK-NNNNN`; material repair then returns through review and affected QA |
@@ -106,6 +108,25 @@ selection after cleanup and inspection of existing correction/publication state 
 and a closed-unmerged outcome require distinct instructions; unavailable or mismatched proof holds correction.
 Already-consistent unchanged state needs no commit or publication retry. Historical acceptance and reports stay
 intact, and observing closure never authorizes reopening or replacing the original PR.
+
+## Carry the delivery request
+
+An operator request such as “fix it and open a PR” covers repair and ready PR delivery for the same resolved,
+approved TASK. Use Build in this conversation once the target is clear. Do not require another selection, mode,
+session or approval to continue; the coordinator still assigns fresh independent assessors and checks their
+evidence before Land. Standalone Work remains local. Planning-only publication still uses its own Land route.
+
+Keep the operator's request, relevant later corrections, repository, TASK, checkout choice and verified path,
+PR target branch, permitted effects and explicit limits together in the existing handoff, run context and
+continuation summary as applicable. For a delegated stage, identify the operator request and carry only the
+facts, evidence and limits needed for that assignment, not the parent transcript. A handoff records the request;
+it does not grant authority. Use current operator instructions and, for a worker, the trusted assignment.
+
+A question is read-only and does not reset the ongoing request. “Continue” resumes its unfinished effects,
+not permission for new ones. “Diagnose only” stops before edits; “fix locally, no PR” stays local on resume.
+A later correction only changes what it addresses, and unrelated work inherits none of the earlier authority.
+If the intended TASK, checkout, destination or effect is genuinely unclear, ask only for that missing decision
+before the affected action. Do not infer merge, release or deployment from a PR request.
 
 ## Live delivery handoff evaluation
 

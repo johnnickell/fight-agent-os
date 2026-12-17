@@ -1,0 +1,629 @@
+#!/usr/bin/env python3
+"""Inventory and reversibly move exact, project-owned historical run entries."""
+
+import argparse
+from contextlib import contextmanager
+import ctypes
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import subprocess
+import sys
+import time
+
+POLICY = '.config/fight-run-cleanup.json'
+PROTECTED = {
+    'archive': 'archive owner', 'build': 'Build/Sync coordinator',
+    'handoffs': 'handoff author', 'qa': 'independent QA', 'reviews': 'independent Review',
+    'tasks': 'TASK run owner', 'worktrees': 'Git worktree owner',
+}
+TIMES = {}
+
+
+class Hold(Exception):
+    pass
+
+
+def require(condition, message):
+    if not condition:
+        raise Hold(message)
+
+
+@contextmanager
+def timed(name):
+    start = time.monotonic()
+    try:
+        yield
+    finally:
+        TIMES[name] = round(TIMES.get(name, 0) + (time.monotonic() - start) * 1000, 2)
+
+
+def command(tool, *args, check=True):
+    result = subprocess.run([tool, *map(str, args)], stdin=subprocess.DEVNULL,
+                            capture_output=True, timeout=30)
+    if check:
+        require(result.returncode == 0 and not result.stderr, f'{tool} observation unavailable')
+    return result
+
+
+def output(tool, *args):
+    return command(tool, *args).stdout.decode()
+
+
+def encode(value):
+    return (json.dumps(value, indent=2, sort_keys=True) + '\n').encode()
+
+
+def emit(value):
+    sys.stdout.write(encode(value).decode())
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def entry(path, dir_fd=None):
+    try:
+        return os.stat(path, dir_fd=dir_fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return None
+
+
+def identity(info):
+    return [info.st_dev, info.st_ino]
+
+
+def version(info):
+    if info is None:
+        return None
+    return (*identity(info), info.st_mode, info.st_uid, info.st_gid, info.st_nlink,
+            info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def owner(info):
+    return info.st_uid == os.getuid() and not info.st_mode & 0o022
+
+
+def directory(path, private=False):
+    info = path.lstat()
+    require(path.is_dir() and path.resolve(strict=True) == path and owner(info)
+            and (not private or stat.S_IMODE(info.st_mode) == 0o700),
+            f'Unqualified directory: {path}')
+    return info
+
+
+def parts(value):
+    require(isinstance(value, str) and all(p not in ('.', '..') and re.fullmatch(r'[A-Za-z0-9._-]+', p)
+                                          for p in value.split('/')), f'Unsafe relative path: {value!r}')
+    return value.split('/')
+
+
+def overlaps(left, right):
+    a, b = (tuple(part.casefold() for part in p.parts) for p in (left, right))
+    return a[:len(b)] == b or b[:len(a)] == a
+
+
+@contextmanager
+def open_file(path):
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    with os.fdopen(fd, 'rb') as handle:
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and owner(info),
+                f'Unqualified file: {path}')
+        yield handle
+
+
+def read_local(path, private=False):
+    require(path.resolve(strict=True) == path, f'Aliased file: {path}')
+    with open_file(path) as handle:
+        info = os.fstat(handle.fileno())
+        if private:
+            require(stat.S_IMODE(info.st_mode) == 0o600, f'Use mode 0600: {path}')
+        observed = version(info)
+        data = handle.read(32 * 1024 * 1024 + 1)
+        require(len(data) <= 32 * 1024 * 1024, f'Local input is too large: {path}')
+        require(version(entry(path)) == observed, f'Local input changed during read: {path}')
+        return data, observed
+
+
+class Project:
+    def __init__(self, checkout):
+        require(not any(key in os.environ for key in (
+            'GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_NAMESPACE',
+            'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CONFIG_COUNT',
+            'GIT_CONFIG_PARAMETERS', 'GIT_REPLACE_REF_BASE',
+        )), 'Remove Git identity overrides before running cleanup')
+        require(not any(key in os.environ for key in (
+            'GIT_LITERAL_PATHSPECS', 'GIT_GLOB_PATHSPECS', 'GIT_NOGLOB_PATHSPECS', 'GIT_ICASE_PATHSPECS',
+        )), 'Unset Git path-matching overrides (GIT_*PATHSPECS) before running cleanup')
+        self.checkout = Path(checkout).absolute()
+        require(self.checkout.resolve(strict=True) == self.checkout, 'Use an unaliased checkout')
+        self.checkout = self.root(self.checkout)
+        self.roots = self.registered_roots()
+        self.main = self.roots[0]
+        self.common = self.common_dir(self.checkout)
+        self.check_registration(self.roots)
+        self.id = {'main': str(self.main), 'git': str(self.common),
+                   'identity': identity(directory(self.common))}
+        self.runs = self.main / '.runs'
+        self.rules = {}
+        self.policy = self.policy_version = None
+        path = self.main / POLICY
+        if entry(path):
+            content, self.policy_version = read_local(path)
+            require(content == self.committed_rules('HEAD'), 'Use the committed canonical-main ownership rules')
+            self.policy = digest(content)
+            self.rules = json.loads(content)
+            require(isinstance(self.rules, dict), 'Ownership rules must be an object keyed by exact entry')
+            for name, rule in self.rules.items():
+                self.rule(name, rule)
+
+    @staticmethod
+    def git(cwd, *args):
+        return output('git', '-C', cwd, '--no-replace-objects', *args)
+
+    @classmethod
+    def root(cls, cwd):
+        path = Path(cls.git(cwd, 'rev-parse', '--show-toplevel').removesuffix('\n'))
+        require(path.is_absolute() and path.resolve(strict=True) == path, 'Git checkout is aliased')
+        return path
+
+    @classmethod
+    def common_dir(cls, cwd):
+        return Path(cls.git(cwd, 'rev-parse', '--path-format=absolute', '--git-common-dir')
+                    .removesuffix('\n'))
+
+    def registered_roots(self):
+        raw = self.git(self.checkout, 'worktree', 'list', '--porcelain', '-z')
+        fields = [block.split('\0')[0] for block in raw.split('\0\0') if block]
+        require(fields and all(field.startswith('worktree /') for field in fields),
+                'Git registrations unavailable')
+        return [Path(field.removeprefix('worktree ')) for field in fields]
+
+    def check_registration(self, roots):
+        require(roots[0] == self.main and self.checkout in roots and self.root(self.main) == self.main
+                and self.common_dir(self.main) == self.common, 'Canonical main is not registered')
+
+    def committed_rules(self, head):
+        return command('git', '-C', self.main, '--no-replace-objects', 'show', f'{head}:{POLICY}').stdout
+
+    def rule(self, name, rule):
+        require(len(parts(name)) == 1 and isinstance(rule, dict) and set(rule) == {
+            'owner', 'reason', 'action', 'locks', 'references',
+        }, 'Invalid ownership rule')
+        require(all(isinstance(rule[field], str) and rule[field].strip() for field in ('owner', 'reason'))
+                and rule['action'] in ('keep', 'unresolved', 'relocate', 'retire'), 'Invalid owner or disposition')
+        for field in ('locks', 'references'):
+            require(isinstance(rule[field], list), f'{field} must be a list')
+            for value in rule[field]:
+                if field != 'references' or value != '.':
+                    parts(value)
+            require(len(set(rule[field])) == len(rule[field]), f'Duplicate {field} in rule: {name}')
+        return rule
+
+    def inventory(self):
+        if not entry(self.runs):
+            return []
+        directory(self.runs)
+        result = []
+        for path in sorted(self.runs.iterdir()):
+            info = path.lstat()
+            kind = ('directory' if stat.S_ISDIR(info.st_mode) else 'file' if stat.S_ISREG(info.st_mode)
+                    else 'alias' if stat.S_ISLNK(info.st_mode) else 'special')
+            reserved = PROTECTED.get(path.name.casefold())
+            if reserved:
+                rule = {'action': 'keep', 'owner': reserved, 'reason': 'Protected evidence or registration root'}
+            elif kind not in ('directory', 'file') or not owner(info) or (kind == 'file' and info.st_nlink != 1):
+                rule = {'action': 'unresolved', 'owner': 'repository maintainer',
+                        'reason': 'Alias, special file or unqualified ownership'}
+            elif any(overlaps(path, root) for root in self.roots[1:]):
+                rule = {'action': 'keep', 'owner': 'Git worktree owner', 'reason': 'Overlaps a registration'}
+            else:
+                rule = self.rules.get(path.name, {'action': 'unresolved', 'owner': 'repository maintainer',
+                                                  'reason': 'No exact project rule'})
+            result.append({'name': path.name, 'type': kind, **rule})
+        return result
+
+    def batch(self, name):
+        require(len(parts(name)) == 1, 'Use one private handoff directory name')
+        path = self.runs / 'handoffs' / name
+        for parent in (self.runs, path.parent, path):
+            info = directory(parent, private=parent != path.parent)
+            protections(parent, info)
+        self.check_ignored(path)
+        return path
+
+    def check_ignored(self, batch):
+        require(self.git(self.main, 'check-ignore', '--no-index', '--', self.runs.relative_to(self.main))
+                and self.git(self.main, 'check-ignore', '--no-index', '--', batch.relative_to(self.main)),
+                'Run and recovery directories must be ignored')
+
+    def binding(self, batch):
+        return {'project': self.id, 'policy': self.policy, 'batch': str(batch),
+                'runsId': identity(directory(self.runs, private=True)),
+                'batchId': identity(directory(batch, private=True))}
+
+    def eligible(self, name, action, batch):
+        require(len(parts(name)) == 1 and name.casefold() not in PROTECTED, 'Protected or invalid source')
+        source, dest = self.runs / name, batch / f'parked-{name}'
+        require(self.policy and self.rules.get(name, {}).get('action') == action, f'No {action} rule: {name}')
+        self.check_git_paths(source, dest, self.roots, 'HEAD')
+        for path in (source, dest):
+            require(not entry(path) or path.name in os.listdir(path.parent), f'Path spelling is aliased: {path}')
+        self.check_locks(name)
+        return source, dest
+
+    def check_git_paths(self, source, dest, roots, head):
+        require(not any(overlaps(path, root) for path in (source, dest) for root in roots[1:]),
+                f'Git worktree overlap: {source.name}')
+        # Include paths staged for removal and case aliases on case-insensitive filesystems.
+        paths = [f':(icase,literal){path.relative_to(self.main)}' for path in (source, dest)]
+        require(not self.git(self.main, 'ls-files', '-z', f'--with-tree={head}', '--', *paths),
+                f'Tracked path: {source.name}')
+
+    def recheck_git(self, source, dest, batch):
+        roots = self.registered_roots()
+        self.check_registration(roots)
+        if self.checkout != self.main:
+            require(self.root(self.checkout) == self.checkout and self.common_dir(self.checkout) == self.common,
+                    'Selected checkout registration changed')
+        self.check_ignored(batch)
+        head = self.git(self.main, 'rev-parse', '--verify', 'HEAD^{commit}').strip()
+        require(digest(self.committed_rules(head)) == self.policy, 'Use the committed canonical-main ownership rules')
+        self.check_git_paths(source, dest, roots, head)
+        require(self.git(self.main, 'rev-parse', '--verify', 'HEAD^{commit}').strip() == head,
+                'Canonical HEAD changed during Git checks')
+
+    def check_locks(self, name):
+        for lock in self.rules[name]['locks']:
+            path = self.main / lock
+            require(path.resolve() == path and entry(path) is None, f'Owner lock present or aliased: {lock}')
+
+
+def protections(path, info):
+    if sys.platform == 'darwin':
+        require(not info.st_flags, f'Filesystem flags: {path}')
+        lines = output('/bin/ls', '-lde@', '--', path).splitlines()
+        marker = lines[0][10:11] if lines else ''
+        # The OS provenance tag is not a filesystem protection and stays on the inode.
+        require((marker == ' ' and len(lines) == 1) or
+                (marker == '@' and len(lines) == 2 and
+                 re.fullmatch(r'\tcom\.apple\.provenance\s+\d+\s*', lines[1])),
+                f'ACL or unqualified extended attributes: {path}')
+    elif sys.platform == 'linux':
+        require(not os.listxattr(path, follow_symlinks=False), f'ACL or extended attributes: {path}')
+        flags = output('lsattr', '-d', '--', path).split(maxsplit=1)
+        require(len(flags) == 2 and re.fullmatch(r'[-A-Za-z]+', flags[0]) and not set(flags[0]) & set('aiV'),
+                f'Filesystem flags or unavailable flag visibility: {path}')
+    else:
+        raise Hold('Filesystem protections are not qualified on this platform')
+
+
+def photograph(root, device, versions=None):
+    records = {}
+    if sys.platform == 'linux':
+        # st_dev cannot detect a same-device bind mount.
+        for line in Path('/proc/self/mountinfo').read_text().splitlines():
+            mount = Path(re.sub(r'\\([0-7]{3})', lambda m: chr(int(m[1], 8)), line.split()[4]))
+            require(mount != root and root not in mount.parents, f'Mount inside selection: {root}')
+
+    def visit(path, relative):
+        name = path.name.casefold()
+        require(name not in ('.git', '.pi', 'sessions', 'transcripts')
+                and not name.endswith(('.jsonl', '.jsonl.gz', '.lock')) and not name.startswith('.lock'),
+                f'Lock, registration or private session data: {path}')
+        info = path.lstat()
+        directory_item = stat.S_ISDIR(info.st_mode)
+        require(owner(info) and info.st_dev == device and not path.is_mount() and
+                (directory_item or stat.S_ISREG(info.st_mode) and info.st_nlink == 1),
+                f'Unqualified filesystem entry: {path}')
+        protections(path, info)
+        row = {'id': identity(info), 'mode': stat.S_IMODE(info.st_mode), 'group': info.st_gid,
+               'mtime': info.st_mtime_ns}
+        records[relative] = row
+        if directory_item:
+            children = sorted(path.iterdir())
+            row['empty'] = not children
+            for child in children:
+                visit(child, child.name if relative == '.' else f'{relative}/{child.name}')
+        else:
+            with open_file(path) as handle:
+                require(version(os.fstat(handle.fileno())) == version(info), f'File changed before digest: {path}')
+                row['sha256'] = hashlib.file_digest(handle, 'sha256').hexdigest()
+        require(version(path.lstat()) == version(info), f'Path changed during snapshot: {path}')
+        if versions is not None:
+            versions[path] = version(info)
+
+    with timed('snapshotMs'):
+        visit(root, '.')
+    return records
+
+
+def host_check(path, probe):
+    with timed('hostMs'):
+        # A visible descriptor owned by this process distinguishes a working lsof from an empty/denied view.
+        with open_file(probe):
+            observed = command('lsof', '-nP', '-a', '-p', os.getpid(), '-Fp', '--', probe, check=False)
+            require(observed.returncode == 0 and not observed.stderr
+                    and f'p{os.getpid()}\n'.encode() in observed.stdout, 'Host handle visibility unavailable')
+        args = ('+D', path) if path.is_dir() else ('--', path)
+        observed = command('lsof', '-nP', '-Fp', *args, check=False)
+        if re.search(rb'^p[0-9]+$', observed.stdout, re.MULTILINE):
+            raise Hold(f'Host reader or writer: {path}')
+        require(observed.returncode == 1 and not observed.stdout and not observed.stderr,
+                f'Host handle visibility unavailable: {path}')
+
+
+def docker_check(paths):
+    with timed('dockerMs'):
+        require(not any(os.getenv(key) for key in ('DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_TLS_VERIFY')),
+                'Docker endpoint overrides leave local bind visibility unqualified')
+        context = output('docker', 'context', 'show').strip()
+        endpoint = output('docker', 'context', 'inspect', '--format', '{{.Endpoints.docker.Host}}', context).strip()
+        require(endpoint.startswith('unix:///') and (sys.platform == 'linux' or
+                sys.platform == 'darwin' and Path(endpoint[7:]).resolve() ==
+                Path.home() / '.orbstack/run/docker.sock'), 'Use a qualified local Docker endpoint')
+        require(stat.S_ISSOCK(Path(endpoint[7:]).stat().st_mode), 'Docker socket unavailable')
+
+        def docker(*args):
+            return output('docker', '--host', endpoint, *args)
+
+        ids = docker('ps', '-aq', '--no-trunc').splitlines()
+        require(all(re.fullmatch(r'[0-9a-f]{64}', item) for item in ids), 'Invalid Docker inventory')
+        seen = []
+        volumes = set()
+
+        def bind(source, live):
+            path = Path(source)
+            require(path.is_absolute(), 'Incomplete Docker bind source')
+            physical = path.resolve()
+            require(not any(overlaps(candidate, target) for candidate in (path, physical) for target in paths),
+                    'Docker bind overlaps selected evidence or destination')
+            require(not live or path == physical, 'Aliased live Docker bind source')
+            # In particular, a missing running source can still be mounted under its old identity.
+            if not entry(physical):
+                require(not live and path == physical, 'Unresolved Docker bind source')
+                parent = physical.parent
+                while entry(parent) is None:
+                    parent = parent.parent
+                require(os.access(parent, os.R_OK | os.X_OK), 'Unobservable Docker bind ancestor')
+
+        for start in range(0, len(ids), 100):
+            rows = docker('inspect', '--type', 'container', '--format',
+                          '{{.Id}} {{.State.Status}} {{json .Mounts}}', *ids[start:start + 100]).splitlines()
+            for line in rows:
+                identifier, state, data = line.split(' ', 2)
+                seen.append(identifier)
+                require(state in ('running', 'paused', 'restarting', 'removing', 'exited', 'created', 'dead'),
+                        'Unknown Docker container state')
+                mounts = json.loads(data)
+                require(isinstance(mounts, list), 'Incomplete Docker mount inventory')
+                for mount in mounts:
+                    kind = mount['Type']
+                    if kind == 'bind':
+                        bind(mount['Source'], state not in ('created', 'exited'))
+                    elif kind == 'volume':
+                        volumes.add(mount['Name'])
+                    else:
+                        require(kind == 'tmpfs', 'Unqualified Docker mount type')
+        require(all(re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', name) for name in volumes),
+                'Invalid Docker volume name')
+        names = sorted(volumes)
+        for start in range(0, len(names), 100):
+            chunk = names[start:start + 100]
+            rows = docker('volume', 'inspect', '--format', '{{.Name}} {{.Driver}} {{json .Options}}', *chunk).splitlines()
+            seen_volumes = []
+            for line in rows:
+                name, driver, options = line.split(' ', 2)
+                seen_volumes.append(name)
+                require(driver == 'local' and not json.loads(options), 'Unqualified Docker volume backing')
+            require(sorted(seen_volumes) == chunk, 'Incomplete Docker volume inventory')
+        require(sorted(seen) == sorted(ids) == sorted(docker('ps', '-aq', '--no-trunc').splitlines()),
+                'Docker inventory changed during observation')
+
+
+def rename_exclusive(source_fd, source, dest_fd, dest):
+    # Neither POSIX rename nor mv can guarantee a vacant destination on both hosts.
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == 'darwin':
+        rename, flag = libc.renameatx_np, 4  # RENAME_EXCL
+    elif sys.platform == 'linux':
+        rename, flag = libc.renameat2, 1  # RENAME_NOREPLACE
+    else:
+        raise Hold('Exclusive rename is unavailable')
+    if rename(source_fd, os.fsencode(source), dest_fd, os.fsencode(dest), flag) != 0:
+        error = ctypes.get_errno()
+        raise Hold(f'Exclusive rename failed: {os.strerror(error)}')
+
+
+@contextmanager
+def opened_dir(path):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        yield fd
+    finally:
+        os.close(fd)
+
+
+def save_manifest(path, raw, batch_fd):
+    # The manifest must survive a process interruption even before the first rename.
+    with open_file(path / 'plan.json') as plan:
+        require(plan.read() == raw, 'Reviewed plan changed before publishing the manifest')
+    temp_fd = os.open('manifest.new', os.O_WRONLY | os.O_EXCL | os.O_CREAT | os.O_NOFOLLOW,
+                      0o600, dir_fd=batch_fd)
+    with os.fdopen(temp_fd, 'wb') as temp:
+        temp.write(raw)
+        temp.flush()
+        os.fsync(temp.fileno())
+    rename_exclusive(batch_fd, 'manifest.new', batch_fd, 'manifest.json')
+    os.fsync(batch_fd)
+
+
+def state(source, dest, tree, device, versions=None):
+    at_source, at_dest = entry(source), entry(dest)
+    require(bool(at_source) != bool(at_dest), 'Both endpoints exist or both are missing')
+    found = source if at_source else dest
+    require(photograph(found, device, versions) == tree, f'Endpoint differs from the reviewed snapshot: {found}')
+    return 'pending' if at_source else 'parked'
+
+
+def plan_batch(project, batch, action, names):
+    require(len({name.casefold() for name in names}) == len(names), 'Duplicate or aliased selection')
+    require(not entry(batch / 'manifest.json') and not entry(batch / 'manifest.new'), 'Recovery batch already used')
+    binding = project.binding(batch)
+    require(binding['runsId'][0] == binding['batchId'][0], 'Batch must be on the same filesystem')
+    items = {}
+    for name in names:
+        source, dest = project.eligible(name, action, batch)
+        require(entry(dest) is None, f'Destination collision: {dest}')
+        tree = photograph(source, binding['runsId'][0])
+        rule = project.rules[name]
+        require(all(ref in tree for ref in rule['references']), f'Unverified historical reference: {name}')
+        items[name] = {'tree': tree, 'source': str(source), 'destination': str(dest), 'rule': rule}
+    exclusions = [item for item in project.inventory() if item['name'] not in items]
+    raw = encode({'version': 1, 'binding': binding, 'action': action, 'items': items, 'exclusions': exclusions})
+    require(len(raw) <= 32 * 1024 * 1024, 'Batch exceeds the manifest limit; select fewer entries')
+    return raw
+
+
+def operate(project, batch, args):
+    manifest = batch / 'manifest.json'
+    exists = entry(manifest) is not None
+    if args.command != 'apply':
+        require(exists, 'No manifest: no reviewed batch has started')
+    probe = manifest if exists else batch / 'plan.json'
+    raw, probe_version = read_local(probe, private=True)
+    require(digest(raw) == args.sha256, 'Reviewed plan or manifest digest does not match')
+    plan = json.loads(raw)
+    binding, action, items = (plan[key] for key in ('binding', 'action', 'items'))
+    require(plan['version'] == 1 and action in ('relocate', 'retire') and items
+            and binding == project.binding(batch), 'Foreign or stale project, batch or ownership rules')
+    device = binding['runsId'][0]
+    require(device == binding['batchId'][0], 'Batch must be on the same filesystem')
+    if not exists:
+        for name, item in items.items():
+            source, dest = project.eligible(name, action, batch)
+            require(state(source, dest, item['tree'], device) == 'pending', f'Stale plan: {name}')
+        require(raw == plan_batch(project, batch, action, list(items)), 'Stale or edited plan; preview again')
+    rows = []
+    for name, item in items.items():
+        try:
+            source, dest = project.eligible(name, action, batch)
+            require(item['source'] == str(source) and item['destination'] == str(dest)
+                    and item['rule'] == project.rules[name], f'Mapping or ownership changed: {name}')
+            current = state(source, dest, item['tree'], device)
+            if args.command == 'resolve':
+                for ref in item['rule']['references']:
+                    if str(source / ref) == args.reference:
+                        emit({'reference': args.reference, 'verified': str((source if current == 'pending' else dest) / ref)})
+                        return 0
+                continue
+            desired = 'parked' if args.command == 'apply' else 'pending'
+            if args.command in ('apply', 'undo') and desired != current:
+                old, new = (source, dest) if current == 'pending' else (dest, source)
+                docker_check((source, dest))
+                host_check(old, probe)
+                # Consumer checks take time: compare identity and digest again before the effect.
+                refreshed = Project(project.checkout)
+                require(refreshed.binding(refreshed.batch(args.batch)) == binding,
+                        'Project or recovery directory changed')
+                require(read_local(probe, private=True) == (raw, probe_version),
+                        'Reviewed plan or manifest changed')
+                refreshed.eligible(name, action, batch)
+                versions = {}
+                require(state(source, dest, item['tree'], device, versions) == current,
+                        'Endpoint changed during checks')
+                with opened_dir(project.runs) as runs_fd, opened_dir(batch) as batch_fd:
+                    fds = {project.runs: runs_fd, batch: batch_fd}
+                    require(identity(os.fstat(runs_fd)) == binding['runsId'] and
+                            identity(os.fstat(batch_fd)) == binding['batchId'], 'Parent identity changed')
+                    if not exists:
+                        save_manifest(batch, raw, batch_fd)
+                        exists, probe = True, manifest
+                        persisted, probe_version = read_local(manifest, private=True)
+                        require(persisted == raw, 'Recovery manifest changed after publication')
+                    docker_check((source, dest))
+                    host_check(old, probe)
+                    refreshed.recheck_git(source, dest, batch)
+                    # Catch changes during the observations without reopening files or rehashing.
+                    with timed('snapshotMs'):
+                        for path, observed in versions.items():
+                            require(version(path.lstat()) == observed, f'Endpoint changed during checks: {path}')
+                    refreshed.check_locks(name)
+                    require(identity(directory(refreshed.common)) == binding['project']['identity'],
+                            'Git common directory changed at rename')
+                    require(refreshed.binding(batch) == binding, 'Parent identity changed at rename')
+                    require(version(entry(refreshed.main / POLICY)) == refreshed.policy_version,
+                            'Ownership rules changed at rename')
+                    require(version(entry(old.name, fds[old.parent])) == versions[old], 'Source changed at rename')
+                    require(version(entry(manifest.name, batch_fd)) == probe_version,
+                            'Recovery manifest changed at rename')
+                    with timed('renameMs'):
+                        rename_exclusive(fds[old.parent], old.name, fds[new.parent], new.name)
+                        os.fsync(runs_fd)
+                        os.fsync(batch_fd)
+                current = state(source, dest, item['tree'], device)
+                require(current == desired, 'Post-move verification did not match')
+            rows.append({'name': name, 'state': current})
+        except (Hold, OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+            rows.append({'name': name, 'state': 'held', 'reason': str(error)})
+    require(args.command != 'resolve', 'No verified mapping for that exact historical reference')
+    emit({'items': rows, 'exclusions': plan['exclusions']})
+    return 1 if any(row['state'] == 'held' for row in rows) else 0
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('-C', '--checkout', default=os.getcwd(), help='Selected registered checkout or subdirectory')
+    sub = parser.add_subparsers(dest='command')
+    sub.add_parser('inventory', help='Read top-level entries and ownership references (default)')
+    preview = sub.add_parser('plan', help='Print the exact batch for review, without changing files')
+    preview.add_argument('batch')
+    preview.add_argument('action', choices=['relocate', 'retire'])
+    preview.add_argument('names', nargs='+')
+    for verb in ('apply', 'inspect', 'undo', 'resolve'):
+        operation = sub.add_parser(verb)
+        operation.add_argument('batch')
+        operation.add_argument('sha256')
+        if verb == 'resolve':
+            operation.add_argument('reference')
+    args = parser.parse_args()
+    require(os.getuid() != 0, 'Run as the unprivileged repository owner')
+    if args.command in (None, 'inventory'):
+        with timed('inventoryMs'):
+            project = Project(args.checkout)
+            emit({'project': project.id, 'checkout': str(project.checkout), 'entries': project.inventory(),
+                  'policy': str(project.main / POLICY) if project.policy else None})
+        return 0
+    project = Project(args.checkout)
+    batch = project.batch(args.batch)
+    if args.command == 'plan':
+        raw = plan_batch(project, batch, args.action, args.names)
+        sys.stdout.write(raw.decode())
+        print(f'Review SHA-256: {digest(raw)}', file=sys.stderr)
+        return 0
+    require(re.fullmatch(r'[a-f0-9]{64}', args.sha256), 'Provide the exact reviewed SHA-256')
+    if args.command in ('inspect', 'resolve'):
+        return operate(project, batch, args)
+    with opened_dir(project.runs) as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Hold('Another cleanup owns the project lock') from None
+        require(identity(os.fstat(lock)) == identity(directory(project.runs, private=True)), 'Project lock moved')
+        return operate(project, batch, args)
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(main())
+    except (Hold, OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as error:
+        print(f'fight-run-cleanup: {error}', file=sys.stderr)
+        sys.exit(1)
+    finally:
+        if TIMES:
+            print(json.dumps(TIMES, sort_keys=True), file=sys.stderr)

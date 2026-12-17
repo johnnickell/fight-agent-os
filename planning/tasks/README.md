@@ -736,7 +736,7 @@
 | [TASK-00731](00731-TASK.md) | Expose project and Planning operations to the custom harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00732](00732-TASK.md) | Resume authorized run coordination and handoffs through hosted tools | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
 | [TASK-00733](00733-TASK.md) | Connect scoped memory and trusted skills to the hosted harness | ready-for-agent | [TICKET-00061](../tickets/00061-TICKET.md) |
-| [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | ready-for-agent | — |
+| [TASK-00734](00734-TASK.md) | Finish cleanup when a verified read-only mount hides retired runtime state | done | — |
 | [TASK-00735](00735-TASK.md) | Rename the static Pi audit to audit-code | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00736](00736-TASK.md) | Hand off selectable audit findings without authorizing changes | done | [TICKET-00168](../tickets/00168-TICKET.md) |
 | [TASK-00737](00737-TASK.md) | Reconstruct scoped runs and measure intervention and cost | done | [TICKET-00168](../tickets/00168-TICKET.md) |
@@ -753,21 +753,29 @@
 | [TASK-00748](00748-TASK.md) | Skip redundant APT setup in hosted Pi Harness CI | done | [TICKET-00169](../tickets/00169-TICKET.md) |
 | [TASK-00749](00749-TASK.md) | Collect required operator-only evidence in one pass | done | — |
 | [TASK-00750](00750-TASK.md) | Explain when a refused Build stage can be retried | done | — |
-| [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | ready-for-agent | — |
-| [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | ready-for-agent | — |
+| [TASK-00751](00751-TASK.md) | Make historical run cleanup repeatable across projects | done | — |
+| [TASK-00752](00752-TASK.md) | Pilot reversible cleanup of historical Agent OS run evidence | done | — |
 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | done | — |
 | [TASK-00754](00754-TASK.md) | Keep unrelated missing binds from blocking Agent OS cleanup | done | — |
 | [TASK-00755](00755-TASK.md) | Correct React Foundation account messages and release metadata | done | — |
-| [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | ready-for-agent | — |
-| [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | ready-for-agent | — |
+| [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | done | — |
+| [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | done | — |
 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | ready-for-agent | — |
 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | ready-for-agent | — |
 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
-| [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | ready-for-agent | — |
-| [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | ready-for-agent | — |
-| [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | ready-for-agent | — |
+| [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | done | — |
+| [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | done | — |
+| [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | done | — |
 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | done | — |
 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | ready-for-agent | — |
 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | ready-for-agent | — |
-| [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | ready-for-agent | — |
+| [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | done | — |
+| [TASK-00768](00768-TASK.md) | Preserve Build repair history when Sync updates an open PR | done | — |
+| [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | done | — |
+| [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | done | — |
+| [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | ready-for-agent | — |
+| [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | ready-for-agent | — |
+| [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
+| [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
+| [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | ready-for-agent | — |
 <!-- /planning:records -->

@@ -240,10 +240,39 @@ prevents this first selection. Never remove evidence to make a run look empty.
 A prepared run without SDK outcomes needs its saved intake, context and the original [prepared start facts](../../.pi/skills/build/SKILL.md#bound-one-delivery)
 in `ledger.md`. Pi checks those facts against Git on recovery and against the first stage request before
 launching a worker. For a run with outcomes, Pi checks that the receipts and session history agree and the
-recorded candidate matches the registered checkout, except for the legacy Review-only path above. Pi shows
-used, approved and available repairs. Recovery spends none and preserves the original history, findings,
+recorded candidate matches the registered checkout, except for a verified retained Land closeout, an adopted TASK
+scope commit or the legacy Review-only path above. Pi shows used, approved and available repairs independently
+of whether publication can be verified. Recovery spends none and preserves the original history, findings,
 role pins and approvals. Read the original ledger and current reports before choosing the next step. A TASK
 without Build evidence starts normally; a known run missing preparation facts does not.
+
+For a committed TASK scope change before Land, record the operator’s actual decision in the **original**
+`ledger.md` after checking the full diff. Do not record a decision based only on the changed TASK, a commit
+message, or a quoted example. Use one line beginning `- Scope decision: ` followed by a JSON object with
+`from` (full prior candidate), `head` (full scope commit), `decision` (the operator’s words on one line), and
+`edits` (ordered `{ "before": "…", "after": "…" }` replacements). Use JSON-escaped newlines for multiple
+lines. Each `before` must be a non-empty, unique passage in the TASK body; `after` can be empty. Record only
+passages explained by the decision, not a blanket replacement of the file. Keep the original preparation
+facts and all prior evidence unchanged.
+
+Use the TASK-only Build command from the repository. Pi checks the saved run and its lock, original branch,
+clean checkout, direct parent, exact record path, unchanged frontmatter and exact resulting TASK text. It
+appends the verified adoption once to the original Pi history without a new approval or repair debit. If no
+implementation remains, send the adopted commit straight to fresh independent Review. Otherwise send only
+remaining work to Engineer. Prior report bytes are retained before replacement; the coordinator must still
+read actual current verdicts before advancing. Source edits and publication or cleanup uncertainty do not go
+through this path. Resolve a missing or conflicting decision from original evidence, not by editing receipts
+or starting a new Build.
+
+Pi checks adopted scope before dispatch and again before binding the SDK worker. A branch or HEAD mismatch
+at that binding check is a scope refusal, not a new candidate. When a settled refusal proves the worker never
+bound, preserve the attempt and its reservation. Verify the failed prerequisite, including the exact original
+branch and HEAD in the clean checkout, before retrying. Keep the same role, `repair` flag, usage and approved
+total, even at the limit.
+For first Land, these checks stay in place across successive proven non-starts, even if the refusal reason changes.
+Pi checks the earlier Land history and outcome files as well as the latest prerequisite. A later Engineer candidate
+must still descend from the adopted scope commit and have fresh independent acceptance. If a prior Land start
+cannot be ruled out, reconcile publication and cleanup instead of using the scope retry.
 
 Native Build can reserve the shared task `active` directory at intake. Direct dispatch verifies the requested run
 before claiming it. Check for a conflicting writer to that TASK, not the conversation’s last selection. After a
@@ -258,6 +287,13 @@ TASK/branch/base/head/status, independence, Spec/Standards, scenarios, findings 
 wrong-candidate, REVISE, FAIL or INCOMPLETE reports do not advance; no older PASS overrides newer failure. SDK
 completed/steered/error labels, process exits and pane state never supply acceptance. Native tools are trusted-local
 responsibilities, not filesystem/OS isolation.
+
+A settled QA INCOMPLETE can return to fresh independent QA after an
+[operator-directed exclusion](../../docs/engineering/QA.md#operator-directed-scenario-exclusions). Use the
+[standard Build continuation](../../.pi/skills/build/SKILL.md#advance-by-evidence): put the bound decision and
+prior report in the next QA request, not a new dispatch flag or a replacement verdict written by Build. The QA
+owner preserves the old report and reconciles the same candidate's remaining scope. This is evidence recovery,
+not a repair or permission to advance to Land without current acceptance.
 
 Timeout, caller cancellation, settings change and parent shutdown/reload request cancellation and allow ten
 seconds for the original promise **and** actual streaming session to settle. Monotonic grace measurement avoids
@@ -296,7 +332,21 @@ local commit ancestry and the exact open PR; it does not need the deleted branch
 survive. A retained local branch must still match and must not be registered to another worktree.
 If the original checkout is gone and the PR is still open, Build reports the verified publication without
 selecting a checkout or starting a stage. Partially removed source, a reattached branch or conflicting proof
-holds. Reconcile the original evidence with its owner; do not recreate source or replay Land.
+holds. Reconcile competing evidence before writes. A status request never recreates source or replays Land.
+
+When a bound Land attempt settled on a retained checkout without verified publication, resume the original Build
+by TASK ID. Its local output is separate from publishing or accepting it. Pi checks matched receipts and Git
+ancestry; for older `stage-publication-unverified` outcomes it uses the exact local closeout OID in the original
+canonical `land.md` and the repository in the original context. Do not amend SDK outcomes or reset the run. If an
+old handoff is unclear, trace its evidence and native Git history before recording the verified OID in that same
+handoff. Do not substitute the current HEAD or an open-PR lookup for that proof.
+
+Pi checks the exact origin refs and branch PR history, not just the current open list. An unavailable or conflicting
+observation holds publication, not edits or independent assessment that do not depend on it. Recheck any new local
+commits against the operator’s request and the original independent reports. Follow [Build’s retained closeout
+procedure](../../.pi/skills/build/SKILL.md#continue-a-retained-land-closeout) and pass only the outstanding effects
+to Land with the same checkout, branch, base and repair counts. Land preflight and worker admission recheck the
+candidate and publication; if they changed, reconcile the specific effect before dispatching again.
 
 To revise an open PR, locate the original run and verify the PR URL, branch, published head and pending edits.
 The TASK-only Build command displays verified status in the current session without reserving the Build or
@@ -304,8 +354,14 @@ writing to its history. An open status viewer does not hold a revision. In a Pi 
 switching, `/skill:build TASK-NNNNN --revise <request>` claims the verified run for writing, reopens it from
 another session if needed and delivers the request there after rechecking the evidence. An actual competing
 writer holds the revision, not status or unrelated work.
-An ordinary request can also describe the revision. Keep its explicit limits. On the verified clean published
-head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
+An ordinary request such as “Revise the validation message on this PR” uses the just-inspected PR or an
+unambiguous Build in the owning session. See [Build intake](../../.pi/skills/build/SKILL.md#bound-one-delivery)
+for when Pi can start automatically. Resolve conflicting limits in conversation before claiming the run or
+restoring a checkout; general confirmation does not override them. If the original checkout is retired,
+Build compares the live PR with the exact `origin` branch and restores that branch at the published head in
+one isolated checkout. The original session records the replacement before Git allocation. A repeat revision
+request reuses it after checking registration, ownership and the exact candidate. On the verified clean
+published head, request fresh Engineer without a repair debit. If the last Engineer settled there without a commit,
 inspect the staged, unstaged, deleted and untracked files. Continue from them only when the operator confirms
 that they belong to the revision. Older outcomes lack file fingerprints; do not guess ownership. Pi checks the
 confirmed content again before dispatch and admission and never moves or discards files.

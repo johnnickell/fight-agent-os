@@ -170,9 +170,12 @@ test('Ask and What inspect one turn without replacing the selected workflow or i
 
 test('TASK-only recovery continues an untouched reservation after shell inspection and a legacy What', async t => {
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/original.git');
   const initial = await adapter(cwd);
   await initial.input(command);
-  const { run } = initial.entries.at(-1).data;
+  const { run, publicationRepo } = initial.entries.at(-1).data;
+  assert.equal(publicationRepo, 'fixture/original');
+  git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/replacement.git');
   initial.entries.push({ type: 'message', message: { role: 'assistant', content: [{ type: 'toolCall', name: 'bash' }] } });
   initial.append('fight-workflow-role-v3', { ...initial.entries[0].data, role: 'reviewer', skill: 'what', taskId: 'what' });
   await initial.close();
@@ -181,7 +184,8 @@ test('TASK-only recovery continues an untouched reservation after shell inspecti
   assert.equal(result.action, 'transform', pi.notices.at(-1));
   assert.ok(result.text.includes(run));
   assert.match(result.text, /initial preparation/i);
-  assert.equal(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').length, 1);
+  assert.deepEqual(pi.entries.filter(e => e.customType === 'fight-build-intake-v1').map(e => e.data),
+    [{ task, run, publicationRepo }]);
   assert.equal(pi.entries.at(-1).data.skill, 'build');
   assert.equal(pi.entries.at(-1).data.checkout, null);
   assert.equal(existsSync(join(run, 'ledger.md')), false);
@@ -244,10 +248,17 @@ test('Published Build recovers across empty selections and confirms only unchang
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const pr = 'https://github.com/fixture/target/pull/1', head = git(cwd, 'rev-parse', 'HEAD');
   const publication = { pr, branch, baseBranch: 'develop', head };
+  const remote = join(dirname(cwd), 'remote.git');
+  git(cwd, 'init', '--bare', remote);
+  git(cwd, 'push', remote, `${head}:refs/heads/${branch}`, `${head}:refs/heads/develop`);
+  let isDraft = false;
   const execute = execFileSync;
-  const mock = t.mock.method(childProcess, 'execFileSync', (name, ...args) => name === 'gh'
-    ? JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false, isDraft: false,
-      headRefName: branch, headRefOid: head, baseRefName: 'develop' }]) : execute(name, ...args));
+  const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
+    if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+      headRefName: branch, headRefOid: head, baseRefName: 'develop', isDraft }]);
+    if (name === 'git' && args[2] === 'ls-remote') return execute(name, args.map(arg => arg === 'origin' ? remote : arg), ...rest);
+    return execute(name, args, ...rest);
+  });
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
@@ -272,6 +283,18 @@ test('Published Build recovers across empty selections and confirms only unchang
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
     pi.append('fight-build-sdk-attempt-v1', { ...dispatch, executionSettled: false });
     pi.append('fight-build-sdk-attempt-v1', outcome);
+    if (role === 'land') {
+      isDraft = true;
+      const before = pi.entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1');
+      assert.deepEqual(await pi.input(command + ' --revise Fix the title on this PR'), { action: 'handled' });
+      assert.match(pi.notices.at(-1), /needs verified ready delivery/);
+      const resume = await pi.input(command);
+      assert.equal(resume.action, 'transform', pi.notices.at(-1));
+      assert.match(resume.text, /make the same PR .* ready/);
+      assert.match(resume.text, /Do not commit, push, create a PR/);
+      assert.deepEqual(pi.entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1'), before);
+      isDraft = false;
+    }
   }
   const syncRun = join(dirname(run), 'different-sync-run');
   const syncAttempt = join(syncRun, 'land');
@@ -316,6 +339,343 @@ test('Published Build recovers across empty selections and confirms only unchang
   assert.throws(() => checkPublicationStage(resumed.ctx, request, resumed.entries), /changed after confirmation/);
   assert.equal(resumed.entries.filter(e => e.customType === 'fight-build-sdk-attempt-v1').length, 5);
   await resumed.close();
+});
+
+test('Ordinary revision restores a retired open-PR checkout in the same Build', async t => {
+  const cwd = gitFixture(t, false), command = '/skill:build ' + task;
+  const remote = join(dirname(cwd), 'remote.git'), url = 'git@github.com:fixture/target.git';
+  git(cwd, 'init', '--bare', '-b', 'develop', remote);
+  git(cwd, 'remote', 'set-url', 'origin', url);
+  git(cwd, 'config', `url.${remote}.insteadOf`, url);
+  const checkout = join(cwd, '.runs/worktrees/retired');
+  git(cwd, 'worktree', 'add', '-b', branch, checkout);
+  const head = git(cwd, 'rev-parse', 'HEAD'), pr = 'https://github.com/fixture/target/pull/1';
+  git(cwd, 'push', 'origin', branch);
+  git(cwd, 'worktree', 'remove', checkout);
+  git(cwd, 'branch', '-D', branch);
+  const declaration = join(cwd, '.config/fight-worktree-layout');
+  mkdirSync(dirname(declaration));
+  writeFileSync(declaration, 'sibling-v1\n');
+  const publication = { pr, branch, head, baseBranch: 'develop' };
+  let advertised = head;
+  const exec = execFileSync;
+  const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
+    if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+      headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false }]);
+    // GitHub identity is controlled; the Git transport uses the disposable bare remote.
+    if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
+    return exec(name, args, ...rest);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  let pi = await adapter(cwd);
+  await pi.input(command);
+  const { run } = pi.entries.at(-1).data;
+  const attempt = join(run, 'land'), context = join(run, 'context.md');
+  mkdirSync(attempt);
+  const facts = { checkout, branch, head, repairsUsed: 0, repairLimit: 5 };
+  writeFileSync(context, 'Original context');
+  writeFileSync(join(run, 'ledger.md'), '- Prepared start: ' + JSON.stringify(facts));
+  const land = { ...facts, task, workflow: 'build', role: 'land', base: cwd, context, attempt, parent: pi.sessionId,
+    state: 'completed', executionSettled: true, admitted: true, session: randomUUID(), upstreamStatus: 'completed',
+    acceptance: false, reason: null, publication };
+  writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(land));
+  pi.append('fight-build-sdk-attempt-v1', land);
+  await pi.input('/skill:land TASK-79112');
+  await pi.close();
+  pi = await adapter(cwd, pi.entries, pi.sessionId);
+  const before = [...pi.entries], registrations = git(cwd, 'worktree', 'list', '--porcelain');
+  assert.deepEqual(await pi.input(command), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /Land removed/);
+  assert.equal((await pi.status()).workflow.taskId, 'TASK-79112');
+  assert.deepEqual(pi.entries, before);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+  assert.equal(git(cwd, 'branch', '--list', branch), '');
+  const request = 'Revise the validation message on this PR';
+  pi.ui.confirm = async () => true;
+  const occupied = join(dirname(cwd), '.worktrees/target/source', `${task.toLowerCase()}-pr-${head.slice(0, 12)}`);
+  mkdirSync(occupied, { recursive: true });
+  writeFileSync(join(occupied, 'foreign'), 'preserve');
+  assert.deepEqual(await pi.input(request), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /occupied/);
+  assert.equal(readFileSync(join(occupied, 'foreign'), 'utf8'), 'preserve');
+  assert.deepEqual(pi.entries, before);
+  rmSync(occupied, { recursive: true });
+  const ref = `refs/heads/${branch}`;
+  git(remote, 'update-ref', '-d', ref);
+  assert.deepEqual(await pi.input(request), { action: 'handled' });
+  assert.match(pi.notices.at(-1), /open PR head disagrees with the exact origin branch/);
+  assert.deepEqual(pi.entries, before);
+  assert.equal(existsSync(occupied), false);
+  git(remote, 'update-ref', ref, head);
+  const refs = git(cwd, 'show-ref');
+  let confirmations = 0;
+  pi.ui.confirm = async () => { confirmations++; return true; };
+  const selection = (await pi.status()).workflow;
+  const remoteRefs = git(remote, 'show-ref');
+  const readOnlyShortcuts = [
+    command + ' --revise Just give me the proposed validation wording. No changes yet.',
+    command + ' --revise ' + request + ' but only as a proposal for now',
+  ];
+  for (const input of [
+    `${request}; do not create a worktree. Just tell me what would change.`,
+    `${request}; leave the worktree retired.`,
+    `${request} but leave the worktree retired`,
+    'Revise only the validation message on this PR if a checkout already exists.',
+    'Revise nothing yet on this PR',
+    'Fix just the plan for the validation message on this PR',
+    `${request}?`,
+    'What would you change about the validation message on this PR?',
+    command + ' --revise ' + request + '; leave the worktree retired.',
+    ...readOnlyShortcuts,
+    'yes',
+  ]) {
+    assert.equal(await pi.input(input), undefined, input);
+    assert.equal(confirmations, 0, input);
+    assert.deepEqual((await pi.status()).workflow, selection, input);
+    assert.deepEqual(pi.entries, before, input);
+    assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations, input);
+    assert.equal(git(cwd, 'show-ref'), refs, input);
+    assert.equal(git(remote, 'show-ref'), remoteRefs, input);
+    assert.equal(existsSync(join(run, '../active')), false, input);
+    assert.equal(existsSync(occupied), false, input);
+  }
+  pi.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Authorize local worktree restoration?');
+    assert.match(message, /confirm only if you now authorize restoring it/);
+    return false;
+  };
+  assert.deepEqual(await pi.input(`Please change the error wording on this pull request (${task}).`), { action: 'handled' });
+  assert.deepEqual(pi.entries, before);
+  assert.equal(existsSync(occupied), false);
+  pi.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Authorize local worktree restoration?');
+    assert.ok(message.includes(request));
+    assert.ok(message.includes(pr));
+    assert.equal(existsSync(join(run, '../active')), false);
+    return true;
+  };
+  const selected = await pi.input(request);
+  assert.equal(selected?.action, 'transform', pi.notices.at(-1));
+  assert.match(selected.text, /fresh Engineer/);
+  assert.ok(selected.text.includes(pr));
+  const restored = (await pi.status()).workflow.checkout;
+  assert.equal(restored, occupied);
+  assert.deepEqual(state(restored), [head, branch, '']);
+  assert.equal(existsSync(checkout), false);
+  assert.deepEqual(pi.entries.slice(0, before.length), before);
+  assert.equal(git(cwd, 'branch', '--show-current'), 'develop');
+  const { prepareStage, runStage } = await import('../src/build/stages.mjs');
+  const model = { provider: 'fixture', id: 'fixture' };
+  const dispatch = { ...facts, checkout: restored, task, base: cwd, context, workflow: 'build', role: 'engineer', repair: false,
+    record: join(restored, 'planning/tasks/79111-TASK.md'), provider: model.provider, model: model.id, thinking: 'off', timeout: 10 };
+  const ctx = { modelRegistry: { find: () => model }, getSystemPrompt: () => 'Controlled fixture instructions' };
+  const sdk = { id: randomUUID(), rootSessionId: pi.sessionId, status: 'running' };
+  const registry = { capabilities: { beforeSessionStart: true, boundRootSession: true }, hasRunning: () => false,
+    getRecord: () => sdk, spawn(_pi, _ctx, _agent, _prompt, options) {
+      sdk.promise = Promise.resolve().then(() => {
+        advertised = 'f'.repeat(40);
+        assert.throws(() => options.beforeSessionStart(undefined, options.signal), /stage-publication-changed/);
+        sdk.status = 'error';
+      });
+      return sdk.id;
+    } };
+  const firstEngineer = { ...dispatch, attempt: join(run, 'first-engineer-preflight') };
+  mkdirSync(firstEngineer.attempt);
+  writeFileSync(join(firstEngineer.attempt, 'request.md'), 'Controlled Engineer preflight after restoration.');
+  const immediate = prepareStage({ ...ctx, ...pi.ctx }, firstEngineer, { registry });
+  assert.deepEqual(immediate.publication.publication, publication);
+  assert.equal(immediate.publication.restoration.checkout, restored);
+  await pi.close();
+  const resumed = await adapter(cwd, pi.entries, pi.sessionId);
+  const after = git(cwd, 'worktree', 'list', '--porcelain');
+  const active = join(run, '../active');
+  const resumedBefore = [...resumed.entries];
+  const assertReadOnlyShortcuts = async pi => {
+    const entries = [...pi.entries], selection = (await pi.status()).workflow;
+    const registrations = git(cwd, 'worktree', 'list', '--porcelain');
+    const refs = git(cwd, 'show-ref'), publishedRefs = git(remote, 'show-ref');
+    const checkoutState = state(restored);
+    pi.ui.confirm = () => assert.fail('A read-only shortcut must not prompt');
+    for (const input of readOnlyShortcuts) {
+      const result = await pi.input(input);
+      assert.equal(existsSync(active), false, `A read-only shortcut must not claim the Build (result: ${result?.action})`);
+      assert.equal(result, undefined, 'A read-only shortcut must stay in conversation, without an Engineer instruction');
+      assert.deepEqual(pi.entries, entries);
+      assert.deepEqual((await pi.status()).workflow, selection);
+      assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), registrations);
+      assert.equal(git(cwd, 'show-ref'), refs);
+      assert.equal(git(remote, 'show-ref'), publishedRefs);
+      assert.deepEqual(state(restored), checkoutState);
+    }
+  };
+  await assertReadOnlyShortcuts(resumed);
+  resumed.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Start this PR revision?');
+    assert.ok(message.includes(restored));
+    assert.equal(existsSync(active), false);
+    return false;
+  };
+  const shortcut = command + ' --revise ' + request;
+  assert.deepEqual(await resumed.input(shortcut), { action: 'handled' });
+  assert.match(resumed.notices.at(-1), /Revision paused/);
+  assert.equal(existsSync(active), false);
+  assert.deepEqual(resumed.entries, resumedBefore);
+  let confirmed = false;
+  resumed.ui.confirm = async (title, message) => {
+    assert.equal(title, 'Start this PR revision?');
+    assert.ok(message.includes(restored));
+    assert.equal(existsSync(active), false);
+    confirmed = true;
+    return true;
+  };
+  const continued = await resumed.input(shortcut);
+  assert.equal(continued?.action, 'transform', resumed.notices.at(-1));
+  assert.match(continued.text, /fresh Engineer/);
+  assert.equal(confirmed, true);
+  assert.equal((await resumed.status()).workflow.checkout, restored);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), after);
+  const { checkPublicationStage } = await import('../src/build/repair-owner.mjs');
+  const { stageHistory } = await import('../src/build/history.mjs');
+  assert.deepEqual(prepareStage({ ...ctx, ...resumed.ctx }, firstEngineer, { registry }).publication.publication, publication);
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...dispatch, role: 'land' }, resumed.entries), /fresh Engineer/);
+  assert.throws(() => checkPublicationStage(resumed.ctx, { ...dispatch, repair: true }, resumed.entries), /repair debit/);
+  assert.doesNotThrow(() => stageHistory(resumed.entries, dispatch, pi.sessionId));
+  const binding = checkPublicationStage(resumed.ctx, dispatch, resumed.entries);
+  assert.deepEqual(binding.publication, publication);
+  assert.throws(() => stageHistory(resumed.entries, { ...dispatch, checkout }, pi.sessionId), /target-changed/);
+  advertised = 'f'.repeat(40);
+  assert.throws(() => binding.check(), /exact open PR head changed/);
+  assert.throws(() => checkPublicationStage(resumed.ctx, dispatch, resumed.entries), /exact open PR head changed/);
+  assert.deepEqual(state(restored), [head, branch, '']);
+  assert.equal(git(cwd, 'ls-remote', 'origin', `refs/heads/${branch}`), `${head}\trefs/heads/${branch}`);
+  assert.deepEqual(resumed.entries.filter(row => row.customType === 'fight-build-sdk-attempt-v1').map(row => row.data), [land]);
+  assert.equal(resumed.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
+  advertised = head;
+  git(restored, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-m', 'Revision');
+  const revised = git(restored, 'rev-parse', 'HEAD');
+  assert.equal(readFileSync(declaration, 'utf8'), 'sibling-v1\n');
+  assert.throws(() => binding.check(), /candidate changed/);
+  const settle = (role, fields, name = role) => {
+    const attempt = join(run, name), row = { ...dispatch, ...fields, role, attempt, parent: pi.sessionId, executionSettled: true,
+      state: 'completed', admitted: true, revisionPublication: publication };
+    mkdirSync(attempt);
+    writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
+    resumed.append('fight-build-sdk-attempt-v1', row);
+  };
+  settle('engineer', { settledCandidate: { head: revised, branch } });
+  const deliver = { ...dispatch, head: revised, role: 'land' };
+  assert.throws(() => checkPublicationStage(resumed.ctx, deliver, resumed.entries), /fresh independent Review/);
+  const review = { ...deliver, role: 'reviewer', attempt: join(run, 'review-refused') };
+  const reviewBinding = checkPublicationStage(resumed.ctx, review, resumed.entries);
+  advertised = 'f'.repeat(40);
+  assert.throws(() => reviewBinding.check(), /exact open PR head changed/);
+  advertised = head;
+  mkdirSync(review.attempt);
+  writeFileSync(join(review.attempt, 'request.md'), 'Controlled Review; no genuine verdict.');
+  const attemptType = 'fight-build-sdk-attempt-v1';
+  const stagePi = { events: { on: () => () => {}, emit() {} } };
+  const refusal = await runStage(stagePi, { ...ctx, ...resumed.ctx }, review,
+    { registry, dispatched: identity => resumed.append(attemptType, { ...identity, executionSettled: false }) });
+  assert.deepEqual([refusal.reason, refusal.executionSettled, refusal.admitted, refusal.session],
+    ['stage-publication-changed', true, false, null]);
+  assert.deepEqual(JSON.parse(readFileSync(join(review.attempt, 'sdk-outcome.json'), 'utf8')), refusal);
+  resumed.append(attemptType, refusal);
+  const retry = { ...review, attempt: join(run, 'review-retry') };
+  await resumed.close();
+  const reopened = await adapter(cwd, resumed.entries, pi.sessionId);
+  assert.deepEqual(await reopened.input(command), { action: 'handled' });
+  assert.match(reopened.notices.at(-1), /exact open PR head changed/);
+  advertised = head;
+  const resumedReview = await reopened.input(command);
+  assert.equal(resumedReview?.action, 'transform', reopened.notices.at(-1));
+  assert.match(resumedReview.text, /Choose the next unfinished step/);
+  assert.doesNotMatch(resumedReview.text, /reviewer attempt only/);
+  assert.match(resumedReview.text, /0 used, 5 approved/);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain').replace(revised, head), after);
+  assert.equal(reopened.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
+  checkPublicationStage(reopened.ctx, { ...retry, role: 'engineer' }, reopened.entries).check();
+  assert.throws(() => prepareStage({ ...ctx, ...reopened.ctx }, review, { registry }), /attempt-not-fresh/);
+  assert.throws(() => checkPublicationStage(reopened.ctx, { ...retry, head }, reopened.entries), /candidate changed/);
+  assert.throws(() => stageHistory(reopened.entries, { ...retry, repairsUsed: 1 }, pi.sessionId), /accounting-changed/);
+  assert.throws(() => checkPublicationStage(reopened.ctx, retry, reopened.entries.map(entry => entry.data === refusal
+    ? { ...entry, data: { ...refusal, session: randomUUID() } } : entry)), /outcome disagrees/);
+  assert.throws(() => checkPublicationStage(reopened.ctx, retry, reopened.entries.map(entry => entry.data.attempt === review.attempt &&
+    entry.data.executionSettled === false ? { ...entry, data: { ...entry.data, requestDigest: '0'.repeat(64) } } : entry)), /Reconcile the reviewer SDK attempt/);
+  mkdirSync(retry.attempt);
+  writeFileSync(join(retry.attempt, 'request.md'), 'Controlled Review retry at the same head.');
+  const preparedRetry = prepareStage({ ...ctx, ...reopened.ctx }, retry, { registry });
+  assert.deepEqual(preparedRetry.publication.publication, publication);
+  preparedRetry.publication.check();
+  const reviewer = randomUUID();
+  settle('reviewer', { head: revised, session: reviewer,
+    reportObservation: { changed: true, candidate: revised, ownerSession: reviewer } });
+  const delivery = checkPublicationStage(reopened.ctx, deliver, reopened.entries);
+  assert.deepEqual(delivery.publication, publication);
+  delivery.check();
+  // A newer completed Land on the same branch ends the interrupted-restoration path.
+  git(restored, 'push', 'origin', branch);
+  advertised = revised;
+  settle('land', { head: revised, session: randomUUID(), upstreamStatus: 'completed', acceptance: false, reason: null,
+    publication: { ...publication, head: revised } }, 'revised-land');
+  await reopened.close();
+  const retained = await adapter(cwd, reopened.entries, pi.sessionId);
+  const retainedRegistrations = git(cwd, 'worktree', 'list', '--porcelain');
+  await assertReadOnlyShortcuts(retained);
+  retained.ui.confirm = () => assert.fail('A clean retained checkout does not require restoration confirmation');
+  const nextRevision = await retained.input(command + ' --revise Change the help text on this PR');
+  assert.equal(nextRevision?.action, 'transform', retained.notices.at(-1));
+  assert.match(nextRevision.text, /fresh Engineer/);
+  assert.ok(nextRevision.text.includes(revised));
+  assert.equal((await retained.status()).workflow.checkout, restored);
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), retainedRegistrations);
+  assert.equal(retained.entries.filter(row => row.customType === 'fight-build-open-pr-restoration-v1').length, 1);
+  const nextEngineer = { ...dispatch, head: revised, attempt: join(run, 'next-engineer') };
+  mkdirSync(nextEngineer.attempt);
+  writeFileSync(join(nextEngineer.attempt, 'request.md'), 'Controlled retained revision at the latest published head.');
+  assert.equal(checkPublicationStage(retained.ctx, nextEngineer, retained.entries).publication.head, revised);
+  const nextCtx = { ...ctx, ...retained.ctx };
+  for (const [patch, error] of [[{ checkout }, /target-changed/], [{ thinking: 'low' }, /pin-changed/],
+    [{ repairsUsed: 1 }, /accounting-changed/], [{ repairLimit: 6 }, /accounting-changed/]]) {
+    assert.throws(() => prepareStage(nextCtx, { ...nextEngineer, ...patch }, { registry }), error);
+  }
+  const { publication: nextBinding } = prepareStage(nextCtx, nextEngineer, { registry });
+  assert.deepEqual(nextBinding.publication, { ...publication, head: revised });
+  assert.equal(nextBinding.restoration, undefined);
+  advertised = head;
+  assert.throws(() => nextBinding.check(), /exact open PR head changed/);
+  advertised = revised;
+  const retiredReceipt = join(attempt, 'sdk-outcome.json');
+  writeFileSync(retiredReceipt, '{}');
+  assert.throws(() => nextBinding.check(), /original SDK outcome disagrees/);
+  writeFileSync(retiredReceipt, JSON.stringify(land));
+
+  const { stageBinding } = await import('../src/build/authority.mjs');
+  const nextSdk = { id: randomUUID(), rootSessionId: retained.sessionId, status: 'running' };
+  const admission = { ...registry, getRecord: () => nextSdk, spawn(_pi, _ctx, _agent, _prompt, options) {
+    const id = randomUUID(), { cwd, sessionDir } = options;
+    const child = { messages: [], model: options.model, thinkingLevel: options.thinkingLevel, subscribe() {},
+      extensionRunner: { hasHandlers: () => true }, resourceLoader: { getExtensions: () => ({ errors: [],
+        extensions: ['workflow-extension.ts', 'build-stages-extension.ts'].map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) }) },
+      sessionManager: { getSessionId: () => id, getCwd: () => cwd, getSessionDir: () => sessionDir,
+        getSessionFile: () => join(sessionDir, id + '.jsonl'), getEntries: () => [] } };
+    nextSdk.promise = Promise.resolve().then(() => {
+      options.beforeSessionStart(child, options.signal);
+      stageBinding(child.sessionManager).admitted = true; // Controlled stand-in for child startup.
+      nextSdk.session = child;
+      nextSdk.status = 'completed';
+    }).catch(() => { nextSdk.status = 'error'; });
+    return nextSdk.id;
+  } };
+  const nextOutcome = await runStage(stagePi, nextCtx, nextEngineer, { registry: admission });
+  assert.deepEqual([nextOutcome.state, nextOutcome.admitted, nextOutcome.acceptance], ['completed', true, false]);
+  assert.deepEqual(nextOutcome.settledCandidate, { head: revised, branch, edits: null });
+  for (const key of ['checkout', 'context', 'head', 'branch', 'provider', 'model', 'thinking', 'repairsUsed', 'repairLimit']) {
+    assert.equal(nextOutcome[key], nextEngineer[key], key);
+  }
+  assert.equal(git(cwd, 'worktree', 'list', '--porcelain'), retainedRegistrations);
+  assert.equal(git(cwd, 'ls-remote', 'origin', ref), `${revised}\t${ref}`);
+  await retained.close();
 });
 
 test('Return to Build uses its own checkout and accounting after other work in the same session', async t => {

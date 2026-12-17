@@ -4,6 +4,15 @@
 owned by [public activation](../engineering/ACTIVATION.md), [canonical login](../engineering/LOGIN.md) and
 [generic reset requests](../engineering/PASSWORD_RESET_REQUEST.md); other canonical names return 404. Login publishes only safe email/password structural string rules; remember's strict boolean and email format/canonicalization stay server-owned.
 
+## Planned shared starter baseline
+
+[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+records the adoption baseline. It replaces the separate publication registry with the named `#[Validation]` declaration
+as the opt-in, and targets one `<form-name>.validations.json` per form under `var/storage/validations/`. Unnamed rules,
+such as server-only paging validation, are not published. A named form exposes only verified browser-safe rules;
+server validation remains authoritative. Keep the existing JSend read surface and qualify the shared React Foundation
+client against actual PHP `RulesParser` results. The single-catalog commands below still describe current behavior.
+
 ## Build and deployment
 
 With locked Composer packages installed and the web Compose service running:

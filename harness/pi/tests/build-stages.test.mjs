@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import childProcess, { execFileSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,8 +46,8 @@ function fixture(t, role = 'engineer', linked = false) {
     spawn() { throw new Error('possibly-started'); }, getRecord() {} };
   const options = { registry };
   publishWorkflow(parent, new WorkflowAccess('build', { taskId: request.task, checkout }));
-  const child = () => {
-    const sessionDir = join(attempt, 'sessions'); mkdirSync(sessionDir, { recursive: true });
+  const child = (attemptPath = attempt) => {
+    const sessionDir = join(attemptPath, 'sessions'); mkdirSync(sessionDir, { recursive: true });
     const id = randomUUID();
     return { messages: [], model, thinkingLevel: 'high', systemPrompt: 'Controlled governing instructions',
       isStreaming: false, subscribe() { return () => {}; }, extensionRunner: { hasHandlers: () => true },
@@ -102,7 +103,8 @@ test('before a draft, a QA backup refusal holds QA but not independent same-head
   writeFileSync(receipt, JSON.stringify({ ...refused, state: 'uncertain' }));
   assert.throws(() => prepareStage(ctx, request, options), /Reconcile the qa SDK attempt/);
   writeFileSync(receipt, bytes);
-  const dispatch = { ...request, workflow: 'build', parent: refused.parent, executionSettled: false };
+  const dispatch = { ...request, workflow: 'build', parent: refused.parent, executionSettled: false,
+    route: 'upstream-sdk-stage', requestDigest: 'd'.repeat(64) };
   entries.push(entry(dispatch), entry({ ...dispatch, executionSettled: true, admitted: true, state: 'completed', upstreamStatus: 'completed',
     acceptance: false, session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking },
     settledCandidate: { head: request.head, branch: request.branch } }));
@@ -307,6 +309,16 @@ test('shared repairs and exact role pins survive assessor changes and reload ent
   assert.throws(() => stageHistory(entries, { ...request, checkout: '/other' }), /target-changed/);
 });
 
+test('first Sync stage carries the verified Build counts without a prior Sync record', () => {
+  const request = { workflow: 'sync', task: 'TASK-00561', role: 'engineer', checkout: '/target',
+    base: '/base', context: '/sync-run/context.md', repair: false, repairsUsed: 4, repairLimit: 5 };
+  // Build publication accounting is checked separately from the Sync attempt history.
+  for (const [repairsUsed, repairLimit] of [[0, 5], [4, 5], [5, 5], [11, 15]]) {
+    stageHistory([], { ...request, repairsUsed, repairLimit }, 'sync-session');
+  }
+  assert.throws(() => stageHistory([], { ...request, repair: true }, 'sync-session'), /Sync never spends a repair/);
+});
+
 test('only a native allowance for the last settled Build attempt extends the shared budget', t => {
   const f = fixture(t), manager = f.ctx.sessionManager;
   const previous = { ...f.request, role: 'reviewer', workflow: 'build', executionSettled: true,
@@ -360,7 +372,7 @@ function engine(f, behavior = 'completed', deferPromise = false) {
   const registry = { ...f.registry, getRecord: () => record, spawn(_pi, _ctx, type, prompt, options) {
     calls++; assert.equal(type, stageDefinitions[f.request.role].agent); assert.equal(options.inheritContext, false);
     assert.equal(options.cwd, f.request.checkout); assert.ok(!prompt.includes('Parent transcript'));
-    const session = f.child(); signal = options.signal;
+    const session = f.child(f.request.attempt); signal = options.signal;
     session.resourceLoader.getExtensions = () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
       .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) });
     let settle, reject;
@@ -521,6 +533,295 @@ test('Land settles after retiring its own linked checkout', async t => {
   assert.equal(outcome.admitted, true);
   assert.equal(outcome.acceptance, false);
   assert.equal(outcome.reason, null);
+});
+
+for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
+  'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
+  'conflicting committed PR', 'interrupted PR checkpoint']) test(`Land settlement records local output: ${scenario}`, async t => {
+  const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
+  const pushDrift = scenario === 'changed worktree push URL';
+  const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
+  const retiredReady = scenario === 'ready after retirement';
+  const conflictingPR = scenario === 'conflicting committed PR';
+  const f = fixture(t, 'land', true), { root, request, entries, ctx } = f;
+  const execute = execFileSync;
+  const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const commit = (message) => git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '-am', message);
+  git(root, 'branch', 'develop');
+  git(root, 'init', '--bare', 'remote.git');
+  const remote = join(root, 'remote.git');
+  git(root, 'push', remote, 'develop');
+  const original = 'git@github.com:fixture/target.git', replacement = 'git@github.com:fixture/other.git';
+  git(root, 'remote', 'add', 'origin', original);
+  writeFileSync(request.context, `- Target: \`fixture/target\`; origin \`${original}\`.\n`);
+  if (pushDrift) entries.push({ type: 'custom', customType: 'fight-build-intake-v1',
+    data: { task: request.task, run: dirname(request.context), publicationRepo: 'fixture/target' } });
+  request.publicationBase = 'develop';
+  request.record = join(request.checkout, 'planning/tasks/00561-TASK.md');
+  mkdirSync(dirname(request.record), { recursive: true });
+  const taskRecord = (status, pr = '') => `---\nid: ${request.task}\nstatus: ${status}\npr: ${pr}\n---\n# Fixture task\n`;
+  writeFileSync(request.record, taskRecord('ready-for-agent'));
+  git(request.checkout, 'add', 'planning');
+  commit('Accepted input');
+  request.head = git(request.checkout, 'rev-parse', 'HEAD');
+  preparedLedger(request);
+  let prs = [], remoteUnavailable = false;
+  const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
+    if (command === 'gh') {
+      assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
+      return JSON.stringify(prs);
+    }
+    if (command === 'git' && args[2] === 'ls-remote') {
+      return execute(command, args.map(arg => arg === 'origin' ? remoteUnavailable ? `${remote}.unavailable` : remote : arg), ...options);
+    }
+    return execute(command, args, ...options);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', id: randomUUID(), data });
+  const run = async behavior => {
+    const e = engine(f, behavior);
+    const outcome = await runStage(e.pi, ctx, request, { registry: e.registry,
+      dispatched: identity => append({ ...identity, executionSettled: false }) });
+    append(outcome);
+    return outcome;
+  };
+  const pr = 'https://github.com/fixture/target/pull/71';
+  let pushes = 0, creates = 0;
+  const push = () => { git(request.checkout, 'push', remote, `HEAD:refs/heads/${request.branch}`); pushes++; };
+  const create = isDraft => {
+    prs.push({ url: pr, title: `${request.task} Fixture task`, state: 'OPEN', isDraft, isCrossRepository: false,
+      headRefName: request.branch, headRefOid: git(request.checkout, 'rev-parse', 'HEAD'), baseRefName: 'develop' });
+    creates++;
+  };
+  if (sharedDrift || pushDrift) {
+    git(root, 'remote', 'set-url', 'origin', replacement);
+    if (pushDrift) writeFileSync(request.context, `- Target: \`fixture/other\`; origin \`${replacement}\`.\n`);
+    assert.throws(() => prepareStage(ctx, request, f.options), /original (?:Build|publication) repository.*(?:changed|disagrees)/i);
+    git(root, 'remote', 'set-url', 'origin', original);
+    writeFileSync(request.context, `- Target: \`fixture/target\`; origin \`${original}\`.\n`);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).role, 'reviewer');
+    const attempt = request.attempt;
+    request.attempt = join(dirname(request.context), 'first-admission-drift');
+    mkdirSync(request.attempt);
+    writeFileSync(join(request.attempt, 'request.md'), 'Check the original publication destination.');
+    if (pushDrift) git(root, 'config', 'extensions.worktreeConfig', 'true');
+    const e = engine(f, () => assert.fail('destination drift reached the worker'));
+    const refused = await runStage(e.pi, ctx, request, { registry: e.registry, dispatched() {
+      if (pushDrift) git(request.checkout, 'config', '--worktree', 'remote.origin.pushurl', replacement);
+      else git(root, 'remote', 'set-url', 'origin', replacement);
+    } });
+    assert.deepEqual([refused.reason, refused.admitted, refused.repairsUsed], ['stage-publication-changed', false, 0]);
+    assert.match(refused.publicationAdmissionError, pushDrift ? /push destination/ : /publication repository.*changed/);
+    if (pushDrift) git(request.checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl');
+    else git(root, 'remote', 'set-url', 'origin', original);
+    request.attempt = attempt;
+  }
+  const first = await run(({ record, settle }) => {
+    writeFileSync(request.record, taskRecord('done', conflictingPR ? pr.replace('/71', '/72') : ''));
+    commit('Close the accepted TASK locally');
+    if (firstDraft || pushDrift || retiredReady || conflictingPR || scenario === 'unavailable ready refs') push();
+    if (firstDraft || pushDrift || retiredReady || uncertainReady || conflictingPR) create(firstDraft);
+    if (scenario === 'mismatched ready ref') git(request.checkout, 'push', remote, `${request.head}:refs/heads/${request.branch}`);
+    remoteUnavailable = scenario === 'unavailable ready refs';
+    if (retiredReady) git(root, 'worktree', 'remove', request.checkout);
+    if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/other.git');
+    if (pushDrift) {
+      git(root, 'config', 'extensions.worktreeConfig', 'true');
+      git(request.checkout, 'config', '--worktree', 'remote.origin.pushurl', 'git@github.com:fixture/other.git');
+    }
+    record.status = 'completed'; settle();
+  });
+  if (retiredReady) {
+    assert.equal(existsSync(request.checkout), false);
+    assert.equal(first.state, 'completed');
+    assert.equal(first.publication?.pr, pr);
+    assert.equal(first.publication?.head, prs[0].headRefOid);
+    return;
+  }
+  const head = git(request.checkout, 'rev-parse', 'HEAD');
+  assert.deepEqual(first.localLand, { repo: 'fixture/target', head });
+  assert.equal(first.reason, 'stage-publication-unverified');
+  assert.equal(first.publication, undefined);
+  const freshLand = (name, input = head) => {
+    request.attempt = join(dirname(request.context), name);
+    mkdirSync(request.attempt);
+    writeFileSync(join(request.attempt, 'request.md'), 'Continue only missing delivery.');
+    request.head = input;
+  };
+  freshLand('continue-after-closeout');
+  if (scenario === 'interrupted PR checkpoint') {
+    const interrupted = await run(({ record, settle }) => {
+      push();
+      create(true);
+      writeFileSync(request.record, taskRecord('done', pr));
+      commit('Record the original PR');
+      push();
+      prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
+      record.status = 'aborted'; settle();
+    });
+    const pinned = prs[0].headRefOid;
+    assert.equal(interrupted.publicationPR, undefined);
+    assert.equal(interrupted.localLand.head, pinned);
+    assert.equal(interrupted.state, 'aborted');
+    const receipt = join(interrupted.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+    freshLand('interrupt-again', pinned);
+    const later = await run(({ record, settle }) => {
+      writeFileSync(request.record, taskRecord('done'));
+      commit('Remove the TASK link after the pinned checkpoint');
+      push();
+      prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
+      record.status = 'aborted'; settle();
+    });
+    // Model an older second interruption whose preflight did not preserve the PR pin.
+    for (const { data } of entries.filter(({ data }) => data.attempt === later.attempt)) delete data.publicationPR;
+    writeFileSync(join(later.attempt, 'sdk-outcome.json'), JSON.stringify(later));
+    const descendant = later.localLand.head;
+    freshLand('verify-pinned-pr', descendant);
+    const originalPR = prepareStage(ctx, request, f.options);
+    assert.equal(originalPR.publication.closeout.pr, pr);
+    originalPR.publication.check();
+    for (const isDraft of [true, false]) {
+      Object.assign(prs[0], { url: pr.replace('/71', '/72'), isDraft });
+      assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/71/);
+      assert.throws(() => originalPR.publication.check(), /recorded PR.*\/71/);
+      const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+      assert.deepEqual([local.state, local.localHead, local.head], ['local', head, descendant]);
+    }
+    prs[0].url = pr;
+    const refused = await run(({ record, settle }) => {
+      prs[0].url = pr.replace('/71', '/72');
+      record.status = 'completed'; settle();
+    });
+    assert.match(refused.publicationError, /competing open PR.*\/72/);
+    assert.equal(refused.publication, undefined);
+    assert.equal(refused.publicationPR, pr);
+    prs[0].url = pr;
+    freshLand('deliver-pinned-pr', descendant);
+    const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+    assert.equal(delivered.publication?.pr, pr);
+    assert.equal(delivered.publication?.head, descendant);
+    freshLand('recheck-completed-history', descendant);
+    const cleanup = prepareStage(ctx, request, f.options);
+    assert.equal(cleanup.publication.cleanupOnly, true);
+    assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
+    // A completed receipt generated before checkpoint reconciliation also cannot bless a substitute.
+    const deliveredReceipt = join(delivered.attempt, 'sdk-outcome.json'), deliveredBytes = readFileSync(deliveredReceipt);
+    for (const { data } of entries.filter(({ data }) => data.attempt === delivered.attempt)) data.publicationPR = prs[0].url = pr.replace('/71', '/72');
+    delivered.publication.pr = prs[0].url;
+    writeFileSync(deliveredReceipt, JSON.stringify(delivered));
+    assert.throws(() => prepareStage(ctx, { ...request, role: 'engineer' }, f.options), /conflicting original PR identities/);
+    for (const { data } of entries.filter(({ data }) => data.attempt === delivered.attempt)) data.publicationPR = pr;
+    delivered.publication.pr = prs[0].url = pr;
+    writeFileSync(deliveredReceipt, deliveredBytes);
+    // A redraft after completed delivery now anchors to that completed checkpoint.
+    prs[0].isDraft = true;
+    const redrafted = await run(({ record, settle }) => { record.status = 'aborted'; settle(); });
+    assert.equal(redrafted.closeoutFrom, delivered.attempt);
+    freshLand('finish-pinned-readiness', descendant);
+    const ready = await run(({ record, settle }) => { prs[0].isDraft = false; record.status = 'completed'; settle(); });
+    assert.deepEqual(ready.publication, delivered.publication);
+    assert.deepEqual(readFileSync(receipt), bytes);
+    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [3, 1, 0, 5]);
+    return;
+  }
+  if (conflictingPR) {
+    assert.match(first.publicationError, /competing open PR.*\/71/);
+    assert.equal(first.publicationPR, undefined);
+    assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/72/);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    prs[0].url = pr.replace('/71', '/72');
+    const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+    assert.equal(delivered.publication?.pr, prs[0].url);
+    assert.deepEqual([pushes, creates, delivered.repairsUsed], [1, 1, 0]);
+    return;
+  }
+  if (uncertainReady) {
+    const issue = scenario === 'unavailable ready refs' ? /could not verify origin/i : /PR head.*origin branch/i;
+    assert.match(first.publicationError, issue);
+    assert.equal(first.publicationPR, pr);
+    assert.throws(() => prepareStage(ctx, request, f.options), issue);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    remoteUnavailable = false;
+    if (!pushes) push();
+  }
+  if (sharedDrift || pushDrift) {
+    const mismatch = sharedDrift ? /publication repository.*changed/i : /push destination.*does not match/i;
+    assert.match(first.publicationError, mismatch);
+    assert.throws(() => prepareStage(ctx, request, f.options), mismatch);
+    const review = { ...request, role: 'reviewer' };
+    const local = prepareStage(ctx, review, f.options).publication.closeout;
+    assert.deepEqual([local.state, local.repo, local.localHead, local.head], ['local', 'fixture/target', head, head]);
+    assert.throws(() => prepareStage(ctx, { ...review, repairsUsed: 1 }, f.options), /repair-accounting-changed/);
+    if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
+    else git(request.checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl');
+  }
+  if (sharedDrift) {
+    // Simulate a trusted older settlement that pinned the wrong repo, then restore the fixture for the control.
+    const bad = { ...first, localLand: { ...first.localLand, repo: 'fixture/other' } };
+    const index = entries.findIndex(({ data }) => data === first);
+    const receipt = join(first.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+    entries[index].data = bad;
+    writeFileSync(receipt, JSON.stringify(bad));
+    git(root, 'remote', 'set-url', 'origin', replacement);
+    assert.throws(() => prepareStage(ctx, request, f.options), /original Build repository.*disagrees/i);
+    const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+    assert.equal(local.localHead, head);
+    assert.match(local.issue, /original Build repository.*disagrees/i);
+    entries[index].data = first;
+    writeFileSync(receipt, bytes);
+    git(root, 'remote', 'set-url', 'origin', original);
+  }
+  if (!firstDraft && !pushDrift && !uncertainReady) {
+    const interrupted = await run(({ record, settle }) => {
+      push();
+      record.status = 'aborted'; settle();
+    });
+    assert.deepEqual(interrupted.closeoutLocal, first.localLand);
+    assert.equal(interrupted.closeoutFrom, first.attempt);
+    assert.equal(interrupted.state, 'aborted');
+    assert.deepEqual([interrupted.repairsUsed, interrupted.repairLimit], [0, 5]);
+    freshLand('continue-after-push');
+  }
+  const closeout = prepareStage(ctx, request, f.options).publication.closeout;
+  const existingPR = firstDraft || pushDrift || uncertainReady;
+  assert.equal(closeout.state, existingPR ? 'open' : 'branch-only');
+  assert.equal(closeout.pr, existingPR ? pr : undefined);
+  assert.equal(closeout.isDraft, existingPR ? firstDraft : undefined);
+  const delivered = await run(({ record, settle }) => {
+    if (firstDraft) prs[0].isDraft = false;
+    else if (!existingPR) create(false);
+    record.status = 'completed'; settle();
+  });
+  assert.deepEqual([pushes, creates], [1, 1]);
+  assert.equal(delivered.publication?.pr, pr);
+  assert.equal(delivered.publication?.head, head);
+  assert.equal(delivered.acceptance, false);
+  assert.deepEqual([first, delivered].map(row => [row.repairsUsed, row.repairLimit]), [[0, 5], [0, 5]]);
+  if (firstDraft) {
+    prs[0].isDraft = true;
+    freshLand('continue-redrafted-published-pr');
+    const retry = prepareStage(ctx, request, f.options);
+    assert.equal(retry.publication.closeout.readinessOnly, true);
+    assert.match(retry.prompt, /Do not commit, push or create a PR/);
+    const stillDraft = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+    assert.equal(stillDraft.reason, 'stage-publication-unverified');
+    assert.match(stillDraft.publicationError, /exact draft PR/);
+    assert.equal(stillDraft.publication, undefined);
+    freshLand('finish-readiness');
+    const ready = await run(({ record, settle }) => {
+      prs[0].isDraft = false;
+      record.status = 'completed'; settle();
+    });
+    assert.deepEqual(ready.publication, delivered.publication);
+    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [1, 1, 0, 5]);
+  }
+  freshLand('do-not-replay');
+  const cleanup = prepareStage(ctx, request, f.options);
+  assert.equal(cleanup.publication.cleanupOnly, true);
+  assert.match(cleanup.prompt, /Do not edit or close out the TASK, commit, push, change the PR/);
+  assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), head);
 });
 
 test('an error reading final metadata preserves observed settlement without accepting the stage', async t => {

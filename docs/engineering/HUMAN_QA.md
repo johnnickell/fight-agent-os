@@ -1,4 +1,7 @@
-# Reopen a disposable TASK for human QA
+# Preview a published TASK in a disposable checkout
+
+This is a voluntary preview, not part of independent QA or a condition of readiness. The agent team runs
+required checks and captures evidence without waiting for a preview, feedback or a waiver.
 
 `bin/qa` has independent Review acceptance and behavioral QA PASS on TASK-00556's recorded candidate; publication and merge remain separate. See the [accepted checkpoint](../../planning/tasks/00556-TASK.md#accepted-implementation-checkpoint--2026-11-05).
 Work qualified default published and explicit revisions, isolated stacks, host Chrome activation/login and scoped

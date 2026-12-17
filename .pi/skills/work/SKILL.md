@@ -15,6 +15,11 @@ successful integration to Review. Preserve original acceptance reports; return t
 to Sync for automatic Land. A prompt cannot promote this Engineer into Sync or authorize dispatch/publication.
 Ordinary new implementation and repairs follow the procedure below. When an existing Build assigns only a
 [publication prerequisite](#supply-a-publication-prerequisite), use that section instead of implementing or closing work.
+Ordinary new implementation and repairs retain the complete sequence below. Standalone Work stops at the
+local commit and review handoff. When the operator asks to implement and open a PR, use [Build](../build/SKILL.md)
+in the same conversation so it can assign fresh Work and retain delivery. A bound Engineer does not take over
+coordination; follow the assignment and carry the [request and limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request)
+in the Work handoff without taking on later effects.
 
 1. Verify origin, TASK approval and blockers, branch, base, status and active ownership. Apply the
    [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). Keep a trusted stage or
@@ -47,7 +52,9 @@ Ordinary new implementation and repairs follow the procedure below. When an exis
    Qualify genuinely missing capability/privilege and hold readiness honestly. On teardown remove the app route first;
    retain referenced leaves until verified scoped unload/reload. Report exact created/removed/held names and
    include digests independently of Docker/source cleanup.
-4. Implement only accepted behavior. Use [PHP backend engineering](../php-backend-engineering/SKILL.md) for PHP use cases and entry adapters. Use [React UI engineering](../react-ui-engineering/SKILL.md) for production React work. Apply each within the target's conventions. For Agent OS PHP work, apply the shared
+4. Implement only accepted behavior. At intake, [choose checks for the deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+   Translate inherited manual steps into agent-run checks without changing the required outcome or dropping live evidence.
+   Use [PHP backend engineering](../php-backend-engineering/SKILL.md) for PHP use cases and entry adapters. Use [React UI engineering](../react-ui-engineering/SKILL.md) for production React work. Apply each within the target's conventions. For Agent OS PHP work, apply the shared
    [architecture contract](../../../docs/engineering/STANDARDS.md#architecture) and explicit ADR amendments,
    distinguishing approved target, current source and qualified supplier capabilities. Do not copy a conflicting
    source pattern or silently weaken policy; name the scoped correction/supplier owner when blocked.
@@ -68,7 +75,7 @@ Ordinary new implementation and repairs follow the procedure below. When an exis
    repeating a passing suite for a role/commit/metadata change. Work cannot supply independent Review or QA.
 6. Record implementation/results in the TASK and a readable ignored handoff: branch/head, changed paths,
    fresh/reused evidence, Compose project/config and minimal teardown locator, removed/remaining native
-   resources, precise blockers and next action. These are TASK/handoff evidence, not an authored Board update;
+   resources, deliverable type, current versus future checks, precise blockers and the next agent-owned verification action. These are TASK/handoff evidence, not an authored Board update;
    follow the [routing boundary](../../../planning/CONVENTIONS.md#authored-routing-boundary). Do not add an assessment,
    acceptance or delivery-pending checkpoint to Board/Roadmap/README merely to record progress.
    Preserve evidence still needed by independent roles. Stage only owned paths, inspect the staged diff, commit

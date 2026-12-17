@@ -8,8 +8,12 @@ description: Publish planning decisions, cancellations, documentation or accepte
 Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target rules and
 [landing standards](../../../docs/engineering/LANDING.md). Follow the
 [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md). Land acts on the requested subject, not the last
-selected TASK. If an earlier publication is uncertain, verify it before retrying that publication; independent
-planning edits, local reconciliation and explicitly authorized delivery for other subjects may continue.
+selected TASK. Check the [carried request and its limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request)
+against the exact repository, subject, checkout and PR target branch. A ready PR already requested for that
+subject needs no second permission prompt once independent acceptance and delivery checks are satisfied.
+A recommendation or copied handoff alone does not authorize publication. If an earlier publication is uncertain,
+verify it before retrying; independent planning edits, local reconciliation and authorized delivery for other
+subjects may continue.
 
 1. **Choose the route.** Explicit `cleanup-only` or a cleanup-only SDK assignment enters
    [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. For the SDK assignment,
@@ -19,12 +23,21 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    [Publish planning and documentation](../../../docs/engineering/LANDING.md#publish-planning-and-documentation),
    then continue at step 4 for applicable owned resources and step 5 for the handoff. A Build or Sync worker
    stays bound to its assigned implementation. For implementation publication, check current independent Review and applicable QA
-   PASS/criterion-specific N/A. A current FAIL/INCOMPLETE cannot be replaced by an older pass.
+   PASS/criterion-specific N/A against the [current deliverable](../../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+   Do not turn future live checks in a plan into delivery conditions for the edit, or count a walkthrough as live proof.
+   A current FAIL/INCOMPLETE cannot be replaced by an older pass. Route required gaps to the agent who can resolve
+   them; neither an advisory suggestion nor a voluntary operator preview is a delivery condition. For a PASS
+   with [authorized QA exclusions](../../../docs/engineering/QA.md#operator-directed-scenario-exclusions),
+   carry the excluded scenarios and untested behavior into the delivery handoff and PR verification summary.
 2. **Bind the subject.** Verify target origin/live default/policy/base, exact checkout/ref/OIDs, canonical reports,
    independence and actual live PR. An advancing base follows the standards' behavior-preserving integration
    boundary, including code conflicts without routine Review/QA. A Sync assignment also requires its original
    reports, integration handoff and same existing OPEN PR; no replacement PR. Stop for concrete incompatible
-   intent, defects, new behavior or failed verification. Never rewrite acceptance or published history.
+   intent, defects, new behavior or failed verification. A scenario exclusion alone does not prohibit Land
+   from running applicable integration checks. Honor any separate instruction to perform no additional
+   testing: if integration requires a fresh check that the instruction prohibits and qualified evidence
+   cannot cover it, name the check and why it is required, and hold publication. Never rewrite acceptance or
+   published history.
 3. **Close out and publish only when authorized.** Reconcile applicable current TASK/parent/docs/handoffs;
    generated Board changes only here unless separate authored planning is approved. Apply the
    [authored routing boundary](../../../planning/CONVENTIONS.md#authored-routing-boundary): update/remove existing
@@ -124,6 +137,30 @@ handoff was unreadable, inspect the original action and applicable exact-head pr
 using a new Land attempt. Restore only the original evidence to the same `land.md`; do not reconstruct it from a
 ready flag or a later green check, or replace proof already saved in the SDK outcome. Build rechecks the same run
 on `/skill:build TASK-NNNNN` or stage admission. Keep delivery and cleanup on hold until verified.
+## Continue a retained closeout
+
+Use this route when Build assigns the unfinished delivery of a settled Land attempt in its original checkout.
+If Build assigns only readiness after a previously ready PR became a draft, keep the exact head, branch and PR.
+Recheck them and the original destination, then make that same PR ready if still needed and authorized. Verify
+ready status and matching PR and origin heads before finishing any eligible unfinished cleanup. Do not integrate,
+commit, push or create a PR for this assignment. If a prerequisite changed, report the affected step to Build.
+
+For other unfinished closeout work, read the saved request, handoff and independent reports. Compare the exact input, retained output and current
+candidate; apply the normal [advancing-base rules](../../../docs/engineering/LANDING.md#reconcile-an-advancing-base)
+and verify any extra commits against the operator’s decision. Keep acceptance for administrative-only changes
+when the evidence still applies. If substantive changes lack independent acceptance, return the gap to Build
+without publishing. Recheck live origin refs and exact PR history immediately before the affected operation:
+
+- No branch or PR: push and open only if still authorized and both are verified absent.
+- Exact branch, no PR: reuse the branch. Push only a missing descendant by non-force push, then open one PR.
+- Exact open PR: update it only as needed, make it ready if required and verify the final head and state. Reuse
+  completed effects, including PR-linked TASK metadata and previously verified cleanup.
+- Closed, merged, competing or unverified PR or branch: do not republish or change the PR. Record the exact
+  disposition and continue only independent effects, including eligible cleanup under the ordinary rules.
+
+If work stops after committing locally, record ``- Local closeout: `<full commit ID>` `` in the original
+canonical `land.md`. Record the checkout, base, acceptance bridge, current publication facts and remaining
+operations there too. Update the same handoff on continuation; never rewrite the settled SDK receipt.
 
 ## GitHub-native artifact attachments
 

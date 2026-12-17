@@ -60,11 +60,54 @@ source copies and cleanup's own files, including failed/cancelled runs no longer
 archive them or create permanent source copies. Preserve existing historical evidence explicitly excluded by the
 TASK, credentials, unique work, active consumers and shared/unknown/durable data. Status alone is not proof.
 
-Use the one [resource procedure](RESOURCE_LIFECYCLE.md) on success, failure and cancellation, with exact native
-Compose projects and only a minimum interrupted-teardown locator outside disposable source (no resource ledger). Independent role owners publish their own
+Use the one [resource procedure](RESOURCE_LIFECYCLE.md) on success, failure and cancellation. Compose owns native
+resources. Keep the [interrupted-teardown recovery record](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
+in its separate private store, not beside logs or generated configuration. It is removed after verified cleanup,
+not archived by run. Independent role owners publish their own
 reports; keep those bytes while still needed, then retain the necessary verdict/outcome in existing TASK/PR rather
 than a mandatory local archive. Genuine preservation needs a verified specific destination, not full-source-copy
 ceremony. Narrow holds do not block independent effects. No tracked cleanup-certification commit loop.
+
+## Inventory and recover historical Agent OS runs
+
+Start with the [installed Harness command](../../harness/pi/RUN_CLEANUP.md). From main or a registered worktree,
+run `fight-run-cleanup -C "$checkout" inventory`, where `checkout` is its exact absolute path. The command reads
+canonical main. Save the inventory and diagnostics privately, outside any proposed selection. A successful empty
+list means no immediate entries were observed. A failed command, unreadable source or unresolved owner is not
+an empty inventory. Do not read transcript bodies or hash opaque historical evidence to decide ownership.
+
+Use the top-level inventory and the relevant writer and reader references, not a recursive search of private
+run contents. Keep a local row for each entry with its disposition, owner, reason and unresolved reference.
+Start with old Land receipts and tool scratch, but leave the original path in place if a reader still needs it
+or the owner cannot account for it:
+
+| Evidence | Who resolves the hold and where to look |
+|---|---|
+| Standalone Land receipts | The original Land owner checks the owning TASK and existing PR references. Older records may cite `.runs/land/`; current TASK receipts belong in `tasks/<TASK-ID>/runs/`. Do not rewrite old citations or treat a missing old endpoint as proof of retirement. |
+| Old tool scratch and loose output | The tool or original run owner checks the documented writer, inputs, consumers and whether the entry is the only copy. The repository maintainer locates the owner when it is not known. Age, a cache-like name or a closed TASK is not enough. |
+| Build and Sync recovery | The coordinator opens the exact existing `.runs/build/<TASK-ID>/<run>/` ledger and follows the recorded TASK run and independent report references. Preserve the shared roots and locks; do not pick a run by directory date or move a lock to clear it. |
+| Audit history | The audit evidence owner follows the [run inventory contract](../../harness/pi/RUN_INVENTORY.md). Keep the fixed Build/Sync receipt and session locators it depends on. A scoped audit is separate from a cleanup inventory; do not run its transcript reader as part of cleanup. |
+| Local domains and runtime | The original [local-domain supplier](LOCAL_DOMAINS.md#retire-a-worktree-binding) and runtime owner match the exact saved proof to the registry and registered checkout. Old `.runs/local-domain/` evidence is not the live registry. Do not move runtime locators, registration roots or legacy Compose state with this command; use the [runtime retirement procedure](RESOURCE_LIFECYCLE.md#retire-runtime-then-finish-the-task) for those effects. |
+| Independent reports, handoffs and archives | Review, QA, the handoff author and the archive owner preserve their exact evidence and references at their current paths. The command protects the shared roots. |
+
+Use `keep` for evidence that must stay put and `unresolved` when the owner, visibility or references are not
+qualified. `relocate` means a retained entry can move to a verified locator; `retire` means it can be parked
+reversibly out of its working path. Neither is permission to move it. If nothing qualifies or the operator has
+not selected an exact inactive batch and effect, stop after inventory. Report the counts and hold owners
+without disclosing paths, manifests, receipt contents or private locators.
+
+For a separately authorized batch, follow the installed guide's exact committed-rule, preview, digest and
+apply steps. The owner must be able to keep the selection inactive and account for readers and references.
+No locator, permission adjustment or compatibility link should be invented to get past a hold. Keep the private
+manifest outside both selected endpoints. In a fresh session, use the same canonical Git checkout, exact batch
+and reviewed digest: `inspect` first, then `resolve` for a declared old reference. Open the returned target
+within the existing access boundary. If interrupted, resume only with the original manifest and digest, or use
+`undo` for the verified inverse. Leave collisions, changed or unverifiable endpoints in place for the original
+owner. Repeat inventory, verify exclusions, and distinguish completed timings from blocked attempts. This does
+not change routine Land and is not a worktree retirement, purge or hosted import procedure.
+
+See the [Agent OS pilot result](../../planning/tasks/00752-TASK.md#completion-notes) for a worked outcome without
+real historical moves.
 
 ## Relocation and verification
 

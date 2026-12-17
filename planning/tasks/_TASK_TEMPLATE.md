@@ -13,7 +13,9 @@ pr:
 
 ## Outcome
 
-State the bounded use case or chore and its independently reviewable outcome. A TASK normally owns one PR.
+State the bounded use case or chore and its independently reviewable outcome. Identify the deliverable:
+plan, test procedure, runtime behavior or executable instructions, authorized deployment, or a mix.
+A TASK normally owns one PR.
 
 ## Scope
 
@@ -41,9 +43,12 @@ the shared security process.
 
 ## Verification and evidence
 
-Name focused checks, before/after evidence, and the canonical gate. For a bug, reproduce it and add one failing
-regression test before fixing it. Tests cover production code and meaningful behavior; verify documentation
-and tooling directly without adding tooling tests to the product suite.
+[Match checks to the deliverable](../../docs/engineering/EXECUTION.md#choose-checks-for-the-deliverable).
+Name who on the agent team runs each check, what they observe and record, and the applicable gate. A use case
+about a person using the product never assigns that person a test. Separate this TASK's checks from future
+live checks owned by other TASKs. Preserve any live evidence expressly required here. For a bug, reproduce it
+and add one failing regression test before fixing it. Verify documentation and tooling directly without adding
+tooling tests to the product suite.
 
 ## Coordination
 

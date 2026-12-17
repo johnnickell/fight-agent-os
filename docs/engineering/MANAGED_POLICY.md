@@ -10,6 +10,15 @@ TASK-00462 exercises this additive catalog on the unchanged current lock: Fight 
 `319738255e682d587642b67856039f882b9588d6`, and Fight Common **v1.5.0**,
 `06fb5cd3720af9cf8295198f74040d95b64c5155`. Agent storage/reference observations do not qualify credential delivery.
 
+## Planned shared AccessControl catalog
+
+[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+records the target shared Permission names and fixed Role and Permission IDs. Agent OS adoption retires
+`VIEW_DASHBOARD` and `REMOVE_SUPER_ADMIN` without aliases, adds the shared self-profile defaults, aligns session
+revocation names, and adopts the shared `ADMIN_SAFE` definition of `READ_SWAGGER`. Preserve Agent OS–specific
+project and log Permissions. Do not use sync to silently replace installed IDs or grants; handle those references
+explicitly in the adoption work. The catalog and IDs below describe the existing policy, not the adoption target.
+
 ## Policy ownership
 
 [`permissions.json`](../../database/seeds/permissions.json) and

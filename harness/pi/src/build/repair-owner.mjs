@@ -5,9 +5,8 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { checkoutRemoved, completedLand, draftCloseoutHead, draftReadinessHold, initialPublication, observeMerged, readinessObservation, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyPublication, verifyReadyCleanup } from './publication.mjs';
-import { admissionRefusals, approvalAfter, approvalRequiresReview, attemptEntry, dirtyPrerequisiteCheckout, historyCandidate, legacyReviewRequired,
-  matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum, unadmittedPublication } from './history.mjs';
+import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, draftCloseoutHead, draftReadinessHold, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, readinessObservation, reconcileDraft, recoverDraftDelivery, recoverPublication, recoverableCloseout, reopenedTask, requireReadyPublication, settledLand, verifyPublication, verifyReadyCleanup, verifyRestoredPublication } from './publication.mjs';
+import { activeRestoration, activeScope, admissionRefusal, admissionRefusals, approvalAfter, approvalRequiresReview, attemptEntry, boundSettlement, dirtyPrerequisiteCheckout, dispatchIdentity, historyCandidate, legacyReviewRequired, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, recordedRepairCount, refusedStage, restorationEntry, restorationSlug, restorationTransition, restorationType, scopeAnchor, scopeEntry, scopeType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -23,7 +22,7 @@ const readDocument = file => {
 export const intakeType = 'fight-build-intake-v1';
 export const reopeningType = 'fight-build-reopening-v1';
 export const reopeningEntry = entry => entry.type === 'custom' && entry.customType === reopeningType;
-export const buildCheckpoint = entry => attemptEntry(entry) || reopeningEntry(entry) || entry.type === 'custom' &&
+export const buildCheckpoint = entry => attemptEntry(entry) || scopeEntry(entry) || reopeningEntry(entry) || restorationEntry(entry) || entry.type === 'custom' &&
   [intakeType, 'fight-build-repair-allowance-v1'].includes(entry.customType);
 
 function preparedStart(run) {
@@ -113,12 +112,24 @@ function untouchedReservation(run, intake) {
     readdirSync(run).length === 0;
 }
 
-export async function resolveBuild({ cwd, task, find, current, initialCheckout }) {
+const sameSyncPublication = (land, request) => completedLand(land) && land.publication &&
+  land.branch === request.branch && land.publication.branch === request.branch &&
+  ['pr', 'baseBranch'].every(key => land.publication[key] === request.sync[key]);
+
+export async function checkSyncRepairAccounting(ctx, request, find = () => undefined) {
+  const { repairsUsed, limit } = await resolveBuild({ cwd: ctx.cwd, task: request.task, find, sync: request });
+  if (limit === undefined) throw Error('No settled Build publication matches this TASK, branch and PR. Reconcile the original Build evidence before Sync.');
+  if (repairsUsed !== request.repairsUsed || limit !== request.repairLimit) {
+    throw Error(`stage-repair-accounting-changed: the original Build used ${repairsUsed} of ${limit} approved repairs. Carry both counts unchanged into Sync.`);
+  }
+}
+
+export async function resolveBuild({ cwd, task, find, current, initialCheckout, sync }) {
   const roots = worktreeRoots(cwd), base = roots[0], taskDir = join(base, '.runs/build', task);
   const location = await realpath(taskDir).catch(error => { if (!missing(error)) throw error; });
   if (!location) return { taskDir };
   if (location !== taskDir) throw new Error(`Build folder is not canonical: ${taskDir}. Verify the original repository before retrying.`);
-  const runs = [];
+  const runs = [], syncAttempts = [];
   for (const dir of await list(taskDir)) {
     if (dir.name === 'active') continue;
     if (dir.isSymbolicLink()) throw new Error(`Non-canonical Build run: ${join(taskDir, dir.name)}. Verify the original run before retrying.`);
@@ -135,8 +146,21 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
         receipts.push(data);
       } catch (error) {
         if (!missing(error)) throw new Error(`Build receipt conflicts with ${task}: ${file}. Reconcile that attempt before retrying.`);
-        if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock')) uncertain = true;
+        if ((await list(attempt)).some(entry => entry.name === 'dispatch.lock' || sync && entry.name === 'sessions')) uncertain = true;
       }
+    }
+    if (sync) {
+      if (uncertain || receipts.some(row => row.executionSettled !== true)) {
+        throw Error(`Sync cannot verify that an attempt in ${run} settled. Check its owning Pi session and effects before dispatch.`);
+      }
+      if (run === dirname(sync.context)) {
+        if (receipts.some(row => row.workflow !== 'sync' || row.context !== sync.context)) {
+          throw Error(`Sync attempts in ${run} do not match its run context. Reconcile the existing run before dispatch.`);
+        }
+        syncAttempts.push(...receipts);
+        continue; // A refused attempt may have only request.md. It is not an original Build.
+      }
+      if (!receipts.some(row => sameSyncPublication(row, sync))) continue;
     }
     const session = dir.name.endsWith('-build') ? dir.name.slice(0, -6) : '';
     const intake = sessionId.test(session) ? session : undefined;
@@ -149,7 +173,9 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   const exact = current && runs.filter(row => row.parent === current);
   if (runs.length > 1 && exact?.length !== 1) {
     const labels = runs.map(({ run, parent }) => `${run} (${parent ?? 'unknown Pi session'})`);
-    throw new Error(`Multiple Build runs match ${task}: ${labels.join(', ')}. Open the intended original session with /resume, then enter /skill:build ${task} there.`);
+    const next = sync ? 'Reconcile which original Build published this PR before Sync.' :
+      `Open the intended original session with /resume, then enter /skill:build ${task} there.`;
+    throw new Error(`Multiple Build runs match ${task}: ${labels.join(', ')}. ${next}`);
   }
   const [{ run, receipts, uncertain, intake, parent }] = exact?.length === 1 ? exact : runs;
   const hold = reason => { throw new Error(`${task}: ${reason} in ${run}. Reconcile the original Build evidence before retrying.`); };
@@ -211,29 +237,71 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   catch (error) { hold(error.message); }
   const approval = approvalAfter(saved.evidence, task, latest);
   const { repairsUsed, repairLimit } = previous;
-  if (![repairsUsed, repairLimit].every(Number.isSafeInteger) || repairsUsed < 0 || repairLimit < 1 || repairsUsed > repairLimit ||
-      approval && !matchesRepairApproval(approval, previous)) {
-    hold('the repair allowance disagrees with the settled attempt');
-  }
-  let active, prior, checkout = related[0].data.checkout;
+  if (!recordedRepairCount(previous, approval)) hold('the repair allowance disagrees with the settled attempt');
+  let active, prior, adoptedScope, checkout = related[0].data.checkout;
   const checkpoints = saved.evidence.filter(entry => entry.data.task === task && (!attemptEntry(entry) || entry.data.workflow === 'build'));
   for (const entry of checkpoints) {
-    if (reopeningEntry(entry)) {
+    if (scopeEntry(entry)) {
+      const scope = entry.data;
+      if (prior?.id !== scope.afterEntry || adoptedScope?.afterEntry === scope.afterEntry ||
+          prior.data.checkout !== checkout || !scopeAnchor(prior.data, scope) || historyCandidate(prior.data).head !== scope.from) {
+        hold('the adopted TASK scope does not match its settled candidate');
+      }
+      adoptedScope = scope;
+    } else if (reopeningEntry(entry)) {
       if (!completedLand(prior?.data) || prior.id !== entry.data.afterEntry || prior.data.checkout !== checkout ||
           !validReopening(prior.data, entry.data)) hold('the merged revision checkpoint does not match the original settled Land');
       active = entry; checkout = entry.data.checkout;
+    } else if (restorationEntry(entry)) {
+      if (prior?.id !== entry.data.afterEntry || prior.data.checkout !== checkout || !validRestoration(prior.data, entry.data)) {
+        hold('the open PR restoration does not match the original settled Land');
+      }
+      checkout = entry.data.checkout;
     } else if (attemptEntry(entry)) {
-      if (entry.data.checkout !== checkout) hold('a settled attempt changed checkout without a verified merged revision');
+      if (entry.data.checkout !== checkout) hold('a settled attempt changed checkout without a verified replacement');
       prior = entry;
     }
+  }
+  if (sync) {
+    // Do not run Build's checkout recovery: Sync may use a replacement worktree or have advanced HEAD.
+    if (!sameSyncPublication(previous, sync) || previous.publicationError || previous.publicationAdmissionError ||
+        !!active && active.data.afterEntry === latest.id || adoptedScope?.afterEntry === latest.id ||
+        previous.publicationBase !== undefined && previous.publicationBase !== sync.sync.baseBranch ||
+        approval?.branch && approval.branch !== sync.branch) hold('the latest settled Build stage does not verify the same PR publication');
+    try {
+      if (![previous.head, previous.publication.head].every(head => /^[a-f0-9]{40}$/.test(head))) throw Error();
+      git(base, '--no-replace-objects', 'merge-base', '--is-ancestor', previous.head, previous.publication.head);
+      // Sync intake separately checks acceptance of any intervening integration or closeout.
+      git(base, '--no-replace-objects', 'merge-base', '--is-ancestor', previous.publication.head, sync.sync.publishedHead);
+    } catch { hold('the requested published head does not descend from the original Build publication'); }
+    try { checkCompletedCloseout(related, previous, saved.evidence); }
+    catch (error) { hold(error.message); }
+    const limit = approval?.limit ?? repairLimit;
+    if (syncAttempts.some(row => row.repair !== false || row.repairsUsed !== repairsUsed || row.repairLimit !== limit ||
+        row.checkout !== sync.checkout || row.branch !== sync.branch ||
+        ['pr', 'baseBranch', 'baseHead', 'publishedHead'].some(key => row.sync?.[key] !== sync.sync[key]))) {
+      hold('existing Sync attempts disagree with the verified Build accounting or Sync subject');
+    }
+    const pin = related.find(({ data }) => data.role === sync.role)?.data;
+    const pinChanged = row => ['provider', 'model', 'thinking'].some(key => row[key] !== sync[key]);
+    if (pin && pinChanged(pin) || syncAttempts.some(row => row.role === sync.role && pinChanged(row))) {
+      hold('the Sync role model does not match the original pin');
+    }
+    return { repairsUsed, limit };
   }
   const evidence = recoverTaskEvidence(base, task, run);
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
+  const closeout = closeoutCheckpoint(related, cwd, saved.evidence, { checkReceipt: checkOutcomeReceipt });
+  if (closeout) return { ...recovery, checkout: previous.checkout, closeout };
+  const restoration = activeRestoration(checkpoints, task);
+  const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
   let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal;
   try {
-    if (active && previous.checkout === active.data.checkout && previous.publicationAdmissionError &&
+    if (restoration) checkCompletedCloseout(related, retiredLand, saved.evidence);
+    const restoredPublication = restoration && verifyRestoredPublication(retiredLand, restoration.checkout);
+    if (!restoration && active && previous.checkout === active.data.checkout && previous.publicationAdmissionError &&
         !cleanupAttempt(related) && !previous.revisionPublication && !previous.deliveryPublication) {
       const retry = checkReplacementRefusals(related, saved.evidence, active.data);
       const stages = related.filter(({ data }) => data.checkout === active.data.checkout).map(({ data }) => data);
@@ -241,7 +309,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       retryWarning = retry.warning;
     } else {
       ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal } =
-        publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true }));
+        publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true, restoration, restoredPublication }));
       if (active && publication) {
         verifyReplacementPublication(related, active.data, publication, old => checkPriorLand(run, old, saved.evidence, active.data.prepared));
       } else if (active && !publication && !settledLand(previous)) {
@@ -251,7 +319,10 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       }
     }
   } catch (error) { hold(error.message); }
-  if (publication?.removed) return { ...recovery, publication, ...(readinessHold && { readinessHold }) };
+  if (publication?.removed || restoration?.afterEntry === latest.id) {
+    return { ...recovery, publication, revisionReady, latest: latest.id, restoration,
+      ...(restoration && { checkout: restoration.checkout }), ...(readinessHold && { readinessHold }) };
+  }
   if (completedLand(previous) && checkoutRemoved(previous)) {
     let merged;
     try { merged = observeMerged(previous); } catch (error) { hold(error.message); }
@@ -260,27 +331,146 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   }
 
   let candidate, refusals, checkoutRefusal;
-  try { refusals = [...admissionRefusals(saved.evidence, task, active?.data, row => { checkoutRefusal = row; }).values()]; }
+  try { refusals = [...admissionRefusals(saved.evidence, task, restorationTransition(checkpoints, task, active?.data) ?? active?.data, row => { checkoutRefusal = row; }).values()]; }
   catch (error) { hold(error.message); }
   try { requireRegisteredCheckout(cwd, previous); candidate = readCandidate(previous.checkout); }
   catch { hold(`the original checkout is unavailable: ${previous.checkout}`); }
   if (checkoutRefusal && revisionEdits(previous.checkout)) hold(dirtyPrerequisiteCheckout);
-  const expected = delivery ? { branch: delivery.branch, head: deliveryHead } : revisionReady ? publication : historyCandidate(previous);
-  const branch = expected.branch ?? approval?.branch;
-  const legacyEngineer = !refusals.length && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
-  if (!branch || candidate.branch !== branch || candidate.head !== expected.head && !legacyEngineer ||
-      approval?.branch && approval.branch !== branch) {
+  const adopting = adoptedScope?.afterEntry === latest.id;
+  const expected = delivery ? { branch: delivery.branch, head: deliveryHead } : revisionReady ? publication : adopting ? adoptedScope : historyCandidate(previous), branch = expected.branch ?? approval?.branch;
+  const legacyEngineer = !adopting && !refusals.length && !revisionReady && legacyReviewRequired(related.map(entry => entry.data), candidate.head);
+  if (!branch || candidate.branch !== branch || approval?.branch && approval.branch !== branch) {
     hold(`checkout branch or HEAD differs from ${branch ?? 'the recorded branch'} at ${expected.head}`);
   }
-  const reviewHead = !refusals.length && (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
+  let scope = adoptedScope, needsScopeCheckpoint = false;
+  try {
+    if (adoptedScope?.head === candidate.head) verifyScope(adoptedScope, candidate);
+    if (candidate.head !== expected.head && !legacyEngineer) {
+      if (adopting || refusals.length || active || related.some(({ data }) => data.role === 'land' || data.revisionPublication) ||
+          adoptedScope?.head !== expected.head && !related.some(({ data }) => data.role === 'engineer' &&
+            data.executionSettled === true && data.admitted === true && data.state === 'completed' &&
+            data.settledCandidate?.branch === branch && data.settledCandidate.head === expected.head)) {
+        throw Error(`checkout branch or HEAD differs from ${branch} at ${expected.head}`);
+      }
+      const decision = scopeDecision(ledgerText, expected.head, candidate.head);
+      scope = { ...decision, task, parent, checkout, branch, base, context: previous.context, afterEntry: latest.id };
+      verifyScope(scope, candidate);
+      needsScopeCheckpoint = true;
+    }
+  } catch (error) { hold(error.message); }
+  const reviewHead = !adopting && !needsScopeCheckpoint && !refusals.length &&
+    (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
+  const transition = restorationTransition(checkpoints, task, active?.data);
   return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
     context: previous.context, repairsUsed,
     limit: refusals.length || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
-    ...(refusals.length && { refusals }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, ...(delivery && { delivery, deliveryHead, closeoutHead }), latest: latest.id }),
-    ...(active && { reopening: active.data, originalCwd: saved.cwd }),
-    ...(retryWarning && { retryWarning }), ...(readinessHold && { readinessHold }), ...(landRefusal && { landRefusal }),
+    ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
+    ...(transition && { restorationTransition: transition }),
+    ...(refusals.length && { refusals }), ...(readinessHold && { readinessHold }), ...(landRefusal && { landRefusal }),
+    ...(retryWarning && { retryWarning }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
     checkpoint: checkpoints.at(-1).id };
+}
+
+const scopePath = task => `planning/tasks/${task.slice(5)}-TASK.md`;
+function scopeDecision(ledger, from, head) {
+  const matching = [...ledger.matchAll(/^- Scope decision: (.+)$/gm)].map(([, value]) => {
+    try { return JSON.parse(value); } catch { throw Error('A Scope decision line in the original ledger is not valid JSON'); }
+  }).filter(row => row?.from === from && row.head === head);
+  if (matching.length !== 1) throw Error(`HEAD changed from ${from} to ${head} without one matching operator scope decision in the original ledger. Compare the actual diff with the operator’s decision before continuing`);
+  const { decision, edits } = matching[0];
+  return { from, head, decision, edits };
+}
+
+function verifyScope(scope, candidate = readCandidate(scope.checkout), expectedHead = scope.head) {
+  const { checkout, from, head, branch, task, decision, edits } = scope, path = scopePath(task);
+  if (candidate.head !== expectedHead || candidate.branch !== branch || revisionEdits(checkout)) {
+    throw Error('The adopted scope requires a clean HEAD on the original branch; preserve pending changes and check for active writers');
+  }
+  if (expectedHead !== head) {
+    try { git(checkout, '--no-replace-objects', 'merge-base', '--is-ancestor', head, expectedHead); }
+    catch { throw Error('The Land candidate no longer descends from the adopted scope commit'); }
+  }
+  if (git(checkout, '--no-replace-objects', 'rev-list', '--parents', '-n1', head) !== `${head} ${from}`) {
+    throw Error('The scope commit is not a direct child of the recorded candidate');
+  }
+  const [change, changedPath, end, extra] = gitOutput(checkout, '--no-replace-objects', 'diff-tree',
+    '--no-commit-id', '--no-renames', '-r', '-z', from, head).split('\0');
+  if (!/^:100644 100644 [a-f0-9]+ [a-f0-9]+ M$/.test(change) || changedPath !== path || end !== '' || extra !== undefined) {
+    throw Error(`The scope commit must modify only the regular TASK record ${path}; separate implementation or instruction changes`);
+  }
+  const original = gitOutput(checkout, '--no-replace-objects', 'show', `${from}:${path}`);
+  const header = /^---\r?\n[\s\S]*?\r?\n---\r?\n/.exec(original)?.[0];
+  let body = original.slice(header?.length);
+  if (!header?.split(/\r?\n/).includes(`id: ${task}`) || !printable(decision) || !decision.trim() ||
+      !Array.isArray(edits) || !edits.length) throw Error('The operator scope decision or original TASK record is incomplete');
+  for (const edit of edits) {
+    const { before, after } = edit ?? {};
+    const offset = typeof before === 'string' && before.length ? body.indexOf(before) : -1;
+    if (offset < 0 || body.indexOf(before, offset + 1) !== -1 || typeof after !== 'string' || before === after) {
+      throw Error('A recorded scope edit does not match exactly one passage in the TASK body');
+    }
+    body = body.slice(0, offset) + after + body.slice(offset + before.length);
+  }
+  if (header + body !== gitOutput(checkout, '--no-replace-objects', 'show', `${head}:${path}`)) {
+    throw Error('The TASK commit contains changes not explained by the recorded operator scope decision');
+  }
+}
+
+export function adoptScope(run, append, entries) {
+  if (!run.needsScopeCheckpoint) return;
+  if (!ownsBuild(run.taskDir, run.parent, run.run)) throw Error('The original Build lock is required to adopt the scope commit');
+  const { scope } = run;
+  if (activeScope(entries, run.task)?.afterEntry === scope.afterEntry) return;
+  const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
+    (entry.data.task === run.task || entry.data.checkout === scope.checkout)));
+  if (pending) throw unsettledAttempt(pending);
+  const anchor = entries.findLast(entry => attemptEntry(entry) && entry.data.task === run.task && entry.data.workflow === 'build');
+  if (anchor?.id !== scope.afterEntry || !scopeAnchor(anchor.data, scope) || historyCandidate(anchor.data).head !== scope.from) {
+    throw Error('The settled Build candidate changed while adopting the TASK scope');
+  }
+  requireRegisteredCheckout(scope.base, scope);
+  if (!isDeepStrictEqual(scopeDecision(readDocument(run.ledger), scope.from, scope.head),
+    { from: scope.from, head: scope.head, decision: scope.decision, edits: scope.edits })) {
+    throw Error('The recorded scope decision changed while resuming');
+  }
+  verifyScope(scope);
+  append(scopeType, scope);
+}
+
+export function checkScopeStage(request, entries) {
+  if (request.workflow !== 'build') return;
+  const attempts = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task && entry.data.workflow === 'build');
+  const latest = attempts.at(-1), scope = activeScope(entries, request.task);
+  if (!latest) return;
+  if (attempts.some(({ data }) => data.revisionPublication)) {
+    if (scope && request.role === 'land') throw reconcileStage(latest.data);
+    return;
+  }
+  const firstLand = attempts.findIndex(({ data }) => data.role === 'land');
+  if (firstLand !== -1) {
+    if (!scope || request.role !== 'land') return;
+    // First publication keeps its scope verifier until Land binds; any unproven start holds this dispatch.
+    for (let i = firstLand; i < attempts.length; i++) {
+      const { data } = attempts[i];
+      if (data.role !== 'land') continue;
+      if (matchesDispatch(data, attempts[i + 1]?.data ?? {})) continue;
+      if (!scopeAnchor(data, scope) || !admissionRefusal(attempts, i)) throw reconcileStage(data);
+      try { checkOutcomeReceipt(data); } catch { throw reconcileStage(data); }
+    }
+  }
+  const adopting = !!scope && scope.afterEntry === latest.id;
+  const expected = adopting ? scope : historyCandidate(latest.data);
+  if ((scope || attempts.some(({ data }) => data.settledCandidate && data.role === 'engineer')) &&
+      (expected.head !== request.head || expected.branch !== request.branch)) {
+    throw Error('The Build candidate changed. Resume the original Build and reconcile the changed commit before dispatch.');
+  }
+  if (scope && request.record !== join(request.checkout, scopePath(request.task))) throw Error('The stage does not use the adopted TASK record');
+  if (scope && (scope.head === request.head || request.role === 'land')) {
+    const check = () => verifyScope(scope, readCandidate(scope.checkout), request.head);
+    check();
+    return check;
+  }
 }
 
 const unchangedRevision = row => row.executionSettled === true && row.admitted === true &&
@@ -288,19 +478,8 @@ const unchangedRevision = row => row.executionSettled === true && row.admitted =
   !row.publicationError && !row.publicationAdmissionError && row.outputHead == null &&
   row.settledCandidate?.head === row.head && row.settledCandidate?.branch === row.branch;
 
-const dispatchIdentity = row =>
-  ['workflow', 'context', 'route', 'parent', 'task', 'attempt', 'role', 'checkout', 'base', 'branch', 'head',
-    'provider', 'model', 'thinking', 'requestDigest'].every(key => typeof row[key] === 'string' && row[key].length > 0) &&
-  row.route === 'upstream-sdk-stage' && /^[0-9a-f]{40}$/.test(row.head) && /^[0-9a-f]{64}$/.test(row.requestDigest) &&
-  typeof row.repair === 'boolean' && Number.isSafeInteger(row.repairsUsed) && Number.isSafeInteger(row.repairLimit);
-
 const replacementIdentity = (row, reopening) => dispatchIdentity(row) &&
   (row.role !== 'land' || row.publicationBase === reopening.merged.baseBranch);
-
-const boundSettlement = row => dispatchIdentity(row) && row.executionSettled === true && row.admitted === true &&
-  row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent &&
-  ['provider', 'model', 'thinking'].every(key => row.effective?.[key] === row[key]) &&
-  row.reason !== 'stage-final-identity-mismatch' && !row.publicationAdmissionError;
 
 const prerequisiteError = row => boundSettlement(row) && row.role === 'engineer' && !row.repair &&
   row.state === 'error' && row.upstreamStatus === 'error' && !row.settledCandidate && !row.publicationError;
@@ -356,7 +535,6 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     throw Error(last.publicationAdmissionError);
   }
   const mismatch = () => Error('The unadmitted replacement does not match its dispatch and reopening checkpoint');
-  if (!unadmittedPublication(last)) throw mismatch();
   let index = attempts.length - 1, warning;
   // These outcomes did not replace the verified candidate. A pre-dispatch outcome has no paired row.
   while (index > anchor && attempts[index].data.state !== 'completed') {
@@ -364,15 +542,17 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     if (outcome.executionSettled !== true || outcome.state === 'uncertain') throw unsettledAttempt(outcome);
     const noDispatch = outcome.state === 'not-started';
     const noPublication = !outcome.publication && !outcome.publicationError && !outcome.publicationAdmissionError && !outcome.settledCandidate;
+    let refusal;
+    try { refusal = admissionRefusal(attempts, index); } catch { throw mismatch(); }
     const assessorFailure = !noDispatch && noPublication && settledAssessorFailure(outcome);
     const notStarted = noDispatch && outcome.executionSettled === true && outcome.admitted === false && outcome.id === null &&
       outcome.acceptance === false && outcome.session === undefined && outcome.effective === undefined && noPublication &&
       !attempts.some(other => other !== entry && other.data.attempt === outcome.attempt);
     const start = noDispatch ? entry : dispatch;
-    if (!(noDispatch ? notStarted && replacementIdentity(outcome, reopening) :
-        (unadmittedPublication(outcome) || assessorFailure) && index - 1 > anchor &&
+    if (!(noDispatch ? (refusal || notStarted) && replacementIdentity(outcome, reopening) :
+        (refusal || assessorFailure) && index - 1 > anchor &&
         matchesDispatch(dispatch.data, outcome) && replacementIdentity(dispatch.data, reopening)) ||
-        outcome.role !== last.role || outcome.head !== last.head || outcome.revisionPublication !== undefined ||
+        outcome.head !== last.head || outcome.revisionPublication !== undefined ||
         ['workflow', 'parent', 'task', 'base', 'context'].some(key => outcome[key] !== land[key]) ||
         dirname(outcome.attempt) !== dirname(land.attempt) || outcome.checkout !== reopening.checkout || outcome.branch !== reopening.branch) {
       throw mismatch();
@@ -383,7 +563,7 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
     stageHistory(history, outcome, land.parent, undefined, reopening);
     checkReceipt(outcome);
     if (assessorFailure && outcome.state !== 'error' && outcome.state !== outcome.upstreamStatus) {
-      warning ??= `The settled ${outcome.role} attempt at ${outcome.attempt} is labelled ${outcome.state} in Fight and ${outcome.upstreamStatus} in the SDK. The verified evidence allows only the refused role to retry; this is not acceptance.`;
+      warning ??= `The settled ${outcome.role} attempt at ${outcome.attempt} is labelled ${outcome.state} in Fight and ${outcome.upstreamStatus} in the SDK. The verified evidence establishes settlement, not acceptance.`;
     }
     index -= noDispatch ? 1 : 2;
   }
@@ -392,14 +572,190 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   } else {
     const previous = attempts[index].data;
     const { head, branch } = historyCandidate(previous);
-    if (!['reviewer', 'qa', 'land'].includes(last.role) || previous.executionSettled !== true || previous.admitted !== true ||
+    if (previous.executionSettled !== true || previous.admitted !== true ||
         previous.state !== 'completed' || previous.role === 'land' || previous.checkout !== reopening.checkout ||
         head !== last.head || branch !== last.branch) throw mismatch();
     const stages = attempts.slice(anchor + 1, index + 1).map(entry => entry.data).filter(row => row.checkout === reopening.checkout);
     const proof = replacementCandidate(stages, last, reopening);
     for (const row of new Set([previous, ...proof])) if (row) checkReceipt(row);
   }
+  if (revisionEdits(reopening.checkout)) throw Error('The replacement checkout is not clean');
   return { land, warning };
+}
+
+export function originalBuildRepo(row, entries) {
+  const run = dirname(row.context);
+  const intakes = entries.filter(entry => entry.type === 'custom' && entry.customType === intakeType &&
+    entry.data.task === row.task && entry.data.run === run && Object.hasOwn(entry.data, 'publicationRepo'));
+  const pin = intakes[0]?.data.publicationRepo;
+  if (intakes.length > 1 || pin !== undefined && pin !== null && !/^[\w.-]+\/[\w.-]+$/.test(pin)) {
+    throw Error('The original Build repository intake is ambiguous or invalid');
+  }
+  const origins = new Set([...readDocument(row.context).matchAll(/(?:\borigin(?:\s+URL)?[:\s]+|^Target and provider:[^\r\n`]*[,;]\s*)`?((?:git@github\.com:|https:\/\/github\.com\/)[\w.-]+\/[\w.-]+?)(?=[\s`),;]|\.(?:\s|$)|$)/gim)]
+    .map(match => githubOriginRepo(match[1])));
+  const [legacy] = origins;
+  if (origins.size > 1 || legacy && pin !== undefined && legacy !== pin) {
+    throw Error('The original Build repository disagrees with the saved project context');
+  }
+  return pin === undefined ? legacy : pin;
+}
+
+function legacyLocalHead(row) {
+  const evidence = taskEvidenceDir(row.base, row.task, dirname(row.context));
+  requireCanonicalDirectories(evidence, 'Land evidence directory');
+  let handoff;
+  try { handoff = readDocument(join(evidence, 'land.md')); }
+  catch { throw Error('Could not read the original Land handoff to identify the local closeout commit'); }
+  const heads = [...handoff.matchAll(/^- (?:Local closeout|Final local head): `?([a-f0-9]{40})`?\s*$/gm)];
+  if (heads.length !== 1) throw Error('The original Land handoff does not identify one exact local closeout commit');
+  return heads[0][1];
+}
+
+function closeoutHistory(attempts, land, local, head, checkReceipt = () => {}) {
+  const mismatch = () => Error('A settled Land checkpoint disagrees with the original Build, checkout or local closeout');
+  const anchors = new Map();
+  let row = land, index = attempts.findIndex(entry => entry.data === row);
+  const baseBranch = land.publicationBase ?? land.publication?.baseBranch;
+  const sameLand = row => row.workflow === 'build' && dirname(row.attempt) === dirname(land.context) &&
+    ['task', 'parent', 'base', 'checkout', 'context', 'branch'].every(key => row[key] === land[key]) &&
+    (row.publicationBase ?? row.publication?.baseBranch) === baseBranch;
+  const ancestor = (older, newer) => {
+    try {
+      if (![older, newer].every(sha => /^[a-f0-9]{40}$/.test(sha))) throw Error();
+      git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', older, newer);
+    } catch { throw Error('A settled Land checkpoint is not on the verified Land history'); }
+  };
+  // Readiness can anchor to a completed continuation. Walk only recorded Land links back to the first closeout.
+  let point = local;
+  while (true) {
+    if (index < 0 || !sameLand(row) || !point?.head || point.repo !== local.repo) throw mismatch();
+    checkReceipt(row);
+    ancestor(row.head, point.head);
+    ancestor(point.head, head);
+    anchors.set(row.attempt, { index, point });
+    if (!row.closeoutFrom) break;
+    const child = row;
+    index = attempts.findIndex(entry => entry.data.attempt === child.closeoutFrom &&
+      (recoverableCloseout(entry.data) || completedLand(entry.data)));
+    if (index < 0 || index >= anchors.get(child.attempt).index) throw mismatch();
+    row = attempts[index].data;
+    point = row.localLand ?? { repo: local.repo, head: row.publication?.head ?? legacyLocalHead(row) };
+    if (!isDeepStrictEqual(child.closeoutLocal, point)) throw mismatch();
+  }
+  const checkpoints = [{ head: point.head, pr: row.publicationPR }, { pr: row.publication?.pr }];
+  // A later interruption without a PR cannot erase an earlier verified commit or observation.
+  let remoteHead;
+  for (const [index, { data }] of attempts.entries()) {
+    const anchor = anchors.get(data.closeoutFrom);
+    if (!anchor || data.role !== 'land' || data.executionSettled !== true || data.admitted !== true) continue;
+    if (index <= anchor.index || !sameLand(data) || !isDeepStrictEqual(data.closeoutLocal, anchor.point)) throw mismatch();
+    checkReceipt(data);
+    // Legacy readiness receipts may not have a bound output. They cannot add a new identity.
+    if (!boundLand(data)) {
+      if (data.localLand || data.publication) throw mismatch();
+      continue;
+    }
+    const dispatches = attempts.filter(entry => entry.data.attempt === data.attempt && entry.data.executionSettled === false);
+    if (dispatches.length > 1 || dispatches[0] && !matchesDispatch(dispatches[0].data, data) ||
+        data.localLand && data.localLand.repo !== local.repo) throw mismatch();
+    const output = data.localLand?.head ?? data.publication?.head ?? data.head;
+    ancestor(anchor.point.head, data.head);
+    ancestor(data.head, output);
+    ancestor(output, head);
+    checkpoints.push({ head: output, pr: data.publicationPR }, { pr: data.publication?.pr });
+    if (data.closeoutRemoteHead) {
+      ancestor(row.head, data.closeoutRemoteHead);
+      ancestor(data.closeoutRemoteHead, data.head);
+      if (remoteHead) ancestor(remoteHead, data.closeoutRemoteHead);
+      remoteHead = data.closeoutRemoteHead;
+    }
+  }
+  return { pr: originalPR(land, head, { input: completedLand(row) && row.publication ? undefined : row.head, checkpoints }), remoteHead };
+}
+
+function checkCompletedCloseout(attempts, land, entries, checkReceipt) {
+  if (!completedLand(land) || !land.closeoutFrom) return;
+  const repo = originalBuildRepo(land, entries), head = land.publication?.head;
+  if (!repo || !head || !land.publication.pr) throw Error('Completed Land is missing its original repository, PR or output');
+  const index = attempts.findIndex(entry => entry.data === land);
+  closeoutHistory(attempts.slice(0, index + 1), land, { repo, head }, head, checkReceipt);
+}
+
+function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, remote = true, recheckReadiness = false } = {}) {
+  const previous = attempts.at(-1)?.data;
+  const historical = completedLand(previous);
+  const land = !historical && previous?.closeoutFrom ?
+    attempts.find(({ data }) => data.attempt === previous.closeoutFrom && (recoverableCloseout(data) || completedLand(data)))?.data :
+    historical || recoverableCloseout(previous) ? previous : undefined;
+  if (!land && !previous?.closeoutFrom) return;
+  const readinessOnly = completedLand(land);
+  let observed;
+  if (readinessOnly && historical) {
+    // The ordinary publication checkpoint still owns ready, retired and unreadable publication.
+    try {
+      checkCompletedCloseout(attempts, land, entries, checkReceipt);
+      observed = recoverPublication(land, landCheckout(land, cwd), false);
+    }
+    catch (error) { if (recheckReadiness) throw error; return; }
+    if (!observed?.draft) return;
+  }
+  const result = { attempt: land?.attempt ?? previous.closeoutFrom, ...(readinessOnly && { readinessOnly: true }) };
+  try {
+    if (!land || [land, previous].some(row => dirname(row.attempt) !== dirname(row.context)) ||
+        ['task', 'parent', 'base', 'checkout', 'context', 'branch'].some(key => land[key] !== previous[key])) {
+      throw Error('The continued stage does not match the original Land checkout and receipt');
+    }
+    checkReceipt(land);
+    if (previous !== land) checkReceipt(previous);
+    const { head } = landCheckout(land, cwd);
+    Object.assign(result, { head, branch: land.branch, baseBranch: land.publicationBase });
+    let repo, publicationIssue;
+    try { repo = originalBuildRepo(land, entries); }
+    catch (error) { publicationIssue = error.message; }
+    if (readinessOnly) {
+      observed ??= recoverPublication(land, { head }, false);
+      if (publicationIssue) throw Error(publicationIssue);
+      const { pr, baseBranch } = observed ?? {};
+      if (!pr || !repo || githubOriginRepo(pr.split('/pull/')[0]) !== repo ||
+          baseBranch !== (land.publicationBase ?? land.publication?.baseBranch)) {
+        throw Error('Cannot continue PR readiness without the original repository, exact PR and recorded target base');
+      }
+      const local = { repo, head };
+      if (!historical && (!isDeepStrictEqual(previous.closeoutLocal, local) || previous.publicationPR !== pr)) {
+        throw Error('The readiness continuation no longer matches the verified PR and checkout head');
+      }
+      Object.assign(result, { localHead: head, repo, input: land.head, baseBranch, pr });
+      try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
+      if (!remote) return { ...result, state: 'open', isDraft: observed.draft === true };
+      const history = closeoutHistory(attempts, land, local, head, checkReceipt);
+      const live = observeCloseout({ ...land, publicationBase: baseBranch, closeoutRemoteHead: history.remoteHead }, repo, head,
+        { continuedPR: history.pr ?? pr });
+      if (live.state !== 'open' || live.pr !== pr || live.prHead !== head) {
+        throw Error(`Cannot continue readiness: ${pr} is no longer the exact open PR at ${head}`);
+      }
+      if (historical && !live.isDraft) return;
+      return { ...result, ...live };
+    }
+    const local = land.localLand ?? previous.closeoutLocal ?? { head: legacyLocalHead(land), repo: repo ?? null };
+    if (previous.closeoutFrom && !isDeepStrictEqual(previous.closeoutLocal, local) ||
+        ![local.head, land.head].every(sha => /^[a-f0-9]{40}$/.test(sha)) || !land.localLand && local.head === land.head) {
+      throw Error('The Land receipt or handoff has no exact local closeout identity');
+    }
+    try {
+      git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', land.head, local.head);
+      git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', local.head, head);
+    } catch { throw Error('Current HEAD does not retain the verified Land input and local closeout commits'); }
+    Object.assign(result, { localHead: local.head, repo: local.repo, input: land.head });
+    // A local checkout issue need not conceal facts already verified on the remote, or vice versa.
+    try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
+    if (repo !== undefined && repo !== local.repo) publicationIssue ??= 'The original Build repository disagrees with the retained Land receipt';
+    if (!local.repo) publicationIssue ??= 'The original Build repository could not be verified for the local closeout';
+    if (!remote) return { ...result, state: 'local', ...(publicationIssue && { issue: publicationIssue }) };
+    if (publicationIssue) throw Error(publicationIssue);
+    const history = closeoutHistory(attempts, land, local, head, checkReceipt);
+    return { ...result, ...observeCloseout({ ...land, closeoutLocal: local, closeoutRemoteHead: history.remoteHead },
+      local.repo, head, { continuedPR: history.pr }) };
+  } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
 }
 
 const lostDraftOutput = row => unverifiedLand(row) && !row.cleanupOnly && (row.landAdmission || row.deliveryPublication && row.landHead);
@@ -444,17 +800,16 @@ function checkCleanupAdmission(start, row, preflight = false) {
 
 function checkCleanupRefusal(entries, outcome, dispatch) {
   const row = outcome.data;
-  const publicationRefusal = unadmittedPublication(row) && row.upstreamStatus === 'error' && row.id;
-  const prerequisiteRefusal = !publicationRefusal && refusedStage(entries.slice(0, entries.indexOf(outcome) + 1), row.task) === row;
-  const preflight = prerequisiteRefusal && row.state === 'not-started';
+  const refused = refusedStage(entries.slice(0, entries.indexOf(outcome) + 1), row.task) === row;
+  const preflight = refused && row.state === 'not-started';
   const start = preflight ? outcome : dispatch;
   checkCleanupAdmission(start?.data, row, preflight);
-  if (row.admitted !== false || !(publicationRefusal || prerequisiteRefusal) || !dispatchIdentity(start.data) ||
+  if (!refused || !dispatchIdentity(start.data) ||
       row.publication !== undefined || row.landHead !== undefined || row.retiredHead !== undefined) throw unsettledAttempt(row);
   return start;
 }
 
-function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false } = {}) {
+function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, restoration, restoredPublication } = {}) {
   const previous = attempts.at(-1).data;
   if (cleanupAttempt(attempts)) {
     if (previous.executionSettled !== true) throw unsettledAttempt(previous);
@@ -483,10 +838,10 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       if (removed || !(revisionReady || delivery || cleanupPending) || !isDeepStrictEqual(original, expected)) {
         throw Error('The cleanup refusal does not match the original ready publication');
       }
-      for (const [index, { row, start }] of refusals.reverse().entries()) {
+      for (const { row, start } of refusals.reverse()) {
         const history = entries.slice(0, entries.indexOf(start));
         const reopening = history.findLast(entry => reopeningEntry(entry) && entry.data.task === row.task)?.data;
-        stageHistory(history, row, previous.parent, () => expected, reopening, () => index === 0 ? checkpoint : undefined);
+        stageHistory(history, row, previous.parent, () => expected, reopening);
       }
       if (checkpoint.readinessHold) return checkpoint;
       const publication = verifyReadyCleanup(previous, expected, false);
@@ -496,7 +851,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     checkReceipt(previous);
     if (unverifiedLand(previous)) {
       const removed = checkoutRemoved(previous);
-      const publication = verifyReadyCleanup(previous, expected, removed);
+        const publication = verifyReadyCleanup(previous, expected, removed);
       return { publication: { ...publication, removed }, revisionReady: false, cleanupPending: true };
     }
     if (!settledLand(previous)) throw unsettledAttempt(previous);
@@ -556,11 +911,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       const settledAssessor = assessor && boundSettlement(outcome) && sdkTerminalStatus(outcome.upstreamStatus) &&
         sdkTerminalStatus(outcome.state) && !outcome.settledCandidate && !outcome.publication && !outcome.publicationError;
       const settledDelivery = land && boundSettlement(outcome) && (settledLand(outcome) || unverifiedDraftLand(outcome));
-      const heldLand = holds.get('land');
-      if (heldLand?.deliveryPublication && (!(assessor || land) || outcome.repair ||
-          !isDeepStrictEqual(outcome.deliveryPublication, heldLand.deliveryPublication)) ||
-          holds.size && (assessor || land) && !(noStart || settledAssessor || settledDelivery ||
-            unadmittedPublication(outcome) && dispatchIdentity(dispatch))) throw unsettledAttempt(outcome);
+      if (holds.size && (assessor || land) && !(noStart || settledAssessor || settledDelivery)) throw unsettledAttempt(outcome);
       if (noStart && (!dispatchIdentity(dispatch) || outcome.deliveryPublication.draft !== true ||
           outcome.publicationBase !== outcome.deliveryPublication.baseBranch)) throw unsettledAttempt(outcome);
       if (dispatch.cleanupOnly || outcome.cleanupOnly) {
@@ -649,14 +1000,48 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   if (previous.publicationError) {
     throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
   }
+  if (restoration && previous.publicationAdmissionError) {
+    const anchor = attempts.findIndex(entry => entry.id === restoration.afterEntry);
+    const land = attempts[anchor]?.data;
+    if (!validRestoration(land, restoration)) throw Error('The refusal has no matching restored publication');
+    const publication = restoredPublication;
+    const mismatch = () => Error('The restored publication refusal or dispatch does not match the unchanged candidate');
+    let index = attempts.length - 1;
+    while (index > anchor && attempts[index].data.publicationAdmissionError) {
+      const row = attempts[index].data, dispatch = attempts[index - 1].data;
+      if (index - 1 <= anchor || !admissionRefusal(attempts, index) || !row.id || !printable(row.id) || row.upstreamStatus !== 'error' ||
+          row.publication != null || row.priorReport || !matchesDispatch(dispatch, row) || !dispatchIdentity(dispatch) ||
+          !isDeepStrictEqual(dispatch.revisionPublication, publication) || row.checkout !== restoration.checkout ||
+          ['workflow', 'parent', 'task', 'base', 'branch', 'context'].some(key => row[key] !== land[key]) ||
+          ['head', 'repairsUsed', 'repairLimit'].some(key => row[key] !== previous[key]) ||
+          dirname(row.attempt) !== dirname(land.attempt)) throw mismatch();
+      stageHistory(entries.slice(0, entries.indexOf(attempts[index - 1])), row, land.parent, () => publication);
+      checkReceipt(row);
+      index -= 2;
+    }
+    const preceding = attempts[index].data;
+    const { head, branch } = historyCandidate(preceding);
+    if (index <= anchor || preceding.executionSettled !== true || preceding.admitted !== true || preceding.state !== 'completed' ||
+        preceding.checkout !== restoration.checkout || !isDeepStrictEqual(preceding.revisionPublication, publication) ||
+        head === publication.head || head !== previous.head || branch !== previous.branch) throw mismatch();
+    checkReceipt(preceding);
+    if (revisionEdits(restoration.checkout)) throw Error('The restored checkout is not clean');
+    return { publication };
+  }
   const retries = [];
   let land = previous;
-  const canRetry = row => row.role === 'engineer' && row.revisionPublication &&
-    (unadmittedPublication(row) || unchangedRevision(row));
-  if (previous.publicationAdmissionError && !previous.revisionPublication && unadmittedPublication(previous)) return {};
-  if (previous.publicationAdmissionError || canRetry(previous)) {
+  const canRetry = index => {
+    const row = attempts[index]?.data;
+    return row?.role === 'engineer' && row.revisionPublication && (unchangedRevision(row) ||
+      row.publicationAdmissionError && admissionRefusal(attempts, index));
+  };
+  if (previous.publicationAdmissionError && !previous.revisionPublication && admissionRefusal(attempts)) {
+    checkReceipt(previous);
+    return {};
+  }
+  if (previous.publicationAdmissionError || canRetry(attempts.length - 1)) {
     let index = attempts.length - 1;
-    while (index >= 0 && canRetry(attempts[index].data)) {
+    while (index >= 0 && canRetry(index)) {
       const { data: row } = attempts[index--];
       if (!matchesDispatch(attempts[index--]?.data, row)) {
         throw new Error('The revision outcome disagrees with its original dispatch');
@@ -670,7 +1055,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     land = anchor.data;
     const approval = approvalAfter(entries, land.task, anchor);
     if (land.publicationError || land.publicationAdmissionError || approval && !matchesRepairApproval(approval, land) ||
-        retries.some(row => ['workflow', 'parent', 'base', 'checkout', 'branch', 'context', 'repairsUsed'].some(key => row[key] !== land[key]) ||
+        retries.some(row => ['workflow', 'parent', 'base', 'branch', 'context', 'repairsUsed'].some(key => row[key] !== land[key]) ||
+          row.checkout !== (restoration?.checkout ?? land.checkout) ||
           dirname(row.attempt) !== dirname(land.attempt) || row.repairLimit !== (approval?.limit ?? land.repairLimit))) {
       throw new Error('The revision attempt disagrees with the original Land subject or repair accounting');
     }
@@ -682,22 +1068,58 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   if (!completedLand(land)) return {
     publication: previous.revisionPublication && verifyPublication(previous, previous.revisionPublication),
   };
-  const removed = checkoutRemoved(land);
+  checkCompletedCloseout(attempts, land, entries, checkReceipt);
+  const target = restoration ? { ...land, checkout: restoration.checkout } : land;
+  const removed = checkoutRemoved(target);
   let candidate;
   if (removed) {
     if (retries.length) throw new Error('The original revision checkout is unavailable');
     if (!land.publication) return {};
   } else {
-    requireRegisteredCheckout(cwd, land);
-    candidate = readCandidate(land.checkout);
+    requireRegisteredCheckout(cwd, target);
+    candidate = readCandidate(target.checkout);
     if (candidate.branch !== land.branch) throw new Error(`the original checkout branch changed from ${land.branch}`);
   }
-  const publication = recoverPublication(land, candidate, removed, removed && allowMissing);
+  const publication = requireReadyPublication(recoverPublication(land, candidate, removed, removed && allowMissing && !restoration));
   if (retries.some(row => !publication || row.head !== publication.head || !isDeepStrictEqual(row.revisionPublication, publication))) {
     throw new Error('The revision attempt disagrees with the original publication');
   }
   return { publication: publication && { ...publication, removed }, revisionReady: !!publication,
     legacyInput: publication && land.publication === undefined ? land.head : undefined };
+}
+
+export function prepareRestoration(run, append, entries) {
+  const { previous: land, parent, taskDir, publication } = run;
+  if (!ownsBuild(taskDir, parent, run.run)) throw Error('The original Build lock is required to restore the checkout');
+  checkPriorLand(run.run, land, entries, run.prepared);
+  const saved = run.restoration;
+  const base = land.base;
+  const checkout = saved?.checkout ?? join(allocationRoot(base), restorationSlug(land));
+  const data = saved ?? { task: run.task, context: run.context, checkout, afterEntry: run.latest };
+  if (!validRestoration(land, data)) throw Error('The replacement checkout does not match this Build');
+  const absent = checkoutRemoved({ base, checkout });
+  if (!absent && !saved) throw Error(`Replacement checkout path is occupied: ${checkout}`);
+  const exact = verifyRestoredPublication(land, saved?.checkout);
+  const { removed: _removed, ...expected } = publication;
+  if (!isDeepStrictEqual(exact, expected)) throw Error('The original open publication changed before checkout restoration');
+  const root = dirname(checkout);
+  requireCanonicalDirectories(root);
+  if (!saved) append(restorationType, data); // Pin the target before creating a branch or worktree.
+  if (absent) {
+    mkdirSync(root, { recursive: true, mode: 0o700 });
+    requireCanonicalDirectories(root);
+    const ref = `refs/heads/${land.branch}`;
+    const local = git(base, 'for-each-ref', '--format=%(refname) %(objectname)', ref).split('\n')
+      .find(line => line.startsWith(`${ref} `))?.split(' ')[1];
+    if (local && local !== exact.head) throw Error('The retained local branch differs from the published head');
+    git(base, '-c', 'core.hooksPath=/dev/null', 'worktree', 'add',
+      ...(local ? [checkout, land.branch] : ['-b', land.branch, checkout, exact.head]));
+  }
+  verifyRestoredPublication(land, checkout);
+  if (readCandidate(checkout).head !== exact.head || revisionEdits(checkout)) {
+    throw Error('Replacement checkout differs from the exact clean published head; preserve it and reconcile before dispatch');
+  }
+  return data;
 }
 
 function replacementSlug(row, merged) {
@@ -777,7 +1199,8 @@ function verifyReplacementRemote(row, data, onto, { prior, supplied, exact = fal
       !empty && (replacement.length !== 1 || ![prior?.head, supplied].some(allowed => allowed && replacement[0] === `${allowed}\t${branchRef}`))) {
     throw Error('Origin develop or the replacement branch changed; reconcile and retry the same Build');
   }
-  const open = initialPublication({ ...row, head: data.onto, branch: data.branch }, 'develop', data.record, data.merged.pr, prior?.pr);
+  const open = initialPublication({ ...row, checkout: data.checkout, head: data.onto, branch: data.branch },
+    'develop', data.record, data.merged.pr, undefined, prior?.pr);
   const draft = exact ? !!prior.draft : true;
   if (open?.pr && (!head || !!open.draft !== draft || open.head !== head)) {
     throw Error(`The replacement PR ${open.pr} does not match the verified draft and remote head; reconcile before dispatch`);
@@ -864,6 +1287,7 @@ function checkPriorLand(run, land, entries, prepared) {
     entry.data.task === land.task && entry.data.parent === land.parent && entry.data.base === land.base &&
     entry.data.context === land.context && dirname(entry.data.attempt) === run);
   reconcilePreparedStart(run, ledger, attempts, { native, required: prepared });
+  checkCompletedCloseout(attempts, land, entries, checkOutcomeReceipt);
 }
 
 // Bind inferred legacy output to this recovery, without changing its settled entry or receipt.
@@ -890,10 +1314,52 @@ export function checkPublicationStage(ctx, request, entries) {
   if (!latest) return;
   const previous = latest.data;
   const pinned = recoveredPublications.get(ctx.sessionManager);
+  const closeoutEvidence = { checkReceipt: checkOutcomeReceipt, remote: request.role === 'land' };
+  const closing = closeoutCheckpoint(attempts, ctx.cwd, entries, closeoutEvidence);
+  if (closing) {
+    const run = dirname(previous.context);
+    const native = entries.some(entry => entry.type === 'custom' && entry.customType === intakeType &&
+      entry.data.task === request.task && entry.data.run === run);
+    const checkLedger = () => reconcilePreparedStart(run, readDocument(join(run, 'ledger.md')), attempts, { native });
+    const verify = closeout => {
+      if (previous.parent !== ctx.sessionManager.getSessionId() || request.checkout !== previous.checkout ||
+          request.context !== previous.context || request.base !== previous.base || request.branch !== previous.branch ||
+          attempts.some(({ data }) => request.attempt === data.attempt) ||
+          request.record !== join(previous.checkout, scopePath(previous.task))) {
+        throw Error('The continuation does not match the original Land checkout and a fresh attempt');
+      }
+      if (!closeout) throw Error('Land closeout changed since dispatch preflight');
+      if (closeout.issue && closeout.readinessOnly) throw Error(closeout.issue);
+      if (closeout.readinessOnly && request.role !== 'land') {
+        throw Error(`The original PR ${closeout.pr ?? ''} was draft; only the outstanding Land readiness work can continue from this checkpoint`);
+      }
+      if (!closeout.localHead) throw Error(closeout.issue);
+      if (request.head !== closeout.head) throw Error('Current HEAD differs from the requested Land continuation candidate');
+      if (closeout.localIssue) throw Error(closeout.localIssue);
+      if (request.role === 'engineer' && !request.repair) throw Error('Administrative Land continuation is not an Engineer stage');
+      // Remote uncertainty only holds delivery, not independent assessment or actual implementation repair.
+      if (request.role === 'land') {
+        if (closeout.issue) throw Error(closeout.issue);
+        if (['closed', 'merged'].includes(closeout.state)) throw Error(`The original PR ${closeout.pr} is already ${closeout.state}; no replacement publication`);
+        if (request.publicationBase !== closeout.baseBranch) throw Error('The continuation changed the intended PR base');
+        const scope = activeScope(entries, request.task);
+        if (scope) verifyScope(scope, { head: closeout.head, branch: closeout.branch }, closeout.head);
+      }
+    };
+    verify(closing);
+    checkLedger();
+    return { closeout: closing, check() {
+      checkLedger();
+      const current = closeoutCheckpoint(attempts, ctx.cwd, entries, { ...closeoutEvidence, recheckReadiness: closing.readinessOnly });
+      verify(current);
+      if (request.role === 'land' && !isDeepStrictEqual(current, closing)) throw Error('Land closeout changed since dispatch preflight');
+    } };
+  }
   const reopening = entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
+  const restoration = activeRestoration(entries, request.task);
   const cleanup = cleanupAttempt(attempts);
   // Once Land could affect the replacement PR, reconcile its outcome like any other publication.
-  if (reopening && !cleanup && !attempts.some(({ data }) => data.checkout === reopening.checkout && data.role === 'land' && data.admitted === true)) {
+  if (!restoration && reopening && !cleanup && !attempts.some(({ data }) => data.checkout === reopening.checkout && data.role === 'land' && data.admitted === true)) {
     const old = attempts.find(entry => entry.id === reopening.afterEntry)?.data;
     const stages = attempts.filter(entry => entry.data.checkout === reopening.checkout).map(entry => entry.data);
     const run = dirname(request.context), taskDir = dirname(run);
@@ -905,12 +1371,7 @@ export function checkPublicationStage(ctx, request, entries) {
           !ownsBuild(taskDir, old.parent, run)) throw Error('The reopened TASK does not match the lock and recorded replacement target');
       checkPriorLand(run, old, entries, reopening.prepared);
       if (previous.checkout === reopening.checkout && previous.publicationAdmissionError) {
-        ({ warning } = checkReplacementRefusals(attempts, entries, reopening, row => {
-          if (!isDeepStrictEqual(JSON.parse(readDocument(join(row.attempt, 'sdk-outcome.json'))), row)) {
-            throw Error('The unadmitted replacement outcome disagrees with Pi history');
-          }
-        }));
-        if (request.role !== previous.role) throw Error(`Retry the refused replacement stage: ${previous.role}`);
+        ({ warning } = checkReplacementRefusals(attempts, entries, reopening, checkOutcomeReceipt));
       }
       const engineer = replacementEngineer(stages, reopening);
       const replacementPublication = verifyReplacement(old, reopening, replacementProgress(stages, reopening, engineer));
@@ -935,10 +1396,12 @@ export function checkPublicationStage(ctx, request, entries) {
   const hold = reason => {
     throw new Error(`${reason}. Reconcile the original Build and same open PR; do not replay a settled stage`);
   };
-  if (!(previous.role === 'land' && previous.admitted === true || previous.revisionPublication || previous.publicationAdmissionError ||
+  const transition = restorationTransition(entries, request.task, reopening);
+  if (!transition && !(previous.role === 'land' && previous.admitted === true || previous.revisionPublication || previous.publicationAdmissionError ||
         previous.deliveryPublication || cleanup || anchoredDraft(attempts))) return;
+  const retiredLand = transition && attempts.find(entry => entry.id === transition.afterEntry)?.data;
   if (previous.parent !== ctx.sessionManager.getSessionId() || dirname(previous.attempt) !== dirname(request.context) ||
-      previous.context !== request.context || previous.checkout !== request.checkout || previous.base !== request.base) {
+      previous.context !== request.context || (restoration?.checkout ?? previous.checkout) !== request.checkout || previous.base !== request.base) {
     hold('The publication belongs to another attempt, session or checkout');
   }
   const run = dirname(request.context);
@@ -946,15 +1409,38 @@ export function checkPublicationStage(ctx, request, entries) {
     entry.data.task === request.task && entry.data.run === run);
   let required = pinned?.context === request.context && pinned.prepared;
   const check = () => {
-    let ledger, observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold, landRefusal;
+    let ledger, observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold, landRefusal, restoredPublication;
     try { ledger = readDocument(join(run, 'ledger.md')); }
     catch { hold('The original ledger is missing or unreadable'); }
     try {
       if (cleanup && previous.executionSettled !== true) throw unsettledAttempt(previous);
       checkOutcomeReceipt(previous);
       required = reconcilePreparedStart(run, ledger, attempts, { native, required });
+      if (transition) {
+        if (!validRestoration(retiredLand, transition) || retiredLand.parent !== previous.parent || retiredLand.base !== request.base ||
+            retiredLand.context !== request.context || dirname(retiredLand.attempt) !== run || request.checkout !== transition.checkout ||
+            !ownsBuild(dirname(run), previous.parent, run) ||
+            request.record !== join(request.checkout, `planning/tasks/${request.task.slice(5)}-TASK.md`)) {
+          hold('The restored checkout does not match the original settled Land and Build lock');
+        }
+        checkOutcomeReceipt(retiredLand);
+        checkCompletedCloseout(attempts, retiredLand, entries, checkOutcomeReceipt);
+        if (!restoration && !checkoutRemoved(retiredLand)) hold('The original checkout is not retired');
+      }
+      if (restoration) {
+        requireRegisteredCheckout(request.base, request);
+        restoredPublication = verifyRestoredPublication(retiredLand, request.checkout);
+        if (retiredLand !== previous && !isDeepStrictEqual(previous.revisionPublication, restoredPublication)) {
+          hold('The settled stage is not bound to the restored open PR');
+        }
+        const current = readCandidate(request.checkout);
+        if (current.branch !== restoredPublication.branch || current.head !== request.head) hold('The restored candidate changed');
+      }
       ({ publication: observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold, landRefusal } =
-        publicationCheckpoint(attempts, entries, ctx.cwd, { checkReceipt: checkOutcomeReceipt }));
+        publicationCheckpoint(attempts, entries, ctx.cwd, { checkReceipt: checkOutcomeReceipt, restoration, restoredPublication }));
+      if (transition && (!observed || ['pr', 'baseBranch', 'branch'].some(key => observed[key] !== retiredLand.publication[key]))) {
+        throw Error('The revision no longer matches the restored open PR');
+      }
     } catch (error) { hold(error.message); }
     if (observed && (request.branch !== observed.branch || !observed.removed && readCandidate(request.checkout).branch !== observed.branch)) {
       hold(`The checkout must stay on the original publication branch ${observed.branch}`);
@@ -972,7 +1458,7 @@ export function checkPublicationStage(ctx, request, entries) {
     if (pinned?.entry === latest.id && (pinned.legacyInput !== legacyInput || !matchesPinned)) {
       hold('The recovered publication binding changed');
     }
-    const cleanupOnly = !!observed && !observed.draft && !observed.removed && request.role === 'land' && !request.repair &&
+    const cleanupOnly = !restoration && !!observed && !observed.draft && !observed.removed && request.role === 'land' && !request.repair &&
       request.head === observed.head && (revisionReady || !!delivery || cleanupPending);
     if (cleanupPending && !cleanupOnly) hold('Only cleanup on the exact ready PR can follow the previous cleanup attempt');
     if (cleanupOnly) {
@@ -987,7 +1473,7 @@ export function checkPublicationStage(ctx, request, entries) {
       }
     } else if (revisionReady) {
       if (request.role !== 'engineer' || request.head !== observed.head || observed.removed || request.repair) {
-        hold('Only a fresh Engineer revision without a repair debit on the exact retained publication can follow completed Land');
+        hold('Only a fresh Engineer revision without a repair debit on the exact open publication can follow completed Land');
       }
       if (pinned?.entry === latest.id && pinned.edits) {
         let current;
@@ -1003,9 +1489,11 @@ export function checkPublicationStage(ctx, request, entries) {
       try { git(request.base, 'merge-base', '--is-ancestor', observed.head, request.head); }
       catch { hold('The revision candidate no longer descends from the original publication'); }
       if (request.role !== 'engineer' && request.head === observed.head) hold('Engineer has not yet committed a revised candidate');
-      if (request.role === 'land' && !entries.some(entry => attemptEntry(entry) && entry.data.task === request.task &&
-          entry.data.role === 'reviewer' && entry.data.head === request.head && entry.data.executionSettled === true &&
-          entry.data.admitted === true && isDeepStrictEqual(entry.data.revisionPublication, observed))) {
+      if ((request.role === 'land' || restoration && request.role === 'qa') && !attempts.some(({ data }) =>
+          data.role === 'reviewer' && data.head === request.head && data.executionSettled === true && data.admitted === true &&
+          isDeepStrictEqual(data.revisionPublication, observed) && (!restoration || data.checkout === request.checkout &&
+            data.state === 'completed' && data.reportObservation?.changed === true && data.reportObservation.candidate === request.head &&
+            data.reportObservation.ownerSession === data.session))) {
         hold('The revised head has no fresh independent Review attempt');
       }
     }
@@ -1014,7 +1502,7 @@ export function checkPublicationStage(ctx, request, entries) {
   const result = check();
   const { removed: _removed, ...publication } = result.observed ?? {};
   return { publication: result.observed ? publication : undefined, delivery: result.delivery, closeoutHead: result.closeoutHead,
-    cleanupOnly: result.cleanupOnly, readinessHold: result.readinessHold, landRefusal: result.landRefusal, reopening,
+    cleanupOnly: result.cleanupOnly, readinessHold: result.readinessHold, landRefusal: result.landRefusal, reopening, restoration,
     continueEdits: pinned?.entry === latest.id && !!pinned.edits,
     check() { if (!isDeepStrictEqual(check(), result)) hold('Publication changed since dispatch preflight'); } };
 }

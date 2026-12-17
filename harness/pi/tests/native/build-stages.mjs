@@ -715,24 +715,25 @@ const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCap
   const pr = 'https://github.com/fight-fixtures/publication/pull/48';
   let a = git('rev-parse', 'HEAD');
   git('worktree', 'add', '-b', branch, checkout);
-  git('remote', 'add', 'origin', 'https://github.com/fight-fixtures/publication.git');
+  const origin = 'https://github.com/fight-fixtures/publication.git';
   const remote = join(fixture, `${task}-publication.git`), draftJourney = !retained && !coordinator;
-  if (!retained) {
-    git('init', '--bare', remote);
-    git('remote', 'set-url', '--push', 'origin', remote);
-    assert.equal(git('remote', 'get-url', '--push', 'origin'), remote);
-  }
+  git('remote', 'add', 'origin', origin);
+  git('init', '--bare', remote);
+  git('push', remote, baseBranch);
+  if (!draftJourney) git('push', remote, branch);
   mkdirSync(bin);
   const originalPath = process.env.PATH;
-  if (draftJourney) writeFileSync(join(bin, 'git'), `#!${process.execPath}
-const {spawnSync} = require('node:child_process');
+  writeFileSync(join(bin, 'git'), `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
-if (args.includes('ls-remote') && args.includes('origin')) {
+const origin = args.indexOf('origin');
+if (origin !== -1 && args.includes('ls-remote')) {
   if (require('node:fs').existsSync(${JSON.stringify(join(bin, 'git-unavailable'))})) process.exit(72);
-  args[args.indexOf('origin')] = ${JSON.stringify(remote)};
+  args[origin] = ${JSON.stringify(remote)};
 }
-const result = spawnSync('git', args, {stdio:'inherit',env:{...process.env,PATH:${JSON.stringify(originalPath)}}});
-process.exit(result.status ?? 1);
+if (origin !== -1 && args.includes('push')) args.unshift('-c', 'remote.origin.pushurl=' + ${JSON.stringify(remote)});
+const result = spawnSync('git', args, { stdio: 'inherit', env: { ...process.env, PATH: ${JSON.stringify(originalPath)} } });
+process.exit(result.status ?? 127);
 `, { mode: 0o700 });
   process.env.PATH = `${bin}:${originalPath}`;
   writeFileSync(join(bin, 'gh'), `#!${process.execPath}
@@ -756,7 +757,7 @@ if (${draftJourney}) {
     fs.writeFileSync(ready, remoteHead(), {flag:'wx'}); process.exit(0);
   }
 }
-if (args.slice(0, 10).join(' ') !== 'pr list --state open --head ${branch} --limit 2 --repo github.com/fight-fixtures/publication') process.exit(70);
+if (!['open','all'].includes(args[3]) || args.slice(0, 10).join(' ') !== 'pr list --state '+args[3]+' --head ${branch} --limit 2 --repo github.com/fight-fixtures/publication') process.exit(70);
 if (${draftJourney} && !fs.existsSync(draft)) { console.log('[]'); process.exit(0); }
 const headRefOid = fs.existsSync(pinned) ? fs.readFileSync(pinned, 'utf8') : ${draftJourney} ? remoteHead() : execFileSync('git', ['rev-parse', 'refs/heads/${branch}'], { encoding:'utf8' }).trim();
 const baseRefName = fs.existsSync(${JSON.stringify(join(bin, 'wrong-base'))}) ? 'other-base' : '${baseBranch}';
@@ -777,7 +778,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     const context = join(run, 'context.md'), record = join(checkout, 'planning', 'tasks', `${task.slice(-5)}-TASK.md`);
     mkdirSync(attempt, { recursive: true });
     mkdirSync(dirname(record), { recursive: true });
-    writeFileSync(context, 'Controlled publication observation; no hosting writes.');
+    writeFileSync(context, `Controlled origin: \`${origin}\`. No hosting writes.`);
     writeFileSync(join(run, 'ledger.md'), 'Controlled original scope and publication.');
     const planning = `---\nid: ${task}\nkind: chore\ntitle: Disposable target record\nstatus: ready-for-agent\n---\n`;
     if (coordinator) {
@@ -819,7 +820,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       unlinkSync(wrongBase);
     }
     const { ownsBuild, resolveBuild } = await load(join(harness, 'src/build/repair-owner.mjs'));
-    const recover = (session = owner) => resolveBuild({ cwd: root, task, current: session.sessionId,
+    const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
       find: (cwd, id) => sdk.SessionManager.findById(cwd, id, settingsData.sessionDir) });
     const taskDir = dirname(run), ledger = join(run, 'ledger.md');
     const evidenceDir = join(root, '.runs/tasks', task, 'runs', `land-run-${retained}`);
@@ -859,6 +860,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       owner.setActiveToolsByName([...owner.getActiveToolNames(), 'fight_build_stage']);
       const narrow = prepare('reviewer', 'review-only', 'Review only; no push or repair in this request.');
       const beforeNarrow = starts;
+      const remoteRefs = () => execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' });
+      const beforeRefs = remoteRefs();
       faux.setResponses([readSkill('build', () => owner), model => {
         assert.match(JSON.stringify(model.messages.findLast(message => message.role === 'user')), /Review only.*no push/i);
         return dispatch(narrow);
@@ -869,7 +872,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       }]);
       await owner.prompt(`Controlled ${task}: Review only, no push or repair.`);
       assert.equal(starts, beforeNarrow + 1);
-      assert.equal(execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' }), '');
+      assert.equal(remoteRefs(), beforeRefs);
       const first = prepare('engineer', 'repair-four', 'Repair R1 through R4. No remote effects.', { repair: true, repairsUsed: 1 });
       faux.setResponses([readSkill('work', child), () => shell("git -c user.name=Fixture -c user.email=fixture@example.invalid commit --allow-empty -m 'Repair the first four findings'"), response]);
       const one = JSON.parse(text(await call(owner, 'fight_build_stage', first)));
@@ -940,7 +943,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           assert.deepEqual([result.reason, result.admitted, result.executionSettled, result.session, result.head, result.repairsUsed],
             ['stage-hosted-prerequisite-needs-clean-checkout', false, true, null, a, 2]);
           assert.equal(starts, startCount + 1); // SDK startup is observable even though the worker did not bind.
-          assert.equal(execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' }), '');
+          assert.equal(remoteRefs(), beforeRefs);
           await assert.rejects(recover(), /needs-clean-checkout/);
         } finally {
           manager.spawn = spawn;
@@ -1093,7 +1096,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         const ref = `refs/heads/${branch}`;
         git('push', remote, `${other}:${ref}`);
         try {
-          await rejectWhile(join(bin, 'published-head'), a, /remote ref disagree/);
+          await rejectWhile(join(bin, 'published-head'), a, /PR head disagrees with the exact origin branch/);
           await assert.rejects(() => recover(restarted), /exact open PR head changed/);
           const { capturePublication } = await load(join(harness, 'src/build/publication.mjs'));
           git('-C', checkout, 'update-ref', 'HEAD', other, a);
@@ -1212,7 +1215,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             writeFileSync(pinned, b);
             git('--git-dir', remote, 'update-ref', remoteRef, a, b);
             writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
-            try { await assert.rejects(() => recover(restarted), /remote ref disagree/); }
+            try { await assert.rejects(() => recover(restarted), /PR head disagrees with the exact origin branch/); }
             finally {
               git('--git-dir', remote, 'update-ref', remoteRef, b, a);
               unlinkSync(pinned);
@@ -1452,14 +1455,14 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             writeFileSync(pinned, b);
             git('--git-dir', remote, 'update-ref', remoteRef, a, b);
             try {
-              await assert.rejects(() => recover(restarted), /remote ref disagree/);
-              await expectHold(qaRetry, /remote ref disagree/);
+              await assert.rejects(() => recover(restarted), /PR head disagrees with the exact origin branch/);
+              await expectHold(qaRetry, /PR head disagrees with the exact origin branch/);
             } finally { git('--git-dir', remote, 'update-ref', remoteRef, b, a); }
             const gitUnavailable = join(bin, 'git-unavailable');
             writeFileSync(gitUnavailable, 'Controlled Git lookup failure');
             try {
-              await assert.rejects(() => recover(restarted), /Could not verify the delivery remote ref/);
-              await expectHold(qaRetry, /Could not verify the delivery remote ref/);
+              await assert.rejects(() => recover(restarted), /Could not verify origin/);
+              await expectHold(qaRetry, /Could not verify origin/);
             } finally { unlinkSync(gitUnavailable); unlinkSync(pinned); }
             const active = globalThis[Symbol.for('pi-subagents:manager')], spawnWithRef = active.spawn;
             const prebind = makeAttempt('draft-review-ref-changes-before-binding', 'reviewer');
@@ -1478,7 +1481,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               assert.equal(held.isError, true, text(held));
               const outcome = JSON.parse(text(held));
               assert.deepEqual([outcome.reason, outcome.admitted, outcome.executionSettled], ['stage-publication-changed', false, true]);
-              assert.match(outcome.publicationAdmissionError, /remote ref disagree/);
+              assert.match(outcome.publicationAdmissionError, /PR head disagrees with the exact origin branch/);
             } finally { active.spawn = spawnWithRef; }
             for (const blocked of [blockedQA, blockedLand]) {
               assert.deepEqual(readFileSync(join(blocked.attempt, 'sdk-outcome.json')), blocked.receipt);
@@ -1613,7 +1616,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         git('update-ref', tracking, before.head);
         git('--git-dir', remote, 'update-ref', remoteRef, a, before.head);
         writeFileSync(join(bin, 'published-head'), before.head);
-        await assert.rejects(() => recover(restarted), /remote ref disagree/);
+        await assert.rejects(() => recover(restarted), /PR head disagrees with the exact origin branch/);
         git('--git-dir', remote, 'update-ref', remoteRef, before.head, a);
         unlinkSync(join(bin, 'published-head'));
         writeFileSync(receipt, JSON.stringify({ ...lost, executionSettled: false }));
@@ -1809,6 +1812,13 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
     assert.deepEqual(outcome.publication, { pr, baseBranch, branch, head });
     const receipt = join(finalAttempt, 'sdk-outcome.json'), original = readFileSync(receipt, 'utf8');
     assert.deepEqual(JSON.parse(original), outcome);
+    if (!candidateScope) {
+      const ref = `refs/heads/${branch}`;
+      git(`--git-dir=${remote}`, 'update-ref', ref, a, head);
+      await assert.rejects(recover(), /open PR head disagrees with the exact origin branch/);
+      assert.equal(readFileSync(receipt, 'utf8'), original);
+      git(`--git-dir=${remote}`, 'update-ref', ref, head, a);
+    }
     if (!retained) {
       assert.equal(head, before.head);
       assert.equal(ownsBuild(taskDir, parent, run), true);
@@ -1896,10 +1906,6 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       revised = JSON.parse(text(engineer)).settledCandidate.head;
     } else {
       const originFile = owner.sessionManager.getSessionFile();
-      const remote = join(fixture, `${task}-revision.git`);
-      git('init', '--bare', remote);
-      git('remote', 'set-url', '--push', 'origin', remote);
-      git('push', 'origin', `${head}:refs/heads/${branch}`);
       const remoteRefs = () => execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' });
       const beforeRefs = remoteRefs(), beforeStarts = starts, notices = [];
       const request = 'Record a controlled revision.\nFix locally, no push.';
@@ -2050,6 +2056,14 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       console.log('PASS: bare and normalized matching-checkout status stayed read-only; different registered path and unsupported scope rejected; one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
     }
     const revisionOwner = revisionHost?.session ?? owner;
+    if (revisionHost) {
+      // Completion notifications can wake the switched coordinator between direct tool calls.
+      // Give those turns their own responses so they cannot take the bound worker's script.
+      const notices = ai.fauxProvider({ provider: 'faux-notifications', models: [{ id: 'coordinator', reasoning: true }] });
+      runtime.registerNativeProvider(notices.provider);
+      notices.setResponses(reports.map(() => ai.fauxAssistantMessage('Controlled coordinator notification.')));
+      await revisionOwner.setModel(notices.getModel('coordinator'));
+    }
     for (const [role, path] of reports) {
       const original = Buffer.from(reportText(role, a)), next = reportText(role, revised);
       if (role === 'reviewer') {
@@ -2101,7 +2115,297 @@ if (!candidateScope) {
   await verifyPublishedLand(false, undefined, true, 'unchanged-captured');
 }
 // The retained-installation bridge below is for publication compatibility, not the old intake wording.
-if (!candidateScope) await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
+async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
+  const branch = `feature/${task.toLowerCase()}-scope`, path = `planning/tasks/${task.slice(5)}-TASK.md`;
+  const checkout = join(fixture, task), record = join(checkout, path), ledgerName = 'ledger.md';
+  const before = '- Run the optional preview check.', after = '- Optional preview check excluded by operator; not tested.';
+  const decision = 'Skip the optional preview check and continue.';
+  const original = `---\nid: ${task}\ntitle: Scope recovery fixture\nstatus: ready-for-agent\nblocked_by:\n---\n\n## Verification\n${before}\n`;
+  writeFileSync(join(root, path), original);
+  const commit = (target, message, paths) => {
+    git('-C', target, 'add', '--', ...paths);
+    git('-C', target, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
+    return git('-C', target, 'rev-parse', 'HEAD');
+  };
+  const from = commit(root, 'Original scope', [path]);
+  git('update-ref', 'refs/remotes/origin/develop', from);
+  git('worktree', 'add', '-b', branch, checkout);
+  git('remote', 'add', 'origin', join(fixture, 'unused-scope-remote.git'));
+  let { session: owner } = await create(undefined, { mode: 'tui' });
+  const parent = owner.sessionId, file = owner.sessionManager.getSessionFile();
+  const run = join(root, '.runs/build', task, `${parent}-build`), context = join(run, 'context.md');
+  const ledger = join(run, ledgerName);
+  const entries = () => owner.sessionManager.getEntries().filter(entry => entry.data?.task === task);
+  const reopen = async () => {
+    await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose();
+    ({ session: owner } = await create(sdk.SessionManager.open(file, settingsData.sessionDir), { mode: 'tui' }));
+  };
+  let head = from, repairsUsed = 0, repairLimit = 5;
+  const request = (name, role, repair = false) => {
+    const attempt = join(run, name); mkdirSync(attempt);
+    writeFileSync(join(attempt, 'request.md'), 'Controlled assignment only; no production effects.');
+    return { checkout, base: root, head, branch, task, role, attempt, context, record,
+      provider: 'faux', model: role, thinking: 'high', timeout: 20, repairsUsed, repairLimit, repair };
+  };
+  const pending = join(checkout, 'pending-writer.txt');
+  const refuseBeforeBinding = async (assignment, change = () => writeFileSync(pending, 'Controlled pending edit. HEAD stays unchanged.')) => {
+    const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+    registry.spawn = function (...args) {
+      // Preflight has passed, but the SDK has not started a child or bound the assignment.
+      change();
+      return spawn.apply(this, args);
+    };
+    try {
+      const denied = await call(owner, 'fight_build_stage', assignment);
+      assert.equal(denied.isError, true, text(denied));
+      const row = JSON.parse(text(denied));
+      assert.deepEqual([row.role, row.state, row.reason, row.executionSettled, row.admitted, row.session,
+        row.head, row.repair, row.repairsUsed, row.repairLimit, row.publication, row.publicationError, row.publicationAdmissionError],
+      [assignment.role, 'error', 'stage-task-scope-changed', true, false, null,
+        head, assignment.repair, repairsUsed, repairLimit, undefined, undefined, undefined]);
+    } finally { registry.spawn = spawn; }
+  };
+  const report = join(root, '.runs/reviews', task, 'review.md');
+  const prior = `Controlled old verdict at ${from}; preserve finding F-01.\n`;
+  try {
+    faux.setResponses([ai.fauxAssistantMessage('Controlled intake only.')]);
+    await owner.prompt(`/skill:build ${task} --checkout ${checkout}`, { source: 'interactive' });
+    git('remote', 'remove', 'origin'); // No remote can receive a publication from this fixture.
+    writeFileSync(context, 'Original TASK scope. No real hosting effects.');
+    writeFileSync(ledger, preparedStart({ checkout, branch, head: from, repairsUsed, repairLimit }));
+    faux.setResponses([ai.fauxAssistantMessage('Controlled Engineer handoff.')]);
+    assert.equal((await call(owner, 'fight_build_stage', request('01-engineer', 'engineer'))).isError, false);
+    mkdirSync(dirname(report), { recursive: true });
+    if (increase) {
+      faux.setResponses([() => { writeFileSync(report, prior); return ai.fauxAssistantMessage('Controlled historical report.'); }]);
+      assert.equal((await call(owner, 'fight_build_stage', request('02-review', 'reviewer'))).isError, false);
+      await owner.prompt(`/fight-repair-limit ${task} 7`, { source: 'interactive' });
+      repairLimit = 7; repairsUsed = 1;
+      faux.setResponses([ai.fauxAssistantMessage('Controlled repair handoff.')]);
+      assert.equal((await call(owner, 'fight_build_stage', request('03-repair', 'engineer', true))).isError, false);
+    }
+    if (remainingEngineering) {
+      while (repairsUsed < repairLimit - 1) {
+        repairsUsed++;
+        faux.setResponses([ai.fauxAssistantMessage('Controlled prior repair.')]);
+        const priorRepair = await call(owner, 'fight_build_stage', request(`prior-repair-${repairsUsed}`, 'engineer', true));
+        assert.equal(priorRepair.isError, false, text(priorRepair));
+      }
+    }
+    faux.setResponses([ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled Review error without verdict' })]);
+    const failed = await call(owner, 'fight_build_stage', request('04-review-error', 'reviewer'));
+    assert.equal(failed.isError, true);
+    assert.deepEqual([JSON.parse(text(failed)).executionSettled, JSON.parse(text(failed)).reportObservation.changed], [true, false]);
+    const oldHistory = entries(), originalGit = git('rev-parse', branch);
+    writeFileSync(record, original.replace(before, after));
+    head = commit(checkout, 'Authorized probe exclusion only', [path]);
+    const adoptedHead = head;
+    appendScopeDecision();
+    function appendScopeDecision() {
+      const proof = { from, head, decision, edits: [{ before, after }] };
+      writeFileSync(ledger, readFileSync(ledger, 'utf8') + `- Scope decision: ${JSON.stringify(proof)}\n`);
+    }
+    await reopen();
+    const resume = async (...guidance) => {
+      faux.setResponses([({ messages }) => {
+        const last = messages.findLast(message => message.role === 'user');
+        const input = typeof last.content === 'string' ? last.content : last.content.map(block => block.text ?? '').join('\n');
+        for (const fact of [task, checkout, adoptedHead, run, decision, `${repairsUsed} used, ${repairLimit} approved`, ...guidance]) assert.ok(input.includes(fact), input);
+        assert.ok(owner.resourceLoader.getSkills().skills.some(skill => skill.name === 'build' && readFileSync(skill.filePath, 'utf8').includes('Scope decision')));
+        return ai.fauxAssistantMessage('Controlled coordinator chose the next outstanding obligation.');
+      }]);
+      await owner.prompt(`/skill:build ${task}`, { source: 'interactive' });
+      assert.equal(owner.messages.at(-1).stopReason, 'stop');
+      assert.equal(entries().filter(entry => entry.customType === 'fight-build-task-scope-v1').length, 1);
+    };
+    await resume();
+    assert.deepEqual(entries().slice(0, oldHistory.length), oldHistory);
+    await reopen(); // Adopted, but no stage dispatched yet.
+    await resume();
+    await refused(owner, request('held-land', 'land'), /fresh independent Review/, 'prior verdict cannot accept revised scope');
+    if (remainingEngineering) {
+      repairsUsed++;
+      let engineerTurns = 0;
+      const engineerReply = () => {
+        engineerTurns++;
+        writeFileSync(join(checkout, 'implementation.txt'), 'Controlled remaining implementation.');
+        commit(checkout, 'Complete remaining implementation', ['implementation.txt']);
+        return ai.fauxAssistantMessage('Controlled Engineer completes remaining implementation.');
+      };
+      faux.setResponses([engineerReply]);
+      const assignment = request('scope-engineer-refused', 'engineer', true);
+      await refuseBeforeBinding(assignment);
+      assert.equal(engineerTurns, 0);
+      const saved = entries(), receipt = join(assignment.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
+      await refused(owner, request('scope-still-dirty', 'engineer', true), /clean HEAD/, 'dirty checkout still holds a same-count retry');
+      unlinkSync(pending);
+      await reopen();
+      await resume('settled without starting its assignment', 'Keep repair: true', 'do not debit another repair');
+      await refused(owner, request('scope-wrong-role', 'reviewer'), /original Build candidate/, 'retry cannot change role');
+      await refused(owner, request('scope-wrong-flag', 'engineer'), /original Build candidate/, 'retry cannot drop the repair flag');
+      await refused(owner, { ...request('scope-wrong-count', 'engineer', true), repairsUsed: repairsUsed - 1 },
+        /accounting-changed/, 'retry cannot alter usage');
+      faux.setResponses([engineerReply]);
+      const retried = await call(owner, 'fight_build_stage', request('scope-engineer-retry', 'engineer', true));
+      assert.equal(retried.isError, false, text(retried));
+      const row = JSON.parse(text(retried));
+      assert.deepEqual([row.role, row.head, row.repair, row.repairsUsed, row.repairLimit, row.admitted, engineerTurns],
+        ['engineer', head, true, repairsUsed, repairLimit, true, 1]);
+      assert.deepEqual(entries().slice(0, saved.length), saved);
+      assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
+      head = git('rev-parse', branch);
+      assert.notEqual(head, adoptedHead);
+      assert.equal(row.settledCandidate.head, head);
+      await reopen();
+      await resume();
+      await refused(owner, request('scope-engineer-replay', 'engineer', true), /accounting-changed/, 'bound repair cannot replay at the same count');
+      console.log(`PASS: native unbound scope refusal retried Engineer once at ${repairsUsed}/${repairLimit} with the original reservation`);
+    }
+    for (const role of ['reviewer', 'qa', 'land']) {
+      if (role === 'land' && increase) {
+        let landTurns = 0;
+        const landReply = () => {
+          landTurns++;
+          return ai.fauxAssistantMessage([], { stopReason: 'error', errorMessage: 'Controlled Land error after binding; no external effects' });
+        };
+        faux.setResponses([landReply]);
+        const denied = request('scope-land-refused', 'land');
+        await refuseBeforeBinding(denied);
+        assert.equal(landTurns, 0);
+        const receipt = join(denied.attempt, 'sdk-outcome.json'), receiptBytes = readFileSync(receipt, 'utf8');
+        await refused(owner, request('scope-land-still-dirty', 'land'), /clean HEAD/, 'dirty checkout still holds first Land');
+        unlinkSync(pending);
+        await reopen();
+        await resume('settled without starting its assignment', 'Keep repair: false');
+        await refused(owner, { ...request('scope-land-wrong-head', 'land'), head: from }, /fresh independent Review/, 'Land retry cannot change candidate');
+        const missing = request('scope-land-missing-extension', 'land');
+        const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
+        registry.spawn = function (pi, ctx, agent, prompt, options) {
+          const beforeSessionStart = (child, signal) => {
+            const loader = child.resourceLoader, getExtensions = loader.getExtensions;
+            loader.getExtensions = function () {
+              const loaded = getExtensions.call(this);
+              return { ...loaded, extensions: loaded.extensions.filter(extension =>
+                !extension.path.endsWith('/src/build-stages-extension.ts')) };
+            };
+            try { return options.beforeSessionStart(child, signal); }
+            finally { loader.getExtensions = getExtensions; }
+          };
+          return spawn.call(this, pi, ctx, agent, prompt, { ...options, beforeSessionStart });
+        };
+        try {
+          const result = await call(owner, 'fight_build_stage', missing);
+          assert.equal(result.isError, true, text(result));
+          const row = JSON.parse(text(result));
+          assert.deepEqual([row.reason, row.executionSettled, row.admitted, row.session, row.head, row.repair,
+            row.repairsUsed, row.repairLimit, landTurns],
+          ['stage-fight-extensions-unavailable', true, false, null, head, false, repairsUsed, repairLimit, 0]);
+        } finally { registry.spawn = spawn; }
+        const missingReceipt = join(missing.attempt, 'sdk-outcome.json'), missingBytes = readFileSync(missingReceipt, 'utf8');
+        await reopen();
+        await resume('settled without starting its assignment', 'Keep repair: false', 'at preflight and binding');
+        writeFileSync(pending, 'Controlled pending edit before preflight.');
+        await refused(owner, request('scope-land-extension-dirty', 'land'), /clean HEAD/, 'extension recovery does not skip scope preflight');
+        unlinkSync(pending);
+        renameSync(receipt, `${receipt}.held`);
+        try {
+          await refused(owner, request('scope-land-unproven-history', 'land'), /Reconcile the land SDK attempt/,
+            'a valid latest refusal cannot replace proof of an earlier non-start');
+        } finally { renameSync(`${receipt}.held`, receipt); }
+        const lateEdit = request('scope-land-edit-after-extension-refusal', 'land');
+        await refuseBeforeBinding(lateEdit);
+        assert.equal(landTurns, 0);
+        await refused(owner, request('scope-land-mixed-still-dirty', 'land'), /clean HEAD/, 'mixed refusals still hold while dirty');
+        unlinkSync(pending);
+        const lateReceipt = join(lateEdit.attempt, 'sdk-outcome.json'), lateBytes = readFileSync(lateReceipt, 'utf8');
+        const collision = request('scope-land-retention-collision', 'land');
+        const occupied = join(collision.attempt, 'prior-report.md');
+        writeFileSync(occupied, 'Controlled attempt storage collision.');
+        const blocked = await call(owner, 'fight_build_stage', collision);
+        assert.equal(blocked.isError, true, text(blocked));
+        const nonStart = JSON.parse(text(blocked));
+        assert.deepEqual([nonStart.reason, nonStart.state, nonStart.executionSettled, nonStart.admitted, nonStart.session, landTurns],
+          ['stage-report-retention-unverified', 'not-started', true, false, null, 0]);
+        unlinkSync(occupied);
+        const driftReceipts = [];
+        const branchRef = `refs/heads/${branch}`;
+        for (const [kind, drift, restore] of [
+          ['branch', () => git('-C', checkout, 'switch', '--detach', head), () => git('-C', checkout, 'switch', branch)],
+          ['head', () => git('update-ref', branchRef, from, head), () => git('update-ref', branchRef, head, from)],
+        ]) {
+          const assignment = request(`scope-land-late-${kind}`, 'land');
+          try {
+            await refuseBeforeBinding(assignment, drift);
+            assert.equal(landTurns, 0);
+            await refused(owner, request(`scope-land-still-wrong-${kind}`, 'land'), /stage-candidate-changed/,
+              `Land cannot retry while the ${kind} still differs`);
+          } finally { restore(); }
+          assert.deepEqual([git('-C', checkout, 'branch', '--show-current'), git('-C', checkout, 'rev-parse', 'HEAD'),
+            git('-C', checkout, 'status', '--porcelain')], [branch, head, '']);
+          const file = join(assignment.attempt, 'sdk-outcome.json');
+          driftReceipts.push([file, readFileSync(file, 'utf8')]);
+          await reopen();
+          await resume('settled without starting its assignment', 'Keep repair: false', 'exact branch and HEAD');
+        }
+        const saved = entries();
+        faux.setResponses([landReply]);
+        const retry = request('scope-land-retry', 'land');
+        const retried = await call(owner, 'fight_build_stage', retry);
+        assert.equal(retried.isError, true, text(retried));
+        assert.ok(existsSync(join(retry.attempt, 'sdk-outcome.json')), text(retried));
+        const row = JSON.parse(text(retried));
+        assert.deepEqual([row.role, row.head, row.repair, row.repairsUsed, row.repairLimit, row.admitted, row.executionSettled, landTurns],
+          ['land', head, false, repairsUsed, repairLimit, true, true, 1]);
+        assert.deepEqual(entries().slice(0, saved.length), saved);
+        assert.equal(readFileSync(receipt, 'utf8'), receiptBytes);
+        assert.equal(readFileSync(missingReceipt, 'utf8'), missingBytes);
+        assert.equal(readFileSync(lateReceipt, 'utf8'), lateBytes);
+        for (const [file, bytes] of driftReceipts) assert.equal(readFileSync(file, 'utf8'), bytes);
+        assert.equal(git('remote'), '');
+        await reopen();
+        await refused(owner, request('scope-land-replay', 'land'), /Land did not complete.*publication or cleanup/, 'bound Land with unverified effects cannot replay');
+        console.log(`PASS: native scope (pending edit, branch and HEAD), extension and retention non-starts kept both scope checks; first Land bound once at ${repairsUsed}/${repairLimit}; admitted Land with unverified effects held`);
+        continue;
+      }
+      if (role === 'land' && remainingEngineering) {
+        writeFileSync(pending, 'Controlled pending edit on the Engineer descendant.');
+        await refused(owner, request('scope-descendant-dirty', 'land'), /clean HEAD/, 'a later Engineer commit does not remove first Land scope preflight');
+        unlinkSync(pending);
+      }
+      const assignment = request(`scope-${role}`, role), beforeStarts = starts;
+      faux.setResponses([({ messages }) => {
+        const input = messages.flatMap(message => typeof message.content === 'string' ? [message.content] : message.content ?? [])
+          .map(block => typeof block === 'string' ? block : block.text ?? '').join('\n');
+        assert.ok(input.includes(decision) && input.includes(after) && input.includes(`Candidate: ${head}`));
+        if (role === 'reviewer') writeFileSync(report, `Controlled current Review on ${head}; not an independent verdict.\n`);
+        return ai.fauxAssistantMessage(`Controlled ${role} reachability. No real acceptance or publication.`);
+      }]);
+      const result = await call(owner, 'fight_build_stage', assignment);
+      assert.equal(result.isError, false, text(result));
+      const outcome = JSON.parse(text(result));
+      assert.deepEqual([outcome.head, outcome.role, outcome.repairsUsed, outcome.repairLimit, outcome.acceptance, starts - beforeStarts],
+        [head, role, repairsUsed, repairLimit, false, 1]);
+      if (role === 'reviewer') {
+        if (increase) assert.equal(readFileSync(outcome.priorReport.path, 'utf8'), prior);
+        await reopen();
+        await resume(); // Do not replay Review after its settlement.
+        assert.equal(entries().filter(entry => entry.data?.attempt === assignment.attempt).length, 2);
+      }
+    }
+    assert.equal(entries().filter(entry => entry.customType === 'fight-build-repair-allowance-v1').length, increase ? 1 : 0);
+    assert.equal(git('rev-parse', `${adoptedHead}^`), originalGit);
+    if (remainingEngineering) assert.equal(git('rev-parse', `${head}^`), adoptedHead);
+    assert.equal(git('rev-parse', branch), head);
+    console.log(`PASS: native TASK scope commit ${from} -> ${head}; original run, Review/QA/Land, history and ${repairsUsed}/${repairLimit} preserved across reloads (controlled only)`);
+  } finally { await owner.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); owner.dispose(); }
+}
+
+if (!candidateScope) {
+  await recoverInterruptedBuild(owner => verifyPublishedLand(false, owner));
+  await qualifyScopeBuild('TASK-00318', false);
+  await qualifyScopeBuild('TASK-00319', true);
+  await qualifyScopeBuild('TASK-00320', false, true);
+}
 // The cross-TASK fixture retires its checkout; use a different TASK/run for the standalone recovery case.
 await verifyPublishedLand();
 await verifyPublishedLand(false, undefined, true);
@@ -2112,16 +2416,18 @@ await verifyPublishedLand(false, undefined, true, 'retained-ready');
 await verifyPublishedLand(false, undefined, true, 'retained-ready-captured');
 await verifyPublishedLand(true);
 await exerciseSync({
-  fixture, root, git, fresh, refuse: refused, candidateScope,
-  async start() {
+  fixture, root, git, refuse: refused, candidateScope,
+  buildHistory: () => sdk.SessionManager.create(root, settingsData.sessionDir),
+  async start(task) {
     const { session } = await create();
-    publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: 'TASK-00561', checkout: root }));
+    publishWorkflow(session.sessionManager, new WorkflowAccess('sync', { taskId: task, checkout: root }));
     return session;
   },
   async stop(session) { await session.extensionRunner.emit({ type: 'session_shutdown', reason: 'quit' }); session.dispose(); },
   async dispatch(session, request, expectError = false) {
-    const result = await call(session, 'fight_build_stage', request);
+    const before = starts, result = await call(session, 'fight_build_stage', request);
     assert.equal(result.isError, expectError, text(result));
+    assert.equal(starts, before + 1);
     return JSON.parse(text(result));
   },
   respond: responses => faux.setResponses(responses),
