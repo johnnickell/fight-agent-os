@@ -174,62 +174,6 @@ final class SourceProtection
     }
 
     /**
-     * Returns a configured host path or false for ordinary Docker-managed storage
-     *
-     * @param array<string,mixed> $mount
-     * @param array<string,mixed> $volume
-     */
-    private static function volumeSource(array $mount, array $volume): string|false
-    {
-        $uncertain = 'Unknown Docker volume storage ownership: '.$volume['Name'];
-        Native::require(
-            ($mount['Driver'] ?? null) === 'local' && ($volume['Driver'] ?? null) === 'local'
-            && ($volume['Scope'] ?? null) === 'local' && array_key_exists('Options', $volume)
-            && is_string($volume['Mountpoint'] ?? null) && str_starts_with($volume['Mountpoint'], '/')
-            && ($mount['Source'] ?? null) === $volume['Mountpoint'],
-            $uncertain
-        );
-        $options = $volume['Options'];
-        if ($options === null || $options === []) {
-            return false;
-        }
-        Native::require(
-            is_array($options) && count($options) === 3 && ($options['type'] ?? null) === 'none'
-            && is_string($options['device'] ?? null) && is_string($options['o'] ?? null),
-            $uncertain
-        );
-        $flags = explode(',', $options['o']);
-        Native::require(
-            array_intersect($flags, ['bind', 'rbind']) !== []
-            && array_diff($flags, ['bind', 'rbind', 'ro', 'rw']) === [],
-            $uncertain
-        );
-
-        return $options['device'];
-    }
-
-    /**
-     * Checks a multiply linked mount source for aliases in the protected tree
-     */
-    private static function checkFileAlias(string $source, string $directory, string $container): void
-    {
-        $sourceMetadata = @stat($source);
-        Native::require(is_array($sourceMetadata), 'Docker bind path identity unavailable');
-        if (($sourceMetadata['mode'] & 0170000) === 0040000 || $sourceMetadata['nlink'] < 2) {
-            return;
-        }
-        foreach (self::tree($directory) as $path) {
-            clearstatcache(true, $path);
-            $entry = @lstat($path);
-            Native::require(is_array($entry), 'Docker bind alias check unavailable');
-            Native::require(
-                $entry['dev'] !== $sourceMetadata['dev'] || $entry['ino'] !== $sourceMetadata['ino'],
-                'Docker bind aliases the protected directory contents: '.substr($container, 0, 12)
-            );
-        }
-    }
-
-    /**
      * Checks for unqualified native host references before directory removal
      */
     public static function checkHostConsumers(string $main, string $directory): void
@@ -517,6 +461,62 @@ final class SourceProtection
             $status === 0,
             'Parent-mounted container process visibility unavailable with configured identity: '.$id
         );
+    }
+
+    /**
+     * Returns a configured host path or false for ordinary Docker-managed storage
+     *
+     * @param array<string,mixed> $mount
+     * @param array<string,mixed> $volume
+     */
+    private static function volumeSource(array $mount, array $volume): string|false
+    {
+        $uncertain = 'Unknown Docker volume storage ownership: '.$volume['Name'];
+        Native::require(
+            ($mount['Driver'] ?? null) === 'local' && ($volume['Driver'] ?? null) === 'local'
+            && ($volume['Scope'] ?? null) === 'local' && array_key_exists('Options', $volume)
+            && is_string($volume['Mountpoint'] ?? null) && str_starts_with($volume['Mountpoint'], '/')
+            && ($mount['Source'] ?? null) === $volume['Mountpoint'],
+            $uncertain
+        );
+        $options = $volume['Options'];
+        if ($options === null || $options === []) {
+            return false;
+        }
+        Native::require(
+            is_array($options) && count($options) === 3 && ($options['type'] ?? null) === 'none'
+            && is_string($options['device'] ?? null) && is_string($options['o'] ?? null),
+            $uncertain
+        );
+        $flags = explode(',', $options['o']);
+        Native::require(
+            array_intersect($flags, ['bind', 'rbind']) !== []
+            && array_diff($flags, ['bind', 'rbind', 'ro', 'rw', 'nodev', 'noexec', 'nosuid']) === [],
+            $uncertain
+        );
+
+        return $options['device'];
+    }
+
+    /**
+     * Checks a multiply linked mount source for aliases in the protected tree
+     */
+    private static function checkFileAlias(string $source, string $directory, string $container): void
+    {
+        $sourceMetadata = @stat($source);
+        Native::require(is_array($sourceMetadata), 'Docker bind path identity unavailable');
+        if (($sourceMetadata['mode'] & 0170000) === 0040000 || $sourceMetadata['nlink'] < 2) {
+            return;
+        }
+        foreach (self::tree($directory) as $path) {
+            clearstatcache(true, $path);
+            $entry = @lstat($path);
+            Native::require(is_array($entry), 'Docker bind alias check unavailable');
+            Native::require(
+                $entry['dev'] !== $sourceMetadata['dev'] || $entry['ino'] !== $sourceMetadata['ino'],
+                'Docker bind aliases the protected directory contents: '.substr($container, 0, 12)
+            );
+        }
     }
 
     /**
