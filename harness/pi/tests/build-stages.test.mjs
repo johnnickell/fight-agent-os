@@ -445,7 +445,7 @@ test('Land settles after retiring its own linked checkout', async t => {
 
 for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
   'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement',
-  'conflicting committed PR']) test(`Land settlement records local output: ${scenario}`, async t => {
+  'conflicting committed PR', 'interrupted PR checkpoint']) test(`Land settlement records local output: ${scenario}`, async t => {
   const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
   const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
@@ -552,13 +552,86 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   assert.deepEqual(first.localLand, { repo: 'fixture/target', head });
   assert.equal(first.reason, 'stage-publication-unverified');
   assert.equal(first.publication, undefined);
-  const freshLand = name => {
+  const freshLand = (name, input = head) => {
     request.attempt = join(dirname(request.context), name);
     mkdirSync(request.attempt);
     writeFileSync(join(request.attempt, 'request.md'), 'Continue only missing delivery.');
-    request.head = head;
+    request.head = input;
   };
   freshLand('continue-after-closeout');
+  if (scenario === 'interrupted PR checkpoint') {
+    const interrupted = await run(({ record, settle }) => {
+      push();
+      create(true);
+      writeFileSync(request.record, taskRecord('done', pr));
+      commit('Record the original PR');
+      push();
+      prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
+      record.status = 'aborted'; settle();
+    });
+    const pinned = prs[0].headRefOid;
+    assert.equal(interrupted.publicationPR, undefined);
+    assert.equal(interrupted.localLand.head, pinned);
+    assert.equal(interrupted.state, 'aborted');
+    const receipt = join(interrupted.attempt, 'sdk-outcome.json'), bytes = readFileSync(receipt);
+    freshLand('interrupt-again', pinned);
+    const later = await run(({ record, settle }) => {
+      writeFileSync(request.record, taskRecord('done'));
+      commit('Remove the TASK link after the pinned checkpoint');
+      push();
+      prs[0].headRefOid = git(request.checkout, 'rev-parse', 'HEAD');
+      record.status = 'aborted'; settle();
+    });
+    // Model an older second interruption whose preflight did not preserve the PR pin.
+    for (const { data } of entries.filter(({ data }) => data.attempt === later.attempt)) delete data.publicationPR;
+    writeFileSync(join(later.attempt, 'sdk-outcome.json'), JSON.stringify(later));
+    const descendant = later.localLand.head;
+    freshLand('verify-pinned-pr', descendant);
+    const originalPR = prepareStage(ctx, request, f.options);
+    assert.equal(originalPR.publication.closeout.pr, pr);
+    originalPR.publication.check();
+    for (const isDraft of [true, false]) {
+      Object.assign(prs[0], { url: pr.replace('/71', '/72'), isDraft });
+      assert.throws(() => prepareStage(ctx, request, f.options), /recorded PR.*\/71/);
+      assert.throws(() => originalPR.publication.check(), /recorded PR.*\/71/);
+      const local = prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout;
+      assert.deepEqual([local.state, local.localHead, local.head], ['local', head, descendant]);
+    }
+    prs[0].url = pr;
+    const refused = await run(({ record, settle }) => {
+      prs[0].url = pr.replace('/71', '/72');
+      record.status = 'completed'; settle();
+    });
+    assert.match(refused.publicationError, /competing open PR.*\/72/);
+    assert.equal(refused.publication, undefined);
+    assert.equal(refused.publicationPR, pr);
+    prs[0].url = pr;
+    freshLand('deliver-pinned-pr', descendant);
+    const delivered = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+    assert.equal(delivered.publication?.pr, pr);
+    assert.equal(delivered.publication?.head, descendant);
+    freshLand('recheck-completed-history', descendant);
+    assert.throws(() => prepareStage(ctx, request, f.options), /Only a fresh Engineer revision/);
+    // A completed receipt generated before checkpoint reconciliation also cannot bless a substitute.
+    const deliveredReceipt = join(delivered.attempt, 'sdk-outcome.json'), deliveredBytes = readFileSync(deliveredReceipt);
+    for (const { data } of entries.filter(({ data }) => data.attempt === delivered.attempt)) data.publicationPR = prs[0].url = pr.replace('/71', '/72');
+    delivered.publication.pr = prs[0].url;
+    writeFileSync(deliveredReceipt, JSON.stringify(delivered));
+    assert.throws(() => prepareStage(ctx, { ...request, role: 'engineer' }, f.options), /conflicting original PR identities/);
+    for (const { data } of entries.filter(({ data }) => data.attempt === delivered.attempt)) data.publicationPR = pr;
+    delivered.publication.pr = prs[0].url = pr;
+    writeFileSync(deliveredReceipt, deliveredBytes);
+    // A redraft after completed delivery now anchors to that completed checkpoint.
+    prs[0].isDraft = true;
+    const redrafted = await run(({ record, settle }) => { record.status = 'aborted'; settle(); });
+    assert.equal(redrafted.closeoutFrom, delivered.attempt);
+    freshLand('finish-pinned-readiness', descendant);
+    const ready = await run(({ record, settle }) => { prs[0].isDraft = false; record.status = 'completed'; settle(); });
+    assert.deepEqual(ready.publication, delivered.publication);
+    assert.deepEqual(readFileSync(receipt), bytes);
+    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [3, 1, 0, 5]);
+    return;
+  }
   if (conflictingPR) {
     assert.match(first.publicationError, /competing open PR.*\/71/);
     assert.equal(first.publicationPR, undefined);

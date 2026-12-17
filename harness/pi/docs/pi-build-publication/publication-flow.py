@@ -18,8 +18,8 @@ with Diagram(
         conversation = Node("Qualified, uncertain or read-only request\nContinue in conversation without claiming\nthe Build or allocating a checkout", nodeid="conversation")
         check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; resolve the PR from the receipt or committed TASK\nCheck PR identity before readiness; match its head to the live origin ref", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
-        closeout = Node("3a. Retained closeout | Keep commit and repair count\nCompare receipt with original intake or legacy context.\nCheck destinations, then compare PR history with the TASK\nat the exact retained Land commit and current head.", nodeid="closeout")
-        pending = Node("4a. Land continuation | Recheck at worker binding and settlement\nUse only missing authorized effects. For a redrafted PR,\nkeep the exact PR and head; only readiness can change.\nQualify outstanding cleanup separately.", nodeid="pending")
+        closeout = Node("3a. Retained closeout | Keep commit and repair count\nMatch the original repository and checkout. Verify settled receipts\nand ancestry for each applicable Land output after interruption.\nCompare their committed TASK links with live PR history.", nodeid="closeout")
+        pending = Node("4a. Land continuation | Use only missing authorized effects\nRecheck receipt history at worker binding. Settlement keeps the\nverified PR and checks the new head against the admitted head.\nA redraft keeps both PR and head; qualify cleanup separately.", nodeid="pending")
         local = Node("Hold the affected delivery step only\nContinue independently authorized local work", nodeid="local")
         retained = Node("3b. Retained checkout\nClaim original Build; verify latest published head\nor confirm matching pending edits\nA later Land can retain the restored checkout", nodeid="retained")
         restore = Node("3c. Open PR, restoration anchored to last Land\nConfirm permission to restore or reuse before claiming\nVerify retirement, exact PR and live origin ref\nSave path before allocating; reuse it on restart", nodeid="restore")
@@ -40,7 +40,7 @@ with Diagram(
     closeout >> Edge(label="Uncertain or ended publication") >> local
     pending >> Edge(label="Identity or effects changed") >> local
     pending >> Edge(label="Unchanged evidence") >> sdk
-    check >> Edge(label="Ready PR, retained checkout") >> retained
+    check >> Edge(label="Ready PR and matching settled history") >> retained
     check >> Edge(label="Retired or restored source, including later Land:\nqualified shortcut") >> conversation
     check >> Edge(label="Retired source or interrupted restoration; plain request") >> restore
     check >> Edge(label="Reopened after merge") >> merged

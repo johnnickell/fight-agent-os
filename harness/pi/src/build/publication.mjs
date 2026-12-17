@@ -20,7 +20,7 @@ const repoFor = base => {
   catch { return; } // A local-only target cannot supply a GitHub publication binding.
 };
 export { repoFor as originRepo };
-const boundLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
+export const boundLand = row => row?.workflow === 'build' && row.role === 'land' && row.admitted === true &&
   row.executionSettled === true && row.acceptance === false && sessionId.test(row.session) && row.session !== row.parent;
 export const completedLand = row => boundLand(row) && row.state === 'completed' && row.upstreamStatus === 'completed' && !row.reason;
 export const recoverableCloseout = row => boundLand(row) && row.route === 'upstream-sdk-stage' &&
@@ -65,13 +65,13 @@ const taskRecord = (base, head, path) => {
   try { return record(base, head, path); } catch { return null; }
 };
 
-function originalPR(row, head, { input, continuedPR } = {}) {
+export function originalPR(row, head, { input, continuedPR, checkpoints = [] } = {}) {
   const { base, task } = row;
   const retained = row.closeoutLocal?.head;
   if (retained) ancestor(base, retained, head);
   const path = `planning/tasks/${task.slice(5)}-TASK.md`;
-  const pins = new Set([row.publication?.pr, row.publicationPR, continuedPR].filter(Boolean));
-  for (const commit of new Set([input, retained, head])) {
+  const pins = new Set([row.publication?.pr, row.publicationPR, continuedPR, ...checkpoints.map(point => point.pr)].filter(Boolean));
+  for (const commit of new Set([input, retained, head, ...checkpoints.map(point => point.head)])) {
     if (!oid.test(commit)) continue;
     const doc = taskRecord(base, commit, path), pr = field(doc, 'pr');
     if (field(doc, 'id') === task && pr) pins.add(pr);
@@ -348,7 +348,7 @@ export function observeCloseout(row, repo, head, { settled = false, continuedPR 
 function verifyPublishedCommit(row, publication) {
   try {
     if (git(row.base, 'cat-file', '-t', publication.head) !== 'commit') throw new Error();
-    git(row.base, 'merge-base', '--is-ancestor', row.head, publication.head);
+    ancestor(row.base, row.head, publication.head);
   } catch { fail('The published head is not a local commit descending from the Land input'); }
 }
 
