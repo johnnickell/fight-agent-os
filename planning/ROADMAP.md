@@ -81,13 +81,15 @@ The next priority is finishing an isolated worktree without interrupting another
 stack behind. Keep the existing order of the remaining work. The [Board](tasks/BOARD.md) shows which parts can
 start.
 
-1. [Preserve ownership and recovery](tasks/00770-TASK.md). The [OrbStack runbook](../docs/engineering/LOCAL_TOOLING.md#qualify-a-live-docker-mount-on-orbstack)
-   explains why a running container can still read the original files after its configured path is replaced.
-   Keep source when the live backing or its relationship to a protected directory cannot be verified.
-2. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
+Use the [interrupted cleanup procedure](../docs/engineering/LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup)
+to recover the selected allocation without writing generated configuration. The [OrbStack runbook](../docs/engineering/LOCAL_TOOLING.md#qualify-a-live-docker-mount-on-orbstack)
+explains why a running container can still read the original files after its configured path is replaced.
+Keep source when the live backing or its relationship to a protected directory cannot be verified.
+
+1. [Ship the shared PHP tools and verified retirement](tasks/00771-TASK.md) in Agent OS. Verify selected Docker teardown
    before removing source. When live separation is unknown, keep the checkout, Git registration and recovery
    state while completing safe shutdown. Recheck native ownership on resume.
-3. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
+2. [Pilot Symfony and Laravel](tasks/00772-TASK.md), then [adopt in the remaining five projects](tasks/00773-TASK.md).
    Agent OS supplies versioned local tooling. Each repository owns its wrappers, storage policy, review and
    rollout. Compare time, holds and interventions while protecting peer data.
 
