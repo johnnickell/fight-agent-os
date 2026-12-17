@@ -19,6 +19,15 @@ bootstrap invitation and assignment use the canonical nil `SystemId`. Package `u
 `user.bootstrap_completed`. Shell trust, explicit confirmation and separate commits still apply; historical rows
 keep their original attribution.
 
+## Planned atomic replacement
+
+The [shared AccessControl baseline](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+selects the package's atomic `BootstrapSuperAdmin` as the adoption target. That target supersedes the separate-commit
+policy for future adoption, not for today's operators. The replacement must commit the pending User, both Role memberships,
+activation grant and required bootstrap evidence together, allow only one committed bootstrap per installation, and leave
+delivery until after commit. Confirmed rollback permits a rerun; uncertain commit requires inspection using the original User
+ID. Do not change the commands or retry policy below until Agent OS verifies the new package and native wiring.
+
 ## Prepare and confirm
 
 Restrict shell, checkout, Docker and database access to trusted operators. Verify the intended Compose project
