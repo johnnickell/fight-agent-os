@@ -4,6 +4,14 @@ Shared controls, branding, and human-account screens for Fight applications. The
 
 Install the published baseline with `npm install --save-exact @fight-systems/react-foundation@0.4.0`. The proposed `0.4.1` patch is unreleased. To test it before publication, pass the reviewed `.tgz` path to `npm install --save-exact` instead. Commit the host manifest and lockfile together when adopting a published version. Installing the library does not install account endpoints or provision users.
 
+## Planned shared form validation
+
+[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+sets the starter adoption target: extend the shared schema consumer with verified browser-safe Fight Common rules and a
+Formik adapter. Host endpoints deliver the published schema; React Foundation owns the reusable client validators. Compare
+client outcomes with actual PHP parser and validation behavior, and do not treat an unknown rule as passing. The host still
+validates all submissions. This does not expand the rule set or entry points of the current release.
+
 ## Use the public entry points
 
 - `@fight-systems/react-foundation/controls`: controls, public and error layouts, theme preference, and branding.
