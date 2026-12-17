@@ -1,2 +1,2 @@
-FROM php:8.5.12-cli-alpine@sha256:1ff5b45922ab30f418447c6089dbe2eba5f01e0b2742863d0327ac349305d70f
+FROM php:8.5.14-cli-alpine@sha256:755185a237adfcc08c5ba8455be1019b20a58ffb39ee6ae9fd2ce9585961b0e6
 RUN apk add --no-cache git

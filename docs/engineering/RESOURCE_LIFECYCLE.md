@@ -101,7 +101,10 @@ only `PROJECT_BASE` from the invoking checkout or its environment; it does not s
 The first invocation on macOS or Linux (arm64 or x86-64) uses Git, curl, tar and a SHA-256 tool
 (`sha256sum` or `shasum`) to download and verify the pinned StaticPHP CLI archive. It caches the executable
 under the repository's Git common directory (`fight-runtime-php/`), shared by its registered checkouts.
-Later invocations use the cached executable without downloading it. Docker, Git, Worktrunk and other native
+Later invocations use the executable for that archive's checksum without downloading it. Docker image
+updates do not change this cache. The host bootstrap still pins PHP 8.5.8: StaticPHP has not supplied
+verified 8.5.14 archives for the supported platforms. Do not substitute system PHP or treat the host
+launcher as evidence of the patched application runtime. Docker, Git, Worktrunk and other native
 tools remain prerequisites of the operations that call them. The CLI runs on the host so it sees native
 Git registration, filesystem ownership, ACLs and active source consumers.
 

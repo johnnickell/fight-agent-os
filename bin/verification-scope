@@ -10,10 +10,10 @@ if [ -n "$git_context" ]; then
     unset $git_context
 fi
 
-# PhpSourceInventory uses typed class constants (PHP 8.3).
+# Keep the PHP 8.3 minimum for typed constants, but skip stale 8.5 installations.
 # Probe tools and checkout metadata, not the requested refs: missing history is a selector result.
 probe='
-    php -n -r '\''exit(PHP_VERSION_ID >= 80300 && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") && function_exists("fnmatch") ? 0 : 1);'\'' &&
+    php -n -r '\''exit(PHP_VERSION_ID >= 80300 && (PHP_VERSION_ID < 80500 || PHP_VERSION_ID >= 80514) && PHP_SAPI === "cli" && function_exists("proc_open") && function_exists("proc_close") && function_exists("fnmatch") ? 0 : 1);'\'' &&
     top=$(git --no-optional-locks --no-replace-objects rev-parse --path-format=absolute --show-toplevel) &&
     [ "$top" = "$1" ]
 '
@@ -45,7 +45,7 @@ if containers=$(docker ps --no-trunc --filter status=running \
     done
 fi
 
-image=fight-agent-os-planning:8.5.12
+image=fight-agent-os-planning:8.5.14
 if ! docker image inspect "$image" >/dev/null; then
     echo 'Verification tooling image unavailable; run ./bin/planning-check --setup first.' >&2
     exit 1

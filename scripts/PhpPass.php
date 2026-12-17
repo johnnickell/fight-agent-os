@@ -18,6 +18,9 @@ final class PhpPass
      */
     public static function run(string $root, callable $execute): int
     {
+        if (PHP_VERSION_ID < 80514) {
+            throw new RuntimeException('PHP verification requires PHP 8.5.14 or newer. Rebuild the PHP tooling.');
+        }
         if (!extension_loaded('xdebug')) {
             throw new RuntimeException('PHP verification requires installed Xdebug. See docs/engineering/BUILD.md.');
         }
