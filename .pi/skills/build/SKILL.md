@@ -193,12 +193,14 @@ retain referenced leaves and name the exact remaining action. Never substitute s
 ### Simplify a completed change
 
 Only a new [simplify request](../simplify/SKILL.md) starts this optional work. It is not a repair or an extra
-ordinary Build stage. Record the exact request, base/head, full change under consideration, and all delivery
-limits in the existing Build ledger and stage assignments. Put each ongoing restriction on its own
-`- Operator limit:` line, for example `- Operator limit: no push` or
-`- Operator limit: do not restore a checkout`. Native Simplify holds unclear recorded restrictions for
-resolution before changing source or delivering. Preserve the first prepared start, original reports, role
-pins, repair allowance and approvals. Distinguish historical and current proof.
+ordinary Build stage. Carry the exact request, base/head, full change and delivery limits in the existing
+run evidence and stage assignments. Native recovery records the cleanup request in the owning session.
+It recognizes only complete ledger entries `- Operator limit: no push` and
+`- Operator limit: do not restore a checkout` as native restrictions. Other prose, including compound limits
+and old request or decision notes, goes to read-only resolution before checkout changes or dispatch. Read the
+original evidence, continue only effects it clearly permits, and ask only about unresolved effects. Do not
+rewrite old decisions or use ordinary Build as a shortcut around a hold. A bare cleanup request does not lift
+an earlier limit. Preserve the first prepared start, original reports, role pins, repair allowance and approvals.
 
 - **Unpublished candidate:** reuse its verified Build, clean checkout and exact settled commit. Start fresh
   Engineer with `repair: false`. Keep the same branch and outstanding obligations. Authorize Land only if the

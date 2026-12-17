@@ -214,6 +214,12 @@ export default function installWorkflow(pi: ExtensionAPI) {
   const restorationPath = (run: RecoveredBuild) => run.publication?.removed ||
     (run.restoration && run.restoration.afterEntry === run.latest);
   const resumeRecovered = async (ctx: ExtensionContext, { run, requestedCheckout, revision, simplify }: PendingBuild): Promise<Recovery> => {
+    const checkCleanupLimits = (verified: RecoveredBuild, restoring = false) => {
+      if (!simplify) return;
+      const limits = recordedSimplifyLimits(verified.ledger);
+      if (limits.unresolved) throw Error('The recorded operator authority is unresolved. Resolve it read-only before continuing cleanup.');
+      if (restoring && limits.noCheckout) throw Error('The recorded checkout limit holds restoration. Resolve the specific limit before restoring source.');
+    };
     const saveSimplify = (verified: RecoveredBuild) => {
       const entries = ctx.sessionManager.getEntries();
       const active = activeSimplify(entries, verified.task);
@@ -230,7 +236,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       const afterEntry = entries.findLast(entry => simplifyAttempt(entry, verified.task))?.id;
       if (!afterEntry) throw Error('The original Build attempt is missing');
       pi.appendEntry(simplifyType, { task: verified.task, context: verified.context, head, branch, afterEntry,
-        restoredForCleanup: !!run.publication?.removed, ...request });
+        ...request, restoredForCleanup: !!restorationPath(run) });
     };
     const recheck = () => locateBuild(ctx, run.task, undefined, !!simplify);
     let current = run;
@@ -238,9 +244,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
     if (revision && restorationPath(run)) {
       current = await recheck();
       if (!isDeepStrictEqual(current, run)) throw Error('The original Build or exact open publication changed while resuming.');
-      if (simplify && recordedSimplifyLimits(current.ledger).noCheckout) {
-        throw Error('The recorded checkout limit holds restoration. Resolve the specific limit before restoring source.');
-      }
+      checkCleanupLimits(current, true);
       if (!await selectRecovered(ctx, current, requestedCheckout, { restore: true })) return false;
       saveSimplify(current);
       ctx.ui.notify(publicationDetails(current, ''), 'info');
@@ -283,6 +287,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
         throw Error('The original Build or checkout changed. Preserve pending work and verify the cleanup subject.');
       }
     }
+    checkCleanupLimits(current);
     if (!await selectRecovered(ctx, current, requestedCheckout, { edits: approvedEdits })) return false;
     saveSimplify(current);
     return { run: current, approvedEdits };
@@ -449,8 +454,8 @@ export default function installWorkflow(pi: ExtensionAPI) {
             if (explicitBranch && explicitBranch !== (run.publication ?? merged ?? run.previous)?.branch) {
               throw Error('The requested branch does not match the verified Build');
             }
-            if (simplify && run.limits?.unresolved) {
-              return { action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nRead the verified Build ledger at ${run.ledger}. Resolve the recorded operator limit before changing the checkout, dispatching a stage or publishing. No native writes or dispatch occurred.` };
+            if ((simplify || run.simplification && !run.cleanNoOp) && run.limits?.unresolved) {
+              return { action: 'transform' as const, text: `/skill:simplify ${task}\n\nOperator request: ${text}\nThe recorded operator authority needs read-only resolution. Read the original Build ledger at ${run.ledger} and its decision evidence. Do not claim the run, change source, dispatch a stage or publish until the affected effects are verified. Do not rewrite the original decision to pass native intake. No native writes or dispatch occurred.` };
             }
             if (simplify && merged && !run.reopening) {
               if (run.limits?.noCheckout) throw Error('The recorded checkout limit holds follow-up preparation. Resolve the specific limit before allocating source.');

@@ -21,14 +21,19 @@ export function activeSimplify(entries, task) {
   return { scope, stages, engineer, noOp };
 }
 
-// Explicit restrictions in the existing ledger fence native effects. Unclassified limit entries
-// require conversational resolution rather than assuming that either effect is allowed.
+// Older ledgers can record permissions in any prose. Only complete, known records
+// can pass native intake; recognizing part of a sentence grants nothing.
 export function simplifyLimits(ledger) {
-  const noPush = /\b(?:no[- ]push|local[- ]only|(?:do not|don['’]t|never|without)\s+(?:push|publish|open a (?:PR|pull request)))\b/i;
-  const noCheckout = /\b(?:leave|keep)\b[^.!?\n]*\b(?:worktree|checkout)\b[^.!?\n]*\bretired\b|\b(?:do not|don['’]t|never|without|no)\s+(?:create|allocate|restore|add|recreate)\b[^.!?\n]*\b(?:worktree|checkout)\b/i;
-  const unresolved = [...ledger.matchAll(/^\s*[-*]?\s*Operator limits?:\s*(.+)$/gim)]
-    .some(([, limit]) => !noPush.test(limit) && !noCheckout.test(limit));
-  return { unresolved, noPush: unresolved || noPush.test(ledger), noCheckout: unresolved || noCheckout.test(ledger) };
+  const lines = ledger.split('\n').map(line => line.trim()).filter(Boolean);
+  const noPush = '- Operator limit: no push';
+  const noCheckout = '- Operator limit: do not restore a checkout';
+  const prefix = '- Prepared start: ';
+  const prepared = lines.filter(line => line.startsWith(prefix));
+  let start;
+  try { if (prepared.length === 1) start = JSON.parse(prepared[0].slice(prefix.length)); } catch { /* Hold malformed evidence. */ }
+  const unresolved = !start || Object.keys(start).sort().join(',') !== 'branch,checkout,head,repairLimit,repairsUsed' ||
+    lines.some(line => line !== prepared[0] && line !== noPush && line !== noCheckout && !/^\[Land handoff\]\([^\s()]+\)$/.test(line));
+  return { unresolved, noPush: lines.includes(noPush), noCheckout: lines.includes(noCheckout) };
 }
 
 export function checkSimplifyStage(entries, request, checkClean, closeout, limits = () => ({})) {
@@ -37,7 +42,10 @@ export function checkSimplifyStage(entries, request, checkClean, closeout, limit
   if (!active) return false;
   const { scope, stages, engineer } = active;
   if (scope.context !== request.context || scope.branch !== request.branch) throw Error('Simplify must keep the original Build run and branch');
-  if (request.role === 'land' && (scope.noPush || limits().noPush)) throw Error('Simplify is local only; the operator excluded publication');
+  const recorded = limits();
+  if (recorded.unresolved) throw Error('Simplify recorded operator authority is unresolved; read the original decision before proceeding');
+  if (recorded.noCheckout && scope.restoredForCleanup) throw Error('The recorded checkout limit holds work in the restoration');
+  if (request.role === 'land' && (scope.noPush || recorded.noPush)) throw Error('Simplify is local only; the operator excluded publication');
   if (!engineer) {
     if (request.role !== 'engineer' || request.repair || request.head !== scope.head) {
       throw Error('Start simplification with fresh Engineer on the verified head, without a repair debit');
