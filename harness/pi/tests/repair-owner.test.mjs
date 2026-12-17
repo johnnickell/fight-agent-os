@@ -11,6 +11,9 @@ import { stageHistory } from '../src/build/history.mjs';
 import { publishWorkflow } from '../src/build/authority.mjs';
 import { capturePublication, initialPublication, landOutputHead, publicationDiff, reopenedTask } from '../src/build/publication.mjs';
 
+const readiness = (attempt, { pr, baseBranch, head }) => ({ attempt, pr, baseBranch, head,
+  action: 'mark-ready-attempted', hosted: { status: 'passed', runs: [{ url: 'https://github.com/fixture/target/actions/runs/1', head }] } });
+
 function fixture(t) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'build recovery ')));
   t.after(() => rmSync(base, { recursive: true, force: true }));
@@ -382,7 +385,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           provider: 'fixture', model: role, thinking: 'medium', requestDigest: 'd'.repeat(64) };
         const outcome = { ...identity, admitted: true, executionSettled: true, state: 'completed', upstreamStatus: 'completed',
           session: randomUUID(), reason: null, acceptance: false,
-          effective: { provider: identity.provider, model: identity.model, thinking: identity.thinking }, ...extra };
+          effective: { provider: identity.provider, model: identity.model, thinking: identity.thinking },
+          ...(typeof extra === 'function' ? extra(identity) : extra) };
         attempts.push(attemptEntry({ ...identity, executionSettled: false }), attemptEntry(outcome));
         writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
         writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, ...attempts]
@@ -409,6 +413,36 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       let repaired;
       try {
         await expectUnexpectedReadyHeld();
+        const beforePending = readFileSync(file);
+        try {
+          const delivery = admit(deliver);
+          rows = undefined;
+          let publicationError;
+          assert.throws(() => capturePublication(deliver, draft, b), error => {
+            publicationError = error.message;
+            return /could not be read/.test(publicationError);
+          });
+          record(deliver, { state: 'error', reason: 'stage-publication-unverified', publicationError });
+          setPR({ isDraft: true });
+          assert.equal((await resolve()).publication.draft, true);
+          assert.equal(admit(deliver).cleanupOnly, false);
+          // The flag changes externally. Land stopped without a readiness attempt.
+          await expectUnexpectedReadyHeld(delivery);
+          setPR({ isDraft: false });
+          const { attempt } = attempts.at(-1).data;
+          const valid = readiness(attempt, draft);
+          for (const invalid of [undefined, { ...valid, attempt: anchor.data.attempt }, { ...valid, pr: `${pr}1` },
+            { ...valid, baseBranch: 'delivery' }, { ...valid, action: undefined },
+            { ...valid, hosted: { status: 'pending' } }, { ...valid, hosted: { status: 'failed' } },
+            { ...valid, hosted: { status: 'passed', runs: [{ ...valid.hosted.runs[0], head: a }] } }]) {
+            assert.throws(() => capturePublication({ ...deliver, attempt, landReadiness: invalid }, draft, b), mustStayDraft);
+          }
+        } finally {
+          setPR({ isDraft: true });
+          writeFileSync(file, beforePending);
+          attempts.splice(-2);
+          rmSync(created.pop(), { recursive: true });
+        }
         admit(qa).check();
         record(qa);
         assert.deepEqual([(await resolve()).publication.head, (await resolve()).repairsUsed], [b, 1]);
@@ -473,7 +507,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           unresolvedPublication.publicationError = error.message;
           return /could not be read/.test(error.message);
         });
-        const lost = record(revised, unresolvedPublication, advanced);
+        const lost = record(revised, ({ attempt }) => ({ ...unresolvedPublication, landReadiness: readiness(attempt, advanced) }), advanced);
         setReady();
         const stillLocal = await resolve();
         assert.deepEqual([stillLocal.revisionReady, stillLocal.publication.draft], [false, undefined]);
@@ -545,8 +579,11 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
           writeFileSync(file, savedBeforeLand);
         }
         setReady();
-        const ready = capturePublication(revised, revisedDelivery.publication);
-        record(revised, { publication: ready }, advanced);
+        const captured = record(revised, identity => {
+          const landReadiness = readiness(identity.attempt, advanced);
+          return { landReadiness, publication: capturePublication({ ...identity, landReadiness }, revisedDelivery.publication) };
+        }, advanced);
+        const ready = captured.publication;
         const next = await resolve();
         assert.deepEqual([next.revisionReady, next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed],
           [true, pr, repaired, undefined, 2]);
@@ -1096,12 +1133,13 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     const saved = [];
     const settle = (label, changes = {}) => {
       const attempt = join(resumed.run, label);
-      const row = JSON.parse(JSON.stringify({ ...engineer.data, reason: null, acceptance: false, ...changes, attempt }));
+      const row = JSON.parse(JSON.stringify({ ...engineer.data, reason: null, acceptance: false,
+        ...(typeof changes === 'function' ? changes(attempt) : changes), attempt }));
       const result = { ...engineer, id: randomUUID(), data: row };
       mkdirSync(attempt); saved.push(attempt);
       writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(row));
       const { settledCandidate, state, executionSettled, admitted, reason, acceptance, id, session, effective, upstreamStatus,
-        publicationError, publicationAdmissionError, landHead, priorReportError, reportRetentionError, priorReportExpected, ...identity } = row;
+        publicationError, publicationAdmissionError, landHead, landReadiness, priorReportError, reportRetentionError, priorReportExpected, ...identity } = row;
       const dispatch = { ...result, id: randomUUID(), data: { ...identity, executionSettled: false } };
       const pair = row.state === 'not-started' ? [result] : [dispatch, result];
       appendFileSync(file, pair.map(value => JSON.stringify(value) + '\n').join(''));
@@ -1156,7 +1194,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         const history = [...afterPush, ...draft];
         const admission = initialPublication(land, 'develop', path, data.merged.pr, openPR);
         checkPublicationStage(ctx, land, history).check();
-        const lostLand = (label, extra) => {
+        const lostLand = (label, extra, ready = false) => {
           const input = { ...land, ...extra };
           replacementUnavailable = true;
           let publicationError;
@@ -1166,9 +1204,10 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           });
           const landHead = landOutputHead(input);
           replacementUnavailable = false;
-          return settle(label, { ...input, settledCandidate: undefined, landRecord: path, landAdmission: admission,
-            landHead, publicationError, state: 'error', reason: 'stage-publication-unverified', id: 'fixture-land',
-            upstreamStatus: 'completed', session: randomUUID(), effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
+          return settle(label, attempt => ({ ...input, settledCandidate: undefined, landRecord: path, landAdmission: admission,
+            landHead, publicationError, ...(ready && { landReadiness: readiness(attempt, { ...admission, head: landHead }) }),
+            state: 'error', reason: 'stage-publication-unverified', id: 'fixture-land', upstreamStatus: 'completed', session: randomUUID(),
+            effective: { provider: land.provider, model: land.model, thinking: land.thinking } }));
         };
         const lost = lostLand('replacement-first-land-lost');
         history.push(...lost);
@@ -1228,6 +1267,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
             writeFileSync(file, beforeCapture);
             rmSync(saved.pop(), { recursive: true });
           }
+          const beforeLost = readFileSync(file);
           history.push(...lostLand('replacement-closeout-lost', { deliveryPublication: followup.publication }));
           const pending = await expectDraft(closed, closed);
           for (const [patch, pattern] of [[{ url: `${openPR}1` }, /competing open PR/i],
@@ -1251,18 +1291,28 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           assert.throws(pending.check, /original merged publication changed/i);
           state = 'MERGED';
           replacementPR = { ...replacementPR, isDraft: false };
+          await assert.rejects(resolve, /must stay in draft until Land verifies readiness/);
+          assert.throws(pending.check, /must stay in draft until Land verifies readiness/);
+          // Compare a different settlement of this exact closeout: Land actually attempted readiness.
+          history.splice(-2);
+          writeFileSync(file, beforeLost);
+          rmSync(saved.pop(), { recursive: true });
+          history.push(...lostLand('replacement-closeout-ready-lost', { deliveryPublication: followup.publication }, true));
           assert.equal((await resolve()).publication.draft, undefined);
           const recoveredBinding = checkPublicationStage(ctx, atCloseout, history);
           assert.equal(recoveredBinding.closeoutHead, closed);
           recoveredBinding.check();
           await t.test('captured readiness allows authorized cleanup on the exact replacement', async () => {
-            const ready = capturePublication({ ...atCloseout, deliveryPublication: { ...recoveredBinding.publication, draft: true } },
-              recoveredBinding.publication, closed);
             const beforeReady = readFileSync(file);
-            const settledReady = settle('replacement-ready-captured', { ...atCloseout, landRecord: path,
-              settledCandidate: undefined, publication: ready, deliveryPublication: { ...ready, draft: true },
-              state: 'completed', reason: null, id: 'fixture-ready', upstreamStatus: 'completed', session: randomUUID(),
-              effective: { provider: land.provider, model: land.model, thinking: land.thinking } });
+            const settledReady = settle('replacement-ready-captured', attempt => {
+              const deliveryPublication = { ...recoveredBinding.publication, draft: true };
+              const landReadiness = readiness(attempt, deliveryPublication);
+              const publication = capturePublication({ ...atCloseout, attempt, deliveryPublication, landReadiness }, deliveryPublication, closed);
+              return { ...atCloseout, landRecord: path, settledCandidate: undefined, publication, deliveryPublication, landReadiness,
+                state: 'completed', reason: null, id: 'fixture-ready', upstreamStatus: 'completed', session: randomUUID(),
+                effective: { provider: land.provider, model: land.model, thinking: land.thinking } };
+            });
+            const ready = settledReady.at(-1).data.publication;
             try {
               const start = () => checkPublicationStage(ctx, atCloseout, [...history, ...settledReady]);
               assert.equal((await resolve()).publication.head, closed);
@@ -1374,7 +1424,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           await t.test('retired follow-up with a lost read rechecks the original merged publication', async () => {
             const beforeCleanup = readFileSync(file);
             settle('replacement-cleanup-lost', { ...atCloseout, landRecord: path, settledCandidate: undefined,
-              deliveryPublication: { ...recoveredBinding.publication, draft: true },
+              cleanupOnly: true, landAdmission: recoveredBinding.publication,
               publicationError: 'Publication could not be read from GitHub', state: 'error', reason: 'stage-publication-unverified',
               id: 'fixture-cleanup', upstreamStatus: 'completed', session: randomUUID(),
               effective: { provider: land.provider, model: land.model, thinking: land.thinking } });

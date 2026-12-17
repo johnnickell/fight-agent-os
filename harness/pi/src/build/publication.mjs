@@ -225,6 +225,18 @@ function checkedBase(row, expected) {
   return expected;
 }
 
+// Land owns the policy and action evidence. A forge flag can confirm the result, not supply that evidence.
+export function verifyDraftReadiness(row, publication) {
+  const { attempt, pr, baseBranch, head, action, hosted } = row.landReadiness ?? {};
+  const proof = hosted?.status === 'passed' && Array.isArray(hosted.runs) && hosted.runs.length > 0 &&
+    hosted.runs.every(run => run?.head === head && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/[1-9]\d*$/.test(run.url)) ||
+    hosted?.status === 'not-required' && typeof hosted.policy === 'string' && hosted.policy.trim() && hosted.runs === undefined;
+  if (!row.attempt || attempt !== row.attempt || action !== 'mark-ready-attempted' ||
+      pr !== publication.pr || baseBranch !== publication.baseBranch || head !== publication.head || !proof) {
+    fail(`The original PR must stay in draft until Land verifies readiness for the exact head. Hold delivery and cleanup: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR`);
+  }
+}
+
 export function capturePublication(row, expected, exactHead) {
   const publication = observeOpen(row, checkedBase(row, expected));
   if (!publication) {
@@ -244,6 +256,7 @@ export function capturePublication(row, expected, exactHead) {
     verifyPublishedCommit(row, publication);
   }
   if (expected?.draft || row.deliveryPublication?.draft || publication.draft) draftCloseoutHead(row, publication);
+  if (!publication.draft && (expected?.draft || row.deliveryPublication?.draft)) verifyDraftReadiness(row, publication);
   return publication;
 }
 
@@ -387,7 +400,10 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
       verifyPublishedCommit(row, publication);
     } else if (publication.head !== candidate.head) fail('Original checkout and published PR head disagree');
     if (publication.draft && !row.publication.draft) fail('The recorded ready publication reverted to a draft');
-    if (row.landAdmission?.draft || row.deliveryPublication?.draft) draftCloseoutHead(row, publication);
+    if (row.landAdmission?.draft || row.deliveryPublication?.draft) {
+      draftCloseoutHead(row, publication);
+      if (!row.cleanupOnly && !publication.draft && !row.publication.draft) verifyDraftReadiness(row, publication);
+    }
     if (row.cleanupOnly && ![row.head, row.landAdmission?.head].every(head => publication.head === head)) fail('The ready cleanup head changed');
     if (row.cleanupOnly || row.landAdmission?.draft || row.deliveryPublication?.draft) verifyDeliveryRef(row, publication);
     return publication;

@@ -41,8 +41,9 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    acceptance and applicable QA pass, mark the TASK `done`, refresh planning and publish a non-draft PR.
    Reuse the exact subject draft if one exists. If target policy requires hosted proof before readiness, verify the
    scoped run on Land's own final head, not just the implementation head; keep that PR in draft while required
-   proof is pending, failed or unverified. Verify live identity again before marking the same PR ready once. On
-   interruption inspect the existing remote ref, PR and run, and finish only missing effects. If the exact
+   proof is pending, failed or unverified. Verify live identity again before marking the same PR ready once.
+   When bound to Build on a draft, [record the actual readiness attempt](#record-the-build-readiness-attempt)
+   in the existing Land handoff before cleanup. On interruption inspect the existing remote ref, PR and run, and finish only missing effects. If the exact
    closeout is already pushed, use the original implementation's acceptance evidence and the verified
    administrative delta. Do not recreate closeout or ask for fresh Review just to finish readiness. If required
    checks reveal an in-scope defect, keep the same PR in draft while Work repairs it. If QA needs a hosted run
@@ -104,6 +105,23 @@ planning edits, local reconciliation and explicitly authorized delivery for othe
    neither a disclosure nor cleanup implies an advisory was fixed. Verify postconditions yourself;
    a helper exit, successful PR or technical acceptance is not complete cleanup. No tracked cleanup-result loop,
    persistent delivery queue, routine post-merge maintenance, remote-ref deletion, archive, release or deployment.
+
+## Record the Build readiness attempt
+
+When Build admitted Land on a draft, use `land.md` in the assigned canonical TASK run. Immediately after
+actually invoking the readiness write, record one `Readiness: ` line with a single JSON object. Do this before
+cleanup, even if the write's response is lost; preserve the other handoff evidence. Use the exact absolute
+`attempt` from the trusted stage binding, the canonical `pr` URL, `baseBranch`, full final `head`, and
+`"action":"mark-ready-attempted"`. For `hosted`, record `status: "passed"` and `runs`, listing each required
+run's GitHub Actions run `url` and full actually tested `head`. In the handoff prose, cite the tested checkout,
+event and required jobs. If the target does not require hosted proof before readiness, instead record
+`hosted` with `status: "not-required"` and a `policy` string citing the target rule. Merge-only checks are not
+proof for readiness. Never write this line for a planned or skipped action, pending or failed required proof,
+or a forge flag that changed without this Land action. Replace a stale `Readiness: ` line, not prior verdicts.
+
+Build matches this handoff to the settled attempt and verifies the live result separately. If the handoff lacks
+evidence or disagrees, route the gap to authorized Land: reconcile the actual original action and exact hosted
+proof without changing the PR or repeating the write. Keep delivery and cleanup on hold until verified.
 
 ## GitHub-native artifact attachments
 

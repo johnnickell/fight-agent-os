@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { checkoutRemoved, completedLand, draftCloseoutHead, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyPublication, verifyReadyCleanup } from './publication.mjs';
+import { checkoutRemoved, completedLand, draftCloseoutHead, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyDraftReadiness, verifyPublication, verifyReadyCleanup } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
@@ -495,8 +495,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     // The published draft and local candidate can diverge while a confirmed defect is being repaired.
     // Recover both from the original draft and its matched settlements, never from live HEAD alone.
     let published = anchor.publication, supplied;
-    // Only a matched Land whose final read failed can explain ready after the last recorded draft.
-    let readinessHead = recovered ? published.head : undefined;
+    // A matched lost read can locate the exact Land output. It does not prove readiness.
+    let lostReadHead = recovered ? published.head : undefined;
     let deliveryHead = published.head, deliveryReviewed = false, repairsUsed = anchor.repairsUsed;
     for (let i = index + 1; i < attempts.length; i++) {
       const start = attempts[i], dispatch = start.data;
@@ -513,7 +513,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         throw Error('The delivery attempt does not match the original draft');
       }
       checkReceipt(outcome);
-      readinessHead = !preflightRefusal && unverifiedDraftLand(outcome) && !outcome.cleanupOnly &&
+      lostReadHead = !preflightRefusal && unverifiedDraftLand(outcome) && !outcome.cleanupOnly &&
         dispatch.publicationBase === outcome.publicationBase && isDeepStrictEqual(dispatch.deliveryPublication, outcome.deliveryPublication) ?
         outcome.head : undefined;
       if (outcome.deliveryPublication.head !== published.head) {
@@ -546,18 +546,21 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (!recovered) checkReceipt(anchor);
     const removed = checkoutRemoved(anchor);
     if (removed && !closeoutHead) throw Error('The checkout was retired without a verified TASK closeout');
-    if (removed && previous !== row && previous.publicationError && readinessHead !== published.head) {
+    if (removed && previous !== row && previous.publicationError && lostReadHead !== published.head) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }
     if (!removed) requireRegisteredCheckout(cwd, anchor);
     const candidate = !removed && readCandidate(anchor.checkout);
     if (candidate && candidate.branch !== anchor.branch) throw Error('The original draft branch changed');
-    const recoverLostRead = readinessHead === published.head;
+    const recoverLostRead = lostReadHead === published.head;
     const actual = recoverLostRead ? recoverDraftDelivery(previous, published, removed) :
       removed && !recovered && published.head === anchor.publication.head && !supplied ? recoverPublication(anchor, candidate, true) :
       reconcileDraft(anchor, published, supplied, recovered || !closeoutHead);
     if (!actual.draft && !closeoutHead) throw Error('The PR is ready without a verified TASK closeout');
-    if (!actual.draft && !recoverLostRead) throw Error('The original PR must stay in draft until Land verifies readiness for the exact head');
+    if (!actual.draft) {
+      if (!recoverLostRead) throw Error('The original PR must stay in draft until Land verifies readiness for the exact head');
+      verifyDraftReadiness(previous, actual);
+    }
     if (removed && (actual.draft || !recoverLostRead && actual.head !== anchor.publication.head)) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }

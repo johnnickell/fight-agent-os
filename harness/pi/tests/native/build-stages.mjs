@@ -959,6 +959,10 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         assert.equal(readFileSync(draft, 'utf8'), a);
       }
     }
+    const readinessEvidence = (attempt, head) => ({ attempt, pr, baseBranch, head, action: 'mark-ready-attempted',
+      hosted: { status: 'passed', runs: [{ url: 'https://github.com/fight-fixtures/publication/actions/runs/1', head }] } });
+    const recordReadiness = (attempt, head) => `mkdir -p '${evidenceDir}' && printf '%s\\n' ` +
+      `'Readiness: ${JSON.stringify(readinessEvidence(attempt, head))}' >> '${join(evidenceDir, 'land.md')}'`;
     const closeoutRecord = planning.replace('status: ready-for-agent', `status: done\npr: ${pr}`);
     faux.setResponses(unchanged ? [readSkill('land', child), () => shell(loseRead ? `touch '${draft}-offline'` : `test "$(git rev-parse HEAD)" = ${a}`), response] : [
       () => {
@@ -981,7 +985,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         if (firstLand) {
           writeFileSync(tested, head);
           const createDraft = firstLand === 'no-pr' ? ` && ${fixtureGh} pr create --draft --base ${baseBranch} --head ${branch}` : '';
-          return shell(`git push origin HEAD:refs/heads/${branch}${createDraft} && ${fixtureGh} run watch ${head} && ${fixtureGh} pr ready '${pr}'${keepCheckout ? '' : ` && ${retire}`}${loseRead ? ` && touch '${draft}-offline'` : ''}`);
+          return shell(`git push origin HEAD:refs/heads/${branch}${createDraft} && ${fixtureGh} run watch ${head} && ${fixtureGh} pr ready '${pr}' && ${recordReadiness(attempt, head)}${keepCheckout ? '' : ` && ${retire}`}${loseRead ? ` && touch '${draft}-offline'` : ''}`);
         }
         return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}'${draftJourney ? '' : ` && ${retire}`}`);
       }],
@@ -1070,7 +1074,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         assert.equal(existsSync(`${draft}-ready`), false);
         writeFileSync(tested, b);
         const finished = await subsequent('land', 'ready-b-once', b,
-          `${fixtureGh} run watch ${b} && ${fixtureGh} pr ready '${pr}' && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`,
+          `${fixtureGh} run watch ${b} && ${fixtureGh} pr ready '${pr}' && ${recordReadiness(join(run, 'ready-b-once'), b)} && git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`,
           /do not repeat closeout/);
         assert.deepEqual(finished.publication, { pr, baseBranch, branch, head: b });
         assert.equal(git('rev-list', '--count', `${a}..${b}`), '1');
@@ -1204,6 +1208,28 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', b], { stdio: 'pipe' }));
               console.log('PASS: an unexpected same-head ready flag neither recovers delivery nor admits cleanup');
             } finally { unlinkSync(`${draft}-ready`); }
+            const pending = await next('land', 'pending-land-lost-read', `! ${fixtureGh} run watch ${b} && touch '${draft}-offline'`, true);
+            assert.match(pending.publicationError, /could not be read/);
+            assert.equal(pending.landReadiness, undefined);
+            unlinkSync(`${draft}-offline`);
+            assert.equal((await recover(restarted)).publication.draft, true);
+            writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
+            try {
+              await assert.rejects(() => recover(restarted), /reconcile the original readiness action and required proof/);
+              const held = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: unexpected });
+              assert.equal(held.isError, true, text(held));
+              assert.match(text(held), /reconcile the original readiness action and required proof/);
+            } finally { unlinkSync(`${draft}-ready`); }
+            writeFileSync(`${draft}-failed`, 'fixture required run failed');
+            try {
+              // Simulate an unrelated ready write before the successful post-worker forge lookup.
+              const failed = await next('land', 'failed-land-ready-flag',
+                `! ${fixtureGh} run watch ${b} && printf %s ${b} > '${draft}-ready'`, true);
+              assert.match(failed.publicationError, /reconcile the original readiness action and required proof/);
+              assert.equal(failed.publication, undefined);
+              await assert.rejects(() => recover(restarted), /required proof/);
+            } finally { unlinkSync(`${draft}-ready`); unlinkSync(`${draft}-failed`); }
+            console.log('PASS: pending and failed hosted proof cannot promote a bound Land stop to ready after either forge read outcome');
             writeFileSync(tested, b);
           }
           const cleanupRefusals = [];
@@ -1265,7 +1291,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
           }
           const retire = `git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
           const proof = `${fixtureGh} run watch ${b}`;
-          const readiness = heldDraft ? `${fixtureGh} pr ready '${pr}'` : `test "$(< '${draft}-ready')" = ${b}`;
+          const readiness = heldDraft ? `${fixtureGh} pr ready '${pr}' && ${recordReadiness(join(run, 'finish-retained-land'), b)}` : `test "$(< '${draft}-ready')" = ${b}`;
           const finished = await next('land', 'finish-retained-land', `${proof} && ${readiness} && ${retire}${capturedReady ? ` && touch '${draft}-offline'` : ''}`, capturedReady);
           if (capturedReady) {
             assert.deepEqual(finished.landAdmission, expected);
@@ -1425,13 +1451,16 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       writeFileSync(join(evidenceDir, 'land.md'), `Candidate: ${c}\n${reports.map(([role, path]) => `[${role}](${path})`).join('\n')}\n`);
       before.handoff = readFileSync(join(evidenceDir, 'land.md'));
       before.reports = reports.map(([, path]) => readFileSync(path));
-      const markReady = `${fixtureGh} run watch ${c} && ${fixtureGh} pr ready '${pr}'`;
+      const markReady = name => `${fixtureGh} run watch ${c} && ${fixtureGh} pr ready '${pr}' && ${recordReadiness(join(run, name), c)}`;
       const retire = `git -C '${root}' worktree remove '${checkout}' && git -C '${root}' branch -D '${branch}'`;
       const outage = `touch '${draft}-offline'`;
       if (!loseRetiredCapture) {
-        const interrupted = JSON.parse(text(await finish('ready-ack-lost', `${markReady} && ${outage}`, true)));
+        const interrupted = JSON.parse(text(await finish('ready-ack-lost', `${markReady('ready-ack-lost')} && ${outage}`, true)));
         assert.match(interrupted.publicationError, /could not be read/);
         assert.equal(interrupted.executionSettled, true);
+        const evidence = readinessEvidence(finalAttempt, c);
+        assert.deepEqual(interrupted.landReadiness, evidence);
+        before.handoff = Buffer.concat([before.handoff, Buffer.from(`Readiness: ${JSON.stringify(evidence)}\n`)]);
         await owner.reload();
         await assert.rejects(recover, /could not be read/);
         unlinkSync(`${draft}-offline`);
@@ -1440,7 +1469,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         result = await finish('cleanup-ready', `test "$(git rev-parse HEAD)" = ${c} && ${fixtureGh} run watch ${c} && ` +
           `test "$(< '${draft}-ready')" = ${c} && ${retire}`);
       } else {
-        const lost = JSON.parse(text(await finish('ready-retired-ack-lost', `${markReady} && ${retire} && ${outage}`, true)));
+        const lost = JSON.parse(text(await finish('ready-retired-ack-lost', `${markReady('ready-retired-ack-lost')} && ${retire} && ${outage}`, true)));
         assert.deepEqual([lost.state, lost.upstreamStatus, lost.executionSettled, lost.publication, existsSync(checkout)],
           ['error', 'completed', true, undefined, false]);
         assert.match(lost.publicationError, /could not be read/);

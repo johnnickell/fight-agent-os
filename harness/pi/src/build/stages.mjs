@@ -37,6 +37,12 @@ const documentBytes = path => {
   return readFileSync(path);
 };
 const document = path => documentBytes(path).toString('utf8');
+function readinessObservation(evidenceDir) {
+  try {
+    const rows = [...document(join(evidenceDir, 'land.md')).matchAll(/^Readiness: (.+)$/gm)];
+    if (rows.length === 1) return JSON.parse(rows[0][1]);
+  } catch { /* Missing or unreadable evidence cannot establish readiness. */ }
+}
 const digest = value => createHash('sha256').update(value).digest('hex');
 const requestedWorkflow = request => request.sync === undefined ? 'build' : 'sync';
 const candidateHead = request => {
@@ -390,19 +396,20 @@ export async function runStage(pi, ctx, request, options) {
         catch { settledCandidate.edits = 'unavailable'; }
       }
     }
-    let publication, publicationError, landHead;
+    let publication, publicationError, landHead, landReadiness;
     if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
         prepared.workflow === 'build' && prepared.role === 'land') {
       const closeout = prepared.publication?.closeoutHead;
       const exactHead = request.head === closeout ? closeout : undefined;
+      const draft = identity.landAdmission ?? identity.deliveryPublication;
+      if (!identity.cleanupOnly && draft?.draft) landReadiness = readinessObservation(prepared.evidenceDir);
       try {
         publication = identity.cleanupOnly ? verifyReadyCleanup(identity, prepared.expectedPublication) :
-          capturePublication(identity, prepared.expectedPublication, exactHead);
+          capturePublication({ ...identity, landReadiness }, prepared.expectedPublication, exactHead);
         if (prepared.publication?.reopening && !publication) fail('The replacement Land did not verify a new open PR');
       }
       catch (error) {
         publicationError = error.message;
-        const draft = identity.landAdmission ?? identity.deliveryPublication;
         if (!identity.cleanupOnly && !exactHead && draft?.draft && draft.head === identity.head) {
           // Retain the final local output independently of an unavailable or conflicting forge read.
           try { landHead = landOutputHead(identity); } catch { /* Recovery cannot use an unverified local output. */ }
@@ -411,6 +418,7 @@ export async function runStage(pi, ctx, request, options) {
     }
     const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }), ...(landHead && { landHead }),
+      ...(landReadiness != null && { landReadiness }),
       ...(publicationAdmissionError && { publicationAdmissionError }), ...(priorReport && { priorReport }),
       ...(priorReportError && { priorReportError, priorReportExpected: prepared.reportEvidence ?? prepared.reportBefore }),
       ...(retentionError && retentionEvidence(retentionError)),
@@ -426,6 +434,7 @@ export async function runStage(pi, ctx, request, options) {
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
       next: unknown ? 'Reconcile this exact SDK attempt and external effects before replacement. No executor fallback.' :
+        publicationError ? `${publicationError}. Read the original Land handoff and route missing evidence to its authorized owner; do not repeat publication.` :
         publication?.draft ? `Delivery remains unfinished: ${publication.pr} at ${publication.head} is still a draft. Read the handoff and exact hosted result. Resolve evidence gaps with their owner and route any confirmed in-scope defect through repair and fresh acceptance. Keep the same PR and hold readiness until required proof passes.` :
         'Read the actual handoff and live evidence. Verify candidate, report owner, verdict and limits, then continue the remaining authorized work. SDK completion is never acceptance.' };
     const prerequisite = admissionPrerequisite(outcome);
