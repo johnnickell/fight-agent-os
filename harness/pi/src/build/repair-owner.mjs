@@ -5,10 +5,10 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { checkoutRemoved, completedLand, initialPublication, observeMerged, reopenedTask, recoverPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
+import { checkoutRemoved, cleanLandCheckout, completedLand, initialPublication, landCheckout, observeCloseout, observeMerged, recoverableCloseout, reopenedTask, recoverPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
 import { activeScope, scopeAnchor, scopeEntry, scopeType, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   activeRestoration, admissionRefusal, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug,
-  restorationTransition, restorationType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration } from './history.mjs';
+  restorationTransition, restorationType, sdkTerminalStatus, stageHistory, startingRepairMaximum, validRestoration, recordedRepairCount } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const printable = value => typeof value === 'string' && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
@@ -238,10 +238,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   catch (error) { hold(error.message); }
   const approval = approvalAfter(saved.evidence, task, latest);
   const { repairsUsed, repairLimit } = previous;
-  if (![repairsUsed, repairLimit].every(Number.isSafeInteger) || repairsUsed < 0 || repairLimit < 1 || repairsUsed > repairLimit ||
-      approval && !matchesRepairApproval(approval, previous)) {
-    hold('the repair allowance disagrees with the settled attempt');
-  }
+  if (!recordedRepairCount(previous, approval)) hold('the repair allowance disagrees with the settled attempt');
   let active, prior, adoptedScope, checkout = related[0].data.checkout;
   const checkpoints = saved.evidence.filter(entry => entry.data.task === task && (!attemptEntry(entry) || entry.data.workflow === 'build'));
   for (const entry of checkpoints) {
@@ -295,6 +292,8 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
+  const closeout = closeoutCheckpoint(related, cwd);
+  if (closeout) return { ...recovery, checkout: previous.checkout, closeout };
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
   let publication, revisionReady, legacyInput, retryWarning, publicationRetry;
@@ -569,6 +568,65 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
   return { land, warning };
 }
 
+function checkStageReceipt(row) {
+  let receipt;
+  try { receipt = JSON.parse(readDocument(join(row.attempt, 'sdk-outcome.json'))); }
+  catch { throw Error('The original SDK outcome is missing or unreadable'); }
+  if (!isDeepStrictEqual(receipt, row)) throw Error('The original SDK outcome disagrees with Pi history');
+}
+
+function legacyLocalLand(row) {
+  const evidence = taskEvidenceDir(row.base, row.task, dirname(row.context));
+  requireCanonicalDirectories(evidence, 'Land evidence directory');
+  let handoff;
+  try { handoff = readDocument(join(evidence, 'land.md')); }
+  catch { throw Error('Could not read the original Land handoff to identify the local closeout commit'); }
+  const heads = [...handoff.matchAll(/^- (?:Local closeout|Final local head): `?([a-f0-9]{40})`?\s*$/gm)];
+  const repos = new Set([...readDocument(row.context).matchAll(/(?:git@github\.com:|https:\/\/github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?(?=[\s`),;]|\.(?:\s|$)|$)/g)]
+    .map(match => match[1]));
+  if (heads.length !== 1 || repos.size !== 1) throw Error('The original Land handoff or context does not identify one exact local closeout commit and repository');
+  return { head: heads[0][1], repo: [...repos][0] };
+}
+
+function closeoutCheckpoint(attempts, cwd, { checkReceipt = () => {}, remote = true } = {}) {
+  const previous = attempts.at(-1)?.data;
+  if (completedLand(previous)) return;
+  const land = previous?.closeoutFrom ?
+    attempts.find(({ data }) => data.attempt === previous.closeoutFrom && recoverableCloseout(data))?.data :
+    recoverableCloseout(previous) ? previous : undefined;
+  if (!land && !previous?.closeoutFrom) return;
+  const result = { attempt: land?.attempt ?? previous.closeoutFrom };
+  try {
+    if (!land || [land, previous].some(row => dirname(row.attempt) !== dirname(row.context)) ||
+        ['task', 'parent', 'base', 'checkout', 'context', 'branch'].some(key => land[key] !== previous[key])) {
+      throw Error('The continued stage does not match the original Land checkout and receipt');
+    }
+    checkReceipt(land);
+    if (previous !== land) checkReceipt(previous);
+    const { head } = landCheckout(land, cwd);
+    Object.assign(result, { head, branch: land.branch, baseBranch: land.publicationBase });
+    const local = land.localLand ?? previous.closeoutLocal ?? legacyLocalLand(land);
+    if (previous.closeoutFrom && !isDeepStrictEqual(previous.closeoutLocal, local) ||
+        ![local.head, land.head].every(sha => /^[a-f0-9]{40}$/.test(sha)) || !local.repo || !land.localLand && local.head === land.head) {
+      throw Error('The Land receipt or handoff has no exact local closeout identity');
+    }
+    try {
+      git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', land.head, local.head);
+      git(land.base, '--no-replace-objects', 'merge-base', '--is-ancestor', local.head, head);
+    } catch { throw Error('Current HEAD does not retain the verified Land input and local closeout commits'); }
+    Object.assign(result, { localHead: local.head, repo: local.repo, input: land.head });
+    // A local checkout issue need not conceal facts already verified on the remote, or vice versa.
+    try { cleanLandCheckout(land.checkout); } catch (error) { result.localIssue = error.message; }
+    if (!remote) return { ...result, state: 'local' };
+    const continuation = attempts.findLast(({ data }) => data.closeoutFrom === land.attempt &&
+      data.executionSettled === true && data.role === 'land')?.data;
+    if (continuation) checkReceipt(continuation);
+    return { ...result, ...observeCloseout({ ...land,
+      publicationPR: continuation?.publicationPR ?? land.publicationPR, closeoutRemoteHead: continuation?.closeoutRemoteHead,
+    }, local.repo, head) };
+  } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
+}
+
 function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, restoration, restoredPublication } = {}) {
   const previous = attempts.at(-1).data;
   if (previous.publicationError) throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
@@ -815,6 +873,42 @@ export function checkPublicationStage(ctx, request, entries) {
   if (!latest) return;
   const previous = latest.data;
   const pinned = recoveredPublications.get(ctx.sessionManager);
+  const closeoutEvidence = { checkReceipt: checkStageReceipt, remote: request.role === 'land' };
+  const closing = closeoutCheckpoint(attempts, ctx.cwd, closeoutEvidence);
+  if (closing) {
+    const run = dirname(previous.context);
+    const native = entries.some(entry => entry.type === 'custom' && entry.customType === intakeType &&
+      entry.data.task === request.task && entry.data.run === run);
+    const checkLedger = () => reconcilePreparedStart(run, readDocument(join(run, 'ledger.md')), attempts, { native });
+    const verify = closeout => {
+      if (previous.parent !== ctx.sessionManager.getSessionId() || request.checkout !== previous.checkout ||
+          request.context !== previous.context || request.base !== previous.base || request.branch !== previous.branch ||
+          attempts.some(({ data }) => request.attempt === data.attempt) ||
+          request.record !== join(previous.checkout, scopePath(previous.task))) {
+        throw Error('The continuation does not match the original Land checkout and a fresh attempt');
+      }
+      if (!closeout.localHead) throw Error(closeout.issue);
+      if (request.head !== closeout.head) throw Error('Current HEAD differs from the requested Land continuation candidate');
+      if (closeout.localIssue) throw Error(closeout.localIssue);
+      if (request.role === 'engineer' && !request.repair) throw Error('Administrative Land continuation is not an Engineer stage');
+      // Remote uncertainty only holds delivery, not independent assessment or actual implementation repair.
+      if (request.role === 'land') {
+        if (closeout.issue) throw Error(closeout.issue);
+        if (['closed', 'merged'].includes(closeout.state)) throw Error(`The original PR ${closeout.pr} is already ${closeout.state}; no replacement publication`);
+        if (request.publicationBase !== closeout.baseBranch) throw Error('The continuation changed the intended PR base');
+        const scope = activeScope(entries, request.task);
+        if (scope) verifyScope(scope, { head: closeout.head, branch: closeout.branch }, closeout.head);
+      }
+    };
+    verify(closing);
+    checkLedger();
+    return { closeout: closing, check() {
+      checkLedger();
+      const current = closeoutCheckpoint(attempts, ctx.cwd, closeoutEvidence);
+      verify(current);
+      if (request.role === 'land' && !isDeepStrictEqual(current, closing)) throw Error('Land closeout changed since dispatch preflight');
+    } };
+  }
   const reopening = entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
   const restoration = activeRestoration(entries, request.task);
   if (!restoration && reopening && !attempts.some(({ data }) => data.checkout === reopening.checkout && completedLand(data))) {
@@ -868,12 +962,7 @@ export function checkPublicationStage(ctx, request, entries) {
   const native = entries.some(entry => entry.type === 'custom' && entry.customType === intakeType &&
     entry.data.task === request.task && entry.data.run === run);
   let required = pinned?.context === request.context && pinned.prepared;
-  const checkReceipt = row => {
-    let receipt;
-    try { receipt = JSON.parse(readDocument(join(row.attempt, 'sdk-outcome.json'))); }
-    catch { throw new Error('The original SDK outcome is missing or unreadable'); }
-    if (!isDeepStrictEqual(receipt, row)) throw new Error('The original SDK outcome disagrees with Pi history');
-  };
+  const checkReceipt = checkStageReceipt;
   const check = () => {
     let ledger, observed, revisionReady, legacyInput, publicationRetry, restoredPublication;
     try { ledger = readDocument(join(run, 'ledger.md')); }

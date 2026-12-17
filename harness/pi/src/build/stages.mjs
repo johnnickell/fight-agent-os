@@ -8,7 +8,7 @@ import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, 
 import { activeScope, admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkScopeStage, checkPreparedStage, checkPublicationStage, checkSyncRepairAccounting, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, initialPublication } from './publication.mjs';
+import { capturePublication, initialPublication, observeCloseout, recordLocalLand } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
@@ -58,7 +58,10 @@ export function prepareStage(ctx, request, { registry }) {
   const entries = ctx.sessionManager.getEntries();
   let publication;
   const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries);
-  stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication,
+  stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => {
+    const binding = checkPublication();
+    return binding?.publication ?? (binding?.closeout?.localHead ? binding.closeout : undefined);
+  },
     workflow === 'build' ? entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data : undefined);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
@@ -77,7 +80,7 @@ export function prepareStage(ctx, request, { registry }) {
   const sync = workflow === 'sync' ? syncScope(request, evidenceDir) : undefined;
   const scope = workflow === 'build' && activeScope(entries, request.task);
   const publicationStage = checkPublication();
-  const separatePublication = publicationStage?.publication || publicationStage?.reopening;
+  const separatePublication = publicationStage?.publication || publicationStage?.reopening || publicationStage?.closeout;
   const checkScope = separatePublication ? undefined : checkScopeStage(request, entries);
   const refusal = workflow === 'build' && refusedStage(entries, request.task);
   if (!checkScope) {
@@ -105,17 +108,18 @@ export function prepareStage(ctx, request, { registry }) {
     .map(match => match[1].trim()).filter(Boolean);
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
-  const original = publication?.publication, reopening = publication?.reopening;
+  const original = publication?.publication, reopening = publication?.reopening, closeout = publication?.closeout;
   if (reopening && role === 'land' && !original && request.publicationBase !== reopening.merged.baseBranch) fail('stage-reopened-publication-base-changed');
-  const initial = workflow === 'build' && role === 'land' && !original ?
+  const initial = workflow === 'build' && role === 'land' && !original && !closeout ?
     () => initialPublication(request, request.publicationBase, relative(request.checkout, request.record), reopening?.merged.pr) : null;
-  const expectedPublication = original ?? initial?.();
-  const retainReport = !!(original || reopening || scope);
+  const expectedPublication = original ?? (role === 'land' && closeout ? closeout : undefined) ?? initial?.();
+  const retainReport = !!(original || reopening || scope || closeout);
   const reportEvidence = retainReport && report ? priorReportEvidence(entries, request, ctx.sessionManager.getSessionId(), report)?.reportObservation : undefined;
   const publicationScope = original ? `\nOriginal publication: ${original.pr} into ${original.baseBranch} at ${original.head}. Keep this PR, checkout, prior reports and uncommitted edits. ${publication.restoration ? 'Use the restored target above, not the retired path in the saved project context. ' : ''}${publication.continueEdits ? 'Continue from the pending changes confirmed by the operator. ' : ''}${role === 'land' ? 'Update only this PR after verifying fresh independent Review, applicable QA and the current PR head; never republish the original commit.' : 'The original acceptance does not cover a substantive revision.'}` : reopening ?
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
+  const closeoutScope = closeout ? `\nRetained Land closeout: ${closeout.localHead}; current candidate: ${closeout.head}. Original attempt: ${closeout.attempt}. ${role === 'land' ? `Publication observation: ${JSON.stringify(closeout)}. Verify the acceptance bridge and continue only missing authorized effects. Reuse any existing origin branch and exact PR; do not repeat commits, push the same head, recreate a PR or repeat verified cleanup.` : 'Keep the original acceptance reports as historical evidence; assess or repair only this assignment.'}` : '';
   const revisedScope = scope ? `\nRecorded TASK scope change (${scope.from} to ${scope.head}): ${JSON.stringify(scope.decision)}. Read the revised TASK and carry forward outstanding obligations and findings. Excluded checks remain untested, not passed. Prior verdicts alone do not cover revised requirements.` : '';
-  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}${revisedScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
+  const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}${closeoutScope}${revisedScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const prepared = { workflow, sync, evidenceDir, publication, checkScope, retainReport, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
     definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
@@ -277,7 +281,11 @@ export async function runStage(pi, ctx, request, options) {
     provider: request.provider, model: request.model, thinking: request.thinking,
     repair: request.repair, repairsUsed: request.repairsUsed, repairLimit: request.repairLimit, requestDigest: prepared.requestDigest,
     ...(prepared.publication?.publication && { revisionPublication: prepared.publication.publication }),
-    ...(prepared.expectedPublication && { publicationBase: prepared.expectedPublication.baseBranch }) };
+    ...(prepared.publication?.closeout && { closeoutFrom: prepared.publication.closeout.attempt,
+      closeoutLocal: { repo: prepared.publication.closeout.repo, head: prepared.publication.closeout.localHead },
+      ...(prepared.role === 'land' && prepared.publication.closeout.remoteHead && { closeoutRemoteHead: prepared.publication.closeout.remoteHead }) }),
+    ...(prepared.expectedPublication && { publicationBase: prepared.expectedPublication.baseBranch }),
+    ...(prepared.expectedPublication?.pr && { publicationPR: prepared.expectedPublication.pr }) };
   const file = join(request.attempt, 'sdk-outcome.json');
   const save = (value, flag = 'w') => writeFileSync(file, JSON.stringify(value, null, 2) + '\n', { mode: 0o600, flag });
   const retentionEvidence = error => ({ reportRetentionError: error.message, ...(error.code && { reportRetentionCode: error.code }),
@@ -387,7 +395,8 @@ export async function runStage(pi, ctx, request, options) {
     const record = registry.getRecord(id), report = reportSnapshot(prepared.report);
     if (!unknown && !currentRun(record)) { unknown = true; cancel('stage-run-changed'); }
     executionSettled = !unknown && settled && !session?.isStreaming;
-    if (session && !reason && !stageIdentity(session, parent, { settledLand: executionSettled })) binding.failure = 'stage-final-identity-mismatch';
+    if (session && (!reason || executionSettled && prepared.role === 'land') &&
+        !stageIdentity(session, parent, { settledLand: executionSettled })) binding.failure = 'stage-final-identity-mismatch';
     // Capture the candidate while settling the bound Engineer, not later during approval or dispatch.
     let settledCandidate;
     if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
@@ -400,16 +409,28 @@ export async function runStage(pi, ctx, request, options) {
         catch { settledCandidate.edits = 'unavailable'; }
       }
     }
-    let publication, publicationError;
-    if (executionSettled && !reason && binding?.admitted && !binding.failure && record?.status === 'completed' &&
-        prepared.workflow === 'build' && prepared.role === 'land') {
-      try {
-        publication = capturePublication(identity, prepared.expectedPublication);
-        if (prepared.publication?.reopening && !publication) fail('The replacement Land did not verify a new open PR');
+    let publication, publicationError, localLand;
+    if (executionSettled && binding?.admitted && !binding.failure && prepared.workflow === 'build' && prepared.role === 'land') {
+      if (!reason && record?.status === 'completed') {
+        try {
+          const captured = capturePublication(identity, prepared.expectedPublication);
+          if (prepared.publication?.reopening && !captured) fail('The replacement Land did not verify a new open PR');
+          if (identity.closeoutFrom) {
+            if (!captured) fail('Land did not verify the outstanding PR');
+            const live = observeCloseout({ ...identity, head: prepared.publication.closeout.input }, prepared.expectedPublication.repo, captured.head);
+            if (live.state !== 'open' || live.isDraft || live.pr !== captured.pr || live.prHead !== captured.head) {
+              fail('Land did not verify the exact ready PR and origin head');
+            }
+          }
+          publication = captured;
+        } catch (error) { publicationError = error.message; }
       }
-      catch (error) { publicationError = error.message; }
+      if (!publication && !prepared.publication?.reopening && !identity.revisionPublication) {
+        try { localLand = recordLocalLand(identity); }
+        catch (error) { publicationError ??= error.message; }
+      }
     }
-    const outcome = { ...identity, ...(settledCandidate && { settledCandidate }),
+    const outcome = { ...identity, ...(settledCandidate && { settledCandidate }), ...(localLand && { localLand }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
       ...(publicationAdmissionError && { publicationAdmissionError }), ...(scopeAdmissionError && { scopeAdmissionError }),
       ...(priorReport && { priorReport }),
@@ -428,7 +449,8 @@ export async function runStage(pi, ctx, request, options) {
       reportObservation: report ? { ...report, changed: !!report.digest && report.digest !== prepared.reportBefore.digest,
         ownerSession: session?.sessionManager.getSessionId() ?? null, candidate: request.head } : null,
       next: unknown ? 'Reconcile this exact SDK attempt and external effects before replacement. No executor fallback.' :
-        'Read canonical evidence and verify candidate, report owner, verdict and limits. SDK completion is never acceptance.' };
+        localLand ? 'Retain the local Land output. Reconcile the exact origin refs and PR history before continuing only missing effects; no repair debit.' :
+          'Read canonical evidence and verify candidate, report owner, verdict and limits. SDK completion is never acceptance.' };
     const prerequisite = admissionPrerequisite(outcome);
     if (prerequisite && executionSettled && !binding && record?.status === 'error') {
       outcome.next = `${refusalHold(outcome, prerequisite)} After correction, resume the original Build.`;

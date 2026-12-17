@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import childProcess, { execFileSync } from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -45,8 +46,8 @@ function fixture(t, role = 'engineer', linked = false) {
     spawn() { throw new Error('possibly-started'); }, getRecord() {} };
   const options = { registry };
   publishWorkflow(parent, new WorkflowAccess('build', { taskId: request.task, checkout }));
-  const child = () => {
-    const sessionDir = join(attempt, 'sessions'); mkdirSync(sessionDir, { recursive: true });
+  const child = (attemptPath = attempt) => {
+    const sessionDir = join(attemptPath, 'sessions'); mkdirSync(sessionDir, { recursive: true });
     const id = randomUUID();
     return { messages: [], model, thinkingLevel: 'high', systemPrompt: 'Controlled governing instructions',
       isStreaming: false, subscribe() { return () => {}; }, extensionRunner: { hasHandlers: () => true },
@@ -279,7 +280,7 @@ function engine(f, behavior = 'completed', deferPromise = false) {
   const registry = { ...f.registry, getRecord: () => record, spawn(_pi, _ctx, type, prompt, options) {
     calls++; assert.equal(type, stageDefinitions[f.request.role].agent); assert.equal(options.inheritContext, false);
     assert.equal(options.cwd, f.request.checkout); assert.ok(!prompt.includes('Parent transcript'));
-    const session = f.child(); signal = options.signal;
+    const session = f.child(f.request.attempt); signal = options.signal;
     session.resourceLoader.getExtensions = () => ({ errors: [], extensions: ['workflow-extension.ts', 'build-stages-extension.ts']
       .map(path => ({ path: fileURLToPath(new URL('../src/' + path, import.meta.url)) })) });
     let settle, reject;
@@ -440,6 +441,82 @@ test('Land settles after retiring its own linked checkout', async t => {
   assert.equal(outcome.admitted, true);
   assert.equal(outcome.acceptance, false);
   assert.equal(outcome.reason, null);
+});
+
+test('Land settlement records local output separately and binds a continuation to only the outstanding publication', async t => {
+  const f = fixture(t, 'land', true), { root, request, entries, ctx } = f;
+  const execute = execFileSync;
+  const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const commit = (message) => git(request.checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+    'commit', '-am', message);
+  git(root, 'branch', 'develop');
+  git(root, 'init', '--bare', 'remote.git');
+  const remote = join(root, 'remote.git');
+  git(root, 'push', remote, 'develop');
+  git(root, 'remote', 'add', 'origin', 'git@github.com:fixture/target.git');
+  request.publicationBase = 'develop';
+  request.record = join(request.checkout, 'planning/tasks/00561-TASK.md');
+  mkdirSync(dirname(request.record), { recursive: true });
+  const taskRecord = status => `---\nid: ${request.task}\nstatus: ${status}\npr:\n---\n# Fixture task\n`;
+  writeFileSync(request.record, taskRecord('ready-for-agent'));
+  git(request.checkout, 'add', 'planning');
+  commit('Accepted input');
+  request.head = git(request.checkout, 'rev-parse', 'HEAD');
+  preparedLedger(request);
+  let prs = [];
+  const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
+    if (command === 'gh') return JSON.stringify(prs);
+    if (command === 'git' && args[2] === 'ls-remote') return execute(command, args.map(arg => arg === 'origin' ? remote : arg), ...options);
+    return execute(command, args, ...options);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  const append = data => entries.push({ type: 'custom', customType: 'fight-build-sdk-attempt-v1', id: randomUUID(), data });
+  const run = async behavior => {
+    const e = engine(f, behavior);
+    const outcome = await runStage(e.pi, ctx, request, { registry: e.registry,
+      dispatched: identity => append({ ...identity, executionSettled: false }) });
+    append(outcome);
+    return outcome;
+  };
+  const first = await run(({ record, settle }) => {
+    writeFileSync(request.record, taskRecord('done'));
+    commit('Close the accepted TASK locally');
+    record.status = 'completed'; settle();
+  });
+  const head = git(request.checkout, 'rev-parse', 'HEAD');
+  assert.deepEqual(first.localLand, { repo: 'fixture/target', head });
+  assert.equal(first.reason, 'stage-publication-unverified');
+  assert.equal(first.publication, undefined);
+  const freshLand = name => {
+    request.attempt = join(dirname(request.context), name);
+    mkdirSync(request.attempt);
+    writeFileSync(join(request.attempt, 'request.md'), 'Continue only missing delivery.');
+    request.head = head;
+  };
+  freshLand('continue-after-closeout');
+  const interrupted = await run(({ record, settle }) => {
+    git(request.checkout, 'push', remote, `HEAD:refs/heads/${request.branch}`);
+    record.status = 'aborted'; settle();
+  });
+  assert.deepEqual(interrupted.closeoutLocal, first.localLand);
+  assert.equal(interrupted.closeoutFrom, first.attempt);
+  assert.equal(interrupted.state, 'aborted');
+  freshLand('continue-after-push');
+  assert.equal(prepareStage(ctx, request, f.options).publication.closeout.state, 'branch-only');
+  const pr = 'https://github.com/fixture/target/pull/71';
+  const delivered = await run(({ record, settle }) => {
+    prs = [{ url: pr, title: `${request.task} Fixture task`, state: 'OPEN', isDraft: false, isCrossRepository: false,
+      headRefName: request.branch, headRefOid: head, baseRefName: 'develop' }];
+    record.status = 'completed'; settle();
+  });
+  assert.equal(delivered.publication?.pr, pr);
+  assert.equal(delivered.publication?.head, head);
+  assert.equal(delivered.acceptance, false);
+  assert.deepEqual([first, interrupted, delivered].map(row => [row.repairsUsed, row.repairLimit]), Array(3).fill([0, 5]));
+  freshLand('do-not-replay');
+  assert.throws(() => prepareStage(ctx, request, f.options), /Only a fresh Engineer revision/);
+  assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), head);
 });
 
 test('an error reading final metadata preserves observed settlement without accepting the stage', async t => {

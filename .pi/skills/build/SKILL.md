@@ -66,6 +66,27 @@ If the history does not prove Land never bound,
 reconcile publication and cleanup separately. This retry does not replace Land’s acceptance or publication checks.
 Do not request a fresh approval or replay a possibly started attempt.
 
+### Continue a retained Land closeout
+
+If Land settled after committing closeout but delivery did not finish, continue the original Build by TASK ID.
+Use Pi’s local commit and publication observations, the original `land.md`, ledger and canonical reports.
+Keep the verified commits and checkout. Recheck the exact diff, any active writer and the operator’s request and
+limits before acting. If asked to keep an upstream record and renumber an unpublished follow-up, preserve the
+upstream record, find the next available ID using the target’s planning rules, update the follow-up and its
+references, then refresh and check planning. Record the decision and what changed in the existing handoff.
+Do the authorized local work even if publication is uncertain; do not ask again or dispatch an Engineer repair
+for administrative reconciliation. Do not classify the collision as a change to the accepted TASK requirements.
+
+Use [the normal acceptance bridge](../../../docs/engineering/LANDING.md#reconcile-an-advancing-base) over the
+resulting candidate. Preserve the original reports; use fresh independent Review and applicable QA for substantive
+changes. Send a fresh Land attempt only for the remaining authorized effects, with unchanged repair accounting and
+`repair: false`. Reuse a verified remote branch and any exact open PR (including a draft). Report an exact closed or
+merged PR without reopening or replacing it. If the branch, PR history or local identity cannot be verified, name
+the specific held effect and continue unrelated work. Follow the [Land continuation](../land/SKILL.md#continue-a-retained-closeout)
+for publication and eligible cleanup; never reset or replay the old attempt.
+
+### Adopt an approved TASK scope change
+
 If an operator-approved change to the TASK was committed during Build, compare the full diff with the
 operator’s actual decision and existing obligations. In the original ledger, record the matched change as
 [one Scope decision line](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery), then continue the

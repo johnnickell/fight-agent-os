@@ -77,6 +77,153 @@ test('resolves a pre-existing run without transferring its approved repair total
   await assert.rejects(resolve, /Multiple Build runs.*original.*second/);
 });
 
+test('reconciles a legacy unpublished Land closeout without losing three of five repairs', async t => {
+  const { resolve, build, checkout, git, task, attemptEntry } = fixture(t);
+  const recordPath = `planning/tasks/${task.slice(5)}-TASK.md`, record = join(checkout, recordPath);
+  const work = (...args) => git('-C', checkout, ...args);
+  const commit = (runGit, message) => {
+    runGit('add', 'planning');
+    runGit('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-m', message);
+    return runGit('rev-parse', 'HEAD');
+  };
+  const note = (id, title, status = 'ready-for-agent') => `---\nid: ${id}\nstatus: ${status}\npr:\n---\n# ${title}\n`;
+  mkdirSync(join(checkout, 'planning/tasks'), { recursive: true });
+  writeFileSync(record, note(task, 'Accepted subject'));
+  const collision = 'planning/tasks/00318-TASK.md';
+  const local = note('TASK-00318', 'Local follow-up');
+  writeFileSync(join(checkout, collision), local);
+  const input = commit(work, 'Accepted candidate');
+  const { row, run, receipt, file } = build('legacy-local-land', { role: 'land', route: 'upstream-sdk-stage',
+    head: input, repair: false, repairsUsed: 3, repairLimit: 5, session: randomUUID(), acceptance: false,
+    state: 'error', upstreamStatus: 'completed', publicationBase: 'develop',
+    reason: 'stage-publication-unverified', publicationError: 'No open PR was found for the Land output' });
+  writeFileSync(row.context, 'Fixture origin: `git@github.com:fixture/target.git`.\n');
+  const saveOutcome = (outcome, prior = []) => {
+    writeFileSync(receipt, JSON.stringify(outcome));
+    const entries = [...prior, attemptEntry(outcome)];
+    writeFileSync(file, [{ type: 'session', id: row.parent, cwd: checkout }, ...entries].map(value => JSON.stringify(value)).join('\n') + '\n');
+    return entries;
+  };
+  const prior = ['reviewer', 'qa'].map((role, index) => {
+    const outcome = { ...row, role, attempt: join(run, `0${index + 1}-${role}`), session: randomUUID(),
+      state: 'completed', reason: null, publicationError: undefined, publicationBase: undefined };
+    mkdirSync(outcome.attempt);
+    writeFileSync(join(outcome.attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
+    return attemptEntry(outcome);
+  });
+  const entries = saveOutcome(row, prior);
+  mkdirSync(join(row.base, 'planning/tasks'), { recursive: true });
+  const upstream = note('TASK-00318', 'Upstream task');
+  writeFileSync(join(row.base, collision), upstream);
+  const onto = commit(git, 'Upstream allocates the same follow-up ID');
+  assert.throws(() => work('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'merge', '--no-commit', onto), /git .*merge/);
+  assert.equal(work('diff', '--name-only', '--diff-filter=U'), collision);
+  work('checkout', '--theirs', '--', collision);
+  commit(work, 'Integrate upstream task while retaining the local follow-up in Git history');
+  writeFileSync(record, note(task, 'Accepted subject', 'done'));
+  const closed = commit(work, 'Administrative closeout');
+  const evidence = join(row.base, '.runs/tasks', task, 'runs/legacy-local-land');
+  mkdirSync(evidence, { recursive: true });
+  const land = join(evidence, 'land.md');
+  writeFileSync(land, `# ${task} Land\n\n- Local closeout: \`${closed}\`\n- Unpublished; follow-up ID is already taken upstream.\n`);
+  git('init', '--bare', 'remote.git');
+  git('remote', 'add', 'origin', 'git@github.com:fixture/target.git');
+  const remote = join(row.base, 'remote.git');
+  git('push', remote, 'develop');
+  let history = [], forgeUnavailable = false;
+  const execute = execFileSync;
+  const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
+    if (command === 'git' && args[2] === 'ls-remote') {
+      return execute(command, args.map(arg => arg === 'origin' ? remote : arg), ...options);
+    }
+    if (command !== 'gh') return execute(command, args, ...options);
+    assert.deepEqual(args.slice(0, 6), ['pr', 'list', '--state', 'all', '--head', row.branch]);
+    if (forgeUnavailable) throw Error('fixture forge unavailable');
+    return JSON.stringify(history);
+  });
+  syncBuiltinESMExports();
+  t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
+  const reports = ['.runs/reviews', '.runs/qa'].map((folder, index) => {
+    const path = join(row.base, folder, task, index ? 'qa.md' : 'review.md');
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, `Fixture ${index ? 'PASS' : 'ACCEPT'} on ${input} by ${prior[index].data.session}\n`);
+    return path;
+  });
+  const retained = [file, receipt, land, ...reports];
+  const original = retained.map(path => readFileSync(path, 'utf8'));
+  const recovered = await resolve();
+  assert.deepEqual([recovered.repairsUsed, recovered.limit, recovered.closeout?.localHead, recovered.closeout?.state],
+    [3, 5, closed, 'unpublished']);
+  forgeUnavailable = true;
+  const uncertain = await resolve();
+  assert.deepEqual([uncertain.repairsUsed, uncertain.limit, uncertain.closeout?.localHead, uncertain.closeout?.state],
+    [3, 5, closed, 'uncertain']);
+  assert.match(uncertain.closeout.issue, /PR history/);
+  // The operator authorized retaining the upstream record and renumbering only our unpublished follow-up.
+  const followup = 'planning/tasks/00319-TASK.md';
+  assert.equal(work('show', `${input}:${collision}`), local.trimEnd());
+  writeFileSync(join(checkout, followup), `${work('show', `${input}:${collision}`).replace(/^id: TASK-00318$/m, 'id: TASK-00319')}\n`);
+  writeFileSync(join(checkout, 'planning/tasks/BOARD.md'), `[TASK-00319](00319-TASK.md)\n`);
+  const head = commit(work, 'Record authorized follow-up and refresh the Board');
+  assert.equal(readFileSync(join(checkout, collision), 'utf8'), upstream);
+  work('merge-base', '--is-ancestor', closed, head);
+  assert.equal((await resolve()).closeout.head, head);
+  const ctx = { cwd: row.base, sessionManager: { getSessionId: () => row.parent } };
+  const request = { ...row, attempt: join(run, 'next-land'), record, head };
+  assert.throws(() => checkPublicationStage(ctx, request, entries), /PR history/);
+  const review = { ...request, workflow: 'build', role: 'reviewer' };
+  checkPublicationStage(ctx, review, entries).check();
+  const engineer = { ...review, role: 'engineer', repair: true, repairsUsed: 4 };
+  stageHistory(entries, engineer, row.parent);
+  checkPublicationStage(ctx, engineer, entries).check();
+  assert.throws(() => stageHistory(entries, { ...engineer, repairsUsed: 3 }, row.parent), /accounting-changed/);
+  forgeUnavailable = false;
+  const preflight = checkPublicationStage(ctx, request, entries);
+  assert.equal(preflight.closeout.state, 'unpublished');
+  preflight.check();
+  let pushes = 0, creates = 0;
+  const publishBranch = () => { work('push', remote, `HEAD:refs/heads/${row.branch}`); pushes++; };
+  publishBranch();
+  assert.throws(preflight.check, /changed since dispatch preflight/);
+  assert.equal((await resolve()).closeout.state, 'branch-only');
+  const pr = { url: 'https://github.com/fixture/target/pull/93', state: 'OPEN', isDraft: true,
+    title: `${task} fixture`, isCrossRepository: false, baseRefName: 'develop', headRefName: row.branch, headRefOid: head };
+  const continueLand = async () => {
+    const { closeout } = await resolve();
+    if (!closeout.remoteHead) publishBranch();
+    if (!closeout.pr) { history = [pr]; creates++; }
+    else if (closeout.isDraft) history = [{ ...pr, isDraft: false }];
+  };
+  await continueLand(); // Interrupt after opening a draft.
+  assert.equal((await resolve()).closeout.pr, pr.url);
+  await continueLand();
+  await continueLand();
+  const after = await resolve();
+  assert.deepEqual([after.closeout.state, after.closeout.isDraft, after.repairsUsed, after.limit, pushes, creates],
+    ['open', false, 3, 5, 1, 1]);
+  assert.deepEqual(retained.map(path => readFileSync(path, 'utf8')), original);
+  for (const state of ['CLOSED', 'MERGED']) {
+    history = [{ ...pr, state, ...(state === 'MERGED' && { mergeCommit: { oid: onto } }) }];
+    assert.equal((await resolve()).closeout.state, state.toLowerCase());
+    assert.throws(() => checkPublicationStage(ctx, request, entries), /already closed|already merged/);
+  }
+  history = [{ ...pr, baseRefName: 'main' }];
+  assert.equal((await resolve()).closeout.state, 'uncertain');
+  history = [];
+  const pending = join(checkout, 'pending.txt');
+  writeFileSync(pending, 'another writer’s file');
+  assert.throws(() => checkPublicationStage(ctx, request, entries), /uncommitted/);
+  rmSync(pending);
+  const lock = join(work('rev-parse', '--absolute-git-dir'), 'index.lock');
+  writeFileSync(lock, '');
+  assert.throws(() => checkPublicationStage(ctx, request, entries), /Git writer/);
+  rmSync(lock);
+  writeFileSync(land, '# No verifiable output identity\n');
+  const missing = await resolve();
+  assert.deepEqual([missing.closeout.state, missing.repairsUsed, missing.limit], ['uncertain', 3, 5]);
+  assert.match(missing.closeout.issue, /exact local closeout commit/);
+});
+
 test('holds an uncertain dispatch, a conflicting receipt, and a drifted checkout', async t => {
   const { resolve, build, checkout, git, attemptEntry } = fixture(t);
   const { file, row, receipt } = build('original');

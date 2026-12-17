@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { Type } from 'typebox';
 import { SessionManager, type ExtensionAPI, type ExtensionContext } from '@earendil-works/pi-coding-agent';
 import { adoptScope, buildCheckpoint, buildResumeHandoffs, buildTaskDir, checkBuildOwner, claimBuild, intakeRun, intakeType, ownsBuild, pendingRevision, prepareReopening, prepareRestoration, recoveredPublications, releaseBuilds, resolveBuild, revisionEdits, workOwner } from './build/repair-owner.mjs';
-import { admissionPrerequisite, approvalAfter, attemptEntry, matchesRepairApproval, outstandingAttempt } from './build/history.mjs';
+import { admissionPrerequisite, approvalAfter, attemptEntry, recordedRepairCount, outstandingAttempt } from './build/history.mjs';
 import { completedLand, publicationDiff } from './build/publication.mjs';
 import { requireRegisteredCheckout } from './build/target.mjs';
 import { WorkflowAccess, skillEffects } from './workflow/access.mjs';
@@ -53,10 +53,7 @@ export default function installWorkflow(pi: ExtensionAPI) {
       entry.data?.task === buildTask && entry.data?.workflow === 'build');
     const latest = attempts.at(-1), pending = outstandingAttempt(attempts);
     const approval = latest && approvalAfter(ctx.sessionManager.getEntries(), buildTask, latest);
-    const count = latest?.data;
-    const repairs = count && !pending && Number.isSafeInteger(count.repairsUsed) && Number.isSafeInteger(count.repairLimit) &&
-      count.repairsUsed >= 0 && count.repairLimit >= count.repairsUsed && (!approval || matchesRepairApproval(approval, count))
-      ? { used: count.repairsUsed, limit: approval?.limit ?? count.repairLimit } : null;
+    const repairs = !pending ? recordedRepairCount(latest?.data, approval) : null;
     return { state: 'active', reason: failure ?? null, phase: workflow.role,
       ...(buildTask ? { recordedBuild: { task: buildTask, repairs, unsettledAttempt: pending?.attempt ?? null } } : {}),
       workflow: { skill: workflow.skill, effect: question ? 'inspect' : skillEffects[workflow.skill], taskId: workflow.taskId,
@@ -136,6 +133,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
       return `Resume initial preparation of the original ${run.task} Build in ${run.run}. Read the Build skill and verify prerequisites. ${target} Preserve the original scope and starting allowance. Write the first ledger.md (including Prepared start), context.md and attempts there. No stage has started. Stop if prior preparation or conflicting evidence appears.`;
     }
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
+    if (run.closeout) {
+      const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft } = run.closeout;
+      const delivery = issue ? `Publication is unverified: ${issue}. Hold only delivery effects that need this fact.` :
+        state === 'closed' || state === 'merged' ? `The exact PR ${pr} is ${state}. Do not push, reopen or replace it; use the applicable ended-delivery or cleanup guidance.` :
+        `Origin branch: ${remoteHead ?? 'absent'}; PR: ${pr ? `${pr} (${isDraft ? 'draft' : 'ready'})` : 'absent'}. Reuse verified effects; use Land for only the outstanding authorized ones.`;
+      return `${start} Original Land attempt: ${attempt}. Checkout: ${run.checkout}. ${localHead ? `Verified local closeout: ${localHead}; current HEAD: ${head}.` : 'Local closeout identity is unverified.'} Repair accounting: ${counts(run)}. ${delivery} ${localIssue ? `Checkout: ${localIssue}. Resolve it before changing that checkout. ` : ''}Continue independently authorized local work, including an operator-directed administrative collision resolution, without another approval or Engineer debit. Preserve prior independent reports and verify their applicability against the resulting candidate; route substantive changes through normal independent acceptance. Do not repeat completed commits, pushes, PR creation or cleanup.`;
+    }
     const scope = !run.scope || run.publication || run.reopening ? '' : ` Pi adopted the TASK scope commit ${run.scope.head} after ${run.scope.from}. Recorded operator decision: ${JSON.stringify(run.scope.decision)}. Reconcile the changed TASK and prior findings. Carry the exclusion and remaining obligations into each fresh assignment. Do not rerun the excluded check or count it as passed. Old verdicts do not accept the changed requirements.`;
     const prerequisite = admissionPrerequisite(run.previous);
     if (prerequisite) {

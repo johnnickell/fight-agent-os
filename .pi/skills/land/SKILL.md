@@ -108,6 +108,26 @@ subjects may continue.
    a helper exit, successful PR or technical acceptance is not complete cleanup. No tracked cleanup-result loop,
    persistent delivery queue, routine post-merge maintenance, remote-ref deletion, archive, release or deployment.
 
+## Continue a retained closeout
+
+Use this route when Build assigns the unfinished delivery of a settled Land attempt in its original checkout.
+Read the saved request, handoff and independent reports. Compare the exact input, retained output and current
+candidate; apply the normal [advancing-base rules](../../../docs/engineering/LANDING.md#reconcile-an-advancing-base)
+and verify any extra commits against the operator’s decision. Keep acceptance for administrative-only changes
+when the evidence still applies. If substantive changes lack independent acceptance, return the gap to Build
+without publishing. Recheck live origin refs and exact PR history immediately before the affected operation:
+
+- No branch or PR: push and open only if still authorized and both are verified absent.
+- Exact branch, no PR: reuse the branch. Push only a missing descendant by non-force push, then open one PR.
+- Exact open PR: update it only as needed, make it ready if required and verify the final head and state. Reuse
+  completed effects, including PR-linked TASK metadata and previously verified cleanup.
+- Closed, merged, competing or unverified PR or branch: do not republish or change the PR. Record the exact
+  disposition and continue only independent effects, including eligible cleanup under the ordinary rules.
+
+If work stops after committing locally, record ``- Local closeout: `<full commit ID>` `` in the original
+canonical `land.md`. Record the checkout, base, acceptance bridge, current publication facts and remaining
+operations there too. Update the same handoff on continuation; never rewrite the settled SDK receipt.
+
 ## GitHub-native artifact attachments
 
 Use this only within explicit evidence-publication authority, after binding the exact repository/PR and checking
