@@ -16,10 +16,13 @@ Accepted-work synchronization uses explicit [Sync](../sync/SKILL.md), not a shor
 promoted by prompt. Sync owns its SDK integration and same-PR Land assignments, shares the model rules below and the subject lock;
 ordinary Build keeps Engineer → independent Review → applicable QA → Land for new implementation.
 
-An operator request to run Build for a TASK (including `/skill:build TASK-NNNNN`) delegates Work, independent
-Review, applicable QA and Land, including owned commits, non-force publication and suitable capture uploads. Do not ask again for these effects or ordinary task-owned
-cleanup. Never approve/merge/force-push/release/deploy or continue to another TASK. Respect narrower invocation
-authority.
+An operator request to implement or repair an approved TASK and open a PR delegates Build in the same
+conversation. `/skill:build TASK-NNNNN` is another way to request it. Coordinate Work, independent Review,
+applicable QA and Land, including scoped commits, non-force publication, applicable capture uploads and
+ordinary task-owned cleanup. Carry the [request and its limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request)
+from Fix or other intake into the run. Do not ask again for settled effects. Never approve, merge, force-push,
+release, deploy or continue to another TASK. Honor narrower or corrected instructions; local-only requests do
+not enter publication.
 
 Resolve the exact approved TASK before setting up or dispatching a stage. Clarify an ambiguous target instead
 of guessing or decomposing a TICKET. The current request sets the scope, not the saved workflow selection.
@@ -28,9 +31,10 @@ without dropping a required outcome.
 
 Verify origin, TASK approval and blockers, branch, base, status, active ownership and any existing PR.
 Apply the [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). On fresh Build,
-use the native selection when present; otherwise reuse an eligible isolated TASK checkout or create one under
-the target's rules. Use main only with explicit `--checkout /absolute/registered/checkout`. If the selection
-conflicts, is unsafe or cannot be allocated, stop; never fall back to main. Use the target's documented
+use the verified checkout indicated for this request, or reuse or create an eligible isolated TASK checkout
+under the target's rules. A previous selection for another TASK does not choose the checkout or block this work.
+Use main only with explicit `--checkout /absolute/registered/checkout`. Hold writes if the intended checkout is
+unsafe, unresolved or cannot be allocated; never fall back to main. Use the target's documented
 [layout support](../../../docs/engineering/LOCAL_TOOLING.md#worktree-layout-support); do not change an existing
 checkout or runtime path to match an allocation default. Use the same registered checkout for every stage.
 Resolve the canonical base through Git; canonical Review/QA reports there remain authoritative. Read the
@@ -139,8 +143,9 @@ running repair totals. Pi saves the run identity at intake and checks these fact
 recovery, and again before dispatch and child admission for a published revision. Missing or conflicting facts
 hold the affected action; restore them only from original evidence, not from current Git, guessed defaults
 or a repeated approval. Pi claims the shared task `active` directory for the validated run; do not create,
-replace or delete it yourself. One concise `ledger.md` holds authorization, project/subject,
-checkout/base/head, pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects.
+replace or delete it yourself. One concise `ledger.md` records the operator's request and later scoped changes,
+permitted and excluded effects, project/TASK, checkout choice and resolved path, comparison base/head and PR
+target branch. Record pinned models, stage/attempt/report/PR locators, shared repairs and incomplete effects there too.
 Use the same `<run>` for canonical TASK evidence under `.runs/tasks/<TASK-ID>/runs/<run>/`. Keep Work and
 Land handoffs there and link them from the ledger; independent Review/QA retain their own canonical roots.
 Reuse these locations on resume, even when the original checkout is gone.
@@ -216,7 +221,8 @@ and unresolved execution across reloads; fresh host creation does not reset the 
 `reportObservation` records canonical bytes changed during the bound owner, not verdict validity or OS-enforced
 writer provenance. Missing/unchanged/wrong-candidate reports, negative verdicts and SDK completed/steered/error
 states cannot substitute for the report inspection below. Do not dispatch Land without current independent
-acceptance and the original invocation's publication scope. Cleanup-only scope remains narrower than Land's tools.
+acceptance and publication still within the operator's request for this subject. Cleanup-only scope remains
+narrower than Land's tools.
 
 ## Advance by evidence
 

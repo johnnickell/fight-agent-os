@@ -28,8 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00770](00770-TASK.md) | Preserve worktree ownership and recovery across interrupted cleanup | — (standalone chore) | ready-for-agent | — | — |
-| 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | ready-for-agent | — | — |
-| 3 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | — (standalone bug) | ready-for-agent | — | — |
@@ -313,6 +311,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | — | [TASK-00676](00676-TASK.md) | Improve sign-in and document public form patterns | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00677](00677-TASK.md) | Improve password reset from request to completion | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
 | — | [TASK-00678](00678-TASK.md) | Improve activation and its recovery guidance | [TICKET-00160 — Improve login, password reset, and activation with the Fight design system](../tickets/00160-TICKET.md) | ready-for-agent | [TASK-00673](00673-TASK.md), [TASK-00674](00674-TASK.md), [TASK-00675](00675-TASK.md) | — |
+| — | [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | — (standalone chore) | ready-for-agent | [TASK-00771](00771-TASK.md) | — |
 
 ## Owner decision needed
 
@@ -505,6 +504,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 2 | [TASK-00756](00756-TASK.md) | Honor a request to skip one QA check and continue Build | — (standalone bug) | done | — | [PR #527](https://github.com/johnnickell/fight-agent-os/pull/527) |
 | 2 | [TASK-00757](00757-TASK.md) | Make agents own verification and keep reviewer preferences advisory | — (standalone chore) | done | — | [PR #530](https://github.com/johnnickell/fight-agent-os/pull/530) |
 | 2 | [TASK-00769](00769-TASK.md) | Qualify live Docker mounts before removing a worktree | — (standalone chore) | done | — | [PR #537](https://github.com/johnnickell/fight-agent-os/pull/537) |
+| 2 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | — (standalone chore) | done | — | [PR #538](https://github.com/johnnickell/fight-agent-os/pull/538) |
 | 3 | [TASK-00003](00003-TASK.md) | Establish and prove independent implementation review | [TICKET-00003 — Establish independent implementation review](../tickets/00003-TICKET.md) | done | — | [PR #2](https://github.com/johnnickell/fight-agent-os/pull/2) |
 | 3 | [TASK-00131](00131-TASK.md) | Design the project-local audit skill | — (standalone chore) | done | — | — |
 | 3 | [TASK-00566](00566-TASK.md) | Reconcile Workspace and Planning plans | [TICKET-00132 — Reconcile every unfinished product plan](../tickets/00132-TICKET.md) | done | — | [PR #222](https://github.com/johnnickell/fight-agent-os/pull/222) |
@@ -515,6 +515,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00724](00724-TASK.md) | Keep new run evidence under its canonical owner | [TICKET-00167 — Keep task source and disposable runtime outside shared development mounts](../tickets/00167-TICKET.md) | done | — | [PR #495](https://github.com/johnnickell/fight-agent-os/pull/495) |
 | 3 | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #509](https://github.com/johnnickell/fight-agent-os/pull/509) |
 | 3 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | — (standalone bug) | done | — | [PR #519](https://github.com/johnnickell/fight-agent-os/pull/519) |
+| 3 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | done | — | [PR #540](https://github.com/johnnickell/fight-agent-os/pull/540) |
 | 3 | [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | — (standalone bug) | done | — | [PR #533](https://github.com/johnnickell/fight-agent-os/pull/533) |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |

@@ -38,10 +38,10 @@ Apply current [review](REVIEW.md), [QA](QA.md) and [landing](LANDING.md) standar
 not new acceptance or publication authority.
 
 The read-only [next skill](../../.pi/skills/next/SKILL.md) defaults new implementation and confirmed repair work
-to `/skill:build TASK-NNNNN`. An explicit [build invocation](../../.pi/skills/build/SKILL.md) delegates coordination
-through review, QA and land without another approval prompt; its Team Lead continues the stage routes below
-within that authority. Individual stage skills retain their narrower boundaries. Evidence-only, QA, delivery,
-planning and human-prerequisite handoffs remain specific to the actual state; `next` never launches the workflow.
+to `/skill:build TASK-NNNNN`. When the operator requests implementation and a PR, [Build](../../.pi/skills/build/SKILL.md)
+coordinates the stage routes below without another approval prompt. Individual stage skills retain their narrower
+boundaries. Evidence-only, QA, delivery, planning and human-prerequisite handoffs remain specific to the actual
+state; `next` never launches the workflow.
 
 | Completed state | Next recommendation |
 |---|---|
@@ -106,6 +106,25 @@ selection after cleanup and inspection of existing correction/publication state 
 and a closed-unmerged outcome require distinct instructions; unavailable or mismatched proof holds correction.
 Already-consistent unchanged state needs no commit or publication retry. Historical acceptance and reports stay
 intact, and observing closure never authorizes reopening or replacing the original PR.
+
+## Carry the delivery request
+
+An operator request such as “fix it and open a PR” covers repair and ready PR delivery for the same resolved,
+approved TASK. Use Build in this conversation once the target is clear. Do not require another selection, mode,
+session or approval to continue; the coordinator still assigns fresh independent assessors and checks their
+evidence before Land. Standalone Work remains local. Planning-only publication still uses its own Land route.
+
+Keep the operator's request, relevant later corrections, repository, TASK, checkout choice and verified path,
+PR target branch, permitted effects and explicit limits together in the existing handoff, run context and
+continuation summary as applicable. For a delegated stage, identify the operator request and carry only the
+facts, evidence and limits needed for that assignment, not the parent transcript. A handoff records the request;
+it does not grant authority. Use current operator instructions and, for a worker, the trusted assignment.
+
+A question is read-only and does not reset the ongoing request. “Continue” resumes its unfinished effects,
+not permission for new ones. “Diagnose only” stops before edits; “fix locally, no PR” stays local on resume.
+A later correction only changes what it addresses, and unrelated work inherits none of the earlier authority.
+If the intended TASK, checkout, destination or effect is genuinely unclear, ask only for that missing decision
+before the affected action. Do not infer merge, release or deployment from a PR request.
 
 ## Live delivery handoff evaluation
 

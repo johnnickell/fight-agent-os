@@ -764,7 +764,7 @@
 | [TASK-00759](00759-TASK.md) | Apply a repair increase from the operator’s own words | ready-for-agent | — |
 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
 | [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | done | — |
-| [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | ready-for-agent | — |
+| [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | done | — |
 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | ready-for-agent | — |
 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | done | — |
 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | ready-for-agent | — |
@@ -776,5 +776,6 @@
 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | ready-for-agent | — |
 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | ready-for-agent | — |
 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
-| [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | ready-for-agent | — |
+| [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
+| [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | ready-for-agent | — |
 <!-- /planning:records -->
