@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { adoptScope, claimBuild, checkBuildOwner, checkPublicationStage, checkScopeStage, intakeRun, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
 import { publishWorkflow } from '../src/build/authority.mjs';
-import { capturePublication, publicationDiff, reopenedTask } from '../src/build/publication.mjs';
+import { capturePublication, publicationDiff, recoverPublication, reopenedTask } from '../src/build/publication.mjs';
 
 function fixture(t) {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'build recovery ')));
@@ -505,7 +505,8 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
       return execute(command, args.map(arg => arg === 'origin' ? remoteUnavailable ? `${remote}.unavailable` : remote : arg), ...options);
     }
     if (command !== 'gh') return execute(command, args, ...options);
-    assert.deepEqual(args.slice(0, 10), ['pr', 'list', '--state', 'open', '--head', row.branch,
+    assert.ok(['open', 'all'].includes(args[3]));
+    assert.deepEqual(args.slice(0, 10), ['pr', 'list', '--state', args[3], '--head', row.branch,
       '--limit', '2', '--repo', 'github.com/fixture/target']);
     return JSON.stringify(rows);
   });
@@ -733,7 +734,48 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   rmSync(refusal.attempt, { recursive: true });
   writeHistory({ ...row, publication: false });
   await assert.rejects(resolve, /Recorded publication is missing its exact PR/);
+  writeFileSync(row.context, 'Original origin: `git@github.com:fixture/target.git`\n');
+  const readyRequest = { ...request, role: 'land', publicationBase: 'develop', attempt: join(recovered.run, '26-land'),
+    record: join(checkout, taskPath) };
+  for (const savedPublication of [publication, undefined]) {
+    writeHistory({ ...row, publicationBase: 'develop', ...(savedPublication && { publication: savedPublication }) });
+    const saved = [readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8')];
+    const preflight = checkPublicationStage(ctx, request, [entry]);
+    assert.equal((await resolve()).revisionReady, true);
+    setPR({ isDraft: true });
+    assert.throws(preflight.check, /draft/i);
+    const draft = await resolve();
+    assert.equal(draft.revisionReady, undefined);
+    assert.equal(draft.publication, undefined);
+    assert.deepEqual([draft.closeout.pr, draft.closeout.remoteHead, draft.closeout.isDraft, draft.repairsUsed, draft.limit],
+      [pr, b, true, 1, 5]);
+    assert.ok(recoverPublication(entry.data, { head: b }, false).isDraft);
+    assert.throws(() => checkPublicationStage(ctx, { ...readyRequest, role: 'engineer' }, [entry]), /draft/i);
+    const land = checkPublicationStage(ctx, readyRequest, [entry]);
+    land.check();
+    setPR({ isDraft: undefined });
+    await assert.rejects(resolve, /readiness could not be verified/i);
+    assert.throws(land.check, /readiness could not be verified/i);
+    setPR();
+    assert.throws(land.check, /changed since dispatch preflight/i);
+    assert.equal((await resolve()).revisionReady, true);
+    assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8')], saved);
+  }
   writeHistory({ ...row, publication });
+  const interrupted = { ...readyRequest, admitted: true, state: 'error', executionSettled: true, upstreamStatus: 'completed',
+    reason: 'stage-publication-unverified', publicationError: 'Fixture stopped after making the PR ready',
+    closeoutFrom: row.attempt, closeoutLocal: { repo: 'fixture/target', head: b }, closeoutRemoteHead: b, publicationPR: pr };
+  const extra = attemptEntry(interrupted);
+  const savedReady = readFileSync(file, 'utf8');
+  mkdirSync(interrupted.attempt);
+  writeFileSync(join(interrupted.attempt, 'sdk-outcome.json'), JSON.stringify(interrupted));
+  appendFileSync(file, JSON.stringify(extra) + '\n');
+  const resumedReady = await resolve();
+  assert.deepEqual([resumedReady.closeout.pr, resumedReady.closeout.remoteHead, resumedReady.closeout.isDraft, resumedReady.repairsUsed],
+    [pr, b, false, 1]);
+  checkPublicationStage(ctx, { ...readyRequest, attempt: join(recovered.run, '27-land') }, [entry, extra]).check();
+  writeFileSync(file, savedReady);
+  rmSync(interrupted.attempt, { recursive: true });
   assert.equal((await resolve()).publication.head, b);
   for (const [remoteHead, issue] of [[a, /PR head.*origin branch/i], [null, /PR head.*origin branch/i],
     [b, /could not verify origin/i]]) {
@@ -833,7 +875,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
     if (command !== 'gh') return execute(command, args, ...options);
     assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
     const publication = { url: pr, state, title: `${row.task} fixture`, isCrossRepository: false,
-      headRefName: row.branch, headRefOid: c, baseRefName: 'develop', mergeCommit: { oid: merge } };
+      headRefName: row.branch, headRefOid: c, baseRefName: 'develop', isDraft: false, mergeCommit: { oid: merge } };
     if (args[1] === 'view') {
       assert.equal(args[2], pr);
       return JSON.stringify(publication);

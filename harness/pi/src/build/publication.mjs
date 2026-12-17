@@ -8,6 +8,7 @@ const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const prUrl = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/([1-9]\d*)$/;
 const originUrl = /^(?:https:\/\/github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?$/;
 const fields = 'url,state,title,isCrossRepository,baseRefName,headRefName,headRefOid';
+const openFields = `${fields},isDraft`;
 const fail = reason => { throw new Error(`${reason}. Reconcile the original Land attempt and exact open PR before dispatch; do not replay Land`); };
 const competingOpen = pr => fail(`Found a competing open PR ${pr} on the original branch`);
 const gh = (cwd, ...args) => JSON.parse(execFileSync('gh', args, {
@@ -26,13 +27,13 @@ export const recoverableCloseout = row => boundLand(row) && row.route === 'upstr
   !row.publication && !row.publicationAdmissionError && !row.revisionPublication && (row.localLand ||
     row.state === 'error' && row.upstreamStatus === 'completed' && row.reason === 'stage-publication-unverified' && !!row.publicationError);
 
-function observeOpen({ base, branch, task }, expected, allowMissing = false, readDraft = false) {
+function observeOpen({ base, branch, task }, expected, allowMissing = false) {
   const repo = repoFor(base);
   if (!repo && !expected) return null;
   if (!repo || expected?.repo && expected.repo !== repo || expected?.pr && prUrl.exec(expected.pr)?.[1] !== repo) {
     fail('Publication repository changed');
   }
-  const options = ['--repo', `github.com/${repo}`, '--json', readDraft ? `${fields},isDraft` : fields];
+  const options = ['--repo', `github.com/${repo}`, '--json', openFields];
   let rows;
   try {
     rows = gh(base, 'pr', 'list', '--state', 'open', '--head', branch, '--limit', '2', ...options);
@@ -50,8 +51,13 @@ function observeOpen({ base, branch, task }, expected, allowMissing = false, rea
   }
   if (expected?.pr && pr.url !== expected.pr) competingOpen(pr.url);
   if (expected?.baseBranch && pr.baseRefName !== expected.baseBranch) fail('Publication PR, repository, base or branch changed');
-  if (readDraft && typeof pr.isDraft !== 'boolean') fail('Publication PR readiness could not be verified');
-  return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid, ...(readDraft && pr.isDraft && { isDraft: true }) };
+  if (typeof pr.isDraft !== 'boolean') fail(`Publication PR readiness could not be verified for ${pr.url}`);
+  return { pr: pr.url, baseBranch: pr.baseRefName, branch, head: pr.headRefOid, ...(pr.isDraft && { isDraft: true }) };
+}
+
+export function requireReadyPublication(publication) {
+  if (publication?.isDraft) fail(`The exact PR ${publication.pr} is draft; readiness is still outstanding`);
+  return publication;
 }
 
 const taskRecord = (base, head, path) => {
@@ -132,15 +138,19 @@ function legacyCloseout(row, publication, pendingPR = false) {
   })) unverified();
 }
 
-export function verifyPublication(row, expected, allowMissing = false) {
+function observeRecordedPublication(row, expected, allowMissing) {
   if (!expected.pr || !expected.baseBranch || expected.branch !== row.branch || !oid.test(expected.head)) {
     fail('Recorded publication is missing its exact PR, base, branch or head');
   }
-  const actual = observeOpen(row, expected, allowMissing);
+  const actual = observeOpen(row, checkedBase(row, expected), allowMissing);
   if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
   verifyOriginHead(row, actual);
   return actual;
+}
+
+export function verifyPublication(row, expected) {
+  return requireReadyPublication(observeRecordedPublication(row, expected));
 }
 
 export function checkoutRemoved({ base, checkout }) {
@@ -199,7 +209,7 @@ export function capturePublication(row, expected) {
   const repo = expected?.repo ?? prUrl.exec(expected?.pr)?.[1];
   if (repo) checkDestination(row, repo, cwd);
   else if (repoFor(row.base) || repoFor(cwd)) throw Error('The original Build repository is missing or changed');
-  const publication = observeOpen(row, checkedBase(row, expected), false, true);
+  const publication = observeOpen(row, checkedBase(row, expected));
   if (!publication) {
     const head = retired ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
     if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
@@ -292,7 +302,7 @@ export function observeCloseout(row, repo, head, { settled = false } = {}) {
   let rows;
   try {
     rows = gh(base, 'pr', 'list', '--state', 'all', '--head', branch, '--limit', '2', '--repo', `github.com/${repo}`,
-      '--json', `${fields},isDraft,mergeCommit`);
+      '--json', `${openFields},mergeCommit`);
   } catch { throw Error(`Could not read PR history for ${branch} in ${repo}`); }
   if (!Array.isArray(rows) || rows.length > 1) throw Error('PR history for the original branch is ambiguous');
   const pr = rows[0], binding = { repo, branch, baseBranch, baseHead, remoteHead };
@@ -456,9 +466,10 @@ export function reopenedTask(row, merged) {
 
 export function recoverPublication(row, candidate, removed, allowMissing = false) {
   if (row.publication !== undefined && row.publication !== null) {
-    const publication = verifyPublication(row, row.publication, allowMissing);
+    const publication = observeRecordedPublication(row, row.publication, allowMissing);
     if (!publication) return;
     if (removed) {
+      requireReadyPublication(publication);
       // Matched history and receipt already bind the locally verified output; no tracking ref need survive restart.
       verifyRetiredPublication(row, publication, true);
       verifyPublishedCommit(row, publication);

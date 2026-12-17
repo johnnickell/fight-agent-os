@@ -619,6 +619,24 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   assert.equal(delivered.publication?.head, head);
   assert.equal(delivered.acceptance, false);
   assert.deepEqual([first, delivered].map(row => [row.repairsUsed, row.repairLimit]), [[0, 5], [0, 5]]);
+  if (firstDraft) {
+    prs[0].isDraft = true;
+    freshLand('continue-redrafted-published-pr');
+    const retry = prepareStage(ctx, request, f.options);
+    assert.equal(retry.publication.closeout.readinessOnly, true);
+    assert.match(retry.prompt, /Do not commit, push or create a PR/);
+    const stillDraft = await run(({ record, settle }) => { record.status = 'completed'; settle(); });
+    assert.equal(stillDraft.reason, 'stage-publication-unverified');
+    assert.match(stillDraft.publicationError, /exact draft PR/);
+    assert.equal(stillDraft.publication, undefined);
+    freshLand('finish-readiness');
+    const ready = await run(({ record, settle }) => {
+      prs[0].isDraft = false;
+      record.status = 'completed'; settle();
+    });
+    assert.deepEqual(ready.publication, delivered.publication);
+    assert.deepEqual([pushes, creates, ready.repairsUsed, ready.repairLimit], [1, 1, 0, 5]);
+  }
   freshLand('do-not-replay');
   assert.throws(() => prepareStage(ctx, request, f.options), /Only a fresh Engineer revision/);
   assert.equal(git(request.checkout, 'rev-parse', 'HEAD'), head);

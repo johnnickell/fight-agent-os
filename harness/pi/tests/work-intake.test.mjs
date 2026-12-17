@@ -250,11 +250,12 @@ test('Published Build recovers across empty selections and confirms only unchang
   const publication = { pr, branch, baseBranch: 'develop', head };
   const remote = join(dirname(cwd), 'remote.git');
   git(cwd, 'init', '--bare', remote);
-  git(cwd, 'push', remote, `${head}:refs/heads/${branch}`);
+  git(cwd, 'push', remote, `${head}:refs/heads/${branch}`, `${head}:refs/heads/develop`);
+  let isDraft = false;
   const execute = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
     if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-      headRefName: branch, headRefOid: head, baseRefName: 'develop' }]);
+      headRefName: branch, headRefOid: head, baseRefName: 'develop', isDraft }]);
     if (name === 'git' && args[2] === 'ls-remote') return execute(name, args.map(arg => arg === 'origin' ? remote : arg), ...rest);
     return execute(name, args, ...rest);
   });
@@ -282,6 +283,18 @@ test('Published Build recovers across empty selections and confirms only unchang
     writeFileSync(join(attempt, 'sdk-outcome.json'), JSON.stringify(outcome));
     pi.append('fight-build-sdk-attempt-v1', { ...dispatch, executionSettled: false });
     pi.append('fight-build-sdk-attempt-v1', outcome);
+    if (role === 'land') {
+      isDraft = true;
+      const before = pi.entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1');
+      assert.deepEqual(await pi.input(command + ' --revise Fix the title on this PR'), { action: 'handled' });
+      assert.match(pi.notices.at(-1), /needs verified ready delivery/);
+      const resume = await pi.input(command);
+      assert.equal(resume.action, 'transform', pi.notices.at(-1));
+      assert.match(resume.text, /make the same PR .* ready/);
+      assert.match(resume.text, /Do not commit, push, create a PR/);
+      assert.deepEqual(pi.entries.filter(entry => entry.customType === 'fight-build-sdk-attempt-v1'), before);
+      isDraft = false;
+    }
   }
   const syncRun = join(dirname(run), 'different-sync-run');
   const syncAttempt = join(syncRun, 'land');
@@ -348,7 +361,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const exec = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
     if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-      headRefName: branch, headRefOid: advertised, baseRefName: 'develop' }]);
+      headRefName: branch, headRefOid: advertised, baseRefName: 'develop', isDraft: false }]);
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
     if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
     return exec(name, args, ...rest);

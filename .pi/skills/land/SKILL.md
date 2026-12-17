@@ -111,7 +111,12 @@ subjects may continue.
 ## Continue a retained closeout
 
 Use this route when Build assigns the unfinished delivery of a settled Land attempt in its original checkout.
-Read the saved request, handoff and independent reports. Compare the exact input, retained output and current
+If Build assigns only readiness after a previously ready PR became a draft, keep the exact head, branch and PR.
+Recheck them and the original destination, then make that same PR ready if still needed and authorized. Verify
+ready status and matching PR and origin heads before finishing any eligible unfinished cleanup. Do not integrate,
+commit, push or create a PR for this assignment. If a prerequisite changed, report the affected step to Build.
+
+For other unfinished closeout work, read the saved request, handoff and independent reports. Compare the exact input, retained output and current
 candidate; apply the normal [advancing-base rules](../../../docs/engineering/LANDING.md#reconcile-an-advancing-base)
 and verify any extra commits against the operator’s decision. Keep acceptance for administrative-only changes
 when the evidence still applies. If substantive changes lack independent acceptance, return the gap to Build

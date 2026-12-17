@@ -134,7 +134,13 @@ export default function installWorkflow(pi: ExtensionAPI) {
     }
     const start = `Continue the original ${run.task} Build in ${run.run}, without expanding the original operator scope. Read the current Build skill, ${run.ledger}, ${run.context}, and the current canonical reports. ${taskEvidenceDetails(run)}`;
     if (run.closeout) {
-      const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft } = run.closeout;
+      const { localHead, head, attempt, issue, localIssue, state, remoteHead, pr, isDraft, readinessOnly } = run.closeout;
+      if (readinessOnly) {
+        const remaining = issue || localIssue ? `Hold Land: ${issue ?? localIssue}.` :
+          isDraft ? `Use Land to make the same PR ${pr} ready at ${remoteHead}, if authorized, then finish only eligible unfinished cleanup.` :
+            `The same PR ${pr} is now ready at ${remoteHead}. Finish only eligible unfinished cleanup.`;
+        return `${start} The saved Land result is historical. Original attempt: ${attempt}. Checkout: ${run.checkout}. Repair accounting: ${counts(run)}. ${remaining} Preserve the existing commits, branch, PR and independent reports. Do not commit, push, create a PR or repeat verified cleanup.`;
+      }
       const delivery = issue ? `Publication is unverified: ${issue}. Hold only delivery effects that need this fact.` :
         state === 'closed' || state === 'merged' ? `The exact PR ${pr} is ${state}. Do not push, reopen or replace it; use the applicable ended-delivery or cleanup guidance.` :
         `Origin branch: ${remoteHead ?? 'absent'}; PR: ${pr ? `${pr} (${isDraft ? 'draft' : 'ready'})` : 'absent'}. Reuse verified effects; use Land for only the outstanding authorized ones.`;
@@ -381,7 +387,9 @@ export default function installWorkflow(pi: ExtensionAPI) {
               return { action: 'handled' as const };
             }
             if ((revise || ordinaryRevision) && (!revision || !run.revisionReady)) {
-              throw new Error(`${task}: revision needs a description and a verified, settled open PR. No work started.`);
+              const closeout = run.closeout;
+              if (closeout?.readinessOnly) throw new Error(`${task}: ${closeout.issue ?? `the exact PR ${closeout.pr} needs verified ready delivery`}. Use ${command} to check the outstanding Land work. No revision started.`);
+              throw new Error(`${task}: revision needs a description and a verified, settled open ready PR. No work started.`);
             }
             if (ordinaryRevision && !namedTask && inspectedPublication && inspectedPublication.pr !== run.publication.pr) {
               throw new Error('The inspected PR is no longer the Build’s current publication. No work started.');
