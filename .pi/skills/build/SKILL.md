@@ -194,8 +194,11 @@ retain referenced leaves and name the exact remaining action. Never substitute s
 
 Only a new [simplify request](../simplify/SKILL.md) starts this optional work. It is not a repair or an extra
 ordinary Build stage. Record the exact request, base/head, full change under consideration, and all delivery
-limits in the existing Build ledger and stage assignments. For an existing run, preserve the first prepared
-start, original reports, role pins, repair allowance and approvals. Distinguish historical and current proof.
+limits in the existing Build ledger and stage assignments. Put each ongoing restriction on its own
+`- Operator limit:` line, for example `- Operator limit: no push` or
+`- Operator limit: do not restore a checkout`. Native Simplify holds unclear recorded restrictions for
+resolution before changing source or delivering. Preserve the first prepared start, original reports, role
+pins, repair allowance and approvals. Distinguish historical and current proof.
 
 - **Unpublished candidate:** reuse its verified Build, clean checkout and exact settled commit. Start fresh
   Engineer with `repair: false`. Keep the same branch and outstanding obligations. Authorize Land only if the

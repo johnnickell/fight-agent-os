@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { activeSimplify, simplifyType } from './simplify.mjs';
+import { activeSimplify, simplifyLimits, simplifyType } from './simplify.mjs';
 import { boundLand, checkoutRemoved, cleanLandCheckout, completedLand, githubOriginRepo, initialPublication, landCheckout, observeCloseout, observeMerged, originalPR, recoverableCloseout, reopenedTask, recoverPublication, requireReadyPublication, verifyPublication, verifyRestoredPublication } from './publication.mjs';
 import { activeScope, scopeAnchor, scopeEntry, scopeType, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   activeRestoration, admissionRefusal, matchesDispatch, matchesRepairApproval, outstandingAttempt, reconcileStage, refusedStage, restorationEntry, restorationSlug,
@@ -21,6 +21,8 @@ const readDocument = file => {
   if (!info.isFile() || info.size < 1 || info.size > 128 * 1024) throw new Error('not a bounded document');
   return readFileSync(file, 'utf8');
 };
+
+export const recordedSimplifyLimits = ledger => simplifyLimits(readDocument(ledger));
 
 export const intakeType = 'fight-build-intake-v1';
 export const reopeningType = 'fight-build-reopening-v1';
@@ -293,33 +295,38 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   }
   const evidence = recoverTaskEvidence(base, task, run);
   const simplification = activeSimplify(saved.evidence, task);
-  const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
-    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id,
-    ...(simplification && { simplification }) };
-  if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
+  const limits = (simplify || simplification) && simplifyLimits(ledgerText);
+  const recovery = { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
+    context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, checkpoint: checkpoints.at(-1).id,
+    ...(simplification && { simplification }), ...(limits && { limits }) };
+  const withStart = { ...recovery, originalCwd: saved.cwd, prepared };
+  if (active?.data.afterEntry === latest.id) return { ...withStart, merged: active.data.merged, latest: latest.id, reopening: active.data };
   const closeout = closeoutCheckpoint(related, cwd, saved.evidence);
-  if (closeout) return { ...recovery, checkout: previous.checkout, closeout };
+  if (closeout) return { ...withStart, checkout: previous.checkout, closeout };
   const restoration = activeRestoration(checkpoints, task);
   const retiredLand = restoration && related.find(entry => entry.id === restoration.afterEntry)?.data;
+  const retiredNoOp = !!(simplification?.noOp && simplification.engineer === previous && restoration &&
+    checkoutRemoved({ base, checkout: restoration.checkout }));
   let publication, revisionReady, legacyInput, retryWarning, publicationRetry;
   try {
     if (restoration) checkCompletedCloseout(related, retiredLand, saved.evidence);
-    const restoredPublication = restoration && verifyRestoredPublication(retiredLand, restoration.checkout);
+    const restoredPublication = restoration && verifyRestoredPublication(retiredLand, retiredNoOp ? undefined : restoration.checkout);
     if (active && previous.checkout === active.data.checkout && previous.publicationAdmissionError && !previous.revisionPublication) {
       const retry = checkReplacementRefusals(related, saved.evidence, active.data);
       verifyReplacement(retry.land, active.data);
       retryWarning = retry.warning;
     } else ({ publication, revisionReady, legacyInput, publicationRetry } = publicationCheckpoint(related, saved.evidence, cwd,
-      { allowMissing: true, simplify, restoration, restoredPublication }));
+      { allowMissing: true, simplify, restoration, restoredPublication, retiredNoOp }));
   } catch (error) { hold(error.message); }
   if (publication?.removed || restoration?.afterEntry === latest.id) {
-    return { ...recovery, publication, revisionReady, latest: latest.id, restoration,
-      ...(restoration && { checkout: restoration.checkout }) };
+    return { ...withStart, publication, revisionReady, latest: latest.id, restoration,
+      ...(restoration && { checkout: restoration.checkout }),
+      ...(retiredNoOp && { restorationLand: retiredLand, cleanNoOp: true }) };
   }
   if (completedLand(previous) && (checkoutRemoved(previous) || simplify && previous.publication && !publication)) {
     let merged;
     try { merged = observeMerged(previous); } catch (error) { hold(error.message); }
-    if (merged) return { ...recovery, merged, latest: latest.id };
+    if (merged) return { ...withStart, merged, latest: latest.id };
     if (previous.publication) hold('The original PR is no longer the open PR and no verified merge was found');
   }
 
@@ -353,14 +360,16 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout, 
   const reviewHead = !adopting && !needsScopeCheckpoint && !publicationRetry && !refusal &&
     (legacyEngineer || approval && approvalRequiresReview(previous, candidate.head)) ? candidate.head : undefined;
   const transition = restorationTransition(checkpoints, task, active?.data);
-  return { taskDir, run, task, ...evidence, file: saved.file, parent, previous, ledger,
-    context: previous.context, repairsUsed, ...(publicationRetry && { publicationRetry }),
+  const cleanNoOp = simplification?.noOp && simplification.engineer === previous &&
+    candidate.head === simplification.scope.head && !revisionEdits(previous.checkout);
+  return { ...recovery, ...(cleanNoOp && { cleanNoOp, retirementPending: !!restoration && simplification.scope.restoredForCleanup }),
+    ...(publicationRetry && { publicationRetry }),
     limit: publicationRetry || refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }), ...(restoration && { restoration }),
     ...(transition && { restorationTransition: transition }),
     ...(retryWarning && { retryWarning }), ...(scope && { scope, needsScopeCheckpoint, latest: latest.id }),
-    checkpoint: checkpoints.at(-1).id, ...(simplification && { simplification }) };
+  };
 }
 
 const scopePath = task => `planning/tasks/${task.slice(5)}-TASK.md`;
@@ -756,7 +765,7 @@ function closeoutCheckpoint(attempts, cwd, entries, { checkReceipt = () => {}, r
   } catch (error) { return { ...result, state: 'uncertain', issue: error.message }; }
 }
 
-function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false, restoration, restoredPublication } = {}) {
+function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}, allowMissing = false, simplify = false, restoration, restoredPublication, retiredNoOp = false } = {}) {
   const previous = attempts.at(-1).data;
   if (previous.publicationError) throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
   if (restoration && previous.publicationAdmissionError && ['reviewer', 'qa', 'land'].includes(previous.role)) {
@@ -825,7 +834,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
   const removed = checkoutRemoved(target);
   let candidate;
   if (removed) {
-    if (retries.length) throw new Error('The original revision checkout is unavailable');
+    if (retries.length && !retiredNoOp) throw new Error('The original revision checkout is unavailable');
     if (!land.publication) return {};
   } else {
     requireRegisteredCheckout(cwd, target);
@@ -841,7 +850,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
 }
 
 export function prepareRestoration(run, append, entries) {
-  const { previous: land, parent, taskDir, publication } = run;
+  const { previous, restorationLand, parent, taskDir, publication } = run;
+  const land = restorationLand ?? previous;
   if (!ownsBuild(taskDir, parent, run.run)) throw Error('The original Build lock is required to restore the checkout');
   checkPriorLand(run.run, land, entries, run.prepared);
   const saved = run.restoration;
