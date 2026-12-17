@@ -22,6 +22,24 @@ development kit; `gh` is the GitHub CLI.
 | 4b. Revised child | [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`checkPublicationStage`); [`stages.mjs`](../../src/build/stages.mjs) (`beforeSessionStart`) | Build rechecks proof at preflight and admission. The retained and restored open-PR paths stay on the exact open PR. The merged-PR replacement path rechecks the exact Build's prepared start, lock, receipt, merged PR, absence of a competing open PR, current upstream TASK and live base and branch refs. Work evidence and Land closeout on the replacement branch do not change upstream approval. Conflicts stop admission. Preparation and first Engineer admission check for untracked files, even if Git normally hides them. For the merged-PR replacement path, after a settled refusal before binding, recovery checks the complete dispatch identity, matching receipt and current proof for the same candidate. On that path, refusals, settled Review or QA failures, and cancellations before dispatch can occur in the same retry sequence. Build checks each attempt’s receipt and repair history. After dispatch it requires a matching dispatch record. For an assessor failure, Build checks settlement and the session, model and prompt admission evidence. If the terminal labels differ but the retry is otherwise verified, Build warns and allows only the refused role to retry without a repair charge. A settled finalization error can omit SDK state and session details. A cancellation before dispatch must have no dispatch record. If settlement cannot be verified, check the named worker and its effects against the original run before retrying. No failed attempt stands in for acceptance. |
 | 5. Prior report | [`stages.mjs`](../../src/build/stages.mjs) (`priorReportBytes`, `preserveReport`) | Build writes a verified byte copy in the private attempt before a fresh Review or QA owner can replace the report. The copy is not a verdict for the revision. |
 
+## Simplify a completed change
+
+Existing implementation at `5b193d283a489746cb9979c1e5f9155177d676dd`. This smaller view adds the
+Simplify decision and stop paths to the Build recovery above. [Editable Python source](simplify-flow.py).
+
+![Simplify checks authority before choosing read-only resolution, the original Build or a linked follow-up](simplify-flow.png)
+
+| Path | Source and result |
+|---|---|
+| Read-only checks and permission hold | [`workflow-extension.ts`](../../src/workflow-extension.ts) (`locateBuild`, `resumeRecovered`) and [`simplify.mjs`](../../src/build/simplify.mjs) (`simplifyLimits`) verify the target and read the ledger before native restoration. Unresolved prose routes to read-only resolution. A known checkout restriction stops restoration; a known no-push limit stops Land, not authorized local cleanup. |
+| Separate linked Build after merge | [`workflow-extension.ts`](../../src/workflow-extension.ts) (verified-merge input branch) hands off to the [Build skill](../../../../.pi/skills/build/SKILL.md#simplify-a-completed-change). The coordinator checks current `develop` and prepares a separate linked TASK and Build only for surviving cleanup. The merge branch in native intake does not allocate source. |
+| Verified no-op | [`simplify.mjs`](../../src/build/simplify.mjs) (`activeSimplify`) and [`repair-owner.mjs`](../../src/build/repair-owner.mjs) (`resolveBuild`) check the settlement and clean checkout or verified retirement. Intake stops without assessment or publication; if needed, it asks for only eligible guarded retirement. |
+| Changed candidate | [`stages.mjs`](../../src/build/stages.mjs) (`prepareStage`, `beforeSessionStart`) rechecks recorded authority before dispatch and worker admission. Review is fresh, QA applies as usual, and Land uses the existing delivery path only when permitted. |
+
+The diagram omits target ambiguity, dirty checkouts, repair accounting, guarded retirement details and hosted
+checks. The linked path includes a coordinator decision under the Build skill, not a direct runtime dispatch.
+The arrows describe the source and instructions; they do not show independent acceptance or live hosting evidence.
+
 To read matching source from this checkout, use `git show HEAD:harness/pi/src/build/publication.mjs`,
 substituting the relevant path. When viewing this README at a historical revision, use that revision instead of `HEAD`. This trace omits setup, repair-allowance changes, Land's internal writes and
 cleanup guards, and hosted checks. It does not establish independent acceptance or live publication.
@@ -36,3 +54,5 @@ FIGHT_AGENT_OS_USER="$(id -u):$(id -g)" ./bin/runtime docker compose --profile d
   --volume "$PWD/harness/pi/docs/pi-build-publication:/harness-publication" \
   diagrams /harness-publication/publication-flow.py
 ```
+
+To render the Simplify view, use `diagrams /harness-publication/simplify-flow.py` as the final arguments instead.
