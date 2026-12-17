@@ -15,6 +15,8 @@ use RuntimeException;
  * @phpstan-type ObservedObject array{kind:'containers'|'networks'|'volumes'|'image_tags',
  *     id:string, identity:string, mounts?:list<array{mixed,mixed,mixed}>, driver?:mixed, changed?:bool}
  * @phpstan-type Inventory array<string,ObservedObject>
+ * @phpstan-type Operation 'compose-build'|'compose-start'|'compose-remove'|'docker-build'|'docker-run'
+ * @phpstan-type StorageLabels array<string,array<string,?string>>
  * @phpstan-type CleanupResult array{project:string,complete:bool,removed:array<string,int>,
  *     failures:list<string>,recovery:string}
  */
@@ -23,6 +25,8 @@ final class Recovery
     public const LABEL = 'io.fight.allocation';
 
     private const BUILD_LABEL = 'io.fight.build-change';
+    private const RUN_LABEL = 'io.fight.run-change';
+    private const STORAGE_LABEL = 'io.fight.compose-change';
 
     private readonly string $directory;
     /** @var array{int,int}|null */
@@ -95,19 +99,16 @@ final class Recovery
     /**
      * Records intent and live observations around an authorized Docker effect
      *
+     * @phpstan-param Operation $operation
      * @phpstan-param callable(?string, list<string>): mixed $effect
      */
-    public static function change(
-        Installation $installation,
-        callable $effect,
-        bool $compose = false,
-        bool $directBuild = false
-    ): mixed {
+    public static function change(Installation $installation, string $operation, callable $effect): mixed
+    {
         if (!$installation->isolated) {
             return $effect(null, []);
         }
 
-        $change = static function (self $store, ?array $record) use ($effect, $compose, $directBuild): mixed {
+        $change = static function (self $store, ?array $record) use ($effect, $operation): mixed {
             if ($record === null) {
                 $store->inventory(null);
                 Native::require(
@@ -119,18 +120,24 @@ final class Recovery
             }
             Native::require($record['phase'] !== 'cleanup', 'Resume the selected down before changing this allocation');
             Native::require($record['phase'] !== 'preparing', 'Resume bin/runtime setup for the original allocation');
-            $record['resources'] = $store->reconcile($record);
+            $storageLabels = $operation === 'compose-start' ? [] : null;
+            $record['resources'] = $store->reconcile($record, $storageLabels);
             $store->clearChange($record);
+            $record['operation'] = $operation;
             $arguments = [];
             $fragment = [];
-            if ($compose) {
-                $record['compose_change'] = $change = bin2hex(random_bytes(16));
-                foreach ($store->installation->recoveryBuildServices($record['allocation']) as $service) {
-                    $fragment['services'][$service]['build']['labels'][self::BUILD_LABEL] = $change;
-                }
-            } elseif ($directBuild) {
-                $record['build_change'] = $change = bin2hex(random_bytes(16));
+            $change = bin2hex(random_bytes(16));
+            if ($operation === 'compose-build' || $operation === 'compose-start') {
+                $record['compose_change'] = $change;
+                $fragment = $store->composeFragment($record['allocation'], $change, $storageLabels);
+            } elseif ($operation === 'docker-build') {
+                $record['build_change'] = $change;
                 $arguments = ['--label', self::BUILD_LABEL.'='.$change];
+            } elseif ($operation === 'docker-run') {
+                $record['run_change'] = $change;
+                $arguments = ['--label', self::RUN_LABEL.'='.$change];
+            } else {
+                $store->installation->recoveryDeclarations($record['allocation']);
             }
             $record['phase'] = 'changing';
             $store->save($record);
@@ -145,7 +152,7 @@ final class Recovery
                 $store->clearChange($record, forget: false);
             }
             if (!is_int($result) || $result === 0) {
-                $record['resources'] = $store->reconcile($record, observeChange: true);
+                $record['resources'] = $store->reconcile($record);
                 $store->clearChange($record);
                 $record['phase'] = 'ready';
                 $store->save($record);
@@ -450,6 +457,19 @@ final class Recovery
     }
 
     /**
+     * Validates an operation label before comparing native objects
+     */
+    private static function changeIdentity(mixed $change): ?string
+    {
+        Native::require(
+            $change === null || (is_string($change) && preg_match('/^[a-f0-9]{32}$/D', $change) === 1),
+            'Invalid Docker change identity; restore the original recovery record'
+        );
+
+        return $change;
+    }
+
+    /**
      * Checks the private store and its native account parents
      */
     private function checkRoot(): void
@@ -512,32 +532,37 @@ final class Recovery
     /**
      * Validates the saved allocation and lists only matching live objects
      *
-     * @param array<string,mixed> $record
+     * @phpstan-param array<string,mixed> $record
+     * @phpstan-param StorageLabels|null $storageLabels Receives Compose labels when requested
      *
      * @phpstan-return Inventory
      */
-    private function reconcile(array $record, bool $observeChange = false): array
+    private function reconcile(array $record, ?array &$storageLabels = null): array
     {
         $this->checkRecord();
         $this->verifyAllocation($record);
         $changing = $record['phase'] === 'changing';
-        $proof = $changing ? $this->composeProof($record) : null;
-        $imageChange = $changing ? ($record['compose_change'] ?? $record['build_change'] ?? null) : null;
-        Native::require(
-            $imageChange === null || (is_string($imageChange) && preg_match('/^[a-f0-9]{32}$/D', $imageChange) === 1),
-            'Invalid build change identity; restore the original recovery record'
-        );
-        $live = $this->inventory($record['allocation'], $proof, $imageChange);
+        $operation = $record['operation'] ?? null;
+        $compose = $changing ? $this->composeProof($record) : null;
+        $composeChange = $compose === null ? null : $record['compose_change'];
+        // Older pending Compose records still have container and image evidence, but no storage evidence.
+        $proof = $changing ? match ($operation) {
+            'compose-build' => ['build' => $composeChange],
+            'compose-start' => ['build' => $composeChange, 'compose' => $compose, 'storage' => $composeChange],
+            'docker-build' => ['build' => self::changeIdentity($record['build_change'] ?? null)],
+            'docker-run' => ['run' => self::changeIdentity($record['run_change'] ?? null)],
+            null => [
+                'compose' => $compose,
+                'build'   => $composeChange ?? self::changeIdentity($record['build_change'] ?? null)
+            ],
+            default => []
+        } : [];
+        $live = $this->inventory($record['allocation'], $proof, $storageLabels);
         foreach ($live as $key => &$resource) {
             $proven = $resource['changed'] ?? false;
             unset($resource['changed']);
-            $previous = $record['resources'][$key] ?? null;
-            $needsProof = $resource['kind'] === 'image_tags' || ($proof !== null && $resource['kind'] === 'containers');
-            // A direct build can change image tags, not containers, networks or volumes.
-            $mayObserve = !isset($record['build_change']) && ($previous === null || $observeChange);
-            $observedChange = $needsProof ? $proven : $mayObserve;
             Native::require(
-                $previous === $resource || ($changing && $observedChange),
+                ($record['resources'][$key] ?? null) === $resource || $proven,
                 'Unobserved or replaced Docker '.$resource['kind'].'; inspect the original allocation'
             );
         }
@@ -579,14 +604,38 @@ final class Recovery
         if ($change === null) {
             return null;
         }
-        Native::require(
-            is_string($change) && preg_match('/^[a-f0-9]{32}$/D', $change) === 1,
-            'Invalid Compose change identity; restore the original recovery record'
-        );
-
+        $change = self::changeIdentity($change);
         Native::require(!str_contains($this->directory, ','), 'Cannot verify Compose input paths containing commas');
 
         return $this->directory.'/compose-'.$change.'.json';
+    }
+
+    /**
+     * Adds operation labels without altering the Compose hash of already observed storage
+     *
+     * @phpstan-param StorageLabels|null $storageLabels
+     * @return array<string,mixed>
+     */
+    private function composeFragment(string $allocation, string $change, ?array $storageLabels): array
+    {
+        $owned = $this->installation->recoveryDeclarations($allocation);
+        $fragment = [];
+        foreach ($owned['builds'] as $service) {
+            $fragment['services'][$service]['build']['labels'][self::BUILD_LABEL] = $change;
+        }
+        if ($storageLabels !== null) {
+            foreach (['networks', 'volumes'] as $kind) {
+                $existing = $storageLabels[$kind] ?? [];
+                foreach ($owned[$kind] as $name) {
+                    $label = array_key_exists($name, $existing) ? $existing[$name] : $change;
+                    if ($label !== null) {
+                        $fragment[$kind][$name]['labels'][self::STORAGE_LABEL] = $label;
+                    }
+                }
+            }
+        }
+
+        return $fragment;
     }
 
     /**
@@ -626,16 +675,19 @@ final class Recovery
             Native::require(@unlink($path), 'Cannot clear the pending Compose input');
         }
         if ($forget) {
-            unset($record['compose_change'], $record['build_change']);
+            unset($record['operation'], $record['compose_change'], $record['build_change'], $record['run_change']);
         }
     }
 
     /**
      * Lists project-labeled objects and task image tags without reading settings or secrets
      *
+     * @phpstan-param array<string,?string> $proof
+     * @phpstan-param StorageLabels|null $storageLabels
+     *
      * @phpstan-return Inventory
      */
-    private function inventory(?string $allocation, ?string $proof = null, ?string $imageChange = null): array
+    private function inventory(?string $allocation, array $proof = [], ?array &$storageLabels = null): array
     {
         $root = $this->installation->main;
         $project = $this->installation->project;
@@ -678,17 +730,27 @@ final class Recovery
                     }
                     sort($mounts);
                     $result[$key]['mounts'] = $mounts;
-                    if ($proof !== null) {
-                        // Compose records the input path without changing the merged service hash.
-                        $files = $labels['com.docker.compose.project.config_files'] ?? '';
-                        $result[$key]['changed'] = in_array($proof, explode(',', $files), true);
+                    // Compose records the input path without changing the merged service hash.
+                    $files = $labels['com.docker.compose.project.config_files'] ?? '';
+                    $fromCompose = isset($proof['compose']) && in_array($proof['compose'], explode(',', $files), true);
+                    $fromRun = isset($proof['run']) && ($labels[self::RUN_LABEL] ?? null) === $proof['run'];
+                    $result[$key]['changed'] = $fromCompose || $fromRun;
+                } elseif ($noun === 'image') {
+                    $result[$key]['changed'] = isset($proof['build'])
+                        && ($labels[self::BUILD_LABEL] ?? null) === $proof['build'];
+                } else {
+                    if ($noun === 'volume') {
+                        $result[$key]['driver'] = $item['driver'];
+                    }
+                    $label = $labels[self::STORAGE_LABEL] ?? null;
+                    $result[$key]['changed'] = isset($proof['storage']) && $label === $proof['storage'];
+                    $name = $labels['com.docker.compose.'.$noun] ?? null;
+                    if ($storageLabels !== null && is_string($name)) {
+                        $storageLabels[$kind][$name] = self::changeIdentity($label);
                     }
                 }
-                if ($noun === 'volume') {
-                    $result[$key]['driver'] = $item['driver'];
-                }
-                if ($noun === 'image' && $imageChange !== null) {
-                    $result[$key]['changed'] = ($labels[self::BUILD_LABEL] ?? null) === $imageChange;
+                if ($result[$key]['changed'] === false) {
+                    unset($result[$key]['changed']);
                 }
             }
         }

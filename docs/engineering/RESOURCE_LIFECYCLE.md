@@ -220,7 +220,7 @@ Application roles and Worktrunk use the SAME `bin/down --worktree SELECTOR`. Onl
 [runtime-free qualification fixtures](#runtime-free-qualification-fixtures) use native absence checks instead.
 For a [registered recovery allocation](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup), task down saves intent
 outside generated configuration, then stops and removes the exact observed containers and removes their eligible
-project volumes, networks and image tags. A changed container or image from a pending operation needs
+project volumes, networks and image tags. A new or changed object from a pending operation needs
 [proof of that command](LOCAL_TOOLING.md#resume-interrupted-agent-os-cleanup) as well as its allocation label.
 A replacement or unobserved object is not adopted by name.
 A reserved builder or backing volume that the record cannot substantiate is held for its owner.

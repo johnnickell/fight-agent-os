@@ -73,12 +73,12 @@ final class Startup
         if ($build) {
             return Recovery::change(
                 $installation,
+                'compose-build',
                 static fn (?string $allocation, array $proof): int => Native::process(
                     [...$composeArguments, ...$proof, '--profile', 'https', 'build'],
                     $checkout,
                     $environment
-                )[0],
-                compose: true
+                )[0]
             );
         }
         if ($isolated || $shared) {
@@ -108,17 +108,21 @@ final class Startup
         ) {
             Native::mkdir($checkout.'/'.$path);
         }
-        $apply = static fn (array $arguments, ?string $input = null): string => Recovery::change(
+        $apply = static fn (
+            array $arguments,
+            ?string $input = null,
+            bool $buildOnly = false
+        ): string => Recovery::change(
             $installation,
+            $buildOnly ? 'compose-build' : 'compose-start',
             static fn (?string $allocation, array $proof): string => Native::run(
                 [...$composeArguments, ...$proof, ...array_values($arguments)],
                 $checkout,
                 $environment,
                 input: $input
-            ),
-            compose: true
+            )
         );
-        $apply(['--profile', 'https', 'build']);
+        $apply(['--profile', 'https', 'build'], buildOnly: true);
         if ($prepareOutputs !== null) {
             $prepareOutputs();
         }

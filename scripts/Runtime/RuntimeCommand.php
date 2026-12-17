@@ -262,17 +262,14 @@ final class RuntimeCommand
                 $environment,
                 timeout: null
             )[0];
-            // Only project resource-changing commands need the write intent, not test/exec or model queries.
-            foreach (array_slice($arguments, 1) as $argument) {
-                if (in_array($argument, ['up', 'create', 'run', 'build', 'down', 'rm', 'watch'], true)) {
-                    return Recovery::change($installation, $invoke, compose: true);
-                }
-                if (in_array($argument, ['exec', 'config', 'ps', 'logs', 'stop', 'start', 'restart', 'port'], true)) {
-                    break;
-                }
-            }
+            $operation = match (self::composeSubcommand(array_slice($arguments, 1))) {
+                'up', 'create', 'run', 'watch', 'scale' => 'compose-start',
+                'build' => 'compose-build',
+                'down', 'rm' => 'compose-remove',
+                default => null,
+            };
 
-            return $invoke();
+            return $operation === null ? $invoke() : Recovery::change($installation, $operation, $invoke);
         }
         if ($installation->isolated && $arguments[0] === 'run') {
             for ($index = 2, $count = count($arguments); $index < $count; ++$index) {
@@ -293,17 +290,44 @@ final class RuntimeCommand
         if ($installation->isolated && in_array($arguments[0], ['run', 'build'], true)) {
             return Recovery::change(
                 $installation,
+                $arguments[0] === 'build' ? 'docker-build' : 'docker-run',
                 static function (?string $allocation, array $proof) use ($arguments, $checkout, $environment): int {
                     if ($allocation !== null) {
                         array_splice($arguments, 1, 0, ['--label', Recovery::LABEL.'='.$allocation, ...$proof]);
                     }
 
                     return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
-                },
-                directBuild: $arguments[0] === 'build'
+                }
             );
         }
 
         return Native::process(['docker', ...$arguments], $checkout, $environment, timeout: null)[0];
+    }
+
+    /**
+     * Finds the Compose subcommand without treating global option values as commands
+     *
+     * @phpstan-param list<string> $arguments
+     */
+    private static function composeSubcommand(array $arguments): ?string
+    {
+        $values = [
+            '-f', '-p', '--file', '--project-name', '--project-directory', '--profile',
+            '--env-file', '--ansi', '--parallel', '--progress'
+        ];
+        for ($i = 0; isset($arguments[$i]); ++$i) {
+            $argument = $arguments[$i];
+            if ($argument === '--') {
+                return $arguments[$i + 1] ?? null;
+            }
+            if (!str_starts_with($argument, '-')) {
+                return $argument;
+            }
+            if (in_array($argument, $values, true)) {
+                ++$i;
+            }
+        }
+
+        return null;
     }
 }
