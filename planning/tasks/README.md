@@ -777,4 +777,5 @@
 | [TASK-00772](00772-TASK.md) | Pilot the shared PHP toolchain with Symfony and Laravel | ready-for-agent | — |
 | [TASK-00773](00773-TASK.md) | Roll out shared cleanup and align the remaining starters on PHP | ready-for-agent | — |
 | [TASK-00774](00774-TASK.md) | Evaluate fewer host bind mounts for isolated development | done | — |
+| [TASK-00775](00775-TASK.md) | Route a named local app in the zone owner's checkout | ready-for-agent | — |
 <!-- /planning:records -->
