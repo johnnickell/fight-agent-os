@@ -12,7 +12,7 @@ array_splice($argv, 1, 1);
     'ingress'          => ['local-network.php', ['ingress', 'runtime', 'retirement']],
     'planning-check'   => ['planning_portfolio.php', ['planning']],
     'archive-planning' => ['archive_planning.php', ['archive', 'planning']],
-    'build'            => ['build.php', ['build', 'planning']],
+    'build'            => ['build.php', ['build', 'build-workflow', 'planning']],
     default            => [null, []]
 };
 if ($script === null) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\Provider;
 use Fight\Tooling\RuntimeWorkflow;
 
 /**
@@ -110,6 +111,9 @@ final class RuntimeCommand
             'image-name' => count($positionals) === 1,
             default => $positionals === [],
         }, 'Unexpected or missing runtime arguments; see bin/runtime --help');
+        if (in_array($action, ['setup', 'inspect', 'docker'], true)) {
+            Provider::require(1, ['runtime-workflow']);
+        }
         Native::require($root !== false, 'Invalid checkout path');
         $installation = Installation::resolve(
             $root,

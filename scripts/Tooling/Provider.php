@@ -12,7 +12,10 @@ use RuntimeException;
 final class Provider
 {
     public const int API = 1;
-    public const array CAPABILITIES = ['runtime', 'retirement', 'ingress', 'build', 'planning', 'archive'];
+    public const array CAPABILITIES = [
+        'runtime', 'retirement', 'ingress', 'build', 'planning', 'archive',
+        'runtime-workflow', 'consumer-recheck', 'ingress-workflow', 'build-workflow'
+    ];
 
     /**
      * Requires the consumer's explicit interface version and capabilities
@@ -30,7 +33,9 @@ final class Provider
             throw new RuntimeException('Fight PHP tooling needs CLI PHP 8.4 or 8.5 with proc_open.');
         }
         if (
-            array_intersect($capabilities, ['runtime', 'retirement', 'ingress']) !== []
+            array_intersect($capabilities, [
+                'runtime', 'retirement', 'ingress', 'runtime-workflow', 'consumer-recheck', 'ingress-workflow'
+            ]) !== []
             && (!extension_loaded('posix') || !extension_loaded('ctype'))
         ) {
             throw new RuntimeException('Runtime, retirement and ingress need PHP POSIX and ctype.');

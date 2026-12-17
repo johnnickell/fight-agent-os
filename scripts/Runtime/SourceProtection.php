@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Fight\Runtime;
 
 use Fight\Tooling\MountGuard;
+use Fight\Tooling\Provider;
 use FilesystemIterator;
 use Generator;
 use JsonException;
@@ -104,7 +105,9 @@ final class SourceProtection
      */
     public static function checkRoots(string $main, array $roots, ?callable $verify = null): void
     {
-        MountGuard::check($main, $roots, static function () use ($main, $roots, $verify): void {
+        // An older pin would ignore a positional callback and omit the host checks.
+        Provider::require(1, ['consumer-recheck']);
+        MountGuard::check($main, $roots, checkHost: static function () use ($main, $roots, $verify): void {
             if ($verify !== null) {
                 $verify();
             }

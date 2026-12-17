@@ -14,6 +14,8 @@ use Fight\Runtime\IngressPreview;
 use Fight\Runtime\Installation;
 use Fight\Runtime\LocalDns;
 use Fight\Runtime\Native;
+use Fight\Tooling\IngressSupplier;
+use Fight\Tooling\Provider;
 
 const LOCAL_NETWORK_HELP_FLAGS = ['-h', '--help'];
 
@@ -79,7 +81,7 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
 
         return;
     }
-    $supplier = \Fight\Tooling\IngressSupplier::root($source);
+    $supplier = IngressSupplier::root($source);
     if ($tool === 'local-dns') {
         Native::require(
             $arguments === []
@@ -189,6 +191,9 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
         return;
     }
     Native::require($tool === 'ingress', 'Unknown local networking tool');
+    if (in_array($action, ['certificate', 'preview'], true)) {
+        Provider::require(1, ['ingress-workflow']);
+    }
     [$flags, $values, $repeat] = match ($action) {
         'setup' => [[], ['--front-door', '--https-port'], []],
         'up' => [['--bind-ports'], [], []],

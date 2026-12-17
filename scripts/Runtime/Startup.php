@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\Provider;
 use Fight\Tooling\RuntimeWorkflow;
 use JsonException;
 use RuntimeException;
@@ -33,6 +34,7 @@ final class Startup
         ?callable $prepareOutputs = null,
         ?callable $maintainApi = null
     ): int {
+        Provider::require(1, ['runtime-workflow']);
         $checkout = $installation->checkout;
         $build = isset($options['--build-only']);
         $isolated = $installation->isolated;

@@ -12,7 +12,7 @@ use Tooling\Build\PhpPass;
 use Tooling\Build\VerificationWorkspace;
 
 require_once __DIR__.'/tooling.php';
-Provider::require(1, ['build', 'planning']);
+Provider::require(1, ['build', 'build-workflow', 'planning']);
 require dirname(__DIR__).'/vendor/autoload.php';
 require __DIR__.'/BuildCache.php';
 require __DIR__.'/PhpPass.php';

@@ -19,7 +19,7 @@ if (!is_file($root.'/vendor/autoload.php')) {
     exit(1);
 }
 require_once __DIR__.'/tooling.php';
-Provider::require(1, ['build']);
+Provider::require(1, ['build', 'build-workflow']);
 require $root.'/vendor/autoload.php';
 require __DIR__.'/PhpPass.php';
 require __DIR__.'/VerificationWorkspace.php';
