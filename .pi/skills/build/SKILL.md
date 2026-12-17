@@ -52,10 +52,15 @@ choosing the next unfinished step. Recovery preserves the repair allowance and s
 **Review only**, request fresh independent Review at the displayed total and unchanged usage; do not apply
 an earlier increase to that retry. If a writer is active, coordinate the affected operation with it. Resolve
 conflicting or missing evidence before retrying the operation; do not start a replacement Build. For a settled extension, canonical report or report backup refusal, follow
-[recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Hold until Pi verifies
-the correction; then request only the refused stage on the original candidate, with the original `repair` flag
-and unchanged usage. This limits the retry, not what follows it: after the retry settles, inspect its new result
-and continue within the operator's actual scope. Do not request a fresh approval or replay a possibly started attempt.
+[recovery and ownership](../../../harness/pi/SUBAGENTS.md#outcomes-reports-and-recovery). Retry the refused stage
+only after Pi verifies its prerequisite. Keep the original candidate, `repair` flag and usage. After the retry
+settles, inspect its result and continue within the operator's scope. Do not seek another approval or replay a
+possibly started attempt.
+
+For unfinished delivery on an exact verified draft, a Land prerequisite refusal does not stop authorized
+independent Review or QA on the same clean retained candidate. Each assessor still needs its own admission and
+report checks. Keep the original Land refusal across assessment and restart. Verify its prerequisite before
+retrying Land; do not use the refusal to change source, publish or clean up.
 
 If Land stopped with an exact draft, use the TASK-only Build command to continue the original run.
 A ready flag alone does not establish delivery, even if Land previously captured the PR as a draft. If Build

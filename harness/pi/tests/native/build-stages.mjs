@@ -1244,6 +1244,44 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
             const unexpected = join(run, 'unexpected-ready');
             mkdirSync(unexpected);
             writeFileSync(join(unexpected, 'request.md'), 'Continue authorized delivery for the recorded draft.');
+            const manager = globalThis[Symbol.for('pi-subagents:manager')];
+            const { spawn } = manager;
+            const noWorkflow = loaded => ({ ...loaded, extensions: loaded.extensions.filter(item => !item.path.endsWith('/workflow-extension.ts')) });
+            const refusedLand = join(run, 'draft-land-extension-refusal');
+            mkdirSync(refusedLand);
+            writeFileSync(join(refusedLand, 'request.md'), 'Continue authorized delivery on the existing draft.');
+            manager.spawn = function (pi, ctx, agent, prompt, options) {
+              const before = options.beforeSessionStart;
+              return Reflect.apply(spawn, this, [pi, ctx, agent, prompt, { ...options, beforeSessionStart(child, signal) {
+                const loader = child.resourceLoader, getExtensions = loader.getExtensions;
+                loader.getExtensions = () => noWorkflow(getExtensions.call(loader));
+                try { return before(child, signal); }
+                finally { loader.getExtensions = getExtensions; }
+              } }]);
+            };
+            let originalRefusal;
+            try {
+              faux.setResponses([() => assert.fail('Land must not bind while its workflow extension is missing')]);
+              const result = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: refusedLand });
+              assert.equal(result.isError, true, text(result));
+              const refusal = JSON.parse(text(result));
+              assert.deepEqual([refusal.reason, refusal.admitted, refusal.session, refusal.executionSettled, refusal.repairsUsed],
+                ['stage-fight-extensions-unavailable', false, null, true, 2]);
+              originalRefusal = readFileSync(join(refusedLand, 'sdk-outcome.json'));
+            } finally { manager.spawn = spawn; }
+            let prerequisiteChecks = 0;
+            // A reload replaces the active manager; install each probe on the current one.
+            const blockLandExtensions = () => {
+              const active = globalThis[Symbol.for('pi-subagents:manager')];
+              const checkExtensions = active.checkExtensions;
+              active.checkExtensions = function (ctx, type, checkout, check) {
+                prerequisiteChecks++;
+                return Reflect.apply(checkExtensions, this, [ctx, type, checkout, loaded => check(noWorkflow(loaded))]);
+              };
+              return () => { active.checkExtensions = checkExtensions; };
+            };
+            await reopened.reload();
+            const restoreExtensions = blockLandExtensions();
             const beforeUnexpected = starts;
             // The forge flag changes out of band, not through Land or after hosted proof.
             writeFileSync(`${draft}-ready`, b, { flag: 'wx' });
@@ -1272,10 +1310,24 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
               assert.deepEqual(reports.map(([, path]) => readFileSync(path)), before.reports);
               assert.throws(() => execFileSync(join(bin, 'gh'), ['run', 'watch', b], { stdio: 'pipe' }));
               console.log('PASS: a captured draft with an unexpected same-head ready flag admits evidence-only QA across restart, not Land');
-            } finally { unlinkSync(`${draft}-ready`); }
+            } finally {
+              unlinkSync(`${draft}-ready`);
+              restoreExtensions();
+            }
             const stillHeld = await recover(reopened);
-            assert.deepEqual([stillHeld.publication, stillHeld.deliveryHead, stillHeld.repairsUsed], [observedPR, b, 2]);
+            assert.deepEqual([stillHeld.publication, stillHeld.deliveryHead, stillHeld.repairsUsed, stillHeld.landRefusal.attempt],
+              [observedPR, b, 2, refusedLand]);
             assert.equal(stillHeld.readinessHold, undefined);
+            assert.equal(prerequisiteChecks, 0, 'assessment never checks Land’s own extensions');
+            const restoreRetryExtensions = blockLandExtensions();
+            try {
+              const retry = await call(reopened, 'fight_build_stage', { ...stage, head: b, attempt: unexpected });
+              assert.equal(retry.isError, true, text(retry));
+              assert.match(text(retry), /current Pi process has not verified.*extensions/i);
+              assert.equal(existsSync(join(unexpected, 'sdk-outcome.json')), false);
+              assert.equal(prerequisiteChecks, 1);
+              assert.deepEqual(readFileSync(join(refusedLand, 'sdk-outcome.json')), originalRefusal);
+            } finally { restoreRetryExtensions(); }
             const pending = await next('land', 'pending-land-lost-read', `! ${fixtureGh} run watch ${b} && touch '${draft}-offline'`, true);
             assert.match(pending.publicationError, /could not be read/);
             assert.equal(pending.landReadiness, undefined);

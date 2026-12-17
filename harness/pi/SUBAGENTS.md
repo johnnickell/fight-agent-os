@@ -274,6 +274,10 @@ attempt storage: verify the exact backup path is vacant or that the retained byt
 existing evidence. Pi rechecks these facts before dispatch. Once verified, use a fresh attempt at the same stage
 and candidate, with the original repair flag and no extra debit. Reconcile any attempt that might have started
 before retrying. Once the retry settles, read its new result and continue the original authorized scope.
+For an exact verified draft with a clean retained candidate, a Land refusal before binding holds Land, not
+authorized independent Review or QA. Pi keeps the refused Land attempt in the same history while assessors
+run. A later Land retry still checks the original prerequisite and live PR custody. This does not change
+readiness, cleanup, replacement intake, or assessor report rules.
 See the [recovery flow and source trace](build-admission-recovery/README.md).
 
 A completed Build Land records the same-repository open GitHub PR URL, base branch, branch and published

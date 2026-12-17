@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 import { checkoutRemoved, completedLand, draftCloseoutHead, draftReadinessHold, initialPublication, observeMerged, readinessObservation, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyPublication, verifyReadyCleanup } from './publication.mjs';
-import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
+import { admissionPrerequisite, approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
 const sessionId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
@@ -231,7 +231,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
   const recovery = { taskDir, run, task, ...evidence, file: saved.file, originalCwd: saved.cwd, parent, previous, ledger,
     context: previous.context, repairsUsed, limit: approval?.limit ?? repairLimit, prepared, checkpoint: checkpoints.at(-1).id };
   if (active?.data.afterEntry === latest.id) return { ...recovery, merged: active.data.merged, latest: latest.id, reopening: active.data };
-  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold;
+  let publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, retryWarning, readinessHold, landRefusal;
   try {
     if (active && previous.checkout === active.data.checkout && previous.publicationAdmissionError &&
         !cleanupAttempt(related) && !previous.revisionPublication && !previous.deliveryPublication) {
@@ -240,7 +240,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
       verifyReplacement(retry.land, active.data, replacementProgress(stages, active.data));
       retryWarning = retry.warning;
     } else {
-      ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold } =
+      ({ publication, revisionReady, legacyInput, delivery, deliveryHead, closeoutHead, readinessHold, landRefusal } =
         publicationCheckpoint(related, saved.evidence, cwd, { allowMissing: true }));
       if (active && publication) {
         verifyReplacementPublication(related, active.data, publication, old => checkPriorLand(run, old, saved.evidence, active.data.prepared));
@@ -277,7 +277,7 @@ export async function resolveBuild({ cwd, task, find, current, initialCheckout }
     limit: refusal || reviewHead ? repairLimit : approval?.limit ?? repairLimit, ...(reviewHead && { reviewHead }),
     ...((prepared || publication) && { prepared }), ...(publication && { publication, revisionReady, legacyInput, ...(delivery && { delivery, deliveryHead, closeoutHead }), latest: latest.id }),
     ...(active && { reopening: active.data, originalCwd: saved.cwd }),
-    ...(retryWarning && { retryWarning }), ...(readinessHold && { readinessHold }),
+    ...(retryWarning && { retryWarning }), ...(readinessHold && { readinessHold }), ...(landRefusal && { landRefusal }),
     checkpoint: checkpoints.at(-1).id };
 }
 
@@ -407,6 +407,13 @@ function checkReplacementRefusals(attempts, entries, reopening, checkReceipt = (
 
 const lostDraftOutput = row => unverifiedLand(row) && !row.cleanupOnly && (row.landAdmission || row.deliveryPublication && row.landHead);
 
+// A later assessor cannot erase a draft checkpoint by omitting its publication subject.
+function draftRefusalInHistory(attempts) {
+  const anchor = attempts.findLastIndex(({ data }) => data.role === 'land' && data.admitted === true);
+  return anchor !== -1 && attempts.slice(anchor + 1).some(({ data }) => data.role === 'land' && !data.cleanupOnly &&
+    data.deliveryPublication && admissionPrerequisite(data));
+}
+
 function observedLandOutput(attempts, index, checkReceipt) {
   const row = attempts[index].data, dispatch = attempts[index - 1]?.data;
   const admission = row.landAdmission ?? row.deliveryPublication;
@@ -458,15 +465,14 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     const expected = previous.landAdmission;
     if (previous.admitted === false) {
       let prefix = attempts;
+      const refusals = [];
       // No worker bound. Keep the previously verified cleanup subject across each matching refusal.
       while (cleanupAttempt(prefix) && prefix.at(-1).data.admitted === false) {
         const outcome = prefix.at(-1), { data: row } = outcome;
         const start = checkCleanupRefusal(entries, outcome, prefix.at(-2));
         if (!isDeepStrictEqual(row.landAdmission, expected)) throw unsettledAttempt(row);
         checkReceipt(row);
-        const history = entries.slice(0, entries.indexOf(start));
-        const reopening = history.findLast(entry => reopeningEntry(entry) && entry.data.task === row.task)?.data;
-        stageHistory(history, row, previous.parent, () => expected, reopening);
+        refusals.push({ row, start });
         prefix = prefix.slice(0, start === outcome ? -1 : -2);
       }
       if (!prefix.length) throw Error('The cleanup refusal has no verified ready publication to resume');
@@ -481,6 +487,11 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       if (removed || !(revisionReady || delivery || cleanupPending) || !isDeepStrictEqual(original, expected)) {
         throw Error('The cleanup refusal does not match the original ready publication');
       }
+      for (const [index, { row, start }] of refusals.reverse().entries()) {
+        const history = entries.slice(0, entries.indexOf(start));
+        const reopening = history.findLast(entry => reopeningEntry(entry) && entry.data.task === row.task)?.data;
+        stageHistory(history, row, previous.parent, () => expected, reopening, () => index === 0 ? checkpoint.landRefusal : undefined);
+      }
       if (checkpoint.readinessHold) return checkpoint;
       const publication = verifyReadyCleanup(previous, expected, false);
       return { publication: { ...publication, removed: false }, revisionReady: false, cleanupPending: true };
@@ -494,7 +505,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     }
     if (!settledLand(previous)) throw unsettledAttempt(previous);
   }
-  if (previous.publication?.draft || previous.deliveryPublication && !settledLand(previous) || lostDraftOutput(previous)) {
+  if (previous.publication?.draft || previous.deliveryPublication && !settledLand(previous) || lostDraftOutput(previous) ||
+      draftRefusalInHistory(attempts)) {
     const index = attempts.findLastIndex(({ data }) => settledLand(data) && data.publication?.draft || lostDraftOutput(data));
     const row = attempts[index]?.data;
     if (!row || previous.executionSettled !== true) throw Error('The original draft outcome is not settled');
@@ -506,7 +518,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     let published = anchor.publication, supplied;
     // Keep the bound Land attempt, not just its head, across evidence work and no-start refusals.
     let unreadLand = recovered ? { row, head: published.head } : undefined;
-    let deliveryHead = published.head, deliveryReviewed = false, repairsUsed = anchor.repairsUsed;
+    let deliveryHead = published.head, deliveryReviewed = false, repairsUsed = anchor.repairsUsed, landRefusal;
     for (let i = index + 1; i < attempts.length; i++) {
       const start = attempts[i], dispatch = start.data;
       const history = entries.slice(0, entries.indexOf(start));
@@ -523,6 +535,26 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         throw Error('The delivery attempt does not match the original draft');
       }
       checkReceipt(outcome);
+      const noStart = outcome.admitted === false &&
+        refusedStage(entries.slice(0, entries.indexOf(settlement) + 1), anchor.task) === outcome;
+      if (landRefusal) {
+        const assessor = ['reviewer', 'qa'].includes(outcome.role) && boundSettlement(outcome) &&
+          sdkTerminalStatus(outcome.upstreamStatus) && sdkTerminalStatus(outcome.state) &&
+          !outcome.settledCandidate && !outcome.publication && !outcome.publicationError;
+        const land = outcome.role === 'land' && boundSettlement(outcome) &&
+          (settledLand(outcome) || unverifiedDraftLand(outcome));
+        if (!['land', 'reviewer', 'qa'].includes(outcome.role) || outcome.repair ||
+            outcome.head !== landRefusal.head || outcome.repairLimit !== landRefusal.repairLimit ||
+            !isDeepStrictEqual(outcome.deliveryPublication, landRefusal.deliveryPublication) ||
+            !(noStart || assessor || land || unadmittedPublication(outcome) && dispatchIdentity(dispatch))) throw unsettledAttempt(outcome);
+      }
+      if (outcome.role === 'land' && !outcome.cleanupOnly) {
+        if (noStart) {
+          if (!dispatchIdentity(dispatch) || outcome.repair !== false || outcome.deliveryPublication.draft !== true ||
+              outcome.publicationBase !== outcome.deliveryPublication.baseBranch) throw unsettledAttempt(outcome);
+          landRefusal = outcome;
+        } else if (outcome.admitted === true) landRefusal = undefined;
+      }
       if (dispatch.cleanupOnly || outcome.cleanupOnly) {
         checkCleanupRefusal(entries, settlement, start);
         const { draft: _draft, ...ready } = outcome.deliveryPublication;
@@ -581,7 +613,10 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (deliveryHead !== actual.head && !actual.draft || candidate && candidate.head !== deliveryHead) {
       throw Error('The original PR must stay in draft and the checkout must match the settled repair');
     }
-    if (candidate && (!actual.draft || recovered || !closeoutHead || actual.head !== published.head) && revisionEdits(anchor.checkout)) {
+    if (landRefusal && ['pr', 'baseBranch', 'branch', 'head'].some(key => actual[key] !== landRefusal.deliveryPublication[key])) {
+      throw Error('The exact draft subject of the Land refusal changed');
+    }
+    if (candidate && (landRefusal || !actual.draft || recovered || !closeoutHead || actual.head !== published.head) && revisionEdits(anchor.checkout)) {
       throw Error('The retained Land checkout is not clean');
     }
     let readinessHold;
@@ -597,7 +632,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
       }
     }
     return { publication: { ...actual, removed }, revisionReady: false, delivery: anchor.publication,
-      deliveryHead, deliveryReviewed, closeoutHead, readinessHold };
+      deliveryHead, deliveryReviewed, closeoutHead, readinessHold, landRefusal };
   }
   if (previous.publicationError) {
     throw new Error('Land’s publication outcome is unknown. Verify the remote branch and PR before another publication.');
@@ -889,7 +924,7 @@ export function checkPublicationStage(ctx, request, entries) {
     throw new Error(`${reason}. Reconcile the original Build and same open PR; do not replay a settled stage`);
   };
   if (!(previous.role === 'land' && previous.admitted === true || previous.revisionPublication || previous.publicationAdmissionError ||
-        previous.deliveryPublication || cleanup)) return;
+        previous.deliveryPublication || cleanup || draftRefusalInHistory(attempts))) return;
   if (previous.parent !== ctx.sessionManager.getSessionId() || dirname(previous.attempt) !== dirname(request.context) ||
       previous.context !== request.context || previous.checkout !== request.checkout || previous.base !== request.base) {
     hold('The publication belongs to another attempt, session or checkout');
@@ -899,14 +934,14 @@ export function checkPublicationStage(ctx, request, entries) {
     entry.data.task === request.task && entry.data.run === run);
   let required = pinned?.context === request.context && pinned.prepared;
   const check = () => {
-    let ledger, observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold;
+    let ledger, observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold, landRefusal;
     try { ledger = readDocument(join(run, 'ledger.md')); }
     catch { hold('The original ledger is missing or unreadable'); }
     try {
       if (cleanup && previous.executionSettled !== true) throw unsettledAttempt(previous);
       checkOutcomeReceipt(previous);
       required = reconcilePreparedStart(run, ledger, attempts, { native, required });
-      ({ publication: observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold } =
+      ({ publication: observed, revisionReady, legacyInput, delivery, deliveryHead, deliveryReviewed, closeoutHead, cleanupPending, readinessHold, landRefusal } =
         publicationCheckpoint(attempts, entries, ctx.cwd, { checkReceipt: checkOutcomeReceipt }));
     } catch (error) { hold(error.message); }
     if (observed && (request.branch !== observed.branch || !observed.removed && readCandidate(request.checkout).branch !== observed.branch)) {
@@ -918,6 +953,7 @@ export function checkPublicationStage(ctx, request, entries) {
       verifyReplacementPublication(attempts, reopening, observed, old => checkPriorLand(run, old, entries, reopening.prepared));
     }
     if (readinessHold && (observed.removed || request.repair || !['reviewer', 'qa'].includes(request.role))) hold(readinessHold);
+    if (landRefusal?.landRecord && request.record !== join(request.checkout, landRefusal.landRecord)) hold('Use the original TASK record from the Land refusal');
     // For evidence work, a flag-only change does not replace the recovered PR or candidate.
     const matchesPinned = isDeepStrictEqual(pinned?.publication, observed) ||
       readinessHold && isDeepStrictEqual(pinned?.publication, { ...observed, draft: true });
@@ -961,12 +997,12 @@ export function checkPublicationStage(ctx, request, entries) {
         hold('The revised head has no fresh independent Review attempt');
       }
     }
-    return { observed, delivery, closeoutHead, cleanupOnly, readinessHold };
+    return { observed, delivery, closeoutHead, cleanupOnly, readinessHold, landRefusal };
   };
   const result = check();
   const { removed: _removed, ...publication } = result.observed ?? {};
   return { publication: result.observed ? publication : undefined, delivery: result.delivery, closeoutHead: result.closeoutHead,
-    cleanupOnly: result.cleanupOnly, readinessHold: result.readinessHold, reopening,
+    cleanupOnly: result.cleanupOnly, readinessHold: result.readinessHold, landRefusal: result.landRefusal, reopening,
     continueEdits: pinned?.entry === latest.id && !!pinned.edits,
     check() { if (!isDeepStrictEqual(check(), result)) hold('Publication changed since dispatch preflight'); } };
 }

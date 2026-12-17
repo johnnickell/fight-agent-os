@@ -58,8 +58,9 @@ export function prepareStage(ctx, request, { registry }) {
   const entries = ctx.sessionManager.getEntries();
   let publication;
   const checkPublication = () => publication ??= checkPublicationStage(ctx, request, entries);
-  stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication,
-    workflow === 'build' ? entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data : undefined);
+  const refusal = stageHistory(entries, request, ctx.sessionManager.getSessionId(), () => checkPublication()?.publication,
+    workflow === 'build' ? entries.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data : undefined,
+    () => checkPublication()?.landRefusal);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
@@ -95,7 +96,6 @@ export function prepareStage(ctx, request, { registry }) {
     .map(match => match[1].trim()).filter(Boolean);
   const report = reportPath(request);
   const reportBefore = reportSnapshot(report);
-  const refusal = workflow === 'build' && refusedStage(entries, request.task);
   const { publication: original, reopening, delivery, closeoutHead, replacementPublication, cleanupOnly, readinessHold } = publication ?? {};
   const definition = stageDefinition(workflow, role, cleanupOnly ? 'cleanup-only' : sync?.action);
   if (!definition) fail('stage-assignment-invalid');
@@ -112,7 +112,7 @@ export function prepareStage(ctx, request, { registry }) {
     `\nReopened Build: ${reopening.merged.pr} is merged and historical. Use this replacement target, not the old worktree or PR described in the original project context. The original acceptance does not apply. ${replacementPublication ? `Verified replacement ref: ${replacementPublication.head}${replacementPublication.pr ? `; draft: ${replacementPublication.pr}` : ''}. Recheck before any effect. ` : ''}${role === 'land' ? `Publish only the revised candidate on the replacement branch to ${reopening.merged.baseBranch} after verifying fresh independent acceptance.` : ''}` : '';
   const prompt = `Apply the resolved target context and owning ${definition.skill} skill. These facts do not grant authority.\nTarget: ${request.checkout}\nBranch: ${request.branch}\nCandidate: ${request.head}\nEvidence base: ${base}\nCanonical report: ${report ?? 'Use the canonical handoff named in the request'}\nCanonical task run: ${evidenceDir}\nShared repairs: ${request.repairsUsed}/${request.repairLimit} consumed${publicationScope}\n\nProject context (${request.context}):\n${context}\n\nSelected record (${request.record}):\n${task}\n\nFresh independent assignment:\n${assignment}`;
   const prepared = { workflow, sync, evidenceDir, publication, initial, expectedPublication, model, prompt, instructions, requiredExtensions, base, role,
-    definition, report, reportBefore, reportEvidence, requestDigest: digest(assignment) };
+    definition, report, reportBefore, reportEvidence, refusal, requestDigest: digest(assignment) };
   if (lstatSync(join(request.attempt, 'dispatch.lock'), { throwIfNoEntry: false })) {
     throw reconcileStage({ ...request, parent: ctx.sessionManager.getSessionId() });
   }
@@ -180,10 +180,11 @@ const retentionCollision = row => row.reportRetentionCode === 'EEXIST' ||
   !row.reportRetentionCode && /^EEXIST:/.test(row.reportRetentionError);
 
 /** Verify recovery without opening a worker session, reserving an attempt or changing a report */
-export async function checkAdmissionRecovery(ctx, task, registry) {
-  const entries = ctx.sessionManager.getEntries(), parent = ctx.sessionManager.getSessionId();
-  const row = refusedStage(entries, task);
+export async function checkAdmissionRecovery(ctx, task, registry, row = refusedStage(ctx.sessionManager.getEntries(), task)) {
   if (!row) return;
+  const history = () => ctx.sessionManager.getEntries().filter(entry => attemptEntry(entry) &&
+    (entry.data.task === task || entry.data.checkout === row.checkout));
+  const entries = history(), parent = ctx.sessionManager.getSessionId();
   try {
     const run = dirname(row.context);
     if (row.parent !== parent || dirname(row.attempt) !== run || dirname(run) !== join(row.base, '.runs/build', row.task) ||
@@ -229,7 +230,7 @@ export async function checkAdmissionRecovery(ctx, task, registry) {
       } else if (admissionPrerequisite(row) === 'report') fail('stage-prior-report-identity-unverified');
     }
   } catch { throw new Error(refusalHold(row, prerequisite)); }
-  if (ctx.sessionManager.getSessionId() !== parent || !isDeepStrictEqual(refusedStage(ctx.sessionManager.getEntries(), task), row)) throw reconcileStage(row);
+  if (ctx.sessionManager.getSessionId() !== parent || !isDeepStrictEqual(entries, history())) throw reconcileStage(row);
   candidate(row);
   return row;
 }
@@ -238,10 +239,11 @@ export async function checkAdmissionRecovery(ctx, task, registry) {
 export async function runStage(pi, ctx, request, options) {
   const registry = options.registry;
   if (isSdkSession(ctx.sessionManager)) fail('stage-sdk-worker-cannot-dispatch');
-  if (requestedWorkflow(request) === 'build' && refusedStage(ctx.sessionManager.getEntries(), request.task)) {
-    await checkAdmissionRecovery(ctx, request.task, registry);
-  }
   const prepared = prepareStage(ctx, request, options);
+  if (prepared.refusal) {
+    await checkAdmissionRecovery(ctx, request.task, registry, prepared.refusal);
+    prepared.publication?.check();
+  }
   request = { ...request, role: prepared.role };
   const controller = new AbortController(), parent = ctx.sessionManager.getSessionId();
   const runDir = dirname(request.context), taskDir = dirname(runDir);
