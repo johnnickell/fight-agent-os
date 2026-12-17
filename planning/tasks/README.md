@@ -765,7 +765,7 @@
 | [TASK-00760](00760-TASK.md) | Continue a refused Build stage once its prerequisite is verified | ready-for-agent | — |
 | [TASK-00761](00761-TASK.md) | Revise an open PR after Land removes its checkout | done | — |
 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | done | — |
-| [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | ready-for-agent | — |
+| [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | done | — |
 | [TASK-00764](00764-TASK.md) | Delete workflow warnings and stops based on Build, Land, selected task or agent mode | done | — |
 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | ready-for-agent | — |
 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | ready-for-agent | — |

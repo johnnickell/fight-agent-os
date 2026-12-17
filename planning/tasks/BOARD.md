@@ -28,7 +28,6 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | Order | TASK ID | Title | Parent TICKET | Status | Blocked by | PR |
 |---|---|---|---|---|---|---|
 | 2 | [TASK-00771](00771-TASK.md) | Supply shared PHP tooling for starter workflows and verified worktree retirement | — (standalone chore) | ready-for-agent | — | — |
-| 3 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | ready-for-agent | — | — |
 | 3 | [TASK-00765](00765-TASK.md) | Reassign testing instructions across the backlog to the QA agent | — (standalone chore) | ready-for-agent | — | — |
 | 3 | [TASK-00766](00766-TASK.md) | Let the Build coordinator choose the next skill and continue authorized work | — (standalone bug) | ready-for-agent | — | — |
 | 4 | [TASK-00758](00758-TASK.md) | Remove the ten-repair cap at Build startup | — (standalone chore) | ready-for-agent | — | — |
@@ -516,6 +515,7 @@ any additional holds. See the [foundation planning brief](../FOUNDATION.md) for 
 | 3 | [TASK-00744](00744-TASK.md) | Measure year-over-year progress toward a tenfold gain in delivery | [TICKET-00169 — Check whether a change improved delivery across comparable work](../tickets/00169-TICKET.md) | done | — | [PR #509](https://github.com/johnnickell/fight-agent-os/pull/509) |
 | 3 | [TASK-00753](00753-TASK.md) | Make local-domain binding retirement verifiable after interruption | — (standalone bug) | done | — | [PR #519](https://github.com/johnnickell/fight-agent-os/pull/519) |
 | 3 | [TASK-00762](00762-TASK.md) | Carry the operator’s delivery request across skill handoffs | — (standalone chore) | done | — | [PR #540](https://github.com/johnnickell/fight-agent-os/pull/540) |
+| 3 | [TASK-00763](00763-TASK.md) | Resume an unpublished Land closeout without replaying completed work | — (standalone bug) | done | — | [PR #541](https://github.com/johnnickell/fight-agent-os/pull/541) |
 | 3 | [TASK-00767](00767-TASK.md) | Resume the existing Build after an authorized task scope commit | — (standalone bug) | done | — | [PR #533](https://github.com/johnnickell/fight-agent-os/pull/533) |
 | 4 | [TASK-00004](00004-TASK.md) | Establish and prove controlled landing | [TICKET-00004 — Establish controlled landing and human handoff](../tickets/00004-TICKET.md) | done | — | [PR #4](https://github.com/johnnickell/fight-agent-os/pull/4) |
 | 4 | [TASK-00069](00069-TASK.md) | Persist and discover every implementation review handoff | — (standalone bug) | done | — | [PR #8](https://github.com/johnnickell/fight-agent-os/pull/8) |

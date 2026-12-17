@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { isSdkSession } from './authority.mjs';
 import { legacyWorktreeRoot, readCandidate, requireRegisteredCheckout, siblingWorktreeRoot } from './target.mjs';
-import { completedLand, recoverPublication } from './publication.mjs';
+import { completedLand, recoverableCloseout, recoverPublication } from './publication.mjs';
 
 export const attemptEntry = entry => entry.type === 'custom' && entry.customType === 'fight-build-sdk-attempt-v1';
 export const scopeType = 'fight-build-task-scope-v1';
@@ -86,6 +86,11 @@ export const legacyReviewRequired = (attempts, head) => {
 export const historyCandidate = attempt => attempt.settledCandidate ?? { head: attempt.head, branch: attempt.branch };
 export const matchesRepairApproval = (approval, previous) => approval.previousLimit === previous.repairLimit &&
   approval.repairsUsed === previous.repairsUsed && Number.isSafeInteger(approval.limit) && approval.limit > previous.repairLimit;
+// Publication verification is a separate effect; a settled publication error does not change recorded spend.
+export const recordedRepairCount = (row, approval) => row?.executionSettled === true &&
+  [row.repairsUsed, row.repairLimit].every(Number.isSafeInteger) && row.repairsUsed >= 0 &&
+  row.repairLimit >= 1 && row.repairsUsed <= row.repairLimit && (!approval || matchesRepairApproval(approval, row))
+  ? { used: row.repairsUsed, limit: approval?.limit ?? row.repairLimit } : null;
 export const approvalRequiresReview = (previous, head) => previous.admitted === false ||
   (missingEngineerOutput(previous) && previous.head !== head);
 
@@ -171,7 +176,9 @@ export function stageHistory(entries, request, parentSession, publication = () =
       !segment.slice(taskEntries.findIndex(entry => entry.id === scope.afterEntry) + 1).some(row =>
         row.role === 'reviewer' && row.head === request.head && row.branch === request.branch &&
         row.admitted === true && row.executionSettled === true && row.state === 'completed') &&
-      !segment.some(completedLand)) throw new Error('The revised TASK needs fresh independent Review of this candidate');
+      !segment.some(completedLand) && !(segment.some(recoverableCloseout) && publication()?.localHead)) {
+    throw new Error('The revised TASK needs fresh independent Review of this candidate');
+  }
   const refusal = request.workflow === 'build' && refusedStage(entries, request.task);
   if (refusal && (['role', 'head', 'branch', 'checkout', 'context', 'base', 'repair', 'repairLimit'].some(key =>
     refusal[key] !== request[key]) || refusal.attempt === request.attempt || refusal.parent !== parentSession)) {
@@ -197,7 +204,7 @@ export function stageHistory(entries, request, parentSession, publication = () =
     if (!approval || previous.parent !== parentSession || request.workflow !== 'build' || previous.workflow !== 'build' ||
         previous.context !== request.context || !matchesRepairApproval(approval, previous)) throw new Error('stage-repair-accounting-changed');
     const { head, branch } = adopting ? scope : startingReopening ? { head: reopening.onto, branch: reopening.branch } :
-      completedLand(previous) && publication() || historyCandidate(previous);
+      (completedLand(previous) || recoverableCloseout(previous) || previous.closeoutFrom) && publication() || historyCandidate(previous);
     const approvedBranch = branch ?? approval.branch;
     const sameBranch = approvedBranch === undefined || approvedBranch === request.branch;
     // An unusable old approval stays on its entry. Review can recover at the unchanged total.
