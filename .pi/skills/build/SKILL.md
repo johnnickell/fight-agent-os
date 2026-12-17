@@ -58,7 +58,11 @@ and unchanged usage. This limits the retry, not what follows it: after the retry
 and continue within the operator's actual scope. Do not request a fresh approval or replay a possibly started attempt.
 
 If Land stopped with an exact closeout draft, use the TASK-only Build command to continue the original run.
-A ready flag alone does not establish delivery. If Build cannot match it to the [bound Land readiness evidence](../land/SKILL.md#record-the-build-readiness-attempt), hold publication and cleanup on that PR. Route the exact evidence gap to authorized Land without replaying a write. Keep independent work moving where it does not need readiness.
+A ready flag alone does not establish delivery. If Build cannot match it to the
+[bound Land readiness evidence](../land/SKILL.md#record-the-build-readiness-attempt), hold publication and cleanup
+on that PR. Inspect the original attempt, exact hosted result and canonical `land.md` read-only; do not dispatch
+another Land to establish what the original worker did. Recheck the original Build once that evidence is restored.
+Keep independently authorized work moving where it does not need readiness.
 The draft alone does not justify a revision. To revise a ready PR after completed Land, verify the exact PR,
 branch, published commit and pending edits.
 `/skill:build TASK-NNNNN --revise <request>` can start this from another Pi session: Pi reopens the original

@@ -5,7 +5,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { allocationRoot, git, gitOutput, legacyWorktreeRoot, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, siblingWorktreeRoot, taskEvidenceDir, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { checkoutRemoved, completedLand, draftCloseoutHead, initialPublication, observeMerged, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyDraftReadiness, verifyPublication, verifyReadyCleanup } from './publication.mjs';
+import { checkoutRemoved, completedLand, draftCloseoutHead, initialPublication, observeMerged, readinessObservation, reconcileDraft, reopenedTask, recoverDraftDelivery, recoverPublication, settledLand, verifyDraftReadiness, verifyPublication, verifyReadyCleanup } from './publication.mjs';
 import { approvalAfter, approvalRequiresReview, attemptEntry, historyCandidate, legacyReviewRequired,
   matchesDispatch, matchesRepairApproval, outstandingAttempt, refusedStage, sdkTerminalStatus, stageHistory, startingRepairMaximum } from './history.mjs';
 
@@ -409,7 +409,8 @@ const lostDraftOutput = row => unverifiedLand(row) && !row.cleanupOnly && (row.l
 function observedLandOutput(attempts, index, checkReceipt) {
   const row = attempts[index].data, dispatch = attempts[index - 1]?.data;
   const admission = row.landAdmission ?? row.deliveryPublication;
-  if (!matchesDispatch(dispatch, row) || !isDeepStrictEqual(dispatch.landAdmission ?? dispatch.deliveryPublication, admission)) {
+  if (!matchesDispatch(dispatch, row) || !dispatchIdentity(dispatch) ||
+      !isDeepStrictEqual(dispatch.landAdmission ?? dispatch.deliveryPublication, admission)) {
     throw Error('The Land outcome does not match its original dispatch and admission');
   }
   checkReceipt(row);
@@ -495,8 +496,8 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     // The published draft and local candidate can diverge while a confirmed defect is being repaired.
     // Recover both from the original draft and its matched settlements, never from live HEAD alone.
     let published = anchor.publication, supplied;
-    // A matched lost read can locate the exact Land output. It does not prove readiness.
-    let lostReadHead = recovered ? published.head : undefined;
+    // Keep the bound Land attempt, not just its head, across evidence work and no-start refusals.
+    let unreadLand = recovered ? { row, head: published.head } : undefined;
     let deliveryHead = published.head, deliveryReviewed = false, repairsUsed = anchor.repairsUsed;
     for (let i = index + 1; i < attempts.length; i++) {
       const start = attempts[i], dispatch = start.data;
@@ -513,11 +514,14 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         throw Error('The delivery attempt does not match the original draft');
       }
       checkReceipt(outcome);
-      lostReadHead = !preflightRefusal && unverifiedDraftLand(outcome) && !outcome.cleanupOnly &&
-        dispatch.publicationBase === outcome.publicationBase && isDeepStrictEqual(dispatch.deliveryPublication, outcome.deliveryPublication) ?
-        outcome.head : undefined;
+      if (outcome.role === 'land' && outcome.admitted === true) {
+        unreadLand = !preflightRefusal && unverifiedDraftLand(outcome) && !outcome.cleanupOnly &&
+          dispatchIdentity(dispatch) && dispatch.publicationBase === outcome.publicationBase &&
+          isDeepStrictEqual(dispatch.deliveryPublication, outcome.deliveryPublication) ? { row: outcome, head: outcome.head } : undefined;
+      }
       if (outcome.deliveryPublication.head !== published.head) {
         published = outcome.deliveryPublication;
+        if (unreadLand?.head !== published.head) unreadLand = undefined;
         supplied = undefined;
       }
       repairsUsed = outcome.repairsUsed;
@@ -529,6 +533,7 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
         if (output.head !== deliveryHead) {
           git(anchor.base, 'merge-base', '--is-ancestor', deliveryHead, output.head);
           deliveryHead = output.head;
+          unreadLand = undefined;
           deliveryReviewed = false;
           supplied = undefined;
         }
@@ -546,22 +551,25 @@ function publicationCheckpoint(attempts, entries, cwd, { checkReceipt = () => {}
     if (!recovered) checkReceipt(anchor);
     const removed = checkoutRemoved(anchor);
     if (removed && !closeoutHead) throw Error('The checkout was retired without a verified TASK closeout');
-    if (removed && previous !== row && previous.publicationError && lostReadHead !== published.head) {
+    const unread = unreadLand?.head === published.head ? unreadLand.row : undefined;
+    if (removed && previous !== row && previous.publicationError && !unread) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }
     if (!removed) requireRegisteredCheckout(cwd, anchor);
     const candidate = !removed && readCandidate(anchor.checkout);
     if (candidate && candidate.branch !== anchor.branch) throw Error('The original draft branch changed');
-    const recoverLostRead = lostReadHead === published.head;
-    const actual = recoverLostRead ? recoverDraftDelivery(previous, published, removed) :
+    const actual = unread ? recoverDraftDelivery(unread, published, removed) :
       removed && !recovered && published.head === anchor.publication.head && !supplied ? recoverPublication(anchor, candidate, true) :
       reconcileDraft(anchor, published, supplied, recovered || !closeoutHead);
     if (!actual.draft && !closeoutHead) throw Error('The PR is ready without a verified TASK closeout');
     if (!actual.draft) {
-      if (!recoverLostRead) throw Error('The original PR must stay in draft until Land verifies readiness for the exact head');
-      verifyDraftReadiness(previous, actual);
+      if (!unread) throw Error('The original PR must stay in draft until Land verifies readiness for the exact head');
+      const evidenceDir = taskEvidenceDir(unread.base, unread.task, dirname(unread.context));
+      // Fill a missing observation from the original handoff, never override conflicting saved proof.
+      const evidence = Object.hasOwn(unread, 'landReadiness') ? unread : { ...unread, landReadiness: readinessObservation(evidenceDir) };
+      verifyDraftReadiness(evidence, actual, evidenceDir);
     }
-    if (removed && (actual.draft || !recoverLostRead && actual.head !== anchor.publication.head)) {
+    if (removed && (actual.draft || !unread && actual.head !== anchor.publication.head)) {
       throw Error('The checkout disappeared before a verified delivery settlement');
     }
     if (deliveryHead !== actual.head && !actual.draft || candidate && (candidate.head !== deliveryHead ||

@@ -703,7 +703,8 @@ const recoverInterruptedBuild = async (between) => {
 const verifyPublishedLand = async (retained = false, coordinator, loseRetiredCapture = false, firstLand = false) => {
   const unchanged = ['unchanged-captured', 'unchanged-lost'].includes(firstLand);
   const capturedReady = firstLand === 'retained-ready-captured';
-  const loseRead = firstLand && firstLand !== 'unchanged-captured' && !capturedReady;
+  const lateFirst = firstLand === 'retained-ready';
+  const loseRead = firstLand && firstLand !== 'unchanged-captured' && !capturedReady && !lateFirst;
   const keepCheckout = unchanged || capturedReady || ['retained-draft', 'retained-ready'].includes(firstLand);
   const heldDraft = firstLand === 'retained-draft';
   const task = capturedReady ? 'TASK-00727' : unchanged ? firstLand === 'unchanged-lost' ? 'TASK-00726' : 'TASK-00725' : heldDraft ? 'TASK-00723' : keepCheckout ? 'TASK-00724' : coordinator ? 'TASK-00720' : retained ? 'TASK-00718' : firstLand === 'no-pr' ? 'TASK-00722' :
@@ -963,6 +964,8 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
       hosted: { status: 'passed', runs: [{ url: 'https://github.com/fight-fixtures/publication/actions/runs/1', head }] } });
     const recordReadiness = (attempt, head) => `mkdir -p '${evidenceDir}' && printf '%s\\n' ` +
       `'Readiness: ${JSON.stringify(readinessEvidence(attempt, head))}' >> '${join(evidenceDir, 'land.md')}'`;
+    const handoff = join(evidenceDir, 'land.md'), delayedHandoff = join(evidenceDir, 'land-unavailable.fixture');
+    const hideHandoff = `mv '${handoff}' '${delayedHandoff}'`;
     const closeoutRecord = planning.replace('status: ready-for-agent', `status: done\npr: ${pr}`);
     faux.setResponses(unchanged ? [readSkill('land', child), () => shell(loseRead ? `touch '${draft}-offline'` : `test "$(git rev-parse HEAD)" = ${a}`), response] : [
       () => {
@@ -985,14 +988,14 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         if (firstLand) {
           writeFileSync(tested, head);
           const createDraft = firstLand === 'no-pr' ? ` && ${fixtureGh} pr create --draft --base ${baseBranch} --head ${branch}` : '';
-          return shell(`git push origin HEAD:refs/heads/${branch}${createDraft} && ${fixtureGh} run watch ${head} && ${fixtureGh} pr ready '${pr}' && ${recordReadiness(attempt, head)}${keepCheckout ? '' : ` && ${retire}`}${loseRead ? ` && touch '${draft}-offline'` : ''}`);
+          return shell(`git push origin HEAD:refs/heads/${branch}${createDraft} && ${fixtureGh} run watch ${head} && ${fixtureGh} pr ready '${pr}' && ${recordReadiness(attempt, head)}${lateFirst ? ` && ${hideHandoff}` : ''}${keepCheckout ? '' : ` && ${retire}`}${loseRead ? ` && touch '${draft}-offline'` : ''}`);
         }
         return shell(`git push origin HEAD:refs/heads/${branch} && git rev-parse HEAD | tr -d '\\n' > '${join(bin, 'published-head')}'${draftJourney ? '' : ` && ${retire}`}`);
       }],
       () => ai.fauxAssistantMessage('Controlled Land settled; no real publication.'),
     ]);
     let result = await call(owner, 'fight_build_stage', stage), finalAttempt = attempt;
-    assert.equal(result.isError, !!loseRead, text(result));
+    assert.equal(result.isError, !!loseRead || lateFirst, text(result));
     if (unchanged) {
       const first = JSON.parse(text(result)), history = owner.sessionManager.getSessionFile();
       const reportsBefore = reports.map(([, path]) => readFileSync(path));
@@ -1119,7 +1122,13 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         assert.deepEqual(lost.landAdmission, { repo: 'fight-fixtures/publication', pr, baseBranch, branch, head: a, draft: true });
         if (keepCheckout) {
           const b = before.head;
-          if (loseRead) assert.equal(lost.landHead, b);
+          if (loseRead || lateFirst) assert.equal(lost.landHead, b);
+          if (lateFirst) {
+            assert.equal(lost.landReadiness, undefined);
+            assert.match(lost.publicationError, /required proof/);
+            await assert.rejects(() => recover(restarted), /Read-only:.*land\.md/);
+            renameSync(delayedHandoff, handoff);
+          }
           assert.equal(git('diff', '--name-only', a, b), `planning/tasks/${task.slice(-5)}-TASK.md`);
           if (loseRead) {
             await assert.rejects(() => recover(restarted), /could not be read/);
@@ -1469,7 +1478,7 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         result = await finish('cleanup-ready', `test "$(git rev-parse HEAD)" = ${c} && ${fixtureGh} run watch ${c} && ` +
           `test "$(< '${draft}-ready')" = ${c} && ${retire}`);
       } else {
-        const lost = JSON.parse(text(await finish('ready-retired-ack-lost', `${markReady('ready-retired-ack-lost')} && ${retire} && ${outage}`, true)));
+        const lost = JSON.parse(text(await finish('ready-retired-ack-lost', `${markReady('ready-retired-ack-lost')} && ${hideHandoff} && ${retire} && ${outage}`, true)));
         assert.deepEqual([lost.state, lost.upstreamStatus, lost.executionSettled, lost.publication, existsSync(checkout)],
           ['error', 'completed', true, undefined, false]);
         assert.match(lost.publicationError, /could not be read/);
@@ -1484,6 +1493,13 @@ console.log(JSON.stringify([{url,state:'OPEN',title:'${task} fixture',isCrossRep
         try {
           await assert.rejects(() => recover(restarted), /could not be read/);
           unlinkSync(`${draft}-offline`);
+          assert.equal(lost.landReadiness, undefined);
+          for (const session of [reopened, restarted]) {
+            await assert.rejects(() => recover(session), /Read-only:.*land\.md/);
+            await session.prompt(`/skill:build ${task}`);
+            assert.match(notices.at(-1), /Read-only:.*land\.md/);
+          }
+          renameSync(delayedHandoff, handoff);
           for (const session of [reopened, restarted]) {
             const recovered = await recover(session);
             assert.deepEqual([recovered.parent, recovered.originalCwd, recovered.previous, recovered.checkout, recovered.publication, recovered.repairsUsed],

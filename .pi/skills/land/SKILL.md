@@ -119,9 +119,11 @@ event and required jobs. If the target does not require hosted proof before read
 proof for readiness. Never write this line for a planned or skipped action, pending or failed required proof,
 or a forge flag that changed without this Land action. Replace a stale `Readiness: ` line, not prior verdicts.
 
-Build matches this handoff to the settled attempt and verifies the live result separately. If the handoff lacks
-evidence or disagrees, route the gap to authorized Land: reconcile the actual original action and exact hosted
-proof without changing the PR or repeating the write. Keep delivery and cleanup on hold until verified.
+Build matches this handoff to the settled attempt and verifies the live result separately. If the original
+handoff was unreadable, inspect the original action and applicable exact-head proof without changing the PR or
+using a new Land attempt. Restore only the original evidence to the same `land.md`; do not reconstruct it from a
+ready flag or a later green check, or replace proof already saved in the SDK outcome. Build rechecks the same run
+on `/skill:build TASK-NNNNN` or stage admission. Keep delivery and cleanup on hold until verified.
 
 ## GitHub-native artifact attachments
 

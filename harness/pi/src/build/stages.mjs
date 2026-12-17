@@ -8,7 +8,7 @@ import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, 
 import { admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkPreparedStage, checkPublicationStage, claimBuild, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, initialPublication, landOutputHead, verifyReadyCleanup } from './publication.mjs';
+import { capturePublication, initialPublication, landOutputHead, readinessObservation, verifyReadyCleanup } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
@@ -37,12 +37,6 @@ const documentBytes = path => {
   return readFileSync(path);
 };
 const document = path => documentBytes(path).toString('utf8');
-function readinessObservation(evidenceDir) {
-  try {
-    const rows = [...document(join(evidenceDir, 'land.md')).matchAll(/^Readiness: (.+)$/gm)];
-    if (rows.length === 1) return JSON.parse(rows[0][1]);
-  } catch { /* Missing or unreadable evidence cannot establish readiness. */ }
-}
 const digest = value => createHash('sha256').update(value).digest('hex');
 const requestedWorkflow = request => request.sync === undefined ? 'build' : 'sync';
 const candidateHead = request => {

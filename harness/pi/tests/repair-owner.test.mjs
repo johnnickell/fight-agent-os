@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claimBuild, checkBuildOwner, checkPublicationStage, intakeRun, pendingRevision, prepareReopening, recoveredPublications, releaseBuilds, resolveBuild } from '../src/build/repair-owner.mjs';
 import { stageHistory } from '../src/build/history.mjs';
+import { taskEvidenceDir } from '../src/build/target.mjs';
 import { publishWorkflow } from '../src/build/authority.mjs';
 import { capturePublication, initialPublication, landOutputHead, publicationDiff, reopenedTask } from '../src/build/publication.mjs';
 
@@ -506,6 +507,42 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
         assert.throws(() => capturePublication(revised, advanced, repaired), error => {
           unresolvedPublication.publicationError = error.message;
           return /could not be read/.test(error.message);
+        });
+        await t.test('reconciles the original unavailable readiness evidence without replay', async () => {
+          const handoff = join(taskEvidenceDir(row.base, row.task, recovered.run), 'land.md');
+          mkdirSync(taskEvidenceDir(row.base, row.task, recovered.run), { recursive: true });
+          const lost = record(revised, unresolvedPublication, advanced);
+          const receipt = join(lost.attempt, 'sdk-outcome.json');
+          const original = readFileSync(receipt);
+          const valid = readiness(lost.attempt, advanced);
+          const restore = (...proof) => writeFileSync(handoff, proof.map(row => `Readiness: ${JSON.stringify(row)}\n`).join(''));
+          try {
+            // Evidence work and a refusal while the forge still reports a draft cannot erase the original anchor.
+            setReady({ isDraft: true });
+            record(hostedQA, {}, advanced);
+            record(revised, { state: 'error', admitted: false, upstreamStatus: 'error', id: 'fixture-refused',
+              session: null, effective: null, reason: 'stage-publication-changed', publicationAdmissionError: 'Controlled lookup failure' }, advanced);
+            const history = readFileSync(file);
+            setReady();
+            for (const proof of [[], [valid, valid], [{ ...valid, attempt: attempts.at(-1).data.attempt }],
+              [{ ...valid, hosted: { status: 'failed' } }], [{ ...valid, head: b }]]) {
+              restore(...proof);
+              await assert.rejects(resolve, mustStayDraft);
+              assert.throws(() => admit(revised), mustStayDraft);
+              assert.throws(() => admit(hostedQA), mustStayDraft);
+            }
+            restore(valid);
+            const next = await resolve();
+            assert.deepEqual([next.publication.pr, next.publication.head, next.publication.draft, next.repairsUsed], [pr, repaired, undefined, 2]);
+            assert.equal(admit(revised).cleanupOnly, true);
+            assert.deepEqual(readFileSync(receipt), original);
+            assert.deepEqual(readFileSync(file), history);
+          } finally {
+            rmSync(handoff, { force: true });
+            for (const path of created.splice(-3)) rmSync(path, { recursive: true });
+            attempts.splice(-6);
+            writeFileSync(file, savedBeforeLand);
+          }
         });
         const lost = record(revised, ({ attempt }) => ({ ...unresolvedPublication, landReadiness: readiness(attempt, advanced) }), advanced);
         setReady();
@@ -1194,7 +1231,7 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
         const history = [...afterPush, ...draft];
         const admission = initialPublication(land, 'develop', path, data.merged.pr, openPR);
         checkPublicationStage(ctx, land, history).check();
-        const lostLand = (label, extra, ready = false) => {
+        const lostLand = (label, extra, observedReadiness) => {
           const input = { ...land, ...extra };
           replacementUnavailable = true;
           let publicationError;
@@ -1205,7 +1242,8 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           const landHead = landOutputHead(input);
           replacementUnavailable = false;
           return settle(label, attempt => ({ ...input, settledCandidate: undefined, landRecord: path, landAdmission: admission,
-            landHead, publicationError, ...(ready && { landReadiness: readiness(attempt, { ...admission, head: landHead }) }),
+            landHead, publicationError,
+            ...(observedReadiness && { landReadiness: { ...readiness(attempt, { ...admission, head: landHead }), ...observedReadiness } }),
             state: 'error', reason: 'stage-publication-unverified', id: 'fixture-land', upstreamStatus: 'completed', session: randomUUID(),
             effective: { provider: land.provider, model: land.model, thinking: land.thinking } }));
         };
@@ -1297,7 +1335,24 @@ test('finds a reopened TASK in a merged PR after the original checkout and branc
           history.splice(-2);
           writeFileSync(file, beforeLost);
           rmSync(saved.pop(), { recursive: true });
-          history.push(...lostLand('replacement-closeout-ready-lost', { deliveryPublication: followup.publication }, true));
+          const evidenceDir = taskEvidenceDir(row.base, row.task, recovered.run);
+          const handoff = join(evidenceDir, 'land.md');
+          mkdirSync(evidenceDir, { recursive: true });
+          try {
+            const conflicting = lostLand('replacement-readiness-conflict', { deliveryPublication: followup.publication }, { hosted: { status: 'pending' } });
+            const proof = readiness(conflicting.at(-1).data.attempt, { ...admission, head: closed });
+            writeFileSync(handoff, `Readiness: ${JSON.stringify(proof)}\n`);
+            await assert.rejects(resolve, /required proof/);
+            assert.throws(() => checkPublicationStage(ctx, atCloseout, [...history, ...conflicting]), /required proof/);
+          } finally {
+            writeFileSync(file, beforeLost);
+            rmSync(saved.pop(), { recursive: true });
+            rmSync(handoff, { force: true });
+          }
+          history.push(...lostLand('replacement-closeout-ready-lost', { deliveryPublication: followup.publication }));
+          const late = history.at(-1).data;
+          await assert.rejects(resolve, /Read-only:.*land\.md/);
+          writeFileSync(handoff, `Readiness: ${JSON.stringify(readiness(late.attempt, { ...admission, head: closed }))}\n`);
           assert.equal((await resolve()).publication.draft, undefined);
           const recoveredBinding = checkPublicationStage(ctx, atCloseout, history);
           assert.equal(recoveredBinding.closeoutHead, closed);

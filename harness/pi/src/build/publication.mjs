@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync } from 'node:fs';
-import { dirname, isAbsolute, normalize } from 'node:path';
+import { lstatSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, normalize } from 'node:path';
 import { canonical, field, git, gitOutput, readCandidate, record, requireRegisteredCheckout, worktreeRoots } from './target.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
 
@@ -225,15 +225,25 @@ function checkedBase(row, expected) {
   return expected;
 }
 
+export function readinessObservation(evidenceDir) {
+  try {
+    const path = join(evidenceDir, 'land.md'), file = lstatSync(path);
+    if (!file.isFile() || !canonical(path) || file.size < 1 || file.size > 128 * 1024) return;
+    const rows = readFileSync(path, 'utf8').match(/^Readiness:[^\r\n]*$/gm);
+    if (rows?.length === 1 && rows[0].startsWith('Readiness: ')) return JSON.parse(rows[0].slice('Readiness: '.length));
+  } catch { /* Missing or unreadable evidence cannot establish readiness. */ }
+}
+
 // Land owns the policy and action evidence. A forge flag can confirm the result, not supply that evidence.
-export function verifyDraftReadiness(row, publication) {
+export function verifyDraftReadiness(row, publication, evidenceDir) {
   const { attempt, pr, baseBranch, head, action, hosted } = row.landReadiness ?? {};
   const proof = hosted?.status === 'passed' && Array.isArray(hosted.runs) && hosted.runs.length > 0 &&
     hosted.runs.every(run => run?.head === head && /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/actions\/runs\/[1-9]\d*$/.test(run.url)) ||
     hosted?.status === 'not-required' && typeof hosted.policy === 'string' && hosted.policy.trim() && hosted.runs === undefined;
   if (!row.attempt || attempt !== row.attempt || action !== 'mark-ready-attempted' ||
       pr !== publication.pr || baseBranch !== publication.baseBranch || head !== publication.head || !proof) {
-    fail(`The original PR must stay in draft until Land verifies readiness for the exact head. Hold delivery and cleanup: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR`);
+    const next = evidenceDir ? `. Read-only: check the original Land attempt, hosted proof and ${join(evidenceDir, 'land.md')}. If the exact original handoff was unavailable, restore it and rerun /skill:build ${row.task} to recheck. Do not replace recorded proof or dispatch a worker to replay the action` : '';
+    fail(`The original PR must stay in draft until Land verifies readiness for the exact head. Hold delivery and cleanup: authorized Land must reconcile the original readiness action and required proof for ${publication.pr} at ${publication.head} (attempt ${row.attempt}), without writing to the PR${next}`);
   }
 }
 
