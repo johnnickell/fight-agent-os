@@ -443,7 +443,9 @@ test('Land settles after retiring its own linked checkout', async t => {
   assert.equal(outcome.reason, null);
 });
 
-for (const firstDraft of [false, true]) test(`Land settlement records local output and continues ${firstDraft ? 'a first-settlement draft' : 'outstanding publication'}`, async t => {
+for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL']) test(`Land settlement records local output: ${scenario}`, async t => {
+  const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
+  const pushDrift = scenario === 'changed worktree push URL';
   const f = fixture(t, 'land', true), { root, request, entries, ctx } = f;
   const execute = execFileSync;
   const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -490,7 +492,12 @@ for (const firstDraft of [false, true]) test(`Land settlement records local outp
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done'));
     commit('Close the accepted TASK locally');
-    if (firstDraft) { push(); create(true); }
+    if (firstDraft || pushDrift) { push(); create(firstDraft); }
+    if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/other.git');
+    if (pushDrift) {
+      git(root, 'config', 'extensions.worktreeConfig', 'true');
+      git(request.checkout, 'config', '--worktree', 'remote.origin.pushurl', 'git@github.com:fixture/other.git');
+    }
     record.status = 'completed'; settle();
   });
   const head = git(request.checkout, 'rev-parse', 'HEAD');
@@ -504,7 +511,18 @@ for (const firstDraft of [false, true]) test(`Land settlement records local outp
     request.head = head;
   };
   freshLand('continue-after-closeout');
-  if (!firstDraft) {
+  if (sharedDrift || pushDrift) {
+    const mismatch = sharedDrift ? /publication repository.*changed/i : /push destination.*does not match/i;
+    assert.match(first.publicationError, mismatch);
+    assert.throws(() => prepareStage(ctx, request, f.options), mismatch);
+    const review = { ...request, role: 'reviewer' };
+    const local = prepareStage(ctx, review, f.options).publication.closeout;
+    assert.deepEqual([local.state, local.repo, local.localHead, local.head], ['local', 'fixture/target', head, head]);
+    assert.throws(() => prepareStage(ctx, { ...review, repairsUsed: 1 }, f.options), /repair-accounting-changed/);
+    if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
+    else git(request.checkout, 'config', '--worktree', '--unset', 'remote.origin.pushurl');
+  }
+  if (!firstDraft && !pushDrift) {
     const interrupted = await run(({ record, settle }) => {
       push();
       record.status = 'aborted'; settle();
@@ -516,12 +534,12 @@ for (const firstDraft of [false, true]) test(`Land settlement records local outp
     freshLand('continue-after-push');
   }
   const closeout = prepareStage(ctx, request, f.options).publication.closeout;
-  assert.equal(closeout.state, firstDraft ? 'open' : 'branch-only');
-  assert.equal(closeout.pr, firstDraft ? pr : undefined);
-  assert.equal(closeout.isDraft, firstDraft ? true : undefined);
+  assert.equal(closeout.state, firstDraft || pushDrift ? 'open' : 'branch-only');
+  assert.equal(closeout.pr, firstDraft || pushDrift ? pr : undefined);
+  assert.equal(closeout.isDraft, firstDraft || pushDrift ? firstDraft : undefined);
   const delivered = await run(({ record, settle }) => {
     if (firstDraft) prs[0].isDraft = false;
-    else create(false);
+    else if (!pushDrift) create(false);
     record.status = 'completed'; settle();
   });
   assert.deepEqual([pushes, creates], [1, 1]);

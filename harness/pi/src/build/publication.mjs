@@ -157,9 +157,17 @@ export function checkoutRemoved({ base, checkout }) {
   }
 }
 
+function checkDestination({ base }, repo, cwd) {
+  if (!repo || repoFor(base) !== repo) throw Error('The original publication repository is missing or changed');
+  if (cwd !== base && repoFor(cwd) !== repo) throw Error('The Land checkout origin does not match the original publication repository');
+  const push = git(cwd, 'remote', 'get-url', '--push', '--all', 'origin');
+  if (originUrl.exec(push)?.[1] !== repo) throw Error('The Land checkout origin push destination does not match the original publication repository');
+}
+
 export function initialPublication(row, baseBranch, recordPath, historicalPR) {
   const repo = repoFor(row.base);
   if (!repo) return;
+  if (!checkoutRemoved(row)) checkDestination(row, repo, row.checkout);
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
   const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }) };
@@ -178,13 +186,15 @@ function checkedBase(row, expected) {
 }
 
 export function capturePublication(row, expected) {
+  const retired = checkoutRemoved(row);
+  if (expected?.repo) checkDestination(row, expected.repo, retired ? row.base : row.checkout);
   const publication = observeOpen(row, checkedBase(row, expected), false, true);
   if (!publication) {
-    const head = checkoutRemoved(row) ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
+    const head = retired ? exactRef(row.base, `refs/heads/${row.branch}`) : publishedCandidate(row);
     if (repoFor(row.base) && head !== row.head) fail('No open PR was found for the Land output');
     return null;
   }
-  if (checkoutRemoved(row)) verifyRetiredPublication(row, publication, false);
+  if (retired) verifyRetiredPublication(row, publication, false);
   else if (publishedCandidate(row) !== publication.head) fail('Land output and published PR head disagree');
   verifyPublishedCommit(row, publication);
   return publication;
@@ -214,8 +224,7 @@ export function cleanLandCheckout(checkout) {
   }
 }
 
-export function recordLocalLand(row, draft) {
-  const repo = repoFor(row.base);
+export function recordLocalLand(row, repo, draft) {
   if (!repo || checkoutRemoved(row)) return;
   const { head } = landCheckout(row, row.base);
   if (head === row.head && !row.closeoutFrom && !draft) return;
@@ -226,12 +235,9 @@ export function recordLocalLand(row, draft) {
 /** Observe effects without fetching, mutating GitHub, or inferring acceptance from a commit. */
 export function observeCloseout(row, repo, head, { settled = false } = {}) {
   const { base, branch, task, publicationBase: baseBranch } = row;
-  if (!repo || repoFor(base) !== repo) throw Error('The original publication repository is missing or changed');
   // Settlement can observe a ready PR after Land has already retired its checkout.
   const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
-  if (repoFor(cwd) !== repo) throw Error('The Land checkout origin does not match the original publication repository');
-  const push = git(cwd, 'remote', 'get-url', '--push', '--all', 'origin');
-  if (originUrl.exec(push)?.[1] !== repo) throw Error('The Land checkout origin push destination does not match the original publication repository');
+  checkDestination(row, repo, cwd);
   checkedBase(row, { baseBranch });
   const ref = `refs/heads/${branch}`, baseRef = `refs/heads/${baseBranch}`;
   let remote;

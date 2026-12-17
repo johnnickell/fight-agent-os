@@ -431,7 +431,7 @@ export async function runStage(pi, ctx, request, options) {
         } catch (error) { publicationError = error.message; }
       }
       if (!publication && !prepared.publication?.reopening && !identity.revisionPublication) {
-        try { localLand = recordLocalLand(identity, draft); }
+        try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo, draft); }
         catch (error) { publicationError ??= error.message; }
       }
     }
