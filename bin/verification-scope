@@ -21,47 +21,4 @@ if [ -n "$git_context" ] && sh -c "$probe" verification-scope "$root" >/dev/null
     exec php -n scripts/verification_scope.php "$@"
 fi
 
-# Clear the container's own Git overrides before either probing or running the selector.
-container_command='
-    git_context=$(git rev-parse --local-env-vars) && [ -n "$git_context" ] || exit 1
-    unset $git_context
-    exec "$@"
-'
-
-# A Compose label alone does not prove the checkout mounted at /app.
-if containers=$(docker ps --no-trunc --filter status=running \
-    --filter label=com.docker.compose.service=web \
-    --filter "label=com.docker.compose.project.working_dir=$root" --format '{{.ID}}' 2>/dev/null); then
-    for container in $containers; do
-        if ! mount=$(docker inspect --format '{{range .Mounts}}{{if and (eq .Type "bind") (eq .Destination "/app")}}{{.Source}}{{end}}{{end}}' "$container" 2>/dev/null); then
-            continue
-        fi
-        if [ "$mount" = "$root" ] &&
-            docker exec --workdir /app "$container" sh -c "$container_command" verification-scope \
-                sh -c "$probe" verification-scope /app >/dev/null 2>&1; then
-            exec docker exec --workdir /app "$container" sh -c "$container_command" verification-scope \
-                php -n scripts/verification_scope.php "$@"
-        fi
-    done
-fi
-
-image=fight-agent-os-planning:8.5.12
-if ! docker image inspect "$image" >/dev/null; then
-    echo 'Verification tooling image unavailable; run ./bin/planning-check --setup first.' >&2
-    exit 1
-fi
-
-if [ -z "$git_context" ]; then
-    echo 'Git is required to locate checkout metadata for the verification tooling image.' >&2
-    exit 1
-fi
-common=$(git rev-parse --path-format=absolute --git-common-dir)
-set -- "$image" -n scripts/verification_scope.php "$@"
-case "$common" in
-    "$root"/*) ;;
-    *) set -- --mount "type=bind,source=$common,target=$common,readonly" "$@" ;;
-esac
-exec docker run --rm --pull=never --network=none --read-only \
-    --user "$(id -u):$(id -g)" --workdir "$root" --env HOME=/tmp \
-    --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env "GIT_CONFIG_VALUE_0=$root" \
-    --mount "type=bind,source=$root,target=$root,readonly" --entrypoint php "$@"
+exec sh scripts/runtime-php scripts/verification_scope.php "$@"

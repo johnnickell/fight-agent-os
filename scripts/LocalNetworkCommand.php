@@ -79,7 +79,7 @@ function dispatch(string $tool, string $action, array $arguments, Closure $showH
 
         return;
     }
-    $supplier = Installation::resolve($source)->main;
+    $supplier = \Fight\Tooling\IngressSupplier::root($source);
     if ($tool === 'local-dns') {
         Native::require(
             $arguments === []

@@ -2,24 +2,35 @@
 
 declare(strict_types=1);
 
+use Fight\Tooling\PlanningCommand;
+use Fight\Tooling\Provider;
 use Tooling\Planning\PlanningPortfolio;
 
+require_once __DIR__.'/tooling.php';
+Provider::require(1, ['planning']);
 require __DIR__.'/PlanningPortfolio.php';
 
 $arguments = array_slice($argv ?? [], 1);
-$usage = "Usage: php scripts/planning_portfolio.php [--write]\n";
-if ($arguments === ['--help'] || $arguments === ['-h']) {
-    echo $usage;
-    echo "Validate planning offline. Use --write to close eligible parents and refresh generated views.\n";
+if ($arguments === ['--identity']) {
+    $digest = hash_file('sha256', PHP_BINARY);
+    if ($digest === false) {
+        exit(1);
+    }
+    printf(
+        "host %s %s %s tooling-api=%d tooling=%s\n",
+        PHP_VERSION,
+        PHP_BINARY,
+        $digest,
+        Provider::API,
+        Provider::fingerprint()
+    );
     exit(0);
 }
-if ($arguments !== [] && $arguments !== ['--write']) {
-    fwrite(STDERR, $usage);
-    exit(2);
+if ($arguments === ['--ready']) {
+    $arguments = ['--help'];
 }
-try {
-    exit(new PlanningPortfolio(dirname(__DIR__))->run($arguments === ['--write']));
-} catch (RuntimeException $exception) {
-    fwrite(STDERR, "Planning validation failed:\n- ".$exception->getMessage()."\n");
-    exit(1);
-}
+exit(PlanningCommand::validate(
+    $arguments,
+    new PlanningPortfolio(dirname(__DIR__))->run(...),
+    'Usage: ./bin/planning-check [--setup | --write]'
+));

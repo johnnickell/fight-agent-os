@@ -260,7 +260,7 @@ For local TASK verification, run `./bin/verify --base refs/heads/develop` with t
 Prepare only the selected passes' prerequisites. For a full run on a prepared stack:
 
 ```sh
-./bin/planning-check --setup  # Once per Planning tooling image
+./bin/planning-check --setup  # Prepare the pinned host PHP CLI
 ./bin/harness-check setup
 ./bin/client storybook-setup
 ./bin/openapi export

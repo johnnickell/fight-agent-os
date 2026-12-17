@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\CheckoutSelection;
 use JsonException;
 use RuntimeException;
 
@@ -38,7 +39,7 @@ final class Installation
      */
     public static function project(string $main, string $checkout): string
     {
-        return 'fight-wt-'.substr(hash('sha256', $main."\0".$checkout), 0, 12);
+        return CheckoutSelection::project('fight-wt-', $main, $checkout);
     }
 
     /**
@@ -55,13 +56,7 @@ final class Installation
         $entries = Native::registrations($root);
         $main = $entries[0]['path'];
         WorktreeLayout::check($main);
-        $common = static fn (string $path): string => Native::text([
-            'git', 'rev-parse', '--path-format=absolute', '--git-common-dir'
-        ], $path);
-        Native::require(
-            $common($root) === $common($main) && Native::text(['git', 'rev-parse', '--show-toplevel'], $main) === $main,
-            'Canonical checkout belongs to a different Git repository'
-        );
+        CheckoutSelection::main($root, $main);
         if ($selector === null && $implicit) {
             $top = Native::text(['git', 'rev-parse', '--show-toplevel'], $root);
             $selector = $top === $main ? null : $top;
@@ -69,20 +64,16 @@ final class Installation
         if ($selector === null) {
             return new self($main, $main, 'fight-agent-os', null, false);
         }
-        $matches = array_values(array_filter($entries, static fn (array $entry): bool => self::matches(
-            $entry,
-            $selector
-        )));
+        $candidates = $entries;
         if (($removed || $teardown) && !str_starts_with($selector, '/')) {
             $registered = array_column($entries, 'path');
             foreach (self::located($main) as $entry) {
-                if (!in_array($entry['path'], $registered, true) && self::matches($entry, $selector)) {
-                    $matches[] = $entry;
+                if (!in_array($entry['path'], $registered, true)) {
+                    $candidates[] = $entry;
                 }
             }
         }
-        Native::require(count($matches) <= 1, 'Ambiguous worktree: '.implode(', ', array_column($matches, 'path')));
-        $entry = $matches[0] ?? null;
+        $entry = CheckoutSelection::match($candidates, $selector);
         Native::require(
             $entry !== null || (($removed || $teardown) && str_starts_with($selector, '/')),
             'No matching worktree; use its exact original absolute path: '.$selector
@@ -580,21 +571,6 @@ final class Installation
         );
 
         return $data;
-    }
-
-    /**
-     * Matches a checkout, branch, basename or exact task selector
-     *
-     * @phpstan-param array{path: string, branch: string} $entry
-     */
-    private static function matches(array $entry, string $selector): bool
-    {
-        return in_array($selector, [$entry['path'], $entry['branch'], basename($entry['path'])], true)
-            || (preg_match('/^task-\d{5}$/D', $selector) === 1
-                && ($entry['branch'] === 'feature/'.$selector || str_starts_with(
-                    $entry['branch'],
-                    'feature/'.$selector.'-'
-                )));
     }
 
     /**

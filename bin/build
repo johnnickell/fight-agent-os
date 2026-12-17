@@ -13,4 +13,8 @@ if ! ./bin/runtime docker compose ps --status running --services | grep -Fxq web
 fi
 
 ./bin/runtime storage-admit
-exec ./bin/runtime docker compose exec -T web php scripts/build.php "$@"
+set -- web php scripts/tooling-run.php build "$@"
+if [ "${FIGHT_PHP_TOOLING+x}" = x ]; then
+    set -- --env "FIGHT_PHP_TOOLING=$FIGHT_PHP_TOOLING" "$@"
+fi
+exec ./bin/runtime docker compose exec -T "$@"

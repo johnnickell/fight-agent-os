@@ -9,6 +9,67 @@ For this repository use [resource lifecycle](RESOURCE_LIFECYCLE.md), [build](BUI
 Laravel, Yii and CodeIgniter implementations expose the same explicit main/worktree command boundary through
 their local `docs/engineering/LOCAL_TOOLING.md`; their actual service sets and gates remain project-owned.
 
+## Shared PHP tooling API 1
+
+Agent OS ships the provider under [`scripts/Tooling`](../../scripts/Tooling). The provider runs in CLI PHP
+8.4 or 8.5 with JSON, hash and `proc_open`; native runtime commands additionally need POSIX and ctype.
+The existing host bootstrap pins and verifies StaticPHP 8.5.8 for macOS and Linux on arm64 and x86-64
+([platform and archive pins](../../scripts/Tooling/host-php)). Git, Docker, Worktrunk and `lsof` are required
+only where the operation uses them. Planning uses Git; it needs no application dependencies, Python,
+Docker or network after the bootstrap is prepared. `./bin/planning-check --setup` reports the API,
+capabilities and PHP version as JSON. Missing requirements stop the affected command without a fallback.
+
+### Install and select an exact provider
+
+Agent OS defaults to the provider in its checked-out revision. For a separate consumer installation, take
+`git archive --format=tar FULL_COMMIT:scripts/Tooling > provider.tar` from the existing Agent OS Git
+distribution. Obtain the full commit and SHA-256 of the exact archive from the reviewed distribution;
+do not trust an unreviewed digest supplied with unknown bytes. Install the archive into an existing private,
+canonical, owner-only directory:
+
+```sh
+provider=$(sh scripts/install-tooling provider.tar "$reviewed_sha256" "$private_store")
+sh "$provider/host-php" "$consumer_checkout" --version
+export FIGHT_PHP_TOOLING="$provider"
+./bin/planning-check --setup
+```
+
+`install-tooling` operates only on the supplied private store. It verifies the archive before extraction and
+writes to a new digest directory; it does not activate a global version, edit Git registrations, or start Docker.
+The existing Agent OS entrypoints honor the explicit absolute provider path. Consumers can require the
+same API by loading `bootstrap.php` and calling `Fight\Tooling\Provider::require(1, $capabilities)`.
+The selected provider must also be visible at the same path in the runtime if passed into a containerized
+build. The project owns that mount; the provider does not mount paths from the host on demand.
+
+To upgrade, install a new reviewed archive and set the consumer's pin to the returned exact path. To roll
+back, select the previous retained installation and check its capabilities. Do not move or rewrite a locator,
+registration, ingress proof or saved cleanup intent. An explicit bad pin fails; it does not select the bundled
+copy. Only the provider checkout defaults to bundled code. Distributing a published archive and adopting it
+in starters are separate actions.
+
+### Command and effects boundary
+
+| Project entrypoints | Provider interface | Keep in the project |
+|---|---|---|
+| `runtime`, `up`, `down`, `exec` | `CheckoutSelection`, `MountGuard`, `DockerRetirement` and native command execution | Compose services, locators, resource admission, readiness, storage and checkout policy |
+| `ingress` | `IngressSupplier` resolves the explicit supplier's native Git root | Original supplier registry, proof, hosts, routes, certificate and enrollment decisions |
+| `build` | `BuildPhases` records a named phase and exact exit; qualifies stable success receipts | Gate inputs, evidence schema selection, required phases, tests, artifacts and coverage |
+| `planning-check`, `archive-planning` | `PlanningCommand` dispatches offline validation, explicit `--write` and exact archive selections | Planning metadata, generated views, archive eligibility, link repairs and write policy |
+
+Do not use a capability check as authority. A project passes exact protected paths to `MountGuard` and
+only supplies already-admitted resources to `DockerRetirement`, with a fresh identity callback. Keep
+intent and recovery in the original store and use the existing guarded Worktrunk path for source and refs.
+The common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
+
+The existing wrapper arguments still apply. Runtime usage is in `./bin/runtime --help`; an invalid or
+ambiguous checkout returns nonzero without switching to main. Planning and archive return `2` for invalid
+arguments, `1` for validation or execution failure, and `0` for a successful validation, preview or explicit
+write. Build returns nonzero on a failed phase and cannot reuse stale or altered evidence. Native tooling
+prints diagnostics to stderr; an isolated down or finish can also report structured JSON on stdout. A held
+finish reports Docker, source, Git registration and locator-directory status independently. `unknown` means
+absence was not verified, not that a removal should be retried against a different target. For interrupted,
+held or partly completed effects, follow [the exact-path recovery procedure](#resume-interrupted-agent-os-cleanup).
+
 ## Worktree layout support
 
 Resolve the target's canonical main checkout through Git common-directory and registration metadata, even from
@@ -149,14 +210,15 @@ OrbStack 2.2.5 and Docker Engine 29.8.2 (Linux arm64), an independent observer d
 controlled live backings for both direct binds and `local` volumes bound to a host directory. This is
 fixture evidence, not a new cleanup check or permission to probe peers or remove source.
 
-[SourceProtection](../../scripts/Runtime/SourceProtection.php) currently inventories running and stopped
-containers but checks only mounts of type `bind`. For an existing source it resolves the configured path
-and compares physical ancestors by device and inode. An exact or nested bind holds; a parent bind goes
-through a separate process-reference check. A currently disjoint path does not enter that parent check.
-The existing-path branch does not identify the live backing, and a host-backed `volume` does not enter it
-at all. For missing binds, the guard walks resolved ancestors, requires readable and searchable parents and
-a genuine missing component, and holds an unresolved running bind. Its stopped-bind exception does not
-apply to an unreadable path. The separate host reader check and other removal guards still apply.
+The production [mount guard](../../scripts/Tooling/MountGuard.php) inventories stopped and running
+containers and inspects the local driver options of referenced volumes. It treats a plain Docker-managed
+local volume separately from a host-backed volume. Running direct and host-backed bindings hold when the
+engine cannot prove the live backing; this includes an ordinary, disjoint-looking configured path. The
+experiment below did not qualify arbitrary peers or a read-only attachment procedure that the production
+command can use unattended. It does not exec in peers or start observer containers. An exited mount with
+no active process can pass for a disjoint, accessible path or a proven missing component, but aliases,
+unreadable paths, ambiguous volume drivers and changed inventory hold. Host readers and the other source
+and Git guards still apply. These holds never authorize stopping peers to finish cleanup.
 
 #### Repeat the fixture qualification
 

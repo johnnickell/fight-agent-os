@@ -89,14 +89,16 @@ function scopeOwners(string $path, bool $forSelection = true): array
             'etc/docker/planning/*',
             '.github/workflows/planning-pass.yml']],
         [$shared, ['AGENTS.md', '.gitattributes', '.gitignore', '.dockerignore', '.editorconfig',
-            'compose.yaml', 'etc/docker/cli/*', 'bin/build', 'bin/runtime',
-            'scripts/Runtime/*', 'scripts/runtime.php', 'scripts/runtime-php',
+            'compose.yaml', 'etc/docker/cli/*', 'bin/build', 'bin/runtime', 'bin/ingress',
+            'scripts/Runtime/*', 'scripts/runtime.php', 'scripts/runtime-php', 'scripts/LocalNetworkCommand.php',
+            'scripts/Tooling/*', 'scripts/tooling*.php', 'scripts/install-tooling',
             'bin/verify', 'scripts/local_verification.php', 'scripts/LocalVerification.php',
             'bin/verification-scope', 'scripts/verification_scope.php', 'scripts/VerificationScope.php',
             'scripts/PhpSourceInventory.php',
             'scripts/build.php', 'scripts/BuildCache.php', 'scripts/VerificationWorkspace.php',
             '.github/actions/verification-scope/*', '.github/workflows/build.yml',
-            'docs/engineering/BUILD.md', 'docs/engineering/EXECUTION.md']]
+            'docs/engineering/BUILD.md', 'docs/engineering/EXECUTION.md', 'docs/engineering/LOCAL_TOOLING.md',
+            'docs/engineering/RESOURCE_LIFECYCLE.md', 'docs/engineering/planning-validation/*', 'README.md']]
     ];
     // PHP syntax and style scan scripts/ recursively, even for tools owned by another pass.
     $checkedByPhp = str_starts_with($path, 'scripts/') && str_ends_with($path, '.php');

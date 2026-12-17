@@ -105,7 +105,9 @@ Later invocations use the cached executable without downloading it. Docker, Git,
 tools remain prerequisites of the operations that call them. The CLI runs on the host so it sees native
 Git registration, filesystem ownership, ACLs and active source consumers.
 
-`bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress` and `bin/qa` use that same pinned PHP CLI.
+`bin/https`, `bin/local-domain`, `bin/local-dns`, `bin/ingress`, `bin/planning-check`,
+`bin/archive-planning` and `bin/qa` use that same pinned PHP CLI. See the
+[versioned provider contract](LOCAL_TOOLING.md#shared-php-tooling-api-1) for installation and rollback.
 [Human QA](HUMAN_QA.md) uses the shared installation, ingress, teardown and source removal code. Unlike the
 bootstrap-on-first-use wrappers, `bin/qa` requires the CLI to be prepared. Run `sh scripts/runtime-php --version`
 from the operator checkout to prepare it explicitly.
@@ -268,19 +270,12 @@ at removal and also qualifies publication, source, hooks and file protections.
 After the Docker sweep, task down removes reserved disposable output only when no remaining bind consumes it.
 Registered cleanup also requires the same physical directory saved in its first cleanup intent; if output was
 absent then, a directory that appears during cleanup is not admitted.
-A bind at or below the removal path holds deletion. For a parent bind, the runtime checks the container's
-configuration and live process references to the directory or its descendants. It resolves observable paths
-inside the container, including relative paths from the relevant working directory and paths through symlinks.
-A reference that walks into the removal path and back out via `..` still uses that directory.
-If the projected path cannot be resolved, a Docker-declared read-only tmpfs can clear that route only when
-live mount evidence confirms the covering filesystem, without stacked mounts, aliases or deeper mounts.
-A separate read-only check as container root must confirm that the same mount in the same namespace is
-empty. A failed listing or any entry in the cover holds the route; the mount flag alone proves neither.
-The process check still runs as the configured user and checks roots, mount namespaces and live kernel references.
-It checks every other
-bind separately. Observed use or unavailable visibility holds deletion; parent visibility and references to
-an unrelated sibling that only shares the name prefix do not. This check does not execute shell text to infer
-paths built at runtime. The same check protects configuration retirement. Keep active
+A direct, child or parent mount that overlaps the removal path holds deletion. Volume names and Docker's
+`_data` paths are not backing evidence: inspect the local driver options to account for host-backed volumes.
+A running bind can still reference a different object from the current configured path. The production guard
+holds these cases instead of running commands in peers or granting an exception from their configuration.
+The [mount qualification runbook](LOCAL_TOOLING.md#qualify-a-live-docker-mount-on-orbstack) explains what
+independent evidence would be needed. The same check protects output, source, and configuration. Keep active
 role evidence only while consumed, then retire its exact execution cache after outcomes reach the existing
 TASK/PR. Legacy cache paths stay in `.runs/compose/<project>/`; the
 [sibling layout](LOCAL_TOOLING.md#worktree-layout-support) keeps its cache under the selected runtime. The small

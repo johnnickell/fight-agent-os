@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\DockerRetirement;
 use JsonException;
 use RuntimeException;
 use stdClass;
@@ -253,36 +254,14 @@ final class Teardown
      */
     private static function removeObserved(Installation $installation, array $resources, callable $verify): array
     {
-        $main = $installation->main;
-        $failures = [];
-        $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0];
-        foreach ($resources as $key => $resource) {
+        return DockerRetirement::remove($installation->main, $resources, static function () use (
+            $installation,
+            $verify
+        ): array {
             $installation->verifyTeardownIdentity();
-            if (!isset($verify()[$key])) {
-                continue;
-            }
-            $id = $resource['id'];
-            $kind = $resource['kind'];
-            try {
-                if ($kind === 'containers') {
-                    Native::run(['docker', 'stop', '--timeout', '20', $id], $main);
-                    $verify();
-                    Native::run(['docker', 'rm', '--volumes', $id], $main);
-                } else {
-                    $noun = match ($kind) {
-                        'volumes' => 'volume',
-                        'networks' => 'network',
-                        'image_tags' => 'image'
-                    };
-                    Native::run(['docker', $noun, 'rm', $id], $main);
-                }
-                ++$removed[$kind];
-            } catch (RuntimeException $error) {
-                $failures[] = $error->getMessage();
-            }
-        }
 
-        return [$removed, $failures];
+            return $verify();
+        });
     }
 
     /**

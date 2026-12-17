@@ -13,18 +13,14 @@ Grill an EPIC before decomposing it into TICKETs and TASKs. Existing planning sk
 conversation, but repository terminology and templates govern the saved artifacts.
 
 Run `./bin/planning-check` to validate offline, or `./bin/planning-check --write` to refresh views and
-close eligible parents. The command tries compatible host PHP (8.4 or newer with the required CLI functions),
-then a compatible PHP tooling container already running for this checkout, then the local planning image.
-Refresh and archive skip the standard running PHP container because its checkout mount is read-only.
-If the running container’s checkout mount is writable, both commands use the caller’s UID and
-GID. Planning checks do not start the application stack or install PHP. To prepare the fallback image, run
-`./bin/planning-check --setup` explicitly
-(and again when its Dockerfile changes). Build and GitHub call `php -n scripts/planning_portfolio.php` directly.
-See the [entry-point diagram](../docs/engineering/planning-validation/README.md).
+close eligible parents. `./bin/planning-check --setup` prepares the pinned host PHP CLI and reports the
+installed capabilities; subsequent checks work offline without Docker. Build and GitHub call the same
+validator with `php -n scripts/planning_portfolio.php`. See the
+[entry-point diagram](../docs/engineering/planning-validation/README.md).
 
-Archive only when explicitly requested. `./bin/archive-planning` uses the same PHP runtime selection for
-dry runs and `--apply`. With compatible host PHP, neither mode needs Docker. Scratch work belongs in
-ignored `.runs/` subfolders.
+Archive only when explicitly requested. `./bin/archive-planning` previews the named records by default;
+`--apply` performs those moves and refreshes the views. Neither mode needs Docker. Scratch work belongs
+in ignored `.runs/` subfolders.
 
 The future database planning system must prove import, identity preservation, history, export, and recovery
 before an explicitly approved cutover retires this directory. Do not maintain two writable sources of truth.

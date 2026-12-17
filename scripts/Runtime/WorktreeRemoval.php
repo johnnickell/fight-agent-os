@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Fight\Runtime;
 
+use Fight\Tooling\RetirementStatus;
+use Throwable;
+
 /**
  * Class WorktreeRemoval
  */
@@ -53,6 +56,60 @@ final class WorktreeRemoval
         ?callable $delivery = null,
         ?callable $prepareQaSource = null,
         bool $runtimeFreeFixture = false
+    ): int {
+        try {
+            return self::removeSelected($root, $installation, $oid, $delivery, $prepareQaSource, $runtimeFreeFixture);
+        } catch (Throwable $error) {
+            if ($installation->isolated && $root === $installation->main) {
+                $status = RetirementStatus::observe([
+                        'docker'      => static function () use ($installation): string {
+                            $installation->verifyTeardownIdentity();
+                            Teardown::requireAbsent($installation);
+
+                            return 'verified_absent';
+                        },
+                        'source'      => static function () use ($installation): string {
+                            clearstatcache(true);
+                            if (Native::exists($installation->checkout)) {
+                                return 'present';
+                            }
+                            WorktreeLayout::requireSourceAbsent($installation->checkout);
+
+                            return 'verified_absent';
+                        },
+                        'git'         => static function () use ($installation): string {
+                            foreach (Native::registrations($installation->main) as $entry) {
+                                if ($entry['path'] === $installation->checkout) {
+                                    return 'registered';
+                                }
+                            }
+
+                            return 'registration_absent_ref_unverified';
+                        },
+                        'saved_state' => static fn (): string => WorktreeLayout::directoryIdentity(
+                            $installation->state(),
+                            'Runtime configuration'
+                        ) === null ? 'locator_directory_absent' : 'locator_directory_present'
+                ]);
+                echo Native::json(['project' => $installation->project, 'eligible_closeout' => false] + $status)."\n";
+            }
+            throw $error;
+        }
+    }
+
+    /**
+     * Applies the selected delivery, QA or fixture policy and verifies the native outcome
+     *
+     * @phpstan-param (callable(string,string,?string): void)|null $delivery
+     * @phpstan-param (callable(callable(): void): void)|null $prepareQaSource
+     */
+    private static function removeSelected(
+        string $root,
+        Installation $installation,
+        string $oid,
+        ?callable $delivery,
+        ?callable $prepareQaSource,
+        bool $runtimeFreeFixture
     ): int {
         $qaRevision = $prepareQaSource !== null;
         $main = $installation->main;
@@ -332,6 +389,7 @@ final class WorktreeRemoval
         }
         if ($retireDependencies && $present) {
             self::hooks($main, $checkout, false);
+            SourceProtection::checkConsumers($installation);
             $sourceState();
             DependencyRetirement::retire($installation, static fn () => $sourceState());
             $sourceState();
@@ -366,8 +424,13 @@ final class WorktreeRemoval
             $verifyIdentity();
         }
         SourceProtection::release($installation, $targets);
-        $verifyIdentity();
-        $verifyFinishProof();
+        if ($present) {
+            SourceProtection::checkConsumers($installation);
+        }
+        if (!$runtimeFreeFixture) {
+            Teardown::requireAbsent($installation);
+        }
+        $sourceState();
         [
             $exit,
             $stdout
@@ -469,6 +532,10 @@ final class WorktreeRemoval
         echo Native::json([
             'project'             => $project,
             'eligible_closeout'   => true,
+            'docker'              => 'verified_absent',
+            'source'              => 'verified_absent',
+            'git'                 => $result,
+            'saved_state'         => 'verified_absent',
             'source_absent'       => true,
             'registration_absent' => true,
             'runtime_absent'      => true,

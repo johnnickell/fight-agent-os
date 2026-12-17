@@ -8,11 +8,9 @@ A pass is not independent technical review, behavioral QA, merge, release or dep
 ## Select affected verification passes
 
 Run `./bin/verification-scope --base refs/heads/develop` from the local checkout. It first tries
-host PHP CLI (8.3 or newer) and Git, then a compatible running `web` container for that exact
-checkout. Either must be able to read the checkout's Git metadata. Otherwise it uses the one-off
-Planning tooling image; run `./bin/planning-check --setup` if that image is missing. The command does
-not start the application stack. The separate local runner, `./bin/verify`, uses the same selector
-through the pinned host PHP bootstrap.
+host PHP CLI (8.3 or newer) and Git. If that cannot read the checkout's Git metadata, it uses the
+pinned host PHP CLI. Neither path starts the application stack. The separate local runner,
+`./bin/verify`, uses the same selector through the pinned host PHP bootstrap.
 For a committed candidate on a native runner, run `php scripts/verification_scope.php --base BASE --head CANDIDATE`
 from the repository. Use full commit IDs or fully qualified refs. There is no default base and no fetch.
 
@@ -60,10 +58,9 @@ Each selected pass runs its owning command: `./bin/planning-check`, `./bin/php-p
 or `./bin/harness-check`. Frontend also runs `./bin/browser-smoke all` when smoke is selected and its client
 checks succeeded or have verified evidence. Smoke has separate evidence so a client-only success never counts
 as an HTTPS result. Prepare only the selected owners' prerequisites explicitly; the runner never starts
-services or installs dependencies. The runner uses the existing host PHP bootstrap. The Planning owner
-uses compatible host PHP first, then the exact checkout’s compatible running `web` container, then the
-prepared Planning image (`./bin/planning-check --setup`). Only the last choice needs that image.
-The Planning receipt identifies the selected runtime, so a change of runtime forces a fresh check.
+services or installs application dependencies. The runner and Planning wrapper use the pinned
+host PHP CLI (`./bin/planning-check --setup`). The Planning receipt identifies both the interpreter
+and the loaded provider, so a change to either requires a fresh check.
 See [browser prerequisites](BROWSER_SMOKE.md#explicit-prerequisites-and-isolation) and
 [Harness checks](../../harness/pi/README.md#verification-and-packaging) for the other setup paths.
 
