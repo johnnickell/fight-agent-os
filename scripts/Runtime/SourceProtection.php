@@ -489,9 +489,17 @@ final class SourceProtection
             $uncertain
         );
         $flags = explode(',', $options['o']);
+        // Moby's Linux mount parser sets or clears flags without replacing the bind device.
+        // Propagation applies after the bind; an explicit remount can skip the initial bind entirely.
         Native::require(
             array_intersect($flags, ['bind', 'rbind']) !== []
-            && array_diff($flags, ['bind', 'rbind', 'ro', 'rw', 'nodev', 'noexec', 'nosuid']) === [],
+            && array_diff($flags, [
+                'bind', 'rbind', 'defaults',
+                'ro', 'rw', 'dev', 'nodev', 'exec', 'noexec', 'suid', 'nosuid',
+                'sync', 'async', 'dirsync', 'mand', 'nomand',
+                'atime', 'noatime', 'diratime', 'nodiratime', 'relatime', 'norelatime', 'strictatime', 'nostrictatime',
+                'private', 'rprivate', 'shared', 'rshared', 'slave', 'rslave', 'unbindable', 'runbindable'
+            ]) === [],
             $uncertain
         );
 
