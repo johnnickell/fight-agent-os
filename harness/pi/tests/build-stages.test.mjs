@@ -111,6 +111,15 @@ test('before a draft, a QA backup refusal holds QA but not independent same-head
   assert.equal(prepareStage(ctx, retry, options).refusal, refused);
   await assert.rejects(runStage({}, ctx, retry, options), /backup.*occupied/);
   assert.deepEqual(readFileSync(receipt), bytes);
+  rmSync(backup);
+  const qaDispatch = { ...dispatch, role: 'qa', attempt: retry.attempt };
+  const settled = { ...qaDispatch, executionSettled: true, admitted: true, state: 'completed', upstreamStatus: 'completed',
+    acceptance: false, session: randomUUID(), effective: { provider: request.provider, model: request.model, thinking: request.thinking } };
+  entries.push(entry(qaDispatch), entry(settled));
+  const settlementReceipt = join(retry.attempt, 'sdk-outcome.json');
+  assert.throws(() => prepareStage(ctx, review, options), /Reconcile the qa SDK attempt/);
+  writeFileSync(settlementReceipt, JSON.stringify(settled));
+  assert.equal(prepareStage(ctx, review, options).refusal, undefined);
 });
 
 test('a pre-bind dirty checkout refusal preserves QA’s hold and allows fresh same-head work after restoration', async t => {

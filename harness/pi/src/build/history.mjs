@@ -99,7 +99,7 @@ export function refusedStage(entries, task) {
 
 // Project outstanding admission prerequisites from the existing attempt history. An unrelated
 // attempt cannot resolve them; the role must bind and settle on that subject before its hold ends.
-export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusal = () => {}) {
+export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusal = () => {}, verifyResolution = () => {}) {
   const segment = reopening ? entries.slice(entries.findIndex(entry => entry.id === reopening.afterEntry) + 1) : entries;
   const holds = new Map(), seen = new Map();
   let previous, checkoutRefusal;
@@ -119,8 +119,10 @@ export function admissionRefusals(entries, task, reopening, verifyCheckoutRefusa
       } else if (!refusal && holds.size) {
         const bound = count === 1 && matchesDispatch(previous, row) && boundSettlement(row) &&
           sdkTerminalStatus(row.state) && sdkTerminalStatus(row.upstreamStatus);
-        if (bound && held && sameRefusalSubject(held, row)) holds.delete(row.role);
-        else if (!(bound && !held)) throw reconcileStage(row);
+        if (bound && held && sameRefusalSubject(held, row)) {
+          verifyResolution(held, row);
+          holds.delete(row.role);
+        } else if (!(bound && !held)) throw reconcileStage(row);
       }
       if ([...holds.values()].some(hold => !sameCandidate(hold, historyCandidate(row), row))) throw reconcileStage(row);
       if (!holds.size) checkoutRefusal = undefined;
@@ -197,7 +199,7 @@ export function repairAllowance(ctx, task, limit) {
 // Admission guards over Build's existing append-only session evidence. This is
 // not a workflow scheduler: Build still inspects reports and chooses every stage.
 export function stageHistory(entries, request, parentSession, publication = () => undefined, reopening,
-  verifyRefusals = () => {}) {
+  verifyRefusals = () => {}, verifyResolution) {
   const taskEntries = entries.filter(entry => attemptEntry(entry) && entry.data.task === request.task &&
     entry.data.workflow === request.workflow && (request.workflow !== 'sync' || entry.data.context === request.context));
   const pending = outstandingAttempt(entries.filter(entry => attemptEntry(entry) &&
@@ -247,7 +249,8 @@ export function stageHistory(entries, request, parentSession, publication = () =
     throw new Error('The revised TASK needs fresh independent Review of this candidate');
   }
   let checkoutRefusal;
-  const holds = request.workflow === 'build' ? admissionRefusals(entries, request.task, replacement, row => { checkoutRefusal = row; }) : new Map();
+  const holds = request.workflow === 'build' ? admissionRefusals(entries, request.task, replacement,
+    row => { checkoutRefusal = row; }, verifyResolution) : new Map();
   const refusal = holds.get(request.role);
   const hold = row => new Error(`Use a fresh ${row.role} attempt for the original Build candidate ${row.head} and unchanged repair accounting after Pi verifies its prerequisite.`);
   const subject = { ...request, parent: parentSession };

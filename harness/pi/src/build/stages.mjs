@@ -68,7 +68,7 @@ export function prepareStage(ctx, request, { registry }) {
       checkoutRefusal = stopped;
       refusals.forEach(checkAdmissionReceipt);
       if (checkoutRefusal) checkAdmissionReceipt(checkoutRefusal);
-    });
+    }, checkAdmissionResolution);
   if (registry?.capabilities?.beforeSessionStart !== true || registry.capabilities.boundRootSession !== true ||
       typeof registry.spawn !== 'function' || typeof registry.getRecord !== 'function' || typeof registry.hasRunning !== 'function') fail('sdk-stage-capability-unavailable');
   if (registry.hasRunning()) fail('sdk-stage-work-already-running');
@@ -141,7 +141,8 @@ export function prepareStage(ctx, request, { registry }) {
     const current = ctx.sessionManager.getEntries();
     const next = current.findLast(entry => reopeningEntry(entry) && entry.data.task === request.task)?.data;
     let stopped;
-    const holds = admissionRefusals(current, request.task, restorationTransition(current, request.task, next) ?? next, row => { stopped = row; });
+    const holds = admissionRefusals(current, request.task, restorationTransition(current, request.task, next) ?? next,
+      row => { stopped = row; }, checkAdmissionResolution);
     if (!isDeepStrictEqual(next, reopened || undefined) || !isDeepStrictEqual([...holds.values()], refusals) ||
         !isDeepStrictEqual(stopped, checkoutRefusal)) fail('stage-admission-evidence-changed');
     refusals.forEach(checkAdmissionReceipt);
@@ -225,6 +226,11 @@ function checkAdmissionReceipt(row) {
     if (dirname(row.attempt) !== run || dirname(run) !== join(row.base, '.runs/build', row.task)) fail('stage-outcome-unverified');
     checkOutcomeReceipt(row);
   } catch { throw reconcileStage(row); }
+}
+
+function checkAdmissionResolution(refusal, settlement) {
+  checkAdmissionReceipt(refusal);
+  checkAdmissionReceipt(settlement);
 }
 
 function checkReportRecovery(entries, row) {
