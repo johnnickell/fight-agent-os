@@ -186,6 +186,7 @@ final class Teardown
                     $identity !== null && WorktreeLayout::directoryIdentity($output, 'Runtime output') === $identity,
                     'Runtime output changed before removal'
                 );
+                $installation->verifyTeardownIdentity();
                 Native::removeDirectory($output);
             } catch (RuntimeException $error) {
                 $failures[] = 'Task output retained: '.$error->getMessage();
@@ -342,6 +343,7 @@ final class Teardown
                     WorktreeLayout::directoryIdentity($output, 'Recovery output') === $originalOutput,
                     'Output identity changed during cleanup; retain it and recover the original output'
                 );
+                $installation->verifyTeardownIdentity();
                 Native::removeDirectory($output);
             }
             if ($failures === []) {

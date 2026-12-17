@@ -263,7 +263,6 @@ final class WorktreeRemoval
             } else {
                 $state = $installation->state();
                 $identity = WorktreeLayout::directoryIdentity($state, 'Runtime configuration');
-                $postconditions();
                 $verifyIdentity();
                 $verifyFinishProof();
                 SourceProtection::checkRoots(
@@ -276,6 +275,7 @@ final class WorktreeRemoval
                     && WorktreeLayout::directoryIdentity($state, 'Runtime configuration') === $identity,
                     'Runtime configuration changed before removal'
                 );
+                $postconditions();
                 $verifyIdentity();
                 $verifyFinishProof();
                 Native::removeDirectory($state);
@@ -379,8 +379,8 @@ final class WorktreeRemoval
             $cache = $installation->cache();
             if (Native::exists($cache)) {
                 $identity = WorktreeLayout::directoryIdentity($cache, 'QA cache');
-                $sourceState();
                 SourceProtection::checkRoots($main, [$cache], static fn () => Teardown::requireAbsent($installation));
+                $sourceState();
                 Native::require(
                     $identity !== null && WorktreeLayout::directoryIdentity($cache, 'QA cache') === $identity,
                     'QA cache changed before removal'
@@ -439,22 +439,13 @@ final class WorktreeRemoval
             $verifyIdentity();
         }
         SourceProtection::release($installation, $targets);
-        $sourceState();
         $verifyAbsent = $runtimeFreeFixture ? null : static fn () => Teardown::requireAbsent($installation);
         if ($present) {
             SourceProtection::checkConsumers($installation, $verifyAbsent);
-            clearstatcache(true, $checkout);
-            $identity = @lstat($checkout);
-            Native::require(
-                is_array($originalSource) && is_array($identity)
-                && $originalSource['dev'] === $identity['dev'] && $originalSource['ino'] === $identity['ino'],
-                'Source identity changed before removal'
-            );
         } elseif ($verifyAbsent !== null) {
             $verifyAbsent();
         }
-        $verifyIdentity();
-        $verifyFinishProof();
+        $sourceState();
         [
             $exit,
             $stdout

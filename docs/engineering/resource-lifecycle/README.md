@@ -66,11 +66,11 @@ live backing mounts whose configured paths have changed.
 | 1 | [`WorktreeRemoval::remove` and `Teardown::down`](../../../scripts/Runtime/WorktreeRemoval.php) select the exact Agent OS allocation and retain recovery intent through [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php). [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) calls [`DockerRetirement::remove`](../../../scripts/Tooling/DockerRetirement.php) with admitted object identities. Docker cleanup does not require source removal to be eligible. |
 | 2 | Agent OS checks actual absence, handles output holds in `Teardown::registered`, and retains the distinct publication and QA checks in `WorktreeRemoval`. |
 | 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and host checks to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). Host and selected-resource checks run between the native Docker snapshots. A stopped bind is checked by physical ancestry; unknown live backing is a hold. |
-| 4 | After the final consumer check, `WorktreeRemoval` compares source identity, the pinned locator and the exact finish proof before invoking Worktrunk. It verifies the path, registration and ref outcomes. Before deleting the saved directory, it checks consumers, directory identity and then the locator and finish proof again. A hold preserves the remaining state; it does not undo earlier effects. |
+| 4 | Before removing a human QA cache or invoking Worktrunk, `WorktreeRemoval` checks consumers, then rechecks the source, ref, pinned locator and exact finish proof. Before deleting the saved directory, it checks consumers and directory identity, then rechecks source absence, Git outcomes, the locator and the finish proof. A hold preserves the remaining state; it does not undo earlier effects. |
 
-This trace covers registered worktree retirement. It omits startup, legacy teardown, hook internals and detailed
-Git admission. Slow Git and publication checks precede final consumer qualification. The consumer, identity and
-proof checks are snapshots, not locks; the checks and deletions are not atomic.
+An output directory also needs a matching locator after the consumer check. Dependency retirement reuses
+its caller's source check after checking consumers and before removing each install directory. Publication and
+hook inspection still precede the final consumer checks. The checks and deletions are not atomic.
 
 ## Guarded finish and retry (historical)
 

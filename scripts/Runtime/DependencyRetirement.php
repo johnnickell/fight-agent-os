@@ -60,7 +60,6 @@ final class DependencyRetirement
                     static fn (string $path): bool => Native::beneath($root, $path),
                     ARRAY_FILTER_USE_KEY
                 );
-                $recheckSource();
                 $current = self::selection($checkout, $device, [$relative]);
                 Native::require(
                     $current === ['ancestors' => $ancestors, 'entries' => $entries],
@@ -72,6 +71,7 @@ final class DependencyRetirement
                     $installation,
                     static fn () => Teardown::requireAbsent($installation)
                 );
+                $recheckSource();
                 self::removeRoot($installation->main, $root);
                 ++$removed;
             }
