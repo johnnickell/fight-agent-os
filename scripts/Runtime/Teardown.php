@@ -332,13 +332,14 @@ final class Teardown
                     'Output identity not established or changed; retain it and recover the original output'
                 );
                 $installation->verifyTeardownIdentity();
+                SourceProtection::checkRoots($main, [$output], static function () use ($installation, $verify): void {
+                    Native::require($verify() === [], 'Docker resources reappeared before output retirement');
+                    self::requireAbsent($installation);
+                });
                 Native::require(
                     is_writable(dirname($output)),
                     'Runtime output parent is read-only; restore access and retry'
                 );
-                SourceProtection::checkRoots($main, [$output], static function () use ($verify): void {
-                    Native::require($verify() === [], 'Docker resources reappeared before output retirement');
-                });
                 Native::require(
                     WorktreeLayout::directoryIdentity($output, 'Recovery output') === $originalOutput,
                     'Output identity changed during cleanup; retain it and recover the original output'

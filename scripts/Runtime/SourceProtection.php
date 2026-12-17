@@ -98,7 +98,7 @@ final class SourceProtection
     }
 
     /**
-     * Checks host consumers between Docker snapshots at the removal boundary
+     * Qualifies consumers before rechecking the selected Docker resources
      *
      * @phpstan-param non-empty-list<string> $roots
      * @phpstan-param (callable(): void)|null $verify
@@ -107,14 +107,15 @@ final class SourceProtection
     {
         // An older pin would ignore a positional callback and omit the host checks.
         Provider::require(1, ['consumer-recheck']);
-        MountGuard::check($main, $roots, checkHost: static function () use ($main, $roots, $verify): void {
-            if ($verify !== null) {
-                $verify();
-            }
+        MountGuard::check($main, $roots, checkHost: static function () use ($main, $roots): void {
             foreach ($roots as $root) {
                 self::checkHostConsumers($main, $root);
             }
         });
+        // Empty networks, unattached volumes, builders and tags are not covered by MountGuard.
+        if ($verify !== null) {
+            $verify();
+        }
     }
 
     /**

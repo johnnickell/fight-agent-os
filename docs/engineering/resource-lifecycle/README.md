@@ -58,19 +58,22 @@ live backing mounts whose configured paths have changed.
 
 ![Agent OS recovery and Git authority, shared Docker retirement and final consumer checks](shared-tooling-removal.png)
 
-**Diagram drawn at `fe0249565840db109856c6c564455d38543db93c`; source trace includes the final proof checks restored by [TASK-00771](../../../planning/tasks/00771-TASK.md#completion-notes).**
+**Diagram drawn at `fe0249565840db109856c6c564455d38543db93c`; the trace below includes the later removal checks in [TASK-00771](../../../planning/tasks/00771-TASK.md#completion-notes).**
 [Editable Python](shared-tooling-removal.py) · [Provider interface](../LOCAL_TOOLING.md#shared-php-tooling-api-1).
 
 | Step | Source trace |
 |---|---|
 | 1 | [`WorktreeRemoval::remove` and `Teardown::down`](../../../scripts/Runtime/WorktreeRemoval.php) select the exact Agent OS allocation and retain recovery intent through [`Recovery::cleanup`](../../../scripts/Runtime/Recovery.php). [`Teardown::registered`](../../../scripts/Runtime/Teardown.php) calls [`DockerRetirement::remove`](../../../scripts/Tooling/DockerRetirement.php) with admitted object identities. Docker cleanup does not require source removal to be eligible. |
 | 2 | Agent OS checks actual absence, handles output holds in `Teardown::registered`, and retains the distinct publication and QA checks in `WorktreeRemoval`. |
-| 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and host checks to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). Host and selected-resource checks run between the native Docker snapshots. A stopped bind is checked by physical ancestry; unknown live backing is a hold. |
+| 3 | [`SourceProtection::checkRoots`](../../../scripts/Runtime/SourceProtection.php) supplies the exact paths and host checks to [`MountGuard::check`](../../../scripts/Tooling/MountGuard.php). Host checks run between the native Docker mount snapshots. After both snapshots qualify, Agent OS checks selected Docker absence separately, including unused networks and volumes, reserved builders and task image tags. A returned resource holds removal; the check does not remove it. A stopped bind is checked by physical ancestry; unknown live backing is a hold. |
 | 4 | Before removing a human QA cache or invoking Worktrunk, `WorktreeRemoval` checks consumers, then rechecks the source, ref, pinned locator and exact finish proof. Before deleting the saved directory, it checks consumers and directory identity, then rechecks source absence, Git outcomes, the locator and the finish proof. A hold preserves the remaining state; it does not undo earlier effects. |
 
-An output directory also needs a matching locator after the consumer check. Dependency retirement reuses
-its caller's source check after checking consumers and before removing each install directory. Publication and
-hook inspection still precede the final consumer checks. The checks and deletions are not atomic.
+Both output paths recheck directory identity and the locator after the consumer and absence checks. Registered
+output also requires the saved Docker inventory to reconcile. For each install directory, dependency retirement
+rechecks consumers, selected Docker absence and source authority, then compares the current root and its entries
+against the original inventory and checks native protections. It rechecks the locator before calling native
+removal. Publication and hook inspection still precede the final consumer checks. These checks do not lock
+Docker, Git or the filesystem against changes before deletion.
 
 ## Guarded finish and retry (historical)
 

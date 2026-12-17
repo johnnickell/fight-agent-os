@@ -263,6 +263,7 @@ final class WorktreeRemoval
             } else {
                 $state = $installation->state();
                 $identity = WorktreeLayout::directoryIdentity($state, 'Runtime configuration');
+                Teardown::requireAbsent($installation);
                 $verifyIdentity();
                 $verifyFinishProof();
                 SourceProtection::checkRoots(

@@ -60,6 +60,12 @@ final class DependencyRetirement
                     static fn (string $path): bool => Native::beneath($root, $path),
                     ARRAY_FILTER_USE_KEY
                 );
+                $installation->verifyTeardownIdentity();
+                SourceProtection::checkConsumers(
+                    $installation,
+                    static fn () => Teardown::requireAbsent($installation)
+                );
+                $recheckSource();
                 $current = self::selection($checkout, $device, [$relative]);
                 Native::require(
                     $current === ['ancestors' => $ancestors, 'entries' => $entries],
@@ -67,11 +73,6 @@ final class DependencyRetirement
                 );
                 SourceProtection::checkDependencyEntries($installation->main, array_keys($ancestors + $entries));
                 $installation->verifyTeardownIdentity();
-                SourceProtection::checkConsumers(
-                    $installation,
-                    static fn () => Teardown::requireAbsent($installation)
-                );
-                $recheckSource();
                 self::removeRoot($installation->main, $root);
                 ++$removed;
             }

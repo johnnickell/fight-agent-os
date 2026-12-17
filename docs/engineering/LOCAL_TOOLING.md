@@ -77,10 +77,13 @@ Do not use a capability check as authority. A project passes exact protected pat
 only supplies already-admitted resources to `DockerRetirement`, with a fresh identity callback. Keep
 intent and recovery in the original store and use the existing guarded Worktrunk path for source and refs.
 The common retirement code does not grant storage disposal, publication, Git hook or ingress permission.
-After publication and other preparation checks, the final consumer check reads two Docker inventories with
-host checks between them. Agent OS then rechecks the source, ref, locator and finish proof before deleting a
-human QA cache or invoking Worktrunk. It rechecks the expected Git and filesystem outcomes and both proofs
-before deleting saved state. These are snapshots, not an atomic check and delete. See the
+After publication and other preparation checks, the final consumer check reads two Docker mount inventories
+with host checks between them. Agent OS then checks selected Docker absence, including resources not attached
+to a container. A returned resource holds removal; it does not authorize another teardown. Agent OS still
+rechecks the source, ref, locator and finish proof before deleting a human QA cache or invoking Worktrunk. It
+rechecks the expected Git and filesystem outcomes and both proofs before deleting saved state. Before removing
+each dependency install, it also rechecks that tree's inventory and native protections. These are snapshots,
+not an atomic check and delete. See the
 [runtime ownership trace](resource-lifecycle/README.md#shared-tooling-at-the-removal-boundary).
 
 The existing wrapper arguments still apply. Runtime usage is in `./bin/runtime --help`; an invalid or
