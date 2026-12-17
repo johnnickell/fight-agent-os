@@ -8,7 +8,7 @@ import { bindStageSession, checkStageExtensions, isSdkSession, stageDefinition, 
 import { activeScope, admissionPrerequisite, attemptEntry, priorReportChangedError, priorReportReadError, reconcileStage, refusedStage, sdkTerminalStatus, stageHistory } from './history.mjs';
 import { checkScopeStage, checkPreparedStage, checkPublicationStage, checkSyncRepairAccounting, claimBuild, originalBuildRepo, ownsBuild, reopeningEntry, releaseBuilds } from './repair-owner.mjs';
 import { revisionSnapshot } from './revision-edits.mjs';
-import { capturePublication, initialPublication, observeCloseout, recordLocalLand } from './publication.mjs';
+import { capturePublication, initialPublication, observeCloseout, recordLocalLand, verifyOriginHead } from './publication.mjs';
 import { canonical, git, readCandidate, requireCanonicalDirectories, requireRegisteredCheckout, taskEvidenceDir } from './target.mjs';
 import { stageRole } from '../stage-roles.mjs';
 
@@ -410,33 +410,34 @@ export async function runStage(pi, ctx, request, options) {
         catch { settledCandidate.edits = 'unavailable'; }
       }
     }
-    let publication, publicationError, localLand, draft;
+    let publication, publicationError, localLand, observedPR;
     if (executionSettled && binding?.admitted && !binding.failure && prepared.workflow === 'build' && prepared.role === 'land') {
       if (!reason && record?.status === 'completed') {
         try {
           const captured = capturePublication(identity, prepared.expectedPublication);
+          observedPR = captured?.pr;
           if (prepared.publication?.reopening && !captured) fail('The replacement Land did not verify a new open PR');
           if (identity.closeoutFrom || captured?.isDraft) {
             if (!captured) fail('Land did not verify the outstanding PR');
             const live = observeCloseout({ ...identity, head: prepared.publication?.closeout?.input ?? identity.head,
               publicationPR: captured.pr }, prepared.expectedPublication.repo, captured.head, { settled: true });
             if (live.state === 'open' && live.isDraft && live.pr === captured.pr && live.prHead === captured.head) {
-              draft = live.pr;
               fail('Land has an exact draft PR that is not ready');
             }
             if (live.state !== 'open' || live.isDraft || captured.isDraft || live.pr !== captured.pr || live.prHead !== captured.head) {
               fail('Land did not verify the exact ready PR and origin head');
             }
-          }
+          } else if (captured) verifyOriginHead(identity, captured);
           publication = captured;
         } catch (error) { publicationError = error.message; }
       }
       if (!publication && !prepared.publication?.reopening && !identity.revisionPublication) {
-        try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo, draft); }
+        try { localLand = recordLocalLand(identity, prepared.expectedPublication?.repo, observedPR); }
         catch (error) { publicationError ??= error.message; }
       }
     }
-    const outcome = { ...identity, ...(draft && { publicationPR: draft }), ...(settledCandidate && { settledCandidate }), ...(localLand && { localLand }),
+    const outcome = { ...identity, ...(!publication && observedPR && { publicationPR: observedPR }),
+      ...(settledCandidate && { settledCandidate }), ...(localLand && { localLand }),
       ...(publication !== undefined && { publication }), ...(publicationError && { publicationError }),
       ...(publicationAdmissionError && { publicationAdmissionError }), ...(scopeAdmissionError && { scopeAdmissionError }),
       ...(priorReport && { priorReport }),

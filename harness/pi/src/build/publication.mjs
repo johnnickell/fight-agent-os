@@ -139,6 +139,7 @@ export function verifyPublication(row, expected, allowMissing = false) {
   const actual = observeOpen(row, expected, allowMissing);
   if (!actual && allowMissing) return null;
   if (!actual || actual.head !== expected.head || actual.branch !== expected.branch) fail('The exact open PR head changed');
+  verifyOriginHead(row, actual);
   return actual;
 }
 
@@ -176,7 +177,9 @@ export function initialPublication(row, baseBranch, recordPath, historicalPR, or
   const committed = taskRecord(row.base, row.head, recordPath);
   const pr = field(committed, 'id') === row.task ? field(committed, 'pr') : undefined;
   const expected = { repo, baseBranch, ...(pr && pr !== historicalPR && { pr }) };
-  return { ...expected, ...observeOpen(row, checkedBase(row, expected)) };
+  const live = observeOpen(row, checkedBase(row, expected));
+  if (live) verifyOriginHead(row, live);
+  return { ...expected, ...live };
 }
 
 function checkedBase(row, expected) {
@@ -232,12 +235,41 @@ export function cleanLandCheckout(checkout) {
   }
 }
 
-export function recordLocalLand(row, repo, draft) {
+export function recordLocalLand(row, repo, observedPR) {
   if (!repo || checkoutRemoved(row)) return;
   const { head } = landCheckout(row, row.base);
-  if (head === row.head && !row.closeoutFrom && !draft) return;
+  if (head === row.head && !row.closeoutFrom && !observedPR) return;
   ancestor(row.base, row.head, head);
   return { repo, head };
+}
+
+function originHeads(cwd, branch, baseBranch) {
+  const ref = `refs/heads/${branch}`, baseRef = baseBranch && `refs/heads/${baseBranch}`;
+  const wanted = baseRef ? [ref, baseRef] : [ref];
+  let remote;
+  try { remote = git(cwd, 'ls-remote', '--refs', 'origin', ...wanted); }
+  catch { throw Error(`Could not verify origin/${branch}${baseRef ? ` and origin/${baseBranch}` : ''}`); }
+  const refs = new Map();
+  for (const line of remote ? remote.split('\n') : []) {
+    const [sha, name, extra] = line.split('\t');
+    if (!oid.test(sha) || extra !== undefined || !wanted.includes(name) || refs.has(name)) {
+      throw Error('Origin returned conflicting branch or base refs');
+    }
+    refs.set(name, sha);
+  }
+  const baseHead = refs.get(baseRef);
+  if (baseRef && !baseHead) throw Error(`The intended base origin/${baseBranch} is missing`);
+  return { remoteHead: refs.get(ref) ?? null, baseHead };
+}
+
+function requireOpenHead(remoteHead, prHead) {
+  if (remoteHead !== prHead) throw Error('The open PR head disagrees with the exact origin branch');
+}
+
+export function verifyOriginHead(row, publication) {
+  const cwd = checkoutRemoved(row) ? row.base : row.checkout;
+  checkDestination(row, prUrl.exec(publication.pr)?.[1], cwd);
+  requireOpenHead(originHeads(cwd, row.branch).remoteHead, publication.head);
 }
 
 /** Observe effects without fetching, mutating GitHub, or inferring acceptance from a commit. */
@@ -247,20 +279,7 @@ export function observeCloseout(row, repo, head, { settled = false } = {}) {
   const cwd = settled && checkoutRemoved(row) ? base : row.checkout;
   checkDestination(row, repo, cwd);
   checkedBase(row, { baseBranch });
-  const ref = `refs/heads/${branch}`, baseRef = `refs/heads/${baseBranch}`;
-  let remote;
-  try { remote = git(cwd, 'ls-remote', '--refs', 'origin', ref, baseRef); }
-  catch { throw Error(`Could not verify origin/${branch} and origin/${baseBranch}`); }
-  const refs = new Map();
-  for (const line of remote ? remote.split('\n') : []) {
-    const [sha, name, extra] = line.split('\t');
-    if (!oid.test(sha) || extra !== undefined || ![ref, baseRef].includes(name) || refs.has(name)) {
-      throw Error('Origin returned conflicting branch or base refs');
-    }
-    refs.set(name, sha);
-  }
-  const remoteHead = refs.get(ref) ?? null, baseHead = refs.get(baseRef);
-  if (!baseHead) throw Error(`The intended base origin/${baseBranch} is missing`);
+  const { remoteHead, baseHead } = originHeads(cwd, branch, baseBranch);
   const related = commit => {
     try { ancestor(base, row.head, commit); ancestor(base, commit, head); }
     catch { throw Error('Publication head is not on the verified Land history'); }
@@ -291,7 +310,7 @@ export function observeCloseout(row, repo, head, { settled = false } = {}) {
     throw Error('PR history does not match the original repository, TASK, branch, base or recorded PR');
   }
   related(pr.headRefOid);
-  if (pr.state === 'OPEN' && remoteHead !== pr.headRefOid) throw Error('The open PR head disagrees with the exact origin branch');
+  if (pr.state === 'OPEN') requireOpenHead(remoteHead, pr.headRefOid);
   return { ...binding, state: pr.state.toLowerCase(), pr: pr.url, prHead: pr.headRefOid, isDraft: pr.isDraft,
     ...(pr.state === 'MERGED' && { merge: pr.mergeCommit.oid }) };
 }
@@ -324,10 +343,6 @@ export function verifyRestoredPublication(land, replacement) {
   const publication = verifyPublication(land, checkedBase(land, land.publication));
   verifyPublishedCommit(land, publication);
   const { base, branch } = land, ref = `refs/heads/${branch}`;
-  let remote;
-  try { remote = git(base, 'ls-remote', '--refs', 'origin', ref); }
-  catch { fail('Could not verify the original branch on origin'); }
-  if (remote !== `${publication.head}\t${ref}`) fail('The origin branch does not match the exact open PR head');
   if (replacement && !checkoutRemoved({ base, checkout: replacement })) {
     requireRegisteredCheckout(base, { base, checkout: replacement });
     const checkouts = branchCheckouts(base, ref);
@@ -465,5 +480,6 @@ export function recoverPublication(row, candidate, removed, allowMissing = false
   checkedBase(row, publication);
   if (!oid.test(row.head)) fail('The legacy Land input is not an exact commit ID');
   verifyPublishedCommit(row, publication);
+  verifyOriginHead(row, publication);
   return publication;
 }

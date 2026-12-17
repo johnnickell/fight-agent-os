@@ -443,9 +443,12 @@ test('Land settles after retiring its own linked checkout', async t => {
   assert.equal(outcome.reason, null);
 });
 
-for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL']) test(`Land settlement records local output: ${scenario}`, async t => {
+for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'changed worktree push URL',
+  'missing ready ref', 'mismatched ready ref', 'unavailable ready refs', 'ready after retirement']) test(`Land settlement records local output: ${scenario}`, async t => {
   const firstDraft = scenario === 'draft', sharedDrift = scenario === 'changed shared origin';
   const pushDrift = scenario === 'changed worktree push URL';
+  const uncertainReady = scenario.endsWith('ready ref') || scenario === 'unavailable ready refs';
+  const retiredReady = scenario === 'ready after retirement';
   const f = fixture(t, 'land', true), { root, request, entries, ctx } = f;
   const execute = execFileSync;
   const git = (cwd, ...args) => execute('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -469,13 +472,15 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   commit('Accepted input');
   request.head = git(request.checkout, 'rev-parse', 'HEAD');
   preparedLedger(request);
-  let prs = [];
+  let prs = [], remoteUnavailable = false;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
     if (command === 'gh') {
       assert.equal(args[args.indexOf('--repo') + 1], 'github.com/fixture/target');
       return JSON.stringify(prs);
     }
-    if (command === 'git' && args[2] === 'ls-remote') return execute(command, args.map(arg => arg === 'origin' ? remote : arg), ...options);
+    if (command === 'git' && args[2] === 'ls-remote') {
+      return execute(command, args.map(arg => arg === 'origin' ? remoteUnavailable ? `${remote}.unavailable` : remote : arg), ...options);
+    }
     return execute(command, args, ...options);
   });
   syncBuiltinESMExports();
@@ -522,7 +527,11 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
   const first = await run(({ record, settle }) => {
     writeFileSync(request.record, taskRecord('done'));
     commit('Close the accepted TASK locally');
-    if (firstDraft || pushDrift) { push(); create(firstDraft); }
+    if (firstDraft || pushDrift || retiredReady || scenario === 'unavailable ready refs') push();
+    if (firstDraft || pushDrift || retiredReady || uncertainReady) create(firstDraft);
+    if (scenario === 'mismatched ready ref') git(request.checkout, 'push', remote, `${request.head}:refs/heads/${request.branch}`);
+    remoteUnavailable = scenario === 'unavailable ready refs';
+    if (retiredReady) git(root, 'worktree', 'remove', request.checkout);
     if (sharedDrift) git(root, 'remote', 'set-url', 'origin', 'git@github.com:fixture/other.git');
     if (pushDrift) {
       git(root, 'config', 'extensions.worktreeConfig', 'true');
@@ -530,6 +539,13 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     }
     record.status = 'completed'; settle();
   });
+  if (retiredReady) {
+    assert.equal(existsSync(request.checkout), false);
+    assert.equal(first.state, 'completed');
+    assert.equal(first.publication?.pr, pr);
+    assert.equal(first.publication?.head, prs[0].headRefOid);
+    return;
+  }
   const head = git(request.checkout, 'rev-parse', 'HEAD');
   assert.deepEqual(first.localLand, { repo: 'fixture/target', head });
   assert.equal(first.reason, 'stage-publication-unverified');
@@ -541,6 +557,15 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     request.head = head;
   };
   freshLand('continue-after-closeout');
+  if (uncertainReady) {
+    const issue = scenario === 'unavailable ready refs' ? /could not verify origin/i : /PR head.*origin branch/i;
+    assert.match(first.publicationError, issue);
+    assert.equal(first.publicationPR, pr);
+    assert.throws(() => prepareStage(ctx, request, f.options), issue);
+    assert.equal(prepareStage(ctx, { ...request, role: 'reviewer' }, f.options).publication.closeout.localHead, head);
+    remoteUnavailable = false;
+    if (!pushes) push();
+  }
   if (sharedDrift || pushDrift) {
     const mismatch = sharedDrift ? /publication repository.*changed/i : /push destination.*does not match/i;
     assert.match(first.publicationError, mismatch);
@@ -568,7 +593,7 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     writeFileSync(receipt, bytes);
     git(root, 'remote', 'set-url', 'origin', original);
   }
-  if (!firstDraft && !pushDrift) {
+  if (!firstDraft && !pushDrift && !uncertainReady) {
     const interrupted = await run(({ record, settle }) => {
       push();
       record.status = 'aborted'; settle();
@@ -580,12 +605,13 @@ for (const scenario of ['unpublished', 'draft', 'changed shared origin', 'change
     freshLand('continue-after-push');
   }
   const closeout = prepareStage(ctx, request, f.options).publication.closeout;
-  assert.equal(closeout.state, firstDraft || pushDrift ? 'open' : 'branch-only');
-  assert.equal(closeout.pr, firstDraft || pushDrift ? pr : undefined);
-  assert.equal(closeout.isDraft, firstDraft || pushDrift ? firstDraft : undefined);
+  const existingPR = firstDraft || pushDrift || uncertainReady;
+  assert.equal(closeout.state, existingPR ? 'open' : 'branch-only');
+  assert.equal(closeout.pr, existingPR ? pr : undefined);
+  assert.equal(closeout.isDraft, existingPR ? firstDraft : undefined);
   const delivered = await run(({ record, settle }) => {
     if (firstDraft) prs[0].isDraft = false;
-    else if (!pushDrift) create(false);
+    else if (!existingPR) create(false);
     record.status = 'completed'; settle();
   });
   assert.deepEqual([pushes, creates], [1, 1]);

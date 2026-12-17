@@ -248,10 +248,16 @@ test('Published Build recovers across empty selections and confirms only unchang
   const cwd = gitFixture(t, false), command = '/skill:build ' + task;
   const pr = 'https://github.com/fixture/target/pull/1', head = git(cwd, 'rev-parse', 'HEAD');
   const publication = { pr, branch, baseBranch: 'develop', head };
+  const remote = join(dirname(cwd), 'remote.git');
+  git(cwd, 'init', '--bare', remote);
+  git(cwd, 'push', remote, `${head}:refs/heads/${branch}`);
   const execute = execFileSync;
-  const mock = t.mock.method(childProcess, 'execFileSync', (name, ...args) => name === 'gh'
-    ? JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
-      headRefName: branch, headRefOid: head, baseRefName: 'develop' }]) : execute(name, ...args));
+  const mock = t.mock.method(childProcess, 'execFileSync', (name, args, ...rest) => {
+    if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
+      headRefName: branch, headRefOid: head, baseRefName: 'develop' }]);
+    if (name === 'git' && args[2] === 'ls-remote') return execute(name, args.map(arg => arg === 'origin' ? remote : arg), ...rest);
+    return execute(name, args, ...rest);
+  });
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   git(cwd, 'remote', 'set-url', 'origin', 'git@github.com:fixture/target.git');
@@ -344,7 +350,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
     if (name === 'gh') return JSON.stringify([{ url: pr, title: task, state: 'OPEN', isCrossRepository: false,
       headRefName: branch, headRefOid: advertised, baseRefName: 'develop' }]);
     // GitHub identity is controlled; the Git transport uses the disposable bare remote.
-    if (name === 'git' && args.slice(2).join(' ') === 'remote get-url origin') return url + '\n';
+    if (name === 'git' && args[2] === 'remote' && args[3] === 'get-url' && args.at(-1) === 'origin') return url + '\n';
     return exec(name, args, ...rest);
   });
   syncBuiltinESMExports();
@@ -385,7 +391,7 @@ test('Ordinary revision restores a retired open-PR checkout in the same Build', 
   const ref = `refs/heads/${branch}`;
   git(remote, 'update-ref', '-d', ref);
   assert.deepEqual(await pi.input(request), { action: 'handled' });
-  assert.match(pi.notices.at(-1), /origin branch does not match/);
+  assert.match(pi.notices.at(-1), /open PR head disagrees with the exact origin branch/);
   assert.deepEqual(pi.entries, before);
   assert.equal(existsSync(occupied), false);
   git(remote, 'update-ref', ref, head);

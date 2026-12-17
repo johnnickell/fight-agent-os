@@ -13,10 +13,10 @@ with Diagram(
     edge_attr={"fontname": "DejaVu Sans", "fontsize": "10", "style": "dotted"},
 ):
     with Cluster("Fight provider | Coordinating Pi session"):
-        land = Node("stages.mjs + publication.mjs\n1. First Land: check original repository at preflight and admission\nCheck fetch and push destinations again at settlement.\nRetain local closeout with the original repository, even on drift.", nodeid="land")
+        land = Node("stages.mjs + publication.mjs\n1. First Land: check original repository at preflight and admission\nAt settlement, check destinations and match the ready PR to the live origin ref.\nIf the checkout is retired, read origin from the canonical checkout.\nIf publication is uncertain, keep any verified local closeout.", nodeid="land")
         intake = Node("workflow-extension.ts | Terminal input\nNew Build: record original GitHub repository\nRoute a plain revision or Build command", nodeid="intake")
         conversation = Node("Qualified, uncertain or read-only request\nContinue in conversation without claiming\nthe Build or allocating a checkout", nodeid="conversation")
-        check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; check receipt, Git refs and live PR\nFor a legacy receipt, prove ancestry before trusting the head", nodeid="check")
+        check = Node("workflow-extension.ts + repair-owner.mjs + publication.mjs\n2. Find original Build; check receipt and match the open PR to the live origin ref\nFor a legacy receipt, prove ancestry before trusting the head", nodeid="check")
         report = Node("Report status only\nNo Build lock or checkout allocation", nodeid="report")
         closeout = Node("3a. Retained closeout | Keep commit and repair count\nCompare receipt with original intake or legacy context.\nCheck fetch and push destinations before refs and PR history.", nodeid="closeout")
         pending = Node("4a. Land continuation | Recheck at worker binding\nUse only missing authorized publication effects;\nthen qualify outstanding cleanup separately", nodeid="pending")

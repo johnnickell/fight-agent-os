@@ -711,10 +711,21 @@ const verifyPublishedLand = async (retained = false, coordinator) => {
   const origin = 'https://github.com/fight-fixtures/publication.git';
   const remote = join(fixture, `${task}-publication.git`);
   git('remote', 'add', 'origin', origin);
-  if (!retained) git('init', '--bare', remote);
+  git('init', '--bare', remote);
+  git('push', remote, branch, baseBranch);
   mkdirSync(bin);
   const originalPath = process.env.PATH;
   process.env.PATH = `${bin}:${originalPath}`;
+  writeFileSync(join(bin, 'git'), `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args.includes('ls-remote')) {
+  const origin = args.indexOf('origin');
+  if (origin !== -1) args[origin] = ${JSON.stringify(remote)};
+}
+const result = spawnSync('git', args, { stdio: 'inherit', env: { ...process.env, PATH: ${JSON.stringify(originalPath)} } });
+process.exit(result.status ?? 127);
+`, { mode: 0o700 });
   writeFileSync(join(bin, 'gh'), `#!${process.execPath}
 const {execFileSync} = require('node:child_process');
 if (process.argv.slice(2, 12).join(' ') !== 'pr list --state open --head ${branch} --limit 2 --repo github.com/fight-fixtures/publication') process.exit(70);
@@ -782,7 +793,7 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     const shell = command => ai.fauxAssistantMessage([ai.fauxToolCall('bash', { command })], { stopReason: 'toolUse' });
     faux.setResponses([
       () => shell(`git add planning/tasks/${task.slice(-5)}-TASK.md && git -c user.name=Fixture -c user.email=fixture@example.invalid commit -m 'Controlled Land closeout'`),
-      ...retained ? [] : [() => {
+      ...retained ? [() => shell(`git push '${remote}' HEAD:refs/heads/${branch}`)] : [() => {
         assert.equal(existsSync(checkout), true);
         assert.equal(ownsBuild(taskDir, parent, run), true);
         const head = execFileSync('git', ['-C', checkout, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -807,6 +818,13 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
     assert.deepEqual(JSON.parse(original), outcome);
     const recover = (session = owner) => resolveBuild({ cwd: session.sessionManager.getHeader().cwd, task, current: session.sessionId,
       find: (cwd, id) => sdk.SessionManager.findById(cwd, id, session.sessionManager.getSessionDir()) });
+    if (!candidateScope) {
+      const ref = `refs/heads/${branch}`;
+      git(`--git-dir=${remote}`, 'update-ref', ref, a, head);
+      await assert.rejects(recover(), /open PR head disagrees with the exact origin branch/);
+      assert.equal(readFileSync(receipt, 'utf8'), original);
+      git(`--git-dir=${remote}`, 'update-ref', ref, head, a);
+    }
     if (!retained) {
       assert.equal(head, before.head);
       assert.equal(ownsBuild(taskDir, parent, run), true);
@@ -894,10 +912,6 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       revised = JSON.parse(text(engineer)).settledCandidate.head;
     } else {
       const originFile = owner.sessionManager.getSessionFile();
-      const remote = join(fixture, `${task}-revision.git`);
-      git('init', '--bare', remote);
-      git('remote', 'set-url', '--push', 'origin', remote);
-      git('push', 'origin', `${head}:refs/heads/${branch}`);
       const remoteRefs = () => execFileSync('git', ['--git-dir', remote, 'for-each-ref'], { encoding: 'utf8' });
       const beforeRefs = remoteRefs(), beforeStarts = starts, notices = [];
       const request = 'Record a controlled revision.\nFix locally, no push.';
@@ -1047,6 +1061,14 @@ console.log(JSON.stringify([{url:'${pr}',state:'OPEN',title:'${task} fixture',is
       console.log('PASS: bare and normalized matching-checkout status stayed read-only; different registered path and unsupported scope rejected; one revision started one fresh Engineer in the original Build; live owner and stale PR refused, remote refs unchanged');
     }
     const revisionOwner = revisionHost?.session ?? owner;
+    if (revisionHost) {
+      // Completion notifications can wake the switched coordinator between direct tool calls.
+      // Give those turns their own responses so they cannot take the bound worker's script.
+      const notices = ai.fauxProvider({ provider: 'faux-notifications', models: [{ id: 'coordinator', reasoning: true }] });
+      runtime.registerNativeProvider(notices.provider);
+      notices.setResponses(reports.map(() => ai.fauxAssistantMessage('Controlled coordinator notification.')));
+      await revisionOwner.setModel(notices.getModel('coordinator'));
+    }
     for (const [role, path] of reports) {
       const original = Buffer.from(reportText(role, a)), next = reportText(role, revised);
       if (role === 'reviewer') {

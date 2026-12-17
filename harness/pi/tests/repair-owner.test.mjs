@@ -495,10 +495,15 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   writeFileSync(join(checkout, taskPath), closed);
   writeFileSync(join(checkout, board), linkedBoard);
   const b = commit('Record the PR link');
-  // Stub only GitHub CLI; Git is real, including the commits and worktree registration.
-  let rows;
+  git('init', '--bare', 'remote.git');
+  const remote = join(row.base, 'remote.git'), ref = `refs/heads/${row.branch}`;
+  const setRemoteHead = head => git(`--git-dir=${remote}`, 'update-ref', ...(head ? [ref, head] : ['-d', ref]));
+  let rows, remoteUnavailable = false;
   const execute = execFileSync;
   const mock = t.mock.method(childProcess, 'execFileSync', (command, args, ...options) => {
+    if (command === 'git' && args[2] === 'ls-remote') {
+      return execute(command, args.map(arg => arg === 'origin' ? remoteUnavailable ? `${remote}.unavailable` : remote : arg), ...options);
+    }
     if (command !== 'gh') return execute(command, args, ...options);
     assert.deepEqual(args.slice(0, 10), ['pr', 'list', '--state', 'open', '--head', row.branch,
       '--limit', '2', '--repo', 'github.com/fixture/target']);
@@ -507,6 +512,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   syncBuiltinESMExports();
   t.after(() => { mock.mock.restore(); syncBuiltinESMExports(); });
   git('remote', 'add', 'origin', 'git@github.com:fixture/target.git');
+  git('push', remote, row.branch, 'develop');
   const live = { url: pr, title: 'TASK-00317 fixture', state: 'OPEN', isCrossRepository: false,
     headRefName: row.branch, headRefOid: b, baseRefName: 'develop', isDraft: false };
   const setPR = changes => { rows = [{ ...live, ...changes }]; };
@@ -555,9 +561,10 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     'commit-tree', tree, '-p', git('rev-parse', 'develop'), '-p', b, '-m', 'Two parents with the same closeout tree');
   git('-C', checkout, 'update-ref', 'HEAD', merge, b);
   try {
+    git('push', remote, `${merge}:${ref}`);
     setPR({ headRefOid: merge });
     assert.equal((await resolve()).publication.head, merge);
-  } finally { git('-C', checkout, 'update-ref', 'HEAD', b, merge); }
+  } finally { setRemoteHead(b); git('-C', checkout, 'update-ref', 'HEAD', b, merge); }
   const wrongParent = git('-C', checkout, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
     'commit-tree', tree, '-p', git('rev-parse', 'develop'), '-m', 'Unrelated ancestry');
   git('-C', checkout, 'update-ref', 'HEAD', wrongParent, b);
@@ -574,12 +581,13 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     'commit-tree', extraTree, '-p', a, '-m', 'Non-closeout delta');
   git('-C', checkout, 'update-ref', 'HEAD', wrongDelta, b);
   try {
+    git('push', remote, `+${wrongDelta}:${ref}`); // Only the disposable test remote.
     setPR({ headRefOid: wrongDelta });
     const proposed = await resolve();
     assert.deepEqual([proposed.legacyInput, proposed.publication.head], [a, wrongDelta]);
     assert.match(publicationDiff(row.base, a, wrongDelta), /unexpected\.mjs/);
     assert.throws(() => checkPublicationStage(ctx, { ...request, head: wrongDelta }, [entry]), /pending edits/i);
-  } finally { git('-C', checkout, 'update-ref', 'HEAD', b, wrongDelta); }
+  } finally { setRemoteHead(b); git('-C', checkout, 'update-ref', 'HEAD', b, wrongDelta); }
   setPR();
   assert.deepEqual([readFileSync(file, 'utf8'), readFileSync(receipt, 'utf8'), edits()], original);
   setPR({ baseRefName: 'other-base' });
@@ -727,6 +735,17 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
   await assert.rejects(resolve, /Recorded publication is missing its exact PR/);
   writeHistory({ ...row, publication });
   assert.equal((await resolve()).publication.head, b);
+  for (const [remoteHead, issue] of [[a, /PR head.*origin branch/i], [null, /PR head.*origin branch/i],
+    [b, /could not verify origin/i]]) {
+    const admitted = checkPublicationStage(ctx, request, [entry]);
+    setRemoteHead(remoteHead);
+    remoteUnavailable = remoteHead === b;
+    await assert.rejects(resolve, issue);
+    assert.throws(() => checkPublicationStage(ctx, request, [entry]), issue);
+    assert.throws(admitted.check, issue);
+    remoteUnavailable = false;
+    setRemoteHead(b);
+  }
   writeHistory({ ...row, head: b, publication: capturePublication({ ...row, head: b }, { pr, baseBranch: 'develop' }) });
   assert.equal((await resolve()).publication.head, b);
   git('worktree', 'remove', '--force', checkout); // Only this disposable test checkout.
