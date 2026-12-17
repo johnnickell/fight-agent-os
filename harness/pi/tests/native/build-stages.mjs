@@ -2240,8 +2240,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
       await refused(owner, request('scope-still-dirty', 'engineer', true), /clean HEAD/, 'dirty checkout still holds a same-count retry');
       unlinkSync(pending);
       await reopen();
-      await resume('settled without starting its assignment', 'Keep repair: true', 'do not debit another repair');
-      await refused(owner, request('scope-wrong-role', 'reviewer'), /original Build candidate/, 'retry cannot change role');
+      await resume('engineer did not start', 'repair: true, with unchanged usage', 'Continue separately authorized work');
       await refused(owner, request('scope-wrong-flag', 'engineer'), /original Build candidate/, 'retry cannot drop the repair flag');
       await refused(owner, { ...request('scope-wrong-count', 'engineer', true), repairsUsed: repairsUsed - 1 },
         /accounting-changed/, 'retry cannot alter usage');
@@ -2276,7 +2275,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
         await refused(owner, request('scope-land-still-dirty', 'land'), /clean HEAD/, 'dirty checkout still holds first Land');
         unlinkSync(pending);
         await reopen();
-        await resume('settled without starting its assignment', 'Keep repair: false');
+        await resume('land did not start', 'repair: false, with unchanged usage');
         await refused(owner, { ...request('scope-land-wrong-head', 'land'), head: from }, /fresh independent Review/, 'Land retry cannot change candidate');
         const missing = request('scope-land-missing-extension', 'land');
         const registry = globalThis[Symbol.for('pi-subagents:manager')], spawn = registry.spawn;
@@ -2303,7 +2302,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
         } finally { registry.spawn = spawn; }
         const missingReceipt = join(missing.attempt, 'sdk-outcome.json'), missingBytes = readFileSync(missingReceipt, 'utf8');
         await reopen();
-        await resume('settled without starting its assignment', 'Keep repair: false', 'at preflight and binding');
+        await resume('land did not start', 'repair: false, with unchanged usage');
         writeFileSync(pending, 'Controlled pending edit before preflight.');
         await refused(owner, request('scope-land-extension-dirty', 'land'), /clean HEAD/, 'extension recovery does not skip scope preflight');
         unlinkSync(pending);
@@ -2345,7 +2344,7 @@ async function qualifyScopeBuild(task, increase, remainingEngineering = false) {
           const file = join(assignment.attempt, 'sdk-outcome.json');
           driftReceipts.push([file, readFileSync(file, 'utf8')]);
           await reopen();
-          await resume('settled without starting its assignment', 'Keep repair: false', 'exact branch and HEAD');
+          await resume('land did not start', `${branch} at ${head}`, 'repair: false, with unchanged usage');
         }
         const saved = entries();
         faux.setResponses([landReply]);

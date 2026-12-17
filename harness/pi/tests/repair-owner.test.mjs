@@ -1289,7 +1289,7 @@ test('offers the Slim-shaped legacy publication for explicit revision without ch
     assert.equal(draft.publication, undefined);
     assert.deepEqual([draft.closeout.pr, draft.closeout.remoteHead, draft.closeout.isDraft, draft.repairsUsed, draft.limit],
       [pr, b, true, 1, 5]);
-    assert.ok(recoverPublication(entry.data, { head: b }, false).isDraft);
+    assert.equal(recoverPublication(entry.data, { head: b }, false).draft, true);
     assert.throws(() => checkPublicationStage(ctx, { ...readyRequest, role: 'engineer' }, [entry]), /draft/i);
     const land = checkPublicationStage(ctx, readyRequest, [entry]);
     land.check();
