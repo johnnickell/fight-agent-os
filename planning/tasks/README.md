@@ -116,7 +116,7 @@
 | [TASK-00111](00111-TASK.md) | Operate the canonical Roadmap and work queue | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00112](00112-TASK.md) | Preview and confirm hosted Planning activation in the dashboard | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00113](00113-TASK.md) | Complete integrated Planning Dashboard states and accessibility | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
-| [TASK-00114](00114-TASK.md) | Qualify the fresh hosted Planning dashboard | ready-for-human | [TICKET-00029](../tickets/00029-TICKET.md) |
+| [TASK-00114](00114-TASK.md) | Qualify the fresh hosted Planning dashboard | ready-for-agent | [TICKET-00029](../tickets/00029-TICKET.md) |
 | [TASK-00115](00115-TASK.md) | Remove redundant root index and placeholder and align path indentation | done | — |
 | [TASK-00116](00116-TASK.md) | Reconcile the real access-control API and security work plan | done | — |
 | [TASK-00117](00117-TASK.md) | Guard API-v1 Actions with JWT and permission attributes | done | [TICKET-00010](../tickets/00010-TICKET.md) |

@@ -94,7 +94,7 @@ failure and never imply that a client-side optimistic move succeeded before serv
 | [TASK-00111](../tasks/00111-TASK.md) | Operate the canonical Roadmap and work queue | ready-for-agent |
 | [TASK-00112](../tasks/00112-TASK.md) | Preview and confirm hosted Planning activation in the dashboard | ready-for-agent |
 | [TASK-00113](../tasks/00113-TASK.md) | Complete integrated Planning Dashboard states and accessibility | ready-for-agent |
-| [TASK-00114](../tasks/00114-TASK.md) | Qualify the fresh hosted Planning dashboard | ready-for-human |
+| [TASK-00114](../tasks/00114-TASK.md) | Qualify the fresh hosted Planning dashboard | ready-for-agent |
 | [TASK-00726](../tasks/00726-TASK.md) | Choose a unique project prefix in web setup | ready-for-agent |
 <!-- /planning:children -->
 
