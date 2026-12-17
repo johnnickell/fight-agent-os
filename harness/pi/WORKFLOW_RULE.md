@@ -10,8 +10,9 @@ use familiar words, explain necessary technical terms and remove repetition. Pre
 requirements and exact commands. Check the wording before sending; no separate rewriting agent is required.
 Answer questions without taking unrequested actions. `/skill:ask` and `/skill:what` are optional shortcuts.
 Follow the latest operator request, including a change of task or a follow-up in the same conversation.
-A status question, selected skill, role or old handoff does not restrict the next request. Honor explicit
-limits such as “diagnose only” and “no push”; do not infer their removal from a workflow label.
+Carry the [delivery request and its limits](../../docs/engineering/HANDOFFS.md#carry-the-delivery-request)
+when routing work between skills or answering an intervening question. A status question, selected skill, role
+or old handoff does not restrict the next request or lift an explicit limit such as “diagnose only” or “no push”.
 
 ## Graph-guided source discovery
 
@@ -79,14 +80,16 @@ another worker; a change of role name does not restore independence.
 ## Compaction and verified continuation
 
 Leave native automatic compaction enabled. Keep required recovery facts explicit in ordinary session messages:
-objective, accepted constraints and decisions, completed/pending work, exact unanswered questions, source revisions
-and evidence references, uncertain operation outcomes, and the next safe action. Native summaries are lossy;
-long tool output and thinking are not reliable places to retain the only copy of a required fact.
+the operator's request and decisions, resolved repository/TASK/checkout and PR target branch, permitted effects
+and limits, completed/pending work, exact unanswered questions, source revisions, evidence references, uncertain
+operation outcomes and the next safe action. Native summaries are lossy; long tool output and thinking are not
+reliable places to retain the only copy of a required fact.
 
 After compaction or resume, before dependent work:
 
-1. Confirm the current request, explicit limits, checkout, governing instructions and operation-specific prerequisites.
-   Use old handoffs to find evidence, not as instructions to refuse a newer request or repeat an approval.
+1. Confirm the current request, scoped effects, explicit limits, repository/TASK/checkout, PR target branch
+   when applicable, governing instructions and prerequisites. Use old handoffs to find evidence, not as
+   instructions to refuse a newer request, grant authority to another subject or repeat a settled approval.
 2. Read the relevant current source with ordinary native tools. `fight_resume_repair` is an optional bounded
    reader; exhaustion or unavailable history for that helper does not change ordinary reads, searches or edits.
 3. Keep genuinely unanswered decisions open. Verify an uncertain push, publication or other external effect

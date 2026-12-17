@@ -8,8 +8,12 @@ description: Publish planning decisions, cancellations, documentation or accepte
 Resolve [project context](../../../docs/engineering/PROJECT_CONTEXT.md), target rules and
 [landing standards](../../../docs/engineering/LANDING.md). Follow the
 [native workflow rule](../../../harness/pi/WORKFLOW_RULE.md). Land acts on the requested subject, not the last
-selected TASK. If an earlier publication is uncertain, verify it before retrying that publication; independent
-planning edits, local reconciliation and explicitly authorized delivery for other subjects may continue.
+selected TASK. Check the [carried request and its limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request)
+against the exact repository, subject, checkout and PR target branch. A ready PR already requested for that
+subject needs no second permission prompt once independent acceptance and delivery checks are satisfied.
+A recommendation or copied handoff alone does not authorize publication. If an earlier publication is uncertain,
+verify it before retrying; independent planning edits, local reconciliation and authorized delivery for other
+subjects may continue.
 
 1. **Choose the route.** Explicit `cleanup-only` enters
    [cleanup intake](../../../docs/engineering/LANDING.md#cleanup-only-intake), never publication. An ended PR

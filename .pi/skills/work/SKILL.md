@@ -13,7 +13,11 @@ For a fresh Engineer assigned by real [Sync](../sync/SKILL.md), follow its
 [integration assignment](../sync/references/integration.md) instead of implementing new behavior or routing a
 successful integration to Review. Preserve original acceptance reports; return the committed, verified handoff
 to Sync for automatic Land. A prompt cannot promote this Engineer into Sync or authorize dispatch/publication.
-Ordinary new implementation and repairs retain the complete sequence below.
+Ordinary new implementation and repairs retain the complete sequence below. Standalone Work stops at the
+local commit and review handoff. When the operator asks to implement and open a PR, use [Build](../build/SKILL.md)
+in the same conversation so it can assign fresh Work and retain delivery. A bound Engineer does not take over
+coordination; follow the assignment and carry the [request and limits](../../../docs/engineering/HANDOFFS.md#carry-the-delivery-request)
+in the Work handoff without taking on later effects.
 
 1. Verify origin, TASK approval and blockers, branch, base, status and active ownership. Apply the
    [checkout rules](../../../docs/engineering/EXECUTION.md#branches-and-commits). Keep a trusted stage or
