@@ -3,6 +3,14 @@
 TASK-00154 implements the private viewer, now at `/swagger` within the existing application session and frame. Engineer verification
 is not independent Review/QA acceptance or deployment certification. The generated contract remains private.
 
+## Planned shared starter baseline
+
+[AccessControl TASK-00263](https://github.com/johnnickell/fight-access-control/blob/develop/planning/tasks/00263-TASK.md)
+records the planned common contract: export the whole host API, target `var/storage/openapi/openapi.json`, and
+make `READ_SWAGGER` `ADMIN_SAFE`, granted by default only to `ROLE_SUPER_ADMIN`. Keep the environment opt-in
+and raw JSON spec response. Access to the document does not grant access to the operations it describes, including
+requests sent through Try it out. The commands and paths below still describe the current Agent OS implementation.
+
 ## Enable deliberately
 
 Use the selected checkout's ordinary dependency, database, [HTTPS](LOCAL_HTTPS.md),

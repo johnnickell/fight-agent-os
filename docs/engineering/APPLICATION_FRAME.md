@@ -5,6 +5,12 @@ independent acceptance. TASK-00052 adds the honest Dashboard described below (in
 TASK-00059 adds the [permission-controlled Users directory](USER_DIRECTORY.md); later invitation and lifecycle
 operations remain unavailable.
 
+## Planned dashboard permission change
+
+The [planned AccessControl catalog](MANAGED_POLICY.md#planned-shared-accesscontrol-catalog) retires
+`VIEW_DASHBOARD` without a replacement Permission for the dashboard shell. Preserve authorization for protected
+operations that the dashboard uses. The route requirements below describe current behavior until that change lands.
+
 ## Ownership and routing
 
 `client/src/routes/applicationRoutes.ts` is the sole complete route manifest. It provides public/protected
