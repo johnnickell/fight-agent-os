@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Fight\Tooling\Provider;
 
+$argv ??= [];
 $command = $argv[1] ?? '';
 array_splice($argv, 1, 1);
 [$script, $capabilities] = match ($command) {

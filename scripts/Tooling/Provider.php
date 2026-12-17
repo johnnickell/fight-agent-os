@@ -25,7 +25,8 @@ final class Provider
             $requested = 'API '.$api.' and '.implode(', ', $capabilities);
             throw new RuntimeException('Incompatible Fight PHP tooling: require '.$requested);
         }
-        if (PHP_SAPI !== 'cli' || PHP_VERSION_ID < 80400 || PHP_VERSION_ID >= 80600 || !function_exists('proc_open')) {
+        $series = PHP_MAJOR_VERSION.'.'.PHP_MINOR_VERSION;
+        if (PHP_SAPI !== 'cli' || !in_array($series, ['8.4', '8.5'], true) || !function_exists('proc_open')) {
             throw new RuntimeException('Fight PHP tooling needs CLI PHP 8.4 or 8.5 with proc_open.');
         }
         if (

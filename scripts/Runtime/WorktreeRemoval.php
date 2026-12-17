@@ -46,7 +46,7 @@ final class WorktreeRemoval
     /**
      * Removes Docker before qualifying non-force Worktrunk source removal
      *
-     * @phpstan-param (callable(string,string,?string): void)|null $delivery
+     * @phpstan-param (callable(string,string,string): void)|null $delivery
      * @phpstan-param (callable(callable(): void): void)|null $prepareQaSource
      */
     public static function remove(
@@ -100,7 +100,7 @@ final class WorktreeRemoval
     /**
      * Applies the selected delivery, QA or fixture policy and verifies the native outcome
      *
-     * @phpstan-param (callable(string,string,?string): void)|null $delivery
+     * @phpstan-param (callable(string,string,string): void)|null $delivery
      * @phpstan-param (callable(callable(): void): void)|null $prepareQaSource
      */
     private static function removeSelected(
@@ -194,6 +194,7 @@ final class WorktreeRemoval
         ).'$~D', $branch) === 1
             && preg_match('/^[a-f0-9]{40}$/D', $oid) === 1), 'Exact QA-purpose ref/revision required');
         $ref = $branch === '' ? null : 'refs/heads/'.$branch;
+        Native::require($delivery === null || $ref !== null, 'Delivered branch removal requires an exact published ref');
         $refOid = static function () use ($main, $ref): string {
             if ($ref === null) {
                 return '';

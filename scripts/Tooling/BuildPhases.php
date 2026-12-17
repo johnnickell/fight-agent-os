@@ -43,6 +43,8 @@ final class BuildPhases
 
     /**
      * Qualifies the shared success fields of a build receipt
+     *
+     * @param array<string,mixed> $receipt
      */
     public static function qualifies(array $receipt, int $schema, string $fingerprint): bool
     {

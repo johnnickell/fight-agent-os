@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Composer\InstalledVersions;
 use Fight\Tooling\BuildPhases;
 use Fight\Tooling\Provider;
+use Symfony\Component\Process\Exception\ProcessSignaledException;
 use Symfony\Component\Process\Process;
 use Tooling\Build\BuildCache;
 use Tooling\Build\PhpPass;
@@ -172,9 +173,14 @@ $execute = static function (
     ];
     $process = new Process($command, $workingDirectory, $environment);
     $process->setTimeout(null);
-    $phase = BuildPhases::run($name, $command, $path, static fn (callable $write): int => $process->run(
-        static fn (string $type, string $output) => $write($type === Process::ERR, $output)
-    ));
+    $runProcess = static function (callable $write) use ($process): int {
+        try {
+            return $process->run(static fn (string $type, string $output) => $write($type === Process::ERR, $output));
+        } catch (ProcessSignaledException $error) {
+            return 128 + $error->getSignal();
+        }
+    };
+    $phase = BuildPhases::run($name, array_values($command), $path, $runProcess);
     $receipt['phases'][] = $phase;
 
     return $phase['exit'];

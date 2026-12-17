@@ -22,8 +22,15 @@ capabilities and PHP version as JSON. Missing requirements stop the affected com
 ### Install and select an exact provider
 
 Agent OS defaults to the provider in its checked-out revision. For a separate consumer installation, take
-`git archive --format=tar FULL_COMMIT:scripts/Tooling > provider.tar` from the existing Agent OS Git
-distribution. Obtain the full commit and SHA-256 of the exact archive from the reviewed distribution;
+the provider tree from the existing Agent OS Git distribution. Generate reproducible bytes by using the
+reviewed commit's timestamp (archiving a bare tree otherwise uses the current time):
+
+```sh
+mtime=$(git show -s --format=%cI "$reviewed_commit")
+git archive --format=tar --mtime="$mtime" "$reviewed_commit:scripts/Tooling" > provider.tar
+```
+
+Obtain the full commit and SHA-256 of the exact archive from the reviewed distribution;
 do not trust an unreviewed digest supplied with unknown bytes. Install the archive into an existing private,
 canonical, owner-only directory:
 

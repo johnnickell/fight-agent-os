@@ -11,6 +11,11 @@ use RuntimeException;
  * Class MountGuard
  *
  * Qualifies native Docker consumers without stopping or executing code in peers
+ *
+ * @phpstan-type Ancestors non-empty-array<string,string>
+ * @phpstan-type PathProof array{?string,Ancestors}
+ * @phpstan-type Inventory array{socket:string,daemon:string,containers:list<array<string,mixed>>,
+ *     volumes:array<string,array<string,mixed>>}
  */
 final class MountGuard
 {
@@ -51,6 +56,10 @@ final class MountGuard
 
     /**
      * Checks the reported mounts and returns the observed stopped backing paths
+     *
+     * @phpstan-param Inventory $inventory
+     * @phpstan-param list<Ancestors> $protected
+     * @phpstan-return list<PathProof>
      */
     private static function qualify(array $inventory, array $protected): array
     {
@@ -95,6 +104,8 @@ final class MountGuard
 
     /**
      * Reads the exact daemon, container start/mount state and referenced volume driver metadata
+     *
+     * @phpstan-return Inventory
      */
     private static function inventory(string $root): array
     {
@@ -153,6 +164,9 @@ final class MountGuard
 
     /**
      * Maps each protected root and its physical ancestors
+     *
+     * @phpstan-param non-empty-list<string> $directories
+     * @phpstan-return list<Ancestors>
      */
     private static function protected(array $directories): array
     {
@@ -168,6 +182,9 @@ final class MountGuard
 
     /**
      * Rejects uncertain, aliased and overlapping configured paths, including missing stopped binds
+     *
+     * @phpstan-param list<Ancestors> $protected
+     * @phpstan-return PathProof
      */
     private static function checkConfiguredPath(mixed $source, array $protected, string $id): array
     {
@@ -215,6 +232,9 @@ final class MountGuard
 
     /**
      * Checks containment in both directions using device/inode, not string prefixes
+     *
+     * @phpstan-param Ancestors $ancestors
+     * @phpstan-param list<Ancestors> $protected
      */
     private static function requireDisjoint(array $ancestors, array $protected, string $id): void
     {
@@ -227,6 +247,8 @@ final class MountGuard
 
     /**
      * Maps physical parent identities, including case and Unicode aliases
+     *
+     * @phpstan-return Ancestors
      */
     private static function ancestors(string $path): array
     {

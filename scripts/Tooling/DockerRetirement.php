@@ -26,14 +26,14 @@ final class DockerRetirement
         $failures = [];
         $removed = ['containers' => 0, 'volumes' => 0, 'networks' => 0, 'image_tags' => 0];
         foreach ($original as $key => $resource) {
-            if (!isset($verify()[$key])) {
+            if (!self::present($verify, $key)) {
                 continue;
             }
             ['kind' => $kind, 'id' => $id] = $resource;
             try {
                 if ($kind === 'containers') {
                     Native::run(['docker', 'stop', '--timeout', '20', $id], $root);
-                    if (isset($verify()[$key])) {
+                    if (self::present($verify, $key)) {
                         Native::run(['docker', 'rm', '--volumes', $id], $root);
                     }
                 } else {
@@ -48,7 +48,7 @@ final class DockerRetirement
             } catch (RuntimeException $error) {
                 $failures[] = $error->getMessage();
             }
-            if (isset($verify()[$key])) {
+            if (self::present($verify, $key)) {
                 $failures[] = 'Docker resource still present after retirement: '.$key;
             } else {
                 ++$removed[$kind];
@@ -56,5 +56,16 @@ final class DockerRetirement
         }
 
         return [$removed, $failures];
+    }
+
+    /**
+     * Checks fresh native inventory instead of reusing the preceding observation
+     *
+     * @phpstan-param callable():array<string,array{kind:string,id:string}> $verify
+     * @phpstan-impure
+     */
+    private static function present(callable $verify, string $key): bool
+    {
+        return isset($verify()[$key]);
     }
 }
